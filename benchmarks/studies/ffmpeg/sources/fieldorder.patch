@@ -1,0 +1,2192 @@
+diff --git a/core/runtime/runtime.c b/core/runtime/runtime.c
+index d9400f966..39aaf50b6 100644
+--- a/core/runtime/runtime.c
++++ b/core/runtime/runtime.c
+@@ -1,6 +1,5 @@
+ #include "runtime.h"
+ #include "allocation.h"
+-#include <stdatomic.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <pthread.h>
+@@ -65,42 +64,6 @@ static void push(struct vive_node **head, uint64_t value) {
+     *head = node;
+ }
+ 
+-#if VIVE_OBSERVE
+-/* The closed service owns the journal until all its workers have joined. */
+-struct receipt {
+-    uint64_t bank, epoch;
+-    struct receipt *next;
+-};
+-static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+-static struct receipt *receipts;
+-static struct receipt **next_receipt = &receipts;
+-
+-void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+-    struct receipt *entry = malloc(sizeof *entry);
+-    if (!entry) _Exit(70);
+-    *entry = (struct receipt){bank, epoch, NULL};
+-    pthread_mutex_lock(&receipt_lock);
+-    *next_receipt = entry;
+-    next_receipt = &entry->next;
+-    pthread_mutex_unlock(&receipt_lock);
+-}
+-
+-void vive_collect_receipts(struct vive_row *rows, size_t count) {
+-    while (receipts) {
+-        struct receipt *entry = receipts;
+-        receipts = entry->next;
+-        for (size_t i = 0; i < count; ++i) {
+-            if (rows[i].bank == entry->bank) {
+-                push(&rows[i].receipts, entry->epoch);
+-                break;
+-            }
+-        }
+-        free(entry);
+-    }
+-    next_receipt = &receipts;
+-}
+-#endif
+-
+ static void discard(struct vive_node **head) {
+     while (*head) {
+         struct vive_node *node = *head;
+@@ -109,48 +72,26 @@ static void discard(struct vive_node **head) {
+     }
+ }
+ 
+-bool vive_heap_enabled(void) { return !fail_allocations; }
+-
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
++static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+         && count <= SIZE_MAX / sizeof(uint64_t);
+ }
+ 
+-void vive_issue(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    row->v.owner.epoch = row->next;
+-#endif
+-    row->next++;
+-}
+-
+-void vive_retire(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    push(&row->receipts, row->v.owner.epoch);
+-#endif
+-#if !VIVE_OBSERVE
+-    (void)row;
+-#endif
+-}
+-
+-void vive_init_private(struct vive_row *rows, size_t count) {
+-    static _Atomic uint64_t next = UINT64_C(1) << 63;
+-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+-    for (size_t i = 0; i < count; ++i)
+-        rows[i].bank = first + i;
+-}
+-
+ bool vive_allocate(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
++    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+     uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+     if (count && !cells) return false;
+     row->v.owner.cells = cells;
+     row->v.owner.length = count;
+-    vive_issue(row);
++#if VIVE_OBSERVE
++    row->v.owner.epoch = row->next;
++#endif
++    row->next++;
+     return true;
+ }
+ 
+ bool vive_grow(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count)) return false;
++    if (!allocation_allowed(row, count)) return false;
+     uint64_t old = row->v.owner.length;
+     if (count <= old) return true;
+     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
+@@ -163,7 +104,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
+ 
+ void vive_release(struct vive_row *row) {
+     free(row->v.owner.cells);
+-    vive_retire(row);
++#if VIVE_OBSERVE
++    push(&row->receipts, row->v.owner.epoch);
++#endif
+     row->v.word = 0;
+ }
+ 
+diff --git a/core/runtime/runtime.h b/core/runtime/runtime.h
+index 69250bd3e..8ceb7ad14 100644
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,41 +39,21 @@ static inline uint64_t vive_ctz(uint64_t word) {
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+ 
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+-
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+ bool vive_allocate(struct vive_row *row, uint64_t count);
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+new file mode 100644
+index 000000000..887d684a3
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,310 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+index c83510e8c..a61f67cad 100644
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -1,6 +1,6 @@
+ import byte_io.vive
+ 
+-map byte_copy_bulk u8 u8 word_identity
++private map byte_copy_bulk u8 u8 word_identity
+ 
+ # Copy into the destination prefix. A short destination keeps every byte.
+ proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
+@@ -23,10 +23,3 @@ bulk:
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..8b5f97e13 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -30,51 +32,3 @@ proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+ failed:
+   return err
+ end
+-
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+-# Read or write one 32-bit word at a byte offset. A zero order selects
+-# little endian and a nonzero order selects big endian.
+-proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u32le ?
+-  return ok
+-network: bytes.read value src offset u32be ?
+-  return ok
+-end
+-
+-proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
+-  eq big 0 -> little network
+-little: bytes.write dst offset u32le value ?
+-  return ok
+-network: bytes.write dst offset u32be value ?
+-  return ok
+-end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+index 6664cc56e..eb2a1d80d 100644
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,15 +1,5 @@
+ import byte_copy.vive
+ 
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+-
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+ private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
+@@ -118,21 +108,3 @@ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+diff --git a/ports/ffmpeg/aspect/pipe.py b/ports/ffmpeg/aspect/pipe.py
+new file mode 100644
+index 000000000..56f919545
+--- /dev/null
++++ b/ports/ffmpeg/aspect/pipe.py
+@@ -0,0 +1,57 @@
++"""Check framecrc output from the registered filters while FFmpeg's input pipe stays open."""
++import argparse
++import json
++import os
++from pathlib import Path
++import selectors
++import subprocess
++import time
++
++
++def frames(data):
++    return sum(line.startswith(b"0,") for line in data.splitlines())
++
++
++def collect(executable, graph):
++    argv = [executable, "-v", "error", "-fflags", "+bitexact", "-probesize", "32", "-analyzeduration", "0",
++            "-fpsprobesize", "0", "-f", "rawvideo", "-pixel_format", "gray", "-video_size", "64x64",
++            "-framerate", "7", "-i", "pipe:0", "-filter_threads", "1", "-vf", graph, "-threads", "1",
++            "-c:v", "rawvideo", "-flush_packets", "1", "-f", "framecrc", "pipe:1"]
++    with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0) as proc:
++        data = b""
++        try:
++            with selectors.DefaultSelector() as reader:
++                reader.register(proc.stdout, selectors.EVENT_READ)
++                for begin, required in ((0, 1), (3, 4)):
++                    for i in range(begin, begin + 3):
++                        proc.stdin.write(bytes([i]) * 4096)
++                    deadline = time.monotonic() + 15
++                    while frames(data) < required:
++                        if not reader.select(max(0, deadline - time.monotonic())):
++                            raise RuntimeError(f"{graph} did not yield frame {required} with input open")
++                        chunk = os.read(proc.stdout.fileno(), 4096)
++                        if not chunk:
++                            raise RuntimeError(proc.stderr.read().decode())
++                        data += chunk
++            proc.stdin.close()
++            data += proc.stdout.read()
++            assert proc.wait(timeout=15) == 0 and frames(data) == 6, (graph, data)
++            return data
++        finally:
++            if proc.poll() is None:
++                proc.kill()
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--build", type=Path, required=True)
++    parser.add_argument("--report", type=Path, required=True)
++    a = parser.parse_args()
++    rows = []
++    for graph, sar in (("setdar", "0/1"), ("setsar", "0/1"), ("setdar=4/3", "4/3"), ("setsar=3/2", "3/2")):
++        pair = [collect(a.build / arm / "ffmpeg", graph) for arm in ("stock", "vive")]
++        assert pair[0] == pair[1] and f"#sar 0: {sar}\n".encode() in pair[0]
++        rows.append(dict(graph=graph, wire_sar=sar, frame_rows_needed_while_input_open=[1, 4],
++                         frames_after_input_closed=6, decoded_bytes=24576))
++    a.report.write_text(json.dumps(rows, indent=2) + "\n")
++    print(len(rows), "live pipe comparisons")
+diff --git a/ports/ffmpeg/fieldorder/api.c b/ports/ffmpeg/fieldorder/api.c
+new file mode 100644
+index 000000000..1253199b1
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/api.c
+@@ -0,0 +1,237 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <stddef.h>
++#include <stdio.h>
++#include <string.h>
++#include "libavfilter/avfilter.h"
++#include "libavfilter/buffersink.h"
++#include "libavfilter/buffersrc.h"
++#include "libavfilter/video.h"
++#include "libavutil/avassert.h"
++#include "libavutil/buffer.h"
++#include "libavutil/dict.h"
++#include "libavutil/frame.h"
++#include "libavutil/imgutils.h"
++#include "libavutil/mem.h"
++#include "libavutil/pixdesc.h"
++
++enum { INPUT_PADDING = 0xd3, OUTPUT_PADDING = 0xc7, MARGIN = 9 };
++static int custom_output, negative_output, allocation_refused, allocations;
++AVFrame *__real_ff_get_video_buffer(AVFilterLink *link, int w, int h);
++
++AVFrame *__wrap_ff_get_video_buffer(AVFilterLink *link, int w, int h)
++{
++    if (custom_output && allocation_refused) {
++        ++allocations;
++        return NULL;
++    }
++    AVFrame *f = __real_ff_get_video_buffer(link, w, h);
++    if (custom_output && f) {
++        ++allocations;
++        for (int p = 0; p < AV_NUM_DATA_POINTERS && f->buf[p]; ++p)
++            memset(f->buf[p]->data, OUTPUT_PADDING, f->buf[p]->size);
++        if (negative_output) {
++            for (int p = 0; p < 4 && f->data[p] && f->linesize[p]; ++p) {
++                f->data[p] += (ptrdiff_t)(h - 1) * f->linesize[p];
++                f->linesize[p] = -f->linesize[p];
++            }
++        }
++    }
++    return f;
++}
++
++static void release(void *opaque, uint8_t *data)
++{
++    ++*(int *)opaque;
++    av_free(data);
++}
++
++static uint8_t pixel(int plane, int row, int column)
++{
++    return (3 + 47 * plane + 19 * row + 7 * column) & 255;
++}
++
++static AVFrame *make_input(enum AVPixelFormat fmt, int w, int h, int flags, int negative, int *released)
++{
++    AVFrame *f = av_frame_alloc();
++    int widths[4];
++    av_assert0(f && av_image_fill_linesizes(widths, fmt, w) == 0);
++    f->format = fmt; f->width = w; f->height = h; f->flags = flags;
++    f->pts = 42; f->duration = 7; f->sample_aspect_ratio = (AVRational){ 5, 3 };
++    av_dict_set(&f->metadata, "origin", "fieldorder-input", 0);
++    for (int p = 0; p < 4 && widths[p]; ++p) {
++        int pitch = widths[p] + 3 + p;
++        int size = 2 * MARGIN + h * pitch;
++        uint8_t *bytes = av_malloc(size);
++        av_assert0(bytes);
++        memset(bytes, INPUT_PADDING, size);
++        f->buf[p] = av_buffer_create(bytes, size, release, released, 0);
++        av_assert0(f->buf[p]);
++        f->data[p] = bytes + MARGIN + (negative ? (h - 1) * pitch : 0);
++        f->linesize[p] = negative ? -pitch : pitch;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < widths[p]; ++x)
++                f->data[p][(ptrdiff_t)y * f->linesize[p] + x] = pixel(p, y, x);
++    }
++    return f;
++}
++
++/* Keep the expected logical image independent of traversal order. A border
++ * reads a different original row once the in-place shift has overwritten it. */
++static int expected_row(int y, int h, int up, int shared)
++{
++    if (h <= 2)
++        return shared && y ? -1 : y;
++    if (up)
++        return y + 1 < h ? y + 1 : h - (shared ? 3 : 2);
++    return y > 0 ? y - 1 : (shared ? 2 : 1);
++}
++
++static int inspect(AVFrame *f, int changed, int up, int copied, int emit)
++{
++    int widths[4], planes = 0;
++    av_assert0(av_image_fill_linesizes(widths, f->format, f->width) == 0);
++    for (int p = 0; p < 4 && widths[p]; ++p) {
++        ++planes;
++        int pitch = f->linesize[p];
++        for (int y = 0; y < f->height; ++y) {
++            const uint8_t *row = f->data[p] + (ptrdiff_t)y * pitch;
++            int original = changed ? expected_row(y, f->height, up, copied) : y;
++            for (int x = 0; x < widths[p]; ++x) {
++                int want = original < 0 ? OUTPUT_PADDING : pixel(p, original, x);
++                av_assert0(row[x] == want);
++                if (emit)
++                    printf("%02x", row[x]);
++            }
++            /* Both source and controlled destination have initialized line padding. */
++            int count = pitch < 0 ? -pitch : pitch;
++            for (int x = widths[p]; x < count; ++x)
++                av_assert0(row[x] == (copied ? OUTPUT_PADDING : INPUT_PADDING));
++        }
++    }
++    return planes;
++}
++
++static void graph(enum AVPixelFormat fmt, int w, int h, int flags, int up,
++                  int input_negative, int shared, int output_negative, int fail)
++{
++    AVFilterGraph *g = avfilter_graph_alloc();
++    AVFilterContext *source, *filter, *sink;
++    AVFrame *in, *held, *out = av_frame_alloc(), *drain = av_frame_alloc();
++    const AVBuffer *original;
++    char args[128];
++    int releases = 0;
++    int changed = !!(flags & AV_FRAME_FLAG_INTERLACED) && !!(flags & AV_FRAME_FLAG_TOP_FIELD_FIRST) != up;
++    g->nb_threads = 1;
++    avfilter_graph_set_auto_convert(g, AVFILTER_AUTO_CONVERT_NONE);
++    snprintf(args, sizeof(args), "video_size=%dx%d:pix_fmt=%d:time_base=1/100:pixel_aspect=5/3", w, h, fmt);
++    av_assert0(avfilter_graph_create_filter(&source, avfilter_get_by_name("buffer"), "in", args, NULL, g) == 0);
++    av_assert0(avfilter_graph_create_filter(&filter, avfilter_get_by_name("fieldorder"), "field",
++                                            up ? "order=tff" : "order=bff", NULL, g) == 0);
++    av_assert0(avfilter_graph_create_filter(&sink, avfilter_get_by_name("buffersink"), "out", NULL, NULL, g) == 0);
++    av_assert0(!avfilter_link(source, 0, filter, 0) && !avfilter_link(filter, 0, sink, 0) && !avfilter_graph_config(g, NULL));
++    in = make_input(fmt, w, h, flags, input_negative, &releases);
++    original = in->buf[0]->buffer;
++    held = shared ? av_frame_clone(in) : NULL;
++    av_assert0(!shared || held);
++    av_assert0(av_buffersrc_add_frame(source, in) == 0 && !in->buf[0]);
++    av_frame_free(&in);
++    av_assert0(av_buffersrc_close(source, 49, 0) == 0);
++    allocations = 0;
++    custom_output = 1; negative_output = output_negative; allocation_refused = fail;
++    int ret = av_buffersink_get_frame(sink, out);
++    custom_output = 0;
++    printf("case %s %d %d %d %d %d %d %d %d %d %d ", av_get_pix_fmt_name(fmt), w, h, flags, up,
++           input_negative, shared, output_negative, fail, allocations, ret);
++    int copied = shared && changed;
++    av_assert0(allocations == copied && releases == 0);
++    if (fail) {
++        av_assert0(copied && ret == AVERROR(ENOMEM) && !out->buf[0]);
++    } else {
++        av_assert0(ret == 0 && (out->buf[0]->buffer != original) == copied);
++        av_assert0((out->linesize[0] < 0) == (copied ? output_negative : input_negative));
++        av_assert0(out->flags == (changed ? flags ^ AV_FRAME_FLAG_TOP_FIELD_FIRST : flags));
++        av_assert0(out->pts == 42 && out->duration == 7 && out->sample_aspect_ratio.num == 5 && out->sample_aspect_ratio.den == 3);
++        av_assert0(!strcmp(av_dict_get(out->metadata, "origin", NULL, 0)->value, "fieldorder-input"));
++        av_assert0(av_buffersink_get_frame(sink, drain) == AVERROR_EOF && av_buffersink_get_frame(sink, drain) == AVERROR_EOF);
++    }
++    avfilter_graph_free(&g);
++    int planes = held ? inspect(held, 0, up, 0, 0) : 0;
++    if (!fail)
++        planes = inspect(out, changed, up, copied, 1);
++    av_frame_free(&held);
++    av_assert0(releases == (copied ? planes : 0));
++    av_frame_free(&out);
++    av_frame_free(&drain);
++    av_assert0(releases == planes);
++    putchar('\n');
++}
++
++/* These records deliberately advertise rows outside the actual allocation.
++ * Submit them only to the checked filter, which has both AVBuffer extents. */
++static void short_plane(int negative, int shared, int up)
++{
++    AVFilterGraph *g = avfilter_graph_alloc();
++    AVFilterContext *src, *filter, *sink;
++    AVFrame *f = av_frame_alloc(), *out = av_frame_alloc(), *held;
++    int released = 0;
++    g->nb_threads = 1;
++    av_assert0(avfilter_graph_create_filter(&src, avfilter_get_by_name("buffer"), "in",
++                                            "video_size=7x5:pix_fmt=gray:time_base=1/1", NULL, g) == 0);
++    av_assert0(avfilter_graph_create_filter(&filter, avfilter_get_by_name("fieldorder"), "field",
++                                            up ? "tff" : "bff", NULL, g) == 0);
++    av_assert0(avfilter_graph_create_filter(&sink, avfilter_get_by_name("buffersink"), "out", NULL, NULL, g) == 0);
++    av_assert0(!avfilter_link(src, 0, filter, 0) && !avfilter_link(filter, 0, sink, 0) && !avfilter_graph_config(g, NULL));
++    f->width = 7; f->height = 5; f->format = AV_PIX_FMT_GRAY8;
++    f->buf[0] = av_buffer_create(av_mallocz(9), 9, release, &released, 0);
++    av_assert0(f->buf[0]);
++    f->data[0] = f->buf[0]->data + (negative ? 2 : 0);
++    f->linesize[0] = negative ? -9 : 9;
++    f->flags = AV_FRAME_FLAG_INTERLACED | (up ? 0 : AV_FRAME_FLAG_TOP_FIELD_FIRST);
++    held = shared ? av_frame_clone(f) : NULL;
++    av_assert0(!shared || held);
++    av_assert0(av_buffersrc_add_frame(src, f) == 0 && !f->buf[0]);
++    av_frame_free(&f);
++    av_assert0(av_buffersrc_close(src, 1, 0) == 0);
++    custom_output = 1; negative_output = 0; allocation_refused = 0; allocations = 0;
++    int ret = av_buffersink_get_frame(sink, out);
++    custom_output = 0;
++    av_assert0(ret == AVERROR_INVALIDDATA && !out->buf[0] && allocations == shared);
++    avfilter_graph_free(&g);
++    av_assert0(released == !shared);
++    av_frame_free(&out);
++    av_frame_free(&held);
++    av_assert0(released == 1);
++    printf("short %d %d %d %d %d %d\n", negative, shared, up, ret, allocations, released);
++}
++
++int main(int argc, char **argv)
++{
++    const char *formats[] = { "gray", "rgba", "yuv422p", "gbrp", "yuva444p", "yuv422p10le", "yuv444p16be" };
++    const int widths[] = { 1, 7, 18 }, heights[] = { 1, 2, 3, 5, 8 };
++    av_log_set_level(AV_LOG_ERROR);
++    if (argc == 2 && !strcmp(argv[1], "--short-plane")) {
++        for (int negative = 0; negative < 2; ++negative)
++            for (int shared = 0; shared < 2; ++shared)
++                for (int up = 0; up < 2; ++up)
++                    short_plane(negative, shared, up);
++        return 0;
++    }
++    for (unsigned f = 0; f < sizeof(formats)/sizeof(*formats); ++f)
++        for (unsigned n = 0; n < sizeof(widths)/sizeof(*widths); ++n)
++            for (unsigned k = 0; k < sizeof(heights)/sizeof(*heights); ++k)
++                for (int order = 0; order < 4; ++order)
++                    for (int up = 0; up < 2; ++up)
++                        for (int negative = 0; negative < 2; ++negative)
++                            for (int shared = 0; shared < 2; ++shared) {
++                                int flags = AV_FRAME_FLAG_KEY | ((order & 1) ? AV_FRAME_FLAG_INTERLACED : 0) |
++                                            ((order & 2) ? AV_FRAME_FLAG_TOP_FIELD_FIRST : 0);
++                                int copied = shared && (order & 1) && (order >> 1) != up;
++                                for (int dst_neg = 0; dst_neg <= copied; ++dst_neg)
++                                    graph(av_get_pix_fmt(formats[f]), widths[n], heights[k], flags, up,
++                                          negative, shared, dst_neg, 0);
++                            }
++    for (unsigned f = 0; f < sizeof(formats)/sizeof(*formats); ++f)
++        for (int negative = 0; negative < 2; ++negative)
++            graph(av_get_pix_fmt(formats[f]), 7, 5, AV_FRAME_FLAG_INTERLACED, 1, negative, 1, 0, 1);
++    return 0;
++}
+diff --git a/ports/ffmpeg/fieldorder/bench.py b/ports/ffmpeg/fieldorder/bench.py
+new file mode 100644
+index 000000000..0959f5619
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/bench.py
+@@ -0,0 +1,52 @@
++"""Time complete FFmpeg rawvideo field-order conversions on an assigned Linux CPU."""
++import argparse
++import json
++from pathlib import Path
++import statistics
++import subprocess
++import time
++
++
++def compare(root, work, cpu, repeats):
++    work.mkdir(parents=True, exist_ok=True)
++    results = []
++    for width, height, count in ((352, 288, 2048), (1920, 1080, 256)):
++        row = bytes((3 + 7 * x) & 255 for x in range(width))
++        source = work / f"{width}x{height}.gray"
++        raw = b"".join(bytes((v + 19 * y) & 255 for v in row) for y in range(height))
++        source.write_bytes(raw)
++        for up, graph in ((True, "copy,setfield=bff,fieldorder=tff"), (False, "copy,setfield=tff,fieldorder=bff")):
++            arms = ("stock", "vive")
++            args = ["-v", "error", "-y", "-stream_loop", "-1", "-f", "rawvideo", "-pixel_format", "gray",
++                    "-video_size", f"{width}x{height}", "-i", source, "-filter_threads", "1", "-vf", graph,
++                    "-threads", "1", "-c:v", "rawvideo", "-f", "rawvideo", "-frames:v"]
++            def command(arm, frames, output):
++                return ["taskset", "-c", str(cpu), root / arm / "ffmpeg", *args, str(frames), output]
++            rows = [raw[p:p + width] for p in range(0, len(raw), width)]
++            expected = b"".join(rows[1:] + [rows[-2]] if up else [rows[1]] + rows[:-1])
++            for arm in arms:
++                assert subprocess.check_output(command(arm, 1, "pipe:1")) == expected
++                subprocess.run(command(arm, count, "/dev/null"), check=True)
++            times = {a: [] for a in arms}
++            for i in range(repeats):
++                for arm in arms[::1 if i % 2 == 0 else -1]:
++                    start = time.perf_counter_ns()
++                    subprocess.run(command(arm, count, "/dev/null"), check=True)
++                    times[arm].append((time.perf_counter_ns() - start) / 1e9)
++            ratios = [v / s for s, v in zip(times["stock"], times["vive"])]
++            results.append(dict(width=width, height=height, frames=count, graph=graph, seconds=times,
++                                paired_median=statistics.median(ratios), ratio_range=[min(ratios), max(ratios)]))
++    return results
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    for key in ("build", "work", "report"):
++        parser.add_argument("--" + key, type=Path, required=True)
++    parser.add_argument("--cpu", type=int, required=True)
++    parser.add_argument("--repeats", type=int, default=9)
++    a = parser.parse_args()
++    result = compare(a.build.resolve(), a.work.resolve(), a.cpu, a.repeats)
++    a.report.write_text(json.dumps(result, indent=2) + "\n")
++    for row in result:
++        print(row["width"], row["height"], row["graph"], round(row["paired_median"], 3))
+diff --git a/ports/ffmpeg/fieldorder/build.py b/ports/ffmpeg/fieldorder/build.py
+new file mode 100644
+index 000000000..85f2682c9
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/build.py
+@@ -0,0 +1,82 @@
++"""Build FFmpeg's registered fieldorder filter against its original C or checked Vive implementation."""
++import argparse
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from setparams.build import SAN
++from upstream.build import prepare
++
++FLAGS = [
++    # The original fieldorder FATE source graph uses FFmpeg's GPL interlace filter.
++    "--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc", "--disable-debug", "--enable-gpl",
++    "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe,md5",
++    "--enable-demuxer=rawvideo,nut,image2", "--enable-muxer=rawvideo,nut,framecrc,crc",
++    "--enable-encoder=rawvideo,ffv1,pcm_s16le", "--enable-decoder=rawvideo,ffv1,pgmyuv",
++    "--enable-filter=fieldorder,setfield,interlace,scale,format,showinfo,split,copy",
++]
++
++
++def library(out, native, cc, runtime=None, plane=None, frame=None, flags=()):
++    out.mkdir(parents=True, exist_ok=True)
++    runtime = runtime or native.resolve().parents[3] / "runtime"
++    objects = []
++    for name in ("format", "move", "copy", "frame"):
++        p = (frame or HERE / "frame.vive") if name == "frame" else (plane or HERE / "plane.vive")
++        entry = "fieldorder_" + name
++        generated = out / (entry + ".c")
++        cmd = [native, "export", p, entry, "vive_" + entry]
++        if name == "frame":
++            cmd.extend(["--trust-foreign-module", p])
++        with generated.open("wb") as dest:
++            subprocess.run(cmd, stdout=dest, check=True)
++        obj = generated.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O2", "-fPIC", *flags, "-I", runtime, "-include",
++                        HERE / "vive_fieldorder.h", "-c", generated, "-o", obj], check=True)
++        objects.append(obj)
++    for header in ("vive_fieldorder.h", "fieldorder_adapter.h"):
++        shutil.copyfile(HERE / header, out / header)
++    archive = out / "libvive_fieldorder.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(a):
++    out = a.out.resolve()
++    src, target = out / ("src-" + a.mode), out / a.mode
++    target.mkdir(parents=True, exist_ok=True)
++    prepare(src, a.archive.resolve())
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
++    configure = [src / "configure", *FLAGS, "--cc=" + a.cc]
++    cflags, ldflags = (SAN.copy(), SAN.copy()) if a.sanitize else ([], [])
++    if a.mode == "vive":
++        patch = HERE / "ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env,
++                          capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        provider = out / "provider"
++        library(provider, a.native_c.resolve(), a.cc, flags=cflags)
++        configure.append("--enable-libvive-fieldorder")
++        cflags.append("-I" + str(provider))
++        ldflags.append("-L" + str(provider))
++    if cflags:
++        configure.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        configure.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run(configure, cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(a.jobs), "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("out", "archive", "native-c"):
++        p.add_argument("--" + key, type=Path, required=True)
++    p.add_argument("--mode", choices=("stock", "vive"), required=True)
++    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    p.add_argument("-j", dest="jobs", type=int, default=2)
++    p.add_argument("--sanitize", action="store_true")
++    build(p.parse_args())
+diff --git a/ports/ffmpeg/fieldorder/check.py b/ports/ffmpeg/fieldorder/check.py
+new file mode 100644
+index 000000000..c500ce590
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/check.py
+@@ -0,0 +1,75 @@
++"""Compare the original registered filter's frame bytes, format negotiation and failure paths."""
++import argparse
++from collections import Counter
++import json
++from pathlib import Path
++import subprocess
++
++from build import HERE, SAN
++
++
++def client(root, arm, work, name, cc, sanitize):
++    target = root / arm
++    libraries = [target / ("lib" + lib) / ("lib" + lib + ".a") for lib in
++                 ("avfilter", "avformat", "avcodec", "swscale", "swresample", "avutil")]
++    if arm == "vive":
++        libraries.append(root / "provider/libvive_fieldorder.a")
++    wrappers = {"api": "ff_get_video_buffer", "query": "ff_add_format"}
++    exe = work / (name + "-" + arm)
++    subprocess.run([cc, "-std=c11", "-O2", *(SAN if sanitize else []), "-I", target, "-I", root / ("src-" + arm),
++                    HERE / (name + ".c"), "-Wl,--wrap=" + wrappers[name], *libraries, "-lm", "-lpthread", "-o", exe],
++                   check=True)
++    return exe
++
++
++def compare(root, work, cc, sanitize):
++    work.mkdir(parents=True, exist_ok=True)
++    data = {}
++    arms = ("stock", "vive")
++    for name in ("api", "query"):
++        outputs = []
++        for arm in arms:
++            exe = client(root, arm, work, name, cc, sanitize)
++            p = subprocess.run([exe], capture_output=True, timeout=180)
++            if p.returncode:
++                raise RuntimeError((arm, name, p.returncode, p.stdout[-300:], p.stderr[-1000:]))
++            outputs.append(p.stdout)
++        assert outputs[0] == outputs[1], name
++        data[name] = outputs[0].decode().splitlines()
++    matrix, categories, formats, allocated, raw_bytes = 0, Counter(), set(), 0, 0
++    for row in data["api"]:
++        _, fmt, w, h, flags, up, neg_in, shared, neg_out, fail, calls, ret, pixels = row.split(" ", 12)
++        matrix += 1
++        formats.add(fmt)
++        raw_bytes += len(bytes.fromhex(pixels))
++        allocated += int(calls)
++        categories[(int(neg_in), int(shared), int(neg_out), int(fail))] += 1
++        assert int(ret) == (-12 if int(fail) else 0)
++    negotiated = {row.split()[1]: int(row.split()[2]) for row in data["query"] if row.startswith("format ")}
++    imports = {}
++    for arm in arms:
++        nm = subprocess.check_output(["nm", "-u", root / arm / "libavfilter/vf_fieldorder.o"], text=True)
++        imports[arm] = sorted(line.split()[-1] for line in nm.splitlines() if "vive_fieldorder_" in line)
++    assert imports == {"stock": [], "vive": ["vive_fieldorder_copy", "vive_fieldorder_format",
++                                            "vive_fieldorder_frame", "vive_fieldorder_move"]}
++    invalid = subprocess.check_output([work / "api-vive", "--short-plane"], text=True).splitlines()
++    assert len(invalid) == 8
++    return dict(sanitized=sanitize, compared_graphs=matrix, physical_active_bytes=raw_bytes,
++                allocation_attempts=allocated, formats=sorted(formats), heights=[1, 2, 3, 5, 8], widths=[1, 7, 18],
++                categories=[dict(negative_input=bool(a), shared=bool(b), negative_output=bool(c), refusal=bool(d),
++                                 graphs=count) for (a,b,c,d),count in sorted(categories.items())],
++                format_negotiation=negotiated, queried_allocations=[r for r in data["query"] if r.startswith("query")],
++                checked_imports=imports, checked_short_planes=invalid)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("build", "work", "report"):
++        p.add_argument("--" + key, type=Path, required=True)
++    p.add_argument("--cc", default="cc")
++    p.add_argument("--sanitize", action="store_true")
++    a = p.parse_args()
++    answer = compare(a.build, a.work, a.cc, a.sanitize)
++    a.report.write_text(json.dumps(answer, indent=2) + "\n")
++    print(answer["compared_graphs"], "public graphs,", answer["physical_active_bytes"], "pixel bytes,",
++          len(answer["format_negotiation"]), "pixel descriptors")
+diff --git a/ports/ffmpeg/fieldorder/controls.py b/ports/ffmpeg/fieldorder/controls.py
+new file mode 100644
+index 000000000..2446a220e
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/controls.py
+@@ -0,0 +1,89 @@
++"""Observe three one-line Vive changes through the original FFmpeg filter graph."""
++import argparse
++import json
++from pathlib import Path
++import shlex
++import subprocess
++
++from build import HERE, library
++from media import FORMATS, observe, frames, packed
++
++
++CHANGES = {
++    "row": ("plane", "next: set src adjacent", "next: set src step"),
++    "flag": ("frame", "shift: xor changed flags top", "shift: set changed flags"),
++    "format": ("plane", "color: eq components 0 -> refuse chroma", "color: eq components 1 -> chroma refuse"),
++}
++
++
++def changed_cli(root, native, cc, out, change):
++    module, before, after = CHANGES[change]
++    directory = out / "ports/ffmpeg/fieldorder"
++    directory.mkdir(parents=True, exist_ok=True)
++    core = out / "core"
++    if not core.exists():
++        core.symlink_to(native.resolve().parents[3], target_is_directory=True)
++    source = directory / (module + ".vive")
++    original = (HERE / source.name).read_text()
++    assert original.count(before) == 1
++    source.write_text(original.replace(before, after))
++    library(out, native, cc, **{module: source})
++    target = root / "vive"
++    lines = subprocess.check_output(["make", "-snW", "libavfilter/libavfilter.a", "V=1", "ffmpeg_g"],
++                                    cwd=target, text=True).splitlines()
++    cmd, = (shlex.split(line) for line in lines if " -o ffmpeg_g " in line)
++    cmd[cmd.index("ffmpeg_g")] = str(out / "ffmpeg")
++    provider = "-L" + str(root / "provider")
++    assert provider in cmd
++    subprocess.run(["-L" + str(out) if arg == provider else arg for arg in cmd], cwd=target, check=True)
++
++
++def negotiate(exe, fmt):
++    w, h, _ = FORMATS[fmt]
++    raw = packed(frames(fmt)[0])
++    cmd = [exe / "ffmpeg", "-v", "error", "-noauto_conversion_filters", "-f", "rawvideo", "-video_size", f"{w}x{h}",
++           "-pixel_format", fmt, "-i", "pipe:0", "-vf", "fieldorder", "-threads", "1", "-c:v", "rawvideo",
++           "-f", "rawvideo", "pipe:1"]
++    proc = subprocess.run(cmd, input=raw, capture_output=True, timeout=30)
++    if proc.returncode == 0:
++        assert proc.stdout == raw
++    return proc.returncode, len(proc.stdout)
++
++
++def control(root, native, cc, work, name):
++    new = work / name
++    changed_cli(root, native, cc, new, name)
++    arms = (root / "stock", root / "vive", new)
++    if name == "format":
++        result = [negotiate(arm, "yuv422p") for arm in arms]
++        assert result[0] == result[1] == (0, 95) and result[2][0] and result[2][1] == 0, result
++        assert all(negotiate(arm, "gray") == (0, 45) for arm in arms)
++        return dict(format="yuv422p", stock=list(result[0]), changed=list(result[2]), gray=[0, 45])
++    field_up = "setfield=bff,fieldorder=tff"
++    output = [observe(arm, arms[0], new, "gray", field_up, "up", True, True, verify=arm != new) for arm in arms]
++    assert output[0] == output[1]
++    pixels = [o[3] for o in output]
++    delta = [i for i, (a, b) in enumerate(zip(pixels[0], pixels[2])) if a != b]
++    stock_order, changed_order = output[0][2], output[2][2]
++    if name == "row":
++        assert delta and stock_order == changed_order == ["T"] * 5
++        independent, mode = "setfield=tff,fieldorder=bff", "down"
++    else:
++        assert not delta and stock_order == ["T"] * 5 and changed_order == ["B"] * 5
++        independent, mode = "setfield=prog,fieldorder=tff", "skip"
++    reference, changed = [observe(arm, arms[0], new, "gray", independent, mode, True, True) for arm in (arms[0], new)]
++    assert reference == changed, independent
++    return dict(graph=field_up, decoded_bytes=len(pixels[0]), differing_bytes=len(delta),
++                first_difference=[delta[0], pixels[0][delta[0]], pixels[2][delta[0]]] if delta else None,
++                stock_order=stock_order, changed_order=changed_order, independent_graph=independent)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("build", "native-c", "work", "report"):
++        p.add_argument("--" + key, type=Path, required=True)
++    p.add_argument("--cc", default="cc")
++    a = p.parse_args()
++    result = {name: control(a.build.resolve(), a.native_c.resolve(), a.cc, a.work.resolve(), name) for name in CHANGES}
++    a.report.write_text(json.dumps(result, indent=2) + "\n")
++    print(len(result), "checked changes observed in the registered fieldorder filter")
+diff --git a/ports/ffmpeg/fieldorder/ffmpeg.patch b/ports/ffmpeg/fieldorder/ffmpeg.patch
+new file mode 100644
+index 000000000..7b28619eb
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/ffmpeg.patch
+@@ -0,0 +1,89 @@
++--- a/configure
+++++ b/configure
++@@ -217,6 +217,7 @@
++   --enable-libaom          enable AV1 video encoding/decoding via libaom [no]
++   --enable-libaribb24      enable ARIB text and caption decoding via libaribb24 [no]
++   --enable-libaribcaption  enable ARIB text and caption decoding via libaribcaption [no]
+++  --enable-libvive-fieldorder enable checked field-order conversion [no]
++   --enable-libass          enable libass subtitles rendering,
++                            needed for subtitles and ass filter [no]
++   --enable-libbluray       enable BluRay reading using libbluray [no]
++@@ -2023,6 +2024,7 @@
++ "
++ 
++ EXTERNAL_LIBRARY_LIST="
+++    libvive_fieldorder
++     $EXTERNAL_LIBRARY_GPL_LIST
++     $EXTERNAL_LIBRARY_NONFREE_LIST
++     $EXTERNAL_LIBRARY_VERSION3_LIST
++@@ -4297,7 +4299,7 @@
++ avdevice_deps="avformat avcodec avutil"
++ avdevice_suggest="libm stdatomic"
++ avfilter_deps="avutil"
++-avfilter_suggest="libm stdatomic zlib spirv_library"
+++avfilter_suggest="libvive_fieldorder libm stdatomic zlib spirv_library"
++ avformat_deps="avcodec avutil"
++ avformat_suggest="libm network zlib stdatomic"
++ avutil_suggest="clock_gettime ffnvcodec gcrypt libm zlib libdrm libmfx opencl openssl user32 vaapi vulkan videotoolbox corefoundation corevideo coremedia bcrypt stdatomic"
++@@ -7397,6 +7399,7 @@
++ 
++ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
++ 
+++enabled libvive_fieldorder && require libvive_fieldorder vive_fieldorder.h vive_fieldorder_format -lvive_fieldorder
++ enabled libvpx            && {
++     enabled libvpx_vp8_decoder && {
++         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
++--- a/libavfilter/vf_fieldorder.c
+++++ b/libavfilter/vf_fieldorder.c
++@@ -38,6 +38,10 @@
++     int          line_size[4]; ///< bytes of pixel data per line for each plane
++ } FieldOrderContext;
++ 
+++#if CONFIG_LIBVIVE_FIELDORDER
+++#include <fieldorder_adapter.h>
+++#endif
+++
++ static int query_formats(const AVFilterContext *ctx,
++                          AVFilterFormatsConfig **cfg_in,
++                          AVFilterFormatsConfig **cfg_out)
++@@ -51,11 +55,18 @@
++     formats = NULL;
++     while ((desc = av_pix_fmt_desc_next(desc))) {
++         enum AVPixelFormat pix_fmt = av_pix_fmt_desc_get_id(desc);
+++#if CONFIG_LIBVIVE_FIELDORDER
+++        uint64_t admitted;
+++        vive_fieldorder_format(desc->flags, AV_PIX_FMT_FLAG_HWACCEL | AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_BITSTREAM,
+++                               desc->nb_components, desc->log2_chroma_h, &admitted);
+++        if (admitted && (ret = ff_add_format(&formats, pix_fmt)) < 0)
+++#else
++         if (!(desc->flags & AV_PIX_FMT_FLAG_HWACCEL ||
++                 desc->flags & AV_PIX_FMT_FLAG_PAL     ||
++                 desc->flags & AV_PIX_FMT_FLAG_BITSTREAM) &&
++             desc->nb_components && !desc->log2_chroma_h &&
++             (ret = ff_add_format(&formats, pix_fmt)) < 0)
+++#endif
++             return ret;
++     }
++     return ff_set_common_formats2(ctx, cfg_in, cfg_out, formats);
++@@ -73,6 +84,13 @@
++ {
++     AVFilterContext   *ctx     = inlink->dst;
++     FieldOrderContext *s       = ctx->priv;
+++#if CONFIG_LIBVIVE_FIELDORDER
+++    uint64_t status;
+++    return vive_fieldorder_frame((uintptr_t)inlink, (uintptr_t)frame, frame->height, frame->flags,
+++                                 AV_FRAME_FLAG_INTERLACED, AV_FRAME_FLAG_TOP_FIELD_FIRST, s->dst_tff,
+++                                 (int64_t)AVERROR(ENOMEM), (int64_t)AVERROR_INVALIDDATA, &status)
+++           ? (int)status : AVERROR_BUG;
+++#else
++     AVFilterLink      *outlink = ctx->outputs[0];
++     int h, plane, src_line_step, dst_line_step, line_size, line;
++     uint8_t *dst, *src;
++@@ -150,6 +168,7 @@
++     if (frame != out)
++         av_frame_free(&frame);
++     return ff_filter_frame(outlink, out);
+++#endif
++ }
++ 
++ #define OFFSET(x) offsetof(FieldOrderContext, x)
+diff --git a/ports/ffmpeg/fieldorder/fieldorder_adapter.h b/ports/ffmpeg/fieldorder/fieldorder_adapter.h
+new file mode 100644
+index 000000000..6621e5d94
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/fieldorder_adapter.h
+@@ -0,0 +1,73 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Included from FFmpeg's vf_fieldorder.c after FieldOrderContext. */
++#include <vive_fieldorder.h>
++
++bool ff_vive_field_writable(uint64_t raw, uint64_t *value)
++{
++    *value = av_frame_is_writable((AVFrame *)(uintptr_t)raw);
++    return true;
++}
++
++bool ff_vive_field_alloc(uint64_t link, uint64_t raw, uint64_t *allocated)
++{
++    AVFilterLink *input = (AVFilterLink *)(uintptr_t)link;
++    AVFilterLink *out = input->dst->outputs[0];
++    AVFrame *frame = ff_get_video_buffer(out, out->w, out->h);
++    if (!frame)
++        return false;
++    av_frame_copy_props(frame, (AVFrame *)(uintptr_t)raw);
++    *allocated = (uintptr_t)frame;
++    return true;
++}
++
++bool ff_vive_field_plane(uint64_t link, uint64_t source, uint64_t target, uint64_t index,
++                         uint64_t height, uint64_t up, uint64_t *present)
++{
++    AVFilterLink *input = (AVFilterLink *)(uintptr_t)link;
++    const FieldOrderContext *s = input->dst->priv;
++    AVFrame *src = (AVFrame *)(uintptr_t)source, *dst = (AVFrame *)(uintptr_t)target;
++    AVBufferRef *in, *out;
++    uint64_t so, doff, done;
++    *present = !!src->data[index] && src->linesize[index];
++    if (!*present)
++        return true;
++    in = av_frame_get_plane_buffer(src, index);
++    if (!in)
++        return false;
++    so = src->data[index] - in->data;
++    if (src == dst)
++        return vive_fieldorder_move(in->data, in->size, so, src->linesize[index], s->line_size[index], height, up, &done);
++    out = av_frame_get_plane_buffer(dst, index);
++    if (!out)
++        return false;
++    doff = dst->data[index] - out->data;
++    return vive_fieldorder_copy(in->data, in->size, out->data, out->size, so, src->linesize[index],
++                                doff, dst->linesize[index], s->line_size[index], height, up, &done);
++}
++
++bool ff_vive_field_send(uint64_t link, uint64_t raw, uint64_t flags, uint64_t *status)
++{
++    AVFilterLink *input = (AVFilterLink *)(uintptr_t)link;
++    AVFrame *frame = (AVFrame *)(uintptr_t)raw;
++    frame->flags = (int)flags;
++    *status = (uint64_t)(int64_t)ff_filter_frame(input->dst->outputs[0], frame);
++    return true;
++}
++
++bool ff_vive_field_free(uint64_t raw)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)raw;
++    av_frame_free(&frame);
++    return true;
++}
++
++bool ff_vive_field_log(uint64_t link, uint64_t reason)
++{
++    AVFilterLink *input = (AVFilterLink *)(uintptr_t)link;
++    if (reason < 2)
++        av_log(input->dst, AV_LOG_VERBOSE, "Skipping %s.\n",
++               reason ? "frame with same field order" : "progressive frame");
++    else
++        av_log(input->dst, AV_LOG_TRACE, "picture will move %s one line\n", reason == 2 ? "up" : "down");
++    return true;
++}
+diff --git a/ports/ffmpeg/fieldorder/frame.vive b/ports/ffmpeg/fieldorder/frame.vive
+new file mode 100644
+index 000000000..9549bcea1
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/frame.vive
+@@ -0,0 +1,85 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavfilter/vf_fieldorder.c, Copyright (c) 2011 Mark Himsley.
++import storage
++
++resource FieldFrame handle:word
++
++private foreign trusted nounwind proc writable c ff_vive_field_writable in raw:word value?:word ok = value err =
++private foreign trusted nounwind proc allocate c ff_vive_field_alloc in link:word raw:word allocated?:word ok = allocated err =
++private foreign trusted nounwind proc plane c ff_vive_field_plane in link:word src:word dst:word index:word h:word up:word exists?:word ok = exists err =
++private foreign trusted nounwind proc submit c ff_vive_field_send in link:word raw:word flags:word code?:word ok = code err =
++private foreign trusted nounwind proc release c ff_vive_field_free in raw:word ok = err =
++private foreign trusted nounwind proc diagnostic c ff_vive_field_log in link:word reason:word ok = err =
++
++private proc dispose in frame:FieldFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call release raw -> done done
++done: return ok
++end
++
++private proc deliver in frame:FieldFrame link:word flags:word status?:word ok link flags status err link flags
++  locals raw:word
++  unpack frame raw
++  call submit link raw flags status ?
++  return ok
++end
++
++# FFmpeg represents missing planes with a null data pointer or zero linesize.
++# Stop at the first absent plane or after the fourth video plane.
++private proc planes in link:word src:word dst:word h:word up:word ok = err =
++  locals index:word exists?:word
++  set index 0
++next: lt index 4 -> move done
++move: call plane link src dst index h up exists ?
++  eq exists 0 -> done advance
++advance: drop exists
++  add index index 1
++  jump next
++done: return ok
++end
++
++# The input always has one owner in this callback. A shared input acquires a
++# second frame, frees the original after the copy and transfers the result.
++proc fieldorder_frame in link:word raw:word h:word flags:word interlace:word top:word up:word nomem:word invalid:word status?:word ok = status err =
++  locals source:FieldFrame output:FieldFrame handle:word allocated?:word present:word first:word changed:word reason:word unique?:word
++  set handle raw
++  pack source handle
++  and present flags interlace
++  eq present 0 -> progressive test_order
++progressive: set reason 0
++  jump skip
++test_order: and first flags top
++  eq first 0 -> bottom top_first
++bottom: eq up 0 -> same shift_up
++top_first: eq up 0 -> shift_down same
++same: set reason 1
++skip: call diagnostic link reason -> pass pass
++pass: call deliver source link flags status ?
++  return ok
++shift_up: set reason 2
++  jump shift
++shift_down: set reason 3
++shift: xor changed flags top
++  call writable raw unique else bad_single
++  eq unique 0 -> shared single
++single: call diagnostic link reason -> move move
++move: set handle raw
++  call planes link raw handle h up else bad_single
++  call deliver source link changed status ?
++  return ok
++shared: call allocate link raw allocated else no_output
++  set handle allocated
++  pack output handle
++  call diagnostic link reason -> copy copy
++copy: call planes link raw allocated h up else bad_pair
++  call dispose source -> send send
++send: call deliver output link changed status ?
++  return ok
++bad_pair: call dispose output -> bad_single bad_single
++bad_single: set status invalid
++  call dispose source -> done done
++no_output: set status nomem
++  call dispose source -> done done
++done: return ok
++end
+diff --git a/ports/ffmpeg/fieldorder/media.py b/ports/ffmpeg/fieldorder/media.py
+new file mode 100644
+index 000000000..43f9943f2
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/media.py
+@@ -0,0 +1,141 @@
++"""Compare file, pipe and frame-timeline field order with original FFmpeg and FFprobe."""
++import argparse
++import json
++from pathlib import Path
++import re
++import subprocess
++import sys
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++from aspect.pipe import collect
++
++FORMATS = {"gray": (9, 5, [9]), "rgba": (7, 7, [28]), "yuv422p": (9, 5, [9, 5, 5]),
++           "yuva444p": (7, 3, [7]*4), "gbrp10le": (7, 5, [14]*3)}
++GRAPHS = (("setfield=bff,fieldorder=tff", "up"), ("setfield=tff,fieldorder=bff", "down"),
++          ("setfield=prog,fieldorder=tff", "skip"), ("setfield=tff,fieldorder=tff", "skip"),
++          ("setfield=tff,fieldorder=bff:enable='lt(n,2)'", "timeline"))
++
++
++def run(argv, data=None):
++    p = subprocess.run(argv, input=data, capture_output=True, timeout=40)
++    if p.returncode:
++        raise ValueError((argv, p.returncode, p.stderr[-1200:]))
++    return p
++
++
++def frames(fmt):
++    _, h, widths = FORMATS[fmt]
++    def row(i, p, y, width):
++        base = i*29 + p*47 + y*19 + 3
++        if fmt == "gbrp10le":
++            return b"".join(((base*3 + x*17) & 1023).to_bytes(2, "little") for x in range(width//2))
++        return bytes((base + x*7) & 255 for x in range(width))
++    return [[[row(i, p, y, n) for y in range(h)]
++             for p,n in enumerate(widths)] for i in range(5)]
++
++
++def packed(planes):
++    return b"".join(row for plane in planes for row in plane)
++
++
++def expected(image, mode, shared, index):
++    if mode == "skip" or (mode == "timeline" and index >= 2):
++        return packed(image)
++    planes = []
++    for rows in image:
++        if mode == "up":
++            planes.append(rows[1:] + [rows[-3 if shared else -2]])
++        else:
++            planes.append([rows[2 if shared else 1]] + rows[:-1])
++    return packed(planes)
++
++
++def observe(tools, decoder, work, fmt, graph, mode, pipe_in, pipe_out, verify=True, force_writable=True):
++    w,h,_ = FORMATS[fmt]
++    images = frames(fmt)
++    raw = b"".join(packed(fr) for fr in images)
++    src, dst = work / "input.raw", work / "encoded.nut"
++    src.write_bytes(raw)
++    cmd = [tools / "ffmpeg", "-hide_banner", "-loglevel", "info", "-y", "-fflags", "+bitexact", "-f", "rawvideo",
++           "-pixel_format", fmt, "-video_size", f"{w}x{h}", "-framerate", "7", "-i", "pipe:0" if pipe_in else src,
++           "-filter_threads", "1", "-vf", ("copy," if force_writable else "") + graph + ",showinfo", "-threads", "1", "-c:v", "ffv1", "-level", "3",
++           "-flags", "+bitexact", "-fflags", "+bitexact", "-f", "nut", "pipe:1" if pipe_out else dst]
++    proc = run(cmd, raw if pipe_in else None)
++    encoded = proc.stdout if pipe_out else dst.read_bytes()
++    order = re.findall(r"\bi:([PTB])\s", proc.stderr.decode())
++    probe = json.loads(run([decoder / "ffprobe", "-v", "error", "-show_entries",
++                            "stream=width,height,pix_fmt,field_order:frame=pts,interlaced_frame,top_field_first",
++                            "-of", "json", "-i", "pipe:0"], encoded).stdout)
++    decoded = run([decoder / "ffmpeg", "-v", "error", "-i", "pipe:0", "-threads", "1", "-pix_fmt", fmt,
++                   "-f", "rawvideo", "pipe:1"], encoded).stdout
++    assert len(probe["frames"]) == len(order) == 5 and len(decoded) == len(raw)
++    paths = []
++    if verify:
++        size = len(raw) // len(images)
++        for i, original in enumerate(images):
++            actual = decoded[i*size:(i+1)*size]
++            matches = [label for label,shared in (("writable",False),("held",True))
++                       if actual == expected(original, mode, shared, i)]
++            assert matches, (fmt, graph, i, actual[:12])
++            if force_writable:
++                assert "writable" in matches, (fmt, graph, i, matches)
++            paths.append(matches)
++        predicted = {"up": ["T"]*5, "down": ["B"]*5, "timeline": ["B"]*2+["T"]*3}
++        assert order == predicted.get(mode, ["P" if "prog" in graph else "T"]*5), (graph, order)
++    return encoded, probe, order, decoded, paths
++
++
++def verify_media(root, work):
++    work.mkdir(parents=True, exist_ok=True)
++    results = []
++    for fmt in FORMATS:
++        for graph, mode in GRAPHS:
++            for pipe_in, pipe_out in ((False, False), (True, False), (False, True), (True, True)):
++                pair = [observe(root / arm, root / "stock", work, fmt, graph, mode, pipe_in, pipe_out)
++                        for arm in ("stock", "vive")]
++                assert pair[0] == pair[1], (fmt, graph, pipe_in, pipe_out)
++                encoded, _, order, decoded, paths = pair[0]
++                results.append(dict(format=fmt, graph=graph, input_pipe=pipe_in, output_pipe=pipe_out,
++                                    bytes=len(decoded), encoded=len(encoded), order=order, matching_paths=paths))
++    live = []
++    for graph in ("setfield=bff,fieldorder=tff", "setfield=tff,fieldorder=bff", "setfield=prog,fieldorder=tff"):
++        streams = [collect(root / a / "ffmpeg", graph) for a in ("stock", "vive")]
++        assert streams[0] == streams[1]
++        live.append(dict(graph=graph, frames=6, first_and_fourth_before_eof=True))
++    options = []
++    for graph, mode in (("setfield=bff,fieldorder", "up"), ("setfield=bff,fieldorder=order=1", "up"),
++                        ("setfield=tff,fieldorder=order=0", "down")):
++        pair = [observe(root / arm, root / "stock", work, "gray", graph, mode, True, True) for arm in ("stock", "vive")]
++        assert pair[0] == pair[1]
++        options.append(dict(graph=graph, output=pair[0][2]))
++    for value in ("-1", "2", "unknown"):
++        graph = "fieldorder=order=" + value
++        for arm in ("stock", "vive"):
++            args = [root / arm / "ffmpeg", "-v", "error", "-f", "rawvideo", "-video_size", "9x5", "-pixel_format", "gray",
++                    "-i", "pipe:0", "-vf", graph, "-threads", "1", "-c:v", "rawvideo", "-f", "rawvideo", "pipe:1"]
++            result = subprocess.run(args, input=bytes(45), capture_output=True, timeout=30)
++            assert result.returncode and not result.stdout and b"order" in result.stderr
++        options.append(dict(graph=graph, refused=True))
++    scheduler = []
++    for graph, mode in GRAPHS[:2]:
++        for use_pipe in (False, True):
++            pair = [observe(root / arm, root / "stock", work, "gray", graph, mode, use_pipe, use_pipe, force_writable=False)
++                    for arm in ("stock", "vive")]
++            # The FFmpeg scheduler may keep a second decoder reference during
++            # any frame. Both outputs above are independently checked against
++            # the two original custody rules, including every border byte.
++            assert pair[0][1:3] == pair[1][1:3]
++            if pair[0][4] == pair[1][4]:
++                assert pair[0] == pair[1]
++            scheduler.append(dict(graph=graph, pipe=use_pipe, stock=pair[0][4], vive=pair[1][4]))
++    return dict(media=results, live=live, options=options, decoder_refs=scheduler)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("build", "work", "report"):
++        p.add_argument("--" + key, type=Path, required=True)
++    a = p.parse_args()
++    result = verify_media(a.build, a.work)
++    a.report.write_text(json.dumps(result, indent=2) + "\n")
++    print(len(result["media"]), "file/pipe FFV1/NUT cases and", len(result["live"]), "live inputs")
+diff --git a/ports/ffmpeg/fieldorder/plane.vive b/ports/ffmpeg/fieldorder/plane.vive
+new file mode 100644
+index 000000000..00d54e335
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/plane.vive
+@@ -0,0 +1,80 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavfilter/vf_fieldorder.c, Copyright (c) 2011 Mark Himsley.
++import ../../../core/std/byte_ranges.vive
++
++proc fieldorder_format in flags:word excluded:word components:word chroma_h:word admitted?:word ok = admitted err =
++  locals masked:word
++  and masked flags excluded
++  eq masked 0 -> color refuse
++color: eq components 0 -> refuse chroma
++chroma: eq chroma_h 0 -> accept refuse
++accept: set admitted 1
++  return ok
++refuse: set admitted 0
++  return ok
++end
++
++# The last destination row reads the penultimate row of the same field.
++# For heights one and two the original filter uses zero source/destination step.
++private proc fieldorder_rows in h:word up:word step:word out?:word src?:word ok = out src err =
++  locals row:word adjacent:word last:word
++  lt h 3 -> tiny ordered
++tiny: set out 0
++  set src 0
++  return ok
++ordered: eq up 0 -> down forward
++forward: set out step
++  add adjacent step 1
++  lt adjacent h -> next up_edge
++next: set src adjacent
++  return ok
++up_edge: sub src step 2
++  return ok
++down: sub last h 1
++  sub row last step
++  set out row
++  eq row 0 -> down_edge previous
++previous: sub src row 1
++  return ok
++down_edge: set src 2
++  return ok
++end
++
++# Signed linesizes are carried in a word; the origin is relative to the real
++# AVBuffer. A valid negative-stride logical row maps to a nonnegative offset.
++proc fieldorder_move in plane:mutbytes origin:word stride:word width:word h:word up:word rows_done?:word ok = rows_done err =
++  locals step:word dst?:word src?:word a:word b:word
++  set step 0
++rows: lt step h -> copy done
++copy: call fieldorder_rows h up step dst src ?
++  mul a src stride
++  add a origin a
++  mul b dst stride
++  add b origin b
++  call byte_move plane a b width ?
++  drop dst
++  drop src
++  add step step 1
++  jump rows
++done: set rows_done step
++  return ok
++end
++
++proc fieldorder_copy in src:bytes dst:mutbytes so:word ss:word doff:word ds:word width:word h:word up:word rows_done?:word ok = rows_done err =
++  locals step:word to?:word from?:word a:word b:word written?:word
++  set step 0
++rows: lt step h -> copy done
++copy: call fieldorder_rows h up step to from ?
++  mul a from ss
++  add a so a
++  mul b to ds
++  add b doff b
++  call byte_copy src[a,width] dst[b,width] written ?
++  drop written
++  drop to
++  drop from
++  add step step 1
++  jump rows
++done: set rows_done step
++  return ok
++end
+diff --git a/ports/ffmpeg/fieldorder/query.c b/ports/ffmpeg/fieldorder/query.c
+new file mode 100644
+index 000000000..8a8b17769
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/query.c
+@@ -0,0 +1,67 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <limits.h>
++#include <stdio.h>
++#include "libavfilter/avfilter.h"
++#include "libavfilter/filters.h"
++#include "libavfilter/formats.h"
++#include "libavutil/avassert.h"
++#include "libavutil/mem.h"
++#include "libavutil/pixdesc.h"
++
++static int allocation, fail_at;
++int __real_ff_add_format(AVFilterFormats **list, int pixel);
++int __wrap_ff_add_format(AVFilterFormats **list, int pixel)
++{
++    int fail = ++allocation == fail_at;
++    if (fail)
++        av_max_alloc(1);
++    int ret = __real_ff_add_format(list, pixel);
++    if (fail)
++        av_max_alloc(INT_MAX);
++    return ret;
++}
++
++static int query(AVFilterContext *ctx, int fail)
++{
++    AVFilterFormatsConfig input = {0}, output = {0}, *in = &input, *out = &output;
++    const FFFilter *filter = fffilter(ctx->filter);
++    int admitted = 0, total = 0;
++    allocation = 0;
++    fail_at = fail;
++    int ret = filter->formats.query_func2(ctx, &in, &out);
++    if (fail) {
++        av_assert0(ret == AVERROR(ENOMEM) && allocation == fail && !input.formats && !output.formats);
++    } else {
++        av_assert0(ret == 0 && input.formats && input.formats == output.formats);
++        const AVPixFmtDescriptor *desc = NULL;
++        while ((desc = av_pix_fmt_desc_next(desc))) {
++            enum AVPixelFormat fmt = av_pix_fmt_desc_get_id(desc);
++            int found = 0;
++            for (unsigned j = 0; j < input.formats->nb_formats; ++j)
++                found |= input.formats->formats[j] == fmt;
++            int wanted = !(desc->flags & (AV_PIX_FMT_FLAG_HWACCEL | AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_BITSTREAM))
++                         && desc->nb_components && !desc->log2_chroma_h;
++            av_assert0(found == wanted);
++            printf("format %s %d\n", desc->name, found);
++            admitted += found;
++            ++total;
++        }
++        av_assert0(admitted == allocation && (unsigned)admitted == input.formats->nb_formats);
++        printf("descriptors %d %d\n", total, admitted);
++    }
++    ff_formats_unref(&input.formats);
++    ff_formats_unref(&output.formats);
++    printf("query %d %d %d\n", fail, allocation, ret);
++    return admitted;
++}
++
++int main(void)
++{
++    AVFilterGraph *g = avfilter_graph_alloc();
++    AVFilterContext *ctx;
++    av_assert0(avfilter_graph_create_filter(&ctx, avfilter_get_by_name("fieldorder"), "field", NULL, NULL, g) == 0);
++    int count = query(ctx, 0);
++    query(ctx, 1); query(ctx, count / 2); query(ctx, count);
++    avfilter_graph_free(&g);
++    return 0;
++}
+diff --git a/ports/ffmpeg/fieldorder/vive_fieldorder.h b/ports/ffmpeg/fieldorder/vive_fieldorder.h
+new file mode 100644
+index 000000000..e1a0a0e2a
+--- /dev/null
++++ b/ports/ffmpeg/fieldorder/vive_fieldorder.h
+@@ -0,0 +1,26 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FIELDORDER_H
++#define VIVE_FIELDORDER_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_fieldorder_format(uint64_t flags, uint64_t excluded, uint64_t components, uint64_t chroma_h,
++                            uint64_t *admitted);
++bool vive_fieldorder_move(uint8_t *plane, size_t length, uint64_t origin, uint64_t stride,
++                          uint64_t width, uint64_t height, uint64_t up, uint64_t *rows_done);
++bool vive_fieldorder_copy(const uint8_t *source, size_t source_size, uint8_t *output, size_t output_size,
++                          uint64_t source_origin, uint64_t source_stride, uint64_t output_origin,
++                          uint64_t output_stride, uint64_t width, uint64_t height, uint64_t up, uint64_t *rows_done);
++bool vive_fieldorder_frame(uint64_t link, uint64_t raw, uint64_t height, uint64_t flags,
++                           uint64_t interlaced, uint64_t top_first, uint64_t up,
++                           uint64_t nomem, uint64_t invalid, uint64_t *status);
++
++bool ff_vive_field_writable(uint64_t raw, uint64_t *value);
++bool ff_vive_field_alloc(uint64_t link, uint64_t raw, uint64_t *allocated);
++bool ff_vive_field_plane(uint64_t link, uint64_t src, uint64_t dst, uint64_t index, uint64_t height,
++                         uint64_t up, uint64_t *present);
++bool ff_vive_field_send(uint64_t link, uint64_t raw, uint64_t flags, uint64_t *status);
++bool ff_vive_field_free(uint64_t raw);
++bool ff_vive_field_log(uint64_t link, uint64_t reason);
++#endif
+diff --git a/ports/ffmpeg/matroska/blocks/drain.c b/ports/ffmpeg/matroska/blocks/drain.c
+new file mode 100644
+index 000000000..0aeb760c3
+--- /dev/null
++++ b/ports/ffmpeg/matroska/blocks/drain.c
+@@ -0,0 +1,71 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#define _POSIX_C_SOURCE 200809L
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavformat/avformat.h"
++
++static int64_t clock_ns(clockid_t id)
++{
++    struct timespec ts;
++    clock_gettime(id, &ts);
++    return ts.tv_sec * INT64_C(1000000000) + ts.tv_nsec;
++}
++
++static void packet(const char *tag, const AVPacket *pkt)
++{
++    printf("%s %d %"PRId64" %"PRId64" %"PRId64" %"PRId64" %d %d %d ",
++           tag, pkt->stream_index, pkt->pts, pkt->dts, pkt->duration, pkt->pos,
++           pkt->flags, pkt->size, pkt->side_data_elems);
++    for (int i = 0; i < pkt->size; ++i) printf("%02x", pkt->data[i]);
++    for (int i = 0; i < pkt->side_data_elems; ++i) {
++        const AVPacketSideData *sd = &pkt->side_data[i];
++        printf(" %d:", sd->type);
++        for (size_t j = 0; j < sd->size; ++j) printf("%02x", sd->data[j]);
++    }
++    putchar('\n');
++}
++
++int main(int argc, char **argv)
++{
++    if (argc != 3 && argc != 4) return 2;
++    int bench = !strcmp(argv[1], "bench"), repeat = bench && argc == 4 ? atoi(argv[3]) : 1;
++    if (repeat <= 0 || (!bench && strcmp(argv[1], "dump"))) return 2;
++    uint64_t cpu = 0, wall = 0, packets = 0, bytes = 0;
++    for (int pass = 0; pass < repeat; ++pass) {
++        AVFormatContext *fmt = NULL;
++        AVPacket *pkt = av_packet_alloc(), *held = av_packet_alloc();
++        int ret, ok = 0;
++        if (!pkt || !held || avformat_open_input(&fmt, argv[2], NULL, NULL) < 0)
++            goto close;
++        /* No prefetched packet buffer from avformat_find_stream_info. */
++        fmt->flags |= AVFMT_FLAG_NOPARSE | AVFMT_FLAG_NOFILLIN;
++        uint64_t cpu_start = clock_ns(CLOCK_THREAD_CPUTIME_ID), wall_start = clock_ns(CLOCK_MONOTONIC);
++        while ((ret = av_read_frame(fmt, pkt)) >= 0) {
++            if (!bench) {
++                if (!packets && av_packet_ref(held, pkt) < 0) goto close;
++                packet("packet", pkt);
++            }
++            ++packets;
++            bytes += pkt->size;
++            av_packet_unref(pkt);
++        }
++        wall += clock_ns(CLOCK_MONOTONIC) - wall_start;
++        cpu += clock_ns(CLOCK_THREAD_CPUTIME_ID) - cpu_start;
++        if (ret != AVERROR_EOF || av_read_frame(fmt, pkt) != AVERROR_EOF) goto close;
++        if (!bench && held->buf) {
++            avformat_close_input(&fmt);
++            packet("held", held);
++        }
++        ok = 1;
++close:
++        avformat_close_input(&fmt);
++        av_packet_free(&pkt);
++        av_packet_free(&held);
++        if (!ok) return 1;
++    }
++    if (bench) printf("%"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n", packets, bytes, cpu, wall);
++    return 0;
++}
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/setparams/build.py b/ports/ffmpeg/setparams/build.py
+new file mode 100644
+index 000000000..d6e45d109
+--- /dev/null
++++ b/ports/ffmpeg/setparams/build.py
+@@ -0,0 +1,80 @@
++"""Build the three FFmpeg 8.1.1 metadata filters with stock or Vive policy."""
++import argparse
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from upstream.build import prepare
++
++SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++FLAGS = [
++    "--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc", "--disable-debug",
++    "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe,md5",
++    "--enable-demuxer=rawvideo,nut,matroska,image2,wav,pcm_s16le,mxf", "--enable-indev=lavfi",
++    "--enable-muxer=rawvideo,nut,matroska,framecrc,crc,mxf,mxf_d10",
++    "--enable-decoder=rawvideo,pgmyuv,ffv1,dvvideo,pcm_s16le,mpeg2video,wrapped_avframe",
++    "--enable-encoder=rawvideo,ffv1,dvvideo,pcm_s16le,mpeg2video,wrapped_avframe",
++    "--enable-filter=setparams,setfield,setrange,setdar,fieldorder,pad,scale,format,testsrc,premultiply,premultiply_dynamic,showinfo,split,aformat,aresample",
++]
++
++
++def library(out, native, cc, runtime=None, source=None, flags=()):
++    out.mkdir(parents=True, exist_ok=True)
++    runtime = runtime or native.resolve().parents[3] / "runtime"
++    objects = []
++    for name in ("init", "query", "frame"):
++        entry = "setparams_" + name
++        generated = out / (entry + ".c")
++        with generated.open("wb") as dest:
++            subprocess.run([native, "export", source or HERE / "setparams.vive", entry, "vive_" + entry],
++                           stdout=dest, check=True)
++        obj = generated.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O2", "-fPIC", *flags, "-I", runtime, "-c", generated, "-o", obj],
++                       check=True)
++        objects.append(obj)
++    for header in ("vive_setparams.h", "setparams_adapter.h"):
++        shutil.copyfile(HERE / header, out / header)
++    archive = out / "libvive_setparams.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(args):
++    out = args.out.resolve()
++    src, target = out / ("src-" + args.mode), out / args.mode
++    target.mkdir(parents=True, exist_ok=True)
++    prepare(src, args.archive.resolve())
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
++    configure = [src / "configure", *FLAGS, "--cc=" + args.cc]
++    cflags, ldflags = (SAN.copy(), SAN.copy()) if args.sanitize else ([], [])
++    if args.mode == "vive":
++        patch = HERE / "ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env,
++                          capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        provider = out / "provider"
++        library(provider, args.native_c.resolve(), args.cc, flags=cflags)
++        configure.append("--enable-libvive-setparams")
++        cflags.append("-I" + str(provider))
++        ldflags.append("-L" + str(provider))
++    if cflags:
++        configure.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        configure.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run(configure, cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(args.jobs), "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    for option in ("out", "archive", "native-c"):
++        parser.add_argument("--" + option, type=Path, required=True)
++    parser.add_argument("--mode", choices=("stock", "vive"), required=True)
++    parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    parser.add_argument("-j", dest="jobs", type=int, default=2)
++    parser.add_argument("--sanitize", action="store_true")
++    build(parser.parse_args())
+diff --git a/ports/ffmpeg/setparams/setparams.vive b/ports/ffmpeg/setparams/setparams.vive
+new file mode 100644
+index 000000000..9ee87cbd6
+--- /dev/null
++++ b/ports/ffmpeg/setparams/setparams.vive
+@@ -0,0 +1,73 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavfilter/vf_setparams.c, Copyright (c) 2012 Stefano Sabatini.
++import storage
++
++# The smaller registrations expose only one option. All other parameters
++# default to automatic even though the common private context starts zeroed.
++proc setparams_init in fieldonly:word mode:word range:word field?:word color?:word other?:word ok = field color other err =
++  set other 0xffffffffffffffff
++  eq fieldonly 0 -> setrange setfield
++setrange: set field other
++  set color range
++  return ok
++setfield: set field mode
++  set color other
++  return ok
++end
++
++# Bit positions follow the upstream query order: colorspace, range, alpha.
++proc setparams_query in space:word range:word alpha:word mask?:word ok = mask err =
++  set mask 0
++  lt space 0x8000000000000000 -> space_out range_test
++space_out: add mask mask 1
++range_test: lt range 0x8000000000000000 -> range_out alpha_test
++range_out: add mask mask 2
++alpha_test: lt alpha 0x8000000000000000 -> alpha_out done
++alpha_out: add mask mask 4
++done: return ok
++end
++
++private proc setparams_value in requested:word original:word result?:word ok = result err =
++  lt requested 0x8000000000000000 -> override preserve
++override: set result requested
++  return ok
++preserve: set result original
++  return ok
++end
++
++private proc setparams_flag in flags:word bit:word enable:word out?:word ok = out err =
++  locals inverse:word
++  xor inverse bit 0xffffffffffffffff
++  and out flags inverse
++  eq enable 0 -> done setbit
++setbit: xor out out bit
++done: return ok
++end
++
++proc setparams_frame in mode:word flags:word interlace:word topfirst:word orng:word rng:word opri:word pri:word otrc:word trc:word ospc:word spc:word oloc:word loc:word oalpha:word alpha:word newflags?:word newrange?:word newpri?:word newtrc?:word newspc?:word newloc?:word newalpha?:word ok = newflags newrange newpri newtrc newspc newloc newalpha err =
++  locals ordered?:word zero:word one:word f?:word r?:word p?:word t?:word s?:word l?:word a?:word
++  set zero 0
++  set one 1
++  eq mode 2 -> progressive field
++progressive: call setparams_flag flags interlace zero f ?
++  jump color
++field: eq mode 0xffffffffffffffff -> keep interlaced
++keep: set f flags
++  jump color
++interlaced: call setparams_flag flags interlace one ordered ?
++  call setparams_flag ordered topfirst mode f ?
++color: call setparams_value orng rng r ?
++  call setparams_value opri pri p ?
++  call setparams_value otrc trc t ?
++  call setparams_value ospc spc s ?
++  call setparams_value oloc loc l ?
++  call setparams_value oalpha alpha a ?
++  set newflags f
++  set newrange r
++  set newpri p
++  set newtrc t
++  set newspc s
++  set newloc l
++  set newalpha a
++  return ok
++end
+diff --git a/ports/ffmpeg/setparams/setparams_adapter.h b/ports/ffmpeg/setparams/setparams_adapter.h
+new file mode 100644
+index 000000000..4194c1ab0
+--- /dev/null
++++ b/ports/ffmpeg/setparams/setparams_adapter.h
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Included from libavfilter/vf_setparams.c after SetParamsContext. */
++#include <vive_setparams.h>
++
++static int vive_setparams_defaults(SetParamsContext *s, int field_only)
++{
++    uint64_t field, range, other;
++    vive_setparams_init(field_only, s->field_mode, s->color_range, &field, &range, &other);
++    s->field_mode = (int)field;
++    s->color_range = (int)range;
++    s->color_primaries = s->color_trc = s->colorspace = s->chroma_location = s->alpha_mode = (int)other;
++    return 0;
++}
++
++static int vive_setparams_formats(const SetParamsContext *s, AVFilterFormatsConfig *out)
++{
++    AVFilterFormats **slots[] = { &out->color_spaces, &out->color_ranges, &out->alpha_modes };
++    const int values[] = { s->colorspace, s->color_range, s->alpha_mode };
++    uint64_t mask;
++    vive_setparams_query(s->colorspace, s->color_range, s->alpha_mode, &mask);
++    for (int i = 0; i < 3; ++i) {
++        if (mask & (1u << i)) {
++            int ret = ff_formats_ref(ff_make_formats_list_singleton(values[i]), slots[i]);
++            if (ret < 0)
++                return ret;
++        }
++    }
++    return 0;
++}
++
++static void vive_setparams_metadata(const SetParamsContext *s, AVFrame *frame)
++{
++    uint64_t flags, range, primaries, trc, space, chroma, alpha;
++    vive_setparams_frame(s->field_mode, frame->flags, AV_FRAME_FLAG_INTERLACED, AV_FRAME_FLAG_TOP_FIELD_FIRST,
++                         s->color_range, frame->color_range, s->color_primaries, frame->color_primaries,
++                         s->color_trc, frame->color_trc, s->colorspace, frame->colorspace,
++                         s->chroma_location, frame->chroma_location, s->alpha_mode, frame->alpha_mode,
++                         &flags, &range, &primaries, &trc, &space, &chroma, &alpha);
++    frame->flags = (int)flags;
++    frame->color_range = (int)range;
++    frame->color_primaries = (int)primaries;
++    frame->color_trc = (int)trc;
++    frame->colorspace = (int)space;
++    frame->chroma_location = (int)chroma;
++    frame->alpha_mode = (int)alpha;
++}
+diff --git a/ports/ffmpeg/setparams/vive_setparams.h b/ports/ffmpeg/setparams/vive_setparams.h
+new file mode 100644
+index 000000000..bbb491e2d
+--- /dev/null
++++ b/ports/ffmpeg/setparams/vive_setparams.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SETPARAMS_H
++#define VIVE_SETPARAMS_H
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_setparams_init(uint64_t field_only, uint64_t field, uint64_t range,
++                         uint64_t *new_field, uint64_t *new_range, uint64_t *other);
++bool vive_setparams_query(uint64_t space, uint64_t range, uint64_t alpha, uint64_t *mask);
++bool vive_setparams_frame(uint64_t mode, uint64_t flags, uint64_t interlaced, uint64_t top_field_first,
++                          uint64_t opt_range, uint64_t range, uint64_t opt_primaries, uint64_t primaries,
++                          uint64_t opt_trc, uint64_t trc, uint64_t opt_space, uint64_t space,
++                          uint64_t opt_chroma, uint64_t chroma, uint64_t opt_alpha, uint64_t alpha,
++                          uint64_t *out_flags, uint64_t *out_range, uint64_t *out_primaries,
++                          uint64_t *out_trc, uint64_t *out_space, uint64_t *out_chroma, uint64_t *out_alpha);
++#endif
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

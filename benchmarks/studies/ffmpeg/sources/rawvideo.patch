@@ -1,0 +1,1921 @@
+diff --git a/core/runtime/runtime.c b/core/runtime/runtime.c
+index d9400f966..39aaf50b6 100644
+--- a/core/runtime/runtime.c
++++ b/core/runtime/runtime.c
+@@ -1,6 +1,5 @@
+ #include "runtime.h"
+ #include "allocation.h"
+-#include <stdatomic.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <pthread.h>
+@@ -65,42 +64,6 @@ static void push(struct vive_node **head, uint64_t value) {
+     *head = node;
+ }
+ 
+-#if VIVE_OBSERVE
+-/* The closed service owns the journal until all its workers have joined. */
+-struct receipt {
+-    uint64_t bank, epoch;
+-    struct receipt *next;
+-};
+-static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+-static struct receipt *receipts;
+-static struct receipt **next_receipt = &receipts;
+-
+-void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+-    struct receipt *entry = malloc(sizeof *entry);
+-    if (!entry) _Exit(70);
+-    *entry = (struct receipt){bank, epoch, NULL};
+-    pthread_mutex_lock(&receipt_lock);
+-    *next_receipt = entry;
+-    next_receipt = &entry->next;
+-    pthread_mutex_unlock(&receipt_lock);
+-}
+-
+-void vive_collect_receipts(struct vive_row *rows, size_t count) {
+-    while (receipts) {
+-        struct receipt *entry = receipts;
+-        receipts = entry->next;
+-        for (size_t i = 0; i < count; ++i) {
+-            if (rows[i].bank == entry->bank) {
+-                push(&rows[i].receipts, entry->epoch);
+-                break;
+-            }
+-        }
+-        free(entry);
+-    }
+-    next_receipt = &receipts;
+-}
+-#endif
+-
+ static void discard(struct vive_node **head) {
+     while (*head) {
+         struct vive_node *node = *head;
+@@ -109,48 +72,26 @@ static void discard(struct vive_node **head) {
+     }
+ }
+ 
+-bool vive_heap_enabled(void) { return !fail_allocations; }
+-
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
++static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+         && count <= SIZE_MAX / sizeof(uint64_t);
+ }
+ 
+-void vive_issue(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    row->v.owner.epoch = row->next;
+-#endif
+-    row->next++;
+-}
+-
+-void vive_retire(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    push(&row->receipts, row->v.owner.epoch);
+-#endif
+-#if !VIVE_OBSERVE
+-    (void)row;
+-#endif
+-}
+-
+-void vive_init_private(struct vive_row *rows, size_t count) {
+-    static _Atomic uint64_t next = UINT64_C(1) << 63;
+-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+-    for (size_t i = 0; i < count; ++i)
+-        rows[i].bank = first + i;
+-}
+-
+ bool vive_allocate(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
++    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+     uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+     if (count && !cells) return false;
+     row->v.owner.cells = cells;
+     row->v.owner.length = count;
+-    vive_issue(row);
++#if VIVE_OBSERVE
++    row->v.owner.epoch = row->next;
++#endif
++    row->next++;
+     return true;
+ }
+ 
+ bool vive_grow(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count)) return false;
++    if (!allocation_allowed(row, count)) return false;
+     uint64_t old = row->v.owner.length;
+     if (count <= old) return true;
+     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
+@@ -163,7 +104,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
+ 
+ void vive_release(struct vive_row *row) {
+     free(row->v.owner.cells);
+-    vive_retire(row);
++#if VIVE_OBSERVE
++    push(&row->receipts, row->v.owner.epoch);
++#endif
+     row->v.word = 0;
+ }
+ 
+diff --git a/core/runtime/runtime.h b/core/runtime/runtime.h
+index 69250bd3e..8ceb7ad14 100644
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,41 +39,21 @@ static inline uint64_t vive_ctz(uint64_t word) {
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+ 
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+-
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+ bool vive_allocate(struct vive_row *row, uint64_t count);
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+new file mode 100644
+index 000000000..d661da877
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,318 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* Clang can leave thin copy wrappers out of line even when their checked
++   lengths and disjoint ranges are already known in the caller. */
++#if defined(__clang__) && defined(__x86_64__)
++#define VV_COPY_INLINE static inline __attribute__((always_inline))
++#else
++#define VV_COPY_INLINE static inline
++#endif
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+diff --git a/ports/ffmpeg/avutil/rational/reduce.vive b/ports/ffmpeg/avutil/rational/reduce.vive
+index b283b67f1..19ea22aeb 100644
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+ # See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ 
+ # C's signed quotient rounds towards zero. A word retains the magnitude of
+ # INT64_MIN without invoking a signed negation in the native adapter.
+@@ -23,7 +24,7 @@ end
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+ private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -34,16 +35,42 @@ absolute:
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
+   return ok
++one:
++  set g 1
++  return ok
+ take_a:
+   set g a
+   return ok
+@@ -68,8 +95,27 @@ proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok =
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
+   call rat_divmod n p quo residue ?
+   set n quo
+   drop quo
+@@ -169,10 +215,21 @@ end
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+   call rat_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+diff --git a/ports/ffmpeg/avutil/time/time.vive b/ports/ffmpeg/avutil/time/time.vive
+index 91e77723b..387113d26 100644
+--- a/ports/ffmpeg/avutil/time/time.vive
++++ b/ports/ffmpeg/avutil/time/time.vive
+@@ -1,8 +1,8 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
+ # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ import ../rational/reduce.vive
+-import ../../../../core/std/signed_arithmetic.vive
+ 
+ private proc i32 in x:word out?:word ok = out err =
+   shl out x 32
+@@ -229,6 +229,20 @@ end
+ 
+ # Check the signed intermediates used by the stateful functions. The two-word
+ # rescale above handles its own sentinel as part of the published FFmpeg API.
++private proc signed_add in a:word b:word out?:word ok = out err =
++  locals sum:word ab:word ax:word
++  add sum a b
++  xor ab a b
++  shr ab ab 63
++  eq ab 1 -> valid same_sign
++same_sign:
++  xor ax a sum
++  le ax 9223372036854775807 ?
++valid:
++  set out sum
++  return ok
++end
++
+ private proc signed_sub in a:word b:word out?:word ok = out err =
+   locals diff:word ab:word ax:word
+   sub diff a b
+@@ -242,6 +256,19 @@ valid:
+   return ok
+ end
+ 
++private proc saturated_add in a:word b:word out?:word ok = out err =
++  call signed_add a b out -> done clamp
++clamp:
++  lt a 9223372036854775808 -> high low
++high:
++  set out 9223372036854775807
++  return ok
++low:
++  set out 9223372036854775808
++done:
++  return ok
++end
++
+ proc av_add_stable in tn:word td:word ts:word inum:word iden:word inc:word out?:word ok = out err =
+   locals n:word d:word m:word scale:word ma:word da:word q:word rem:word sign:word limit:word less:word smaller:word near:word old:word oldTs:word next:word offset:word
+   eq inc 1 -> original multiply
+@@ -289,7 +316,7 @@ advance:
+   add old old 1
+   call av_rescale_q_rnd old n d tn td near next ?
+   call signed_sub ts oldTs offset ?
+-  call i64_saturating_add next offset out ?
++  call saturated_add next offset out ?
+   return ok
+ unchanged:
+   set out ts
+@@ -315,7 +342,7 @@ scales:
+   eq less 0 -> simple bounds
+ simple:
+   call av_rescale_q_rnd ts inum iden fn fd near base ?
+-  call i64_checked_add base dur next ?
++  call signed_add base dur next ?
+   call av_rescale_q_rnd ts inum iden onum oden near published ?
+   jump done
+ bounds:
+@@ -323,22 +350,22 @@ bounds:
+   set down 2
+   set up 3
+   set copy ts
+-  call i64_checked_add ts copy twice ?
++  call signed_add ts copy twice ?
+   call signed_sub twice one early ?
+-  call i64_checked_add twice one late ?
++  call signed_add twice one late ?
+   call av_rescale_q_rnd early inum iden fn fd down a ?
+   sar a a 1 64
+   call av_rescale_q_rnd late inum iden fn fd up rounded ?
+-  call i64_checked_add rounded one plus ?
++  call signed_add rounded one plus ?
+   sar b plus 1 64
+   set copy a
+-  call i64_checked_add a copy lowTwice ?
++  call signed_add a copy lowTwice ?
+   call signed_sub lowTwice b lo ?
+   call signed_less last lo below ?
+   eq below 1 -> simple upper
+ upper:
+   set copy b
+-  call i64_checked_add b copy highTwice ?
++  call signed_add b copy highTwice ?
+   call signed_sub highTwice a hi ?
+   call signed_less hi last above ?
+   eq above 1 -> simple clip
+@@ -359,7 +386,7 @@ at_b:
+ inside:
+   set pos last
+ clipped:
+-  call i64_checked_add pos dur next ?
++  call signed_add pos dur next ?
+   call av_rescale_q_rnd pos fn fd onum oden near published ?
+ done:
+   set out published
+diff --git a/ports/ffmpeg/matroska/blocks/drain.c b/ports/ffmpeg/matroska/blocks/drain.c
+new file mode 100644
+index 000000000..0aeb760c3
+--- /dev/null
++++ b/ports/ffmpeg/matroska/blocks/drain.c
+@@ -0,0 +1,71 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#define _POSIX_C_SOURCE 200809L
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavformat/avformat.h"
++
++static int64_t clock_ns(clockid_t id)
++{
++    struct timespec ts;
++    clock_gettime(id, &ts);
++    return ts.tv_sec * INT64_C(1000000000) + ts.tv_nsec;
++}
++
++static void packet(const char *tag, const AVPacket *pkt)
++{
++    printf("%s %d %"PRId64" %"PRId64" %"PRId64" %"PRId64" %d %d %d ",
++           tag, pkt->stream_index, pkt->pts, pkt->dts, pkt->duration, pkt->pos,
++           pkt->flags, pkt->size, pkt->side_data_elems);
++    for (int i = 0; i < pkt->size; ++i) printf("%02x", pkt->data[i]);
++    for (int i = 0; i < pkt->side_data_elems; ++i) {
++        const AVPacketSideData *sd = &pkt->side_data[i];
++        printf(" %d:", sd->type);
++        for (size_t j = 0; j < sd->size; ++j) printf("%02x", sd->data[j]);
++    }
++    putchar('\n');
++}
++
++int main(int argc, char **argv)
++{
++    if (argc != 3 && argc != 4) return 2;
++    int bench = !strcmp(argv[1], "bench"), repeat = bench && argc == 4 ? atoi(argv[3]) : 1;
++    if (repeat <= 0 || (!bench && strcmp(argv[1], "dump"))) return 2;
++    uint64_t cpu = 0, wall = 0, packets = 0, bytes = 0;
++    for (int pass = 0; pass < repeat; ++pass) {
++        AVFormatContext *fmt = NULL;
++        AVPacket *pkt = av_packet_alloc(), *held = av_packet_alloc();
++        int ret, ok = 0;
++        if (!pkt || !held || avformat_open_input(&fmt, argv[2], NULL, NULL) < 0)
++            goto close;
++        /* No prefetched packet buffer from avformat_find_stream_info. */
++        fmt->flags |= AVFMT_FLAG_NOPARSE | AVFMT_FLAG_NOFILLIN;
++        uint64_t cpu_start = clock_ns(CLOCK_THREAD_CPUTIME_ID), wall_start = clock_ns(CLOCK_MONOTONIC);
++        while ((ret = av_read_frame(fmt, pkt)) >= 0) {
++            if (!bench) {
++                if (!packets && av_packet_ref(held, pkt) < 0) goto close;
++                packet("packet", pkt);
++            }
++            ++packets;
++            bytes += pkt->size;
++            av_packet_unref(pkt);
++        }
++        wall += clock_ns(CLOCK_MONOTONIC) - wall_start;
++        cpu += clock_ns(CLOCK_THREAD_CPUTIME_ID) - cpu_start;
++        if (ret != AVERROR_EOF || av_read_frame(fmt, pkt) != AVERROR_EOF) goto close;
++        if (!bench && held->buf) {
++            avformat_close_input(&fmt);
++            packet("held", held);
++        }
++        ok = 1;
++close:
++        avformat_close_input(&fmt);
++        av_packet_free(&pkt);
++        av_packet_free(&held);
++        if (!ok) return 1;
++    }
++    if (bench) printf("%"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n", packets, bytes, cpu, wall);
++    return 0;
++}
+diff --git a/ports/ffmpeg/rawvideo/bench.py b/ports/ffmpeg/rawvideo/bench.py
+new file mode 100644
+index 000000000..a10e9bfe4
+--- /dev/null
++++ b/ports/ffmpeg/rawvideo/bench.py
+@@ -0,0 +1,93 @@
++"""Time stock and checked rawvideo input through the same FFmpeg stream-copy command."""
++import argparse
++import json
++import os
++from pathlib import Path
++import platform
++import statistics
++import subprocess
++import time
++
++from check import raw_options
++
++
++def make_input(work, w, h, count, padded):
++    minimum = [w, w//2, w//2]
++    heights = [h, h//2, h//2]
++    strides = [n + p for n, p in zip(minimum, (64, 32, 32))] if padded else minimum
++    planes, physical = [], []
++    for i, (n, rows, stride) in enumerate(zip(minimum, heights, strides)):
++        pattern = bytes((i*67 + j*19) % 251 for j in range(251))
++        row = (pattern * ((n+250)//251))[:n]
++        planes.append(row * rows)
++        physical.append((row + b'\xfd'*(stride-n)) * rows)
++    frame, wire = b''.join(planes), b''.join(physical)
++    path = work / f"{w}x{h}-{'padded' if padded else 'tight'}.raw"
++    with path.open("wb") as f:
++        for _ in range(count):
++            f.write(wire)
++    return path, frame, strides if padded else []
++
++
++def verify(command, frame, count):
++    with subprocess.Popen([*command, "-f", "rawvideo", "pipe:1"], stdout=subprocess.PIPE) as proc:
++        for i in range(count):
++            if proc.stdout.read(len(frame)) != frame:
++                raise ValueError(f"incorrect stream-copy packet payload at frame {i}")
++        if proc.stdout.read(1) or proc.wait():
++            raise ValueError("unexpected output or tool error")
++
++
++def main(a):
++    work, root = a.work.resolve(), a.build.resolve()
++    work.mkdir(parents=True, exist_ok=True)
++    cpus = sorted(os.sched_getaffinity(0))
++    if len(cpus) != 1:
++        raise ValueError("run on one exclusive CPU using taskset")
++    sibling = Path(f"/sys/devices/system/cpu/cpu{cpus[0]}/topology/thread_siblings_list")
++    cpuinfo = Path("/proc/cpuinfo").read_text().splitlines()
++    result = {"source": a.source, "machine": platform.machine(), "processor": next(x.split(":", 1)[1].strip()
++              for x in cpuinfo if x.startswith("model name")), "cpu": cpus[0], "siblings": sibling.read_text().strip(),
++              "clock": "perf_counter_ns around one complete executable, warm input page cache",
++              "workload": "FFmpeg rawvideo file input, video stream copy, null output; no decode or pixel conversion",
++              "pairs": a.rounds, "cases": []}
++    for w, h, count in ((320, 180, 768), (1920, 1080, 48)):
++        for padded in (False, True):
++            path, frame, strides = make_input(work, w, h, count, padded)
++            commands = {}
++            for name in ("stock", "vive"):
++                cmd = [str(root/name/"ffmpeg"), "-nostdin", "-v", "error", "-threads", "1",
++                       *raw_options("yuv420p", f"{w}x{h}", strides), "-i", str(path), "-map", "0:v", "-c:v", "copy"]
++                verify(cmd, frame, count)
++                commands[name] = [*cmd, "-f", "null", "-"]
++            for cmd in commands.values():
++                subprocess.run(cmd, stdout=subprocess.DEVNULL, check=True)
++            pairs = []
++            for i in range(a.rounds):
++                order = ("stock", "vive") if i % 2 == 0 else ("vive", "stock")
++                pair = {"order": list(order)}
++                for name in order:
++                    start = time.perf_counter_ns()
++                    subprocess.run(commands[name], stdout=subprocess.DEVNULL, check=True)
++                    pair[name] = time.perf_counter_ns()-start
++                pairs.append(pair)
++            row = {"size": [w, h], "frames": count, "strides": strides, "input_bytes": path.stat().st_size,
++                   "output_bytes_verified_per_arm": len(frame)*count, "pairs_ns": pairs}
++            for arm in commands:
++                ms = [p[arm]/1.e6 for p in pairs]
++                quartiles = statistics.quantiles(ms, n=4, method="inclusive")
++                row[arm + "_ms"] = {"median": statistics.median(ms), "q1": quartiles[0], "q3": quartiles[2]}
++            row["median_paired_vive_over_stock"] = statistics.median(p["vive"]/p["stock"] for p in pairs)
++            result["cases"].append(row)
++            print(w, h, "padded" if padded else "tight", row["median_paired_vive_over_stock"], flush=True)
++    a.output.write_text(json.dumps(result, indent=2) + "\n")
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--build", required=True, type=Path)
++    p.add_argument("--work", required=True, type=Path)
++    p.add_argument("--output", required=True, type=Path)
++    p.add_argument("--rounds", type=int, default=12)
++    p.add_argument("--source", default="working tree")
++    main(p.parse_args())
+diff --git a/ports/ffmpeg/rawvideo/build.py b/ports/ffmpeg/rawvideo/build.py
+new file mode 100644
+index 000000000..ab5d1858c
+--- /dev/null
++++ b/ports/ffmpeg/rawvideo/build.py
+@@ -0,0 +1,78 @@
++"""Build the pinned registered rawvideo demuxer with stock or checked callbacks."""
++import argparse
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from upstream.build import CACHE, prepare
++
++CONFIG = [
++    "--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug", "--disable-ffplay",
++    "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
++    "--enable-demuxer=rawvideo,bitpacked,v210,v210x", "--enable-decoder=rawvideo,bitpacked,v210,v210x",
++    "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le", "--enable-muxer=rawvideo,framecrc,framemd5,null",
++    "--enable-filter=null,format,scale",
++]
++ENTRIES = ("rawvideo_layout", "rawvideo_packet")
++
++
++def library(directory, native, cc, runtime=None, *, source=None, cflags=()):
++    directory.mkdir(parents=True, exist_ok=True)
++    runtime = runtime or Path(native).resolve().parents[3] / "runtime"
++    src = source or HERE / "rawvideo.vive"
++    objects = []
++    for entry in ENTRIES:
++        dest = directory / (entry + ".c")
++        with dest.open("w") as stream:
++            subprocess.run([native, "export", src, entry, "vive_" + entry, "--trust-foreign-module", src],
++                           stdout=stream, check=True)
++        obj = dest.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", runtime, "-c", dest, "-o", obj],
++                       check=True)
++        objects.append(obj)
++    archive = directory / "libvive_rawvideo.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(a):
++    out = a.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    src, target = out / ("src-" + a.mode), out / a.mode
++    prepare(src, a.archive.resolve())
++    target.mkdir(exist_ok=True)
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
++    flags = [*CONFIG, "--cc=" + a.cc]
++    sanitize = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if a.sanitize else []
++    cflags = [*sanitize]
++    if a.mode == "vive":
++        core = a.core.resolve()
++        archive = library(out / "link", core / ".lake/build/bin/nativeC", a.cc, core / "runtime", cflags=sanitize)
++        patch = HERE / "ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env,
++                          capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        (src / "libavformat/rawvideodec.c").touch()
++        flags += ["--extra-libs=" + str(archive)]
++        cflags += ["-DVIVE_RAWVIDEO_DEMUX=1", "-I" + str(HERE)]
++    if cflags:
++        flags += ["--extra-cflags=" + " ".join(cflags)]
++    if sanitize:
++        flags += ["--extra-ldflags=" + " ".join(sanitize)]
++    subprocess.run([src / "configure", *flags], cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(a.jobs), "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--mode", choices=("stock", "vive"), required=True)
++    p.add_argument("--archive", type=Path, default=CACHE / "n8.1.1.tar.gz")
++    p.add_argument("--core", type=Path, default=HERE.parents[2] / "core")
++    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("-j", "--jobs", type=int, default=1)
++    build(p.parse_args())
+diff --git a/ports/ffmpeg/rawvideo/check.py b/ports/ffmpeg/rawvideo/check.py
+new file mode 100644
+index 000000000..b4676c345
+--- /dev/null
++++ b/ports/ffmpeg/rawvideo/check.py
+@@ -0,0 +1,323 @@
++"""Compare the registered rawvideo demuxer through FFmpeg, FFprobe and libavformat."""
++import argparse
++from fractions import Fraction
++import json
++from pathlib import Path
++import re
++import shlex
++import subprocess
++import sys
++
++import build
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from upstream.avclient import client_link
++from upstream.build import PIN
++
++
++def run(args, data=None):
++    r = subprocess.run(args, input=data, capture_output=True, timeout=40)
++    if r.returncode:
++        raise RuntimeError(([str(x) for x in args], r.returncode, r.stderr.decode(errors="replace")))
++    return r.stdout
++
++
++def client(target, out, flags=()):
++    cmd = client_link(target)
++    i = cmd.index("ffprobe_g")
++    cmd[i:i+1] = [out, "-std=c17", *flags, "-I", target, "-I", (target / "src").resolve(), HERE / "probe.c"]
++    subprocess.run(cmd, cwd=target, check=True)
++
++
++def raw_options(fmt, geometry, strides, reg="rawvideo", rate="30000/1001"):
++    opts = ["-f", reg, "-video_size", geometry, "-framerate", rate]
++    if fmt:
++        opts += ["-pixel_format", fmt]
++    if strides:
++        opts += ["-stride", ",".join(map(str, strides))]
++    return opts
++
++
++def show(tool, options, file, pipe=False):
++    args = [tool, "-v", "error", *options, "-show_packets", "-show_entries",
++            "packet=pts,dts,duration,pos,size,flags,data", "-show_data", "-of", "json",
++            "-i", "pipe:0" if pipe else file]
++    return json.loads(run(args, file.read_bytes() if pipe else None))["packets"]
++
++
++def decoded(target, options, file, pipe=False):
++    return run([target / "ffmpeg", "-v", "error", "-threads", "1", *options, "-i", "pipe:0" if pipe else file,
++                "-map", "0:v", "-threads", "1", "-c:v", "rawvideo", "-f", "framemd5", "pipe:1"],
++               file.read_bytes() if pipe else None)
++
++
++def packet_data(item):
++    fields = []
++    for line in item["data"].splitlines():
++        if line:
++            fields.append(line.split(": ", 1)[1].split("  ", 1)[0].replace(" ", ""))
++    return bytes.fromhex("".join(fields))
++
++
++# Independent on-wire geometry for fixtures. Include odd chroma planes, bit-packed
++# odd widths, a full-height fourth plane, interleaved chroma and high depth.
++MEDIA = (
++    ("gray", 7, 3, [(7, 3)]), ("gray16be", 5, 3, [(10, 3)]),
++    ("rgb24", 5, 4, [(15, 4)]), ("rgba", 3, 5, [(12, 5)]),
++    ("gbrp", 5, 3, [(5, 3)] * 3), ("monow", 13, 3, [(2, 3)]),
++    ("yuv420p", 7, 5, [(7, 5), (4, 3), (4, 3)]),
++    ("yuva420p", 5, 3, [(5, 3), (3, 2), (3, 2), (5, 3)]),
++    ("yuv410p", 9, 7, [(9, 7), (3, 2), (3, 2)]),
++    ("yuv422p10le", 7, 3, [(14, 3), (8, 3), (8, 3)]),
++    ("nv12", 7, 5, [(7, 5), (8, 3)]), ("nv21", 7, 5, [(7, 5), (8, 3)]),
++    ("uyvy422", 6, 3, [(12, 3)]), ("pal8", 5, 3, [(5, 3)]),
++)
++
++
++def frames(fmt, planes, strides, count=4):
++    wire, packets = bytearray(), []
++    for frame in range(count):
++        pixels = bytearray()
++        for plane, ((width, height), stride) in enumerate(zip(planes, strides)):
++            for row in range(height):
++                line = bytes((7 + 61*frame + 35*plane + 17*row + 11*x) % 251 for x in range(width))
++                pixels.extend(line)
++                wire.extend(line)
++                wire.extend(b'\xfd' * (stride-width))
++        if fmt == "pal8" and strides == [planes[0][0]]:
++            palette = bytes((53*frame + 37*x) % 256 for x in range(1024))
++            pixels.extend(palette)
++            wire.extend(palette)
++        packets.append(bytes(pixels))
++    return bytes(wire), packets
++
++
++def public(exe, file, fmt, geom, stride=(), io="file", visible=-1, zero=False, rate="30000/1001"):
++    return run([exe, "packets", file, fmt, geom, ",".join(map(str, stride)) if stride else "-",
++                io, str(visible), str(int(zero)), rate]).decode()
++
++
++def stream_fields(exe, options, source, pipe=False):
++    query = ["-show_entries", "stream=bit_rate,time_base,r_frame_rate", "-of", "json"]
++    output = run([exe, "-v", "error", *options, *query, "-i", "pipe:0" if pipe else source],
++                 source.read_bytes() if pipe else None)
++    return json.loads(output)["streams"][0]
++
++
++def rates(arms, clients, path, fmt, geom, options, compact, physical, visible):
++    result = []
++    for num, den in ((25, 1), (30000, 1001), (24000, 1001), (60000, 2002), (1, 16)):
++        rate = f"{num}/{den}"
++        opt = raw_options(fmt, geom, options, rate=rate)
++        # av_rescale_q rounds a positive half away from zero.
++        expected = (2*compact*8*num + den) // (2*den)
++        reduced = Fraction(num, den)
++        timebase = f"{reduced.denominator}/{reduced.numerator}"
++        published_rate = f"{reduced.numerator}/{reduced.denominator}"
++        for pipe in (False, True):
++            cli = [stream_fields(arm/"ffprobe", opt, path, pipe) for arm in arms.values()]
++            assert all(row == cli[0] for row in cli) and cli[0] == {
++                "bit_rate": str(expected), "time_base": timebase, "r_frame_rate": published_rate}
++            for name, exe in clients.items():
++                out = public(exe, path, fmt, geom, options, "stream" if pipe else "file", visible,
++                             zero=visible >= 0 and name != "stock", rate=rate)
++                fields, = [line.split() for line in out.splitlines() if line.startswith("stream ")]
++                assert fields[5:] == [str(compact), timebase, str(expected)]
++        result.append({"input_frame_rate":rate, "time_base":timebase, "bit_rate":expected})
++    return {"format":fmt, "geometry":geom, "strides":options, "packet_bytes":compact,
++            "physical_layout_bytes":physical, "file_and_pipe":result}
++
++
++def mutant(target, core, out, cc, name, before, after):
++    # Reuse the production command object, AVIO callbacks and AVOptions. Replace
++    # only the generated checked archive on the real ffprobe link line.
++    directory = out / ("control-" + name)
++    directory.mkdir(exist_ok=True)
++    source = directory / "src/rawvideo/rawvideo.vive"
++    source.parent.mkdir(parents=True, exist_ok=True)
++    avutil = source.parent.parent / "avutil"
++    if not avutil.exists():
++        avutil.symlink_to(HERE.parent / "avutil", target_is_directory=True)
++    text = (HERE / "rawvideo.vive").read_text()
++    assert text.count(before) == 1
++    source.write_text(text.replace(before, after))
++    lib = build.library(directory, core / ".lake/build/bin/nativeC", cc, core / "runtime", source=source)
++    lines = subprocess.check_output(["make", "-snW", "libavformat/libavformat.a", "V=1", "ffprobe_g"],
++                                    cwd=target, text=True).splitlines()
++    cmd, = [shlex.split(s) for s in lines if " -o ffprobe_g " in s]
++    cmd[cmd.index("ffprobe_g")] = str(directory / "ffprobe")
++    cmd[cmd.index(str(target.parent / "link/libvive_rawvideo.a"))] = str(lib)
++    subprocess.run(cmd, cwd=target, check=True)
++    return directory / "ffprobe"
++
++
++def check(args):
++    root, work = args.build.resolve(), args.work.resolve()
++    work.mkdir(parents=True, exist_ok=True)
++    arms = {"stock": root / "stock", "vive": root / "vive"}
++    if args.diagnostic:
++        arms["sanitized"] = args.diagnostic.resolve()
++    clients = {}
++    for name, target in arms.items():
++        clients[name] = work / ("probe-" + name)
++        flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if name == "sanitized" else []
++        client(target, clients[name], flags)
++    fixture = work / "descriptors.raw"
++    fixture.write_bytes(bytes(range(128)))
++    sheets = [run([exe, "descriptors", fixture]) for exe in clients.values()]
++    assert all(x == sheets[0] for x in sheets)
++    lines = sheets[0].decode().splitlines()
++    descriptors = {"formats": len({s.split()[0] for s in lines}), "public_opens_per_arm": len(lines),
++                   "accepted": sum(s.split()[3] == "0" for s in lines),
++                   "rejected": sum(s.split()[3] != "0" for s in lines)}
++    media, palette, seeks, rate_rows = [], {}, 0, []
++    for fmt, w, h, planes in MEDIA:
++        geom = f"{w}x{h}"
++        minimum = [width for width, _ in planes]
++        for mode in ("tight", "explicit", "padded"):
++            strides = [n + (i*3 + 2) for i, n in enumerate(minimum)] if mode == "padded" else minimum
++            options = strides if mode != "tight" else []
++            wire, pixels = frames(fmt, planes, strides)
++            file = work / f"{fmt}-{mode}.raw"
++            file.write_bytes(wire)
++            args_in = raw_options(fmt, geom, options)
++            if fmt in ("gray", "yuv420p", "pal8"):
++                pal = 1024 if fmt == "pal8" else 0
++                compact = sum(width*height for width,height in planes) + pal
++                physical = sum(stride*plane[1] for stride,plane in zip(strides,planes)) + pal
++                visible_rate = compact-pal if pal and mode == "padded" else -1
++                rate_rows.append(rates(arms, clients, file, fmt, geom, options, compact, physical, visible_rate))
++            omitted = fmt == "pal8" and mode == "padded"
++            for io in ("file", "seekable", "stream"):
++                outputs = [public(exe, file, fmt, geom, options, io, w*h if omitted else -1,
++                                  omitted and name != "stock") for name, exe in clients.items()]
++                assert len(set(outputs)) == 1, (fmt, mode, io)
++                lines = outputs[0].splitlines()
++                rows = [line.split() for line in lines if line.startswith("packet ")]
++                assert len(rows) == 4 and len([s for s in lines if s.startswith("held ")]) == 1
++                assert [bytes.fromhex(p[-1]) for p in rows] == pixels, (fmt, mode, io)
++                assert all(p[5] == "1" for p in rows)
++                if io != "stream":
++                    passed = sum(line.startswith("seek ") and line.endswith(" 0 0") for line in lines)
++                    assert passed >= 1, (fmt, mode, io, lines)
++                    seeks += passed
++            if omitted:
++                palette = {"raster_bytes": w*h, "checked_zero_tail_bytes_per_packet": 1024,
++                           "packets": 4, "stock_palette_tail": "unspecified; not read"}
++            else:
++                for pipe in (False, True):
++                    observed = [show(target / "ffprobe", args_in, file, pipe) for target in arms.values()]
++                    assert all(s == observed[0] for s in observed)
++                    assert [packet_data(p) for p in observed[0]] == pixels
++                    assert [p["pts"] for p in observed[0]] == list(range(4))
++                    framesums = [decoded(target, args_in, file, pipe) for target in arms.values()]
++                    assert len(set(framesums)) == 1 and sum(x.startswith(b"0,") for x in framesums[0].splitlines()) == 4
++            media.append({"format": fmt, "geometry": geom, "stride_mode": mode, "input_bytes": len(wire),
++                          "packet_bytes": sum(map(len, pixels)), "decoded_file_and_stdin": not omitted})
++
++    refusals = {}
++    for fmt, geom, strides in [("yuv420p", "7x5", (10,)), ("yuv420p", "7x5", (10, 3, 5)),
++                               ("yuv420p", "7x5", (10, 5, 3)), ("yuva420p", "5x3", (6, 4, 4, 4)),
++                               ("gray", "5x3", (4,)), ("gray", "5x3", (5, 6, 7, 8, 9)),
++                               ("vaapi", "8x8", ()), ("gray", "0x3", ()), ("nonexistent", "3x3", ())]:
++        outputs = [public(exe, fixture, fmt, geom, strides) for exe in clients.values()]
++        assert len(set(outputs)) == 1 and outputs[0].strip() == "open -22", (fmt, geom, strides, outputs)
++        args_in = raw_options(fmt, geom, strides)
++        errors = []
++        for target in arms.values():
++            r = subprocess.run([target / "ffprobe", "-v", "error", *args_in, "-i", fixture], capture_output=True)
++            assert r.returncode != 0
++            errors.append(re.sub(r"0x[0-9a-fA-F]+", "<address>", r.stderr.decode()))
++        assert len(set(errors)) == 1, (fmt, geom, strides, errors)
++        refusals[f"{fmt} {geom} {strides}"] = outputs[0].strip()
++
++    clipped = {}
++    wire, pixels = frames("gray", [(5, 3)], [8])
++    for n in (0, 1, 4, 5, 7, 8, 9, 12, 13, 16, 17, 20, 21, 22, 23, 24, 25, 28, 45):
++        fixture.write_bytes(wire[:n])
++        for io in ("file", "stream"):
++            outputs = [public(exe, fixture, "gray", "5x3", (8,), io) for exe in clients.values()]
++            assert len(set(outputs)) == 1, (n, io)
++            rows = [s.split() for s in outputs[0].splitlines() if s.startswith("packet ")]
++            assert outputs[0].split("end ")[1].splitlines()[0] == "-541478725"
++            if n in (1, 4, 5, 13, 17, 20, 21):
++                complete = 0 if n < 5 else 5 if n < 13 else 10 if n < 21 else 15
++                assert bytes.fromhex(rows[0][-1]) == pixels[0][:complete] + bytes(15-complete)
++                assert bool(int(rows[0][5]) & 2) == (complete != 15)
++            clipped[f"{n}-{io}"] = [int(p[5]) for p in rows]
++    fixture.write_bytes(wire)
++    errors = {}
++    for strides in ((), (8,)):
++        for io in ("fault21", "fault43", "alloc"):
++            outputs = [public(exe, fixture, "gray", "5x3", strides, io) for exe in clients.values()]
++            assert len(set(outputs)) == 1, (strides, io)
++            error = int(outputs[0].split("end ")[1].splitlines()[0])
++            assert error == (-12 if io == "alloc" else -5), (strides, io, error)
++            errors[f"{'padded' if strides else 'tight'}-{io}"] = error
++
++    siblings = []
++    for reg, fmt, w, h, size in [("bitpacked", "yuv422p10le", 8, 4, 80), ("bitpacked", "uyvy422", 8, 4, 64),
++                                  ("v210", None, 50, 2, 512), ("v210x", None, 50, 2, 512)]:
++        fixture.write_bytes(bytes((i*19 + 7) % 251 for i in range(4*size)))
++        opts = raw_options(fmt, f"{w}x{h}", (), reg)
++        for pipe in (False, True):
++            rows = [show(target / "ffprobe", opts, fixture, pipe) for target in arms.values()]
++            assert all(x == rows[0] for x in rows) and len(rows[0]) == 4
++            assert all(int(p["size"]) == size for p in rows[0])
++            assert b"".join(map(packet_data, rows[0])) == fixture.read_bytes()
++        siblings.append({"registration": reg, "pixel_format": fmt, "packet_size": size, "packets": 4})
++
++    controls = {}
++    if args.core:
++        fixture.write_bytes(wire)
++        opts = raw_options("gray", "5x3", (8,))
++        native = show(arms["stock"] / "ffprobe", opts, fixture)
++        for name, before, after, field in [("timestamp", "set pts q", "add pts q 1", "pts"),
++                                           ("padding", "sub skip_bytes stride row", "set skip_bytes 0", "data")]:
++            exe = mutant(arms["vive"], args.core.resolve(), work, args.cc, name, before, after)
++            changed = show(exe, opts, fixture)
++            if field == "pts":
++                base, actual = native[0][field], changed[0][field]
++                other = raw_options(None, "50x2", (), "v210")
++                unrelated = show(arms["stock"] / "ffprobe", other, fixture)
++                assert unrelated == show(exe, other, fixture)
++            else:
++                base, actual = packet_data(native[0]).hex(), packet_data(changed[0]).hex()
++            assert base != actual
++            controls[name] = {"field": field, "stock": base, "changed_checked_source": actual}
++        rate_file = work / "rate-control.raw"
++        rate_file.write_bytes(frames("gray", [(5,3)], [8])[0])
++        opts = raw_options("gray", "5x3", (8,))
++        native_rate = stream_fields(arms["stock"]/"ffprobe", opts, rate_file)["bit_rate"]
++        for name, before, after in (("physical-rate", "av_rescale_q_rnd compact_size", "av_rescale_q_rnd file_size"),
++                                    ("bytes-not-bits", "set bits_per_byte 8", "set bits_per_byte 1")):
++            exe = mutant(arms["vive"], args.core.resolve(), work, args.cc, name, before, after)
++            changed = [stream_fields(exe, opts, rate_file, pipe)["bit_rate"] for pipe in (False, True)]
++            assert changed[0] == changed[1] and changed[0] != native_rate
++            controls[name] = {"field":"stream.bit_rate", "stock":int(native_rate), "changed_checked_source":int(changed[0])}
++    symbols = {}
++    for name, target in arms.items():
++        lines = run(["nm", "-u", target / "libavformat/rawvideodec.o"]).decode().splitlines()
++        symbols[name] = [s.split()[-1] for s in lines if "vive_rawvideo_" in s]
++        assert set(symbols[name]) == (set() if name == "stock" else {"vive_" + e for e in build.ENTRIES})
++    result = {"ffmpeg_source": PIN, "vive_source": args.source, "builds": list(arms),
++              "descriptors": descriptors, "media": media, "advertised_rates": rate_rows, "successful_public_seeks": seeks,
++              "palette": palette, "option_refusals": refusals, "padded_truncation_packet_flags": clipped,
++              "public_read_errors": errors, "native_siblings": siblings, "source_controls": controls,
++              "registered_object_imports": symbols}
++    args.output.write_text(json.dumps(result, indent=2) + "\n")
++    print(json.dumps({k: v for k, v in result.items() if k in ("descriptors", "source_controls", "builds",
++                                                                "successful_public_seeks")}, indent=2))
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--build", type=Path, required=True)
++    p.add_argument("--work", type=Path, required=True)
++    p.add_argument("--diagnostic", type=Path)
++    p.add_argument("--core", type=Path)
++    p.add_argument("--cc", default="cc")
++    p.add_argument("--source", default="working tree")
++    p.add_argument("--output", type=Path, required=True)
++    check(p.parse_args())
+diff --git a/ports/ffmpeg/rawvideo/ffmpeg.patch b/ports/ffmpeg/rawvideo/ffmpeg.patch
+new file mode 100644
+index 000000000..c58dfb0e1
+--- /dev/null
++++ b/ports/ffmpeg/rawvideo/ffmpeg.patch
+@@ -0,0 +1,37 @@
++--- a/libavformat/rawvideodec.c
+++++ b/libavformat/rawvideodec.c
++@@ -48,6 +48,9 @@
++     size_t frame_size;
++     // linesize without padding
++     int raw_bytes[4];
+++#ifdef VIVE_RAWVIDEO_DEMUX
+++    uint8_t layout[4 * 12];
+++#endif
++ } RawVideoDemuxerContext;
++ 
++ // v210 frame width is padded to multiples of 48
++@@ -227,6 +230,10 @@
++     .version    = LIBAVUTIL_VERSION_INT,
++ };
++ 
+++#ifdef VIVE_RAWVIDEO_DEMUX
+++#include "rawvideo_io.h"
+++#endif
+++
++ const FFInputFormat ff_rawvideo_demuxer = {
++     .p.name         = "rawvideo",
++     .p.long_name    = NULL_IF_CONFIG_SMALL("raw video"),
++@@ -234,8 +241,13 @@
++     .p.extensions   = "yuv,cif,qcif,rgb",
++     .p.priv_class   = &rawvideo_demuxer_class,
++     .priv_data_size = sizeof(RawVideoDemuxerContext),
+++#ifdef VIVE_RAWVIDEO_DEMUX
+++    .read_header    = rawvideo_checked_header,
+++    .read_packet    = rawvideo_checked_packet,
+++#else
++     .read_header    = rawvideo_read_header,
++     .read_packet    = rawvideo_read_packet,
+++#endif
++     .raw_codec_id   = AV_CODEC_ID_RAWVIDEO,
++ };
++ 
+diff --git a/ports/ffmpeg/rawvideo/probe.c b/ports/ffmpeg/rawvideo/probe.c
+new file mode 100644
+index 000000000..7a5c57329
+--- /dev/null
++++ b/ports/ffmpeg/rawvideo/probe.c
+@@ -0,0 +1,186 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <inttypes.h>
++#include <stdlib.h>
++#include <string.h>
++#include "libavformat/avformat.h"
++#include "libavutil/file.h"
++#include "libavutil/imgutils.h"
++#include "libavutil/mem.h"
++#include "libavutil/pixdesc.h"
++
++static int open_raw(AVFormatContext **ctx, const char *path, const char *format,
++                    const char *geometry, const char *stride, const char *rate)
++{
++    AVDictionary *opts = NULL;
++    int ret;
++    av_dict_set(&opts, "video_size", geometry, 0);
++    av_dict_set(&opts, "pixel_format", format, 0);
++    av_dict_set(&opts, "framerate", rate, 0);
++    if (strcmp(stride, "-"))
++        av_dict_set(&opts, "stride", stride, 0);
++    ret = avformat_open_input(ctx, path, av_find_input_format("rawvideo"), &opts);
++    av_dict_free(&opts);
++    return ret;
++}
++
++static int descriptors(const char *file)
++{
++    const AVPixFmtDescriptor *desc = NULL;
++    const int dims[][2] = {{1, 1}, {13, 7}, {64, 33}};
++    while ((desc = av_pix_fmt_desc_next(desc))) {
++        enum AVPixelFormat fmt = av_pix_fmt_desc_get_id(desc);
++        int n = av_pix_fmt_count_planes(fmt);
++        for (unsigned d = 0; d < sizeof(dims)/sizeof(*dims); d++) {
++            int w = dims[d][0], h = dims[d][1], row[4];
++            int required = av_image_get_buffer_size(fmt, w, h, 1);
++            char size[32];
++            snprintf(size, sizeof(size), "%dx%d", w, h);
++            av_image_fill_linesizes(row, fmt, w);
++            for (int mode = 0; mode < 3; mode++) {
++                char strides[100] = "-", *p = strides;
++                AVFormatContext *ctx = NULL;
++                if (mode) {
++                    for (int i = 0; i < n; i++)
++                        p += sprintf(p, "%s%d", i ? "," : "", row[i] + (mode == 2 ? i+3 : 0));
++                    if (!n)
++                        strcpy(strides, "3");
++                }
++                int ret = open_raw(&ctx, file, desc->name, size, strides, "30000/1001");
++                int actual = ctx ? ctx->packet_size : 0;
++                printf("%s %s %d %d %d\n", desc->name, size, mode, ret, actual);
++                if (required < 0 ? ret >= 0 : ret < 0 || actual != required)
++                    return 1;
++                avformat_close_input(&ctx);
++            }
++        }
++    }
++    return 0;
++}
++
++typedef struct {
++    uint8_t *bytes;
++    size_t size;
++    int64_t pos, fault;
++} Memory;
++
++static int pull(void *opaque, uint8_t *dst, int count)
++{
++    Memory *m = opaque;
++    if (m->fault >= 0 && m->pos >= m->fault)
++        return AVERROR(EIO);
++    if (m->pos >= m->size)
++        return AVERROR_EOF;
++    count = FFMIN(count, FFMIN(m->size - m->pos, 3));
++    if (m->fault >= 0)
++        count = FFMIN(count, m->fault - m->pos);
++    memcpy(dst, m->bytes + m->pos, count);
++    m->pos += count;
++    return count;
++}
++
++static int64_t seek(void *opaque, int64_t offset, int whence)
++{
++    Memory *m = opaque;
++    whence &= ~AVSEEK_FORCE;
++    if (whence == AVSEEK_SIZE)
++        return m->size;
++    if (whence == SEEK_CUR)
++        offset += m->pos;
++    else if (whence == SEEK_END)
++        offset += m->size;
++    else if (whence != SEEK_SET)
++        return AVERROR(EINVAL);
++    return offset < 0 ? AVERROR(EINVAL) : (m->pos = offset);
++}
++
++static int dump(const char *name, const AVPacket *p, int visible, int zero_tail)
++{
++    printf("%s %"PRId64" %"PRId64" %"PRId64" %"PRId64" %d %d ", name, p->pos, p->pts,
++           p->dts, p->duration, p->flags, p->size);
++    int used = visible < 0 ? p->size : FFMIN(visible, p->size);
++    for (int i = 0; i < used; i++)
++        printf("%02x", p->data[i]);
++    putchar('\n');
++    if (zero_tail)
++        for (int i = used; i < p->size; i++)
++            if (p->data[i])
++                return 1;
++    return 0;
++}
++
++static int packets(char **a)
++{
++    AVFormatContext *ctx = NULL;
++    AVIOContext *io = NULL;
++    AVPacket *p = av_packet_alloc(), *held = av_packet_alloc();
++    Memory m = { .fault = -1 };
++    int visible = atoi(a[5]), zero_tail = atoi(a[6]), ret, failed = 0;
++    const char *kind = a[4];
++    if (strcmp(kind, "file") && strcmp(kind, "alloc")) {
++        if (av_file_map(a[0], &m.bytes, &m.size, 0, NULL) < 0)
++            return 1;
++        if (!strncmp(kind, "fault", 5))
++            m.fault = strtoll(kind + 5, NULL, 10);
++        io = avio_alloc_context(av_malloc(16), 16, 0, &m, pull, NULL,
++                                !strcmp(kind, "seekable") ? seek : NULL);
++        ctx = avformat_alloc_context();
++        ctx->pb = io;
++    }
++    ret = open_raw(&ctx, a[0], a[1], a[2], a[3], a[7]);
++    printf("open %d\n", ret);
++    if (ret < 0)
++        goto out;
++    AVStream *st = ctx->streams[0];
++    printf("stream %s %d %d %d %d %d/%d %"PRId64"\n", ctx->iformat->name, st->codecpar->format,
++           st->codecpar->width, st->codecpar->height, ctx->packet_size, st->time_base.num,
++           st->time_base.den, st->codecpar->bit_rate);
++    if (!strcmp(kind, "alloc"))
++        av_max_alloc(32);
++    while ((ret = av_read_frame(ctx, p)) >= 0) {
++        failed |= dump("packet", p, visible, zero_tail);
++        if (!held->buf && av_packet_ref(held, p) < 0)
++            return 1;
++        av_packet_unref(p);
++    }
++    av_max_alloc(INT_MAX);
++    printf("end %d\n", ret);
++    if (!strcmp(kind, "file") || !strcmp(kind, "seekable")) {
++        const int times[] = {2, 0, 3, 1};
++        for (unsigned i = 0; i < sizeof(times)/sizeof(*times); i++) {
++            int ts = times[i], flags = i & 1 ? AVSEEK_FLAG_BACKWARD : 0;
++            ret = i < 2 ? av_seek_frame(ctx, 0, ts, flags)
++                        : avformat_seek_file(ctx, 0, INT64_MIN, ts, INT64_MAX, flags);
++            printf("seek %d %d", ts, ret);
++            if (ret >= 0) {
++                ret = av_read_frame(ctx, p);
++                printf(" %d", ret);
++            }
++            putchar('\n');
++            if (ret >= 0)
++                failed |= dump("after", p, visible, zero_tail);
++            av_packet_unref(p);
++        }
++    }
++out:
++    avformat_close_input(&ctx);
++    if (held->buf)
++        failed |= dump("held", held, visible, zero_tail);
++    av_packet_free(&p);
++    av_packet_free(&held);
++    if (io)
++        av_freep(&io->buffer);
++    avio_context_free(&io);
++    if (m.bytes)
++        av_file_unmap(m.bytes, m.size);
++    return failed;
++}
++
++int main(int argc, char **argv)
++{
++    av_log_set_level(AV_LOG_QUIET);
++    if (argc == 3 && !strcmp(argv[1], "descriptors"))
++        return descriptors(argv[2]);
++    if (argc == 10 && !strcmp(argv[1], "packets"))
++        return packets(argv + 2);
++    return 1;
++}
+diff --git a/ports/ffmpeg/rawvideo/rawvideo.vive b/ports/ffmpeg/rawvideo/rawvideo.vive
+new file mode 100644
+index 000000000..6b2574d60
+--- /dev/null
++++ b/ports/ffmpeg/rawvideo/rawvideo.vive
+@@ -0,0 +1,187 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Raw video demuxing from FFmpeg 8.1.1 libavformat/rawvideodec.c.
++# Copyright (c) 2001 Fabrice Bellard
++import ../avutil/time/time.vive
++
++# Each plane occupies twelve bytes in the plan: compact row width, file stride,
++# and height. The host supplies the pixel descriptor's minimum scanline widths.
++proc rawvideo_layout in minimum:bytes strides:bytes plan:mutbytes planes:word count:word height:word chroma_shift:word palette:word software:word fps_num:word fps_den:word packet?:word physical?:word padded?:word time_num?:word time_den?:word bit_rate?:word issue?:word ok = packet physical padded time_num time_den bit_rate issue err =
++  locals i:word at:word n:word stride:word rows:word t:word step:word compact_size:word file_size:word padding_used:word code:word rate:word scaled?:word bits_per_byte:word one:word nearest:word
++  set compact_size 0
++  set file_size 0
++  set padding_used 0
++  set code 0
++  set rate 0
++  eq count 0 -> supports count_check
++count_check:
++  eq count planes -> supports wrong_count
++wrong_count: set code 1
++  jump done
++supports:
++  eq software 0 -> invalid begin
++begin:
++  set i 0
++plane:
++  eq i planes -> finish next
++next:
++  mul at i 4
++  bytes.read n minimum at u32le ?
++  eq count 0 -> tight explicit
++tight: set stride n
++  jump extent
++explicit:
++  bytes.read stride strides at u32le ?
++  lt stride n -> short padding
++padding:
++  eq stride n -> extent active
++active: set padding_used 1
++extent:
++  set rows height
++  eq i 1 -> chroma plane_two
++plane_two:
++  eq i 2 -> chroma store
++chroma:
++  shl step 1 chroma_shift
++  sub step step 1
++  add rows height step
++  shr rows rows chroma_shift
++store:
++  mul at i 12
++  bytes.write plan at u32le n ?
++  add at at 4
++  bytes.write plan at u32le stride ?
++  add at at 4
++  bytes.write plan at u32le rows ?
++  mul t n rows
++  add compact_size compact_size t
++  mul t stride rows
++  add file_size file_size t
++  add i i 1
++  jump plane
++short: add code i 2
++  jump done
++finish:
++  eq palette 0 -> valid palette_bytes
++palette_bytes:
++  add compact_size compact_size 1024
++  add file_size file_size 1024
++valid:
++  eq compact_size 0 -> invalid upper
++upper:
++  le compact_size 0x7fffffff -> bitrate invalid
++bitrate:
++  # Advertise compact pixels per displayed frame. File stride includes bytes
++  # discarded between image rows and is only used while reading packets.
++  set bits_per_byte 8
++  set one 1
++  set nearest 5
++  call av_rescale_q_rnd compact_size bits_per_byte one fps_den fps_num nearest scaled ?
++  set rate scaled
++  jump done
++invalid: set code 6
++done:
++  set packet compact_size
++  set physical file_size
++  set padded padding_used
++  # PTS counts frames, so one stream tick spans the reciprocal frame rate.
++  set time_num fps_den
++  set time_den fps_num
++  set bit_rate rate
++  set issue code
++  return ok
++end
++
++# The caller lends its AVPacket and AVIOContext for one synchronous callback.
++# I/O failure carries the original FFmpeg error magnitude.
++private foreign trusted nounwind proc get_packet c vrv_get_packet in h:word size:word pos?:word why?:word ok = pos err = why
++private foreign trusted nounwind proc new_packet c vrv_new_packet in h:word size:word pos?:word why?:word ok = pos err = why
++private foreign trusted nounwind proc read_row c vrv_read_row in h:word off:word n:word got?:word why?:word ok = got err = why
++private foreign trusted nounwind proc skip c vrv_skip in h:word n:word ok = err =
++private foreign trusted nounwind proc zero c vrv_zero in h:word off:word n:word ok = err =
++
++private proc packet_clock in pos:word divisor:word signed:word pts?:word ok = pts err =
++  locals q:word rem:word magnitude:word
++  eq signed 0 -> unsigned sign
++sign:
++  lt pos 0x8000000000000000 -> unsigned negative
++negative:
++  sub magnitude 0 pos
++  divmod q rem magnitude divisor ?
++  sub pts 0 q
++  return ok
++unsigned:
++  divmod q rem pos divisor ?
++  set pts q
++  return ok
++end
++
++proc rawvideo_packet in h:word plan:bytes planes:word packet:word physical:word padded:word eof:word pts?:word status?:word corrupt?:word ok = pts status corrupt err =
++  locals pos:word i:word at:word row:word stride:word rows:word skip_bytes:word off:word j:word room:word got:word why:word stamp:word damaged:word result:word signed:word
++  set stamp 0
++  set damaged 0
++  eq padded 0 -> compact allocate
++compact:
++  call get_packet h packet pos result else failed
++  drop stamp
++  set signed 1
++  call packet_clock pos packet signed stamp ?
++  jump done
++allocate:
++  call new_packet h packet pos result else failed
++  drop stamp
++  set signed 0
++  call packet_clock pos physical signed stamp ?
++  set off 0
++  set i 0
++plane:
++  eq i planes -> tail geometry
++geometry:
++  mul at i 12
++  bytes.read row plan at u32le ?
++  add at at 4
++  bytes.read stride plan at u32le ?
++  add at at 4
++  bytes.read rows plan at u32le ?
++  le row stride ?
++  sub skip_bytes stride row
++  set j 0
++line:
++  eq j rows -> next read
++read:
++  le off packet ?
++  sub room packet off
++  le row room ?
++  call read_row h off row got why else io_error
++  eq got row -> advance short
++advance:
++  drop got
++  call skip h skip_bytes ?
++  add off off row
++  add j j 1
++  jump line
++next:
++  add i i 1
++  jump plane
++io_error:
++  eq why eof -> ended other
++ended:
++  eq off 0 -> other short
++other: set result why
++  jump failed
++short:
++  call zero h off room ?
++  set damaged 1
++  jump done
++tail:
++  le off packet ?
++  eq off packet -> done clear_tail
++clear_tail:
++  sub room packet off
++  call zero h off room ?
++done: set result 0
++failed:
++  set pts stamp
++  set status result
++  set corrupt damaged
++  return ok
++end
+diff --git a/ports/ffmpeg/rawvideo/rawvideo_io.h b/ports/ffmpeg/rawvideo/rawvideo_io.h
+new file mode 100644
+index 000000000..44957cf3d
+--- /dev/null
++++ b/ports/ffmpeg/rawvideo/rawvideo_io.h
+@@ -0,0 +1,140 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "libavutil/intreadwrite.h"
++
++bool vive_rawvideo_layout(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                          uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_rawvideo_packet(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++
++typedef struct ViveRawRead {
++    AVIOContext *io;
++    AVPacket *pkt;
++} ViveRawRead;
++
++bool vrv_get_packet(uint64_t h, uint64_t size, uint64_t *pos, uint64_t *why);
++bool vrv_new_packet(uint64_t h, uint64_t size, uint64_t *pos, uint64_t *why);
++bool vrv_read_row(uint64_t h, uint64_t off, uint64_t n, uint64_t *got, uint64_t *why);
++bool vrv_skip(uint64_t h, uint64_t n);
++bool vrv_zero(uint64_t h, uint64_t off, uint64_t n);
++
++static bool raw_result(int ret, uint64_t *why)
++{
++    if (ret >= 0)
++        return true;
++    *why = -(int64_t)ret;
++    return false;
++}
++
++bool vrv_get_packet(uint64_t h, uint64_t size, uint64_t *pos, uint64_t *why)
++{
++    ViveRawRead *r = (ViveRawRead *)(uintptr_t)h;
++    int ret = av_get_packet(r->io, r->pkt, size);
++    if (!raw_result(ret, why))
++        return false;
++    *pos = r->pkt->pos;
++    return true;
++}
++
++bool vrv_new_packet(uint64_t h, uint64_t size, uint64_t *pos, uint64_t *why)
++{
++    ViveRawRead *r = (ViveRawRead *)(uintptr_t)h;
++    if (!raw_result(av_new_packet(r->pkt, size), why))
++        return false;
++    *pos = r->pkt->pos = avio_tell(r->io);
++    return true;
++}
++
++bool vrv_read_row(uint64_t h, uint64_t off, uint64_t n, uint64_t *got, uint64_t *why)
++{
++    ViveRawRead *r = (ViveRawRead *)(uintptr_t)h;
++    int ret = avio_read(r->io, r->pkt->data + off, n);
++    if (!raw_result(ret, why))
++        return false;
++    *got = ret;
++    return true;
++}
++
++bool vrv_skip(uint64_t h, uint64_t n)
++{
++    ViveRawRead *r = (ViveRawRead *)(uintptr_t)h;
++    avio_skip(r->io, n);
++    return true;
++}
++
++bool vrv_zero(uint64_t h, uint64_t off, uint64_t n)
++{
++    ViveRawRead *r = (ViveRawRead *)(uintptr_t)h;
++    memset(r->pkt->data + off, 0, n);
++    return true;
++}
++
++static int rawvideo_checked_header(AVFormatContext *ctx)
++{
++    RawVideoDemuxerContext *s = ctx->priv_data;
++    const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(s->pix_fmt);
++    AVStream *st = avformat_new_stream(ctx, NULL);
++    uint8_t minimum[16] = {0}, strides[16] = {0};
++    uint64_t packet, physical, padded, time_num, time_den, bit_rate, issue;
++    int ret, planes;
++
++    if (!st)
++        return AVERROR(ENOMEM);
++    st->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
++    st->codecpar->codec_id = ffifmt(ctx->iformat)->raw_codec_id;
++    ret = av_image_check_size(s->width, s->height, 0, ctx);
++    if (ret < 0)
++        return ret;
++    st->codecpar->width = s->width;
++    st->codecpar->height = s->height;
++
++    planes = av_pix_fmt_count_planes(s->pix_fmt);
++    ret = av_image_fill_linesizes(s->raw_bytes, s->pix_fmt, s->width);
++    for (int i = 0; i < 4; i++) {
++        AV_WL32(minimum + 4*i, s->raw_bytes[i]);
++        if (i < s->nb_linesize)
++            AV_WL32(strides + 4*i, s->linesize[i]);
++    }
++    if (!vive_rawvideo_layout(minimum, sizeof(minimum), strides, sizeof(strides), s->layout,
++                              sizeof(s->layout), planes, s->nb_linesize, s->height,
++                              desc ? desc->log2_chroma_h : 0,
++                              desc && (desc->flags & AV_PIX_FMT_FLAG_PAL), ret >= 0,
++                              s->framerate.num, s->framerate.den, &packet, &physical,
++                              &padded, &time_num, &time_den, &bit_rate, &issue))
++        return AVERROR_INVALIDDATA;
++    if (issue == 1) {
++        av_log(ctx, AV_LOG_ERROR, "Invalid number of stride %u, pixel format has %d plane\n",
++               s->nb_linesize, planes);
++    } else if (issue >= 2 && issue <= 5) {
++        int i = issue - 2;
++        av_log(ctx, AV_LOG_ERROR, "Invalid stride %u of plane %d, minimum required size is %d for width %d\n",
++               s->linesize[i], i, s->raw_bytes[i], s->width);
++    }
++    if (issue)
++        return ret < 0 ? ret : AVERROR(EINVAL);
++
++    s->has_padding = padded;
++    s->frame_size = physical;
++    ctx->packet_size = packet;
++    avpriv_set_pts_info(st, 64, time_num, time_den);
++    st->codecpar->format = s->pix_fmt;
++    st->codecpar->bit_rate = bit_rate;
++    return 0;
++}
++
++static int rawvideo_checked_packet(AVFormatContext *ctx, AVPacket *pkt)
++{
++    RawVideoDemuxerContext *s = ctx->priv_data;
++    ViveRawRead r = { ctx->pb, pkt };
++    uint64_t pts, status, corrupt;
++    if (!vive_rawvideo_packet((uintptr_t)&r, s->layout, sizeof(s->layout), s->nb_linesize,
++                              ctx->packet_size, s->frame_size, s->has_padding, -(int64_t)AVERROR_EOF,
++                              &pts, &status, &corrupt))
++        return AVERROR_INVALIDDATA;
++    if (status)
++        return -(int64_t)status;
++    pkt->pts = pkt->dts = pts;
++    if (corrupt)
++        pkt->flags |= AV_PKT_FLAG_CORRUPT;
++    return 0;
++}
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

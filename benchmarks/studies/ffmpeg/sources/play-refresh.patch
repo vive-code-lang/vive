@@ -1,0 +1,2263 @@
+diff --git a/core/runtime/runtime.c b/core/runtime/runtime.c
+index d9400f966..39aaf50b6 100644
+--- a/core/runtime/runtime.c
++++ b/core/runtime/runtime.c
+@@ -1,6 +1,5 @@
+ #include "runtime.h"
+ #include "allocation.h"
+-#include <stdatomic.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <pthread.h>
+@@ -65,42 +64,6 @@ static void push(struct vive_node **head, uint64_t value) {
+     *head = node;
+ }
+ 
+-#if VIVE_OBSERVE
+-/* The closed service owns the journal until all its workers have joined. */
+-struct receipt {
+-    uint64_t bank, epoch;
+-    struct receipt *next;
+-};
+-static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+-static struct receipt *receipts;
+-static struct receipt **next_receipt = &receipts;
+-
+-void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+-    struct receipt *entry = malloc(sizeof *entry);
+-    if (!entry) _Exit(70);
+-    *entry = (struct receipt){bank, epoch, NULL};
+-    pthread_mutex_lock(&receipt_lock);
+-    *next_receipt = entry;
+-    next_receipt = &entry->next;
+-    pthread_mutex_unlock(&receipt_lock);
+-}
+-
+-void vive_collect_receipts(struct vive_row *rows, size_t count) {
+-    while (receipts) {
+-        struct receipt *entry = receipts;
+-        receipts = entry->next;
+-        for (size_t i = 0; i < count; ++i) {
+-            if (rows[i].bank == entry->bank) {
+-                push(&rows[i].receipts, entry->epoch);
+-                break;
+-            }
+-        }
+-        free(entry);
+-    }
+-    next_receipt = &receipts;
+-}
+-#endif
+-
+ static void discard(struct vive_node **head) {
+     while (*head) {
+         struct vive_node *node = *head;
+@@ -109,48 +72,26 @@ static void discard(struct vive_node **head) {
+     }
+ }
+ 
+-bool vive_heap_enabled(void) { return !fail_allocations; }
+-
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
++static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+         && count <= SIZE_MAX / sizeof(uint64_t);
+ }
+ 
+-void vive_issue(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    row->v.owner.epoch = row->next;
+-#endif
+-    row->next++;
+-}
+-
+-void vive_retire(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    push(&row->receipts, row->v.owner.epoch);
+-#endif
+-#if !VIVE_OBSERVE
+-    (void)row;
+-#endif
+-}
+-
+-void vive_init_private(struct vive_row *rows, size_t count) {
+-    static _Atomic uint64_t next = UINT64_C(1) << 63;
+-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+-    for (size_t i = 0; i < count; ++i)
+-        rows[i].bank = first + i;
+-}
+-
+ bool vive_allocate(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
++    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+     uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+     if (count && !cells) return false;
+     row->v.owner.cells = cells;
+     row->v.owner.length = count;
+-    vive_issue(row);
++#if VIVE_OBSERVE
++    row->v.owner.epoch = row->next;
++#endif
++    row->next++;
+     return true;
+ }
+ 
+ bool vive_grow(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count)) return false;
++    if (!allocation_allowed(row, count)) return false;
+     uint64_t old = row->v.owner.length;
+     if (count <= old) return true;
+     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
+@@ -163,7 +104,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
+ 
+ void vive_release(struct vive_row *row) {
+     free(row->v.owner.cells);
+-    vive_retire(row);
++#if VIVE_OBSERVE
++    push(&row->receipts, row->v.owner.epoch);
++#endif
+     row->v.word = 0;
+ }
+ 
+diff --git a/core/runtime/runtime.h b/core/runtime/runtime.h
+index 69250bd3e..8ceb7ad14 100644
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,41 +39,21 @@ static inline uint64_t vive_ctz(uint64_t word) {
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+ 
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+-
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+ bool vive_allocate(struct vive_row *row, uint64_t count);
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+new file mode 100644
+index 000000000..344e82729
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,328 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+diff --git a/ports/ffmpeg/matroska/blocks/drain.c b/ports/ffmpeg/matroska/blocks/drain.c
+new file mode 100644
+index 000000000..0aeb760c3
+--- /dev/null
++++ b/ports/ffmpeg/matroska/blocks/drain.c
+@@ -0,0 +1,71 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#define _POSIX_C_SOURCE 200809L
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavformat/avformat.h"
++
++static int64_t clock_ns(clockid_t id)
++{
++    struct timespec ts;
++    clock_gettime(id, &ts);
++    return ts.tv_sec * INT64_C(1000000000) + ts.tv_nsec;
++}
++
++static void packet(const char *tag, const AVPacket *pkt)
++{
++    printf("%s %d %"PRId64" %"PRId64" %"PRId64" %"PRId64" %d %d %d ",
++           tag, pkt->stream_index, pkt->pts, pkt->dts, pkt->duration, pkt->pos,
++           pkt->flags, pkt->size, pkt->side_data_elems);
++    for (int i = 0; i < pkt->size; ++i) printf("%02x", pkt->data[i]);
++    for (int i = 0; i < pkt->side_data_elems; ++i) {
++        const AVPacketSideData *sd = &pkt->side_data[i];
++        printf(" %d:", sd->type);
++        for (size_t j = 0; j < sd->size; ++j) printf("%02x", sd->data[j]);
++    }
++    putchar('\n');
++}
++
++int main(int argc, char **argv)
++{
++    if (argc != 3 && argc != 4) return 2;
++    int bench = !strcmp(argv[1], "bench"), repeat = bench && argc == 4 ? atoi(argv[3]) : 1;
++    if (repeat <= 0 || (!bench && strcmp(argv[1], "dump"))) return 2;
++    uint64_t cpu = 0, wall = 0, packets = 0, bytes = 0;
++    for (int pass = 0; pass < repeat; ++pass) {
++        AVFormatContext *fmt = NULL;
++        AVPacket *pkt = av_packet_alloc(), *held = av_packet_alloc();
++        int ret, ok = 0;
++        if (!pkt || !held || avformat_open_input(&fmt, argv[2], NULL, NULL) < 0)
++            goto close;
++        /* No prefetched packet buffer from avformat_find_stream_info. */
++        fmt->flags |= AVFMT_FLAG_NOPARSE | AVFMT_FLAG_NOFILLIN;
++        uint64_t cpu_start = clock_ns(CLOCK_THREAD_CPUTIME_ID), wall_start = clock_ns(CLOCK_MONOTONIC);
++        while ((ret = av_read_frame(fmt, pkt)) >= 0) {
++            if (!bench) {
++                if (!packets && av_packet_ref(held, pkt) < 0) goto close;
++                packet("packet", pkt);
++            }
++            ++packets;
++            bytes += pkt->size;
++            av_packet_unref(pkt);
++        }
++        wall += clock_ns(CLOCK_MONOTONIC) - wall_start;
++        cpu += clock_ns(CLOCK_THREAD_CPUTIME_ID) - cpu_start;
++        if (ret != AVERROR_EOF || av_read_frame(fmt, pkt) != AVERROR_EOF) goto close;
++        if (!bench && held->buf) {
++            avformat_close_input(&fmt);
++            packet("held", held);
++        }
++        ok = 1;
++close:
++        avformat_close_input(&fmt);
++        av_packet_free(&pkt);
++        av_packet_free(&held);
++        if (!ok) return 1;
++    }
++    if (bench) printf("%"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n", packets, bytes, cpu, wall);
++    return 0;
++}
+diff --git a/ports/ffmpeg/play/clock/capture.c b/ports/ffmpeg/play/clock/capture.c
+new file mode 100644
+index 000000000..2227b7ef5
+--- /dev/null
++++ b/ports/ffmpeg/play/clock/capture.c
+@@ -0,0 +1,72 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Test-only observer of the real SDL driver's callback, renderer and clock. */
++#define _GNU_SOURCE
++#define SDL_MAIN_HANDLED
++#include <SDL.h>
++#include <dlfcn.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <inttypes.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include <unistd.h>
++
++static int ledger=-1, pcm=-1, screen=-1;
++static SDL_AudioCallback original_callback;
++static void *original_userdata;
++static unsigned audio_count,video_count;
++static uint64_t usec(void) {
++    struct timespec ts;clock_gettime(CLOCK_MONOTONIC,&ts);return ts.tv_sec*UINT64_C(1000000)+ts.tv_nsec/1000;
++}
++static int output(const char *suffix) {
++    char file[4096];snprintf(file,sizeof(file),"%s.%s",getenv("VIVE_CLOCK_CAPTURE"),suffix);
++    int f=open(file,O_CREAT|O_TRUNC|O_WRONLY,0600);if(f<0)_exit(98);return f;
++}
++static void store(int fd,const unsigned char *data,size_t bytes) {
++    while(bytes) {ssize_t n=write(fd,data,bytes);if(n<0 && errno==EINTR)continue;if(n<=0)_exit(98);data+=n;bytes-=n;}
++}
++static Uint32 action(Uint32 ms,void *opaque) {
++    SDL_Event event={0};event.type=SDL_KEYDOWN;event.key.keysym.sym=(SDL_Keycode)(intptr_t)opaque;
++    int sent=SDL_PushEvent(&event);dprintf(ledger,"key %"PRIu64" %d %d\n",usec(),event.key.keysym.sym,sent);return 0;
++}
++static void initialize(void) {
++    ledger=output("log"); SDL_version version;SDL_GetVersion(&version);
++    dprintf(ledger,"sdl %u %u %u\n",version.major,version.minor,version.patch);
++    const char *events=getenv("VIVE_CLOCK_EVENTS");
++    while(events && *events) {
++        char *end;unsigned ms=strtoul(events,&end,10);if(*end!=':' || !end[1])_exit(98);
++        int key=end[1]=='p'?SDLK_SPACE:end[1]=='s'?SDLK_s:end[1]=='l'?SDLK_LEFT:end[1]=='q'?SDLK_q:SDLK_RIGHT;
++        SDL_AddTimer(ms,action,(void *)(intptr_t)key);events=end+2;if(*events==',')events++;
++    }
++}
++static void begin(void) {
++    static pthread_once_t once=PTHREAD_ONCE_INIT;pthread_once(&once,initialize);
++}
++static void callback(void *ignored,Uint8 *stream,int n) {
++    uint64_t t=usec();original_callback(original_userdata,stream,n);store(pcm,stream,n);
++    dprintf(ledger,"audio %u %"PRIu64" %d\n",++audio_count,t,n);
++}
++SDL_AudioDeviceID SDL_OpenAudioDevice(const char *dev,int input,const SDL_AudioSpec *want,SDL_AudioSpec *got,int flags) {
++    typedef SDL_AudioDeviceID (*Open)(const char*,int,const SDL_AudioSpec*,SDL_AudioSpec*,int);
++    Open real=(Open)dlsym(RTLD_NEXT,"SDL_OpenAudioDevice");
++    if(!getenv("VIVE_CLOCK_CAPTURE")||input||!want->callback)return real(dev,input,want,got,flags);
++    begin();pcm=output("pcm");SDL_AudioSpec capture=*want;original_callback=want->callback;original_userdata=want->userdata;
++    capture.callback=callback;capture.userdata=NULL;SDL_AudioDeviceID id=real(dev,input,&capture,got,flags);
++    const SDL_AudioSpec *spec=got?got:want;
++    dprintf(ledger,"open %u %s %d %u %u %u\n",id,SDL_GetCurrentAudioDriver(),spec->freq,spec->channels,spec->samples,spec->format);return id;
++}
++void SDL_RenderPresent(SDL_Renderer *renderer) {
++    typedef void (*Present)(SDL_Renderer*);Present real=(Present)dlsym(RTLD_NEXT,"SDL_RenderPresent");
++    if(getenv("VIVE_CLOCK_CAPTURE")) {
++        begin();int w,h;if(SDL_GetRendererOutputSize(renderer,&w,&h))_exit(97);
++        if(screen<0){SDL_RendererInfo info;if(SDL_GetRendererInfo(renderer,&info))_exit(97);screen=output("rgba");
++                     dprintf(ledger,"renderer %s %s %d %d\n",SDL_GetCurrentVideoDriver(),info.name,w,h);}
++        size_t bytes=(size_t)w*h*4;Uint8 *pixels=malloc(bytes);if(!pixels)_exit(98);
++        uint64_t t=usec();if(SDL_RenderReadPixels(renderer,NULL,SDL_PIXELFORMAT_RGBA32,pixels,4*w))_exit(97);
++        store(screen,pixels,bytes);free(pixels);dprintf(ledger,"video %u %"PRIu64" %d %d\n",++video_count,t,w,h);
++    }
++    real(renderer);
++}
+diff --git a/ports/ffmpeg/play/clock/check.py b/ports/ffmpeg/play/clock/check.py
+new file mode 100644
+index 000000000..6608f680d
+--- /dev/null
++++ b/ports/ffmpeg/play/clock/check.py
+@@ -0,0 +1,88 @@
++"""Compare canonical stock and registered FFplay policies under the same clock."""
++import argparse
++from collections import Counter
++from itertools import product
++import json
++import math
++from pathlib import Path
++import random
++import shlex
++import struct
++import subprocess
++
++HERE=Path(__file__).resolve().parent
++U64=(1<<64)-1
++INPUT=struct.Struct('=13Q');OUTPUT=struct.Struct('=9Q')
++def bits(x):return struct.unpack('=Q',struct.pack('=d',x))[0]
++
++def row(op,flags,s,q,now,step,mode,*xs):
++    return (op,flags,s&U64,q&U64,now&U64,step&U64,mode,*(tuple(xs)+(0,)*(6-len(xs))))
++
++def cases():
++    rng=random.Random(3601)
++    common=[bits(v) for v in (-10.,-1.,-0.,0.,.04,.1,.9,1.,1.001,10.,3600.)]
++    special=[0x7ff8000000000000,0xfff8000000000001,0x7ff0000000000000,0xfff0000000000000,1,0x8000000000000001,0x7ff0000000000001]
++    for i in range(900):
++        xs=([rng.choice(common+special) for _ in range(5)] if i%4==0 else
++            [bits(rng.uniform(-10,10)),bits(rng.uniform(-10000,10000)),bits(rng.uniform(-10,10)),bits(rng.uniform(.7,1.3)),bits(rng.uniform(.8,1.2))]);s=rng.randrange(-2,3);q=s if i%5 else s+1
++        for op in (0,1,2,3):yield row(op,i%4,s,q,(i*99173)%12000000,29,i%19%4 if i%19<4 else 0,*xs)
++    for a,b in product([bits(v) for v in (-11.,-10.,0.,10.,11.)]+special,repeat=2):
++        yield row(3,0,1,2,1200045,17,0,a,b)
++    for f,s in product(range(16),(-1,0,1)):
++        yield row(4,f,s,s,33000,11,0,bits(.04),bits(25.),bits(47.),bits(10.))
++    thresholds=[0.,.04,.1,.125,1.,10.]
++    delays=sorted({bits(x)+d for x in thresholds for d in (-1,0,1) if bits(x)+d>=0}|{bits(-.04),bits(-1.),bits(-0.),*special})
++    diffs=sorted({bits(x)+d for x in (0.,.04,-.04,.1,-.1,.125,-.125,10.,-10.) for d in (-1,0,1) if bits(x)+d>=0}|{bits(-0.),*special})
++    for delay,diff,maxd in product(delays,diffs,(bits(10.),bits(.1))):
++        yield row(5,12,1,1,154876,101,0,delay,diff,bits(0.),maxd)
++    for i in range(1800):
++        xs=[bits(rng.uniform(0,.15)),bits(rng.uniform(-1,2)),bits(rng.uniform(-1,2)),bits(rng.choice((.1,10.,3600.)))]
++        if i%23==0:xs[rng.randrange(4)]=rng.choice(special)
++        yield row(5,i%16,0,0,123456,381,i%4 if i%13==0 else 0,*xs)
++    edges=[bits(v) for v in (-10.,-1.,-0.,0.,.04,1.,10.,10.0001,3600.)]+special
++    for x,y,z in product(edges,edges,(bits(.1),bits(10.),bits(-1.),0x7ff8000000000000)):
++        yield row(6,0,1,1,9123456,7,0,x,y,bits(.125),z)
++    for x in edges:yield row(6,0,-1,0,271828,17,0,x,bits(3.),bits(.1),bits(3600.))
++
++
++def link(root,arm,caller,exe,archive=None,extra=(),observer=None,replacements=()):
++    b=root/arm
++    plan=subprocess.run(['make','-sn','V=1','-W','fftools/ffplay.o','ffplay_g'],cwd=b,text=True,capture_output=True,check=True).stdout
++    args=shlex.split(next(l for l in plan.splitlines() if ' -o ffplay_g ' in l));args[args.index('ffplay_g')]=str(exe)
++    args[args.index('fftools/ffplay.o')]=str(caller)
++    if observer: args.insert(args.index(str(caller)),str(observer))
++    if archive:args[args.index('-lvive_ffplay_clock')]=str(archive)
++    for name,path in replacements:
++        if name in args:args[args.index(name)]=str(path)
++    subprocess.run([*args,*extra],cwd=b,check=True)
++
++
++def compile_source(root,arm,source,obj,extra=()):
++    b=root/arm
++    plan=subprocess.run(['make','-sn','V=1','-W','src/fftools/ffplay.c','fftools/ffplay.o'],cwd=b,
++                        capture_output=True,text=True,check=True).stdout
++    args=shlex.split(next(line for line in plan.splitlines() if ' -o fftools/ffplay.o ' in line));args[args.index('-o')+1]=str(obj)
++    args[args.index('-MF')+1]=str(obj.with_suffix('.d'));args[args.index('-MT')+1]=str(obj);args[args.index('src/fftools/ffplay.c')]=str(source)
++    subprocess.run([*args,'-D_GNU_SOURCE',*extra],cwd=b,check=True)
++
++
++def client(root,arm,out,extra=(),archive=None):
++    out.mkdir(parents=True,exist_ok=True);obj=out/'client.o';exe=out/'client'
++    compile_source(root,arm,HERE/'client.c',obj,extra);link(root,arm,obj,exe,archive,extra);return exe
++
++
++def check(root,out):
++    out.mkdir(parents=True,exist_ok=True);rows=list(cases());data=b''.join(INPUT.pack(*r) for r in rows); (out/'inputs.bin').write_bytes(data);results=[]
++    for arm in ('stock','vive'):
++        exe=client(root,arm,out/arm);r=subprocess.run([exe],input=data,capture_output=True,check=True);assert not r.stderr; (out/(arm+'.bin')).write_bytes(r.stdout)
++        results.append(list(OUTPUT.iter_unpack(r.stdout)))
++    assert len(results[0])==len(results[1])==len(rows);diff=[];eff=[]
++    for rec,a,b in zip(rows,*results):
++        if a[:-1]!=b[:-1]:diff.append((rec,a,b))
++        if a[-1]!=b[-1]:eff.append((rec,a,b))
++    report={'cases':len(rows),'operations':dict(Counter(r[0] for r in rows)),'returned_word_or_clock_read_differences':len(diff),'floating_flag_differences':len(eff),'examples_values':diff[:3],'examples_flags':eff[:3]}
++    (out/'direct.json').write_text(json.dumps(report,indent=2)+'\n');print(report)
++    assert not diff and not eff,(diff[:1],eff[:1]);return report
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args();check(a.root.resolve(),a.out.resolve())
+diff --git a/ports/ffmpeg/play/clock/client.c b/ports/ffmpeg/play/clock/client.c
+new file mode 100644
+index 000000000..e8703e6f2
+--- /dev/null
++++ b/ports/ffmpeg/play/clock/client.c
+@@ -0,0 +1,85 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* The original FFplay TU owns the tested static functions. Only this binary
++ * supplies time from a script and installs a trace-log observer. */
++#include <fenv.h>
++#include <inttypes.h>
++#include <string.h>
++int ffplay_command_main(int argc, char **argv);
++#define av_gettime_relative play_scripted_us
++#define main ffplay_command_main
++#include "fftools/ffplay.c"
++#undef main
++#undef av_gettime_relative
++#include "libavutil/intfloat.h"
++
++static int64_t now_us, step_us;
++static unsigned calls, trace_count;
++static uint64_t trace_delay, trace_av;
++int64_t play_scripted_us(void)
++{
++    int64_t t = now_us;
++    now_us += step_us;
++    calls++;
++    return t;
++}
++static void observe(void *ctx, int level, const char *fmt, va_list ap)
++{
++    if (!strcmp(fmt,"video: delay=%0.3f A-V=%f\n")) {
++        trace_delay = av_double2int(va_arg(ap,double));
++        trace_av = av_double2int(va_arg(ap,double));
++        trace_count++;
++    }
++}
++
++/* op, flags, serial A/B, microseconds, step, rounding, six data words.
++ * Native-endian fixed-width words are used on both sides of this local ABI. */
++int main(void)
++{
++    static VideoState is;
++    static AVStream stream;
++    const int modes[] = {FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
++    uint64_t v[13], out[9];
++    av_log_set_callback(observe);
++    while (fread(v,sizeof(v),1,stdin)==1) {
++        int serial=(int)v[2], queued=(int)v[3], flags=v[1], second_serial=queued;
++        uint64_t *x=v+7; Clock a={.pts=av_int2double(x[0]),.pts_drift=av_int2double(x[1]),
++                                    .last_updated=av_int2double(x[2]),.speed=av_int2double(x[3]),
++                                    .serial=serial,.paused=flags&1,.queue_serial=&queued};
++        memset(out,0,sizeof(out)); calls=trace_count=0;trace_delay=trace_av=0;
++        now_us=(int64_t)v[4];step_us=(int64_t)v[5];
++        if (fesetround(modes[v[6]]) || feclearexcept(FE_ALL_EXCEPT))return 1;
++        switch(v[0]) {
++        case 0: out[0]=av_double2int(get_clock(&a));break;
++        case 1: set_clock_at(&a,av_int2double(x[0]),serial,av_int2double(x[1]));goto clock_fields;
++        case 2: set_clock_speed(&a,av_int2double(x[4]));goto clock_fields;
++        case 3: {
++            Clock b={.pts=av_int2double(x[1]),.serial=second_serial,.paused=1,.queue_serial=&second_serial};
++            a.queue_serial=&serial;a.paused=1;if (flags&2)b.serial^=1;
++            sync_clock_to_slave(&a,&b);
++clock_fields: out[0]=av_double2int(a.pts);out[1]=av_double2int(a.last_updated);
++            out[2]=av_double2int(a.pts_drift);out[3]=(uint64_t)(int64_t)a.serial;out[4]=av_double2int(a.speed);break;
++        }
++        case 4:
++        case 5: {
++            is.av_sync_type=flags&3;is.audio_st=flags&4?&stream:NULL;is.video_st=flags&8?&stream:NULL;
++            is.max_frame_duration=av_int2double(x[3]);
++            is.vidclk=(Clock){.pts=av_int2double(x[1]),.paused=1,.serial=serial,.queue_serial=&serial};
++            is.audclk=(Clock){.pts=av_int2double(x[2]),.paused=1,.serial=queued,.queue_serial=&queued};
++            is.extclk=(Clock){.pts=av_int2double(x[2]),.paused=1,.serial=queued,.queue_serial=&queued};
++            if (v[0]==4) {out[0]=get_master_sync_type(&is);out[1]=av_double2int(get_master_clock(&is));}
++            else {out[0]=av_double2int(compute_target_delay(av_int2double(x[0]),&is));
++                  out[1]=trace_delay;out[2]=trace_av;out[3]=trace_count;}
++            break;
++        }
++        case 6: {
++            Frame f={.pts=av_int2double(x[0]),.duration=av_int2double(x[2]),.serial=serial};
++            Frame next={.pts=av_int2double(x[1]),.serial=queued};is.max_frame_duration=av_int2double(x[3]);
++            out[0]=av_double2int(vp_duration(&is,&f,&next));break;
++        }
++        default:return 2;
++        }
++        out[7]=calls;out[8]=fetestexcept(FE_ALL_EXCEPT);
++        if (fwrite(out,sizeof(out),1,stdout)!=1)return 3;
++    }
++    return ferror(stdin);
++}
+diff --git a/ports/ffmpeg/play/clock/clock.vive b/ports/ffmpeg/play/clock/clock.vive
+index bbf240a66..f74a5898f 100644
+--- a/ports/ffmpeg/play/clock/clock.vive
++++ b/ports/ffmpeg/play/clock/clock.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
+ 
+ # Return the ordinary numeric ordering for non-NaN doubles, identifying the two
+ # zeros. The original explicit isnan guards run before these comparisons.
+diff --git a/ports/ffmpeg/play/clock/controls.py b/ports/ffmpeg/play/clock/controls.py
+new file mode 100644
+index 000000000..3a5272ec4
+--- /dev/null
++++ b/ports/ffmpeg/play/clock/controls.py
+@@ -0,0 +1,56 @@
++"""Verify FFplay actually executes the checked functions and reacts to source changes."""
++import argparse
++import json
++from pathlib import Path
++import statistics
++import subprocess
++
++from check import link
++from playback import fixtures, presented, run, shim
++from build import HERE, PROCS, library
++
++
++def controls(root,out,core):
++    out.mkdir(parents=True,exist_ok=True);files=fixtures(root/'stock',out/'media');tap=shim(out)
++    cc=next(line[3:] for line in (root/'vive/ffbuild/config.mak').read_text().splitlines() if line.startswith('CC='))
++    caller=root/'vive/fftools/ffplay.o';normal_lib=root/'link/libvive_ffplay_clock.a';observer=out/'observer.o';traced=out/'ffplay-counted'
++    subprocess.run([cc,'-std=c17','-O2','-I',HERE,'-c',HERE/'trace.c','-o',observer],check=True)
++    link(root,'vive',caller,traced,normal_lib,['-Wl,--wrap=vive_'+p for p in PROCS],observer)
++    profiles=[('video-master',files['video'],'video',['-sync','video'],None),('audio-master',files['both'],'both',['-sync','audio'],None),
++              ('external',files['both'],'both',['-sync','ext'],None),('pause-seek',files['both'],'both',['-sync','audio','-stats'],'260:p,440:p,710:l')]
++    for late in ('audio','video'):
++        dest=out/('late-'+late+'.mkv');offset=['-itsoffset','0.35']
++        subprocess.run([root/'stock/ffmpeg','-v','error','-nostdin','-y',*(offset if late=='video' else []),'-i',files['video'],
++                        *(offset if late=='audio' else []),'-i',files['audio'],'-c:v','ffv1','-c:a','pcm_s16le','-fflags','+bitexact',dest],check=True)
++        profiles.append((late+'-late',dest,'both',['-sync','audio'],None))
++    counts={}
++    for name,source,kind,opts,events in profiles:
++        dest=out/name;ledger=dest/'counters'
++        record=run(traced,source,'file',kind,dest,tap,opts,events,{'VIVE_CLOCK_COUNTERS':str(ledger)})
++        counts[name]={k:int(v) for k,v in (line.split() for line in ledger.read_text().splitlines())};assert counts[name]['refused']==0
++        counts[name]['SDL_events']=record['events'];print(name,counts[name],flush=True)
++    assert all(sum(row[k] for row in counts.values()) for k in ('read','set','sync','master','target','duration','read_stale','read_running','sync_reset','master_audio',
++                                                               'master_video','master_external','delay_video_master','delay_shorter','delay_longer','frame_same_serial'))
++    # Link a distinct archive each time; the adapter and FFplay objects remain identical.
++    variants=[('target','independent: set out delay','independent: fp.from_bits d delay\n  fp.from_bits two 0x4000000000000000\n  fp.mul result d two\n  fp.bits out result','0.200'),
++              ('frame','valid: set out bits','valid: set out 0','0.000')]
++    result={};original=run(root/'stock/ffplay',files['video'],'file','video',out/'stock-video',tap,['-sync','video']);checked=run(root/'vive/ffplay',files['video'],'file','video',out/'checked-video',tap,['-sync','video'])
++    assert original['decoded']==checked['decoded'] and presented(out/'stock-video')==presented(out/'checked-video') and checked['delay_values_s']==['0.100'];baseline_median=statistics.median(checked['screen_intervals_ms'])
++    original_audio=run(root/'stock/ffplay',files['audio'],'file','audio',out/'stock-audio',tap)
++    for key,before,after,expected in variants:
++        trial=out/('changed-'+key);trial.mkdir(exist_ok=True);src=trial/'clock.vive';s=(HERE/'clock.vive').read_text();assert s.count(before)==1;src.write_text(s.replace(before,after))
++        lib=library(trial/'link',core/'.lake/build/bin/nativeC',core/'runtime',cc,src);exe=trial/'ffplay';link(root,'vive',caller,exe,lib)
++        changed=run(exe,files['video'],'file','video',trial/'video',tap,['-sync','video']);sound=run(exe,files['audio'],'file','audio',trial/'audio',tap)
++        assert expected in changed['delay_values_s'] and expected not in checked['delay_values_s']
++        assert original['decoded']==changed['decoded'] and original_audio['decoded']==sound['decoded']
++        result[key]={'source_change':[before,after],'stock_delay_s':original['delay_values_s'],'checked_delay_s':checked['delay_values_s'],'changed_delay_s':changed['delay_values_s'],
++                     'stock_presentations':len(original['video_times_us']),'changed_presentations':len(changed['video_times_us']),
++                     'same_presented_RGBA_bytes':presented(out/'stock-video')==presented(trial/'video'),'checked_interval_median_ms':baseline_median,
++                     'changed_interval_median_ms':statistics.median(changed['screen_intervals_ms']) if changed['screen_intervals_ms'] else None,
++                     'stock_wall_ms':original['wall_ms'],'changed_wall_ms':changed['wall_ms'],'matched_audio_filter_frames':len(sound['decoded'])}
++    report={'genuine_clock_calls':counts,'single_source_changes':result};(out/'controls.json').write_text(json.dumps(report,indent=2)+'\n');print(result);return report
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    for k in ('root','out','core'):p.add_argument('--'+k,required=True,type=Path)
++    a=p.parse_args();controls(a.root.resolve(),a.out.resolve(),a.core.resolve())
+diff --git a/ports/ffmpeg/play/clock/playback.py b/ports/ffmpeg/play/clock/playback.py
+new file mode 100644
+index 000000000..0f4d9aeb0
+--- /dev/null
++++ b/ports/ffmpeg/play/clock/playback.py
+@@ -0,0 +1,124 @@
++"""Run the original SDL FFplay and compare decoded images, audio and presented media."""
++import argparse
++import json
++import os
++from pathlib import Path
++import re
++import shlex
++import struct
++import subprocess
++import time
++import wave
++
++HERE=Path(__file__).resolve().parent
++VIDEO_HEADER=re.compile(rb'\bn:\s*(\d+) pts:\s*(-?\d+) pts_time:([^ \n\r]+)\s+duration:')
++VIDEO_CHECKSUM=re.compile(rb'\bchecksum:([0-9A-F]{8}) plane_checksum:\[')
++AUDIO_FRAME=re.compile(rb'\bn:\s*(\d+) pts:\s*(-?\d+) pts_time:([^ \n\r]+) fmt:[^\n\r]*?nb_samples:\d+ checksum:([0-9A-F]{8})')
++DELAY=re.compile(rb'video: delay=([-+.\d]+) A-V=([-+.\d]+|[-+]?nan|[-+]?inf)',re.I)
++
++def fixtures(stock,out,published=None):
++    out.mkdir(parents=True,exist_ok=True); w,h=48,32
++    data=bytearray(f'YUV4MPEG2 W{w} H{h} F10:1 Ip A1:1 C420jpeg\n'.encode())
++    for i in range(12):
++        data+=b'FRAME\n'
++        for plane in range(3):
++            ww,hh=(w,h) if not plane else (w//2,h//2)
++            data.extend(16+(x*13+y*17+i*29+plane*53)%216 for y in range(hh) for x in range(ww))
++    (out/'clip.y4m').write_bytes(data);pcm=b''.join(struct.pack('<h',(i*251%50000)-25000) for i in range(14400));(out/'source.pcm').write_bytes(pcm)
++    with wave.open(str(out/'clip.wav'),'wb') as f:f.setparams((1,2,12000,0,'NONE',''));f.writeframes(pcm)
++    subprocess.run([stock/'ffmpeg','-v','error','-nostdin','-y','-i',out/'clip.y4m','-i',out/'clip.wav','-c:v','ffv1','-c:a','pcm_s16le','-fflags','+bitexact','-flags','+bitexact',out/'clip.mkv'],check=True)
++    files={'video':out/'clip.y4m','audio':out/'clip.wav','both':out/'clip.mkv'}
++    if published:files.update(published)
++    return files
++
++
++def shim(out):
++    so=out/'capture.so';flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','sdl2'],text=True))
++    subprocess.run(['cc','-std=c17','-O2','-shared','-fPIC',HERE/'capture.c',*flags,'-ldl','-o',so],check=True);return so
++
++
++def run(exe,source,mode,kind,out,capture,opts=(),events=None,extra_env=None,automatic_drop=False):
++    out.mkdir(parents=True,exist_ok=True);prefix=out/'backend'
++    env=os.environ|{'SDL_AUDIODRIVER':'dummy','SDL_VIDEODRIVER':'dummy','SDL_RENDER_DRIVER':'software',
++                    'VIVE_CLOCK_CAPTURE':str(prefix),'LD_PRELOAD':str(capture)}|(extra_env or {})
++    if events:env['VIVE_CLOCK_EVENTS']=events
++    args=[exe,'-hide_banner','-loglevel','trace','-autoexit','-nostats']
++    if not automatic_drop:args+=['-noframedrop']
++    if kind in ('video','both'):args+=['-x','48','-y','32','-vf','showinfo']
++    else:args+=['-nodisp']
++    if kind in ('audio','both'):args+=['-af','ashowinfo']
++    else:args+=['-an']
++    args+=list(opts);args+=[source if mode=='file' else 'pipe:0']
++    start=time.monotonic_ns();p=subprocess.run(args,input=source.read_bytes() if mode=='pipe' else None,capture_output=True,timeout=8,env=env);wall=time.monotonic_ns()-start
++    (out/'stderr').write_bytes(p.stderr);(out/'stdout').write_bytes(p.stdout);assert p.returncode==0 and (not p.stdout or (events and p.stdout==b'\n')),(source,p.returncode,p.stderr[-500:])
++    log=prefix.with_suffix('.log').read_text().splitlines();vid=[int(l.split()[2]) for l in log if l.startswith('video ')];aud=[int(l.split()[2]) for l in log if l.startswith('audio ')]
++    # Each showinfo frame spans several av_log calls, and the audio and video
++    # threads can print between them. Preserve each stream's real print order.
++    # Video's header and checksum are distinct calls. Audio's checksum is
++    # inside the header call, and its following plane listing is a separate call.
++    headers=VIDEO_HEADER.findall(p.stderr);sums=VIDEO_CHECKSUM.findall(p.stderr)
++    assert len(headers)==len(sums),(source,'showinfo',len(headers),len(sums))
++    decode=[('showinfo',int(n),int(pts),tim.decode(),crc.decode()) for (n,pts,tim),crc in zip(headers,sums)]
++    decode.extend(('ashowinfo',int(n),int(pts),tim.decode(),crc.decode()) for n,pts,tim,crc in AUDIO_FRAME.findall(p.stderr))
++    deltas=[(b-a)/1000 for a,b in zip(vid,vid[1:]) if b-a>1000]
++    compact=list(dict.fromkeys(x.decode() for x,d in DELAY.findall(p.stderr)))
++    record={'wall_ms':round(wall/1e6,3),'sdl':log[0],'devices':[l for l in log if l.startswith(('open ','renderer '))],
++            'decoded':decode,'video_times_us':vid,'audio_times_us':aud,'screen_intervals_ms':deltas,'delay_values_s':compact,
++            'events':[l for l in log if l.startswith('key ')]}
++    if kind in ('audio','both'):assert aud and any(l.startswith('open ') and ' dummy ' in l for l in log) and any(x[0]=='ashowinfo' for x in decode),(source,log[:5])
++    if kind in ('video','both'):assert vid and 'renderer dummy software 48 32' in log and any(x[0]=='showinfo' for x in decode),(source,log[:5])
++    (out/'run.json').write_text(json.dumps(record,indent=2)+'\n');return record
++
++
++def presented(out):
++    raw=(out/'backend.rgba').read_bytes();frame=48*32*4;assert len(raw)%frame==0
++    return [raw[i:i+frame] for i in range(0,len(raw),frame)]
++
++def audio_prefix(out,decoded):
++    wire=(out/'backend.pcm').read_bytes()
++    start=next((i for i in range(0,len(decoded),2) if decoded[i:i+2]!=b'\0\0'),0)
++    at=wire.find(decoded[start:start+64])-start;assert at>=0
++    size=min(len(wire)-at,len(decoded));assert wire[at:at+size]==decoded[:size]
++    return {'lead_bytes':at,'matching_pcm_bytes':size,'callback_bytes':len(wire),'source_pcm_bytes':len(decoded)}
++
++def check(root,out,published):
++    out.mkdir(parents=True,exist_ok=True);media=fixtures(root/'stock',out/'media',published);tap=shim(out);rows=[]
++    regular=[('wave','audio','audio',[]),('y4m','video','video',['-sync','video']),('av-audio','both','both',['-sync','audio']),
++             ('av-video','both','both',['-sync','video']),('av-external','both','both',['-sync','ext'])]
++    if 'fate-nut' in media:regular.append(('fate-nut','fate-nut','both',['-sync','audio']))
++    if 'fate-mov' in media:regular.append(('fate-adpcm','fate-mov','audio',['-t','0.55']))
++    if 'fate-opus' in media:regular.append(('fate-opus','fate-opus','audio',[]))
++    if 'published-jpeg' in media:regular.append(('published-jpeg','published-jpeg','video',['-sync','video']))
++    for name,key,kind,opts in regular:
++        for mode in ('file','pipe'):
++            row={'case':name,'source':mode};results={};locations={}
++            for arm in ('stock','vive'):
++                # Original FFplay displays a single piped JPEG and waits for an
++                # event. Use its usual SDL quit key after that presentation.
++                events='850:q' if name=='published-jpeg' and mode=='pipe' else None
++                dest=out/(name+'-'+mode+'-'+arm);locations[arm]=dest;results[arm]=run(root/arm/'ffplay',media[key],mode,kind,dest,tap,opts,events)
++                if events:
++                    event=results[arm]['events'];assert len(event)==1 and int(event[0].split()[1])>results[arm]['video_times_us'][-1]
++                    row['completion']='SDL quit after the published still was displayed'
++            a,b=results.values();assert a['decoded']==b['decoded'],(name,mode,'decoded')
++            row['decoded_fields']=len(a['decoded']);row['timing']={arm:{k:r[k] for k in ('wall_ms','sdl','devices','screen_intervals_ms','delay_values_s')} for arm,r in results.items()}
++            if kind in ('video','both'):
++                af,bf=[presented(locations[arm]) for arm in ('stock','vive')];assert af==bf,(name,mode,len(af),len(bf));row['presentations']=len(af);row['RGBA_bytes']=sum(map(len,af))
++            if kind in ('audio','both'):
++                row['audio_callbacks']={arm:len(r['audio_times_us']) for arm,r in results.items()}
++                if key in ('audio','both'):
++                    decoded=(out/'media/source.pcm').read_bytes()
++                else:
++                    device=next(l.split() for l in a['devices'] if l.startswith('open '))
++                    duration=['-t','0.55'] if key=='fate-mov' else []
++                    decoded=subprocess.check_output([root/'stock/ffmpeg','-v','error','-i',media[key],'-map','0:a:0',
++                                                     '-ar',device[3],'-ac',device[4],*duration,'-f','s16le','pipe:1'])
++                row['delivered_pcm']={arm:audio_prefix(locations[arm],decoded) for arm in locations}
++            rows.append(row);print(name,mode,row['decoded_fields'],flush=True)
++    report={'regular':rows,'cases':len(rows),'nominal_video_ms':100,'timing_note':'real wall-clock and SDL callback timestamps vary by run; never used as an exact oracle'}
++    (out/'playback.json').write_text(json.dumps(report,indent=2)+'\n');return report
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--out',type=Path,required=True)
++    for k in ('fate-nut','fate-mov','fate-opus','published-jpeg'):p.add_argument('--'+k,type=Path)
++    a=p.parse_args();pub={k.replace('_','-'):v.resolve() for k,v in vars(a).items() if k not in ('root','out') and v};check(a.root.resolve(),a.out.resolve(),pub)
+diff --git a/ports/ffmpeg/play/clock/safety.py b/ports/ffmpeg/play/clock/safety.py
+new file mode 100644
+index 000000000..bc92af6b3
+--- /dev/null
++++ b/ports/ffmpeg/play/clock/safety.py
+@@ -0,0 +1,39 @@
++"""Instrument the actual FFplay translation unit and its six checked exports."""
++import argparse
++import json
++import os
++from pathlib import Path
++import subprocess
++
++from check import INPUT, cases, client, compile_source, link
++from playback import fixtures,run,shim
++from build import library
++
++SAN=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer','-no-pie']
++
++
++def check(root,out,core):
++    out.mkdir(parents=True,exist_ok=True);data=b''.join(INPUT.pack(*r) for r in cases())
++    lib=library(out/'link',core/'.lake/build/bin/nativeC',core/'runtime','cc',flags=SAN[:-1]);outputs={}
++    env=os.environ|{'ASAN_OPTIONS':'abort_on_error=1:detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'}
++    for arm in ('stock','vive'):
++        exe=client(root,arm,out/arm,extra=SAN,archive=lib if arm=='vive' else None)
++        r=subprocess.run([exe],input=data,capture_output=True,check=True,env=env);assert not r.stderr;outputs[arm]=r.stdout
++        (out/(arm+'.bin')).write_bytes(r.stdout)
++    assert outputs['stock']==outputs['vive'];obj=out/'ffplay.o';exe=out/'ffplay'
++    compile_source(root,'vive',root/'src-vive/fftools/ffplay.c',obj,SAN);link(root,'vive',obj,exe,lib,SAN)
++    files=fixtures(root/'stock',out/'media');capture=shim(out);libasan=subprocess.check_output(['cc','-print-file-name=libasan.so'],text=True).strip()
++    extra={'LD_PRELOAD':libasan+':'+str(capture),'ASAN_OPTIONS':env['ASAN_OPTIONS'],'UBSAN_OPTIONS':env['UBSAN_OPTIONS']};pairs=[]
++    for key,kind,opts in [('audio','audio',[]),('video','video',['-sync','video']),('both','both',['-sync','audio'])]:
++        for mode in ('file','pipe'):
++            orig=run(root/'stock/ffplay',files[key],mode,kind,out/(key+'-'+mode+'-stock'),capture,opts)
++            san=run(exe,files[key],mode,kind,out/(key+'-'+mode+'-san'),capture,opts,extra_env=extra);assert orig['decoded']==san['decoded']
++            pairs.append({'source':key,'mode':mode,'decoded_filter_frames':len(san['decoded'])})
++    report={'sanitizers':['ASan','UBSan'],'instrumented':['configured fftools/ffplay.c','all six checked exports'],
++            'direct_rows_per_arm':len(list(cases())),'whole_checked_playbacks':pairs,'SDL_and_other_FFmpeg_libraries':'ordinary native configuration'}
++    (out/'safety.json').write_text(json.dumps(report,indent=2)+'\n');print(report);return report
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    for k in ('root','out','core'):p.add_argument('--'+k,required=True,type=Path)
++    a=p.parse_args();check(a.root.resolve(),a.out.resolve(),a.core.resolve())
+diff --git a/ports/ffmpeg/play/clock/timing.py b/ports/ffmpeg/play/clock/timing.py
+new file mode 100644
+index 000000000..0846bb905
+--- /dev/null
++++ b/ports/ffmpeg/play/clock/timing.py
+@@ -0,0 +1,37 @@
++"""Measure regular SDL playback on fresh, alternately ordered process pairs."""
++import argparse
++import json
++import os
++from pathlib import Path
++import statistics
++
++from playback import fixtures,presented,run,shim
++
++
++def measure(root,out,repeats):
++    out.mkdir(parents=True,exist_ok=True);files=fixtures(root/'stock',out/'media');tap=shim(out);rows=[]
++    for case,kind,opts in [('video','video',['-sync','video']),('both','both',['-sync','audio'])]:
++        for i in range(repeats):
++            order=('stock','vive') if i%2==0 else ('vive','stock');pairs={}
++            for arm in order:
++                dest=out/(case+'-'+str(i)+'-'+arm);p=run(root/arm/'ffplay',files[case],'file',kind,dest,tap,opts)
++                pairs[arm]=(p,presented(dest));audio=p['audio_times_us']
++                rows.append({'case':case,'pair':i,'arm':arm,'order':list(order),'wall_ms':p['wall_ms'],
++                             'screen_median_ms':statistics.median(p['screen_intervals_ms']),'presentations':len(p['video_times_us']),
++                             'callbacks':len(audio),'callback_median_ms':statistics.median((b-a)/1000 for a,b in zip(audio,audio[1:])) if len(audio)>1 else None,
++                             'decoded_filter_frames':len(p['decoded'])})
++            assert pairs['stock'][0]['decoded']==pairs['vive'][0]['decoded'] and pairs['stock'][1]==pairs['vive'][1],(case,i)
++    summary={}
++    for case in ('video','both'):
++        summary[case]={}
++        for arm in ('stock','vive'):
++            r=[v for v in rows if v['case']==case and v['arm']==arm]
++            summary[case][arm]={k:statistics.median(x[k] for x in r) for k in ('wall_ms','screen_median_ms','presentations','decoded_filter_frames')}
++            if case=='both':summary[case][arm]['callback_median_ms']=statistics.median(x['callback_median_ms'] for x in r)
++    report={'affinity':sorted(os.sched_getaffinity(0)),'pairs_per_media':repeats,'clock':'monotonic_ns and SDL callback/render monotonic timestamps',
++            'rows':rows,'medians':summary,'scope':'dummy SDL2 on this host; process wall includes input, startup, EOF and shutdown'}
++    (out/'timing.json').write_text(json.dumps(report,indent=2)+'\n');print(summary);return report
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--pairs',type=int,default=6)
++    a=p.parse_args();measure(a.root.resolve(),a.out.resolve(),a.pairs)
+diff --git a/ports/ffmpeg/play/clock/trace.c b/ports/ffmpeg/play/clock/trace.c
+new file mode 100644
+index 000000000..516704e80
+--- /dev/null
++++ b/ports/ffmpeg/play/clock/trace.c
+@@ -0,0 +1,42 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Test-only link wrappers count successful admissions in the original FFplay
++ * executable. They do not replace clocks, SDL, queues or returned values. */
++#include "vive_ffplay_clock.h"
++#include <stdatomic.h>
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++#define W uint64_t
++#define N(x) atomic_fetch_add_explicit(&counts[x],1,memory_order_relaxed)
++static const char *names[]={"read","set","sync","master","target","duration","read_stale","read_paused","read_running", "sync_reset","sync_keep","master_audio","master_video","master_external","delay_video_master","delay_kept","delay_shorter","delay_longer","frame_same_serial","frame_changed_serial","refused"};
++static _Atomic W counts[sizeof(names)/sizeof(names[0])];
++__attribute__((destructor)) static void finish(void) {
++    const char *path=getenv("VIVE_CLOCK_COUNTERS");if(!path)return;FILE *f=fopen(path,"w");if(!f)abort();
++    for(size_t i=0;i<sizeof(names)/sizeof(names[0]);i++)fprintf(f,"%s %"PRIu64"\n",names[i],atomic_load_explicit(&counts[i],memory_order_relaxed));fclose(f);
++}
++bool __real_vive_play_clock_read(W,W,W,W,W,W,W,W,W*);
++bool __wrap_vive_play_clock_read(W serial,W queued,W paused,W pts,W drift,W last,W speed,W now,W *out) {
++    bool ok=__real_vive_play_clock_read(serial,queued,paused,pts,drift,last,speed,now,out);N(ok?0:20);if(ok)N(serial!=queued?6:paused?7:8);return ok;
++}
++bool __real_vive_play_clock_set(W,W,W,W*,W*,W*,W*);
++bool __wrap_vive_play_clock_set(W pts,W serial,W now,W *base,W *last,W *drift,W *ns) {
++    bool ok=__real_vive_play_clock_set(pts,serial,now,base,last,drift,ns);N(ok?1:20);return ok;
++}
++bool __real_vive_play_clock_sync(W,W,W*);
++bool __wrap_vive_play_clock_sync(W clock,W slave,W *out) {
++    bool ok=__real_vive_play_clock_sync(clock,slave,out);N(ok?2:20);if(ok)N(*out?9:10);return ok;
++}
++bool __real_vive_play_clock_master(W,W,W,W*);
++bool __wrap_vive_play_clock_master(W kind,W video,W audio,W *out) {
++    bool ok=__real_vive_play_clock_master(kind,video,audio,out);N(ok?3:20);if(ok)N(11+*out);return ok;
++}
++bool __real_vive_play_target_delay(W,W,W,W,W,W*,W*);
++bool __wrap_vive_play_target_delay(W delay,W slave,W video,W master,W maximum,W *out,W *diff) {
++    bool ok=__real_vive_play_target_delay(delay,slave,video,master,maximum,out,diff);N(ok?4:20);
++    if(ok)N(!slave?14:*out==delay?15:*out<delay?16:17);return ok;
++}
++bool __real_vive_play_frame_duration(W,W,W,W,W,W,W*);
++bool __wrap_vive_play_frame_duration(W serial,W next,W pts,W future,W fallback,W maximum,W *out) {
++    bool ok=__real_vive_play_frame_duration(serial,next,pts,future,fallback,maximum,out);N(ok?5:20);if(ok)N(serial==next?18:19);return ok;
++}
+diff --git a/ports/ffmpeg/play/refresh/build.py b/ports/ffmpeg/play/refresh/build.py
+index 79e8cd715..e70949f01 100644
+--- a/ports/ffmpeg/play/refresh/build.py
++++ b/ports/ffmpeg/play/refresh/build.py
+@@ -5,7 +5,6 @@ import shutil
+ from pathlib import Path
+ import subprocess
+ import sys
+-import tempfile
+ 
+ HERE = Path(__file__).resolve().parent
+ CLOCK = HERE.parent / "clock"
+@@ -40,32 +39,7 @@ def library(link, native, runtime, cc, source=None, flags=()):
+                           HERE / "vive_ffplay_refresh.h", "libvive_ffplay_refresh.a", flags)
+ 
+ 
+-def register_components(src, patches, env):
+-    # Later components can change the context of an earlier patch. Undo in
+-    # reverse order on a private copy before installing the requested stack.
+-    paths = {line[6:] for patch in patches for line in patch.read_text().splitlines()
+-             if line.startswith("--- a/")}
+-    with tempfile.TemporaryDirectory(dir=src.parent) as tmp:
+-        staged = Path(tmp)
+-        for name in paths:
+-            (staged / name).parent.mkdir(parents=True, exist_ok=True)
+-            shutil.copyfile(src / name, staged / name)
+-        restored = 0
+-        for patch in reversed(patches):
+-            undo = ["git", "apply", "--reverse"]
+-            if not subprocess.run([*undo, "--check", patch], cwd=staged, env=env,
+-                                  capture_output=True).returncode:
+-                subprocess.run([*undo, patch], cwd=staged, env=env, check=True)
+-                restored += 1
+-        if restored == len(patches):
+-            return
+-        for patch in patches:
+-            subprocess.run(["git", "apply", patch], cwd=staged, env=env, check=True)
+-        for name in paths:
+-            shutil.copyfile(staged / name, src / name)
+-
+-
+-def build(args, extra_components=(), extra_flags=()):
++def build(args, extra_components=()):
+     out = args.out.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+     src, product = out / ("src-" + args.mode), out / args.mode
+@@ -74,14 +48,17 @@ def build(args, extra_components=(), extra_flags=()):
+     elif not src.exists():
+         shutil.copytree(args.source, src, symlinks=True)
+     product.mkdir(exist_ok=True)
+-    flags = [*FLAGS, "--cc=" + args.cc, *extra_flags]
++    flags = [*FLAGS, "--cc=" + args.cc]
+     env = os.environ | {"GIT_CEILING_DIRECTORIES": str(out)}
+     if args.mode == "vive":
+         link, core = out / "link", args.core.resolve()
+         components = [("clock", CLOCK, clock_library), ("refresh", HERE, library), *extra_components]
+         for _, directory, make_library in components:
++            patch = directory / "ffmpeg.patch"
+             make_library(link, core / ".lake/build/bin/nativeC", core / "runtime", args.cc)
+-        register_components(src, [directory / "ffmpeg.patch" for _, directory, _ in components], env)
++            if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src,
++                              capture_output=True, env=env).returncode:
++                subprocess.run(["git", "apply", patch], check=True, cwd=src, env=env)
+         flags += ["--enable-version3", *("--enable-libvive-ffplay-" + n for n, _, _ in components),
+                   "--extra-cflags=" + " ".join("-I" + str(d) for _, d, _ in components),
+                   f"--extra-ldflags=-L{link}"]
+diff --git a/ports/ffmpeg/play/refresh/check.py b/ports/ffmpeg/play/refresh/check.py
+new file mode 100644
+index 000000000..6d6a071a5
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/check.py
+@@ -0,0 +1,96 @@
++"""Compare the original FFplay refresh function on scripted queues and clocks."""
++import argparse
++from collections import Counter
++import json
++from itertools import product
++from pathlib import Path
++import random
++import struct
++import subprocess
++
++INPUT = struct.Struct("=17Q")
++OUTPUT = struct.Struct("=20Q")
++MASK = (1 << 64) - 1
++FIELDS = ("timer", "remaining", "rindex", "size", "shown", "late", "paused", "step",
++          "forced", "vid_pts", "vid_drift", "vid_last", "vid_serial", "ext_pts",
++          "ext_drift", "ext_last", "ext_serial", "samples", "exceptions", "last_pos")
++
++
++def bits(x):
++    return struct.unpack("=Q", struct.pack("=d", x))[0]
++
++
++def row(now=1000000, increment=0, rounding=0, flags=81, drop=-1, size=4, shown=1,
++        stale=0, timer=1., remaining=.012, duration=.04, pts=(0., .04, .08, .12),
++        vid=0., master=0.):
++    return (now & MASK, increment, rounding, flags, drop & MASK, size, shown, stale,
++            bits(timer), bits(remaining), bits(duration), *map(bits, pts), bits(vid), bits(master))
++
++
++def cases():
++    for now, drop, master, step in product((970000, 1039999, 1040000, 1040001, 1079999, 1080000,
++                                             1080001, 1119999, 1120000, 1139999, 1140000, 1140001, 1240000),
++                                            (-1, 0, 1), (0, 1, 2), (0, 4)):
++        yield "deadline", row(now=now, flags=80 | master | step, drop=drop)
++    for size, shown, stale, pause in product(range(5), range(2), (0, 1, 2, 3, 5, 7, 15), (0, 8)):
++        if shown <= size:
++            yield "queue", row(now=1100000, size=size, shown=shown, stale=stale, flags=81 | pause)
++    for rounding, value, word in product(range(4), (-0., 0., 1.e-320, -.04, .01, .04, .1,
++                                                    float("inf"), float("-inf"), float("nan")), range(4)):
++        args = {"remaining":.012, "timer":1., "duration":.04, "pts":(0., .04, .08, .12)}
++        if word == 3:
++            args["pts"] = (value, value, .08, .12)
++        else:
++            args[("remaining", "timer", "duration")[word]] = value
++        yield "float", row(now=1020000 if word % 2 == 0 else 1110000, rounding=rounding, **args)
++    rng = random.Random(20261027)
++    for i in range(2400):
++        duration = rng.choice((.01, .025, .04, .1, .125, .2))
++        pts = tuple(j * duration for j in range(4))
++        size = rng.randrange(1, 5)
++        flags = rng.choice((0, 1, 2)) | 16 * rng.randrange(2) | 64 * rng.randrange(2)
++        if i % 7 == 0: flags |= 4
++        if i % 13 == 0: flags |= 8
++        yield "mixed", row(1000000 + rng.randrange(-25000, 330000), rng.choice((0, 3, 17, 375)),
++                           i % 4 if i % 11 == 0 else 0, flags, rng.choice((-1, 0, 1)), size,
++                           rng.randrange(2), rng.randrange(16) if i % 9 == 0 else 0,
++                           1., rng.choice((0., .001, .005, .01, .1)), duration, pts,
++                           rng.uniform(-.12,.12), rng.uniform(-.12,.12))
++
++
++def check(root, out):
++    out.mkdir(parents=True, exist_ok=True)
++    scripts = list(cases())
++    data = b"".join(INPUT.pack(*s) for _, s in scripts)
++    (out / "inputs.bin").write_bytes(data)
++    results = []
++    for arm in ("stock", "vive"):
++        p = subprocess.run([root / arm / "client"], input=data, capture_output=True, check=True)
++        (out / (arm + ".stderr")).write_bytes(p.stderr)
++        (out / (arm + ".bin")).write_bytes(p.stdout)
++        assert not p.stderr, (arm, p.stderr[:800])
++        results.append(list(OUTPUT.iter_unpack(p.stdout)))
++    assert len(scripts) == len(results[0]) == len(results[1])
++    examples, fields, fenv = [], Counter(), Counter()
++    for i, ((cohort, script), a, b) in enumerate(zip(scripts, *results)):
++        if a != b:
++            differences = {field:[x, y] for field,x,y in zip(FIELDS,a,b) if x != y}
++            fields.update(differences.keys())
++            if a[18] != b[18]: fenv[(a[18], b[18])] += 1
++            if len(examples) < 6: examples.append([i, cohort, script, differences])
++    report = {"cases":len(scripts), "fields_each":len(FIELDS), "cohorts":dict(Counter(k for k,_ in scripts)),
++              "field_differences":dict(fields), "flag_differences":{str(pair):n for pair,n in fenv.items()},
++              "differing_examples":examples,
++              "original_rows_with_late_drops":sum(bool(r[5]) for r in results[0]),
++              "original_late_drops":sum(r[5] for r in results[0])}
++    (out / "direct.json").write_text(json.dumps(report, indent=2) + "\n")
++    print(report)
++    return report
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("root", "out"): p.add_argument("--" + key, type=Path, required=True)
++    a = p.parse_args()
++    result = check(a.root.resolve(), a.out.resolve())
++    if result["field_differences"]: raise SystemExit(1)
+diff --git a/ports/ffmpeg/play/refresh/client.c b/ports/ffmpeg/play/refresh/client.c
+new file mode 100644
+index 000000000..849f40e22
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/client.c
+@@ -0,0 +1,136 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Invoke the original video_refresh on its real SDL-backed picture queue.
++ * Only the clock source and the absence of a screen are controlled here. */
++#include <fenv.h>
++#include <inttypes.h>
++#include <time.h>
++
++int ffplay_command_main(int, char **);
++#define av_gettime_relative refresh_clock_us
++#define main ffplay_command_main
++#include REFRESH_FFPLAY
++#undef main
++#undef av_gettime_relative
++#include "libavutil/intfloat.h"
++
++typedef struct {
++    uint64_t now, increment, rounding, flags, drop, size, shown, stale;
++    uint64_t timer, remaining, duration, pts[4], vid_pts, master_pts;
++} Script;
++typedef struct {
++    uint64_t timer, remaining, rindex, size, shown, late, paused, step, forced;
++    uint64_t vid_pts, vid_drift, vid_last, vid_serial, ext_pts, ext_drift, ext_last, ext_serial;
++    uint64_t samples, exceptions, last_pos;
++} Observation;
++
++static int64_t now, increment;
++static unsigned samples;
++static VideoState player;
++static AVStream stream;
++
++int64_t refresh_clock_us(void)
++{
++    int64_t sample = now;
++    now += increment;
++    samples++;
++    return sample;
++}
++
++static Clock clock_at(uint64_t pts, int *serial, int paused)
++{
++    double t = av_int2double(pts);
++    return (Clock){ .pts=t, .pts_drift=t, .last_updated=1, .speed=1, .serial=*serial,
++                    .queue_serial=serial, .paused=paused };
++}
++
++static void refresh(const Script *s, Observation *v)
++{
++    const int modes[] = {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
++    FrameQueue *q = &player.pictq;
++    player.video_st = &stream;
++    player.audio_st = s->flags & 16 ? &stream : NULL;
++    player.av_sync_type = s->flags & 3;
++    player.step = !!(s->flags & 4);
++    player.paused = !!(s->flags & 8);
++    player.force_refresh = !!(s->flags & 32);
++    player.frame_drops_late = 0;
++    player.frame_timer = av_int2double(s->timer);
++    player.max_frame_duration = 10;
++    q->rindex = 0;
++    q->size = s->size;
++    q->rindex_shown = s->shown;
++    for (int i = 0; i < 4; i++) {
++        q->queue[i].serial = (s->stale & (1U << i)) ? 6 : 7;
++        q->queue[i].pts = av_int2double(s->pts[i]);
++        q->queue[i].duration = av_int2double(s->duration);
++        q->queue[i].pos = 300 + i;
++    }
++    player.vidclk = clock_at(s->vid_pts, &player.videoq.serial, !!(s->flags & 64));
++    player.audclk = clock_at(s->master_pts, &player.audioq.serial, !!(s->flags & 64));
++    player.extclk = clock_at(s->master_pts, &player.extclk.serial, !!(s->flags & 64));
++    player.extclk.serial = 7;
++    framedrop = (int)s->drop;
++    double remaining = av_int2double(s->remaining);
++    samples = 0;
++    now = (int64_t)s->now;
++    increment = (int64_t)s->increment;
++    if (fesetround(modes[s->rounding]) || feclearexcept(FE_ALL_EXCEPT)) abort();
++    video_refresh(&player, &remaining);
++    *v = (Observation){av_double2int(player.frame_timer), av_double2int(remaining), q->rindex,
++        q->size, q->rindex_shown, player.frame_drops_late, player.paused, player.step,
++        player.force_refresh, av_double2int(player.vidclk.pts), av_double2int(player.vidclk.pts_drift),
++        av_double2int(player.vidclk.last_updated), (uint64_t)(int64_t)player.vidclk.serial,
++        av_double2int(player.extclk.pts), av_double2int(player.extclk.pts_drift),
++        av_double2int(player.extclk.last_updated), (uint64_t)(int64_t)player.extclk.serial,
++        samples, fetestexcept(FE_ALL_EXCEPT), (uint64_t)frame_queue_last_pos(q)};
++}
++
++static uint64_t monotonic_ns(void)
++{
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    return t.tv_sec * UINT64_C(1000000000) + t.tv_nsec;
++}
++
++int main(int argc, char **argv)
++{
++    Script s;
++    Observation out;
++    if (SDL_Init(0) || frame_queue_init(&player.pictq, &player.videoq, 4, 1) < 0) return 1;
++    player.videoq.serial = player.audioq.serial = player.extclk.serial = 7;
++    player.show_mode = SHOW_MODE_VIDEO;
++    display_disable = 1;
++    show_status = 0;
++    av_log_set_level(AV_LOG_QUIET);
++    if (argc == 1) {
++        while (fread(&s, sizeof(s), 1, stdin) == 1) {
++            refresh(&s, &out);
++            if (fwrite(&out, sizeof(out), 1, stdout) != 1) return 2;
++        }
++    } else {
++        Script *cases = NULL;
++        unsigned n = 0, rounds = strtoul(argv[1], NULL, 10);
++        uint64_t ns, sum = 0, drops = 0, samples_used = 0;
++        while (fread(&s, sizeof(s), 1, stdin) == 1) {
++            Script *more = realloc(cases, (n + 1) * sizeof(s));
++            if (!more) return 3;
++            cases = more;
++            cases[n++] = s;
++        }
++        ns = monotonic_ns();
++        for (unsigned r = 0; r < rounds; r++) {
++            for (unsigned i = 0; i < n; i++) {
++                refresh(&cases[i], &out);
++                sum += out.timer + out.remaining + out.size + out.vid_pts;
++                drops += out.late;
++                samples_used += out.samples;
++            }
++        }
++        printf("%"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n", monotonic_ns() - ns,
++               (uint64_t)rounds*n, drops, samples_used, sum);
++        free(cases);
++    }
++    frame_queue_destroy(&player.pictq);
++    SDL_Quit();
++    return ferror(stdin);
++}
+diff --git a/ports/ffmpeg/play/refresh/controls.py b/ports/ffmpeg/play/refresh/controls.py
+new file mode 100644
+index 000000000..8fd7bcef4
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/controls.py
+@@ -0,0 +1,86 @@
++"""Relink two independent checked-source changes into the same original FFplay caller."""
++import argparse
++from collections import Counter
++import json
++from pathlib import Path
++import shutil
++import statistics
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from play.clock.check import link
++from play.clock.playback import presented
++from play.refresh.build import PROCS, library
++from play.refresh.check import OUTPUT, FIELDS
++from play.refresh.playback import capture, single
++
++CHANGES = {
++    "double-delay": ("fp.add deadline base step", "fp.add deadline base step\n  fp.add deadline deadline step"),
++    "keep-late": ("select.lt drop limit_key time_key 1 0", "set drop 0"),
++}
++
++
++def controls(root, core, products, media, direct, out, cc):
++    out.mkdir(parents=True, exist_ok=True)
++    tap = capture(out)
++    input_data = (direct / "inputs.bin").read_bytes()
++    reference = list(OUTPUT.iter_unpack((direct / "stock.bin").read_bytes()))
++    report = {}
++    for name, (before, after) in CHANGES.items():
++        variant = out / name
++        source = variant / "refresh/refresh.vive"
++        source.parent.mkdir(parents=True, exist_ok=True)
++        (variant / "clock").mkdir(exist_ok=True)
++        shutil.copyfile(HERE.parent / "clock/clock.vive", variant / "clock/clock.vive")
++        text = (HERE / "refresh.vive").read_text()
++        assert text.count(before) == 1
++        source.write_text(text.replace(before, after))
++        archive = library(variant / "library", core / ".lake/build/bin/nativeC", core / "runtime", cc, source)
++        caller = products / "vive"
++        wrappers = ["-Wl,--wrap=vive_" + proc for proc in PROCS]
++        replacements = [("-lvive_ffplay_refresh", archive)]
++        link(root, "vive", caller / "client.o", variant / "client", extra=[archive], replacements=replacements)
++        link(root, "vive", caller / "ffplay.o", variant / "observed", observer=caller / "observer.o",
++             extra=[*wrappers, archive], replacements=replacements)
++        changed = subprocess.run([variant / "client"], input=input_data, capture_output=True, check=True)
++        assert not changed.stderr
++        (variant / "direct.bin").write_bytes(changed.stdout)
++        observations = list(OUTPUT.iter_unpack(changed.stdout))
++        fields = Counter()
++        for a,b in zip(reference,observations,strict=True):
++            fields.update(field for field,x,y in zip(FIELDS,a,b) if x != y)
++        assert fields["late"] and fields["timer"]
++        report[name] = {"changed_rows":sum(a != b for a,b in zip(reference,observations)),
++                        "changed_fields":dict(fields), "media":[]}
++        for mode in ("file", "pipe"):
++            timed = name == "double-delay"
++            item = "y4m" if timed else "late"
++            orig = media / (item + "-" + mode + "-vive")
++            expected = json.loads((orig / "run.json").read_text())
++            src = media / "media" / ("clip.y4m" if timed else "fast.y4m")
++            opts = ["-sync","video"] + ([] if timed else ["-framedrop"])
++            dest = variant / mode
++            result = single(variant / "observed", src, mode, "video", dest, tap, opts, None, 0 if timed else 78)
++            assert result["decoded"] == [tuple(row) for row in expected["decoded"]]
++            normal, modified = presented(orig), presented(dest)
++            row = {"source":mode, "decoded":len(result["decoded"]), "normal_presents":len(normal),
++                   "changed_presents":len(modified), "normal_interval_ms":statistics.median(expected["screen_intervals_ms"]),
++                   "changed_interval_ms":statistics.median(result["screen_intervals_ms"]), "changed_calls":result["calls"]}
++            if timed:
++                assert normal == modified and row["changed_interval_ms"] > 1.5 * row["normal_interval_ms"], row
++            else:
++                assert not result["calls"]["drop"] and len(modified) > len(normal), row
++            report[name]["media"].append(row)
++        (out / "controls.json").write_text(json.dumps(report, indent=2) + "\n")
++    return report
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("root","core","products","media","direct","out"):
++        p.add_argument("--" + key, type=Path, required=True)
++    p.add_argument("--cc", default="clang")
++    a = p.parse_args()
++    controls(*(getattr(a,k).resolve() for k in ("root","core","products","media","direct","out")), a.cc)
+diff --git a/ports/ffmpeg/play/refresh/observe.c b/ports/ffmpeg/play/refresh/observe.c
+new file mode 100644
+index 000000000..2ba730aed
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/observe.c
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Linked only into the observed player. Its normal video_refresh drives both calls. */
++#include "vive_ffplay_refresh.h"
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++static uint64_t schedule[4], drops[3], step_kept, auto_video_kept;
++
++bool __real_vive_play_refresh_schedule(uint64_t, uint64_t, uint64_t, uint64_t,
++                                        uint64_t *, uint64_t *, uint64_t *);
++bool __wrap_vive_play_refresh_schedule(uint64_t timer, uint64_t delay, uint64_t now,
++                                        uint64_t remaining, uint64_t *next_timer,
++                                        uint64_t *next_remaining, uint64_t *state)
++{
++    bool accepted = __real_vive_play_refresh_schedule(timer, delay, now, remaining,
++                                                      next_timer, next_remaining, state);
++    schedule[accepted ? *state : 3]++;
++    return accepted;
++}
++
++bool __real_vive_play_refresh_drop(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                                    uint64_t, uint64_t *);
++bool __wrap_vive_play_refresh_drop(uint64_t step, uint64_t policy, uint64_t video_master,
++                                    uint64_t now, uint64_t timer, uint64_t span, uint64_t *drop)
++{
++    bool accepted = __real_vive_play_refresh_drop(step, policy, video_master, now, timer, span, drop);
++    drops[accepted ? *drop : 2]++;
++    if (accepted && !*drop) {
++        step_kept += !!step;
++        auto_video_kept += !step && (int64_t)policy < 0 && video_master;
++    }
++    return accepted;
++}
++
++__attribute__((destructor)) static void finish(void)
++{
++    const char *name = getenv("VIVE_REFRESH_COUNTS");
++    if (name) {
++        FILE *f = fopen(name, "w");
++        if (!f) abort();
++        fprintf(f, "%"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n",
++                schedule[0], schedule[1], schedule[2], schedule[3], drops[0], drops[1], drops[2], step_kept, auto_video_kept);
++        fclose(f);
++    }
++}
+diff --git a/ports/ffmpeg/play/refresh/playback.py b/ports/ffmpeg/play/refresh/playback.py
+new file mode 100644
+index 000000000..d26f73930
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/playback.py
+@@ -0,0 +1,124 @@
++"""Compare real SDL dummy presentation, events and refresh decisions on files and pipes."""
++import argparse
++import json
++from pathlib import Path
++import shlex
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from play.clock.playback import audio_prefix, fixtures, presented, run, shim
++
++COUNTS = ("wait", "advance", "rebase", "schedule_refused", "keep", "drop", "drop_refused",
++          "single_step_kept", "auto_video_kept")
++
++
++def fast_video(path):
++    w, h = 48, 32
++    with path.open("wb") as f:
++        f.write(f"YUV4MPEG2 W{w} H{h} F40:1 Ip A1:1 C420jpeg\n".encode())
++        for i in range(48):
++            f.write(b"FRAME\n")
++            for p in range(3):
++                cols, rows = (w,h) if p == 0 else (w//2,h//2)
++                f.write(bytes(16 + (13*x + 17*y + 29*i + 53*p) % 216
++                              for y in range(rows) for x in range(cols)))
++
++
++def capture(out):
++    tap = shim(out)
++    stall = out / "stall.so"
++    flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "sdl2"], text=True))
++    subprocess.run(["cc", "-std=c17", "-O2", "-shared", "-fPIC", HERE / "stall.c", *flags,
++                    "-ldl", "-o", stall], check=True)
++    return str(tap) + ":" + str(stall)
++
++
++def single(exe, source, mode, kind, out, tap, opts, events, stall, automatic=False):
++    env = {"LD_PRELOAD":tap, "VIVE_REFRESH_COUNTS":str(out / "counts"),
++           "VIVE_REFRESH_AFFINITY":str(out / "affinity")}
++    if stall: env["VIVE_REFRESH_STALL_MS"] = str(stall)
++    r = run(exe, source, mode, kind, out, tap.split(":")[0], opts, events, env, automatic_drop=automatic)
++    counts = out / "counts"
++    if counts.is_file():
++        r["calls"] = dict(zip(COUNTS, map(int, counts.read_text().split()), strict=True))
++    return r
++
++
++def check(root, ffmpeg, out, published=None, observed=True, fate_samples=None, only=()):
++    out.mkdir(parents=True, exist_ok=True)
++    media = fixtures(ffmpeg.parent, out / "media")
++    media["fast"] = out / "media/fast.y4m"
++    fast_video(media["fast"])
++    matrix = [
++        ("y4m", "video", "video", ["-sync","video"], None, 0),
++        ("wav", "audio", "audio", [], None, 0),
++        ("av-audio", "both", "both", ["-sync","audio"], None, 0),
++        ("av-video", "both", "both", ["-sync","video"], None, 0),
++        ("av-external", "both", "both", ["-sync","ext"], None, 0),
++        ("fast", "fast", "video", ["-sync","video"], None, 0),
++        ("auto-video", "fast", "video", ["-sync","video"], None, 78),
++        ("auto-audio", "both", "both", ["-sync","audio"], None, 0),
++        ("late", "fast", "video", ["-sync","video","-framedrop"], None, 78),
++        ("rebase", "fast", "video", ["-sync","video"], None, 222),
++        ("step", "fast", "video", ["-sync","video"],
++         "210:p,340:s,510:s,680:p", 0),
++    ]
++    if published:
++        media["nut"] = published / "fate-nut/ffprobe-test.nut"
++        matrix.append(("fate-nut", "nut", "both", ["-sync","audio"], None, 0))
++    if fate_samples:
++        media["vp8"] = fate_samples / "vp8-test-vectors-r1/vp80-00-comprehensive-004.ivf"
++        media["opus"] = fate_samples / "mkv/codec_delay_opus.mkv"
++        matrix.extend((("fate-vp8", "vp8", "video", ["-sync","video"], None, 0),
++                       ("fate-opus", "opus", "audio", [], None, 0)))
++    if only: matrix = [entry for entry in matrix if entry[0] in only]
++    tap = capture(out)
++    cases, ordinary_frames = [], {}
++    for name, key, kind, opts, events, stall in matrix:
++        for mode in ("file", "pipe"):
++            records, locations = {}, {}
++            for arm in ("stock", "vive"):
++                dest = out / (name + "-" + mode + "-" + arm)
++                exe = root / arm / ("observed" if arm == "vive" and observed else "ffplay")
++                records[arm] = single(exe, media[key], mode, kind, dest, tap, opts, events, stall, name.startswith("auto-"))
++                locations[arm] = dest
++            a, b = records.values()
++            row = {"case":name, "source":mode, "decoded_equal":a["decoded"] == b["decoded"],
++                   "decoded_fields":{k:len(v["decoded"]) for k,v in records.items()},
++                   "events":{k:v["events"] for k,v in records.items()},
++                   "timing_ms":{k:{"wall":v["wall_ms"],"presents":v["screen_intervals_ms"]} for k,v in records.items()}}
++            if "calls" in b: row["checked_calls"] = b["calls"]
++            assert row["decoded_equal"], (name, mode, "decoded")
++            if kind in ("video", "both"):
++                frames = {k:presented(v) for k,v in locations.items()}
++                row["presentations"] = {k:len(v) for k,v in frames.items()}
++                row["same_rgba"] = frames["stock"] == frames["vive"]
++                if name == "fast": ordinary_frames[mode] = frames["stock"]
++                if name in ("late", "rebase", "step"):
++                    reference = ordinary_frames[mode]
++                    row["frame_indices"] = {k:[reference.index(f) for f in v] for k,v in frames.items()}
++                if name not in ("late", "step"):
++                    assert row["same_rgba"], (name, mode, row["presentations"])
++            if kind in ("audio", "both"):
++                if key in ("audio", "both"):
++                    pcm = (out / "media/source.pcm").read_bytes()
++                else:
++                    pcm = subprocess.check_output([ffmpeg, "-v","error","-i",media[key],"-map","0:a:0",
++                                                   "-acodec","pcm_s16le","-f","s16le","pipe:1"])
++                row["pcm"] = {k:audio_prefix(v,pcm) for k,v in locations.items()}
++            cases.append(row)
++            (out / "playback.json").write_text(json.dumps(cases, indent=2) + "\n")
++    return cases
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("root", "ffmpeg", "out"): p.add_argument("--" + key, type=Path, required=True)
++    p.add_argument("--published", type=Path)
++    p.add_argument("--fate-samples", type=Path)
++    p.add_argument("--only", nargs="*", default=[])
++    p.add_argument("--unobserved", action="store_true")
++    a = p.parse_args()
++    check(a.root.resolve(), a.ffmpeg.resolve(), a.out.resolve(), a.published, not a.unobserved, a.fate_samples, a.only)
+diff --git a/ports/ffmpeg/play/refresh/products.py b/ports/ffmpeg/play/refresh/products.py
+new file mode 100644
+index 000000000..6ef29f744
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/products.py
+@@ -0,0 +1,61 @@
++"""Rebuild only the original FFplay caller and checked scheduler beside a matched FFmpeg pair."""
++import argparse
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from play.clock.check import compile_source, link
++from play.refresh.build import PROCS, library
++
++
++def products(root, core, out, cc, sanitize=False, runtime_flags=(), source=None, previous=False):
++    flags = (["-fsanitize=address,undefined", "-fno-sanitize-recover=all",
++              "-fno-omit-frame-pointer", *runtime_flags] if sanitize else [])
++    products = {}
++    for arm in ("stock", "vive"):
++        dest = out / arm
++        src = (root / arm / "src").resolve()
++        here = dest / "source" / "fftools"
++        here.mkdir(parents=True, exist_ok=True)
++        caller = here / "ffplay.c"
++        shutil.copyfile(src / "fftools/ffplay.c", caller)
++        cflags = [*flags, "-I", src / "fftools"]
++        libs = []
++        if arm == "vive" and not previous:
++            if "vive_play_refresh_schedule" not in caller.read_text():
++                subprocess.run(["git", "apply", "--include=fftools/ffplay.c", HERE / "ffmpeg.patch"],
++                               check=True, cwd=here.parent)
++            cflags += ["-DCONFIG_LIBVIVE_FFPLAY_REFRESH=1", "-I", HERE]
++            libs.append(library(dest / "library", core / ".lake/build/bin/nativeC", core / "runtime",
++                                cc, source=source, flags=flags))
++        replacements = [("-lvive_ffplay_refresh", v) for v in libs]
++        for name, unit in (("ffplay", caller), ("client", HERE / "client.c")):
++            obj = dest / (name + ".o")
++            compile_source(root, arm, unit, obj, [*cflags, f'-DREFRESH_FFPLAY="{caller}"'])
++            link(root, arm, obj, dest / name, extra=[*libs, *flags], replacements=replacements)
++        if arm == "vive" and not previous:
++            observer = dest / "observer.o"
++            subprocess.run([cc, "-std=c11", "-O2", *flags, "-I", HERE, "-c", HERE / "observe.c",
++                            "-o", observer], check=True)
++            wrappers = ["-Wl,--wrap=vive_" + name for name in PROCS]
++            link(root, arm, dest / "ffplay.o", dest / "observed", observer=observer,
++                 extra=[*wrappers, *libs, *flags], replacements=replacements)
++        products[arm] = dest
++    return products
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("root", "core", "out"):
++        p.add_argument("--" + key, type=Path, required=True)
++    p.add_argument("--cc", default="clang")
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("--previous", action="store_true")
++    p.add_argument("--runtime-flags", nargs="*", default=[])
++    p.add_argument("--source", type=Path)
++    a = p.parse_args()
++    products(a.root.resolve(), a.core.resolve(), a.out.resolve(), a.cc, a.sanitize,
++             a.runtime_flags, a.source, a.previous)
+diff --git a/ports/ffmpeg/play/refresh/safety.c b/ports/ffmpeg/play/refresh/safety.c
+new file mode 100644
+index 000000000..711ef9ba0
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/safety.c
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "vive_ffplay_refresh.h"
++#include <fenv.h>
++#include <stdio.h>
++
++int main(void)
++{
++    uint64_t timer = 17, remaining = 19, state = 23, drop = 29;
++    const uint64_t one = UINT64_C(0x3ff0000000000000), inf = UINT64_C(0x7ff0000000000000);
++    if (vive_play_refresh_schedule(0, one, 0, one, &timer, &timer, &state)) return 1;
++    if (vive_play_refresh_schedule(0, one, 0, one, &timer, &remaining, NULL)) return 2;
++    if (vive_play_refresh_schedule(0, one, 0, inf, &timer, &remaining, &state)) return 3;
++    if (vive_play_refresh_schedule(inf, one, 0, one, &timer, &remaining, &state)) return 4;
++    if (vive_play_refresh_drop(0, 1, 0, one, inf, one, &drop)) return 5;
++    if (vive_play_refresh_drop(0, 1, 0, one, one, inf, &drop)) return 6;
++    if (fesetround(FE_UPWARD)) return 7;
++    if (vive_play_refresh_schedule(0, one, 0, one, &timer, &remaining, &state)) return 8;
++    if (vive_play_refresh_drop(0, 1, 0, one, one, one, &drop)) return 9;
++    if (timer != 17 || remaining != 19 || state != 23 || drop != 29) return 10;
++    puts("eight refusals preserved all output sentinels");
++    return 0;
++}
+diff --git a/ports/ffmpeg/play/refresh/stall.c b/ports/ffmpeg/play/refresh/stall.c
+new file mode 100644
+index 000000000..b9c50bdc9
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/stall.c
+@@ -0,0 +1,28 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Test-only delay after the third real SDL presentation. */
++#define _GNU_SOURCE
++#include <SDL.h>
++#include <dlfcn.h>
++#include <stdlib.h>
++#include <sched.h>
++#include <stdio.h>
++#include <unistd.h>
++
++void SDL_RenderPresent(SDL_Renderer *renderer)
++{
++    static unsigned presentations;
++    typedef void (*Present)(SDL_Renderer *);
++    Present real = (Present)dlsym(RTLD_NEXT, "SDL_RenderPresent");
++    real(renderer);
++    const char *ms = getenv("VIVE_REFRESH_STALL_MS");
++    presentations++;
++    const char *name = getenv("VIVE_REFRESH_AFFINITY");
++    if (presentations == 1 && name) {
++        cpu_set_t cpus;
++        FILE *f = fopen(name, "w");
++        if (!f || sched_getaffinity(0, sizeof(cpus), &cpus)) abort();
++        fprintf(f, "%ld %d %d\n", (long)getpid(), sched_getcpu(), CPU_COUNT(&cpus));
++        fclose(f);
++    }
++    if (presentations == 3 && ms) SDL_Delay(strtoul(ms, NULL, 10));
++}
+diff --git a/ports/ffmpeg/play/refresh/timing.py b/ports/ffmpeg/play/refresh/timing.py
+new file mode 100644
+index 000000000..116d2c278
+--- /dev/null
++++ b/ports/ffmpeg/play/refresh/timing.py
+@@ -0,0 +1,90 @@
++"""Measure matching native and instrumented original FFplay stages and SDL playback."""
++import argparse
++from itertools import permutations
++import json
++import os
++from pathlib import Path
++import statistics
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from play.clock.playback import presented
++from play.refresh.check import INPUT, cases
++from play.refresh.playback import capture, single
++
++ARMS = ("stock", "prior-clocks", "checked")
++ORDERS = tuple(permutations(ARMS))
++
++
++def summarize(rows, key):
++    values = {arm:[r[key] for r in rows if r["arm"] == arm] for arm in ARMS}
++    return {"medians":{a:statistics.median(v) for a,v in values.items()},
++            "checked_over_stock_paired":statistics.median(b/a for a,b in zip(values["stock"],values["checked"])),
++            "checked_over_prior_paired":statistics.median(b/a for a,b in zip(values["prior-clocks"],values["checked"]))}
++
++
++def stage(executables, out, pairs, rounds):
++    scripts = list(cases())
++    cohorts = {"deadlines":[s for k,s in scripts if k == "deadline"],
++               "queues":[s for k,s in scripts if k == "mixed" and s[2] == 0 and s[5] >= 2][:192]}
++    reports = {}
++    for name, rows in cohorts.items():
++        payload = b"".join(INPUT.pack(*s) for s in rows)
++        observations = []
++        for trial in range(pairs):
++            for arm in ORDERS[trial % len(ORDERS)]:
++                proc = subprocess.Popen([executables[arm] / "client", str(rounds)], stdin=subprocess.PIPE,
++                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
++                affinity = sorted(os.sched_getaffinity(proc.pid))
++                stdout, stderr = proc.communicate(payload)
++                assert proc.returncode == 0 and not stderr, (arm, stderr[:500])
++                ns, calls, late, samples, work = map(int, stdout.split())
++                observations.append({"arm":arm, "pair":trial, "pid":proc.pid, "affinity":affinity,
++                                     "elapsed_ns":ns, "calls":calls, "drops":late, "samples":samples,
++                                     "sample_sum":work, "ns_per_call":ns/calls})
++        equal = {(r["calls"],r["drops"],r["samples"],r["sample_sum"]) for r in observations}
++        assert len(equal) == 1 and all(r["affinity"] == sorted(os.sched_getaffinity(0)) for r in observations)
++        reports[name] = {"scripts":len(rows), "paired_processes":pairs,
++                         **summarize(observations,"ns_per_call"), "raw":observations}
++        (out / "stage.json").write_text(json.dumps(reports, indent=2) + "\n")
++    return reports
++
++
++def physical(executables, media, out, pairs):
++    tap = capture(out)
++    reports = {}
++    for name, kind, mode, src, opts in (("video-file","video","file","fast.y4m",["-sync","video"]),
++                                        ("av-pipe","both","pipe","clip.mkv",["-sync","audio"])):
++        observations, decoded, rgba = [], None, None
++        for trial in range(pairs):
++            for arm in ORDERS[trial % len(ORDERS)]:
++                dest = out / f"{name}-{trial}-{arm}"
++                row = single(executables[arm] / "ffplay", media / src, mode, kind, dest, tap, opts, None, 0)
++                frames = presented(dest)
++                if decoded is None: decoded,rgba = row["decoded"],frames
++                assert row["decoded"] == decoded and frames == rgba, (name,arm,trial)
++                pid, cpu, count = map(int,(dest / "affinity").read_text().split())
++                assert count == 1 and {cpu} == os.sched_getaffinity(0)
++                observations.append({"arm":arm, "pair":trial, "pid":pid, "cpu":cpu, "affinity_count":count,
++                                     "wall_ms":row["wall_ms"], "screen_median_ms":statistics.median(row["screen_intervals_ms"]),
++                                     "decoded":len(decoded), "presented":len(frames)})
++        reports[name] = {"paired_processes":pairs, "wall_ms":summarize(observations,"wall_ms"),
++                         "screen_median_ms":summarize(observations,"screen_median_ms"), "raw":observations}
++        (out / "physical.json").write_text(json.dumps(reports, indent=2) + "\n")
++    return reports
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for key in ("stock","prior","checked","out","media"): p.add_argument("--" + key,type=Path,required=True)
++    p.add_argument("--stage-pairs", type=int, default=12)
++    p.add_argument("--playback-pairs", type=int, default=6)
++    p.add_argument("--rounds", type=int, default=2048)
++    a = p.parse_args()
++    a.out.mkdir(parents=True,exist_ok=True)
++    arms = dict(zip(ARMS,(a.stock,a.prior,a.checked),strict=True))
++    assert len(os.sched_getaffinity(0)) == 1
++    if a.stage_pairs: stage(arms,a.out,a.stage_pairs,a.rounds)
++    if a.playback_pairs: physical(arms,a.media,a.out,a.playback_pairs)
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/setparams/build.py b/ports/ffmpeg/setparams/build.py
+new file mode 100644
+index 000000000..d6e45d109
+--- /dev/null
++++ b/ports/ffmpeg/setparams/build.py
+@@ -0,0 +1,80 @@
++"""Build the three FFmpeg 8.1.1 metadata filters with stock or Vive policy."""
++import argparse
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from upstream.build import prepare
++
++SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++FLAGS = [
++    "--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc", "--disable-debug",
++    "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe,md5",
++    "--enable-demuxer=rawvideo,nut,matroska,image2,wav,pcm_s16le,mxf", "--enable-indev=lavfi",
++    "--enable-muxer=rawvideo,nut,matroska,framecrc,crc,mxf,mxf_d10",
++    "--enable-decoder=rawvideo,pgmyuv,ffv1,dvvideo,pcm_s16le,mpeg2video,wrapped_avframe",
++    "--enable-encoder=rawvideo,ffv1,dvvideo,pcm_s16le,mpeg2video,wrapped_avframe",
++    "--enable-filter=setparams,setfield,setrange,setdar,fieldorder,pad,scale,format,testsrc,premultiply,premultiply_dynamic,showinfo,split,aformat,aresample",
++]
++
++
++def library(out, native, cc, runtime=None, source=None, flags=()):
++    out.mkdir(parents=True, exist_ok=True)
++    runtime = runtime or native.resolve().parents[3] / "runtime"
++    objects = []
++    for name in ("init", "query", "frame"):
++        entry = "setparams_" + name
++        generated = out / (entry + ".c")
++        with generated.open("wb") as dest:
++            subprocess.run([native, "export", source or HERE / "setparams.vive", entry, "vive_" + entry],
++                           stdout=dest, check=True)
++        obj = generated.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O2", "-fPIC", *flags, "-I", runtime, "-c", generated, "-o", obj],
++                       check=True)
++        objects.append(obj)
++    for header in ("vive_setparams.h", "setparams_adapter.h"):
++        shutil.copyfile(HERE / header, out / header)
++    archive = out / "libvive_setparams.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(args):
++    out = args.out.resolve()
++    src, target = out / ("src-" + args.mode), out / args.mode
++    target.mkdir(parents=True, exist_ok=True)
++    prepare(src, args.archive.resolve())
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
++    configure = [src / "configure", *FLAGS, "--cc=" + args.cc]
++    cflags, ldflags = (SAN.copy(), SAN.copy()) if args.sanitize else ([], [])
++    if args.mode == "vive":
++        patch = HERE / "ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env,
++                          capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        provider = out / "provider"
++        library(provider, args.native_c.resolve(), args.cc, flags=cflags)
++        configure.append("--enable-libvive-setparams")
++        cflags.append("-I" + str(provider))
++        ldflags.append("-L" + str(provider))
++    if cflags:
++        configure.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        configure.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run(configure, cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(args.jobs), "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    for option in ("out", "archive", "native-c"):
++        parser.add_argument("--" + option, type=Path, required=True)
++    parser.add_argument("--mode", choices=("stock", "vive"), required=True)
++    parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    parser.add_argument("-j", dest="jobs", type=int, default=2)
++    parser.add_argument("--sanitize", action="store_true")
++    build(parser.parse_args())
+diff --git a/ports/ffmpeg/setparams/setparams.vive b/ports/ffmpeg/setparams/setparams.vive
+new file mode 100644
+index 000000000..9ee87cbd6
+--- /dev/null
++++ b/ports/ffmpeg/setparams/setparams.vive
+@@ -0,0 +1,73 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavfilter/vf_setparams.c, Copyright (c) 2012 Stefano Sabatini.
++import storage
++
++# The smaller registrations expose only one option. All other parameters
++# default to automatic even though the common private context starts zeroed.
++proc setparams_init in fieldonly:word mode:word range:word field?:word color?:word other?:word ok = field color other err =
++  set other 0xffffffffffffffff
++  eq fieldonly 0 -> setrange setfield
++setrange: set field other
++  set color range
++  return ok
++setfield: set field mode
++  set color other
++  return ok
++end
++
++# Bit positions follow the upstream query order: colorspace, range, alpha.
++proc setparams_query in space:word range:word alpha:word mask?:word ok = mask err =
++  set mask 0
++  lt space 0x8000000000000000 -> space_out range_test
++space_out: add mask mask 1
++range_test: lt range 0x8000000000000000 -> range_out alpha_test
++range_out: add mask mask 2
++alpha_test: lt alpha 0x8000000000000000 -> alpha_out done
++alpha_out: add mask mask 4
++done: return ok
++end
++
++private proc setparams_value in requested:word original:word result?:word ok = result err =
++  lt requested 0x8000000000000000 -> override preserve
++override: set result requested
++  return ok
++preserve: set result original
++  return ok
++end
++
++private proc setparams_flag in flags:word bit:word enable:word out?:word ok = out err =
++  locals inverse:word
++  xor inverse bit 0xffffffffffffffff
++  and out flags inverse
++  eq enable 0 -> done setbit
++setbit: xor out out bit
++done: return ok
++end
++
++proc setparams_frame in mode:word flags:word interlace:word topfirst:word orng:word rng:word opri:word pri:word otrc:word trc:word ospc:word spc:word oloc:word loc:word oalpha:word alpha:word newflags?:word newrange?:word newpri?:word newtrc?:word newspc?:word newloc?:word newalpha?:word ok = newflags newrange newpri newtrc newspc newloc newalpha err =
++  locals ordered?:word zero:word one:word f?:word r?:word p?:word t?:word s?:word l?:word a?:word
++  set zero 0
++  set one 1
++  eq mode 2 -> progressive field
++progressive: call setparams_flag flags interlace zero f ?
++  jump color
++field: eq mode 0xffffffffffffffff -> keep interlaced
++keep: set f flags
++  jump color
++interlaced: call setparams_flag flags interlace one ordered ?
++  call setparams_flag ordered topfirst mode f ?
++color: call setparams_value orng rng r ?
++  call setparams_value opri pri p ?
++  call setparams_value otrc trc t ?
++  call setparams_value ospc spc s ?
++  call setparams_value oloc loc l ?
++  call setparams_value oalpha alpha a ?
++  set newflags f
++  set newrange r
++  set newpri p
++  set newtrc t
++  set newspc s
++  set newloc l
++  set newalpha a
++  return ok
++end
+diff --git a/ports/ffmpeg/setparams/setparams_adapter.h b/ports/ffmpeg/setparams/setparams_adapter.h
+new file mode 100644
+index 000000000..4194c1ab0
+--- /dev/null
++++ b/ports/ffmpeg/setparams/setparams_adapter.h
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Included from libavfilter/vf_setparams.c after SetParamsContext. */
++#include <vive_setparams.h>
++
++static int vive_setparams_defaults(SetParamsContext *s, int field_only)
++{
++    uint64_t field, range, other;
++    vive_setparams_init(field_only, s->field_mode, s->color_range, &field, &range, &other);
++    s->field_mode = (int)field;
++    s->color_range = (int)range;
++    s->color_primaries = s->color_trc = s->colorspace = s->chroma_location = s->alpha_mode = (int)other;
++    return 0;
++}
++
++static int vive_setparams_formats(const SetParamsContext *s, AVFilterFormatsConfig *out)
++{
++    AVFilterFormats **slots[] = { &out->color_spaces, &out->color_ranges, &out->alpha_modes };
++    const int values[] = { s->colorspace, s->color_range, s->alpha_mode };
++    uint64_t mask;
++    vive_setparams_query(s->colorspace, s->color_range, s->alpha_mode, &mask);
++    for (int i = 0; i < 3; ++i) {
++        if (mask & (1u << i)) {
++            int ret = ff_formats_ref(ff_make_formats_list_singleton(values[i]), slots[i]);
++            if (ret < 0)
++                return ret;
++        }
++    }
++    return 0;
++}
++
++static void vive_setparams_metadata(const SetParamsContext *s, AVFrame *frame)
++{
++    uint64_t flags, range, primaries, trc, space, chroma, alpha;
++    vive_setparams_frame(s->field_mode, frame->flags, AV_FRAME_FLAG_INTERLACED, AV_FRAME_FLAG_TOP_FIELD_FIRST,
++                         s->color_range, frame->color_range, s->color_primaries, frame->color_primaries,
++                         s->color_trc, frame->color_trc, s->colorspace, frame->colorspace,
++                         s->chroma_location, frame->chroma_location, s->alpha_mode, frame->alpha_mode,
++                         &flags, &range, &primaries, &trc, &space, &chroma, &alpha);
++    frame->flags = (int)flags;
++    frame->color_range = (int)range;
++    frame->color_primaries = (int)primaries;
++    frame->color_trc = (int)trc;
++    frame->colorspace = (int)space;
++    frame->chroma_location = (int)chroma;
++    frame->alpha_mode = (int)alpha;
++}
+diff --git a/ports/ffmpeg/setparams/vive_setparams.h b/ports/ffmpeg/setparams/vive_setparams.h
+new file mode 100644
+index 000000000..bbb491e2d
+--- /dev/null
++++ b/ports/ffmpeg/setparams/vive_setparams.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SETPARAMS_H
++#define VIVE_SETPARAMS_H
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_setparams_init(uint64_t field_only, uint64_t field, uint64_t range,
++                         uint64_t *new_field, uint64_t *new_range, uint64_t *other);
++bool vive_setparams_query(uint64_t space, uint64_t range, uint64_t alpha, uint64_t *mask);
++bool vive_setparams_frame(uint64_t mode, uint64_t flags, uint64_t interlaced, uint64_t top_field_first,
++                          uint64_t opt_range, uint64_t range, uint64_t opt_primaries, uint64_t primaries,
++                          uint64_t opt_trc, uint64_t trc, uint64_t opt_space, uint64_t space,
++                          uint64_t opt_chroma, uint64_t chroma, uint64_t opt_alpha, uint64_t alpha,
++                          uint64_t *out_flags, uint64_t *out_range, uint64_t *out_primaries,
++                          uint64_t *out_trc, uint64_t *out_space, uint64_t *out_chroma, uint64_t *out_alpha);
++#endif
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

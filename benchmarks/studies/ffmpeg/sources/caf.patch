@@ -1,0 +1,2704 @@
+diff --git a/core/runtime/runtime.c b/core/runtime/runtime.c
+index d9400f966..39aaf50b6 100644
+--- a/core/runtime/runtime.c
++++ b/core/runtime/runtime.c
+@@ -1,6 +1,5 @@
+ #include "runtime.h"
+ #include "allocation.h"
+-#include <stdatomic.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <pthread.h>
+@@ -65,42 +64,6 @@ static void push(struct vive_node **head, uint64_t value) {
+     *head = node;
+ }
+ 
+-#if VIVE_OBSERVE
+-/* The closed service owns the journal until all its workers have joined. */
+-struct receipt {
+-    uint64_t bank, epoch;
+-    struct receipt *next;
+-};
+-static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+-static struct receipt *receipts;
+-static struct receipt **next_receipt = &receipts;
+-
+-void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+-    struct receipt *entry = malloc(sizeof *entry);
+-    if (!entry) _Exit(70);
+-    *entry = (struct receipt){bank, epoch, NULL};
+-    pthread_mutex_lock(&receipt_lock);
+-    *next_receipt = entry;
+-    next_receipt = &entry->next;
+-    pthread_mutex_unlock(&receipt_lock);
+-}
+-
+-void vive_collect_receipts(struct vive_row *rows, size_t count) {
+-    while (receipts) {
+-        struct receipt *entry = receipts;
+-        receipts = entry->next;
+-        for (size_t i = 0; i < count; ++i) {
+-            if (rows[i].bank == entry->bank) {
+-                push(&rows[i].receipts, entry->epoch);
+-                break;
+-            }
+-        }
+-        free(entry);
+-    }
+-    next_receipt = &receipts;
+-}
+-#endif
+-
+ static void discard(struct vive_node **head) {
+     while (*head) {
+         struct vive_node *node = *head;
+@@ -109,48 +72,26 @@ static void discard(struct vive_node **head) {
+     }
+ }
+ 
+-bool vive_heap_enabled(void) { return !fail_allocations; }
+-
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
++static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+         && count <= SIZE_MAX / sizeof(uint64_t);
+ }
+ 
+-void vive_issue(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    row->v.owner.epoch = row->next;
+-#endif
+-    row->next++;
+-}
+-
+-void vive_retire(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    push(&row->receipts, row->v.owner.epoch);
+-#endif
+-#if !VIVE_OBSERVE
+-    (void)row;
+-#endif
+-}
+-
+-void vive_init_private(struct vive_row *rows, size_t count) {
+-    static _Atomic uint64_t next = UINT64_C(1) << 63;
+-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+-    for (size_t i = 0; i < count; ++i)
+-        rows[i].bank = first + i;
+-}
+-
+ bool vive_allocate(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
++    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+     uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+     if (count && !cells) return false;
+     row->v.owner.cells = cells;
+     row->v.owner.length = count;
+-    vive_issue(row);
++#if VIVE_OBSERVE
++    row->v.owner.epoch = row->next;
++#endif
++    row->next++;
+     return true;
+ }
+ 
+ bool vive_grow(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count)) return false;
++    if (!allocation_allowed(row, count)) return false;
+     uint64_t old = row->v.owner.length;
+     if (count <= old) return true;
+     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
+@@ -163,7 +104,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
+ 
+ void vive_release(struct vive_row *row) {
+     free(row->v.owner.cells);
+-    vive_retire(row);
++#if VIVE_OBSERVE
++    push(&row->receipts, row->v.owner.epoch);
++#endif
+     row->v.word = 0;
+ }
+ 
+diff --git a/core/runtime/runtime.h b/core/runtime/runtime.h
+index 69250bd3e..8ceb7ad14 100644
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,41 +39,21 @@ static inline uint64_t vive_ctz(uint64_t word) {
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+ 
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+-
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+ bool vive_allocate(struct vive_row *row, uint64_t count);
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+new file mode 100644
+index 000000000..d661da877
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,318 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* Clang can leave thin copy wrappers out of line even when their checked
++   lengths and disjoint ranges are already known in the caller. */
++#if defined(__clang__) && defined(__x86_64__)
++#define VV_COPY_INLINE static inline __attribute__((always_inline))
++#else
++#define VV_COPY_INLINE static inline
++#endif
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+diff --git a/ports/ffmpeg/caf/bench.py b/ports/ffmpeg/caf/bench.py
+new file mode 100644
+index 000000000..1d8df5c87
+--- /dev/null
++++ b/ports/ffmpeg/caf/bench.py
+@@ -0,0 +1,106 @@
++"""Compare checked and stock CAF table open/close, random public seek/read, and memory-backed mux."""
++import argparse
++import json
++import os
++from pathlib import Path
++import platform
++import statistics
++import struct
++import subprocess
++
++from index_check import client, emit_caf, encode, inspect_table, length, waveform
++
++
++def fixture(stock, folder, count):
++    original = folder/'two-alac-blocks.caf'
++    raw = waveform(8192, 1)
++    encode(stock/'ffmpeg', original, 'alac', 32000, 1, raw)
++    parts, sizes, frames, _, _ = inspect_table(original)
++    assert frames == [4096, 4096]
++    payload = parts['data'][4:]
++    blocks = [payload[:sizes[0]], payload[sizes[0]:]]
++    period = [0]*15+[1]
++    parts['data'] = bytes(4)+b''.join(blocks[i] for i in period)*(count//16)
++    parts['pakt'] = struct.pack('>QQII', count, count*4096, 0, 0)+b''.join(length(sizes[i]) for i in period)*(count//16)
++    path = folder/f'alac-{count}.caf'; emit_caf(path, parts)
++    pcm_period = b''.join(raw[i*8192:(i+1)*8192] for i in period)
++    return path, pcm_period, sizes
++
++
++def verify_audio(arm, path, pcm, count):
++    with subprocess.Popen([arm/'ffmpeg','-v','error','-threads','1','-i',path,'-map','0:a','-c:a','pcm_s16le',
++                           '-threads','1','-f','s16le','pipe:1'], stdout=subprocess.PIPE) as proc:
++        for _ in range(count//16):
++            assert proc.stdout.read(len(pcm)) == pcm
++        assert proc.stdout.read(1) == b'' and proc.wait() == 0
++
++
++def cpu_ticks(cpu):
++    with Path('/proc/stat').open() as f:
++        for line in f:
++            parts = line.split()
++            if parts[0] == f'cpu{cpu}':
++                ticks = list(map(int, parts[1:9]))
++                return sum(ticks)-ticks[3]-ticks[4],sum(ticks)
++    raise ValueError(cpu)
++
++
++def run(client, mode, path, count):
++    return list(map(int,subprocess.check_output([client,mode,path,str(count)]).split()))
++
++
++def paired(clients, mode, path, n, pairs):
++    pilot = 200 if mode != 'mux' else 4
++    wall, _, _ = run(clients[0],mode,path,pilot)
++    iterations = max(1,min(200000,round(200_000_000*pilot/wall)))
++    for exe in clients:
++        run(exe,mode,path,iterations)
++    trials = []
++    for i in range(pairs):
++        arms = (0, 1) if i % 2 == 0 else (1, 0)
++        row = {}
++        for arm in arms:
++            row[('stock','vive')[arm]] = run(clients[arm],mode,path,iterations)
++        assert row['stock'][2] == row['vive'][2]
++        trials.append(row)
++    summary = {}
++    for arm in ('stock','vive'):
++        summary[arm] = {name:round(statistics.median(r[arm][idx]/iterations for r in trials),2)
++                        for idx,name in ((0,'median_wall_ns'),(1,'median_cpu_ns'))}
++    ratios = [r['vive'][1]/r['stock'][1] for r in trials]
++    return dict(packets=n, operation=mode, iterations=iterations, paired_median_cpu_ratio=round(statistics.median(ratios),4),
++                summary=summary, trials_wall_ns_cpu_ns_and_result=trials)
++
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument('--stock',type=Path,required=True); p.add_argument('--vive',type=Path,required=True)
++    p.add_argument('--out',type=Path,required=True); p.add_argument('--report',type=Path,required=True)
++    p.add_argument('--cpu',type=int,required=True); p.add_argument('--sibling',type=int,required=True)
++    p.add_argument('--pairs',type=int,default=9); args=p.parse_args()
++    os.sched_setaffinity(0,{args.cpu}); assert os.sched_getaffinity(0) == {args.cpu}
++    arms=[args.stock.resolve(),args.vive.resolve()]; folder=args.out.resolve(); folder.mkdir(parents=True,exist_ok=True)
++    clients=[folder/'stock-api',folder/'vive-api']
++    for arm, exe in zip(arms,clients): client(arm,exe)
++    tests=[]; files=[]
++    for count in (128,16384):
++        path,pcm,sizes=fixture(arms[0],folder,count)
++        for arm in arms: verify_audio(arm,path,pcm,count)
++        files.append(dict(packets=count, file_bytes=path.stat().st_size, original_pcm_bytes=(count//16)*len(pcm), block_bytes=sizes))
++    before=[cpu_ticks(c) for c in (args.cpu,args.sibling)]
++    for file in files:
++        n=file['packets']; path=folder/f'alac-{n}.caf'
++        for mode in ('open','seek','mux'):
++            row=paired(clients,mode,path,n,args.pairs); tests.append(row)
++            print(n,mode,row['paired_median_cpu_ratio'],flush=True)
++    after=[cpu_ticks(c) for c in (args.cpu,args.sibling)]
++    model=next(line.split(':',1)[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines() if line.startswith('model name'))
++    result=dict(cpu=args.cpu,smt_sibling=args.sibling,model=model,machine=platform.machine(),clock_tick_hz=os.sysconf('SC_CLK_TCK'),
++                busy_and_total_ticks=[[a[0]-b[0],a[1]-b[1]] for a,b in zip(after,before)], pairs=args.pairs,
++                vive_core='00c1180d42e9a649d8283b30cc32963483c71c12', ffmpeg='239f2c733de417201d7ad3b3b8b0d9b63285b2b1',
++                fixtures=files, measurements=tests)
++    args.report.write_text(json.dumps(result,indent=2)+'\n')
++
++
++if __name__=='__main__':
++    main()
+diff --git a/ports/ffmpeg/caf/build.py b/ports/ffmpeg/caf/build.py
+new file mode 100644
+index 000000000..26901b7c2
+--- /dev/null
++++ b/ports/ffmpeg/caf/build.py
+@@ -0,0 +1,110 @@
++"""Build pinned FFmpeg with checked CAF reader and writer callbacks."""
++import argparse
++import os
++from pathlib import Path
++import shlex
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++CORE = HERE.parents[2] / "core"
++sys.path.insert(0, str(HERE.parent))
++from upstream.build import prepare
++
++EXPORTS = ("caf_probe", "caf_desc_read", "caf_desc_write", "caf_audio_frames",
++           "caf_fixed_packet", "caf_fixed_seek", "caf_trailer")
++INDEX_EXPORTS = ("caf_pakt_header", "caf_index_build", "caf_index_packet", "caf_index_seek", "caf_pakt_append")
++SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
++         "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
++         "--enable-protocol=file,pipe", "--enable-demuxer=caf,mov,pcm_*,wav",
++         "--enable-muxer=caf,ipod,pcm_*,wav,crc,framecrc", "--enable-encoder=pcm_*,rawvideo,adpcm_ima_qt,adpcm_ima_wav,alac,flac",
++         "--enable-decoder=pcm_*,adpcm_ima_qt,adpcm_ima_wav,alac,flac", "--enable-filter=aresample,aformat"]
++CHANGES = {
++    "probe": ("set score 100", "set score 0"),
++    "packet": ("divmod n rem 4096 bytes ?", "divmod n rem 2048 bytes ?"),
++    "rate": ("shr rate mant shift", "shr rate mant shift\n  add rate rate 1"),
++    "seek": ("mul cursor index frames", "add index index 1\n  mul cursor index frames"),
++    "trailer": ("sub length length 8", "sub length length 12"),
++    "write": ("bytes.write dst 32 u32be flags ?", "xor flags flags 2\n  bytes.write dst 32 u32be flags ?"),
++    "index": ("add pos pos size", "add pos pos size\n  add pos pos 1"),
++    "index-packet": ("sub ticks end_ts ts", "sub ticks end_ts ts\n  sub ticks ticks 1"),
++    "index-seek": ("set packet mid", "set packet 0"),
++    "index-write": ("and low value 127\n  bytes.store", "and low value 127\n  xor low low 1\n  bytes.store"),
++}
++
++
++def library(link, compiler, runtime, cc, change=None, flags=()):
++    link.mkdir(parents=True, exist_ok=True)
++    objs = []
++    for filename, names in (("format.vive", EXPORTS), ("index.vive", INDEX_EXPORTS)):
++        source = HERE / filename
++        if change and (filename == "index.vive") == change.startswith("index"):
++            old, new = CHANGES[change]
++            text = source.read_text()
++            if text.count(old) != 1:
++                raise ValueError("the selected source instruction is not unique")
++            source = link / filename
++            source.write_text(text.replace(old, new))
++        for name in names:
++            generated = link / (name + ".c")
++            with generated.open("w") as f:
++                subprocess.run([compiler, "export", source, name, "vive_" + name], stdout=f, check=True)
++            obj = generated.with_suffix(".o")
++            subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *flags, "-I", runtime, "-include", HERE / "vive_caf.h",
++                            "-c", generated, "-o", obj], check=True)
++            objs.append(obj)
++    archive = link / "libvive_caf.a"
++    subprocess.run(["ar", "rcs", archive, *objs], check=True)
++    return archive
++
++
++def registered(args):
++    root, mode = args.out.resolve(), args.mode
++    root.mkdir(parents=True, exist_ok=True)
++    src, target = root / ("src-" + mode), root / mode
++    prepare(src, args.archive.resolve())
++    target.mkdir(exist_ok=True)
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(root)}
++    flags = [*FLAGS, "--cc=" + args.cc]
++    if args.sanitize:
++        flags += ["--extra-cflags=" + " ".join(SAN), "--extra-ldflags=" + SAN[0]]
++    if mode == "vive":
++        patch = HERE / "ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--check", "--reverse", patch], cwd=src, env=env,
++                          capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        library(root / "link", args.compiler, args.runtime, args.cc, flags=SAN if args.sanitize else [])
++        flags += ["--enable-version3", "--enable-libvive-caf", "--extra-cflags=-I" + str(HERE),
++                  "--extra-ldflags=-L" + str(root / "link")]
++    subprocess.run([src / "configure", *flags], cwd=target, env=env, check=True)
++    subprocess.run(["make", f"-j{args.jobs}", "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)
++    return target / "ffmpeg"
++
++
++def control(args):
++    root = args.out.resolve()
++    target, folder = root / "vive", root / ("control-" + args.mode)
++    archive = library(folder, args.compiler, args.runtime, args.cc, args.mode, SAN if args.sanitize else [])
++    for binary in ("ffmpeg", "ffprobe"):
++        recipes = subprocess.check_output(["make", "-snW", "libavformat/libavformat.a", "V=1", binary + "_g"],
++                                          cwd=target, text=True)
++        link, = [shlex.split(line) for line in recipes.splitlines() if f" -o {binary}_g " in line]
++        link[link.index(binary + "_g")] = str(folder / binary)
++        link[link.index("-lvive_caf")] = str(archive)
++        subprocess.run(link, cwd=target, check=True)
++    return folder
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--archive", type=Path, required=True)
++    p.add_argument("--mode", choices=("stock", "vive", *CHANGES), required=True)
++    p.add_argument("--compiler", type=Path, default=CORE / ".lake/build/bin/nativeC")
++    p.add_argument("--runtime", type=Path, default=CORE / "runtime")
++    p.add_argument("--cc", default="clang")
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("-j", "--jobs", type=int, default=1)
++    args = p.parse_args()
++    print(registered(args) if args.mode in ("stock", "vive") else control(args))
+diff --git a/ports/ffmpeg/caf/check.py b/ports/ffmpeg/caf/check.py
+new file mode 100644
+index 000000000..31590fa83
+--- /dev/null
++++ b/ports/ffmpeg/caf/check.py
+@@ -0,0 +1,331 @@
++"""Compare the actual CAF reader and writer with FFmpeg 8.1.1 and independently authored audio."""
++import argparse
++import json
++import os
++from pathlib import Path
++import platform
++import select
++import struct
++import subprocess
++import tempfile
++import threading
++import time
++
++PIN = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
++PROBE = "stream=codec_name,codec_tag_string,sample_rate,channels,bits_per_sample,bit_rate,time_base,start_pts,duration_ts,nb_frames:packet=pts,dts,duration,size,pos,flags,side_data_list"
++
++
++def run(args, data=None, check=True):
++    proc = subprocess.run(args, input=data, capture_output=True, timeout=35)
++    if proc.returncode < 0 or b"Sanitizer" in proc.stderr or b"runtime error:" in proc.stderr or (check and proc.returncode):
++        raise ValueError((args, proc.returncode, proc.stderr[-1500:].decode(errors="replace")))
++    return proc
++
++
++def samples(count, channels):
++    return [(((i*i*17 + i*31 + ch*12011) ^ (i << (ch+2))) & 65535) - 32768
++            for i in range(count) for ch in range(channels)]
++
++
++def raw16(values):
++    return b"".join(struct.pack("<h", x) for x in values)
++
++
++def desc(rate, tag, flags, block, frames, channels, bits):
++    return (b"caff" + struct.pack(">HH", 1, 0) + b"desc" + struct.pack(">Q", 32) +
++            struct.pack(">d4s5I", rate, tag, flags, block, frames, channels, bits))
++
++
++def chunk(tag, data, size=None):
++    return tag + struct.pack(">q", len(data) if size is None else size) + data
++
++
++def pcm(flags, bits, channels, count):
++    wire, expected = [], []
++    for s in samples(count, channels):
++        if flags & 1:
++            wire.append(struct.pack(("<" if flags & 2 else ">") + ("f" if bits == 32 else "d"), s / 32768))
++        else:
++            value = s >> 8 if bits == 8 else s << (bits - 16)
++            wire.append(value.to_bytes(bits // 8, "little" if flags & 2 else "big", signed=True))
++        expected.append(s & ~255 if bits == 8 else s)
++    return b"".join(wire), raw16(expected), bits // 8 * channels, 1
++
++
++def ima(tag, channels, blocks):
++    data, expected = [], []
++    fpp, bpp = (64, 34*channels) if tag == b"ima4" else (57, 32*channels)
++    for n in range(blocks):
++        channel = [((n*19 + c*11) % 48 - 24)*128 for c in range(channels)]
++        if tag == b"ima4":
++            data.extend(struct.pack(">h", v) + bytes(32) for v in channel)
++        else:
++            data.extend(struct.pack("<hBB", v, 0, 0) for v in channel)
++            data.append(bytes(bpp-4*channels))
++        expected.extend(channel * fpp)
++    return b"".join(data), raw16(expected), bpp, fpp
++
++
++def probe(exe, path, data=None, interval=None):
++    args = [exe, "-v", "error"]
++    if interval:
++        args.extend(["-read_intervals", interval])
++    args += ["-show_streams", "-show_packets", "-show_entries", PROBE, "-of", "json", path]
++    return json.loads(run(args, data).stdout)
++
++
++def decode(exe, path, data=None):
++    return run([exe, "-v", "error", "-threads", "1", "-i", path, "-c:a", "pcm_s16le",
++                "-map", "0:a", "-threads", "1", "-f", "s16le", "pipe:1"], data).stdout
++
++
++def mux(exe, output, raw, rate, channels, codec, metadata=False):
++    flags = ["-metadata", "title=caf sample"] if metadata else []
++    return run([exe, "-v", "error", "-y", "-fflags", "+bitexact", "-f", "s16le", "-ar", str(rate),
++                "-ac", str(channels), "-i", "pipe:0", "-map_metadata", "-1", *flags,
++                "-c:a", codec, "-threads", "1", "-flags:a", "+bitexact", "-fflags", "+bitexact", "-f", "caf", output], raw).stdout
++
++
++def packets(info):
++    return [[int(p[k]) for k in ("pts", "dts", "duration", "size", "pos")] for p in info["packets"]]
++
++
++def independent(build, folder, name, rate, tag, flags, bits, channels, units, unknown):
++    payload, expected, bpp, fpp = pcm(flags, bits, channels, units) if tag == b"lpcm" else ima(tag, channels, units)
++    prefix = desc(rate, tag, flags, bpp, fpp, channels, bits)
++    body = chunk(b"data", bytes(4) + payload, -1 if unknown else None)
++    wire = prefix + body
++    file = folder / (name + ".caf")
++    file.write_bytes(wire)
++    cases = {}
++    for source, path, data in (("file", file, None), ("pipe", "pipe:0", wire)):
++        infos = [probe(build / arm / "ffprobe", path, data) for arm in ("stock", "vive")]
++        assert infos[0] == infos[1]
++        stream = infos[0]["streams"][0]
++        assert int(stream["sample_rate"]) == int(rate) and stream["channels"] == channels
++        assert [decode(build / arm / "ffmpeg", path, data) for arm in ("stock", "vive")] == [expected, expected], name
++        found = packets(infos[0]); pos = len(prefix) + 16; cursor = 0; actual_frames = 0
++        for pts, dts, duration, size, offset in found:
++            assert pts == dts == cursor and offset == pos, (name, source, found)
++            actual = (size // bpp) * fpp
++            assert duration == (4096 // bpp if unknown and fpp == 1 else actual), (name, source, found)
++            assert size <= 4096 if fpp == 1 else size == bpp
++            cursor += duration; pos += size; actual_frames += actual
++        assert pos == len(wire) and actual_frames*channels*2 == len(expected)
++        cases[source] = found
++    return {"name": name, "wire_tag": tag.hex(), "file_rate": rate, "sample_rate": int(rate),
++            "channels": channels, "bits": bits, "block_bytes": bpp, "frames_per_block": fpp,
++            "open_data_chunk": unknown, "decoded_s16_bytes": len(expected), "packets": cases}
++
++
++def chunks(wire):
++    pos = 8
++    while pos + 12 <= len(wire):
++        tag = wire[pos:pos+4].decode("ascii")
++        length, = struct.unpack_from(">q", wire, pos+4)
++        stop = len(wire) if length == -1 else pos + 12 + length
++        yield tag, length, wire[pos+12:stop]
++        pos = stop
++
++
++def paired(build, folder, codec, rate, channels, count):
++    raw = raw16(samples(count, channels))
++    row = {"codec": codec, "channels": channels, "rate": rate, "authored_samples": count, "outputs": {}}
++    for target in ("file", "pipe"):
++        wires, infos, decoded = [], [], {"file": [], "pipe": []}
++        for arm in ("stock", "vive"):
++            ff = build / arm / "ffmpeg"
++            file = folder / f"{arm}-{codec}.caf"
++            if target == "pipe":
++                wire = mux(ff, "pipe:1", raw, rate, channels, codec, metadata=True)
++                file.write_bytes(wire)
++            else:
++                mux(ff, file, raw, rate, channels, codec, metadata=True)
++                wire = file.read_bytes()
++            wires.append(wire)
++            info = probe(build / arm / "ffprobe", "pipe:0" if target == "pipe" else file, wire if target == "pipe" else None)
++            infos.append(info)
++            for decoder in ("stock", "vive"):
++                decoded["pipe"].append(decode(build / decoder / "ffmpeg", "pipe:0", wire))
++                decoded["file"].append(decode(build / decoder / "ffmpeg", file))
++        assert wires[0] == wires[1] and infos[0] == infos[1] and all(len(set(a)) == 1 for a in decoded.values()), (codec, target)
++        if codec in ("pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_s24be", "pcm_s32le", "pcm_s32be", "pcm_f32le", "pcm_f64be"):
++            assert all(a[0] == raw for a in decoded.values()), codec
++        ck = list(chunks(wires[0])); data_len, = [n for t,n,_ in ck if t == "data"]
++        assert (data_len == -1) == (target == "pipe")
++        row["outputs"][target] = {"caf_bytes": len(wires[0]), "decoded_s16_bytes": {k: len(a[0]) for k,a in decoded.items()},
++                                  "chunks": [[t,n] for t,n,_ in ck], "packets": packets(infos[0])}
++    return row
++
++
++def seeking(build, folder):
++    rows = []
++    for codec, fpp, expected in (("pcm_s16le", 1, 1500), ("adpcm_ima_qt", 64, 1472)):
++        file = folder / "seek.caf"
++        raw = raw16(samples(6000, 2)); mux(build / "stock/ffmpeg", file, raw, 8000, 2, codec)
++        info = [probe(build / arm / "ffprobe", file, interval="0.1875%+#1") for arm in ("stock", "vive", "control-seek")]
++        a,b,c = [packets(v)[0] for v in info]
++        assert a == b and a[:2] == [expected,expected] and c[:2] == [expected+fpp,expected+fpp] and c[4] == a[4], (codec,a,b,c)
++        rows.append({"format": codec, "requested_sample": 1500, "packet": a, "changed_seek_timestamp": c[0]})
++    return rows
++
++
++def controls(build, folder):
++    raw = raw16(samples(5009, 2)); normal = folder / "control.caf"
++    mux(build / "stock/ffmpeg", normal, raw, 44100, 2, "pcm_s16be")
++    base = probe(build / "vive/ffprobe", normal)
++    wrong = probe(build / "control-rate/ffprobe", normal)
++    assert int(base["streams"][0]["sample_rate"]) == 44100 and int(wrong["streams"][0]["sample_rate"]) == 44101
++    packed = probe(build / "control-packet/ffprobe", normal)
++    assert packets(base)[0][3] == 4096 and packets(packed)[0][3] == 2048
++    write = folder / "changed-desc.caf"; mux(build / "control-write/ffmpeg", write, raw, 44100, 2, "pcm_s16be")
++    good, mutant = normal.read_bytes(), write.read_bytes()
++    detected = run([build / "control-probe/ffprobe", "-v", "error", "pipe:0"], good, check=False)
++    assert detected.returncode and not detected.stdout
++    changed = [i for i,(a,b) in enumerate(zip(good,mutant,strict=True)) if a != b]
++    assert changed == [35] and decode(build / "stock/ffmpeg", write) != raw
++    trailer = folder / "changed-length.caf"; mux(build / "control-trailer/ffmpeg", trailer, raw, 44100, 2, "pcm_s16be")
++    size = lambda data: next(n for t,n,_ in chunks(data) if t=="data")
++    assert size(trailer.read_bytes())+4 == size(good)
++    return {"probe_control_exit": detected.returncode, "read_rate": [44100,44101], "pcm_first_packet": [4096,2048], "writer_changed_byte_offsets": changed,
++            "data_size": [size(good),size(trailer.read_bytes())]}
++
++
++def trimmed(build, folder):
++    body, expected, block, frames = ima(b"ima4", 2, 9)
++    priming, trailing = 7, 11
++    prefix = desc(8000, b"ima4", 0, block, frames, 2, 4)
++    data = chunk(b"data", bytes(4)+body)
++    table = chunk(b"pakt", struct.pack(">qqII", 9, frames*9-priming-trailing, priming, trailing))
++    rows = []
++    for first in (False, True):
++        wire = prefix + (table+data if first else data+table)
++        file = folder / "trim.caf"
++        file.write_bytes(wire)
++        for carrier, path, src in (("file", file, None), ("pipe", "pipe:0", wire)):
++            with_table = carrier == "file" or first
++            infos = [probe(build / arm / "ffprobe", path, src) for arm in ("stock", "vive")]
++            assert infos[0] == infos[1]
++            want = expected[4*priming:-4*trailing] if with_table else expected
++            assert [decode(build / arm / "ffmpeg", path, src) for arm in ("stock", "vive")] == [want,want]
++            pkt = infos[0]["packets"]
++            if with_table:
++                assert int(pkt[0]["pts"]) == -priming and pkt[0]["side_data_list"][0]["skip_samples"] == priming
++                assert int(pkt[-1]["duration"]) == frames-trailing and pkt[-1]["side_data_list"][0]["discard_padding"] == trailing
++            rows.append({"packet_table_before_audio": first, "input": carrier, "trimmed": with_table,
++                         "first_pts": int(pkt[0]["pts"]), "final_duration": int(pkt[-1]["duration"]), "decoded_s16_bytes": len(want)})
++    return rows
++
++
++def short_final_packet(build):
++    body, expected, align, fpp = pcm(2, 16, 2, 5009)
++    wire = desc(8000,b"lpcm",2,align,fpp,2,16) + chunk(b"data",bytes(4)+body,-1)
++    rows = []
++    for arm in ("stock", "vive"):
++        out = run([build / arm / "ffmpeg", "-v", "error", "-xerror", "-i", "pipe:0", "-threads", "1",
++                   "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"], wire, check=False)
++        last = probe(build / arm / "ffprobe", "pipe:0", wire)["packets"][-1]
++        assert out.returncode and b"corrupt input packet" in out.stderr and expected.startswith(out.stdout)
++        assert "C" in last["flags"] and int(last["size"]) < align * int(last["duration"])
++        rows.append({"xerror_exit": out.returncode, "strict_decoded_prefix": len(out.stdout),
++                     "default_decoded_bytes": len(decode(build / arm / "ffmpeg", "pipe:0", wire)),
++                     "last_size": int(last["size"]), "last_duration": int(last["duration"]), "last_flags": last["flags"]})
++    assert rows[0] == rows[1]
++    return rows[0]
++
++
++def held_open(args, prefix, suffix, want):
++    gate = threading.Event()
++    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
++        def producer():
++            proc.stdin.write(prefix)
++            proc.stdin.flush()
++            gate.wait()
++            proc.stdin.write(suffix)
++            proc.stdin.close()
++        thread = threading.Thread(target=producer, daemon=True)
++        thread.start()
++        output = bytearray()
++        try:
++            deadline = time.monotonic() + 15
++            while want not in output:
++                if not select.select([proc.stdout], [], [], max(0,deadline-time.monotonic()))[0]:
++                    raise AssertionError("no complete audio packet before producer EOF")
++                part = os.read(proc.stdout.fileno(), 65536)
++                if not part:
++                    raise AssertionError(proc.stderr.read())
++                output += part
++            assert proc.poll() is None
++            gate.set()
++            output += proc.stdout.read()
++            thread.join(timeout=15)
++            assert proc.wait(timeout=15) == 0, proc.stderr.read()
++            return bytes(output)
++        finally:
++            gate.set()
++            if proc.poll() is None:
++                proc.kill()
++
++
++def streaming(build):
++    raw = raw16(samples(65536,2))
++    header = desc(48000,b"lpcm",2,4,1,2,16)+chunk(b"data",bytes(4),-1)
++    cut = 131072
++    wires = []
++    for arm in ("stock", "vive"):
++        ff = build / arm / "ffmpeg"
++        common = [ff,"-v","error","-probesize","32","-analyzeduration","1","-threads","1"]
++        decoded = held_open([*common,"-f","caf","-i","pipe:0","-c:a","pcm_s16le","-flush_packets","1",
++                             "-f","s16le","pipe:1"], header+raw[:cut],raw[cut:],raw[:4096])
++        assert decoded == raw
++        encoded = held_open([*common,"-f","s16le","-ar","48000","-ac","2","-i","pipe:0","-map_metadata","-1",
++                             "-c:a","copy","-fflags","+bitexact","-flush_packets","1","-f","caf","pipe:1"],
++                            raw[:cut],raw[cut:],raw[:4096])
++        assert next(payload for tag,_,payload in chunks(encoded) if tag=="data") == bytes(4)+raw
++        wires.append(encoded)
++    assert wires[0] == wires[1]
++    return {"decoded_and_encoded_audio_before_input_eof": 4096, "complete_pcm_bytes": len(raw), "complete_caf_bytes": len(wires[0])}
++
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--build", type=Path, required=True)
++    p.add_argument("--report", type=Path, required=True)
++    args=p.parse_args(); build=args.build.resolve()
++    version = run([build / "stock/ffmpeg", "-version"]).stdout.decode().splitlines()[0]
++    assert version.startswith("ffmpeg version 8.1.1 "), version
++    imports = {}
++    for arm in ("stock", "vive"):
++        imports[arm] = {}
++        for unit in ("cafdec", "cafenc"):
++            syms = subprocess.check_output(["nm", "-u", build / arm / ("libavformat/"+unit+".o")], text=True)
++            imports[arm][unit] = sorted(k.split()[-1] for k in syms.splitlines() if "vive_caf_" in k)
++    assert imports["stock"] == {"cafdec": [], "cafenc": []}
++    assert set(imports["vive"]["cafdec"]) == {"vive_caf_"+name for name in
++        ("probe", "desc_read", "fixed_packet", "fixed_seek", "pakt_header", "index_build", "index_packet", "index_seek")}
++    assert set(imports["vive"]["cafenc"]) == {"vive_caf_"+name for name in
++        ("desc_write", "audio_frames", "trailer", "pakt_append")}
++    with tempfile.TemporaryDirectory() as tmp:
++        folder=Path(tmp); rows=[]
++        for i,(tag,flags,bits) in enumerate(((b"lpcm",0,8),(b"lpcm",0,16),(b"lpcm",2,16),(b"lpcm",0,24),
++                          (b"lpcm",2,24),(b"lpcm",0,32),(b"lpcm",2,32),(b"lpcm",1,32),
++                          (b"lpcm",3,32),(b"lpcm",1,64),(b"lpcm",3,64),(b"ima4",0,4),(b"ms\x00\x11",0,4))):
++            for ch in (1,2):
++                for unknown in (False,True):
++                    name=f"audio-{i}-{ch}-{int(unknown)}"
++                    rows.append(independent(build,folder,name,11025.75 if i==2 else (8000,44100,48000)[i%3],
++                                            tag,flags,bits,ch,5009 if tag==b"lpcm" else 9,unknown))
++        files=[paired(build,folder,fmt,(8000,44100,48000)[i%3],1+i%2,5009)
++               for i,fmt in enumerate(("pcm_s8","pcm_s16be","pcm_s16le","pcm_s24be","pcm_s24le","pcm_s32be","pcm_s32le",
++                                       "pcm_f32le","pcm_f64be","pcm_alaw","pcm_mulaw","adpcm_ima_qt","adpcm_ima_wav"))]
++        seeks=seeking(build,folder); controls_result=controls(build,folder)
++        packet_tables=trimmed(build,folder); short=short_final_packet(build); early=streaming(build)
++    data={"upstream":PIN,"host":platform.machine(),"ffmpeg":version,"imports":imports,
++          "independent":rows,"mux":files,"seek":seeks,"controls":controls_result,
++          "packet_tables":packet_tables,"unknown_last_packet":short,"held_open":early}
++    args.report.write_text(json.dumps(data,indent=2)+"\n")
++    print(len(rows),"independent CAF inputs,",len(files),"mux profiles")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/ports/ffmpeg/caf/compressed_fate.py b/ports/ffmpeg/caf/compressed_fate.py
+new file mode 100644
+index 000000000..c4da1803f
+--- /dev/null
++++ b/ports/ffmpeg/caf/compressed_fate.py
+@@ -0,0 +1,67 @@
++"""Run upstream CAF AMR and QDM2 remux tests and compare the decoded audio to each source."""
++import argparse
++import json
++from pathlib import Path
++import struct
++
++from check import PIN, chunks, decode, probe, run
++from fate import MIRROR, REV, remux
++
++INPUTS = {
++    'caf-amr_nb-remux': ('amrnb/4.75k.amr', 'audio/amr_nb/4.75k.wav'),
++    'caf-qdm2-remux': ('qt-surge-suite/surge-2-16-B-QDM2.mov', 'audio/qdm2/surge-2-16-B-QDM2.wav'),
++}
++
++
++def original_remux(arms, folder, samples, name, paths):
++    path, origin = paths
++    source = samples/path
++    reference = decode(arms[0]/'ffmpeg', source)
++    wires, infos, receipts = [], [], []
++    for i, arm in enumerate(arms):
++        wire, receipt = remux(arm, folder, samples, name)
++        caf = folder/f'{name}-{i}.caf'; caf.write_bytes(wire)
++        info = probe(arm/'ffprobe', caf)
++        table = next(body for tag, _, body in chunks(wire) if tag == 'pakt')
++        _, _, priming, tail = struct.unpack_from('>QQII', table)
++        width = 2*info['streams'][0]['channels']
++        wave = decode(arm/'ffmpeg', caf)
++        assert decode(arm/'ffmpeg', source) == reference
++        assert wave == reference[priming*width:len(reference)-tail*width]
++        wires.append(wire); infos.append(info); receipts.append(receipt)
++    assert all(w == wires[0] for w in wires) and all(info == infos[0] for info in infos)
++    return dict(source=path, mirror_path=origin, source_bytes=source.stat().st_size, caf_bytes=len(wires[0]),
++                packets=len(infos[0]['packets']), original_s16_bytes=len(reference), caf_s16_bytes=len(wave),
++                priming=priming, trailing=tail, receipts=receipts)
++
++
++def mace(arms, folder, source):
++    reference = decode(arms[0]/'ffmpeg', source)
++    wires, infos = [], []
++    for i, arm in enumerate(arms):
++        path = folder/f'mace-{i}.caf'
++        run([arm/'ffmpeg','-v','error','-i',source,'-map','0:a','-c:a','copy','-fflags','+bitexact','-f','caf','-y',path])
++        wires.append(path.read_bytes()); infos.append(probe(arm/'ffprobe', path))
++        assert decode(arms[0]/'ffmpeg', path) == reference
++    assert all(w == wires[0] for w in wires) and all(info == infos[0] for info in infos)
++    return dict(source='audio/mace6/surge-2-8-MAC6.wav', source_bytes=source.stat().st_size, caf_bytes=len(wires[0]),
++                packets=len(infos[0]['packets']), original_s16_bytes=len(reference), same_original_pcm=True)
++
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for name in ('stock','vive','sanitized','out','samples','report'):
++        p.add_argument('--'+name,type=Path,required=True)
++    p.add_argument('--mace',type=Path,help='additional QuickTime surge-2-8-MAC6 input')
++    args=p.parse_args(); folder=args.out.resolve(); folder.mkdir(exist_ok=True,parents=True)
++    arms=[getattr(args,x).resolve() for x in ('stock','vive','sanitized')]
++    report=dict(ffmpeg=PIN, caf_source='bf2b50e722095b3bea8bd53b8a2c0058b64b82c2', mirror=MIRROR, revision=REV,
++                arms=['stock','checked','asan_ubsan'], native_features=['amr demuxer','amr parser','amrnb and qdm2 decoders'],
++                targets={name:original_remux(arms,folder,args.samples.resolve(),name,paths) for name,paths in INPUTS.items()})
++    if args.mace:
++        report['additional_mace6'] = mace(arms,folder,args.mace.resolve())
++    args.report.write_text(json.dumps(report,indent=2)+'\n')
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/ports/ffmpeg/caf/fate.py b/ports/ffmpeg/caf/fate.py
+new file mode 100644
+index 000000000..2a11f9e88
+--- /dev/null
++++ b/ports/ffmpeg/caf/fate.py
+@@ -0,0 +1,95 @@
++"""Run FFmpeg 8.1.1's CAF PCM FATE targets against their original media."""
++import argparse
++import json
++from pathlib import Path
++import shlex
++import struct
++import subprocess
++import tempfile
++
++from check import PIN, chunks, run
++
++TARGETS = ("caf-demux", "caf-pcm_s24le-remux", "caf-pcm_s24-remux")
++MIRROR = "https://github.com/luke-cha/fate-suite"
++REV = "2ce757f11e2c5fbf74ff470bb3db71212f2dc7fa"
++MEDIA = {"caf/caf-pcm16.caf": "audio/pcm_s16be/caf-pcm16.wav",
++         "audio-reference/divertimenti_2ch_96kHz_s24.wav": "audio/pcm_s24le/divertimenti_2ch_96kHz_s24.wav"}
++
++
++def remux(arm, folder, samples, name):
++    target = 'fate-'+name
++    recipes = subprocess.check_output(['make','-sn','SAMPLES='+str(samples),'KEEP_FILES=1',target],
++                                      cwd=arm, text=True)
++    command, = (shlex.split(line) for line in recipes.splitlines() if 'tests/fate-run.sh '+target+' ' in line)
++    with tempfile.TemporaryDirectory(dir=folder) as tmp:
++        stage = Path(tmp)
++        (stage/'tests/data/fate').mkdir(parents=True)
++        for binary in ('ffmpeg','ffprobe','tests/base64'):
++            (stage/binary).symlink_to(arm/binary)
++        command[0] = str((arm/command[0]).resolve())
++        command[4] = str(stage)
++        subprocess.run(command, cwd=stage, check=True)
++        out = stage/'tests/data/fate'/(name+'.caf')
++        receipt = out.with_suffix('.rep').read_text().strip()
++        assert receipt.startswith(name+':0:')
++        return out.read_bytes(), receipt
++
++
++def wave_payload(path):
++    data = path.read_bytes()
++    assert data[:4] == b"RIFF" and data[8:12] == b"WAVE"
++    pos = 12
++    while pos + 8 <= len(data):
++        tag = data[pos:pos+4]
++        size, = struct.unpack_from("<I", data, pos+4)
++        body = data[pos+8:pos+8+size]
++        if tag == b"data":
++            return body
++        pos += 8 + size + (size & 1)
++    raise ValueError("WAVE has no data chunk")
++
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--samples", type=Path, required=True)
++    p.add_argument("--stock", type=Path, required=True)
++    p.add_argument("--vive", type=Path, required=True)
++    p.add_argument("--sanitized", type=Path, required=True)
++    p.add_argument("--report", type=Path, required=True)
++    args = p.parse_args()
++    samples = args.samples.resolve()
++    caf, wav = (samples / name for name in MEDIA)
++    body = next(data[4:] for name, _, data in chunks(caf.read_bytes()) if name == "data")
++    pcm24 = wave_payload(wav)
++    outputs = {}
++    for arm in ("stock", "vive", "sanitized"):
++        build = getattr(args, arm).resolve()
++        subprocess.run(["make", "-j1", "SAMPLES="+str(samples), "KEEP_FILES=1", *("fate-"+n for n in TARGETS)],
++                       cwd=build, check=True)
++        files = build / "tests/data/fate"
++        rows = {}
++        for target in TARGETS:
++            receipt = (files / (target+".rep")).read_text().strip()
++            assert receipt.startswith(target+":0:"), receipt
++            if target == "caf-demux":
++                original, fmt, source = body, "s16be", caf
++            else:
++                original, fmt, source = pcm24, "s24le", files / (target+".caf")
++            raw = run([build / "ffmpeg", "-v", "error", "-threads", "1", "-i", source, "-c:a", "pcm_"+fmt,
++                       "-f", fmt, "pipe:1"]).stdout
++            assert raw == original, (arm, target)
++            rows[target] = {"passed": True, "source_audio_bytes": len(original)}
++        outputs[arm] = rows
++    assert outputs["stock"] == outputs["vive"] == outputs["sanitized"]
++    provenance = {}
++    for name, path in MEDIA.items():
++        metadata = run([args.stock.resolve() / "ffprobe", "-v", "error", "-show_entries",
++                        "stream=codec_name,sample_rate,channels,bits_per_sample", "-of", "json", samples/name]).stdout
++        stream, = json.loads(metadata)["streams"]
++        provenance[name] = {"mirror_path": path, "bytes": (samples/name).stat().st_size, "stream": stream}
++    args.report.write_text(json.dumps({"ffmpeg": PIN, "caf_source": "2ec14009de051be4589c588cd815b80cd1876804",
++        "mirror": MIRROR, "mirror_revision": REV, "original_media": provenance, "targets": outputs}, indent=2)+"\n")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/ports/ffmpeg/caf/ffmpeg.patch b/ports/ffmpeg/caf/ffmpeg.patch
+new file mode 100644
+index 000000000..bb1fc8ef0
+--- /dev/null
++++ b/ports/ffmpeg/caf/ffmpeg.patch
+@@ -0,0 +1,373 @@
++--- a/configure
+++++ b/configure
++@@ -240,4 +240,5 @@
++   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++   --enable-libgme          enable Game Music Emu via libgme [no]
+++  --enable-libvive-caf     use checked CAF description, packet tables and seeking [no]
++   --enable-libgsm          enable GSM de/encoding via libgsm [no]
++   --enable-libiec61883     enable iec61883 via libiec61883 [no]
++@@ -2015,4 +2016,5 @@
++     libopencore_amrwb
++     libvo_amrwbenc
+++    libvive_caf
++     mbedtls
++     rkmpp
++@@ -7277,4 +7279,6 @@
++ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
++                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+++enabled libvive_caf       && { require libvive_caf vive_caf.h vive_caf_desc_read -lvive_caf;
+++                               avformat_extralibs="$avformat_extralibs libvive_caf_extralibs"; }
++ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
++                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
++--- a/libavformat/cafdec.c
+++++ b/libavformat/cafdec.c
++@@ -41,4 +41,7 @@
++ #include "libavutil/mem.h"
++ #include "caf.h"
+++#if CONFIG_LIBVIVE_CAF
+++#include "vive_caf.h"
+++#endif
++ 
++ typedef struct CafContext {
++@@ -54,4 +57,7 @@
++     int64_t data_size;              ///< raw data size, in bytes
++ 
+++#if CONFIG_LIBVIVE_CAF
+++    int checked_index;
+++#endif
++     unsigned remainder;             ///< frames to discard from the last packet
++ } CafContext;
++@@ -59,4 +65,8 @@
++ static int probe(const AVProbeData *p)
++ {
+++#if CONFIG_LIBVIVE_CAF
+++    uint64_t score;
+++    return vive_caf_probe(p->buf, p->buf_size, &score) ? score : 0;
+++#else
++     if (AV_RB32(p->buf) != MKBETAG('c','a','f','f'))
++         return 0;
++@@ -68,4 +78,5 @@
++         return 0;
++     return AVPROBE_SCORE_MAX;
+++#endif
++ }
++ 
++@@ -85,7 +96,26 @@
++     /* parse format description */
++     st->codecpar->codec_type  = AVMEDIA_TYPE_AUDIO;
+++#if CONFIG_LIBVIVE_CAF
+++    uint8_t desc[32];
+++    uint64_t hz, tag, mov_flags, bytes, frames, channels, bits, bitrate;
+++    int ret = ffio_read_size(pb, desc, sizeof(desc));
+++    if (ret < 0)
+++        return ret;
+++    if (!vive_caf_desc_read(desc, sizeof(desc), &hz, &tag, &mov_flags, &bytes,
+++                            &frames, &channels, &bits, &bitrate))
+++        return AVERROR_INVALIDDATA;
+++    st->codecpar->sample_rate = hz;
+++    st->codecpar->codec_tag = tag;
+++    flags = mov_flags;
+++    st->codecpar->block_align = caf->bytes_per_packet = bytes;
+++    caf->frames_per_packet = frames;
+++    st->codecpar->frame_size = frames != 1 ? frames : 0;
+++    st->codecpar->ch_layout.nb_channels = channels;
+++    st->codecpar->bits_per_coded_sample = bits;
+++    st->codecpar->bit_rate = bitrate;
+++#else
++     st->codecpar->sample_rate = av_clipd(av_int2double(avio_rb64(pb)), 0, INT_MAX);
++     st->codecpar->codec_tag   = avio_rl32(pb);
++-    flags = avio_rb32(pb);
+++    flags = (avio_rb32(pb) ^ 0x2) | 0x4;
++     caf->bytes_per_packet  = avio_rb32(pb);
++     st->codecpar->block_align = caf->bytes_per_packet;
++@@ -106,7 +136,8 @@
++     }
++ 
+++#endif
++     /* determine codec */
++     if (st->codecpar->codec_tag == MKTAG('l','p','c','m'))
++-        st->codecpar->codec_id = ff_mov_get_lpcm_codec_id(st->codecpar->bits_per_coded_sample, (flags ^ 0x2) | 0x4);
+++        st->codecpar->codec_id = ff_mov_get_lpcm_codec_id(st->codecpar->bits_per_coded_sample, flags);
++     else
++         st->codecpar->codec_id = ff_codec_get_id(ff_codec_caf_tags, st->codecpar->codec_tag);
++@@ -257,4 +288,73 @@
++ }
++ 
+++#if CONFIG_LIBVIVE_CAF
+++_Static_assert(offsetof(AVIndexEntry, pos) == 0 && offsetof(AVIndexEntry, timestamp) == 8,
+++               "CAF index field layout");
+++
+++static int read_variable_table(AVFormatContext *s, int64_t size)
+++{
+++    AVStream *st = s->streams[0];
+++    FFStream *sti = ffstream(st);
+++    CafContext *caf = s->priv_data;
+++    AVIOContext *pb = s->pb;
+++    int64_t start = avio_tell(pb);
+++    uint8_t header[24];
+++    uint64_t count, frames, priming, tail, entries, bytes, duration;
+++    unsigned fields = !caf->bytes_per_packet + !caf->frames_per_packet;
+++    AVIndexEntry *index = NULL;
+++    AVPacket table = { 0 };
+++    int ret, len;
+++
+++    if (size < (int)sizeof(header) || start < 0 || size > INT64_MAX - start)
+++        return AVERROR_INVALIDDATA;
+++    if ((ret = ffio_read_size(pb, header, sizeof(header))) < 0)
+++        return ret;
+++    if (!vive_caf_pakt_header(header, sizeof(header), INT_MAX / sizeof(*index),
+++                              &count, &frames, &priming, &tail))
+++        return AVERROR_INVALIDDATA;
+++    len = FFMIN(size - sizeof(header), 4 * fields * count);
+++    if (len < fields * count)
+++        return AVERROR_INVALIDDATA;
+++    if (len) {
+++        ret = av_get_packet(pb, &table, len);
+++        if (ret < 0 || ret != len) {
+++            av_packet_unref(&table);
+++            return ret < 0 ? ret : AVERROR_INVALIDDATA;
+++        }
+++        index = av_calloc(count, sizeof(*index));
+++        if (!index) {
+++            av_packet_unref(&table);
+++            return AVERROR(ENOMEM);
+++        }
+++    }
+++    ret = vive_caf_index_build(table.data, table.size, (uint8_t *)index, count * sizeof(*index),
+++                               count, sizeof(*index), HAVE_BIGENDIAN, caf->bytes_per_packet,
+++                               caf->frames_per_packet, priming, tail, &entries, &bytes, &duration);
+++    av_packet_unref(&table);
+++    if (!ret) {
+++        av_free(index);
+++        return AVERROR_INVALIDDATA;
+++    }
+++    for (int i = 0; i < entries; i++)
+++        index[i].flags = AVINDEX_KEYFRAME;
+++    av_free(sti->index_entries);
+++    sti->index_entries = index;
+++    sti->index_entries_allocated_size = count * sizeof(*index);
+++    sti->nb_index_entries = entries;
+++    caf->num_packets = count;
+++    caf->num_bytes = bytes;
+++    caf->frame_cnt = -(int64_t)priming;
+++    caf->remainder = tail;
+++    st->duration = duration;
+++    st->nb_frames = frames;
+++    st->codecpar->initial_padding = priming;
+++    if (st->codecpar->codec_id == AV_CODEC_ID_OPUS && st->codecpar->extradata_size)
+++        AV_WL16A(st->codecpar->extradata + 10, priming);
+++    caf->checked_index = 1;
+++    avio_seek(pb, start + size, SEEK_SET);
+++    return 0;
+++}
+++#endif
+++
++ /** Read packet table chunk */
++ static int read_pakt_chunk(AVFormatContext *s, int64_t size)
++@@ -268,4 +368,9 @@
++     int ret;
++ 
+++#if CONFIG_LIBVIVE_CAF
+++    if ((!caf->bytes_per_packet || !caf->frames_per_packet) && !ffstream(st)->nb_index_entries)
+++        return read_variable_table(s, size);
+++    caf->checked_index = 0;
+++#endif
++     ccount = avio_tell(pb);
++ 
++@@ -480,4 +585,9 @@
++     unsigned priming = 0, remainder = 0;
++     int64_t left      = CAF_MAX_PKT_SIZE;
+++#if CONFIG_LIBVIVE_CAF
+++    uint64_t next_frame = 0;
+++    int fixed = caf->bytes_per_packet > 0 && caf->frames_per_packet > 0 &&
+++                (caf->frames_per_packet == 1 || !sti->nb_index_entries);
+++#endif
++ 
++     if (avio_feof(pb))
++@@ -496,4 +606,26 @@
++     pkt_size   = caf->bytes_per_packet;
++ 
+++#if CONFIG_LIBVIVE_CAF
+++    if (fixed) {
+++        uint64_t size, frames, tail;
+++        if (!vive_caf_fixed_packet(pkt_size, pkt_frames, left, caf->packet_cnt,
+++                                   caf->num_packets, caf->remainder, caf->frame_cnt,
+++                                   &size, &frames, &tail, &next_frame))
+++            return AVERROR_INVALIDDATA;
+++        pkt_size = size;
+++        pkt_frames = frames;
+++        remainder = tail;
+++    } else if (caf->checked_index) {
+++        uint64_t size, frames, tail;
+++        if (!vive_caf_index_packet((const uint8_t *)sti->index_entries, sti->index_entries_allocated_size,
+++                                   sizeof(AVIndexEntry), HAVE_BIGENDIAN, sti->nb_index_entries,
+++                                   caf->packet_cnt, caf->num_bytes, st->duration, caf->remainder, left,
+++                                   caf->frame_cnt, &size, &frames, &tail, &next_frame))
+++            return AVERROR_INVALIDDATA;
+++        pkt_size = size;
+++        pkt_frames = frames;
+++        remainder = tail;
+++    } else
+++#endif
++     if (pkt_size > 0 && pkt_frames == 1) {
++         pkt_size   = (CAF_MAX_PKT_SIZE / pkt_size) * pkt_size;
++@@ -543,5 +675,10 @@
++ 
++     caf->packet_cnt++;
++-    caf->frame_cnt += pkt_frames;
+++#if CONFIG_LIBVIVE_CAF
+++    if (fixed || caf->checked_index)
+++        caf->frame_cnt = next_frame;
+++    else
+++#endif
+++        caf->frame_cnt += pkt_frames;
++ 
++     return 0;
++@@ -559,4 +696,13 @@
++ 
++     if (caf->frames_per_packet > 0 && caf->bytes_per_packet > 0) {
+++#if CONFIG_LIBVIVE_CAF
+++        uint64_t offset, packet, frame;
+++        if (!vive_caf_fixed_seek(caf->bytes_per_packet, caf->frames_per_packet, timestamp,
+++                                 caf->data_size, st->codecpar->initial_padding, &offset, &packet, &frame))
+++            return -1;
+++        pos = offset;
+++        packet_cnt = packet;
+++        frame_cnt = frame;
+++#else
++         /* calculate new byte position based on target frame position */
++         pos = caf->bytes_per_packet * (timestamp / caf->frames_per_packet);
++@@ -565,4 +711,16 @@
++         packet_cnt = pos / caf->bytes_per_packet;
++         frame_cnt  = caf->frames_per_packet * packet_cnt - st->codecpar->initial_padding;
+++#endif
+++#if CONFIG_LIBVIVE_CAF
+++    } else if (caf->checked_index) {
+++        uint64_t packet;
+++        if (!vive_caf_index_seek((const uint8_t *)sti->index_entries, sti->index_entries_allocated_size,
+++                                 sizeof(AVIndexEntry), HAVE_BIGENDIAN, sti->nb_index_entries, timestamp,
+++                                 flags & AVSEEK_FLAG_BACKWARD, &packet))
+++            return -1;
+++        packet_cnt = packet;
+++        pos = sti->index_entries[packet].pos;
+++        frame_cnt = sti->index_entries[packet].timestamp;
+++#endif
++     } else if (sti->nb_index_entries) {
++         packet_cnt = av_index_search_timestamp(st, timestamp, flags);
++--- a/libavformat/cafenc.c
+++++ b/libavformat/cafenc.c
++@@ -24,4 +24,7 @@
++ #include "avformat.h"
++ #include "caf.h"
+++#if CONFIG_LIBVIVE_CAF
+++#include "vive_caf.h"
+++#endif
++ #include "isom.h"
++ #include "avio_internal.h"
++@@ -161,4 +164,12 @@
++ 
++     caf->frame_size = par->frame_size;
+++#if CONFIG_LIBVIVE_CAF
+++    uint64_t frames, known;
+++    if (!vive_caf_audio_frames(codec_tag, par->block_align, par->ch_layout.nb_channels, &frames, &known))
+++        return AVERROR_INVALIDDATA;
+++    if (known)
+++        caf->frame_size = frames;
+++    else
+++#endif
++     if (par->codec_id != AV_CODEC_ID_MP3 || caf->frame_size != 576)
++         caf->frame_size = samples_per_packet(par);
++@@ -172,4 +183,13 @@
++         sample_rate = 48000;
++ 
+++#if CONFIG_LIBVIVE_CAF
+++    uint8_t prefix[52];
+++    uint64_t used;
+++    if (!vive_caf_desc_write(prefix, sizeof(prefix), sample_rate, codec_tag, codec_flags(par->codec_id),
+++                             par->block_align, caf->frame_size, par->ch_layout.nb_channels,
+++                             av_get_bits_per_sample(par->codec_id), &used))
+++        return AVERROR_INVALIDDATA;
+++    avio_write(pb, prefix, used);
+++#else
++     ffio_wfourcc(pb, "caff"); //< mFileType
++     avio_wb16(pb, 1);         //< mFileVersion
++@@ -185,4 +205,5 @@
++     avio_wb32(pb, par->ch_layout.nb_channels);        //< mChannelsPerFrame
++     avio_wb32(pb, av_get_bits_per_sample(par->codec_id)); //< mBitsPerChannel
+++#endif
++ 
++     if (par->ch_layout.order == AV_CHANNEL_ORDER_NATIVE) {
++@@ -237,4 +258,5 @@
++ }
++ 
+++#if !CONFIG_LIBVIVE_CAF
++ static uint8_t *put_variable_length_num(uint8_t *buf, uint32_t num)
++ {
++@@ -247,4 +269,6 @@
++     return buf;
++ }
+++
+++#endif
++ 
++ static int caf_write_packet(AVFormatContext *s, AVPacket *pkt)
++@@ -265,4 +289,11 @@
++         pakt_buf += caf->pakt_buf_size;
++ 
+++#if CONFIG_LIBVIVE_CAF
+++        uint64_t used;
+++        if (!vive_caf_pakt_append(pakt_buf, 10, st->codecpar->block_align, caf->frame_size,
+++                                  pkt->size, pkt->duration, &used))
+++            return AVERROR_INVALIDDATA;
+++        caf->pakt_buf_size += used;
+++#else
++         if (!st->codecpar->block_align)
++             pakt_buf = put_variable_length_num(pakt_buf, pkt->size);
++@@ -270,4 +301,5 @@
++             pakt_buf = put_variable_length_num(pakt_buf, pkt->duration);
++         caf->pakt_buf_size = pakt_buf - caf->pakt_buf;
+++#endif
++     }
++     caf->total_duration += pkt->duration;
++@@ -286,16 +318,31 @@
++     if (pb->seekable & AVIO_SEEKABLE_NORMAL) {
++         int64_t file_size = avio_tell(pb);
++-        int64_t packets = (!par->block_align || !caf->frame_size) ? st->nb_frames : 0;
++-        int64_t valid_frames = caf->frame_size ? st->nb_frames * caf->frame_size : caf->total_duration;
++-        unsigned remainder_frames = valid_frames > caf->total_duration
++-                                  ? valid_frames - caf->total_duration : 0;
++-
+++        int64_t packets, valid_frames, data_bytes;
+++        unsigned remainder_frames;
+++        int write_table;
+++#if CONFIG_LIBVIVE_CAF
+++        uint64_t data, n, valid, trailing, table;
+++        if (!vive_caf_trailer(file_size, caf->data, par->block_align, caf->frame_size,
+++                              st->nb_frames, caf->total_duration, par->initial_padding,
+++                              &data, &n, &valid, &trailing, &table))
+++            return AVERROR_INVALIDDATA;
+++        data_bytes = data;
+++        packets = n;
+++        valid_frames = valid;
+++        remainder_frames = trailing;
+++        write_table = table;
+++#else
+++        packets = (!par->block_align || !caf->frame_size) ? st->nb_frames : 0;
+++        valid_frames = caf->frame_size ? st->nb_frames * caf->frame_size : caf->total_duration;
+++        remainder_frames = valid_frames > caf->total_duration ? valid_frames - caf->total_duration : 0;
+++        data_bytes = file_size - caf->data - 8;
+++        write_table = !par->block_align || !caf->frame_size || par->initial_padding || remainder_frames;
+++        if (write_table)
+++            valid_frames -= par->initial_padding + (int64_t)remainder_frames;
+++#endif
++         avio_seek(pb, caf->data, SEEK_SET);
++-        avio_wb64(pb, file_size - caf->data - 8);
++-
++-        if (!par->block_align || !caf->frame_size || par->initial_padding || remainder_frames) {
++-            valid_frames -= par->initial_padding;
++-            valid_frames -= remainder_frames;
++-
+++        avio_wb64(pb, data_bytes);
+++
+++        if (write_table) {
++             avio_seek(pb, file_size, SEEK_SET);
++             ffio_wfourcc(pb, "pakt");
+diff --git a/ports/ffmpeg/caf/format.vive b/ports/ffmpeg/caf/format.vive
+new file mode 100644
+index 000000000..6b63bb181
+--- /dev/null
++++ b/ports/ffmpeg/caf/format.vive
+@@ -0,0 +1,262 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# A CAF file starts with its magic, version, file flags and a 32-byte desc chunk.
++proc caf_probe in src:bytes score?:word ok = score err =
++  locals value:word n:word
++  bytes.len n src
++  le 20 n ?
++  bytes.read value src 0 u32be ?
++  eq value 0x63616666 ?
++  bytes.read value src 4 u16be ?
++  eq value 1 ?
++  bytes.read value src 8 u32be ?
++  eq value 0x64657363 ?
++  bytes.read value src 12 u64be ?
++  eq value 32 ?
++  set score 100
++  return ok
++end
++
++# CAF writes a binary64 sample rate. Stream parameters use whole samples/sec.
++private proc caf_sample_rate in wire:word rate?:word ok = rate err =
++  locals e:word mant:word shift:word
++  shr e wire 63
++  eq e 1 -> zero exponent
++exponent:
++  shr e wire 52
++  and e e 2047
++  lt e 1023 -> zero above_one
++above_one:
++  le 1054 e -> clip ordinary
++ordinary:
++  and mant wire 0xfffffffffffff
++  add mant mant 0x10000000000000
++  sub shift 1075 e
++  shr rate mant shift
++  return ok
++clip:
++  set rate 0x7fffffff
++  return ok
++zero:
++  set rate 0
++  return ok
++end
++
++private proc caf_rate_bits in rate:word wire?:word ok = wire err =
++  locals zeros:word e:word shift:word mant:word
++  le rate 0x7fffffff ?
++  eq rate 0 -> zero normal
++zero:
++  set wire 0
++  return ok
++normal:
++  clz zeros rate
++  sub e 63 zeros
++  sub shift 52 e
++  shl mant rate shift
++  and mant mant 0xfffffffffffff
++  add e e 1023
++  shl e e 52
++  add wire e mant
++  return ok
++end
++
++proc caf_desc_read in src:bytes rate?:word tag?:word pcmflags?:word bytes?:word frames?:word channels?:word bits?:word bitrate?:word ok = rate tag pcmflags bytes frames channels bits bitrate err =
++  locals hz:word code:word format:word block:word samples:word ch:word depth:word bps:word result?:word wire:word flags:word product:word rem:word
++  bytes.read wire src 0 u64be ?
++  call caf_sample_rate wire result ?
++  set hz result
++  drop result
++  bytes.read code src 8 u32le ?
++  bytes.read flags src 12 u32be ?
++  xor format flags 2
++  and format format 0xfffffffb
++  add format format 4
++  bytes.read block src 16 u32be ?
++  bytes.read samples src 20 u32be ?
++  bytes.read ch src 24 u32be ?
++  bytes.read depth src 28 u32be ?
++  le block 0x7fffffff ?
++  le samples 0x7fffffff ?
++  le ch 0x7fffffff ?
++  set bps 0
++  eq samples 0 -> done calculate
++calculate:
++  mul product hz block
++  shl product product 3
++  divmod bps rem product samples ?
++done:
++  set rate hz
++  set tag code
++  set pcmflags format
++  set bytes block
++  set frames samples
++  set channels ch
++  set bits depth
++  set bitrate bps
++  return ok
++end
++
++proc caf_desc_write in dst:mutbytes rate:word tag:word flags:word bytes:word frames:word channels:word bits:word used?:word ok = used err =
++  locals wire?:word
++  call caf_rate_bits rate wire ?
++  bytes.write dst 0 u32be 0x63616666 ?
++  bytes.write dst 4 u16be 1 ?
++  bytes.write dst 6 u16be 0 ?
++  bytes.write dst 8 u32be 0x64657363 ?
++  bytes.write dst 12 u64be 32 ?
++  bytes.write dst 20 u64be wire ?
++  drop wire
++  bytes.write dst 28 u32le tag ?
++  bytes.write dst 32 u32be flags ?
++  bytes.write dst 36 u32be bytes ?
++  bytes.write dst 40 u32be frames ?
++  bytes.write dst 44 u32be channels ?
++  bytes.write dst 48 u32be bits ?
++  set used 52
++  return ok
++end
++
++# codec_tag is FFmpeg's little-endian FourCC. Other codecs use their native
++# frame-size lookup. PCM, IMA and ALAC have CAF framing rules.
++proc caf_audio_frames in tag:word align:word channels:word frames?:word known?:word ok = frames known err =
++  locals header:word rem:word
++  eq tag 0x6d63706c -> one alaw
++alaw:
++  eq tag 0x77616c61 -> one ulaw
++ulaw:
++  eq tag 0x77616c75 -> one ima
++one:
++  set frames 1
++  set known 1
++  return ok
++ima:
++  eq tag 0x34616d69 -> quicktime wav
++quicktime:
++  set frames 64
++  set known 1
++  return ok
++wav:
++  eq tag 0x1100736d -> wav_block alac
++alac:
++  eq tag 0x63616c61 -> apple_lossless other
++apple_lossless:
++  set frames 4096
++  set known 1
++  return ok
++other:
++  set frames 0
++  set known 0
++  return ok
++wav_block:
++  lt 0 channels ?
++  shl header channels 2
++  le header align ?
++  sub header align header
++  shl header header 1
++  divmod header rem header channels ?
++  add frames header 1
++  set known 1
++  return ok
++end
++
++# Group LPCM into whole CAF samples up to 4096 bytes. Other fixed-size encodings
++# deliver one packet and trim the last duration when a packet table describes it.
++proc caf_fixed_packet in bytes:word frames:word left:word index:word count:word remainder:word timestamp:word size?:word duration?:word trailing?:word next?:word ok = size duration trailing next err =
++  locals nbytes:word ticks:word tail:word end:word n:word rem:word
++  lt 0 bytes ?
++  lt 0 frames ?
++  set tail 0
++  eq frames 1 -> grouped one
++grouped:
++  divmod n rem 4096 bytes ?
++  mul nbytes n bytes
++  select.lt nbytes left nbytes left nbytes
++  divmod ticks rem nbytes bytes ?
++  jump finish
++one:
++  set nbytes bytes
++  set ticks frames
++  add n index 1
++  eq n count -> last finish
++last:
++  le remainder ticks ?
++  sub ticks ticks remainder
++  set tail remainder
++finish:
++  lt 0 nbytes ?
++  lt 0 ticks ?
++  le nbytes left ?
++  add end timestamp ticks
++  set size nbytes
++  set duration ticks
++  set trailing tail
++  set next end
++  return ok
++end
++
++proc caf_fixed_seek in bytes:word frames:word timestamp:word data_size:word priming:word position?:word packet?:word current?:word ok = position packet current err =
++  locals pos:word index:word cursor:word ts:word rem:word cap:word
++  lt 0 bytes ?
++  lt 0 frames ?
++  select.le ts timestamp 0x7fffffffffffffff timestamp 0
++  divmod index rem ts frames ?
++  divmod cap rem 0x7fffffffffffffff bytes ?
++  le index cap ?
++  mul pos index bytes
++  eq data_size 0 -> finish bounded
++bounded:
++  le data_size 0x7fffffffffffffff -> limit finish
++limit:
++  select.lt pos data_size pos data_size pos
++finish:
++  divmod index rem pos bytes ?
++  mul cursor index frames
++  sub cursor cursor priming
++  set position pos
++  set packet index
++  set current cursor
++  return ok
++end
++
++# On seekable output the muxer closes the data chunk and may append a packet
++# table describing priming and a partial final packet.
++proc caf_trailer in file_end:word size_field:word align:word frames:word count:word total:word priming:word data?:word packets?:word valid?:word trailing?:word table?:word ok = data packets valid trailing table err =
++  locals length:word num:word samples:word tail:word needed:word max:word rem:word
++  le size_field file_end ?
++  sub length file_end size_field
++  le 8 length ?
++  sub length length 8
++  set num count
++  set needed 1
++  eq frames 0 -> variable fixed
++variable:
++  set samples total
++  set tail 0
++  jump trim
++fixed:
++  divmod max rem 0x7fffffffffffffff frames ?
++  le count max ?
++  mul samples count frames
++  set tail 0
++  lt total samples -> excess packet_table
++excess:
++  sub tail samples total
++packet_table:
++  eq align 0 -> trim constant
++constant:
++  set num 0
++  eq priming 0 -> end_padding trim
++end_padding:
++  select.eq needed tail 0 0 1
++trim:
++  sub samples samples priming
++  sub samples samples tail
++  set data length
++  set packets num
++  set valid samples
++  set trailing tail
++  set table needed
++  return ok
++end
+diff --git a/ports/ffmpeg/caf/index.vive b/ports/ffmpeg/caf/index.vive
+new file mode 100644
+index 000000000..ae64fc2db
+--- /dev/null
++++ b/ports/ffmpeg/caf/index.vive
+@@ -0,0 +1,242 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++proc caf_pakt_header in src:bytes limit:word packets?:word frames?:word priming?:word remainder?:word ok = packets frames priming remainder err =
++  locals count:word valid:word front:word tail:word padding:word bound:word signed:word
++  bytes.read count src 0 u64be ?
++  le count limit ?
++  bytes.read valid src 8 u64be ?
++  bytes.read front src 16 u32be ?
++  bytes.read tail src 20 u32be ?
++  add padding front tail
++  sub bound 0x7fffffffffffffff padding
++  xor signed valid 0x8000000000000000
++  xor bound bound 0x8000000000000000
++  le signed bound ?
++  add valid valid padding
++  set packets count
++  set frames valid
++  set priming front
++  set remainder tail
++  return ok
++end
++
++# A descriptor holds up to four big-endian groups of seven payload bits.
++private proc caf_read_length in src:bytes cursor:word fixed:word value?:word next?:word ok = value next err =
++  locals pos:word n:word octet:word low:word count:word
++  set n fixed
++  set pos cursor
++  eq fixed 0 -> variable done
++variable:
++  set count 0
++read:
++  bytes.load octet src pos ?
++  add pos pos 1
++  shl n n 7
++  and low octet 127
++  add n n low
++  lt octet 128 -> done more
++more:
++  add count count 1
++  lt count 4 -> read done
++done:
++  set value n
++  set next pos
++  return ok
++end
++
++# Pos and timestamp are the first two 64-bit native-endian fields of AVIndexEntry.
++# FFmpeg owns the array, flags and other fields. No second persistent index is needed.
++private proc caf_put_entry in dst:mutbytes at:word be:word pos:word ts:word ok = err =
++  locals ts_at:word
++  add ts_at at 8
++  eq be 0 -> little big
++little:
++  bytes.write dst at u64le pos ?
++  bytes.write dst ts_at u64le ts ?
++  return ok
++big:
++  bytes.write dst at u64be pos ?
++  bytes.write dst ts_at u64be ts ?
++  return ok
++end
++
++proc caf_index_build in src:bytes dst:mutbytes count:word stride:word be:word bytes:word frames:word priming:word remainder:word entries?:word total?:word duration?:word ok = entries total duration err =
++  locals i:word cursor:word n:word slot:word pos:word ts:word last_ts:word size?:word next?:word step?:word end?:word
++  set i 0
++  set cursor 0
++  set n 0
++  set pos 0
++  sub ts 0 priming
++  set last_ts 0
++loop:
++  lt i count -> entry done
++entry:
++  eq n 0 -> append same_time
++same_time:
++  eq last_ts ts -> overwrite append
++overwrite:
++  sub n n 1
++append:
++  mul slot n stride
++  call caf_put_entry dst slot be pos ts ?
++  add n n 1
++  set last_ts ts
++  call caf_read_length src cursor bytes size next ?
++  add pos pos size
++  set cursor next
++  drop size
++  drop next
++  call caf_read_length src cursor frames step end ?
++  add ts ts step
++  set cursor end
++  drop step
++  drop end
++  add i i 1
++  jump loop
++done:
++  sub ts ts remainder
++  le ts 0x7fffffffffffffff ?
++  set entries n
++  set total pos
++  set duration ts
++  return ok
++end
++
++private proc caf_index_word in src:bytes at:word be:word out?:word ok = out err =
++  locals value:word
++  eq be 0 -> little big
++little:
++  bytes.read value src at u64le ?
++  jump done
++big:
++  bytes.read value src at u64be ?
++done:
++  set out value
++  return ok
++end
++
++proc caf_index_packet in src:bytes stride:word be:word count:word index:word total:word duration:word remainder:word left:word cursor:word size?:word frames?:word trailing?:word next?:word ok = size frames trailing next err =
++  locals at:word pos?:word ts?:word end_pos:word end_ts:word result?:word tail:word bytes:word ticks:word
++  lt index count ?
++  mul at index stride
++  call caf_index_word src at be pos ?
++  add at at 8
++  call caf_index_word src at be ts ?
++  add index index 1
++  eq index count -> last adjacent
++adjacent:
++  set tail 0
++  mul at index stride
++  call caf_index_word src at be result ?
++  set end_pos result
++  drop result
++  add at at 8
++  call caf_index_word src at be result ?
++  set end_ts result
++  drop result
++  jump finish
++last:
++  set end_pos total
++  set end_ts duration
++  set tail remainder
++finish:
++  sub bytes end_pos pos
++  sub ticks end_ts ts
++  drop pos
++  drop ts
++  lt 0 bytes ?
++  le bytes left ?
++  le bytes 0x7fffffff ?
++  lt 0 ticks ?
++  le ticks 0x7fffffff ?
++  set size bytes
++  set frames ticks
++  set trailing tail
++  add next cursor ticks
++  return ok
++end
++
++proc caf_index_seek in src:bytes stride:word be:word count:word target:word backward:word packet?:word ok = packet err =
++  locals lo:word hi:word mid:word step:word at:word value?:word biased:word wanted:word
++  set lo 0
++  set hi count
++  xor wanted target 0x8000000000000000
++  eq backward 0 -> search inclusive
++inclusive:
++  eq wanted 0xffffffffffffffff -> past_end advance
++advance:
++  add wanted wanted 1
++search:
++  lt lo hi -> probe choose
++probe:
++  add mid lo hi
++  shr mid mid 1
++  mul at mid stride
++  add at at 8
++  call caf_index_word src at be value ?
++  xor biased value 0x8000000000000000
++  drop value
++  add step mid 1
++  select.lt lo biased wanted step lo
++  select.lt hi biased wanted hi mid
++  jump search
++past_end:
++  set lo count
++choose:
++  eq backward 0 -> forward previous
++forward:
++  lt lo count ?
++  set mid lo
++  jump exact
++previous:
++  lt 0 lo ?
++  sub mid lo 1
++exact:
++  set packet mid
++  return ok
++end
++
++# The muxer writes a uint32 length minimally, including the fifth group when needed.
++private proc caf_write_length in dst:mutbytes pos:word value:word next?:word ok = next err =
++  locals shift:word top:word low:word zeros:word rem:word
++  le value 0xffffffff ?
++  lt value 128 -> last multibyte
++multibyte:
++  clz zeros value
++  sub shift 63 zeros
++  divmod shift rem shift 7 ?
++  mul shift shift 7
++group:
++  shr top value shift
++  and low top 127
++  add low low 128
++  bytes.store dst pos low ?
++  add pos pos 1
++  sub shift shift 7
++  eq shift 0 -> last group
++last:
++  and low value 127
++  bytes.store dst pos low ?
++  add next pos 1
++  return ok
++end
++
++proc caf_pakt_append in dst:mutbytes fixed_bytes:word fixed_frames:word size:word duration:word used?:word ok = used err =
++  locals pos:word next?:word
++  set pos 0
++  eq fixed_bytes 0 -> bytes samples
++bytes:
++  call caf_write_length dst pos size next ?
++  set pos next
++  drop next
++samples:
++  eq fixed_frames 0 -> variable done
++variable:
++  call caf_write_length dst pos duration next ?
++  set pos next
++  drop next
++done:
++  set used pos
++  return ok
++end
+diff --git a/ports/ffmpeg/caf/index_check.py b/ports/ffmpeg/caf/index_check.py
+new file mode 100644
+index 000000000..f5f67e93e
+--- /dev/null
++++ b/ports/ffmpeg/caf/index_check.py
+@@ -0,0 +1,259 @@
++"""Exercise CAF variable tables through the registered FFmpeg and public libavformat API."""
++import argparse
++from array import array
++import json
++from pathlib import Path
++import shlex
++import struct
++import subprocess
++import sys
++
++from check import PIN, chunk, chunks, decode, probe, run
++from fate import MIRROR, REV, remux
++from build import HERE, SAN
++
++
++def client(build, output, cc="clang", sanitize=False):
++    build = build.resolve()
++    obj = output.with_suffix(".o")
++    subprocess.run([cc, "-O2", *(SAN if sanitize else []), "-I", build/"src", "-I", build,
++                    "-c", HERE/"index_client.c", "-o", obj], check=True)
++    recipes = subprocess.check_output(["make", "-snW", "libavformat/libavformat.a", "V=1", "ffprobe_g"],
++                                      cwd=build, text=True)
++    link, = (shlex.split(line) for line in recipes.splitlines() if " -o ffprobe_g " in line)
++    link = [arg for arg in link if not (arg.startswith("fftools/") and arg.endswith(".o"))]
++    at = link.index("ffprobe_g")
++    link[at:at+1] = [str(output), str(obj)]
++    subprocess.run(link, cwd=build, check=True)
++
++
++def waveform(count, channels):
++    data = array("h")
++    state = 1
++    for i in range(count):
++        mode = (i // 4096) % 4
++        for c in range(channels):
++            state = (state * 1664525 + 1013904223) & 0xffffffff
++            value = (0, ((i*(c+1)*9) & 65535)-32768, (state >> 16)-32768, 4000*((i//91+c)%3-1))[mode]
++            data.append(value)
++    if sys.byteorder == "big":
++        data.byteswap()
++    return data.tobytes()
++
++
++def length(value):
++    result = [value & 127]
++    while value >= 128:
++        value >>= 7
++        result.insert(0, 128 | (value & 127))
++    return bytes(result)
++
++
++def inspect_table(path):
++    parts = {tag: body for tag, _, body in chunks(path.read_bytes())}
++    rate, tag, _, bpp, fpp, channels, bits = struct.unpack(">d4s5I", parts['desc'])
++    table = parts['pakt']
++    count, valid, priming, tail = struct.unpack_from(">QQII", table)
++    cursor = 24
++
++    def value(fixed):
++        nonlocal cursor
++        if fixed:
++            return fixed
++        result = 0
++        start = cursor
++        while True:
++            octet = table[cursor]
++            cursor += 1
++            result = (result << 7) | (octet & 127)
++            if octet < 128:
++                break
++        assert table[start:cursor] == length(result)
++        return result
++
++    sizes, frames = [], []
++    for _ in range(count):
++        sizes.append(value(bpp)); frames.append(value(fpp))
++    assert cursor == len(table) and sum(sizes) == len(parts['data'])-4
++    assert sum(frames) == valid + priming + tail
++    return parts, sizes, frames, priming, tail
++
++
++def emit_caf(path, parts, early=False):
++    key_order = [name for name in parts if name not in ('data', 'pakt')]
++    key_order += ['pakt', 'data'] if early else ['data', 'pakt']
++    path.write_bytes(b'caff\x00\x01\x00\x00' + b''.join(chunk(name.encode(), parts[name]) for name in key_order))
++
++
++def encode(exe, output, codec, rate, channels, raw):
++    return run([exe, "-v", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", str(channels), "-i", "pipe:0",
++                "-map", "0:a", "-threads", "1", "-flags:a", "+bitexact", "-fflags", "+bitexact", "-c:a", codec,
++                "-f", "caf", output], raw, check=output != "pipe:1")
++
++
++def packet_truth(info, sizes, frames, priming, tail, start):
++    pos, ts = start, -priming
++    packets = info['packets']
++    eof_entry = sizes[-1] == 0 and frames[-1] == 0
++    assert len(sizes) - eof_entry == len(packets)
++    for i, pkt in enumerate(packets):
++        duration = frames[i] - (tail if i == len(sizes)-1 else 0)
++        actual = tuple(int(pkt[k]) for k in ('pts', 'dts', 'duration', 'pos', 'size'))
++        assert actual == (ts, ts, duration, pos, sizes[i]), (i, actual, ts, duration, pos, sizes[i])
++        pos += sizes[i]; ts += duration
++    return ts
++
++
++def api_check(clients, path, sizes, frames, priming, first):
++    dumps = [run([exe, 'dump', path]).stdout for exe in clients]
++    assert dumps[0] == dumps[1]
++    indexed, seeks = 0, 0
++    pos, sample = 0, -priming
++    for line in dumps[0].splitlines():
++        kind, *values = line.split()
++        if kind == b'I':
++            i, offset, ts, flags, size, distance = map(int, values)
++            assert (i, offset, ts, flags, size, distance) == (indexed, pos, sample, 1, 0, 0)
++            pos += sizes[i]; sample += frames[i]; indexed += 1
++        elif kind == b'E':
++            target, flags, index, offset = map(int, values)
++            assert index == len(sizes)-1 and sizes[index] == 0 and offset == sum(sizes)
++            seeks += 1
++        else:
++            target, flags, index, offset, absolute, pts, size, duration = map(int, values)
++            assert kind == b'S' and absolute == first + offset and size == sizes[index]
++            assert (pts <= target if flags & 1 else pts >= target), (target, flags, pts)
++            seeks += 1
++    assert indexed == len(frames) and seeks > len(frames)
++    return seeks
++
++
++def inspect_case(arms, clients, path, expected, pipe_ok):
++    parts, sizes, frames, priming, tail = inspect_table(path)
++    first = path.read_bytes().index(chunk(b'data', parts['data'])) + 16
++    file_infos = [probe(arm / 'ffprobe', path) for arm in arms]
++    assert file_infos[0] == file_infos[1]
++    end = packet_truth(file_infos[0], sizes, frames, priming, tail, first)
++    raw = [decode(arm/'ffmpeg', path) for arm in arms]
++    assert raw[0] == raw[1] == expected, (path, [len(x) for x in raw], len(expected))
++    seeks = api_check(clients, path, sizes, frames, priming, first)
++    wire = path.read_bytes()
++    if pipe_ok:
++        for arm in arms:
++            info = probe(arm/'ffprobe', 'pipe:0', wire)
++            assert info['packets'] == file_infos[0]['packets']
++            assert decode(arm/'ffmpeg', 'pipe:0', wire) == expected
++        pipe = 'all packets and original samples'
++    else:
++        outcomes = [run([arm/'ffprobe','-v','error','-show_streams','pipe:0'], wire, check=False) for arm in arms]
++        assert outcomes[0].returncode == outcomes[1].returncode != 0
++        assert all(b'Missing packet table' in out.stderr for out in outcomes)
++        pipe = f'late mandatory packet table, ffprobe status {outcomes[0].returncode}'
++    return dict(index_entries=len(sizes), packets=len(file_infos[0]['packets']), min_bytes=min(sizes), max_bytes=max(sizes), descriptor_lengths=sorted({len(length(x)) for x in sizes}),
++                packet_durations=sorted(set(frames)), priming=priming, trailing=tail, end_sample=end,
++                original_s16_bytes=len(expected), seek_requests=seeks, pipe=pipe)
++
++
++def generated(arms, clients, folder):
++    report = {}
++    for codec in ('alac', 'flac'):
++        for rate, channels, count in ((32000, 1, 20*4096), (44100, 2, 23*4096+701)):
++            label = f'{codec}-{rate}-{channels}'
++            raw = waveform(count, channels)
++            files = [folder/f'{label}-{k}.caf' for k in range(2)]
++            for arm, path in zip(arms, files):
++                encode(arm/'ffmpeg', path, codec, rate, channels, raw)
++            assert files[0].read_bytes() == files[1].read_bytes()
++            report[label+'-late'] = inspect_case(arms, clients, files[0], raw, False)
++            parts, sizes, frames, front, tail = inspect_table(files[0])
++            early = folder / (label+'-early.caf')
++            emit_caf(early, parts, True)
++            report[label+'-early'] = inspect_case(arms, clients, early, raw, True)
++            rejected = [encode(arm/'ffmpeg', 'pipe:1', codec, rate, channels, raw) for arm in arms]
++            assert rejected[0].returncode == rejected[1].returncode != 0
++            assert all(not proc.stdout and b'non seekable output' in proc.stderr for proc in rejected), rejected[0].stderr
++            report[label+'-late']['pipe_mux_status'] = rejected[0].returncode
++            if codec == 'alac' and channels == 1:
++                # A constant-byte ALAC stream can store only durations in its table.
++                # Each independently encoded first block contains 4096 silent samples.
++                silent = dict(parts)
++                silent['desc'] = parts['desc'][:16] + struct.pack('>II', sizes[0], 0) + parts['desc'][24:]
++                silent['data'] = bytes(4) + parts['data'][4:4+sizes[0]] * 8
++                silent['pakt'] = struct.pack('>QQII', 8, 8*4096, 0, 0) + length(4096) * 8
++                alt = folder / (label+'-constant-bytes.caf')
++                emit_caf(alt, silent, True)
++                report[label+'-constant-bytes'] = inspect_case(arms, clients, alt, bytes(8*4096*2), True)
++            if codec == 'alac' and channels == 2:
++                # Retain the independently encoded audio blocks and describe their exact
++                # decoded sizes using both variable fields. Trim 17 leading samples.
++                trimmed = dict(parts)
++                trimmed['desc'] = parts['desc'][:20] + bytes(4) + parts['desc'][24:]
++                actual_frames = [*frames[:-1], frames[-1]-tail]
++                trimmed['pakt'] = struct.pack('>QQII', len(sizes), count-17, 17, 0) + b''.join(
++                    length(b)+length(f) for b, f in zip(sizes, actual_frames))
++                alt = folder / (label+'-both-primed.caf')
++                emit_caf(alt, trimmed, True)
++                report[label+'-both-primed'] = inspect_case(arms, clients, alt, raw[17*channels*2:], True)
++    return report
++
++
++def official(arms, clients, samples, folder):
++    original = samples / 'lossless-audio/inside.m4a'
++    pcm = decode(arms[0]/'ffmpeg', original)
++    assert decode(arms[1]/'ffmpeg', original) == pcm
++    outputs, receipts = [], []
++    for arm in arms:
++        wire, receipt = remux(arm, folder, samples, 'caf-alac-remux')
++        outputs.append(wire)
++        receipts.append(receipt)
++    assert outputs[0] == outputs[1]
++    path = folder/'official.caf'; path.write_bytes(outputs[0])
++    _, sizes, frames, priming, tail = inspect_table(path)
++    # The MOV's final ALAC block already decodes short. The CAF remux additionally
++    # signals its 11-frame remainder, which stock's decoder applies to those samples.
++    assert priming == 0 and tail == 11
++    result = inspect_case(arms, clients, path, pcm[:-tail*2*2], False)
++    return dict(mirror=MIRROR, revision=REV, mirror_path='image/png/inside.jpeg', source_bytes=original.stat().st_size,
++                caf_bytes=len(outputs[0]), original_s16_bytes=len(pcm), remux=result, receipts=receipts)
++
++
++def controls(arms, folder, controls):
++    name = 'alac-44100-2'; source = folder/(name+'-0.caf'); clean = probe(arms[1]/'ffprobe', source)
++    changed = probe(controls/'control-index/ffprobe', source)
++    assert changed['packets'][0]['size'] == str(int(clean['packets'][0]['size'])+1)
++    short = probe(controls/'control-index-packet/ffprobe', source)
++    duration = [clean['packets'][0]['duration'], short['packets'][0]['duration']]
++    assert duration[1] == duration[0]-1
++    interval = '0.11%+#1'
++    def pts(exe): return probe(exe, source, interval=interval)['packets'][0]['pts']
++    before, after = pts(arms[1]/'ffprobe'), pts(controls/'control-index-seek/ffprobe')
++    assert before != after and after == 0
++    raw = waveform(23*4096+701, 2); output = folder/'control-write.caf'
++    encode(controls/'control-index-write/ffmpeg', output, 'alac', 44100, 2, raw)
++    original, mutated = [{tag: body for tag, _, body in chunks(p.read_bytes())} for p in (source, output)]
++    assert [k for k in original if original[k] != mutated[k]] == ['pakt']
++    diff = sum(a != b for a,b in zip(original['pakt'], mutated['pakt']))
++    assert diff == len(clean['packets'])
++    return dict(index_first_bytes=[int(clean['packets'][0]['size']),int(changed['packets'][0]['size'])],
++                packet_duration=duration, seek_pts=[before,after], writer_table_different_bytes=diff)
++
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument('--stock', type=Path, required=True); p.add_argument('--vive', type=Path, required=True)
++    p.add_argument('--out', type=Path, required=True); p.add_argument('--samples', type=Path, required=True)
++    p.add_argument('--report', type=Path, required=True); p.add_argument('--controls', type=Path)
++    p.add_argument('--sanitize-cc'); args=p.parse_args()
++    arms = [args.stock.resolve(), args.vive.resolve()]; folder = args.out.resolve(); folder.mkdir(parents=True, exist_ok=True)
++    clients = [folder/'stock-api',folder/'vive-api']
++    client(arms[0],clients[0]); client(arms[1],clients[1],args.sanitize_cc or 'clang',bool(args.sanitize_cc))
++    report = dict(ffmpeg=PIN, compiler='00c1180d42e9a649d8283b30cc32963483c71c12', cases=generated(arms,clients,folder),
++                  official=official(arms,clients,args.samples.resolve(),folder))
++    if args.controls:
++        report['controls'] = controls(arms,folder,args.controls.resolve())
++    args.report.write_text(json.dumps(report,indent=2)+'\n')
++    print(f'{len(report["cases"])} generated CAF layouts and upstream ALAC FATE passed')
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/ports/ffmpeg/caf/index_client.c b/ports/ffmpeg/caf/index_client.c
+new file mode 100644
+index 000000000..96b5d782e
+--- /dev/null
++++ b/ports/ffmpeg/caf/index_client.c
+@@ -0,0 +1,152 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <inttypes.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavformat/avformat.h"
++#include "libavutil/mem.h"
++
++static void check(int ret)
++{
++    if (ret < 0) {
++        char text[AV_ERROR_MAX_STRING_SIZE];
++        av_strerror(ret, text, sizeof(text));
++        fprintf(stderr, "%s\n", text);
++        exit(1);
++    }
++}
++
++static AVFormatContext *open_caf(const char *path)
++{
++    AVFormatContext *s = NULL;
++    check(avformat_open_input(&s, path, av_find_input_format("caf"), NULL));
++    return s;
++}
++
++static uint64_t now(clockid_t clock_id)
++{
++    struct timespec t;
++    clock_gettime(clock_id, &t);
++    return (uint64_t)t.tv_sec * 1000000000 + t.tv_nsec;
++}
++
++static void dump(AVFormatContext *s, AVPacket *pkt)
++{
++    AVStream *st = s->streams[0];
++    int n = avformat_index_get_entries_count(st);
++    for (int i = 0; i < n; i++) {
++        const AVIndexEntry *e = avformat_index_get_entry(st, i);
++        printf("I %d %"PRId64" %"PRId64" %d %d %d\n", i, e->pos, e->timestamp,
++               e->flags, e->size, e->min_distance);
++    }
++    for (int i = 0; i < n; i++) {
++        int64_t ts = avformat_index_get_entry(st, i)->timestamp;
++        for (int d = 0; d <= 1; d++) {
++            if (ts + d < 0 || ts + d > avformat_index_get_entry(st, n-1)->timestamp)
++                continue;
++            for (int flags = 0; flags <= 5; flags++) {
++                if (flags == 2 || flags == 3)
++                    continue;
++                int at = av_index_search_timestamp(st, ts+d, flags);
++                int64_t offset = avformat_index_get_entry(st, at)->pos;
++                check(av_seek_frame(s, 0, ts+d, flags));
++                int ret = av_read_frame(s, pkt);
++                if (ret == AVERROR_EOF) {
++                    printf("E %"PRId64" %d %d %"PRId64"\n", ts+d, flags, at, offset);
++                    continue;
++                }
++                check(ret);
++                printf("S %"PRId64" %d %d %"PRId64" %"PRId64" %"PRId64" %d %"PRId64"\n",
++                       ts+d, flags, at, offset, pkt->pos, pkt->pts, pkt->size, pkt->duration);
++                av_packet_unref(pkt);
++            }
++        }
++    }
++}
++
++static void timed_open(const char *path, int runs)
++{
++    uint64_t total = 0, start = now(CLOCK_MONOTONIC), cpu = now(CLOCK_PROCESS_CPUTIME_ID);
++    for (int i = 0; i < runs; i++) {
++        AVFormatContext *s = open_caf(path);
++        total += avformat_index_get_entries_count(s->streams[0]);
++        avformat_close_input(&s);
++    }
++    printf("%"PRIu64" %"PRIu64" %"PRIu64"\n", now(CLOCK_MONOTONIC)-start, now(CLOCK_PROCESS_CPUTIME_ID)-cpu, total);
++}
++
++static void timed_seek(AVFormatContext *s, AVPacket *pkt, int runs)
++{
++    AVStream *st = s->streams[0];
++    int n = avformat_index_get_entries_count(st);
++    uint32_t rng = 1;
++    uint64_t total = 0, start = now(CLOCK_MONOTONIC), cpu = now(CLOCK_PROCESS_CPUTIME_ID);
++    for (int i = 0; i < runs; i++) {
++        rng = rng * 1664525u + 1013904223;
++        const AVIndexEntry *e = avformat_index_get_entry(st, rng % (n-1));
++        check(av_seek_frame(s, 0, e->timestamp + 1, i & AVSEEK_FLAG_BACKWARD));
++        check(av_read_frame(s, pkt));
++        total += pkt->pts + pkt->size;
++        av_packet_unref(pkt);
++    }
++    printf("%"PRIu64" %"PRIu64" %"PRIu64"\n", now(CLOCK_MONOTONIC)-start, now(CLOCK_PROCESS_CPUTIME_ID)-cpu, total);
++}
++
++static void timed_mux(AVFormatContext *s, int runs)
++{
++    AVStream *input = s->streams[0];
++    int n = avformat_index_get_entries_count(input);
++    AVPacket **packets = av_calloc(n, sizeof(*packets));
++    if (!packets) exit(1);
++    for (int i = 0; i < n; i++) {
++        packets[i] = av_packet_alloc();
++        if (!packets[i]) exit(1);
++        check(av_read_frame(s, packets[i]));
++    }
++    uint64_t total = 0, start = now(CLOCK_MONOTONIC), cpu = now(CLOCK_PROCESS_CPUTIME_ID);
++    for (int k = 0; k < runs; k++) {
++        AVFormatContext *out;
++        uint8_t *data = NULL;
++        check(avformat_alloc_output_context2(&out, NULL, "caf", NULL));
++        AVStream *st = avformat_new_stream(out, NULL);
++        if (!st) exit(1);
++        check(avcodec_parameters_copy(st->codecpar, input->codecpar));
++        st->time_base = input->time_base;
++        check(avio_open_dyn_buf(&out->pb));
++        check(avformat_write_header(out, NULL));
++        for (int i = 0; i < n; i++)
++            check(av_write_frame(out, packets[i]));
++        check(av_write_trailer(out));
++        int bytes = avio_close_dyn_buf(out->pb, &data);
++        check(bytes);
++        total += bytes;
++        av_free(data);
++        avformat_free_context(out);
++    }
++    printf("%"PRIu64" %"PRIu64" %"PRIu64"\n", now(CLOCK_MONOTONIC)-start, now(CLOCK_PROCESS_CPUTIME_ID)-cpu, total);
++    for (int i = 0; i < n; i++)
++        av_packet_free(&packets[i]);
++    av_free(packets);
++}
++
++int main(int argc, char **argv)
++{
++    if (argc < 3) return 2;
++    int runs = argc > 3 ? atoi(argv[3]) : 1;
++    if (!strcmp(argv[1], "open")) {
++        timed_open(argv[2], runs);
++        return 0;
++    }
++    AVFormatContext *s = open_caf(argv[2]);
++    AVPacket *pkt = av_packet_alloc();
++    if (!pkt) return 1;
++    if (!strcmp(argv[1], "dump")) dump(s, pkt);
++    else if (!strcmp(argv[1], "seek")) timed_seek(s, pkt, runs);
++    else if (!strcmp(argv[1], "mux")) timed_mux(s, runs);
++    else return 2;
++    av_packet_free(&pkt);
++    avformat_close_input(&s);
++    return 0;
++}
+diff --git a/ports/ffmpeg/caf/vive_caf.h b/ports/ffmpeg/caf/vive_caf.h
+new file mode 100644
+index 000000000..dc092635f
+--- /dev/null
++++ b/ports/ffmpeg/caf/vive_caf.h
+@@ -0,0 +1,38 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_CAF_H
++#define VIVE_CAF_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_caf_probe(const uint8_t *, size_t, uint64_t *score);
++bool vive_caf_desc_read(const uint8_t *, size_t, uint64_t *rate, uint64_t *tag,
++                        uint64_t *pcm_flags, uint64_t *bytes, uint64_t *frames,
++                        uint64_t *channels, uint64_t *bits, uint64_t *bitrate);
++bool vive_caf_desc_write(uint8_t *, size_t, uint64_t rate, uint64_t tag, uint64_t flags,
++                         uint64_t bytes, uint64_t frames, uint64_t channels, uint64_t bits,
++                         uint64_t *used);
++bool vive_caf_audio_frames(uint64_t tag, uint64_t align, uint64_t channels, uint64_t *frames, uint64_t *known);
++bool vive_caf_fixed_packet(uint64_t bytes, uint64_t frames, uint64_t left, uint64_t index,
++                           uint64_t count, uint64_t remainder, uint64_t timestamp,
++                           uint64_t *size, uint64_t *duration, uint64_t *trailing, uint64_t *next);
++bool vive_caf_fixed_seek(uint64_t bytes, uint64_t frames, uint64_t timestamp, uint64_t data_size,
++                         uint64_t priming, uint64_t *position, uint64_t *packet, uint64_t *current);
++bool vive_caf_trailer(uint64_t file_end, uint64_t size_field, uint64_t align, uint64_t frames,
++                      uint64_t count, uint64_t total, uint64_t priming, uint64_t *data,
++                      uint64_t *packets, uint64_t *valid, uint64_t *trailing, uint64_t *table);
++bool vive_caf_pakt_header(const uint8_t *, size_t, uint64_t limit,
++                          uint64_t *packets, uint64_t *frames, uint64_t *priming, uint64_t *remainder);
++bool vive_caf_index_build(const uint8_t *, size_t, uint8_t *, size_t, uint64_t count,
++                          uint64_t stride, uint64_t big_endian, uint64_t bytes, uint64_t frames,
++                          uint64_t priming, uint64_t remainder, uint64_t *entries,
++                          uint64_t *total, uint64_t *duration);
++bool vive_caf_index_packet(const uint8_t *, size_t, uint64_t stride, uint64_t big_endian,
++                           uint64_t count, uint64_t index, uint64_t total, uint64_t duration,
++                           uint64_t remainder, uint64_t left, uint64_t cursor,
++                           uint64_t *bytes, uint64_t *frames, uint64_t *trailing, uint64_t *next);
++bool vive_caf_index_seek(const uint8_t *, size_t, uint64_t stride, uint64_t big_endian,
++                         uint64_t count, uint64_t target, uint64_t backward, uint64_t *packet);
++bool vive_caf_pakt_append(uint8_t *, size_t, uint64_t fixed_bytes, uint64_t fixed_frames,
++                          uint64_t size, uint64_t duration, uint64_t *used);
++#endif
+diff --git a/ports/ffmpeg/matroska/blocks/drain.c b/ports/ffmpeg/matroska/blocks/drain.c
+new file mode 100644
+index 000000000..0aeb760c3
+--- /dev/null
++++ b/ports/ffmpeg/matroska/blocks/drain.c
+@@ -0,0 +1,71 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#define _POSIX_C_SOURCE 200809L
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavformat/avformat.h"
++
++static int64_t clock_ns(clockid_t id)
++{
++    struct timespec ts;
++    clock_gettime(id, &ts);
++    return ts.tv_sec * INT64_C(1000000000) + ts.tv_nsec;
++}
++
++static void packet(const char *tag, const AVPacket *pkt)
++{
++    printf("%s %d %"PRId64" %"PRId64" %"PRId64" %"PRId64" %d %d %d ",
++           tag, pkt->stream_index, pkt->pts, pkt->dts, pkt->duration, pkt->pos,
++           pkt->flags, pkt->size, pkt->side_data_elems);
++    for (int i = 0; i < pkt->size; ++i) printf("%02x", pkt->data[i]);
++    for (int i = 0; i < pkt->side_data_elems; ++i) {
++        const AVPacketSideData *sd = &pkt->side_data[i];
++        printf(" %d:", sd->type);
++        for (size_t j = 0; j < sd->size; ++j) printf("%02x", sd->data[j]);
++    }
++    putchar('\n');
++}
++
++int main(int argc, char **argv)
++{
++    if (argc != 3 && argc != 4) return 2;
++    int bench = !strcmp(argv[1], "bench"), repeat = bench && argc == 4 ? atoi(argv[3]) : 1;
++    if (repeat <= 0 || (!bench && strcmp(argv[1], "dump"))) return 2;
++    uint64_t cpu = 0, wall = 0, packets = 0, bytes = 0;
++    for (int pass = 0; pass < repeat; ++pass) {
++        AVFormatContext *fmt = NULL;
++        AVPacket *pkt = av_packet_alloc(), *held = av_packet_alloc();
++        int ret, ok = 0;
++        if (!pkt || !held || avformat_open_input(&fmt, argv[2], NULL, NULL) < 0)
++            goto close;
++        /* No prefetched packet buffer from avformat_find_stream_info. */
++        fmt->flags |= AVFMT_FLAG_NOPARSE | AVFMT_FLAG_NOFILLIN;
++        uint64_t cpu_start = clock_ns(CLOCK_THREAD_CPUTIME_ID), wall_start = clock_ns(CLOCK_MONOTONIC);
++        while ((ret = av_read_frame(fmt, pkt)) >= 0) {
++            if (!bench) {
++                if (!packets && av_packet_ref(held, pkt) < 0) goto close;
++                packet("packet", pkt);
++            }
++            ++packets;
++            bytes += pkt->size;
++            av_packet_unref(pkt);
++        }
++        wall += clock_ns(CLOCK_MONOTONIC) - wall_start;
++        cpu += clock_ns(CLOCK_THREAD_CPUTIME_ID) - cpu_start;
++        if (ret != AVERROR_EOF || av_read_frame(fmt, pkt) != AVERROR_EOF) goto close;
++        if (!bench && held->buf) {
++            avformat_close_input(&fmt);
++            packet("held", held);
++        }
++        ok = 1;
++close:
++        avformat_close_input(&fmt);
++        av_packet_free(&pkt);
++        av_packet_free(&held);
++        if (!ok) return 1;
++    }
++    if (bench) printf("%"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n", packets, bytes, cpu, wall);
++    return 0;
++}
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

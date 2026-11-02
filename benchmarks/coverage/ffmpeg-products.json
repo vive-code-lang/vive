@@ -1,0 +1,1369 @@
+[
+  {
+    "id": "ffmpeg-command-g711",
+    "source": "ports/ffmpeg/bench.py",
+    "title": "G.711 raw and WAVE command startup and conversion",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bench.py",
+      "ports/ffmpeg/fixtures.py",
+      "ports/ffmpeg/results/mac-process-standalone/timings.tsv",
+      "ports/ffmpeg/results/mac-process-substituted/timings.tsv",
+      "ports/ffmpeg/results/mac-process-table-standalone/timings.tsv",
+      "ports/ffmpeg/results/mac-process-table-substituted/timings.tsv"
+    ],
+    "cases": [],
+    "scope": "The original six 8,000-frame raw/WAVE routes, including PCM-in-WAVE\u2192\u03bc-law and A-law-in-WAVE\u2192PCM. Compare stock with both original standalone and registered implementations and their table variants. Record process peak RSS, CPU and wall time separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "g711"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/bench.py",
+        "--vive",
+        ".research-cache/ffmpeg/bench-frozen/vive-ffmpeg",
+        "--reference",
+        ".research-cache/ffmpeg/build/ffmpeg",
+        "--out",
+        "/tmp/vive-original-g711"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-mpeg4-encode",
+    "source": "ports/ffmpeg/results/encode/bench.py",
+    "title": "MPEG-4 Part 2 Y4M encode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/encode/bench.py",
+      "ports/ffmpeg/results/encode/bench.md",
+      "ports/ffmpeg/authoring/encode/results.json",
+      "ports/ffmpeg/results/encode/bench-runs/fc09155/bench.json",
+      "ports/ffmpeg/results/encode/bench-runs/fc09155/bench.tsv"
+    ],
+    "cases": [],
+    "scope": "Nine 48\u00d732 Y4M pictures with delayed B pictures and flush. Original independent C, Vive and stock executables produce matched packets and decoded pixels.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "mpeg4-encode"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-serial",
+    "source": "ports/ffmpeg/results/recode/bench.py",
+    "title": "Serial MPEG-4 recode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/recode/bench.py",
+      "ports/ffmpeg/authoring/recode/results/timing.tsv"
+    ],
+    "cases": [],
+    "scope": "Original nine-picture Matroska recode through checked and independent C application binaries and stock.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "serial"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-parallel",
+    "source": "ports/ffmpeg/results/recode/parallel/bench.py",
+    "title": "Capacity-one parallel MPEG-4 recode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/recode/parallel/bench.py",
+      "ports/ffmpeg/results/recode/parallel/source-cost.json"
+    ],
+    "cases": [],
+    "scope": "Bounded decoder-to-encoder handoff and EOF against the matched serial and stock executables.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "parallel"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-hflip",
+    "source": "ports/ffmpeg/results/recode/hflip/bench.py",
+    "title": "Horizontal flip during complete MPEG-4 recode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/recode/hflip/bench.py",
+      "ports/ffmpeg/results/recode/hflip/9e5bd7e/linux/summary.json"
+    ],
+    "cases": [],
+    "scope": "Nine real reordered pictures decoded, horizontally flipped, encoded and drained.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "hflip"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-audio",
+    "source": "ports/ffmpeg/results/recode/av/bench.py",
+    "title": "Copied PCM during video recode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/recode/av/bench.py",
+      "ports/ffmpeg/recode/av/check.py"
+    ],
+    "cases": [],
+    "scope": "Same original nine-picture recode with generated 48-kHz PCM. Qualify decoded PCM, packet timestamps, stream selection and video pixels.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "audio"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-transcode",
+    "source": "ports/ffmpeg/authoring/transcode/bench.py",
+    "title": "QTRLE and reordered MPEG-4 file to raw transcode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/authoring/transcode/bench.py",
+      "ports/ffmpeg/results/transcode/bench.md",
+      "ports/ffmpeg/results/transcode/bench.json"
+    ],
+    "cases": [],
+    "scope": "Actual checked and independent C driver versus stock. One key picture, eight QTRLE updates and nine reordered MPEG-4 pictures use the original generators.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "transcode"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/authoring/transcode/bench.py",
+        "--measure",
+        "--output",
+        "/tmp/transcode-bench.json"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-play",
+    "source": "ports/ffmpeg/play/measure.py",
+    "title": "Headless audio and video playback",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/play/measure.py",
+      "ports/ffmpeg/play/check.py"
+    ],
+    "cases": [],
+    "scope": "Qualified 1,024-sample audio selection and eight rational-rate Y4M pictures with real SDL dummy output and complete clock delays.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "play"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-h264",
+    "source": "ports/ffmpeg/results/h264-idct/streams/high.h264",
+    "title": "Registered H.264 inverse transform and decode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/h264-idct/streams/high.h264",
+      "ports/ffmpeg/results/h264-idct/README.md"
+    ],
+    "cases": [],
+    "scope": "Decode eight frames of the retained High-profile source with pinned stock and checked IDCT builds.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "h264"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-h264-lossless",
+    "source": "ports/ffmpeg/h264_pred_streams/lossless-422-x264-164.h264",
+    "title": "Registered H.264 lossless prediction",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/h264_pred_streams/lossless-422-x264-164.h264",
+      "ports/ffmpeg/upstream/h264_pred_lossless_f89.json"
+    ],
+    "cases": [],
+    "scope": "Decode the complete eight-picture 4:2:2 lossless fixture and observe its raw planar bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "h264-lossless"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-png",
+    "source": "ports/ffmpeg/results/png/standalone/timing.json",
+    "title": "PNG scanline and standalone decode commands",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/png/standalone/timing.json",
+      "ports/ffmpeg/png_file_check.py",
+      "ports/ffmpeg/upstream/png_timing.py"
+    ],
+    "cases": [],
+    "scope": "Original 128\u00d796 RGBA corpus, ordinary and Adam7 reconstruction. Includes zlib, process I/O and complete output in checked standalone, registered and stock products.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "png"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-qoi",
+    "source": "ports/ffmpeg/upstream/qoi_timing.py",
+    "title": "QOI packet to RGBA process",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/upstream/qoi_timing.py",
+      "ports/ffmpeg/qoi_check.py"
+    ],
+    "cases": [],
+    "scope": "Single original 128\u00d712 image through the complete registered decode pipeline.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "qoi"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-qoi-resident",
+    "source": "ports/ffmpeg/upstream/qoi_timing.py",
+    "title": "Preloaded QOI public codec encode and decode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "operation_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/upstream/qoi_timing.py",
+      "ports/ffmpeg/upstream/qoi_timing.h"
+    ],
+    "cases": [],
+    "scope": "Original linked public libavcodec client and genuine noisy/repeating packets. Measure 32 resident frames separately from process setup.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "qoi-resident"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-transpose",
+    "source": "ports/ffmpeg/transpose/bench.py",
+    "title": "Registered packed and planar transpose",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/transpose/bench.py",
+      "ports/ffmpeg/transpose/README.md"
+    ],
+    "cases": [],
+    "scope": "Four 64\u00d748 frames in packed BGRA and subsampled YUV traverse the real registered filter.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "transpose"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-volume",
+    "source": "ports/ffmpeg/results/mac-volume-controls/README.md",
+    "title": "Registered fixed-point PCM volume",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/mac-volume-controls/README.md"
+    ],
+    "cases": [],
+    "scope": "Complete 4,096-sample fixed-point gain command including filter negotiation and output.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "volume"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-resample",
+    "source": "ports/ffmpeg/swresample/README.md",
+    "title": "Registered PCM resample and flush",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/swresample/README.md"
+    ],
+    "cases": [],
+    "scope": "4,096 mono samples, 48 to 44.1 kHz. Observes the complete resampled and flushed PCM.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "resample"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-ffv1",
+    "source": "ports/ffmpeg/ffv1/check.py",
+    "title": "Registered FFV1 v3 row coding",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/ffv1/check.py",
+      "ports/ffmpeg/ffv1/rows/README.md",
+      "ports/ffmpeg/ffv1/v3/README.md"
+    ],
+    "cases": [],
+    "scope": "Four original generated YUV pictures encoded with v3 slice CRC and decoded to exact source pixels.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "ffv1"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-flac",
+    "source": "ports/ffmpeg/flac_check.py",
+    "title": "Registered FLAC encode and decode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/flac_check.py",
+      "ports/ffmpeg/upstream/flac_encode_check.py"
+    ],
+    "cases": [],
+    "scope": "Two-way command using 8,192 original deterministic PCM samples. Observe encoded packets, decoded PCM and final flush.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "flac"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-chomp",
+    "source": "ports/ffmpeg/results/linux-public-bsfs/README.md",
+    "title": "Trailing-zero packet filter",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/linux-public-bsfs/README.md",
+      "ports/ffmpeg/bsf/check.py"
+    ],
+    "cases": [],
+    "scope": "A real PCM stream-copy job removes 600 bytes of zero padding. The expected emitted payload is checked independently.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "chomp"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-dump-extra",
+    "source": "ports/ffmpeg/results/linux-public-bsfs/README.md",
+    "title": "Codec extradata insertion into packets",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/linux-public-bsfs/README.md",
+      "ports/ffmpeg/bsf/check.py"
+    ],
+    "cases": [],
+    "scope": "A real WAVEFORMATEX input has eight explicit extradata bytes. The expected entire outgoing PCM packet and prefix are checked.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "dump-extra"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-mp3",
+    "source": "63663d65f:ports/ffmpeg/mpaudio/float/benchmark.py",
+    "title": "Registered MPEG layer III float decode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "63663d65f:ports/ffmpeg/mpaudio/float/benchmark.py",
+      "ports/ffmpeg/mpaudio/README.md"
+    ],
+    "cases": [],
+    "scope": "Eight original frames each from three conformance/minimp3 inputs through the registered float decoder to interleaved f32 PCM.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "mp3"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-pcm24",
+    "source": "ports/ffmpeg/results/pcm24/upstream-benchmark.json",
+    "title": "Registered packed PCM24 encode and decode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/pcm24/upstream-benchmark.json",
+      "ports/ffmpeg/results/pcm24/upstream-memcpy-benchmark.json"
+    ],
+    "cases": [],
+    "scope": "Big-endian three-byte PCM round trip at 160 and 4,096 input samples. Includes registration, packet ownership and output.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "pcm24"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-ima",
+    "source": "ports/ffmpeg/upstream/ima_check.py",
+    "title": "Registered IMA ADPCM encode and decode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/upstream/ima_check.py"
+    ],
+    "cases": [],
+    "scope": "160 and 4,096 mono PCM samples through checked and stock IMA-WAV block compression and decompression. Include padded block tail and observed decoded sample count.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "ima"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-webp",
+    "source": "ports/ffmpeg/webp/cli_check.py",
+    "title": "Standalone lossless WebP decoder",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "stdout_bytes",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/webp/cli_check.py",
+      "ports/ffmpeg/webp/README.md"
+    ],
+    "cases": [],
+    "scope": "RGB, RGBA and dual-transform original FATE images decoded completely through the checked standalone and pinned FFmpeg commands.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "webp"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-daud",
+    "source": "347b922e8:ports/ffmpeg/daud/bench.py",
+    "title": "D-Cinema two-packet remux",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "347b922e8:ports/ffmpeg/daud/bench.py",
+      "347b922e8:ports/ffmpeg/daud/linux.json",
+      "benchmarks/studies/ffmpeg/sources/daud.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Two original 36,004-byte D-Cinema packets through registered demux, copy and mux, with a complete byte oracle and timed null destination.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "daud"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/daud/ports/ffmpeg/daud/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/daud",
+        "--official",
+        ".research-cache/ffmpeg/historical/samples/d-cinema/THX_Science_FLT_1920-partial.302",
+        "--work",
+        "/tmp/vive-daud-full",
+        "--report",
+        "/tmp/vive-daud-full.json",
+        "--cpu",
+        "8"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-caf",
+    "source": "b04d63cd9:ports/ffmpeg/caf/bench.py",
+    "title": "CAF public packet index operations",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes",
+      "operation_ns",
+      "operation_cpu_ns"
+    ],
+    "evidence": [
+      "b04d63cd9:ports/ffmpeg/caf/bench.py",
+      "b04d63cd9:ports/ffmpeg/caf/index_cost.json",
+      "benchmarks/studies/ffmpeg/sources/caf.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "The original 128-packet 15:1 ALAC fixture and public AVFormat open, seek/read and in-memory mux clients.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "caf"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/caf/ports/ffmpeg/caf/bench.py",
+        "--stock",
+        ".research-cache/ffmpeg/historical/caf/stock",
+        "--vive",
+        ".research-cache/ffmpeg/historical/caf/vive",
+        "--out",
+        "/tmp/vive-caf-full",
+        "--report",
+        "/tmp/vive-caf-full.json",
+        "--cpu",
+        "8",
+        "--sibling",
+        "9"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-ogg-flac",
+    "source": "6a1cae3be:ports/ffmpeg/ogg/flac_registered/benchmark.py",
+    "title": "Ogg-FLAC registered packet drain",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes",
+      "operation_ns",
+      "operation_cpu_ns"
+    ],
+    "evidence": [
+      "6a1cae3be:ports/ffmpeg/ogg/flac_registered/benchmark.py",
+      "6a1cae3be:ports/ffmpeg/ogg/flac_registered/linux.json",
+      "benchmarks/studies/ffmpeg/sources/ogg-flac.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Public libavformat packet and side-data drain on the original chained metadata Ogg-FLAC fixture.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "ogg-flac"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/ogg-flac/ports/ffmpeg/ogg/flac_registered/benchmark.py",
+        "--stock",
+        ".research-cache/ffmpeg/historical/ogg-flac/stock",
+        "--vive",
+        ".research-cache/ffmpeg/historical/ogg-flac/vive",
+        "--samples",
+        ".research-cache/ffmpeg/historical/samples",
+        "--work",
+        "/tmp/vive-ogg-flac-full",
+        "--report",
+        "/tmp/vive-ogg-flac-full.json",
+        "--sibling",
+        "9"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-ogg-vorbis",
+    "source": "5d33ae92f:ports/ffmpeg/ogg/vorbis/benchmark.py",
+    "title": "Vorbis registered packet drain",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes",
+      "operation_ns",
+      "operation_cpu_ns"
+    ],
+    "evidence": [
+      "5d33ae92f:ports/ffmpeg/ogg/vorbis/benchmark.py",
+      "5d33ae92f:ports/ffmpeg/ogg/vorbis/README.md",
+      "benchmarks/studies/ffmpeg/sources/ogg-vorbis.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Original 193-packet stock-generated mux and 1,075-packet rc2 FATE stream, with packet bytes and side data qualified before public AVFormat open/read/close timing.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "ogg-vorbis"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/ogg-vorbis/ports/ffmpeg/ogg/vorbis/benchmark.py",
+        "--stock",
+        ".research-cache/ffmpeg/historical/ogg-vorbis/stock",
+        "--vive",
+        ".research-cache/ffmpeg/historical/ogg-vorbis/vive",
+        "--media",
+        ".research-cache/ffmpeg/historical/samples/ogg-vorbis-generated",
+        "--samples",
+        ".research-cache/ffmpeg/historical/samples",
+        "--work",
+        "/tmp/vive-ogg-vorbis-full",
+        "--report",
+        "/tmp/vive-ogg-vorbis-full.json",
+        "--sibling",
+        "9"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-rawvideo",
+    "source": "045298cec:ports/ffmpeg/rawvideo/bench.py",
+    "title": "Rawvideo padded and tight demux",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "045298cec:ports/ffmpeg/rawvideo/bench.py",
+      "045298cec:ports/ffmpeg/rawvideo/linux-benchmark.json",
+      "benchmarks/studies/ffmpeg/sources/rawvideo.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Four 320\u00d7180 tight and padded YUV420P frames through registered FFmpeg demux, stream copy, and null output after complete independent frame verification.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "rawvideo"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/rawvideo/ports/ffmpeg/rawvideo/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/rawvideo",
+        "--work",
+        "/tmp/vive-rawvideo-full",
+        "--output",
+        "/tmp/vive-rawvideo-full.json"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-mpeg4-unpack",
+    "source": "c6014b6e7:ports/ffmpeg/bsf/mpeg4_unpack/bench.py",
+    "title": "MPEG-4 packed-B-frame filter command",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "c6014b6e7:ports/ffmpeg/bsf/mpeg4_unpack/bench.py",
+      "c6014b6e7:ports/ffmpeg/bsf/mpeg4_unpack/caller-local-linux.json",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Original 15-packet packed-B-frame AVI through the registered bitstream filter, qualify packet CRC/timestamps then measure the full M4V stream-copy write.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "mpeg4-unpack"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-cyuv",
+    "source": "c6014b6e7:ports/ffmpeg/cyuv/bench.py",
+    "title": "CYUV and Aura registered decoding",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "c6014b6e7:ports/ffmpeg/cyuv/bench.py",
+      "c6014b6e7:ports/ffmpeg/cyuv/timing-results.json",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Eight pictures each from the original CYUV and Aura AVIs through the registered decoder to observable raw YUV411P.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "cyuv"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-vp8",
+    "source": "64e5a9889:ports/ffmpeg/vp8/decoder_bench.py",
+    "title": "Resident VP8 registered decoding",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes",
+      "operation_ns",
+      "operation_cpu_ns"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vp8/decoder_bench.py",
+      "64e5a9889:ports/ffmpeg/vp8/performance.md",
+      "benchmarks/studies/ffmpeg/sources/vp8.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Original 176\u00d7144 and 352\u00d7288 IVF clips, preloaded libavcodec API, stock and named checked VP8 decoder, frame parity and separate native wall/CPU clocks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "vp8"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/vp8/ports/ffmpeg/vp8/decoder_bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/vp8/vive",
+        "--vectors",
+        ".research-cache/ffmpeg/historical/samples/video/vp8",
+        "--work",
+        "/tmp/vive-vp8-full",
+        "--results",
+        "/tmp/vive-vp8-full.json",
+        "--source-revision",
+        "64e5a9889",
+        "--cpu",
+        "8",
+        "--sibling",
+        "9",
+        "--reservation",
+        "exclusive CPU 8 and sibling 9"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-fieldorder",
+    "source": "90adf58c2:ports/ffmpeg/fieldorder/bench.py",
+    "title": "Registered interlaced field-order filter",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "90adf58c2:ports/ffmpeg/fieldorder/bench.py",
+      "90adf58c2:ports/ffmpeg/fieldorder/README.md",
+      "benchmarks/studies/ffmpeg/sources/fieldorder.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Two 352\u00d7288 interlaced gray pictures per shift direction in complete registered field-order commands, observing all output rows.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "fieldorder"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/fieldorder/ports/ffmpeg/fieldorder/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/fieldorder",
+        "--work",
+        "/tmp/vive-fieldorder-full",
+        "--report",
+        "/tmp/vive-fieldorder-full.json",
+        "--cpu",
+        "8"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-vflip",
+    "source": "64e5a9889:ports/ffmpeg/vflip/bench.py",
+    "title": "Planar and Bayer vertical flip commands",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vflip/bench.py",
+      "64e5a9889:ports/ffmpeg/vflip/linux-x86_64.json",
+      "64e5a9889:ports/ffmpeg/vflip/ffmpeg.patch",
+      "benchmarks/studies/ffmpeg/sources/vflip.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Original gray vflip, copy\u2192vflip and 16-bit Bayer vflip through the public registered FFmpeg filter. Check every output sample against the original independent row/per-pair oracle.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "vflip"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/vflip/ports/ffmpeg/vflip/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/vflip",
+        "--work",
+        "/tmp/vive-vflip-full",
+        "--report",
+        "/tmp/vive-vflip-full.json",
+        "--cpu",
+        "8"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-play-clock",
+    "source": "90b5795e4:ports/ffmpeg/play/clock/playback.py",
+    "title": "FFplay clock and delay policy presentation intervals",
+    "metrics": [
+      "screen_intervals_ms",
+      "player_wall_ms",
+      "frames",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "90b5795e4:ports/ffmpeg/play/clock/playback.py",
+      "90b5795e4:ports/ffmpeg/play/clock/linux-x86_64.json",
+      "90b5795e4:ports/ffmpeg/play/clock/ffmpeg.patch",
+      "benchmarks/studies/ffmpeg/sources/play-clock.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Four 48\u00d732 original frames at 10 Hz with an actual registered clock and delay policy product, stock control and original SDL renderer readback. Record screen-to-screen intervals as well as elapsed time and compare complete displayed RGBA.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "play-clock"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/play-clock/ports/ffmpeg/play/clock/playback.py",
+        "--root",
+        ".research-cache/ffmpeg/historical/play-clock",
+        "--out",
+        "/tmp/vive-play-clock-full"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-play-refresh",
+    "source": "64e5a9889:ports/ffmpeg/play/refresh/playback.py",
+    "title": "FFplay refresh scheduling presentation intervals",
+    "metrics": [
+      "screen_intervals_ms",
+      "player_wall_ms",
+      "frames",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/play/refresh/playback.py",
+      "64e5a9889:ports/ffmpeg/play/refresh/linux-x86_64.json",
+      "64e5a9889:ports/ffmpeg/play/refresh/ffmpeg.patch",
+      "benchmarks/studies/ffmpeg/sources/play-refresh.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json"
+    ],
+    "cases": [],
+    "scope": "Four 48\u00d732 original frames at 10 Hz with an actual registered refresh scheduling product, stock control and original SDL renderer readback. Record screen-to-screen intervals as well as elapsed time and compare complete displayed RGBA.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "play-refresh"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/historical/sources/play-refresh/ports/ffmpeg/play/refresh/playback.py",
+        "--root",
+        ".research-cache/ffmpeg/historical/play-refresh",
+        "--ffmpeg",
+        ".research-cache/ffmpeg/historical/rawvideo/stock/ffmpeg",
+        "--out",
+        "/tmp/vive-play-refresh-full"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-aiff",
+    "source": "ports/ffmpeg/aiff/bench.py",
+    "title": "AIFF seekable mux and file-to-pipe demux",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes",
+      "output_file_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/aiff/bench.py",
+      "ports/ffmpeg/aiff/README.md",
+      "ports/ffmpeg/aiff/macos-timing.json",
+      "ports/ffmpeg/aiff/macos-qualification.json"
+    ],
+    "cases": [],
+    "scope": "The original 16 KiB signed big-endian stereo PCM pattern. Compare a fully finalized seekable AIFF and every sample decoded to a pipe.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "aiff"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/aiff/bench.py",
+        "--stock-build",
+        ".research-cache/ffmpeg/vive-media-reverse-builtin/stock",
+        "--app",
+        ".research-cache/ffmpeg/aiff-port/pinned/vive-aiff",
+        "--work",
+        "/tmp/vive-aiff-full",
+        "--report",
+        "/tmp/vive-aiff-full.json"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-ffprobe",
+    "source": "ports/ffmpeg/probe/check.py",
+    "title": "Complete AIFF and WAVE FFprobe JSON",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/probe/check.py",
+      "ports/ffmpeg/probe/aiff_check.py",
+      "ports/ffmpeg/probe/aiff-results.json",
+      "ports/ffmpeg/probe/results.json"
+    ],
+    "cases": [],
+    "scope": "Each complete process autodetects 64 KiB of PCM in WAVE or AIFF, enumerates every format, stream and packet field, and renders a full JSON document compared against stock.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "ffprobe"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-ffprobe-scalar",
+    "source": "c902c0d70:ports/ffmpeg/probe/bench.py",
+    "title": "Original FFprobe scalar-call whole-process cost",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "stdout_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "c902c0d70:ports/ffmpeg/probe/bench.py",
+      "c902c0d70:ports/ffmpeg/probe/scalar-linux.json",
+      "benchmarks/studies/ffmpeg/sources/probe-before.patch",
+      "benchmarks/studies/ffmpeg/sources/probe-after.patch",
+      "benchmarks/studies/ffmpeg/sources/revisions.json",
+      "benchmarks/studies/ffmpeg/original/ffprobe_scalar.py"
+    ],
+    "cases": [],
+    "scope": "The original 64 KiB raw stereo PCM and five-column packet CSV command. Compare stock, the original source before scalar-call migration and the original after source with one Core issuer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "ffprobe-scalar"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/original/ffprobe_scalar.py",
+        "--stock",
+        ".research-cache/ffmpeg/historical/probe-stock/ffprobe",
+        "--before",
+        ".research-cache/ffmpeg/historical/probe-before/vive-ffprobe",
+        "--after",
+        ".research-cache/ffmpeg/historical/probe-after/vive-ffprobe",
+        "--work",
+        "/tmp/vive-ffprobe-scalar-full",
+        "--report",
+        "/tmp/vive-ffprobe-scalar-full.json"
+      ]
+    }
+  }
+]

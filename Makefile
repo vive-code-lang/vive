@@ -157,3 +157,4 @@ test-defradb-upstream:
 test-bench-unit:
 	PYTHONPATH=. $(PYTHON) -m unittest discover -s benchmarks/tests
 	PYTHONPATH=. $(PYTHON) -m unittest discover -s benchmarks/studies/surface -p 'test_studies.py'
+	$(PYTHON) -I benchmarks/studies/ffmpeg/test_products.py

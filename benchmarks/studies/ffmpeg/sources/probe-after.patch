@@ -1,0 +1,2377 @@
+diff --git a/core/runtime/runtime.c b/core/runtime/runtime.c
+index d9400f966..39aaf50b6 100644
+--- a/core/runtime/runtime.c
++++ b/core/runtime/runtime.c
+@@ -1,6 +1,5 @@
+ #include "runtime.h"
+ #include "allocation.h"
+-#include <stdatomic.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <pthread.h>
+@@ -65,42 +64,6 @@ static void push(struct vive_node **head, uint64_t value) {
+     *head = node;
+ }
+ 
+-#if VIVE_OBSERVE
+-/* The closed service owns the journal until all its workers have joined. */
+-struct receipt {
+-    uint64_t bank, epoch;
+-    struct receipt *next;
+-};
+-static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+-static struct receipt *receipts;
+-static struct receipt **next_receipt = &receipts;
+-
+-void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+-    struct receipt *entry = malloc(sizeof *entry);
+-    if (!entry) _Exit(70);
+-    *entry = (struct receipt){bank, epoch, NULL};
+-    pthread_mutex_lock(&receipt_lock);
+-    *next_receipt = entry;
+-    next_receipt = &entry->next;
+-    pthread_mutex_unlock(&receipt_lock);
+-}
+-
+-void vive_collect_receipts(struct vive_row *rows, size_t count) {
+-    while (receipts) {
+-        struct receipt *entry = receipts;
+-        receipts = entry->next;
+-        for (size_t i = 0; i < count; ++i) {
+-            if (rows[i].bank == entry->bank) {
+-                push(&rows[i].receipts, entry->epoch);
+-                break;
+-            }
+-        }
+-        free(entry);
+-    }
+-    next_receipt = &receipts;
+-}
+-#endif
+-
+ static void discard(struct vive_node **head) {
+     while (*head) {
+         struct vive_node *node = *head;
+@@ -109,48 +72,26 @@ static void discard(struct vive_node **head) {
+     }
+ }
+ 
+-bool vive_heap_enabled(void) { return !fail_allocations; }
+-
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
++static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+         && count <= SIZE_MAX / sizeof(uint64_t);
+ }
+ 
+-void vive_issue(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    row->v.owner.epoch = row->next;
+-#endif
+-    row->next++;
+-}
+-
+-void vive_retire(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    push(&row->receipts, row->v.owner.epoch);
+-#endif
+-#if !VIVE_OBSERVE
+-    (void)row;
+-#endif
+-}
+-
+-void vive_init_private(struct vive_row *rows, size_t count) {
+-    static _Atomic uint64_t next = UINT64_C(1) << 63;
+-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+-    for (size_t i = 0; i < count; ++i)
+-        rows[i].bank = first + i;
+-}
+-
+ bool vive_allocate(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
++    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+     uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+     if (count && !cells) return false;
+     row->v.owner.cells = cells;
+     row->v.owner.length = count;
+-    vive_issue(row);
++#if VIVE_OBSERVE
++    row->v.owner.epoch = row->next;
++#endif
++    row->next++;
+     return true;
+ }
+ 
+ bool vive_grow(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count)) return false;
++    if (!allocation_allowed(row, count)) return false;
+     uint64_t old = row->v.owner.length;
+     if (count <= old) return true;
+     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
+@@ -163,7 +104,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
+ 
+ void vive_release(struct vive_row *row) {
+     free(row->v.owner.cells);
+-    vive_retire(row);
++#if VIVE_OBSERVE
++    push(&row->receipts, row->v.owner.epoch);
++#endif
+     row->v.word = 0;
+ }
+ 
+diff --git a/core/runtime/runtime.h b/core/runtime/runtime.h
+index 69250bd3e..8ceb7ad14 100644
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,41 +39,21 @@ static inline uint64_t vive_ctz(uint64_t word) {
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+ 
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+-
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+ bool vive_allocate(struct vive_row *row, uint64_t count);
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+new file mode 100644
+index 000000000..d661da877
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,318 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* Clang can leave thin copy wrappers out of line even when their checked
++   lengths and disjoint ranges are already known in the caller. */
++#if defined(__clang__) && defined(__x86_64__)
++#define VV_COPY_INLINE static inline __attribute__((always_inline))
++#else
++#define VV_COPY_INLINE static inline
++#endif
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+diff --git a/core/std/bit_reader.vive b/core/std/bit_reader.vive
+index 5451a5f83..824a3b270 100644
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,70 +1,16 @@
+-# Peek one to eight MSB-first bits. If the view ends inside the field,
+-# the error arm returns its available prefix padded with low zeroes.
+-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+-  locals at:word offset:word window:word need:word shift:word mask:word complete:word
+-  lt 0 width else missing
+-  le width 8 else missing
+-  shr at pos 3
+-  and offset pos 7
+-  eq width 1 -> bit field
+-bit:
+-  bytes.load window src at else missing
+-  sub shift 7 offset
+-  shr value window shift
+-  and value value 1
+-  return ok
+-field:
+-  add need offset width
+-  set complete 1
+-  bytes.read window src at u16be else last
+-  jump extract
+-last:
+-  bytes.load window src at else missing
+-  shl window window 8
+-  select.le complete need 8 1 0
+-extract:
+-  sub shift 16 need
+-  shr value window shift
+-  shl mask 1 width
+-  sub mask mask 1
+-  and value value mask
+-  eq complete 1 -> full partial
+-full:
+-  return ok
+-missing:
+-  set value 0
+-partial:
+-  return err
+-end
++import storage
+ 
+ # Read from the high bit of each byte first. Commit the cursor only after the
+ # whole field fits. A zero-width field is valid at the end of the input.
+ proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
++  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+   le width 64 else failed
+   sub room 0xffffffffffffffff width
+   le pos room else failed
+   set cur pos
+   set acc 0
+   set left width
+-  eq left 0 -> empty window
+-window:
+-  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+-  shr at pos 3
+-  bytes.len n src
+-  le 8 n else fallback
+-  sub room n 8
+-  select.lt at room at room at
+-  shl shift at 3
+-  sub bit pos shift
+-  add room width bit
+-  le room 64 else fallback
+-  bytes.read octet src at u64be else fallback
+-  shl octet octet bit
+-  sub shift 64 width
+-  shr value octet shift
+-  add pos pos width
+-  return ok
++  eq left 0 -> empty next
+ empty:
+   bytes.len n src
+   shr at pos 3
+@@ -73,13 +19,6 @@ boundary:
+   eq at n else failed
+   and bit pos 7
+   eq bit 0 -> done failed
+-fallback:
+-  le width 8 -> small next
+-small:
+-  call bits_peek_u8 src pos width small_value else failed
+-  set value small_value
+-  add pos pos width
+-  return ok
+ next:
+   shr at cur 3
+   bytes.load octet src at else failed
+@@ -119,14 +58,18 @@ proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word o
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..8b5f97e13 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -30,51 +32,3 @@ proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+ failed:
+   return err
+ end
+-
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+-# Read or write one 32-bit word at a byte offset. A zero order selects
+-# little endian and a nonzero order selects big endian.
+-proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u32le ?
+-  return ok
+-network: bytes.read value src offset u32be ?
+-  return ok
+-end
+-
+-proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
+-  eq big 0 -> little network
+-little: bytes.write dst offset u32le value ?
+-  return ok
+-network: bytes.write dst offset u32be value ?
+-  return ok
+-end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+diff --git a/ports/ffmpeg/aiff/container.vive b/ports/ffmpeg/aiff/container.vive
+index 28493f783..dd0349f41 100644
+--- a/ports/ffmpeg/aiff/container.vive
++++ b/ports/ffmpeg/aiff/container.vive
+@@ -1,4 +1,5 @@
+-bytefields AiffForm 12 id:u32be@0 size:u32be@4 kind:u32be@8
++import storage
++import packet.vive
+ 
+ # Public codec numbers index the name table in aiff.h. NONE selects classic
+ # AIFF on output; the other four-character codes select AIFF-C.
+@@ -6,7 +7,7 @@ table aiff_bits u8
+   8 16 24 32 16 8 32 64
+ end
+ table aiff_tags u32
+-  be"NONE" be"NONE" be"NONE" be"NONE" be"sowt" be"raw " be"fl32" be"fl64"
++  0x4e4f4e45 0x4e4f4e45 0x4e4f4e45 0x4e4f4e45 0x736f7774 0x72617720 0x666c3332 0x666c3634
+ end
+ 
+ proc aiff_pcm in codec:word channels:word bits?:word align?:word tag?:word ok = bits align tag err =
+@@ -15,8 +16,10 @@ proc aiff_pcm in codec:word channels:word bits?:word align?:word tag?:word ok =
+   le channels 8 ?
+   le 1 codec ?
+   sub i codec 1
+-  call aiff_bits i => n ?
+-  call aiff_tags i => t ?
++  set n i
++  set t i
++  call aiff_bits n ?
++  call aiff_tags t ?
+   set bits n
+   shr n n 3
+   mul align n channels
+@@ -26,11 +29,11 @@ end
+ 
+ proc aiff_form in src:bytes kind?:word left?:word ok = kind left err =
+   locals magic:word size:word tag:word
+-  bytes.read magic src AiffForm.id ?
++  bytes.read magic src 0 u32be ?
+   eq magic 0x464f524d ?
+-  bytes.read size src AiffForm.size ?
++  bytes.read size src 4 u32be ?
+   le 4 size ?
+-  bytes.read tag src AiffForm.kind ?
++  bytes.read tag src 8 u32be ?
+   eq tag 0x41494646 -> classic compressed
+ classic:
+   set kind 0
+@@ -213,23 +216,17 @@ proc aiff_extent in bytes:word align:word frames:word duration?:word ok = durati
+ end
+ 
+ proc aiff_packet in extent:word offset:word align:word bytes?:word pts?:word duration?:word ok = bytes pts duration err =
+-  locals max:word tail:word left:word n:word sample:word count:word
++  locals tail:word left:word sample:word count:word request?:word whole?:word
+   lt offset extent ?
+   divmod sample tail offset align ?
+   eq tail 0 ?
+   sub left extent offset
+   divmod count tail left align ?
+   eq tail 0 ?
+-  divmod max tail 4096 align ?
+-  lt 0 max ?
+-  le count max -> publish cap
+-cap:
+-  set count max
+-publish:
+-  mul n count align
+-  set bytes n
++  call aiff_packet_request left align 0 request ?
++  call aiff_packet_finish request request align 1 whole duration ?
++  set bytes request
+   set pts sample
+-  set duration count
+   return ok
+ end
+ 
+@@ -257,13 +254,15 @@ proc aiff_channel in src:bytes channels?:word ok = channels err =
+   eq descriptions 0 ?
+   set i 0
+ next:
+-  call aiff_layout_tag i => code ?
++  set code i
++  call aiff_layout_tag code ?
+   eq code tag -> found advance
+ advance:
+   add i i 1
+   jump next
+ found:
+-  call aiff_layout_mask i => bits ?
++  set bits i
++  call aiff_layout_mask bits ?
+   eq bits mask ?
+   add channels i 3
+   return ok
+diff --git a/ports/ffmpeg/aiff/packet.vive b/ports/ffmpeg/aiff/packet.vive
+index 361207cfa..f17c7c8a3 100644
+--- a/ports/ffmpeg/aiff/packet.vive
++++ b/ports/ffmpeg/aiff/packet.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # AIFF packet scheduling from FFmpeg 8.1.1. Copyright (c) 2006 Patrick Guimond.
++import storage
+ 
+ # Compressed block codecs request one block. PCM rounds down to a block
+ # boundary. The final physical packet may contain part of a sample.
+diff --git a/ports/ffmpeg/avutil/rational/reduce.vive b/ports/ffmpeg/avutil/rational/reduce.vive
+index b283b67f1..19ea22aeb 100644
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+ # See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ 
+ # C's signed quotient rounds towards zero. A word retains the magnitude of
+ # INT64_MIN without invoking a signed negation in the native adapter.
+@@ -23,7 +24,7 @@ end
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+ private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -34,16 +35,42 @@ absolute:
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
+   return ok
++one:
++  set g 1
++  return ok
+ take_a:
+   set g a
+   return ok
+@@ -68,8 +95,27 @@ proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok =
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
+   call rat_divmod n p quo residue ?
+   set n quo
+   drop quo
+@@ -169,10 +215,21 @@ end
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+   call rat_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+diff --git a/ports/ffmpeg/avutil/time/time.vive b/ports/ffmpeg/avutil/time/time.vive
+index 91e77723b..387113d26 100644
+--- a/ports/ffmpeg/avutil/time/time.vive
++++ b/ports/ffmpeg/avutil/time/time.vive
+@@ -1,8 +1,8 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
+ # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ import ../rational/reduce.vive
+-import ../../../../core/std/signed_arithmetic.vive
+ 
+ private proc i32 in x:word out?:word ok = out err =
+   shl out x 32
+@@ -229,6 +229,20 @@ end
+ 
+ # Check the signed intermediates used by the stateful functions. The two-word
+ # rescale above handles its own sentinel as part of the published FFmpeg API.
++private proc signed_add in a:word b:word out?:word ok = out err =
++  locals sum:word ab:word ax:word
++  add sum a b
++  xor ab a b
++  shr ab ab 63
++  eq ab 1 -> valid same_sign
++same_sign:
++  xor ax a sum
++  le ax 9223372036854775807 ?
++valid:
++  set out sum
++  return ok
++end
++
+ private proc signed_sub in a:word b:word out?:word ok = out err =
+   locals diff:word ab:word ax:word
+   sub diff a b
+@@ -242,6 +256,19 @@ valid:
+   return ok
+ end
+ 
++private proc saturated_add in a:word b:word out?:word ok = out err =
++  call signed_add a b out -> done clamp
++clamp:
++  lt a 9223372036854775808 -> high low
++high:
++  set out 9223372036854775807
++  return ok
++low:
++  set out 9223372036854775808
++done:
++  return ok
++end
++
+ proc av_add_stable in tn:word td:word ts:word inum:word iden:word inc:word out?:word ok = out err =
+   locals n:word d:word m:word scale:word ma:word da:word q:word rem:word sign:word limit:word less:word smaller:word near:word old:word oldTs:word next:word offset:word
+   eq inc 1 -> original multiply
+@@ -289,7 +316,7 @@ advance:
+   add old old 1
+   call av_rescale_q_rnd old n d tn td near next ?
+   call signed_sub ts oldTs offset ?
+-  call i64_saturating_add next offset out ?
++  call saturated_add next offset out ?
+   return ok
+ unchanged:
+   set out ts
+@@ -315,7 +342,7 @@ scales:
+   eq less 0 -> simple bounds
+ simple:
+   call av_rescale_q_rnd ts inum iden fn fd near base ?
+-  call i64_checked_add base dur next ?
++  call signed_add base dur next ?
+   call av_rescale_q_rnd ts inum iden onum oden near published ?
+   jump done
+ bounds:
+@@ -323,22 +350,22 @@ bounds:
+   set down 2
+   set up 3
+   set copy ts
+-  call i64_checked_add ts copy twice ?
++  call signed_add ts copy twice ?
+   call signed_sub twice one early ?
+-  call i64_checked_add twice one late ?
++  call signed_add twice one late ?
+   call av_rescale_q_rnd early inum iden fn fd down a ?
+   sar a a 1 64
+   call av_rescale_q_rnd late inum iden fn fd up rounded ?
+-  call i64_checked_add rounded one plus ?
++  call signed_add rounded one plus ?
+   sar b plus 1 64
+   set copy a
+-  call i64_checked_add a copy lowTwice ?
++  call signed_add a copy lowTwice ?
+   call signed_sub lowTwice b lo ?
+   call signed_less last lo below ?
+   eq below 1 -> simple upper
+ upper:
+   set copy b
+-  call i64_checked_add b copy highTwice ?
++  call signed_add b copy highTwice ?
+   call signed_sub highTwice a hi ?
+   call signed_less hi last above ?
+   eq above 1 -> simple clip
+@@ -359,7 +386,7 @@ at_b:
+ inside:
+   set pos last
+ clipped:
+-  call i64_checked_add pos dur next ?
++  call signed_add pos dur next ?
+   call av_rescale_q_rnd pos fn fd onum oden near published ?
+ done:
+   set out published
+diff --git a/ports/ffmpeg/bsf/packet.vive b/ports/ffmpeg/bsf/packet.vive
+index f2cb6d039..2f6eaf3c8 100644
+--- a/ports/ffmpeg/bsf/packet.vive
++++ b/ports/ffmpeg/bsf/packet.vive
+@@ -1,16 +1,36 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 chomp and dump_extra bitstream filter semantics.
+-import ../../../core/std/byte_search.vive
++import storage
+ 
+ proc bsf_chomp in packet:bytes used?:word ok = used err =
+-  call byte_trim_end packet 0 used ?
++  locals n:word at:word byte:word
++  bytes.len n packet
++next:
++  eq n 0 -> done inspect
++inspect:
++  sub at n 1
++  bytes.load byte packet at ?
++  eq byte 0 -> trim done
++trim:
++  set n at
++  jump next
++done:
++  set used n
+   return ok
+ end
+ 
+ # Decide whether extradata needs to precede a packet. Slice offsets also
+ # allow the Matroska reader to use this policy without copying either input.
+-private proc bsf_prefix_views in packet:bytes extra:bytes frequency:word flags:word prefix?:word ok = prefix err =
+-  locals size:word length:word room:word i:word a:word b:word key:word
++proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word frequency:word flags:word prefix?:word ok = prefix err =
++  locals cap:word room:word i:word p:word q:word a:word b:word key:word
++  bytes.len cap packet
++  le at cap ?
++  sub room cap at
++  le size room ?
++  bytes.len cap extra
++  le start cap ?
++  sub room cap start
++  le length room ?
+   eq frequency 1 -> active keyframe_mode
+ keyframe_mode:
+   eq frequency 0 -> check_key unchanged
+@@ -18,20 +38,22 @@ check_key:
+   and key flags 1
+   eq key 0 -> unchanged active
+ active:
+-  bytes.len length extra
+   eq length 0 -> unchanged compare_size
+ compare_size:
+-  bytes.len size packet
+   lt size length -> prepend compare
+ compare:
+   set i 0
+ next:
+-  bytes.load a packet i ?
+-  bytes.load b extra i ?
++  eq i length -> unchanged inspect
++inspect:
++  add p at i
++  add q start i
++  bytes.load a packet p ?
++  bytes.load b extra q ?
+   eq a b -> advance prepend
+ advance:
+   add i i 1
+-  lt i length -> next unchanged
++  jump next
+ prepend:
+   lt length 0x7fffffff ?
+   sub room 0x7fffffff length
+@@ -43,35 +65,33 @@ unchanged:
+   return ok
+ end
+ 
+-proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word frequency:word flags:word prefix?:word ok = prefix err =
+-  call bsf_prefix_views packet[at,size] extra[start,length] frequency flags prefix ?
+-  return ok
+-end
+-
+-private proc bsf_copy in src:bytes dst:mutbytes ok = err =
+-  locals size:word i:word value:word
++private proc bsf_copy in src:bytes dst:mutbytes start:word ok = err =
++  locals size:word i:word pos:word value:word
+   bytes.len size src
+   set i 0
+-  eq size 0 -> done copy
+-copy:
++next:
++  eq i size -> done write
++write:
+   bytes.load value src i ?
+-  bytes.store dst i value ?
++  add pos start i
++  bytes.store dst pos value ?
+   add i i 1
+-  lt i size -> copy done
++  jump next
+ done:
+   return ok
+ end
+ 
+ proc bsf_prepend in extra:bytes packet:bytes dst:mutbytes used?:word ok = used err =
+-  locals cap:word length:word size:word room:word
++  locals cap:word length:word size:word room:word zero:word
+   bytes.len cap dst
+   bytes.len length extra
+   bytes.len size packet
+   le length cap ?
+   sub room cap length
+   le size room ?
+-  call bsf_copy extra dst[0,length] ?
+-  call bsf_copy packet dst[length,size] ?
++  set zero 0
++  call bsf_copy extra dst zero ?
++  call bsf_copy packet dst length ?
+   add used length size
+   return ok
+ end
+diff --git a/ports/ffmpeg/matroska/blocks/drain.c b/ports/ffmpeg/matroska/blocks/drain.c
+new file mode 100644
+index 000000000..0aeb760c3
+--- /dev/null
++++ b/ports/ffmpeg/matroska/blocks/drain.c
+@@ -0,0 +1,71 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#define _POSIX_C_SOURCE 200809L
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavformat/avformat.h"
++
++static int64_t clock_ns(clockid_t id)
++{
++    struct timespec ts;
++    clock_gettime(id, &ts);
++    return ts.tv_sec * INT64_C(1000000000) + ts.tv_nsec;
++}
++
++static void packet(const char *tag, const AVPacket *pkt)
++{
++    printf("%s %d %"PRId64" %"PRId64" %"PRId64" %"PRId64" %d %d %d ",
++           tag, pkt->stream_index, pkt->pts, pkt->dts, pkt->duration, pkt->pos,
++           pkt->flags, pkt->size, pkt->side_data_elems);
++    for (int i = 0; i < pkt->size; ++i) printf("%02x", pkt->data[i]);
++    for (int i = 0; i < pkt->side_data_elems; ++i) {
++        const AVPacketSideData *sd = &pkt->side_data[i];
++        printf(" %d:", sd->type);
++        for (size_t j = 0; j < sd->size; ++j) printf("%02x", sd->data[j]);
++    }
++    putchar('\n');
++}
++
++int main(int argc, char **argv)
++{
++    if (argc != 3 && argc != 4) return 2;
++    int bench = !strcmp(argv[1], "bench"), repeat = bench && argc == 4 ? atoi(argv[3]) : 1;
++    if (repeat <= 0 || (!bench && strcmp(argv[1], "dump"))) return 2;
++    uint64_t cpu = 0, wall = 0, packets = 0, bytes = 0;
++    for (int pass = 0; pass < repeat; ++pass) {
++        AVFormatContext *fmt = NULL;
++        AVPacket *pkt = av_packet_alloc(), *held = av_packet_alloc();
++        int ret, ok = 0;
++        if (!pkt || !held || avformat_open_input(&fmt, argv[2], NULL, NULL) < 0)
++            goto close;
++        /* No prefetched packet buffer from avformat_find_stream_info. */
++        fmt->flags |= AVFMT_FLAG_NOPARSE | AVFMT_FLAG_NOFILLIN;
++        uint64_t cpu_start = clock_ns(CLOCK_THREAD_CPUTIME_ID), wall_start = clock_ns(CLOCK_MONOTONIC);
++        while ((ret = av_read_frame(fmt, pkt)) >= 0) {
++            if (!bench) {
++                if (!packets && av_packet_ref(held, pkt) < 0) goto close;
++                packet("packet", pkt);
++            }
++            ++packets;
++            bytes += pkt->size;
++            av_packet_unref(pkt);
++        }
++        wall += clock_ns(CLOCK_MONOTONIC) - wall_start;
++        cpu += clock_ns(CLOCK_THREAD_CPUTIME_ID) - cpu_start;
++        if (ret != AVERROR_EOF || av_read_frame(fmt, pkt) != AVERROR_EOF) goto close;
++        if (!bench && held->buf) {
++            avformat_close_input(&fmt);
++            packet("held", held);
++        }
++        ok = 1;
++close:
++        avformat_close_input(&fmt);
++        av_packet_free(&pkt);
++        av_packet_free(&held);
++        if (!ok) return 1;
++    }
++    if (bench) printf("%"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n", packets, bytes, cpu, wall);
++    return 0;
++}
+diff --git a/ports/ffmpeg/matroska/ebml.vive b/ports/ffmpeg/matroska/ebml.vive
+index 21e6a1b79..32674f23a 100644
+--- a/ports/ffmpeg/matroska/ebml.vive
++++ b/ports/ffmpeg/matroska/ebml.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # The first byte supplies the VINT width before its remaining bytes arrive.
+ private proc ebml_width in byte:word maximum:word marker:word width:word ok = err =
+   lt 0 maximum ?
+diff --git a/ports/ffmpeg/matroska/lace.vive b/ports/ffmpeg/matroska/lace.vive
+index 4f4682a5d..25e29c8b0 100644
+--- a/ports/ffmpeg/matroska/lace.vive
++++ b/ports/ffmpeg/matroska/lace.vive
+@@ -108,6 +108,67 @@ final:
+   return ok
+ end
+ 
++# Once the layout has been checked, both callers consume the same frame sizes.
++# read is the descriptor cursor; at is the start of this frame's payload.
++private proc mkv_frame_size in src:bytes mode:word index:word last:word count:word data:word end:word at:word read:word size:word ok = err =
++  locals residue:word
++  eq index last -> final earlier
++final:
++  sub size end at
++  return ok
++earlier:
++  eq mode 2 -> fixed variable
++fixed:
++  sub size end data
++  divmod size residue size count ?
++  return ok
++variable:
++  call mkv_piece src mode index data read size ?
++  return ok
++end
++
++# The registered demuxer borrows a Block's bytes after its flags, and owns the
++# fixed-capacity uint32 size table. Frame data begins at offset, relative to src.
++proc mkv_block_laces in src:bytes mode:word sizes:mutbytes offset?:word frames?:word ok = offset frames err =
++  locals n:word cap:word needed:word zero:word align:word count:word data:word index:word last:word read:word at:word size:word slot:word
++  bytes.len n src
++  eq mode 0 -> unframed laced
++unframed:
++  le n 0x7fffffff ?
++  bytes.write sizes 0 u32le n ?
++  set offset 0
++  set frames 1
++  return ok
++laced:
++  set zero 0
++  set align 1
++  set count 0
++  set data 0
++  call mkv_layout src zero n mode align count data ?
++  bytes.len cap sizes
++  mul needed count 4
++  le needed cap ?
++  set index 0
++  set read 1
++  set at data
++  set size 0
++  set slot 0
++  sub last count 1
++next:
++  eq index count -> done frame
++frame:
++  call mkv_frame_size src mode index last count data n at read size ?
++  bytes.write sizes slot u32le size ?
++  add slot slot 4
++  add at at size
++  add index index 1
++  jump next
++done:
++  set offset data
++  set frames count
++  return ok
++end
++
+ # Emit 32-byte little-endian records [payload offset, size, PTS, duration].
+ # UINT64_MAX denotes absent BlockDuration; INT64_MIN denotes no PTS. The fixed
+ # maximum scratch for any Matroska Block is 256 records. On refusal even its
+@@ -166,19 +227,7 @@ prepare:
+ next:
+   eq index count -> done frame
+ frame:
+-  eq index last -> final earlier
+-final:
+-  sub size end at
+-  jump emit
+-earlier:
+-  eq mode 2 -> fixed variable
+-fixed:
+-  sub size end data
+-  divmod size residue size count ?
+-  jump emit
+-variable:
+-  call mkv_piece src mode index data read size ?
+-emit:
++  call mkv_frame_size src mode index last count data end at read size ?
+   # Floor the cumulative duration in source ticks, even when its product is wide.
+   add step index 1
+   call av_rescale_rnd total step count rnd after ?
+diff --git a/ports/ffmpeg/opus/packet.vive b/ports/ffmpeg/opus/packet.vive
+index ba60f988c..523dd91f5 100644
+--- a/ports/ffmpeg/opus/packet.vive
++++ b/ports/ffmpeg/opus/packet.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # RFC 7845 §5.1. The input rate is informational. All Opus durations and
+ # pre-skip counts use the 48 kHz clock. This profile accepts version 1 and
+ # the single-stream mono/stereo channel mapping family (family zero).
+diff --git a/ports/ffmpeg/pcm/header/ascii.vive b/ports/ffmpeg/pcm/header/ascii.vive
+new file mode 100644
+index 000000000..916afde06
+--- /dev/null
++++ b/ports/ffmpeg/pcm/header/ascii.vive
+@@ -0,0 +1,93 @@
++import storage
++
++# ASCII whitespace consumed by scanf's space and decimal conversions.
++private proc ascii_space in byte:word yes:word ok = err =
++  eq byte 32 -> space controls
++controls:
++  lt byte 9 -> other check
++check:
++  le byte 13 -> space other
++space: set yes 1
++  return ok
++other: set yes 0
++  return ok
++end
++
++proc ascii_skip_space in src:bytes at:word next:word ok = err =
++  locals endat:word byte:word space:word pos:word
++  set pos at
++  bytes.len endat src
++  set space 0
++loop: lt pos endat -> read done
++read: bytes.load byte src pos ?
++  call ascii_space byte space ?
++  eq space 0 -> done advance
++advance: add pos pos 1
++  jump loop
++done: set next pos
++  return ok
++end
++
++# A mismatch, including a truncated prefix, leaves the caller's cursor intact.
++proc ascii_prefix in src:bytes at:word pattern:bytes fold:word yes:word ok = err =
++  locals size:word endat:word idx:word left:word right:word pos:word
++  set pos at
++  bytes.len size pattern
++  bytes.len endat src
++  set idx 0
++loop: eq idx size -> found bounds
++bounds: lt pos endat -> compare missed
++compare: bytes.load left src pos ?
++  bytes.load right pattern idx ?
++  eq fold 0 -> same fold_left
++fold_left: lt left 65 -> fold_right upper_left
++upper_left: le left 90 -> lower_left fold_right
++lower_left: add left left 32
++fold_right: lt right 65 -> same upper_right
++upper_right: le right 90 -> lower_right same
++lower_right: add right right 32
++same: eq left right -> advance missed
++advance: add idx idx 1
++  add pos pos 1
++  jump loop
++found: set yes 1
++  return ok
++missed: set yes 0
++  return ok
++end
++
++# scanf("%d") permits a sign, skips leading space, and stops at the first
++# non-digit. A failed conversion leaves the caller's initially zero value.
++proc ascii_decimal_i32 in src:bytes at:word value:word ok = err =
++  locals pos:word size:word byte:word negative:word limit:word magnitude:word digit:word
++  set pos 0
++  call ascii_skip_space src at pos ?
++  bytes.len size src
++  set negative 0
++  set limit 2147483647
++  set magnitude 0
++  lt pos size -> sign ready
++sign: bytes.load byte src pos ?
++  eq byte 45 -> minus plus
++minus: set negative 1
++  set limit 2147483648
++  jump skip_sign
++plus: eq byte 43 -> skip_sign digit_test
++skip_sign: add pos pos 1
++loop: lt pos size -> load ready
++load: bytes.load byte src pos ?
++digit_test:
++  lt byte 48 -> ready decimal
++decimal: le byte 57 -> accumulate ready
++accumulate: sub digit byte 48
++  mul magnitude magnitude 10
++  add magnitude magnitude digit
++  le magnitude limit ?
++  add pos pos 1
++  jump loop
++ready: eq negative 0 -> positive negate
++positive: set value magnitude
++  return ok
++negate: sub value 0 magnitude
++  return ok
++end
+diff --git a/ports/ffmpeg/pcm/header/header.vive b/ports/ffmpeg/pcm/header/header.vive
+new file mode 100644
+index 000000000..c66d1bd64
+--- /dev/null
++++ b/ports/ffmpeg/pcm/header/header.vive
+@@ -0,0 +1,79 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Raw PCM header policy from FFmpeg pcmdec.c, Copyright (c) 2002 Fabrice Bellard.
++import ascii.vive
++
++# audio/L16 uses the first nonzero rate and channel count, and the first
++# matching little-endian token. A semicolon starts the next scan even when
++# the preceding field was unknown or held trailing text.
++private proc pcm_l16 in mime:bytes at:word keys:bytes rate:word channels:word little:word ok = err =
++  locals size:word byte:word pos:word next:word hit:word exact:word
++  bytes.len size mime
++  set hit 0
++  set pos 0
++  set exact 0
++  set rate 0
++  set channels 0
++  set little 0
++loop: lt at size -> read done
++read: bytes.load byte mime at ?
++  add at at 1
++  eq byte 59 -> parameter loop
++parameter: call ascii_skip_space mime at pos ?
++  eq rate 0 -> rate_key channels_gate
++rate_key: call ascii_prefix mime pos keys[0,5] exact hit ?
++  eq hit 0 -> channels_gate rate_value
++rate_value: add next pos 5
++  call ascii_decimal_i32 mime next rate ?
++  jump loop
++channels_gate: eq channels 0 -> channels_key endian_gate
++channels_key: call ascii_prefix mime pos keys[5,9] exact hit ?
++  eq hit 0 -> endian_gate channels_value
++channels_value: add next pos 9
++  call ascii_decimal_i32 mime next channels ?
++  jump loop
++endian_gate: eq little 0 -> endian_key loop
++endian_key: call ascii_prefix mime pos keys[14,11] exact hit ?
++  eq hit 0 -> loop endian_value
++endian_value: add next pos 11
++  call ascii_skip_space mime next pos ?
++  call ascii_prefix mime pos keys[25,13] exact little ?
++  jump loop
++done:
++  lt 0 rate ?
++  le rate 2147483647 ?
++  return ok
++end
++
++# FFmpeg owns the AVChannelLayout. Returning a positive override tells the
++# adapter to replace it with an unspecified layout, even for the same count.
++proc pcm_raw_header in mime:bytes advertised:bytes keys:bytes default_rate:word default_channels:word bits:word hz?:word replace_channels?:word little?:word align?:word ok = hz replace_channels little align err =
++  locals rate:word channels:word override:word prefix:word size:word value:word use_little:word product:word start:word fold:word
++  bytes.len size advertised
++  set value 0
++  set prefix 0
++  set rate default_rate
++  set channels default_channels
++  set override 0
++  set use_little 0
++  eq size 0 -> layout match
++match: set start 0
++  set fold 1
++  call ascii_prefix mime start advertised fold prefix ?
++  eq prefix 0 -> layout options
++options: call pcm_l16 mime size keys rate value use_little ?
++  eq value 0 -> layout positive
++positive: le value 2147483647 -> override_layout layout
++override_layout: set channels value
++  set override value
++layout:
++  lt 0 bits ?
++  le bits 64 ?
++  le channels 2147483647 ?
++  mul product bits channels
++  le product 2147483647 ?
++  shr align product 3
++  set hz rate
++  set replace_channels override
++  set little use_little
++  return ok
++end
+diff --git a/ports/ffmpeg/pcm/header/pcm_header_vive.h b/ports/ffmpeg/pcm/header/pcm_header_vive.h
+new file mode 100644
+index 000000000..ccdaa4271
+--- /dev/null
++++ b/ports/ffmpeg/pcm/header/pcm_header_vive.h
+@@ -0,0 +1,23 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_PCM_HEADER_H
++#define VIVE_PCM_HEADER_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++bool vive_pcm_raw_header(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                         uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++
++static inline bool pcm_vive_header(const uint8_t *mime, const char *advertised,
++                                   int rate, int channels, int bits, uint64_t *hz,
++                                   uint64_t *replace_channels, uint64_t *little, uint64_t *align)
++{
++    static const uint8_t keys[] = "rate=" "channels=" "endianness=" "little-endian";
++    return vive_pcm_raw_header(mime, mime ? strlen((const char *)mime) : 0,
++                               (const uint8_t *)advertised, advertised ? strlen(advertised) : 0,
++                               keys, sizeof(keys) - 1, rate, channels, bits,
++                               hz, replace_channels, little, align);
++}
++#endif
+diff --git a/ports/ffmpeg/probe/aiff.vive b/ports/ffmpeg/probe/aiff.vive
+index bd4d62f05..17be760f6 100644
+--- a/ports/ffmpeg/probe/aiff.vive
++++ b/ports/ffmpeg/probe/aiff.vive
+@@ -177,27 +177,21 @@ end
+ # Keep the shared block-aligned schedule. A final fractional sample remains
+ # visible in the physical packet, without adding a frame to its duration.
+ proc probe_aiff_packet in extent:word used:word align:word length?:word pts?:word duration?:word ok = length pts duration err =
+-  locals frames:word tail:word bounded:word past:word max:word rem:word
++  locals left:word request?:word whole?:word frames?:word rem:word sample:word
+   lt used extent ?
+-  divmod frames tail extent align ?
+-  sub bounded extent tail
+-  lt used bounded -> aligned fractional
++  sub left extent used
++  call aiff_packet_request left align 0 request ?
++  call aiff_packet_finish request request align 1 whole frames ?
++  eq whole 0 -> fractional aligned
+ aligned:
+-  divmod max rem 4096 align ?
+-  mul max max align
+-  call aiff_packet bounded used align length pts duration ?
+-  add past used length
+-  eq past bounded -> final done
+-final:
+-  lt length max -> add_tail done
+-add_tail:
+-  add length length tail
+-  return ok
++  divmod sample rem used align ?
++  eq rem 0 ?
++  jump done
+ fractional:
+-  eq used bounded ?
+-  set pts 0x8000000000000000
+-  set length tail
+-  set duration 0
++  set sample 0x8000000000000000
+ done:
++  set pts sample
++  set length request
++  set duration frames
+   return ok
+ end
+diff --git a/ports/ffmpeg/probe/avc.vive b/ports/ffmpeg/probe/avc.vive
+index c50ba51c7..7cff6f681 100644
+--- a/ports/ffmpeg/probe/avc.vive
++++ b/ports/ffmpeg/probe/avc.vive
+@@ -155,11 +155,12 @@ end
+ 
+ # VUI bitstream restrictions state exactly how many reordered pictures a
+ # parser buffers. A baseline sequence admits no B slices even without VUI.
+-private proc avc_vui in src:bytes pos:word limit:word profile:word reorder:word ok = err =
+-  locals flag:word data:word n:word hrd:word second:word count:word dpb:word
++private proc avc_vui in src:bytes pos:word limit:word profile:word want_clock:word reorder:word clock:word ok = err =
++  locals flag:word data:word n:word hrd:word second:word count:word dpb:word tick?:word rate?:word
+   set flag 0
+   set data 0
+   set reorder 0
++  set clock 0
+   call avc_flag src pos limit flag ?
+   eq flag 0 -> no_restriction aspect
+ aspect:
+@@ -195,7 +196,12 @@ timing:
+   call avc_flag src pos limit flag ?
+   eq flag 0 -> nal_hrd timing_data
+ timing_data:
+-  add pos pos 65
++  set n 32
++  call h264_field src pos limit n tick ?
++  call h264_field src pos limit n rate ?
++  shl clock tick 32
++  add clock clock rate
++  add pos pos 1
+ nal_hrd:
+   set hrd 0
+   call avc_flag src pos limit hrd ?
+@@ -228,11 +234,14 @@ restriction:
+   le dpb 16 ?
+   return ok
+ no_restriction:
++  eq want_clock 1 -> done baseline
++baseline:
+   eq profile 66 ?
++done:
+   return ok
+ end
+ 
+-private proc avc_sequence in src:bytes profile:word chroma:word depth:word reorder:word width:word height:word ok = err =
++private proc avc_sequence in src:bytes profile:word want_clock:word chroma:word depth:word reorder:word width:word height:word clock:word refs:word ok = err =
+   locals pos:word limit:word n:word trim:word min:word ignored:word mode:word count:word frame:word
+   locals left:word right:word top:word bottom:word x:word y:word room:word
+   set min 1
+@@ -265,7 +274,7 @@ poc1:
+   le count 255 ?
+   call avc_skip_codes src pos limit count ?
+ refs:
+-  call avc_ue src pos limit ignored ?
++  call avc_ue src pos limit refs ?
+   add pos pos 1
+   call avc_ue src pos limit width ?
+   call avc_ue src pos limit height ?
+@@ -328,14 +337,19 @@ bounds:
+   lt top height ?
+   sub height height top
+ vui:
+-  call avc_vui src pos limit profile reorder ?
++  call avc_vui src pos limit profile want_clock reorder clock ?
++  # A field-coded picture also needs picture structure to choose its cadence.
++  eq frame 1 -> done field_coded
++field_coded:
++  set clock 0
++done:
+   return ok
+ end
+ 
+ # Use the first and only SPS in the admitted track. Refuse multiple parameter
+ # sets until slice-to-SPS association is part of the probe.
+-proc probe_avc_info in src:bytes rbsp:mutbytes positions:mutbytes profile?:word constraint?:word level?:word length?:word depth?:word chroma?:word reorder?:word width?:word height?:word ok = profile constraint level length depth chroma reorder width height err =
+-  locals n:word count:word size:word pos:word track:word used:word pf:word flags:word lv:word len:word ch:word bits:word delay:word byte:word w:word h:word
++private proc avc_config in src:bytes rbsp:mutbytes positions:mutbytes want_clock:word profile?:word constraint?:word level?:word length?:word depth?:word chroma?:word reorder?:word width?:word height?:word timing?:word refs?:word ok = profile constraint level length depth chroma reorder width height timing refs err =
++  locals n:word count:word size:word pos:word track:word used:word pf:word flags:word lv:word len:word ch:word bits:word delay:word byte:word w:word h:word clock:word maximum:word
+   bytes.len n src
+   set pos 0
+   call mkv_avc_private src pos n ?
+@@ -369,7 +383,9 @@ proc probe_avc_info in src:bytes rbsp:mutbytes positions:mutbytes profile?:word
+   set delay 0
+   set w 0
+   set h 0
+-  call avc_sequence rbsp[0,used] pf ch bits delay w h ?
++  set clock 0
++  set maximum 0
++  call avc_sequence rbsp[0,used] pf want_clock ch bits delay w h clock maximum ?
+   set profile pf
+   set constraint flags
+   set level lv
+@@ -379,6 +395,31 @@ proc probe_avc_info in src:bytes rbsp:mutbytes positions:mutbytes profile?:word
+   set reorder delay
+   set width w
+   set height h
++  set timing clock
++  set refs maximum
++  return ok
++end
++
++proc probe_avc_info in src:bytes rbsp:mutbytes positions:mutbytes profile?:word constraint?:word level?:word length?:word depth?:word chroma?:word reorder?:word width?:word height?:word ok = profile constraint level length depth chroma reorder width height err =
++  locals want:word timing?:word refs?:word
++  set want 0
++  call avc_config src rbsp positions want profile constraint level length depth chroma reorder width height timing refs ?
++  return ok
++end
++
++# A progressive SPS VUI clock does not depend on the presence of a reorder
++# restriction. Pack num_units_in_tick in the high word and time_scale below it.
++proc avc_config_clock in src:bytes rbsp:mutbytes positions:mutbytes timing?:word ok = timing err =
++  locals want:word pf?:word flags?:word lv?:word len?:word bits?:word ch?:word delay?:word w?:word h?:word refs?:word
++  set want 1
++  call avc_config src rbsp positions want pf flags lv len bits ch delay w h timing refs ?
++  return ok
++end
++
++proc avc_config_refs in src:bytes rbsp:mutbytes positions:mutbytes refs?:word ok = refs err =
++  locals want:word pf?:word flags?:word lv?:word len?:word bits?:word ch?:word delay?:word w?:word h?:word clock?:word
++  set want 1
++  call avc_config src rbsp positions want pf flags lv len bits ch delay w h clock refs ?
+   return ok
+ end
+ 
+@@ -400,24 +441,9 @@ done:
+   return ok
+ end
+ 
+-# One coded picture per packet. Repeated SPS/PPS must match the checked
+-# decoder configuration. NAL lengths are validated before reading the header.
+-proc probe_avc_packet in src:bytes extra:bytes width:word physicalKey:word key?:word ok = key err =
+-  locals n:word pos:word room:word size:word byte:word nal:word saw:word mark:word sps:word ppsAt:word pps:word ref:word count:word
+-  bytes.len n src
+-  bytes.read sps extra 6 u16be ?
+-  add ppsAt sps 8
+-  bytes.load count extra ppsAt ?
+-  eq count 1 ?
+-  add ppsAt ppsAt 1
+-  bytes.read pps extra ppsAt u16be ?
+-  add ppsAt ppsAt 2
+-  set pos 0
+-  set saw 0
+-  set mark physicalKey
+-scan:
+-  eq pos n -> done length
+-length:
++# Advance pos from the AVC length field to the first byte of a complete NAL.
++proc avc_nal_span in src:bytes pos:word width:word size:word nal:word ok = err =
++  locals n:word room:word byte:word
+   eq width 1 -> byte_length wider
+ byte_length:
+   bytes.load size src pos ?
+@@ -432,12 +458,37 @@ long_length:
+   bytes.read size src pos u32be ?
+ nal_header:
+   add pos pos width
++  bytes.len n src
+   sub room n pos
+   le 1 size ?
+   le size room ?
+   bytes.load byte src pos ?
+   lt byte 128 ?
+   and nal byte 31
++  return ok
++end
++
++# One coded picture per packet. Repeated SPS/PPS must match the checked
++# decoder configuration. NAL lengths are validated before reading the header.
++proc probe_avc_packet in src:bytes extra:bytes width:word physicalKey:word key?:word ok = key err =
++  locals n:word pos:word size:word nal:word saw:word mark:word sps:word ppsAt:word pps:word ref:word count:word
++  bytes.len n src
++  bytes.read sps extra 6 u16be ?
++  add ppsAt sps 8
++  bytes.load count extra ppsAt ?
++  eq count 1 ?
++  add ppsAt ppsAt 1
++  bytes.read pps extra ppsAt u16be ?
++  add ppsAt ppsAt 2
++  set pos 0
++  set size 0
++  set nal 0
++  set saw 0
++  set mark physicalKey
++scan:
++  eq pos n -> done length
++length:
++  call avc_nal_span src pos width size nal ?
+   eq nal 5 -> idr is_vcl
+ idr:
+   set mark 1
+diff --git a/ports/ffmpeg/probe/build.py b/ports/ffmpeg/probe/build.py
+index be9331b42..3a4ef1d5e 100644
+--- a/ports/ffmpeg/probe/build.py
++++ b/ports/ffmpeg/probe/build.py
+@@ -3,12 +3,8 @@ import argparse
+ import os
+ from pathlib import Path
+ import subprocess
+-import sys
+ 
+ HERE = Path(__file__).resolve().parent
+-sys.path.insert(0, str(HERE.parent))
+-from native_exports import export_sources
+-
+ CORE = HERE.parents[2] / "core"
+ EXPORTS = {
+     HERE / "aiff.vive": ("probe_aiff_header", "probe_aiff_text", "probe_aiff_packet"),
+@@ -17,6 +13,8 @@ EXPORTS = {
+     HERE / "chapters.vive": ("probe_segment_section", "probe_chapter_atom", "probe_chapter_end",
+                              "probe_wave_chapter_section", "probe_wave_cue", "probe_wave_label"),
+     HERE / "matroska.vive": ("probe_mkv_metadata", "probe_mkv_child", "probe_mkv_text", "probe_mkv_target", "probe_mkv_track_info", "probe_m4v_profile", "probe_m4v_vol"),
++    HERE / "raw.vive": ("probe_raw_stream", "probe_raw_packet"),
++    HERE.parent / "pcm/header/header.vive": ("pcm_raw_header",),
+     HERE / "probe.vive": ("probe_format", "probe_wave_stream", "probe_wave_packet", "probe_mkv_clock", "probe_video_rate", "probe_audio_fill", "probe_rescale"),
+     HERE.parent / "avutil/time/time.vive": ("av_rescale_rnd",),
+     HERE / "wave.vive": ("probe_wave_meta", "probe_wave_tag", "probe_wave_duration"),
+@@ -28,11 +26,18 @@ EXPORTS = {
+ 
+ 
+ def build(out, native_c, sanitize=False):
+-    generated = export_sources(native_c, out, EXPORTS.items())
++    out.mkdir(parents=True, exist_ok=True)
++    generated = []
++    for source, entries in EXPORTS.items():
++        for name in entries:
++            path = out / (name + ".c")
++            with path.open("wb") as f:
++                subprocess.run([native_c, "export", source, name, "vive_" + name], stdout=f, check=True)
++            generated.append(path)
+     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if sanitize else []
+     binary = out / "vive-ffprobe"
+     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime",
+-                    HERE / "main.c", HERE / "read.c", HERE / "metadata.c", HERE / "writer.c", HERE.parent / "matroska/reader.c",
++                    HERE / "main.c", HERE / "read.c", HERE / "catalog.c", HERE / "metadata.c", HERE / "writer.c", HERE.parent / "matroska/reader.c",
+                     *generated, "-lm", "-o", binary], check=True)
+     return binary
+ 
+diff --git a/ports/ffmpeg/probe/catalog.c b/ports/ffmpeg/probe/catalog.c
+new file mode 100644
+index 000000000..3853f9c8b
+--- /dev/null
++++ b/ports/ffmpeg/probe/catalog.c
+@@ -0,0 +1,56 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#include "probe.h"
++#include <string.h>
++
++const struct CodecInfo probe_codecs[CODEC_COUNT] = {
++    [F64BE]={"pcm_f64be","PCM 64-bit floating point big-endian","dbl",64,"PCM 64-bit floating-point big-endian"},
++    [F64LE]={"pcm_f64le","PCM 64-bit floating point little-endian","dbl",64,"PCM 64-bit floating-point little-endian"},
++    [F32BE]={"pcm_f32be","PCM 32-bit floating point big-endian","flt",32,"PCM 32-bit floating-point big-endian"},
++    [F32LE]={"pcm_f32le","PCM 32-bit floating point little-endian","flt",32,"PCM 32-bit floating-point little-endian"},
++    [S32BE]={"pcm_s32be","PCM signed 32-bit big-endian","s32",32},
++    [S32LE]={"pcm_s32le","PCM signed 32-bit little-endian","s32",32},
++    [S24BE]={"pcm_s24be","PCM signed 24-bit big-endian","s32",24},
++    [S24LE]={"pcm_s24le","PCM signed 24-bit little-endian","s32",24},
++    [S16BE]={"pcm_s16be","PCM signed 16-bit big-endian","s16",16},
++    [S16LE]={"pcm_s16le","PCM signed 16-bit little-endian","s16",16},
++    [S8]={"pcm_s8","PCM signed 8-bit","u8",8},
++    [U32BE]={"pcm_u32be","PCM unsigned 32-bit big-endian","s32",32},
++    [U32LE]={"pcm_u32le","PCM unsigned 32-bit little-endian","s32",32},
++    [U24BE]={"pcm_u24be","PCM unsigned 24-bit big-endian","s32",24},
++    [U24LE]={"pcm_u24le","PCM unsigned 24-bit little-endian","s32",24},
++    [U16BE]={"pcm_u16be","PCM unsigned 16-bit big-endian","s16",16},
++    [U16LE]={"pcm_u16le","PCM unsigned 16-bit little-endian","s16",16},
++    [U8]={"pcm_u8","PCM unsigned 8-bit","u8",8},
++    [ALAW]={"pcm_alaw","PCM A-law / G.711 A-law","s16",8,"PCM A-law"},
++    [MULAW]={"pcm_mulaw","PCM mu-law / G.711 mu-law","s16",8,"PCM mu-law"},
++    [VIDC]={"pcm_vidc","PCM Archimedes VIDC","s16",8},
++    [MPEG4]={"mpeg4","MPEG-4 part 2"},
++    [AVC]={"h264","H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10"},
++    [FLAC]={"flac","FLAC (Free Lossless Audio Codec)"},
++};
++
++enum Codec probe_pcm_codec(const char *name)
++{
++    if (!strcmp(name,"sln")) return S16LE;
++    for (enum Codec i=U8;i<CODEC_COUNT;i++)
++        if (probe_codecs[i].bits && !strcmp(name,probe_codecs[i].name+4)) return i;
++    return 0;
++}
++
++static const struct { uint64_t mask; const char *name; } layouts[]={
++    {4,"mono"},{3,"stereo"},{0xb,"2.1"},{7,"3.0"},{0x103,"3.0(back)"},{0x107,"4.0"},
++    {0x33,"quad"},{0x37,"5.0"},{0x607,"5.0(side)"},{0x3f,"5.1"},{0x60f,"5.1(side)"},
++    {0x70f,"6.1"},{0x63f,"7.1"}
++};
++const char *probe_layout_name(uint64_t mask)
++{
++    for (size_t i=0;i<sizeof(layouts)/sizeof(*layouts);i++)
++        if (layouts[i].mask==mask) return layouts[i].name;
++    return NULL;
++}
++uint64_t probe_layout_mask(const char *name)
++{
++    for (size_t i=0;i<sizeof(layouts)/sizeof(*layouts);i++)
++        if (!strcmp(layouts[i].name,name)) return layouts[i].mask;
++    return 0;
++}
+diff --git a/ports/ffmpeg/probe/main.c b/ports/ffmpeg/probe/main.c
+index 7c758c665..6ea842a5c 100644
+--- a/ports/ffmpeg/probe/main.c
++++ b/ports/ffmpeg/probe/main.c
+@@ -1,12 +1,14 @@
+ /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+ #include "probe.h"
+ #include <errno.h>
++#include <limits.h>
+ #include <stdlib.h>
+ #include <string.h>
+ 
+ static void usage(FILE *out)
+ {
+     fputs("vive-ffprobe [-show_format] [-show_streams] [-show_packets] [-show_chapters] [-show_error] [-show_entries sections]\n"
++          "             [-f format] [-sample_rate hz] [-ch_layout layout]\n"
+           "             [-select_streams stream] [-count_packets] [-show_data] [-of default|json|compact|csv|flat|ini] input\n",out);
+ }
+ static bool entries(struct Options *o,char *list)
+@@ -92,7 +94,21 @@ static bool parse(struct Options *o,int argc,char **argv)
+         else if (!strcmp(a,"-show_error")) o->section[ERROR_SECTION]=true;
+         else if (!strcmp(a,"-show_data")) o->data=true;
+         else if (!strcmp(a,"-count_packets")) o->count=true;
+-        else if (!strcmp(a,"-show_entries")) { if (++i==argc || !entries(o,argv[i])) return false; }
++        else if (!strcmp(a,"-f")) {
++            if (++i==argc) return false;
++            o->format_name=argv[i];
++            if (!strcmp(argv[i],"wav")) o->forced=WAVE;
++            else if (!strcmp(argv[i],"aiff")) o->forced=AIFF;
++            else if (!strcmp(argv[i],"matroska") || !strcmp(argv[i],"webm")) o->forced=MATROSKA;
++            else if ((o->raw_codec=probe_pcm_codec(argv[i]))) o->forced=RAW_PCM;
++            else return false;
++        } else if (!strcmp(a,"-sample_rate")) {
++            if (++i==argc || !numeric(argv[i])) return false;
++            o->rate=strtoull(argv[i],NULL,10);
++            if (!o->rate || o->rate>INT_MAX) return false;
++        } else if (!strcmp(a,"-ch_layout")) {
++            if (++i==argc || !(o->channel_mask=probe_layout_mask(argv[i]))) return false;
++        } else if (!strcmp(a,"-show_entries")) { if (++i==argc || !entries(o,argv[i])) return false; }
+         else if (!strcmp(a,"-of") || !strcmp(a,"-output_format") || !strcmp(a,"-print_format")) {
+             if (++i==argc || !writer(o,argv[i])) return false;
+         } else if (!strcmp(a,"-show_optional_fields")) {
+@@ -115,7 +131,7 @@ static bool parse(struct Options *o,int argc,char **argv)
+             o->path=a;
+         }
+     }
+-    if (!o->path) return false;
++    if (!o->path || ((o->rate || o->channel_mask) && o->forced!=RAW_PCM)) return false;
+     o->pipe=!strcmp(o->path,"-") || !strcmp(o->path,"pipe:") || !strcmp(o->path,"pipe:0") || !strcmp(o->path,"fd:");
+     return true;
+ }
+@@ -147,7 +163,7 @@ int main(int argc,char **argv)
+         if (!bytes) { code=-(errno ? errno : EIO); detail="cannot read input"; }
+         if (!o.pipe) fclose(f);
+         if (bytes) {
+-            p.bytes=bytes; errno=0; detail=probe_media(&p);
++            p.bytes=bytes; errno=0; detail=probe_media(&p,&o);
+             if (detail) code=p.error_code ? p.error_code : errno==ENOMEM ? -ENOMEM : -1094995529; /* AVERROR_INVALIDDATA */
+         }
+     }
+diff --git a/ports/ffmpeg/probe/probe.h b/ports/ffmpeg/probe/probe.h
+index 11599cfbb..b06cae6a8 100644
+--- a/ports/ffmpeg/probe/probe.h
++++ b/ports/ffmpeg/probe/probe.h
+@@ -8,12 +8,22 @@
+ 
+ #define NO_TS INT64_MIN
+ 
+-enum Container { WAVE = 1, MATROSKA = 2, AIFF = 3 };
+-enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4, AVC, FLAC, S8, F32BE, F64BE };
++enum Container { WAVE = 1, MATROSKA = 2, AIFF = 3, RAW_PCM };
++enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4, AVC, FLAC, S8, F32BE, F64BE,
++             F32LE, F64LE, U16LE, U16BE, U24LE, U24BE, U32LE, U32BE, VIDC, CODEC_COUNT };
++struct CodecInfo { const char *name, *long_name, *sample_fmt; unsigned bits; const char *demux_long_name; };
++extern const struct CodecInfo probe_codecs[CODEC_COUNT];
++enum Codec probe_pcm_codec(const char *name);
++const char *probe_layout_name(uint64_t mask);
++uint64_t probe_layout_mask(const char *name);
+ enum Section { PACKET, STREAM, CHAPTER, FORMAT, ERROR_SECTION, N_SECTIONS };
+ enum Writer { DEFAULT_WRITER, JSON_WRITER, COMPACT_WRITER, FLAT_WRITER, INI_WRITER };
+ enum Escape { RAW_ESCAPE, C_ESCAPE, CSV_ESCAPE };
+ struct Options {
++    enum Container forced;
++    enum Codec raw_codec;
++    const char *format_name;
++    uint64_t rate, channel_mask;
+     enum Writer writer;
+     enum Escape escape;
+     char separator;
+@@ -45,6 +55,7 @@ struct Packet {
+ };
+ struct Probe {
+     enum Container format;
++    const char *format_name,*format_long_name;
+     const uint8_t *bytes;
+     size_t size;
+     struct Stream streams[64];
+@@ -60,7 +71,7 @@ struct Probe {
+     bool pipe, want_chapters, chapter_ids_ordered;
+     int error_code;
+ };
+-const char *probe_media(struct Probe *p);
++const char *probe_media(struct Probe *p,const struct Options *opts);
+ bool probe_aiff_tags(struct Probe *p,uint64_t end);
+ bool probe_wave_tags(struct Probe *p,uint64_t data_at,uint64_t *declared);
+ bool probe_mkv_info(struct Probe *p,uint64_t media);
+diff --git a/ports/ffmpeg/probe/probe.vive b/ports/ffmpeg/probe/probe.vive
+index c6a5f0961..7662ea76e 100644
+--- a/ports/ffmpeg/probe/probe.vive
++++ b/ports/ffmpeg/probe/probe.vive
+@@ -3,6 +3,7 @@
+ # libavformat/demux.c and libavutil/rational.c. See ../upstream/licenses/COPYING.LGPLv2.1.
+ import ../avutil/time/time.vive
+ import ../aiff/container.vive
++import ../pcm/format/packet.vive
+ 
+ # Identify only the checked container families supported by this frontend.
+ proc probe_format in src:bytes format?:word score?:word ok = format score err =
+@@ -41,7 +42,7 @@ end
+ # Codec IDs here are local to the probe. 1..4 select unsigned U8 or signed
+ # 16/24/32-bit PCM, 5/6 companded A-law/mu-law, 7..9 big-endian S16/24/32.
+ proc probe_wave_stream in tag:word channels:word rate:word align:word big:word codec?:word bits?:word batch?:word ok = codec bits batch err =
+-  locals width:word tail:word limit:word frames:word next:word canonical:word depth:word
++  locals width:word tail:word canonical:word depth:word
+   lt 0 rate ?
+   lt 0 channels ?
+   lt 0 align ?
+@@ -71,20 +72,9 @@ mulaw:
+ compressed:
+   set depth 8
+ target:
+-  # ff_pcm_default_packet_size chooses the greatest power of two up to
+-  # one tenth of a second, falling back to at least one complete frame.
+-  divmod limit tail rate 10 ?
+-  set frames 1
+-next_power:
+-  mul next frames 2
+-  le next limit -> double done
+-double:
+-  set frames next
+-  jump next_power
+-done:
++  call pcm_packet_size align depth rate channels 0 batch ?
+   set codec canonical
+   set bits depth
+-  mul batch frames align
+   return ok
+ end
+ 
+diff --git a/ports/ffmpeg/probe/raw.vive b/ports/ffmpeg/probe/raw.vive
+new file mode 100644
+index 000000000..62771af99
+--- /dev/null
++++ b/ports/ffmpeg/probe/raw.vive
+@@ -0,0 +1,45 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Raw PCM packet scheduling and estimated stream duration from FFmpeg pcm.c and demux.c.
++import probe.vive
++
++proc probe_raw_stream in align:word bits:word rate:word channels:word extent:word pipe:word batch?:word ticks?:word micros?:word ok = batch ticks micros err =
++  locals frames?:word us?:word request?:word unit:word
++  call pcm_packet_size align bits rate channels 0 request ?
++  eq pipe 0 -> file unknown
++file:
++  eq extent 0 -> unknown duration
++duration:
++  set unit 1
++  call probe_rescale extent unit align frames ?
++  set unit 1000000
++  call probe_rescale frames unit rate us ?
++  set batch request
++  set ticks frames
++  eq us 0 -> zero_us timed_us
++zero_us:
++  set micros 0x8000000000000000
++  return ok
++timed_us:
++  set micros us
++  return ok
++unknown:
++  set batch request
++  set ticks 0x8000000000000000
++  set micros 0x8000000000000000
++  return ok
++end
++
++proc probe_raw_packet in src:bytes used:word batch:word align:word length?:word pts?:word duration?:word ok = length pts duration err =
++  locals size:word pos?:word n?:word stamp?:word dt?:word
++  bytes.len size src
++  call probe_wave_packet src 0 size used batch align pos n stamp dt ?
++  set length n
++  set duration dt
++  eq dt 0 -> untimed timed
++untimed:
++  set pts 0x8000000000000000
++  return ok
++timed:
++  set pts stamp
++  return ok
++end
+diff --git a/ports/ffmpeg/probe/raw_check.py b/ports/ffmpeg/probe/raw_check.py
+new file mode 100644
+index 000000000..be79efbad
+--- /dev/null
++++ b/ports/ffmpeg/probe/raw_check.py
+@@ -0,0 +1,64 @@
++"""Compare the standalone raw PCM probe with pinned FFprobe on files and stdin."""
++import argparse
++import json
++from pathlib import Path
++import re
++import sys
++
++sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
++from probe.check import difference, run
++
++
++def compare(app, stock, upstream, work, changed=None):
++    table = (upstream / "libavformat/pcmdec.c").read_text()
++    names = re.findall(r"^PCMDEF(?:_EXT)?\((\w+),", table, re.MULTILINE) + ["sln"]
++    work.mkdir(parents=True, exist_ok=True)
++    rows = []
++    for name in names:
++        for rate, layout, size in [(None, None, 0), (None, None, 1), (8000, "mono", 4099),
++                                   (44100, "stereo", 17029), (48000, "5.1", 27113)]:
++            path = work / (name + ".raw")
++            path.write_bytes((bytes(range(32)) * ((size + 31) // 32))[:size])
++            opts = ["-f", name]
++            if rate:
++                opts += ["-sample_rate", str(rate), "-ch_layout", layout]
++            public = [*opts, "-show_packets", "-show_streams", "-show_format", "-count_packets", "-show_data"]
++            checks = []
++            for pipe in (False, True):
++                a, b = [run(x, public, path, pipe) for x in (stock, app)]
++                assert a.returncode == b.returncode == 0, (name, a.stderr, b.stderr)
++                old, new = [json.loads(x.stdout) for x in (a, b)]
++                error = difference(old, new)
++                assert not error, (name, rate, layout, size, pipe, error)
++                packets = old["packets"]
++                assert sum(int(x["size"]) for x in packets) == size
++                if size == 4099:
++                    for writer in ("default", "compact", "csv", "flat", "ini"):
++                        a, b = [run(x, public, path, pipe, writer) for x in (stock, app)]
++                        assert a.returncode == b.returncode == 0 and a.stdout == b.stdout, (name, pipe, writer)
++                checks.append({"transport": "pipe" if pipe else "file", "packets": len(packets),
++                               "packet_bytes": size, "duration_ts": old["streams"][0].get("duration_ts"),
++                               "format_duration": old["format"].get("duration")})
++            rows.append({"name": name, "rate": rate, "layout": layout, "checks": checks})
++    result = {"names": names, "profiles": rows}
++    if changed:
++        path = work / "s16le.raw"
++        opts = ["-f", "s16le", "-show_entries", "packet=pts,size"]
++        observations = {label: json.loads(run(exe, opts, path).stdout)["packets"]
++                        for label, exe in (("stock", stock), ("vive", app), ("changed", changed))}
++        assert observations["stock"] == observations["vive"]
++        assert observations["stock"][0]["pts"] == 0 and observations["changed"][0]["pts"] == 1
++        assert [p["size"] for p in observations["stock"]] == [p["size"] for p in observations["changed"]]
++        result["changed_checked_timestamps"] = observations
++    return result
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for option in ("app", "stock", "upstream", "work", "report"):
++        p.add_argument("--" + option, type=Path, required=True)
++    p.add_argument("--changed", type=Path)
++    a = p.parse_args()
++    results = compare(a.app, a.stock, a.upstream, a.work, a.changed)
++    a.report.write_text(json.dumps(results, indent=2) + "\n")
++    print(f"{len(results['profiles'])} raw PCM profiles; files, stdin and initialized payloads")
+diff --git a/ports/ffmpeg/probe/read.c b/ports/ffmpeg/probe/read.c
+index 10a59acd7..ee3665c02 100644
+--- a/ports/ffmpeg/probe/read.c
++++ b/ports/ffmpeg/probe/read.c
+@@ -1,5 +1,6 @@
+ /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+ #include "probe.h"
++#include "../pcm/header/pcm_header_vive.h"
+ #include "../matroska/matroska.h"
+ #include <errno.h>
+ #include <math.h>
+@@ -248,13 +249,54 @@ static const char *read_mkv(struct Probe *p)
+     }
+     return NULL;
+ }
+-const char *probe_media(struct Probe *p)
++extern bool vive_probe_raw_stream(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,
++                                  uint64_t *,uint64_t *,uint64_t *);
++extern bool vive_probe_raw_packet(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,
++                                  uint64_t *,uint64_t *,uint64_t *);
++static const char *read_raw_pcm(struct Probe *p,const struct Options *opts)
++{
++    const struct CodecInfo *codec=&probe_codecs[opts->raw_codec];
++    struct Stream *s=add_stream(p);
++    bool sln=!strcmp(opts->format_name,"sln");
++    p->format_name=opts->format_name;
++    p->format_long_name=sln ? "Asterisk raw pcm" : codec->demux_long_name ? codec->demux_long_name : codec->long_name;
++    s->codec=opts->raw_codec;
++    s->mask=opts->channel_mask ? opts->channel_mask : 4;
++    s->second=(uint64_t)__builtin_popcountll(s->mask);
++    s->bits=codec->bits;
++    if (!strcmp(codec->sample_fmt,"s32")) s->raw_bits=s->bits;
++    uint64_t rate=opts->rate ? opts->rate : sln ? 8000 : 44100;
++    uint64_t align,changed,little,batch,ticks,us;
++    if (!pcm_vive_header(NULL,NULL,rate,s->second,s->bits,&s->first,&changed,&little,&align) ||
++        !vive_probe_raw_stream(align,s->bits,s->first,s->second,p->size,p->pipe,&batch,&ticks,&us)) return "raw PCM header";
++    s->time_num=1; s->time_den=s->first; s->duration=(int64_t)ticks;
++    p->duration_us=(int64_t)us; p->bit_rate=s->first*s->second*s->bits;
++    for (uint64_t used=0;used<p->size;) {
++        uint64_t n,pts,dt;
++        if (!vive_probe_raw_packet(p->bytes,p->size,used,batch,align,&n,&pts,&dt)) return "raw PCM packet";
++        if (!add_packet(p,(struct Packet){.pos=used,.at=used,.size=n,.pts=(int64_t)pts,
++                                         .dts=(int64_t)pts,.duration=(int64_t)dt,.key=true})) return "packet allocation";
++        used+=n;
++    }
++    return NULL;
++}
++const char *probe_media(struct Probe *p,const struct Options *opts)
+ {
+     uint64_t container;
+     p->start_us=p->duration_us=NO_TS;
+-    if (!vive_probe_format(p->bytes,p->size,&container,&p->score)) return "unknown container";
+-    p->format=(enum Container)container;
+-    const char *error=p->format==AIFF ? read_aiff(p) : p->format==WAVE ? read_wave(p) : read_mkv(p);
++    if (opts->forced) p->format=opts->forced;
++    else {
++        if (!vive_probe_format(p->bytes,p->size,&container,&p->score)) return "unknown container";
++        p->format=(enum Container)container;
++    }
++    static const char *names[]={NULL,"wav","matroska,webm","aiff"};
++    static const char *long_names[]={NULL,"WAV / WAVE (Waveform Audio)","Matroska / WebM","Audio IFF"};
++    const char *error;
++    if (p->format==RAW_PCM) error=read_raw_pcm(p,opts);
++    else {
++        p->format_name=names[p->format]; p->format_long_name=long_names[p->format];
++        error=p->format==AIFF ? read_aiff(p) : p->format==WAVE ? read_wave(p) : read_mkv(p);
++    }
+     if (!error && p->chapter_count && !probe_chapter_ends(p)) return "chapter end time";
+     if (!error && !p->pipe && p->duration_us>0 &&
+         !vive_av_rescale_rnd(p->size,8000000,(uint64_t)p->duration_us,0,&p->bit_rate)) return "container bitrate";
+diff --git a/ports/ffmpeg/probe/wave.vive b/ports/ffmpeg/probe/wave.vive
+index d2ba20f2e..986a6cfa7 100644
+--- a/ports/ffmpeg/probe/wave.vive
++++ b/ports/ffmpeg/probe/wave.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Read the bounded pre-data metadata recognized by the WAVE demuxer. fact
+ # and ds64 may declare sample duration even when stdin cannot tell its size.
+diff --git a/ports/ffmpeg/probe/writer.c b/ports/ffmpeg/probe/writer.c
+index 83a05caf1..e9398e869 100644
+--- a/ports/ffmpeg/probe/writer.c
++++ b/ports/ffmpeg/probe/writer.c
+@@ -6,24 +6,6 @@
+ #include <string.h>
+ #include <strings.h>
+ 
+-struct CodecName { const char *name,*long_name,*sample_fmt; };
+-static const struct CodecName codecs[] = {
+-    [U8]={"pcm_u8","PCM unsigned 8-bit","u8"},
+-    [S16LE]={"pcm_s16le","PCM signed 16-bit little-endian","s16"},
+-    [S24LE]={"pcm_s24le","PCM signed 24-bit little-endian","s32"},
+-    [S32LE]={"pcm_s32le","PCM signed 32-bit little-endian","s32"},
+-    [ALAW]={"pcm_alaw","PCM A-law / G.711 A-law","s16"},
+-    [MULAW]={"pcm_mulaw","PCM mu-law / G.711 mu-law","s16"},
+-    [S16BE]={"pcm_s16be","PCM signed 16-bit big-endian","s16"},
+-    [S24BE]={"pcm_s24be","PCM signed 24-bit big-endian","s32"},
+-    [S32BE]={"pcm_s32be","PCM signed 32-bit big-endian","s32"},
+-    [MPEG4]={"mpeg4","MPEG-4 part 2",NULL},
+-    [AVC]={"h264","H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",NULL},
+-    [FLAC]={"flac","FLAC (Free Lossless Audio Codec)",NULL},
+-    [S8]={"pcm_s8","PCM signed 8-bit","u8"},
+-    [F32BE]={"pcm_f32be","PCM 32-bit floating point big-endian","flt"},
+-    [F64BE]={"pcm_f64be","PCM 64-bit floating point big-endian","dbl"}
+-};
+ struct Object {
+     FILE *out;
+     const char *fields;
+@@ -231,16 +213,7 @@ static void dump(struct Object *o,const char *k,const uint8_t *p,size_t n)
+     end_field(o);
+ }
+ static const char *type(const struct Stream *s) { return s->video ? "video" : "audio"; }
+-static const char *layout(uint64_t mask)
+-{
+-    switch (mask) {
+-    case 4: return "mono"; case 3: return "stereo"; case 0xb: return "2.1";
+-    case 7: return "3.0"; case 0x103: return "3.0(back)"; case 0x107: return "4.0";
+-    case 0x33: return "quad"; case 0x37: return "5.0"; case 0x607: return "5.0(side)";
+-    case 0x3f: return "5.1"; case 0x60f: return "5.1(side)"; case 0x70f: return "6.1";
+-    case 0x63f: return "7.1"; default: return NULL;
+-    }
+-}
++
+ static bool selected(const struct Probe *p,size_t index,const char *selector)
+ {
+     if (!selector) return true;
+@@ -290,7 +263,7 @@ static const char *avc_profile(const struct Stream *s)
+ }
+ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct Options *opts)
+ {
+-    const struct Stream *s=&p->streams[i]; const struct CodecName *c=&codecs[s->codec]; char buf[100];
++    const struct Stream *s=&p->streams[i]; const struct CodecInfo *c=&probe_codecs[s->codec]; char buf[100];
+     num(o,"index",i); str(o,"codec_name",c->name); str(o,"codec_long_name",c->long_name);
+     const char *profile=s->codec==AVC ? avc_profile(s) : s->codec==MPEG4 && s->profile<16 ? profiles[s->profile] : NULL;
+     if (profile) str(o,"profile",profile);
+@@ -323,10 +296,10 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct
+     } else {
+         if (s->codec==FLAC) str(o,"mime_codec_string","flac");
+         str(o,"sample_fmt",s->codec==FLAC ? (s->raw_bits<=16 ? "s16" : "s32") : c->sample_fmt); number_string(o,"sample_rate",s->first); num(o,"channels",s->second);
+-        const char *channels=s->layout_name ? s->layout_name : layout(s->mask); if (channels) str(o,"channel_layout",channels);
+-        else if (p->format==AIFF) optional(o,"channel_layout","unknown");
++        const char *channels=s->layout_name ? s->layout_name : probe_layout_name(s->mask); if (channels) str(o,"channel_layout",channels);
++        else if (p->format==AIFF || p->format==RAW_PCM) optional(o,"channel_layout","unknown");
+         num(o,"bits_per_sample",s->bits); num(o,"initial_padding",0);
+-        if (p->format==AIFF) missing(o,"id");
++        if (p->format==AIFF || p->format==RAW_PCM) missing(o,"id");
+         str(o,"r_frame_rate","0/0"); str(o,"avg_frame_rate","0/0");
+     }
+     snprintf(buf,sizeof(buf),"%" PRIu64 "/%" PRIu64,s->time_num,s->time_den); str(o,"time_base",buf);
+@@ -334,12 +307,12 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct
+     ticks(o,"duration_ts",s->duration); timestamp(o,"duration",s->duration,s->time_num,s->time_den);
+     if (s->bits) number_string(o,"bit_rate",s->first*s->second*s->bits);
+     else missing(o,"bit_rate");
+-    if (p->format==AIFF) missing(o,"max_bit_rate");
++    if (p->format==AIFF || p->format==RAW_PCM) missing(o,"max_bit_rate");
+     if (s->raw_bits) number_string(o,"bits_per_raw_sample",s->raw_bits);
+-    else if (p->format==AIFF) missing(o,"bits_per_raw_sample");
++    else if (p->format==AIFF || p->format==RAW_PCM) missing(o,"bits_per_raw_sample");
+     if (s->frames) number_string(o,"nb_frames",s->frames);
+-    else if (p->format==AIFF) missing(o,"nb_frames");
+-    if (p->format==AIFF) missing(o,"nb_read_frames");
++    else if (p->format==AIFF || p->format==RAW_PCM) missing(o,"nb_frames");
++    if (p->format==AIFF || p->format==RAW_PCM) missing(o,"nb_read_frames");
+     if ((opts->count || opts->section[PACKET]) && s->packet_count) number_string(o,"nb_read_packets",s->packet_count);
+     else missing(o,"nb_read_packets");
+     if (opts->data) dump(o,"extradata",p->bytes+s->private_at,s->private_size);
+@@ -351,8 +324,8 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct
+ static void format(struct Object *o,const struct Probe *p,const struct Options *opts)
+ {
+     str(o,"filename",!strcmp(opts->path,"-") ? "fd:" : opts->path); num(o,"nb_streams",p->stream_count);
+-    num(o,"nb_programs",0); num(o,"nb_stream_groups",0); str(o,"format_name",p->format==WAVE ? "wav" : p->format==AIFF ? "aiff" : "matroska,webm");
+-    str(o,"format_long_name",p->format==WAVE ? "WAV / WAVE (Waveform Audio)" : p->format==AIFF ? "Audio IFF" : "Matroska / WebM");
++    num(o,"nb_programs",0); num(o,"nb_stream_groups",0); str(o,"format_name",p->format_name);
++    str(o,"format_long_name",p->format_long_name);
+     timestamp(o,"start_time",p->start_us,1,1000000); timestamp(o,"duration",p->duration_us,1,1000000);
+     if (!p->pipe) number_string(o,"size",p->size); else missing(o,"size");
+     if (p->bit_rate) number_string(o,"bit_rate",p->bit_rate); else missing(o,"bit_rate");
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
+diff --git a/ports/ffmpeg/wav_layout.vive b/ports/ffmpeg/wav_layout.vive
+index 4805f599a..bec92ede2 100644
+--- a/ports/ffmpeg/wav_layout.vive
++++ b/ports/ffmpeg/wav_layout.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ proc wav_fmt_size in format:word rate:word bits:word mask:word size?:word ok = size err =
+   lt 48000 rate -> extended precision
+ precision:
+diff --git a/ports/ffmpeg/wav_stream.vive b/ports/ffmpeg/wav_stream.vive
+index daa58c76c..c28c2f5d0 100644
+--- a/ports/ffmpeg/wav_stream.vive
++++ b/ports/ffmpeg/wav_stream.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # The outer RIFF size counts everything after its size field, including WAVE.
+ # An all-ones word denotes a stream whose boundary is physical EOF.
+ proc wav_stream_start in src:bytes remaining?:word ok = remaining err =

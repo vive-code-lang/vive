@@ -1,0 +1,2902 @@
+diff --git a/core/Vive/BitCount.lean b/core/Vive/BitCount.lean
+new file mode 100644
+index 000000000..0c1aa928d
+--- /dev/null
++++ b/core/Vive/BitCount.lean
+@@ -0,0 +1,32 @@
++import Std
++
++namespace Vive
++
++/-- Count zeros from either end of a 64-bit word. Zero has 64 zero bits. -/
++inductive BitEnd where
++  | high | low
++  deriving Repr, Inhabited, DecidableEq
++
++def BitEnd.count (side : BitEnd) (v : UInt64) : UInt64 :=
++  if v == 0 then 64 else match side with
++  | .high => (63 - v.toNat.log2).toUInt64
++  | .low => (v &&& (0 - v)).toNat.log2.toUInt64
++
++theorem BitEnd.count_le (side : BitEnd) (v : UInt64) : (side.count v).toNat ≤ 64 := by
++  unfold count
++  split
++  · decide
++  · cases side with
++    | high =>
++      apply Nat.le_trans (Nat.mod_le ..)
++      omega
++    | low =>
++      apply Nat.le_trans (Nat.mod_le ..)
++      have h := UInt64.toNat_lt (v &&& (0 - v))
++      have bound : (v &&& (0 - v)).toNat.log2 < 64 := by
++        by_cases hz : (v &&& (0 - v)).toNat = 0
++        · rw [hz, Nat.log2_zero]; decide
++        · exact (Nat.log2_lt (by omega)).2 h
++      omega
++
++end Vive
+diff --git a/core/Vive/IEEE.lean b/core/Vive/IEEE.lean
+new file mode 100644
+index 000000000..8aafbe8bc
+--- /dev/null
++++ b/core/Vive/IEEE.lean
+@@ -0,0 +1,132 @@
++import Std
++
++/-! Executable scalar IEEE reference. Finite intermediates use unbounded integers.
++    Only pack rounds. A finite input represents significand × 2^scale. -/
++namespace Vive.IEEE
++
++inductive Precision where | binary32 | binary64
++  deriving Repr, DecidableEq, Inhabited
++
++def Precision.spelling : Precision → String | .binary32 => "f32" | .binary64 => "f64"
++
++inductive Binary where | add | sub | mul | div
++  deriving Repr, Inhabited
++
++def Precision.fractionBits : Precision → Nat | .binary32 => 23 | .binary64 => 52
++def Precision.exponentBits : Precision → Nat | .binary32 => 8 | .binary64 => 11
++def Precision.width (p : Precision) := 1 + p.exponentBits + p.fractionBits
++def Precision.bias (p : Precision) : Int := Int.ofNat (2^(p.exponentBits-1) - 1)
++def Precision.unit (p : Precision) : Nat := 2^p.fractionBits
++def Precision.special (p : Precision) : Nat := 2^p.exponentBits - 1
++abbrev Raw (p : Precision) := BitVec p.width
++
++inductive Number where
++  | finite (negative : Bool) (significand : Nat) (scale : Int)
++  | infinity (negative : Bool)
++  | nan (negative quiet : Bool) (fraction : Nat)
++  deriving Repr
++
++private def fields (p : Precision) (negative : Bool) (exponent fraction : Nat) : Raw p :=
++  BitVec.ofNat p.width ((if negative then 2^(p.width-1) else 0) + exponent*p.unit + fraction)
++
++def decode (p : Precision) (raw : Raw p) : Number :=
++  let n := raw.toNat
++  let negative := decide (2^(p.width-1) ≤ n)
++  let exponent := (n / p.unit) % (2^p.exponentBits)
++  let fraction := n % p.unit
++  if exponent == p.special then
++    if fraction == 0 then .infinity negative
++    else .nan negative (decide (p.unit/2 ≤ fraction)) fraction
++  else if exponent == 0 then .finite negative fraction (1 - p.bias - p.fractionBits)
++  else .finite negative (p.unit + fraction) (Int.ofNat exponent - p.bias - p.fractionBits)
++
++def zero (p : Precision) (negative : Bool) : Raw p := fields p negative 0 0
++def infinity (p : Precision) (negative : Bool) : Raw p := fields p negative p.special 0
++def quietNaN (p : Precision) : Raw p := fields p false p.special (p.unit/2)
++
++/-- Exact floor(log2(n/d)) for positive integers. -/
++private def logRatio (n d : Nat) : Int :=
++  let k := Int.ofNat n.log2 - Int.ofNat d.log2
++  let reaches := if 0 ≤ k then d * 2^k.toNat ≤ n else d ≤ n * 2^(-k).toNat
++  if reaches then k else k-1
++
++/-- Round (n/d) × 2^shift to the nearest integer. A tie chooses an even result. -/
++def nearestEven (n d : Nat) (shift : Int) : Nat :=
++  let a := n * 2^(max shift 0).toNat
++  let b := d * 2^(max (-shift) 0).toNat
++  let q := a/b
++  let twice := 2*(a%b)
++  if b < twice || (b == twice && q%2 == 1) then q+1 else q
++
++private def pack (p : Precision) (negative : Bool) (n d : Nat) (scale : Int) : Raw p :=
++  if n == 0 then zero p negative else
++  let e := max (1-p.bias) (logRatio n d + scale)
++  if p.bias < e then infinity p negative else
++  let rounded := nearestEven n d (scale - e + p.fractionBits)
++  if rounded < p.unit then fields p negative 0 rounded else
++  let carry := 2*p.unit ≤ rounded
++  let exponent := if carry then e+1 else e
++  let significand := if carry then rounded/2 else rounded
++  if p.bias < exponent then infinity p negative
++  else fields p negative (exponent+p.bias).toNat (significand-p.unit)
++
++private def signed (negative : Bool) (n : Nat) : Int :=
++  if negative then -(Int.ofNat n) else Int.ofNat n
++
++private def invalid : Number := .nan false true 0
++
++private def sum : Number → Number → Number
++  | .nan .., _ | _, .nan .. => invalid
++  | .infinity s, .infinity t => if s == t then .infinity s else invalid
++  | .infinity s, _ | _, .infinity s => .infinity s
++  | .finite s a e, .finite t b f =>
++    let common := min e f
++    let z := signed s (a * 2^(e-common).toNat) + signed t (b * 2^(f-common).toNat)
++    let negative := if z == 0 then s && t else decide (z < 0)
++    .finite negative z.natAbs common
++
++private def product : Number → Number → Number
++  | .nan .., _ | _, .nan .. => invalid
++  | .infinity _, .finite _ 0 _ | .finite _ 0 _, .infinity _ => invalid
++  | .infinity s, .infinity t | .infinity s, .finite t .. | .finite s .., .infinity t =>
++    .infinity (s != t)
++  | .finite s a e, .finite t b f => .finite (s != t) (a*b) (e+f)
++
++private def finish (p : Precision) : Number → Raw p
++  | .nan .. => quietNaN p
++  | .infinity s => infinity p s
++  | .finite s n e => pack p s n 1 e
++
++def negate (p : Precision) (a : Raw p) : Raw p :=
++  a ^^^ BitVec.ofNat p.width (2^(p.width-1))
++
++def add (p : Precision) (a b : Raw p) := finish p (sum (decode p a) (decode p b))
++def sub (p : Precision) (a b : Raw p) := add p a (negate p b)
++def mul (p : Precision) (a b : Raw p) := finish p (product (decode p a) (decode p b))
++
++def div (p : Precision) (a b : Raw p) : Raw p :=
++  match decode p a, decode p b with
++  | .nan .., _ | _, .nan .. | .infinity _, .infinity _ | .finite _ 0 _, .finite _ 0 _ => quietNaN p
++  | .infinity s, .finite t .. | .finite s .., .finite t 0 _ => infinity p (s != t)
++  | .finite s .., .infinity t => zero p (s != t)
++  | .finite s n e, .finite t d f => pack p (s != t) n d (e-f)
++
++/-- There is one rounding after the exact product and exact addition. -/
++def fma (p : Precision) (a b c : Raw p) :=
++  finish p (sum (product (decode p a) (decode p b)) (decode p c))
++
++def convert (src dst : Precision) (a : Raw src) := finish dst (decode src a)
++def ofWord (p : Precision) (a : UInt64) := pack p false a.toNat 1 0
++
++/-- Moves and bit interchange use Raw unchanged. Arithmetic admits any quiet
++    NaN when the reference result is NaN. All other bit patterns must agree. -/
++def agrees (p : Precision) (reference actual : Raw p) : Bool :=
++  match decode p reference, decode p actual with
++  | .nan .., .nan _ true _ => true
++  | .nan .., _ => false
++  | _, _ => reference == actual
++
++def Binary.apply (op : Binary) (p : Precision) (a b : Raw p) : Raw p := match op with
++  | .add => IEEE.add p a b | .sub => IEEE.sub p a b | .mul => IEEE.mul p a b | .div => IEEE.div p a b
++
++end Vive.IEEE
+diff --git a/core/Vive/SystemOps.lean b/core/Vive/SystemOps.lean
+index 5111a97d1..eecaa98cb 100644
+--- a/core/Vive/SystemOps.lean
++++ b/core/Vive/SystemOps.lean
+@@ -1,4 +1,5 @@
+ import Vive.Language
++import Vive.BitCount
+ import Vive.SystemViewCheck
+ 
+ namespace Vive.System
+@@ -37,7 +38,7 @@ def Bin.eval : Bin → Word → Word → Word
+   | .shl => fun a b => a <<< (b % 64)
+ 
+ def trailingZeros (v : Word) : Word :=
+-  if v == 0 then 64 else (v &&& (0 - v)).toNat.log2.toUInt64
++  BitEnd.low.count v
+ 
+ def Cmp.eval : Cmp → Word → Word → Bool
+   | .eq => (· == ·)
+diff --git a/core/Vive/Values/Aliases.lean b/core/Vive/Values/Aliases.lean
+index 7fdb2adc4..6d0394e79 100644
+--- a/core/Vive/Values/Aliases.lean
++++ b/core/Vive/Values/Aliases.lean
+@@ -60,29 +60,31 @@ def nameArg (source : String) : Result (String × List String) := do
+   return (name, args.map TypeExpr.render)
+ 
+ private def builtinAtom : String → Option Ty
++  | "f32" => some (.fp .binary32) | "f64" => some (.fp .binary64)
+   | "word" => some .word | "owner" => some .owner | "span" => some .span
+   | "bytes" => some .bytes | "mutbytes" => some .mutbytes | _ => none
+ 
+ def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref", "slice"].contains name
+ 
+-/-- A procedure can declare `K:key`; records and aliases need only names. -/
+-def declaredProc (source : String) : Result (String × List String × List String) := do
++/-- A procedure can require structural keys or ordering alone. -/
++def declaredProc (source : String) : Result (String × List String × List String × List String) := do
+   let (name, args) ← application source
+   let binds ← args.mapM fun arg => do
+-    let (param, key) ← match (arg.splitOn ":").map String.trim with
+-      | [n] => pure (n, false)
+-      | [n, "key"] => pure (n, true)
+-      | _ => throw s!"expected a type parameter name or 'name:key', got '{arg}'"
++    let (param, bound) ← match (arg.splitOn ":").map String.trim with
++      | [n] => pure (n, "")
++      | [n, "key"] => pure (n, "key")
++      | [n, "ord"] => pure (n, "ord")
++      | _ => throw s!"expected a type parameter name, 'name:key', or 'name:ord', got '{arg}'"
+     let n ← SourceSlots.identifier param
+     if reservedTypeName n then throw s!"reserved type name '{n}'"
+-    return (n, key)
++    return (n, bound)
+   let params := binds.map Prod.fst
+   unless params.Nodup do throw s!"duplicate type parameter in '{name}'"
+-  return (name, params, (binds.filter Prod.snd).map Prod.fst)
++  return (name, params, (binds.filter (·.2 == "key")).map Prod.fst, (binds.filter (·.2 == "ord")).map Prod.fst)
+ 
+ def declaredName (source : String) : Result (String × List String) := do
+-  let (name, params, keys) ← declaredProc source
+-  unless keys.isEmpty do throw "key constraints belong in procedure declarations"
++  let (name, params, keys, orders) ← declaredProc source
++  unless keys.isEmpty && orders.isEmpty do throw "type constraints belong in procedure declarations"
+   return (name, params)
+ 
+ def parseAlias (location : String) (words : List String) : Result Alias := do
+diff --git a/core/Vive/Values/CLayout.lean b/core/Vive/Values/CLayout.lean
+index b3686d25b..cc1e9017f 100644
+--- a/core/Vive/Values/CLayout.lean
++++ b/core/Vive/Values/CLayout.lean
+@@ -12,7 +12,7 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
+ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (List Ty) := do
+   if seen.contains t then return seen
+   match t with
+-  | .word | .owner | .span | .bytes | .mutbytes => return seen ++ [t]
++  | .word | .fp _ | .owner | .span | .bytes | .mutbytes => return seen ++ [t]
+   | .var n => throw ("unresolved native type parameter: " ++ n)
+   | .buf e | .slots e | .compact e | .ref e | .slice e => return (← visitType p seen e) ++ [t]
+   | .named .. =>
+@@ -25,7 +25,8 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
+   return ⟨← roots.foldlM (visitType p) []⟩
+ 
+ def Layout.ctype (l : Layout) : Ty → String
+-  | .word => "uint64_t"
++  | .fp .binary32 => "uint32_t"
++  | .word | .fp .binary64 => "uint64_t"
+   | .owner => "vv_owner"
+   | .span => "vv_span"
+   | .slice _ => "vv_slice"
+@@ -72,7 +73,7 @@ private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.id
+     descriptor. Only a checked explicit drop calls one of these functions. -/
+ def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
+   match t with
+-  | .word | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
++  | .word | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
+   | .owner => "vv_owner_drop(&(" ++ place ++ "));"
+   | _ => dropName l t ++ "(&(" ++ place ++ "));"
+ 
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index f28aa1928..5c93d51b3 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -1,7 +1,9 @@
+ import Vive.Values.Syntax
++import Vive.Values.ScalarInputs
+ import Vive.Values.Disposal
+ import Vive.Values.TableCheck
+ import Vive.Values.Loans
++import Vive.Values.VacantSuffix
+ 
+ /-! Check element procedures once, with the element type abstract. Each edge of a
+     fallible move carries its own ownership state; a caller applies exactly the
+@@ -26,7 +28,7 @@ private def checkParams (params : List String) : Result Unit := do
+     if reservedTypeName name then throw s!"reserved type parameter '{name}'"
+ 
+ private partial def validTy (p : Program) (params : List String) : Ty → Result Unit
+-  | .word | .owner => pure ()
++  | .word | .fp _ | .owner => pure ()
+   | .span => throw "a borrowed span cannot be stored or used as a type argument"
+   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
+   | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
+@@ -39,7 +41,7 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
+   | .buf e | .slots e | .compact e => validTy p params e
+ 
+ private partial def recordDeps : Ty → List String
+-  | .word | .owner | .span | .bytes | .mutbytes | .var _ => []
++  | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .var _ => []
+   | .named n args => n :: args.flatMap recordDeps
+   | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
+ 
+@@ -66,25 +68,31 @@ private def checkRecords (p : Program) : Result (List Record) := do
+     pending := rest
+   return sorted
+ 
+-/-- Equality and hashing observe contents, never storage descriptors or addresses.
+-    Definitions have already been checked for cycles and applications for arity. -/
+-private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
++/-- Structural keys observe contents. A record may instead choose fields for
++    shared ordering alone, leaving the other fields outside the comparison. -/
++private partial def eligible (p : Program) (bounded : List String) (ordering : Bool) : Ty → Bool
+   | .word | .owner => true
+-  | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
++  | .fp _ | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
+   | .var n => bounded.contains n
+   | .named n args =>
+     match p.records.find? (·.name == n) with
+     | none => false
+-    | some r => !r.isResource && (r.fieldsAt args).all fun f => keyEligible p bounded f.ty
++    | some r =>
++      if r.hasOrderProjection then
++        ordering && (r.orderFieldsAt args).all fun f => eligible p bounded true f.ty
++      else !r.isResource && (r.fieldsAt args).all fun f => eligible p bounded ordering f.ty
+ 
+ private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
+-  unless keyEligible p d.keyParams t do throw s!"'{t.spelling}' does not satisfy the key bound"
++  unless eligible p d.keyParams false t do throw s!"'{t.spelling}' does not satisfy the key bound"
++
++private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
++  unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
+ 
+ private def checkDecl (d : Proc) : Result Unit := do
+   checkParams d.params
+-  unique "key constraint" d.keyParams
+-  for n in d.keyParams do
+-    unless d.params.contains n do throw s!"unknown key type parameter '{n}'"
++  unique "type constraint" (d.keyParams ++ d.orderParams)
++  for n in d.keyParams ++ d.orderParams do
++    unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
+   unique "slot name" (d.slots.map (·.name))
+   for a in d.args do
+     if let some src := a.loanFrom then
+@@ -107,7 +115,7 @@ private def checkDecl (d : Proc) : Result Unit := do
+   for (name, pc) in d.labels do
+     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
+   if let some symbol := d.foreignSymbol then
+-    unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty &&
++    unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty && d.orderParams.isEmpty &&
+         d.args.all (·.ty == .word) && d.locals.isEmpty && d.labels.isEmpty &&
+         d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone do
+       throw "foreign leaves must be private, non-generic, word-only declarations without a body"
+@@ -204,23 +212,26 @@ def Ty.acceptsCallArg (formal actual : Ty) : Bool := match formal with
+   | .mutbytes => (actual matches .mutbytes)
+   | _ => actual == formal
+ 
+-/-- Only read-only byte formals may repeat a slot within one call. -/
++/-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
+ def Ty.requiresUniqueActual : Ty → Bool
+-  | .bytes => false
++  | .bytes | .word | .fp _ => false
+   | _ => true
+ 
+-def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
++private def checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=
+   let slot := slotAt d i
++  if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
++
++def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
+   if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
+-  else if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
++  else checkCallType d i formal
+ 
+ /-- The concrete invocation checker grants only the formal's permission, and
+-    only a read-only byte formal may share a repeated actual. -/
++    an owning or exclusive whole-view formal cannot share a repeated actual. -/
+ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
+     (ok : checkCallArg d indices i formal = .ok ()) :
+     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
+     formal.acceptsCallArg d.slots[i]!.ty = true := by
+-  simp only [checkCallArg, slotAt] at ok
++  simp only [checkCallArg, checkCallType, slotAt] at ok
+   split at ok
+   · cases ok
+   · split at ok
+@@ -260,6 +271,72 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
+   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
+   exact ⟨eq_of_beq matchesTy, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
+ 
++/-- A prefix ends exactly at its count, even when the caller supplies that count. -/
++def windowBefore (start count next : Arg) : Bool :=
++  decide (start = .lit 0 ∧ count = next) || match start, count, next with
++  | .lit a, .lit n, .lit b => decide (a.toNat + n.toNat ≤ b.toNat)
++  | _, _, _ => false
++
++def windowsApart : Option CallWindow → Option CallWindow → Bool
++  | some a, some b => decide (a.count = .lit 0 ∨ b.count = .lit 0) ||
++    windowBefore a.start a.count b.start || windowBefore b.start b.count a.start
++  | _, _ => false
++
++/-- The second window's start check already validates the whole prefix.
++    Only a non-prefix can supply this check, so two windows never rely on each other. -/
++def CallWindow.needsBounds (w : CallWindow) (args : List Nat) (windows : List CallWindow) : Bool :=
++  if w.start != .lit 0 then true else
++    match args[w.position]? with
++    | none => true
++    | some parent => !windows.any fun v =>
++      args[v.position]? == some parent && v.start == w.count && v.start != .lit 0
++
++structure WindowActual where
++  slot : Nat
++  formal : Ty
++  window : Option CallWindow
++
++/-- Distinct arguments of the same slot may coexist only as shared reads or
++    as byte views whose half-open intervals cannot overlap. -/
++def WindowActual.compatible (a b : WindowActual) : Bool :=
++  a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isByteView && b.formal.isByteView &&
++    ((a.formal == .bytes && b.formal == .bytes) || windowsApart a.window b.window))
++
++private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
++  let name := d.slots[a.slot]!.name
++  let word : Arg → String := fun | .lit v => toString v | .reg i => d.slots[i]!.name
++  match a.window with
++  | none => name
++  | some w => s!"{name}[{word w.start},{word w.count}]"
++
++private def duplicateMessage (d : Proc) : List WindowActual → String
++  | [] => "duplicate slot in call"
++  | a :: rest => match rest.find? (fun b => !a.compatible b) with
++    | some b => if a.formal.isByteView && b.formal.isByteView then
++        s!"duplicate slot in call: cannot prove {a.spelling d} and {b.spelling d} disjoint"
++      else "duplicate slot in call"
++    | none => duplicateMessage d rest
++
++def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
++  unless args.Pairwise (fun a b => a.compatible b = true) do throw (duplicateMessage d args)
++  args.forM fun a => checkCallType d a.slot a.formal
++
++theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
++    (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
++  by_cases h : args.Pairwise (fun a b => a.compatible b = true)
++  · exact h
++  · simp [checkWindowArgs, h, bind, Except.bind] at ok
++
++/-- An owning or reference actual stays unique even in a windowed call. -/
++theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}
++    (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args)
++    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false)
++    (nonScalar : a.formal.isScalar = false ∨ b.formal.isScalar = false) : a.slot ≠ b.slot := by
++  intro same
++  have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
++  rcases other with h | h <;> rcases nonScalar with n | n <;>
++    simp [WindowActual.compatible, same, h, n] at allowed
++
+ /-- A projected actual still occupies its original slot for call compatibility;
+     its scalar bounds are read before any actual is transferred. -/
+ private def callActual (d : Proc) (token : String) (position : Nat) : Result (Nat × Option CallWindow) := do
+@@ -286,11 +363,17 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec
+   for (param, t) in bindings do
+     validTy p d.params t
+     if callee.keyParams.contains param then requireKey p d t
++    if callee.orderParams.contains param then requireOrder p d t
+   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
+   let actuals ← names.zipIdx.mapM fun (token, i) => callActual d token i
+   let indices := actuals.map Prod.fst
+-  checkCallArgs d indices (callArguments indices callee.args bindings)
+-  return .call callee.name types indices (actuals.filterMap Prod.snd)
++  let windows := actuals.filterMap Prod.snd
++  if windows.isEmpty then
++    checkCallArgs d indices (callArguments indices callee.args bindings)
++  else
++    checkWindowArgs d (actuals.zipWith (fun (i, w) (f : Slot) =>
++      ⟨i, f.ty.subst bindings, w⟩) callee.args)
++  return .call callee.name types indices windows
+ 
+ private def wordBin : String → Option Bin
+   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
+@@ -299,6 +382,35 @@ private def wordBin : String → Option Bin
+ private def wordCmp : String → Option Cmp
+   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
+ 
++private def floatSlot (d : Proc) (name : String) : Result (Nat × IEEE.Precision) := do
++  let i ← slotIndex d name
++  let .fp prec := (slotAt d i).ty | throw s!"'{name}' must have type f32 or f64"
++  return (i,prec)
++
++/-- Share the ordinary slot namespace, refusal targets and ownership checker. -/
++private def resolveScalar (d : Proc) (name dst : String) (args : List String) : Result Op := do
++  if name == "fp.bits" then
++    let [a] := args | throw "fp.bits expects one floating operand"
++    let (i,p) ← floatSlot d a
++    return .scalar (← typedSlot d dst .word) (.bits p i)
++  let (i,p) ← floatSlot d dst
++  let r := fun n => typedSlot d n (.fp p)
++  let instr ← match name, args with
++    | "fp.from_bits", [a] => pure (.fromBits p (← wordArg d a))
++    | "fp.of_word", [a] => pure (.ofWord p (← wordArg d a))
++    | "fp.convert", [a] => do
++      let (j,q) ← floatSlot d a
++      if p == q then throw "fp.convert requires two different precisions"
++      pure (.convert q p j)
++    | "fp.neg", [a] => pure (.neg p (← r a))
++    | "fp.add", [a,b] => pure (.binary p .add (← r a) (← r b))
++    | "fp.sub", [a,b] => pure (.binary p .sub (← r a) (← r b))
++    | "fp.mul", [a,b] => pure (.binary p .mul (← r a) (← r b))
++    | "fp.div", [a,b] => pure (.binary p .div (← r a) (← r b))
++    | "fp.fma", [a,b,c] => pure (.fma p (← r a) (← r b) (← r c))
++    | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
++  return .scalar i instr
++
+ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
+   let i := slotIndex d
+   let w := wordArg d
+@@ -320,8 +432,12 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
+     | .slots elem | .ref (.slots elem) => pure (src, elem)
+     | _ => throw s!"'{n}' is not indexed storage or a reference to it"
+   let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
++  if let name :: target :: args := words then
++    if name.startsWith "fp." then return ← resolveScalar d name target args
+   match words with
+   | ["set", x, a] => return .set (← dst x) (← w a)
++  | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
++  | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
+   | ["sext", x, a, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
+   | ["sar", x, a, count, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (← w count)
+   | ["divmod", q, r, a, b] =>
+@@ -364,7 +480,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
+   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
+   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
+   | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
+-    let l ← i left; let t ← refElem d l; requireKey p d t
++    let l ← i left; let t ← refElem d l
++    if op == "ref.cmp" then requireOrder p d t else requireKey p d t
+     return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← typedSlot d right (.ref t))
+   | ["span.open", a, b, start, count] =>
+     let view ← typedSlot d a .span
+@@ -408,10 +525,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
+   | ["compact.close", dst, src] =>
+     let c ← i src
+     return .compactClose (← typedSlot d dst (.buf (← compactElem d c))) c
+-  | [op@"compact.next", src, item] | [op@"compact.keep", src, item] =>
++  | [op@"compact.next", src, item] | [op@"compact.next_back", src, item] | [op@"compact.keep", src, item] =>
+     let c ← i src
+     let j ← typedSlot d item (← compactElem d c)
+-    return if op == "compact.next" then .compactNext c j else .compactKeep c j
++    if op == "compact.keep" then return .compactKeep c j
++    return if op == "compact.next_back" then .compactNextBack c j else .compactNext c j
+   | ["compact.last", dst, src] =>
+     let c ← i src
+     return .compactLast (← localRef d dst (← compactElem d c)) c
+@@ -508,7 +626,7 @@ private def resolveLine (p : Program) (scope : ProcedureScope) (d : Proc) (sourc
+     | _ => throw "expected '-> success failure' or 'else failure'"
+ 
+ private def SlotState.present : SlotState → Option Bool
+-  | .vacant => some false | .maybeWord => none | _ => some true
++  | .vacant => some false | .maybeScalar => none | _ => some true
+ 
+ private abbrev Live := Array SlotState
+ 
+@@ -518,7 +636,7 @@ private def requireState (d : Proc) (s : Live) (i : Nat) (want : Bool) : Result
+     throw s!"'{(slotAt d i).name}' {reason}"
+ 
+ private def newValue (d : Proc) (s : Live) (i : Nat) : Result Unit := do
+-  unless (slotAt d i).ty == .word do requireState d s i false
++  unless (slotAt d i).ty.isScalar do requireState d s i false
+ 
+ private def readWord (d : Proc) (s : Live) : Arg → Result Unit
+   | .lit _ => pure ()
+@@ -543,7 +661,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
+   let unchanged := fun (success : Result Live) => do return (← success, s)
+   match op with
+-  | .set dst a => unchanged do fresh dst; word a; pure (mark s dst true)
++  | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
++  | .set dst a | .countZeros _ dst a => unchanged do fresh dst; word a; pure (mark s dst true)
+   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
+   | .divmod q r a b => unchanged do
+     fresh q; fresh r; word a; word b; pure (mark (mark s q true) r true)
+@@ -581,7 +700,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
+     fresh dst; read buf; pure (mark s dst true)
+   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
+-  | .take buf elem | .compactNext buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
++  | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+   | .exchange buf idx elem => unchanged do need buf; word idx; need elem; pure s
+   | .swap buf left right => unchanged do need buf; word left; word right; pure s
+   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
+@@ -619,22 +738,23 @@ private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
+       if d.liveOnExit ok arg && s[i]! != .borrowed (← slotIndex d name) then
+         throw s!"reference result '{arg.name}' must derive from '{name}'"
+   for (localSlot, i) in d.locals.zipIdx d.args.length do
+-    unless localSlot.ty == .word do requireState d s i false
++    unless localSlot.ty.isScalar do requireState d s i false
+ 
+ private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
+   let mut result := old
+   for (slot, i) in d.slots.zipIdx do
+     if old[i]! != incoming[i]! then
+-      unless slot.ty == .word do throw s!"different ownership states for '{slot.name}' at join"
+-      result := result.set! i .maybeWord
++      unless slot.ty.isScalar do throw s!"different ownership states for '{slot.name}' at join"
++      result := result.set! i .maybeScalar
+   return result
+ 
+ /-- Each new visit either reaches an instruction for the first time or removes at
+-    least one definite word fact. Affine facts must agree immediately. -/
++    least one definite scalar fact. Affine facts must agree immediately. -/
+ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
+   let entry : Live := d.slots.toArray.map fun slot => if slot.live then .live else .vacant
+   let mut seen : Array (Option Live) := Array.replicate code.size none
+   let mut work := [(0, entry)]
++  let vacancies := VacantSuffix.analyze code
+   while !work.isEmpty do
+     let (pc, incoming) := work.head!
+     work := work.tail!
+@@ -657,7 +777,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
+             (fun e => "window preflight and call refusal: " ++ e))
+         | _ => pure onNo
+       work := (yes, onYes) :: work
+-      if op.canTakeFailure then
++      if op.canTakeFailure && !vacancies.any (·.provesPut pc op) then
+         -- Report an illegal propagated exit at its operation, not another site's shared return.
+         if d.body[pc]!.words.getLast? == some refusalLabel then atSource loc (checkReturn d onNo false)
+         work := (no, onNo) :: work
+@@ -696,6 +816,7 @@ def check (p : Program) : Result Checked := do
+   let procs ← p.procs.mapM fun d => do
+     if d.foreignSymbol.isSome then
+       return { decl := d, code := #[], unwind := #[] : CheckedProc }
++    let d ← ScalarInputs.expandLiterals d
+     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
+     let d := expandRefusals d
+     let mut code := #[]
+@@ -704,6 +825,8 @@ def check (p : Program) : Result Checked := do
+     let unwind ← checkFlow p d code
+     pure { decl := d, code := code, unwind : CheckedProc }
+   let checked : Checked := { records, procs }
++  for (caller, source) in procs.zip p.procs do
++    ScalarInputs.checkCalls checked caller source.slots.length
+   finiteNativeInstantiations checked
+   checkDisposal checked
+   checkTables checked
+diff --git a/core/Vive/Values/Compaction.lean b/core/Vive/Values/Compaction.lean
+index 5dc7ab89b..1d6dd74b7 100644
+--- a/core/Vive/Values/Compaction.lean
++++ b/core/Vive/Values/Compaction.lean
+@@ -18,6 +18,12 @@ def next (c : Compaction α) : Option (α × Compaction α) := match c.unread wi
+   | [] => none
+   | x :: xs => some (x, {c with holes := c.holes+1, unread := xs})
+ 
++/-- Taking from the back shortens the unread region. It creates no hole
++    between the kept prefix and the unread front. -/
++def nextBack (c : Compaction α) : Option (α × Compaction α) := do
++  let x ← c.unread.getLast?
++  return (x, { c with unread := c.unread.dropLast })
++
+ def keep (c : Compaction α) (x : α) : Option (Compaction α) :=
+   if c.holes = 0 then none else some {c with kept := c.kept.push x, holes := c.holes-1}
+ 
+@@ -77,6 +83,22 @@ theorem next_perm (c updated : Compaction α) (x : α) (h : c.next = some (x, up
+       obtain ⟨rfl, rfl⟩ := h
+       exact (List.perm_middle (a := y) (l₁ := kept.toList) (l₂ := ys)).symm
+ 
++theorem nextBack_append (kept : Array α) (holes : Nat) (xs : List α) (x : α) :
++    (Compaction.mk kept holes (xs ++ [x])).nextBack = some (x, ⟨kept, holes, xs⟩) := by
++  simp [nextBack, List.dropLast_append_of_ne_nil]
++
++theorem nextBack_contents (c updated : Compaction α) (x : α)
++    (h : c.nextBack = some (x, updated)) :
++    updated.contents ++ [x] = c.contents ∧ updated.holes = c.holes := by
++  obtain ⟨kept,holes,unread⟩ := c
++  cases last : unread.getLast? with
++  | none => simp [nextBack, last] at h
++  | some y =>
++    obtain ⟨xs, rfl⟩ := List.getLast?_eq_some_iff.mp last
++    rw [nextBack_append] at h
++    cases h
++    simp [contents, List.append_assoc]
++
+ theorem keep_perm (c updated : Compaction α) (x : α) (h : c.keep x = some updated) :
+     updated.contents.Perm (x :: c.contents) := by
+   unfold keep at h
+diff --git a/core/Vive/Values/IR.lean b/core/Vive/Values/IR.lean
+index 19a8a78be..8dfa9fdff 100644
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -1,4 +1,5 @@
+-import Std
++import Vive.IEEE
++import Vive.BitCount
+ 
+ /-! Typed value procedures specialize at compile time. Native buffers store
+     one concrete element layout and own exactly their initialized prefix. -/
+@@ -7,7 +8,7 @@ namespace Vive.Values
+ abbrev Result := Except String
+ 
+ inductive Ty where
+-  | word | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
++  | word | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
+   | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
+   | ref (elem : Ty) | slice (elem : Ty)
+   deriving Repr, Inhabited
+@@ -18,6 +19,7 @@ mutual
+   /-- Nominal arguments participate in equality even when absent from the record fields. -/
+   def beq : Ty → Ty → Bool
+     | .word, .word | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
++    | .fp x, .fp y => decide (x = y)
+     | .var x, .var y => x == y
+     | .named x xs, .named y ys => x == y && beqArgs xs ys
+     | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
+@@ -55,6 +57,7 @@ partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t w
+   | s => s
+ 
+ partial def Ty.spelling : Ty → String
++  | .fp p => p.spelling
+   | .word => "word" | .owner => "owner" | .span => "span"
+   | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
+   | .named n [] => n
+@@ -65,6 +68,11 @@ partial def Ty.spelling : Ty → String
+   | .ref e => "ref<" ++ e.spelling ++ ">"
+   | .slice e => "slice<" ++ e.spelling ++ ">"
+ 
++/-- Plain scalars may be overwritten and carry no disposal obligation. -/
++def Ty.isScalar : Ty → Bool
++  | .word | .fp _ => true
++  | _ => false
++
+ /-- Byte views borrow external storage for the duration of their call. -/
+ def Ty.isByteView : Ty → Bool
+   | .bytes | .mutbytes => true
+@@ -79,13 +87,14 @@ def Ty.isBorrowed : Ty → Bool
+ 
+ /-- Borrowed slots own no storage. Abstract type parameters may own storage. -/
+ def Ty.owns : Ty → Bool
+-  | .word | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
++  | .word | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
+   | _ => true
+ 
+ structure Field where
+   name : String
+   ty : Ty
+   location : Option String := none
++  isOrderField : Bool := false
+   deriving Repr, Inhabited
+ structure Record where
+   name : String
+@@ -101,10 +110,16 @@ structure Record where
+ def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
+   r.fields.map fun f => { f with ty := f.ty.subst (r.params.zip args) }
+ 
++def Record.hasOrderProjection (r : Record) : Bool := r.fields.any (·.isOrderField)
++
++def Record.orderFieldsAt (r : Record) (args : List Ty) : List Field :=
++  let fields := r.fieldsAt args
++  if r.hasOrderProjection then fields.filter (·.isOrderField) else fields
++
+ /-- Disposing a polymorphic value requires disposal of the parameters it
+     contains. A declared resource has no implicit disposer. -/
+ partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
+-  | .word | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some []
++  | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some []
+   | .var n => some [n]
+   | .buf elem | .slots elem | .compact elem => elem.dropParams rs
+   | .named name args => do
+@@ -205,6 +220,7 @@ structure Proc where
+   origin : String := ""
+   isPrivate : Bool := false
+   keyParams : List String := []
++  orderParams : List String := []
+   tabulate : Option TableSpec := none
+   byteMap : Option MapSpec := none
+   /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
+@@ -274,8 +290,33 @@ inductive RefRelation where
+   | compare | equal
+   deriving BEq, Repr, Inhabited
+ 
++/-- An FP instruction fixes the precision and the arity of each register read.
++    Only word inputs accept integer literals. -/
++inductive ScalarInstr where
++  | fromBits (p : IEEE.Precision) (a : Arg)
++  | bits (p : IEEE.Precision) (a : Nat)
++  | ofWord (p : IEEE.Precision) (a : Arg)
++  | convert (src dst : IEEE.Precision) (a : Nat)
++  | neg (p : IEEE.Precision) (a : Nat)
++  | binary (p : IEEE.Precision) (op : IEEE.Binary) (a b : Nat)
++  | fma (p : IEEE.Precision) (a b c : Nat)
++  deriving Repr, Inhabited
++
++def ScalarInstr.inputs : ScalarInstr → List Nat
++  | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
++  | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
++  | .bits _ i | .convert _ _ i | .neg _ i => [i]
++  | .binary _ _ a b => [a,b]
++  | .fma _ a b c => [a,b,c]
++
++def ScalarInstr.arithmetic : ScalarInstr → Bool
++  | .fromBits .. | .bits .. | .neg .. => false
++  | .ofWord .. | .convert .. | .binary .. | .fma .. => true
++
+ inductive Op where
++  | scalar (dst : Nat) (instr : ScalarInstr)
+   | set (dst : Nat) (a : Arg)
++  | countZeros (side : BitEnd) (dst : Nat) (value : Arg)
+   | bin (fn : Bin) (dst : Nat) (a b : Arg)
+   /-- Read both words before writing either result. A zero divisor leaves both slots unchanged. -/
+   | divmod (quotient remainder : Nat) (dividend divisor : Arg)
+@@ -306,7 +347,7 @@ inductive Op where
+   | exchange (buf : Nat) (index : Arg) (elem : Nat)
+   | swap (buf : Nat) (left right : Arg)
+   | compactOpen (dst buf : Nat) | compactClose (dst cursor : Nat)
+-  | compactNext (cursor dst : Nat) | compactKeep (cursor elem : Nat) | compactLast (dst cursor : Nat)
++  | compactNext (cursor dst : Nat) | compactNextBack (cursor dst : Nat) | compactKeep (cursor elem : Nat) | compactLast (dst cursor : Nat)
+   | releaseEmpty (store : Nat)
+   | sinit (dst : Nat) (capacity : Arg)
+   | slen (dst table : Nat) | scap (dst table : Nat)
+@@ -320,10 +361,11 @@ inductive Op where
+ 
+ /-- Only these operations require the source to name both continuations. -/
+ def Op.mayFail : Op → Bool
++  | .scalar _ (.fromBits .binary32 _) => true
+   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
+   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+-  | .compactClose .. | .compactNext .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
++  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
+   | _ => false
+ 
+ /-- A reflexive key comparison lowers directly to its success edge. The
+diff --git a/core/Vive/Values/KeyLower.lean b/core/Vive/Values/KeyLower.lean
+index fdb159568..d307ead98 100644
+--- a/core/Vive/Values/KeyLower.lean
++++ b/core/Vive/Values/KeyLower.lean
+@@ -23,13 +23,14 @@ private partial def instances (p : Checked) (at_ : Instance) (seen : List Instan
+       instances p ⟨name, types.map (·.subst bindings)⟩ found
+     else pure found) (seen ++ [at_])
+ 
+-private partial def keyTypes (p : Checked) (seen : List Ty) (t : Ty) : Result (List Ty) := do
++private partial def keyTypes (p : Checked) (seen : List Ty) (t : Ty) (ordering := false) : Result (List Ty) := do
+   if seen.contains t then return seen
+   match t with
+   | .word | .owner => return seen ++ [t]
+   | .named name args =>
+     let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
+-    return (← (record.fieldsAt args).foldlM (fun found f => keyTypes p found f.ty) seen) ++ [t]
++    let fields := if ordering then record.orderFieldsAt args else record.fieldsAt args
++    return (← fields.foldlM (fun found f => keyTypes p found f.ty ordering) seen) ++ [t]
+   | _ => throw s!"unresolved key type '{t.spelling}'"
+ 
+ private def freshPrefix (entry : String) : String := Id.run do
+@@ -115,6 +116,7 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
+     byteMap := d.byteMap.map fun spec => { spec with mapper := instanceName ⟨spec.mapper, []⟩ }
+     params := []
+     keyParams := []
++    orderParams := []
+     args := d.args.map concrete
+     locals := locals
+     labels := labels
+@@ -148,7 +150,7 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
+           ordered ← keyTypes p ordered (proc.decl.slots[key]!.ty.subst bindings)
+         | .relateRefs relation _ key _ =>
+           let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
+-          let closure ← keyTypes p [] t
++          let closure ← keyTypes p [] t (relation == .compare)
+           borrowed := (borrowed ++ closure.map (relation, ·)).eraseDups
+         | _ => pure ()
+   let types := (keys ++ ordered ++ borrowed.map Prod.snd ++ readHashes).eraseDups
+diff --git a/core/Vive/Values/KeyProcedures.lean b/core/Vive/Values/KeyProcedures.lean
+index ddb834244..f874b61e5 100644
+--- a/core/Vive/Values/KeyProcedures.lean
++++ b/core/Vive/Values/KeyProcedures.lean
+@@ -47,10 +47,10 @@ private def specialize (source : Proc) (kind : Kind) (ty : Ty) (origin : String)
+     origin := origin
+     isPrivate := false }
+ 
+-private def record (records : List Record) (ty : Ty) : Result (String × List Field) := do
++private def record (records : List Record) (ty : Ty) (ordered := false) : Result (String × List Field) := do
+   let .named name args := ty | throw s!"not a structural key record: {ty.spelling}"
+   let some r := records.find? (·.name == name) | throw s!"unknown key record '{name}'"
+-  return (r.origin, r.fieldsAt args)
++  return (r.origin, if ordered then r.orderFieldsAt args else r.fieldsAt args)
+ 
+ private def fold (library : Program) (records : List Record) (ty : Ty)
+     (name : Kind → Ty → String) : Result Proc := do
+@@ -161,7 +161,7 @@ private def relateRefs (library : Program) (records : List Record) (relation : R
+   | .word => return specialize (← template library (stem ++ "word")) kind ty "" name
+   | .owner => return specialize (← template library (stem ++ "owner")) kind ty "" name
+   | .named .. =>
+-    let (origin, fields) ← record records ty
++    let (origin, fields) ← record records ty (relation == .compare)
+     let args := [slot "left" (.ref ty) true, slot "right" (.ref ty) true, slot "order" .word true]
+     let mut blocks : List Block := [("entry", [["set", "order", "1"]])]
+     let mut locals := []
+diff --git a/core/Vive/Values/Loans.lean b/core/Vive/Values/Loans.lean
+index f5097182f..5e2673fda 100644
+--- a/core/Vive/Values/Loans.lean
++++ b/core/Vive/Values/Loans.lean
+@@ -5,7 +5,7 @@ namespace Vive.Values
+ /-- A local read loan retains its immediate source until the local is dropped.
+     Incoming borrowed parameters are live for the entire call. -/
+ inductive SlotState where
+-  | vacant | live | maybeWord | borrowed (origin : Nat)
++  | vacant | live | maybeScalar | borrowed (origin : Nat)
+   deriving DecidableEq, Inhabited
+ 
+ def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
+@@ -48,7 +48,7 @@ theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : N
+       | none => simp [reaches, same, edge] at h
+       | some state =>
+         cases state with
+-        | vacant | live | maybeWord => simp [reaches, same, edge] at h
++        | vacant | live | maybeScalar => simp [reaches, same, edge] at h
+         | borrowed parent =>
+           have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
+           rcases prev with rfl | path
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index 1e16882b3..50b2b454a 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -6,6 +6,9 @@ import Vive.Values.ByteRanges
+ import Vive.Values.WindowReference
+ import Vive.Values.RangeBounds
+ import Vive.Values.WordInputs
++import Vive.Values.RemainingBounds
++import Vive.Values.WordNarrow
++import Vive.Values.ShiftRuns
+ import Vive.Values.LoadRuns
+ import Vive.Values.CallBounds
+ import Vive.Values.CursorReference
+@@ -26,8 +29,11 @@ private structure Emitter where
+   layout : Layout
+   names : List String
+   faulty : List String
++  fpEnvironment : Bool := false
+   proc : CheckedProc
+   valueWords : List Nat := []
++  narrowWords : List Nat := []
++  remaining : Remaining.Plan proc := []
+   direct : List Nat := []
+   ranges : Range.Plan proc
+   stores : Option (Conserved.Plan proc) := none
+@@ -130,6 +136,25 @@ private def tableDeclaration (words : Array UInt64) (width : WordWidth) : String
+   return "static const uint" ++ toString width.bits ++ "_t table[] = {\n" ++
+     String.intercalate ",\n" rows.toList ++ "\n  };"
+ 
++private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run do
++  let r := e.place
++  let load := fun (p : IEEE.Precision) i => "vv_ieee_" ++ p.spelling ++ "(" ++ r i ++ ")"
++  let bits := fun (p : IEEE.Precision) value =>
++    "vv_ieee_bits" ++ toString p.width ++ "(" ++ value ++ ")"
++  let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
++  match op with
++  | .fromBits _ a => return e.arg a
++  | .ofWord p a => return bits p (cast p (e.arg a))
++  | .bits _ i => return r i
++  | .convert p q i => return bits q (cast q (load p i))
++  | .neg p i => return r i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
++  | .binary p fn i j =>
++    let token := match fn with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
++    return bits p (load p i ++ token ++ load p j)
++  | .fma p i j k =>
++    let fn := if p == .binary32 then "fmaf(" else "fma("
++    return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
++
+ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
+     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) : Result String := do
+   let r := e.place
+@@ -137,8 +162,24 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+   let success := fun stmt => stmt ++ " " ++ go yes
+   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
+   match op with
++  | .scalar i instr =>
++    let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
++    if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
++    return success assign
+   | .set i x => return success (r i ++ " = " ++ a x ++ ";")
+-  | .bin f i x y => return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
++  | .countZeros side i x =>
++    let expr := match x with
++      | .lit v => a (.lit (side.count v))
++      | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
++    return success (r i ++ " = " ++ expr ++ ";")
++  | .bin f i x y =>
++    if let (.shr, .reg j, .lit k) := (f,x,y) then
++      if let some rule := WordNarrow.shift? e.narrowWords j k then
++        let expr := match rule with
++          | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
++          | .zero => "UINT64_C(0)"
++        return success (r i ++ " = " ++ expr ++ ";")
++    return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
+   | .divmod q rem x y =>
+     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+       guarded "d != 0" (r q ++ " = n / d; " ++ r rem ++ " = n % d;") ++ " }"
+@@ -170,26 +211,26 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
+     let bounded : Bool := match op with
+       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
+-      | _ => ranges.admits hot pc i idx
++      | _ => ranges.admits hot pc i idx || e.remaining.admits pc i idx 1
+     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
+   | .byteLoad dst i idx layout =>
+     let src := r i
+     let some short := shortByteRange src layout idx | return go no
+-    let guard := "if (" ++ short ++ ") " ++ go no
+-    return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";", "  " ++ guard] ++
++    let guard := if e.remaining.admits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
++    return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";"] ++ guard ++
+       readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
+   | .byteStore i idx val .u8 =>
+     let valueFits := a val ++ " <= UINT8_MAX"
+-    let test := if ranges.admits hot pc i idx then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
++    let test := if ranges.admits hot pc i idx || e.remaining.admits pc i idx 1 then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
+     return guarded test
+       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
+   | .byteStore i idx val layout =>
+     let dst := r i
+     let some short := shortByteRange dst layout idx | return go no
+-    let tests := short :: (oversizedElement layout).toList
+-    let guard := "  if (" ++ String.intercalate " || " tests ++ ") " ++ go no
++    let tests := (if e.remaining.admits pc i idx layout.bytes then [] else [short]) ++ (oversizedElement layout).toList
++    let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
+     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";",
+-      "  const uint64_t value = " ++ a val ++ ";", guard] ++
++      "  const uint64_t value = " ++ a val ++ ";"] ++ guards ++
+       writeElement layout (dst ++ ".data + offset") ++ ["  " ++ go yes, "}"]
+   | .openSpan dst i start count =>
+     let src ← e.contents i
+@@ -226,6 +267,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+     let transfer := r dst ++ " = " ++ cell ++ ";"
+     if e.cursors.admits pc i then return success transfer
+     return guarded (c ++ ".read < " ++ c ++ ".storage.len") transfer
++  | .compactNextBack i dst =>
++    let c := r i
++    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") ("--" ++ c ++ ".storage.len")
++    return guarded (c ++ ".read < " ++ c ++ ".storage.len") (r dst ++ " = " ++ cell ++ ";")
+   | .compactKeep i src =>
+     let c := r i
+     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")
+@@ -295,13 +340,19 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+       if let some w := windows.find? (·.position == pos) then
+         let start := a w.start
+         let count := a w.count
+-        guards := guards.push s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
++        if w.needsBounds args windows then
++          let test := if w.start == .lit 0 then s!"{count} > {parent}.len" else
++            s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
++          guards := guards.push test
+         -- Empty windows keep the parent's pointer, including null or an extent
+         -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
+         let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
+         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
+       else if (← e.typeAt i).reborrowsAs formal.ty then
+         actuals := actuals.push ("&(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
++      else if formal.ty.isScalar && args.count i > 1 then
++        -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
++        actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
+       else actuals := actuals.push ("&" ++ parent)
+     let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+     let target := procName e.names name ++ (if e.direct.contains pc then "_full" else "")
+@@ -352,8 +403,10 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
+     "    *" ++ arg i ++ " = " ++ out i ++ ";"
+   return signature ++ " {\n" ++ String.intercalate "\n"
+     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
+-     ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");",
+-      "  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
++     (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
++     ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
++     (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
++     ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
+      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
+ 
+ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
+@@ -367,14 +420,17 @@ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) :
+     Reused foreign symbols may vary their ordinary occupancy summary, but their
+     C argument shapes must agree. -/
+ private def checkForeignSymbols (p : Checked) (names : List String) (widths : List WordWidth)
+-    (exported : String) (workers : List CallBounds.Worker) : Result Unit := do
++    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result Unit := do
+   let generated := workers.zip (names.map (procName names))
+   let mut shapes : List (String × List Bool) := []
+   for proc in p.procs do
+     if let some symbol := proc.decl.foreignSymbol then
+       if symbol == exported then
+         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+-      if widths.any (fun width => signedName width == symbol) ||
++      if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
++        throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
++      if ["vv_clz64","vv_ctz64"].contains symbol ||
++          widths.any (fun width => signedName width == symbol) ||
+           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+       let shape := proc.decl.args.map (·.live)
+@@ -423,6 +479,21 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+       | .jump pc => pure (go pc)
+       | .step op yes no => emitOp p e plans i op yes no window ranges hot
+     let (text, after) ← match ins with
++      | .step (.cmp .eq (.reg _) (.lit 0)) .. =>
++        match ShiftRuns.find? e.proc i with
++        | none => pure (stmt, next)
++        | some loop =>
++          let word := e.place loop.word
++          let acc := e.place loop.accumulator
++          let count := "(UINT64_C(64) - vv_clz64(" ++ word ++ "))"
++          let step := e.arg (.lit loop.increment)
++          let counted := "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
++            word ++ " = 0; } " ++ go loop.finish
++          -- GCC's x86 backend already recognizes the scalar recurrence. Keeping
++          -- its input also preserves its branch layout for the enclosing code.
++          let select := "\n#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)\n" ++ stmt ++
++            "\n#else\n" ++ counted ++ "\n#endif"
++          pure (select, next)
+       | .step (.load _ source (.lit _)) _ failure =>
+         match if i < next then none else LoadRuns.atPC? e.proc source i failure with
+         | some group => pure (← e.fastLoads group stmt, i + group.reads.length)
+@@ -507,7 +578,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
+         return guards ++ ["  if (n" ++ toString i ++ ") {"] ++ viewGuards.map ("  " ++ ·) ++ ["  }"]
+   return guards ++ viewGuards
+ 
+-private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String) (mayFault fixedReads : Bool) : Result String := do
++private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String) (mayFault fixedReads fpEnvironment : Bool) : Result String := do
+   let entry := proc.decl
+   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
+   let outputs ← entry.hostEntryResults
+@@ -526,23 +597,30 @@ private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target
+   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
+   let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
+   return "bool " ++ symbol ++ "(" ++ String.intercalate ", " (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
+-    String.intercalate "\n" (guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
++    String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
+     "  if (" ++ failed ++ ") return false;\n" ++
+     String.intercalate "\n" stores ++ "\n  return true;\n}"
+ 
+ /-- Collect the symbol widths and fixed-read policy in the same pass over the
+     specialized procedures. Dynamic-only span searches retain their usual ABI code. -/
+-private def exportUses (p : Checked) : List WordWidth × Bool := Id.run do
++private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) := do
+   let mut widths := #[]
+   let mut fixedReads := false
++  let mut fpEnvironment := false
+   for proc in p.procs do
++    let mut hasArithmetic := false
+     for ins in proc.code do
+       match ins with
+       | .step (.bin (.ashr width) ..) .. =>
+         unless widths.contains width do widths := widths.push width
+       | .step (.load _ _ (.lit _)) .. => fixedReads := true
++      | .step (.scalar _ op) .. => if op.arithmetic then hasArithmetic := true
+       | _ => pure ()
+-  return (widths.toList, fixedReads)
++    if hasArithmetic && !fpEnvironment then
++      fpEnvironment := (← proc.reachable).any fun
++        | (.step (.scalar _ op) .., _) => op.arithmetic
++        | _ => false
++  return (widths.toList, fixedReads, fpEnvironment)
+ 
+ end Native
+ 
+@@ -553,17 +631,19 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
+   checkForeignOrigins p trustedModules
+   let decl ← Native.lookupProc p proc
+   let names := p.procs.map (·.decl.name)
+-  let (widths, fixedReads) := Native.exportUses p
++  let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
+   let workers := CallBounds.plan p
+-  Native.checkForeignSymbols p names widths symbol workers
++  Native.checkForeignSymbols p names widths symbol workers fpEnvironment
+   let faulty ← p.faultingProcs
+   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+-  let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads
++  let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads fpEnvironment
+   let direct := CallBounds.directCalls workers
+   let emitters := workers.map fun w =>
+-    ({ layout, names, faulty, proc := w.proc, ranges := w.ranges, stores := w.stores,
++    let arity := Reference.incomingArity p w.proc
++    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, ranges := w.ranges, stores := w.stores,
+        direct := direct.getD w.proc.decl.name [],
+-       cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
++       narrowWords := if arity then WordNarrow.select p w.proc else [],
++       cursors := if arity then CursorBounds.select w.proc else [],
+        vacancies := CursorVacancy.select w.proc } : Native.Emitter)
+   let types ← layout.emit p
+   let declarations := emitters.flatMap fun e =>
+@@ -572,7 +652,7 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
+   let foreigns := (p.procs.filterMap fun f =>
+     f.decl.foreignSymbol.map (Native.foreignPrototype f.decl)).eraseDups
+   return String.intercalate "\n\n"
+-    (["#include \"values.h\"\n#include <string.h>", types] ++ widths.map Native.signedHelper ++
++    (["#include \"values.h\"\n#include <string.h>" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else ""), types] ++ widths.map Native.signedHelper ++
+      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
+      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
+ 
+diff --git a/core/Vive/Values/RangeFacts.lean b/core/Vive/Values/RangeFacts.lean
+index 25aa5a945..225320415 100644
+--- a/core/Vive/Values/RangeFacts.lean
++++ b/core/Vive/Values/RangeFacts.lean
+@@ -79,8 +79,8 @@ def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
+ /-- Slots that can change on this edge. An unknown operation clears every
+     observation. A call can replace each of its arguments on either return. -/
+ def writtenSlots (ok : Bool) : Op → Option (List Nat)
+-  | .set d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
+-  | .load d .. | .store d .. | .lookup d _ => some (if ok then [d] else [])
++  | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
++  | .scalar d _ | .load d .. | .store d .. | .lookup d _ => some (if ok then [d] else [])
+   | .move src dst => some [src,dst]
+   | .divmod q r .. => some (if ok then [q,r] else [])
+   | .cmp .. => some []
+diff --git a/core/Vive/Values/RangeReference.lean b/core/Vive/Values/RangeReference.lean
+index 8269dc5eb..17aaa6216 100644
+--- a/core/Vive/Values/RangeReference.lean
++++ b/core/Vive/Values/RangeReference.lean
+@@ -12,13 +12,13 @@ def extent (s : Slots) (i : Nat) := ((OwnerHeaders.header s i).map Prod.snd).get
+ 
+ def project (r : Rule) (s : Slots) : State := ⟨extent s r.storage,word s r.index,word s r.limit⟩
+ 
+-private theorem word_eq {s t : Slots} (same : s[i]? = t[i]?) : word s i = word t i := by
++theorem word_eq {s t : Slots} (same : s[i]? = t[i]?) : word s i = word t i := by
+   simp [word,readArg,liveAt,same]
+ 
+ theorem extent_eq {s t : Slots} (same : s[i]? = t[i]?) : extent s i = extent t i := by
+   simp [extent,OwnerHeaders.header,OwnerHeaders.tag,liveAt,same]
+ 
+-private theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args → t[j]? = s[j]?) :
++theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args → t[j]? = s[j]?) :
+     (r.writes args).permits (project r s) (project r t) := by
+   refine ⟨fun h => extent_eq (same _ ?_),fun h => word_eq (same _ ?_),fun h => word_eq (same _ ?_),?_,?_⟩
+   all_goals simp_all [Rule.writes,List.contains_iff_mem]
+@@ -63,7 +63,7 @@ theorem call_other (slots returned : Slots) (args : List Nat) (j : Nat) (outside
+   exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp h)
+ 
+ 
+-private theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
++theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
+   simp [word,h,Except.toOption]
+ 
+ private theorem compare_permits (r : Rule) (fn : Cmp) (a b : Arg)
+@@ -157,6 +157,14 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
+   case set d a =>
+     obtain ⟨v,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
++  case scalar d form =>
++    obtain ⟨result,_,done⟩ := bind_ok raw
++    cases result <;> cases done <;> cases known
++    · exact fun _ _ => rfl
++    · exact set_other d _
++  case countZeros side d a =>
++    obtain ⟨v,_,done⟩ := bind_ok raw
++    cases done; cases known; exact set_other d _
+   case bin fn d a b =>
+     obtain ⟨v,_,next⟩ := bind_ok raw
+     obtain ⟨w,_,done⟩ := bind_ok next
+@@ -205,7 +213,7 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
+     obtain ⟨n,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
+ 
+-private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
++theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
+     (r.effect out.ok op).permits (project r s) (project r out.slots) := by
+   have ordinary : (((writtenSlots out.ok op).map r.writes).getD ({} : Effect)).permits
+       (project r s) (project r out.slots) := by
+diff --git a/core/Vive/Values/ReferenceHistory.lean b/core/Vive/Values/ReferenceHistory.lean
+index 084ccc837..1d5c30afe 100644
+--- a/core/Vive/Values/ReferenceHistory.lean
++++ b/core/Vive/Values/ReferenceHistory.lean
+@@ -195,4 +195,17 @@ theorem Reference.Reachable.frame_size (reach : Reachable p policy root args ini
+   obtain ⟨_,saved,visit⟩ := reached.current
+   exact visit.frame_size.trans (saved.entrySize rootMember (by simp [entrySlots,Proc.slots,rootShape]) arity)
+ 
++/-- A reachable frame starts with its actual call arguments followed by vacant
++    locals. This exposes entry occupancy as well as the full execution history. -/
++theorem Reference.Reachable.entry_history (reach : Reachable p policy root args initial proc pc s)
++    (rootMember : root ∈ p.procs) (rootShape : args.size = root.decl.args.length)
++    (arity : incomingArity p proc = true) :
++    ∃ argv, argv.size = proc.decl.args.length ∧ History p policy proc (entrySlots proc argv) pc s := by
++  obtain ⟨_,_,reached⟩ := reach
++  obtain ⟨_,saved,visit⟩ := reached.current
++  have size := saved.entrySize rootMember (by simp [entrySlots,Proc.slots,rootShape]) arity
++  cases saved with
++  | root => exact ⟨args,rootShape,visit⟩
++  | push => exact ⟨_,by simpa [entrySlots,Proc.slots] using size,visit⟩
++
+ end Vive.Values
+diff --git a/core/Vive/Values/RemainingBounds.lean b/core/Vive/Values/RemainingBounds.lean
+new file mode 100644
+index 000000000..00fa68774
+--- /dev/null
++++ b/core/Vive/Values/RemainingBounds.lean
+@@ -0,0 +1,364 @@
++import Vive.Values.RangeReference
++import Vive.Values.ReferenceHistory
++
++/-! Prove byte extents from checked word subtraction and a bounded cursor.
++    Facts intersect at joins, including ordinary refusals and loop backedges. -/
++namespace Vive.Values.Remaining
++
++structure Rule where
++  view : Nat
++  index : Nat
++  limit : Nat
++  room : Nat
++  width : Nat
++  deriving DecidableEq, Inhabited
++
++structure Facts where
++  cap : Bool := false
++  ordered : Bool := false
++  room : Bool := false
++  wide : Bool := false
++  one : Bool := false
++  deriving DecidableEq, Inhabited
++
++private def join (x y : Facts) : Facts :=
++  ⟨x.cap && y.cap, x.ordered && y.ordered, x.room && y.room, x.wide && y.wide, x.one && y.one⟩
++
++private def Rule.cursor (r : Rule) : Range.Rule := ⟨r.view,r.index,r.limit⟩
++private def Rule.margin (r : Rule) : Range.Rule := ⟨r.view,r.room,r.limit⟩
++
++private def preserve (f : Facts) (i rem : Range.Effect) : Facts :=
++  let stable := i.sameIndex && i.sameLimit
++  ⟨i.measured || (i.sameLength && i.sameLimit && f.cap), stable && f.ordered,
++   stable && rem.sameIndex && f.room, stable && f.wide, i.compared || (stable && f.one)⟩
++
++private inductive Action (r : Rule) : Op → Bool → Type where
++  | zero (ok) : Action r (.set r.index (.lit 0)) ok
++  | difference (ok) : Action r (.bin .sub r.room (.reg r.limit) (.reg r.index)) ok
++  | bump (k ok) : Action r (.bin .add r.index (.reg r.index) (.lit k)) ok
++  | atLeast (k) (width : k.toNat = r.width) : Action r (.cmp .le (.lit k) (.reg r.room)) true
++  | notBelow (k) (width : k.toNat = r.width) : Action r (.cmp .lt (.reg r.room) (.lit k)) false
++  | unequal : Action r (.cmp .eq (.reg r.index) (.reg r.limit)) false
++  | ordered : Action r (.cmp .le (.reg r.index) (.reg r.limit)) true
++  | keep {op ok} : Action r op ok
++
++private def Rule.action (r : Rule) : (op : Op) → (ok : Bool) → Action r op ok
++  | .set d (.lit 0), ok => if h : d = r.index then h ▸ Action.zero ok else .keep
++  | .bin .sub d (.reg n) (.reg i), ok =>
++    if h : d = r.room ∧ n = r.limit ∧ i = r.index then by rcases h with ⟨rfl,rfl,rfl⟩; exact .difference ok else .keep
++  | .bin .add d (.reg i) (.lit k), ok =>
++    if h : d = r.index ∧ i = r.index then by rcases h with ⟨rfl,hs⟩; subst i; exact .bump k ok else .keep
++  | .cmp .le (.lit k) (.reg rem), true =>
++    if h : k.toNat = r.width ∧ rem = r.room then by rcases h with ⟨hw,rfl⟩; exact .atLeast k hw else .keep
++  | .cmp .lt (.reg rem) (.lit k), false =>
++    if h : k.toNat = r.width ∧ rem = r.room then by rcases h with ⟨hw,rfl⟩; exact .notBelow k hw else .keep
++  | .cmp .eq (.reg i) (.reg n), false =>
++    if h : i = r.index ∧ n = r.limit then by rcases h with ⟨rfl,rfl⟩; exact .unequal else .keep
++  | .cmp .le (.reg i) (.reg n), true =>
++    if h : i = r.index ∧ n = r.limit then by rcases h with ⟨rfl,rfl⟩; exact .ordered else .keep
++  | _, _ => .keep
++
++private def Action.apply (r : Rule) (base f : Facts) {op ok} : Action r op ok → Facts
++  | .zero _ | .ordered => {base with ordered := true}
++  | .difference _ => {base with room := f.ordered}
++  | .bump k _ => {base with ordered := (k.toNat == r.width && f.wide) || (k == 1 && f.one)}
++  | .atLeast .. | .notBelow .. => {base with wide := base.wide || f.room}
++  | .unequal => {base with one := base.one || f.ordered}
++  | .keep => base
++
++private def Rule.transfer (r : Rule) (op : Op) (ok : Bool) (f : Facts) : Facts :=
++  (r.action op ok).apply r (preserve f (r.cursor.effect ok op) (r.margin.effect ok op)) f
++
++private def Rule.edges (r : Rule) (p : CheckedProc) (pc : Nat) (f : Facts) :=
++  match p.code[pc]? with
++  | some (.jump dst) => [(dst,f)]
++  | some (.step op yes no) => [(yes,r.transfer op true f),(no,r.transfer op false f)]
++  | _ => []
++
++structure Certificate (proc : CheckedProc) where
++  rule : Rule
++  distinct : [rule.view,rule.index,rule.limit,rule.room].Nodup
++  table : Array (Option Facts)
++  closed : Optimize.forward proc.code.size {} join (rule.edges proc) = some table
++
++private def Certificate.admits (c : Certificate proc) (pc view index width : Nat) :=
++  view == c.rule.view && index == c.rule.index && (c.table[pc]?).join.any fun f =>
++    f.cap && ((width == c.rule.width && f.wide) || (width == 1 && f.one))
++
++abbrev Plan (proc : CheckedProc) := List (Certificate proc)
++
++def Plan.admits (p : Plan proc) (pc view : Nat) (idx : Arg) (width : Nat) :=
++  match idx with
++  | .reg i => p.any fun c => c.admits pc view i width
++  | _ => false
++
++private def access : Instr → Option (Nat × Nat × Nat)
++  | .step (.byteLoad _ view (.reg i) layout) .. | .step (.byteStore view (.reg i) _ layout) .. =>
++    some (view,i,layout.bytes)
++  | _ => none
++
++def analyze (p : CheckedProc) : Plan p := Id.run do
++  let mut uses := #[]
++  let mut subs : Std.HashMap Nat (List (Nat × Nat)) := {}
++  let mut lengths : Std.HashSet (Nat × Nat) := {}
++  let mut tests : Std.HashSet (Nat × Nat) := {}
++  for pc in [:p.code.size] do
++    let ins := p.code[pc]!
++    if let some (view,i,w) := access ins then uses := uses.push (pc,view,i,w)
++    match ins with
++    | .step (.bin .sub rem (.reg n) (.reg i)) .. =>
++      subs := subs.insert i ((rem,n) :: subs.getD i [])
++    | .step (.len n view) .. => lengths := lengths.insert (n,view)
++    | .step (.cmp .le (.lit k) (.reg rem)) .. | .step (.cmp .lt (.reg rem) (.lit k)) .. =>
++      tests := tests.insert (rem,k.toNat)
++    | _ => pure ()
++  if uses.isEmpty || subs.isEmpty || tests.isEmpty then return []
++  let mut rules : List Rule := []
++  for (_,view,i,width) in uses do
++    if width > 1 then
++      for (rem,n) in subs.getD i [] do
++        if lengths.contains (n,view) && tests.contains (rem,width) then
++          rules := rules.insert ⟨view,i,n,rem,width⟩
++  return rules.filterMap fun r => do
++    if h : [r.view,r.index,r.limit,r.room].Nodup then
++      match closed : Optimize.forward p.code.size {} join (r.edges p) with
++      | some table =>
++        let c : Certificate p := ⟨r,h,table,closed⟩
++        guard <| uses.any fun (pc,v,i,w) => c.admits pc v i w
++        return c
++      | none => none
++    else none
++
++open Reference
++
++private structure Valid (r : Rule) (f : Facts) (s : Slots) : Prop where
++  cap : f.cap = true → Range.word s r.limit ≤ Range.extent s r.view
++  ordered : f.ordered = true → Range.word s r.index ≤ Range.word s r.limit
++  room : f.room = true → Range.word s r.index + Range.word s r.room ≤ Range.word s r.limit
++  wide : f.wide = true → Range.word s r.index + r.width ≤ Range.word s r.limit
++  one : f.one = true → Range.word s r.index < Range.word s r.limit
++
++private theorem join_right (h : Valid r b s) : Valid r (join a b) s :=
++  ⟨fun v => h.cap (Bool.and_eq_true_iff.mp v).2, fun v => h.ordered (Bool.and_eq_true_iff.mp v).2,
++   fun v => h.room (Bool.and_eq_true_iff.mp v).2, fun v => h.wide (Bool.and_eq_true_iff.mp v).2,
++   fun v => h.one (Bool.and_eq_true_iff.mp v).2⟩
++
++private theorem preserve_sound (h : Valid r f s)
++    (hx : i.permits (Range.project r.cursor s) (Range.project r.cursor t))
++    (hm : m.permits (Range.project r.margin s) (Range.project r.margin t)) :
++    Valid r (preserve f i m) t := by
++  obtain ⟨extent,index,limit,compared,measured⟩ := hx
++  obtain ⟨_,margin,_,_,_⟩ := hm
++  simp only [Range.project,Rule.cursor,Rule.margin] at extent index limit compared measured margin
++  constructor
++  · intro v
++    rcases Bool.or_eq_true_iff.mp v with fresh | keep
++    · exact measured fresh
++    · obtain ⟨⟨e,n⟩,old⟩ := (Bool.and_eq_true_iff.mp keep).imp_left Bool.and_eq_true_iff.mp
++      rw [limit n, extent e]
++      exact h.cap old
++  · intro v
++    obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp v).imp_left Bool.and_eq_true_iff.mp
++    rw [index x,limit n]
++    exact h.ordered old
++  · intro v
++    obtain ⟨inner,old⟩ := Bool.and_eq_true_iff.mp v
++    obtain ⟨pair,left⟩ := Bool.and_eq_true_iff.mp inner
++    obtain ⟨x,n⟩ := Bool.and_eq_true_iff.mp pair
++    rw [index x,margin left,limit n]
++    exact h.room old
++  · intro v
++    obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp v).imp_left Bool.and_eq_true_iff.mp
++    rw [index x,limit n]
++    exact h.wide old
++  · intro v
++    rcases Bool.or_eq_true_iff.mp v with fresh | keep
++    · exact compared fresh
++    · obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp keep).imp_left Bool.and_eq_true_iff.mp
++      rw [index x,limit n]
++      exact h.one old
++
++private theorem word_after {s : Slots} (w : UInt64) (different : d ≠ i) :
++    Range.word (s.set! d (some (.word w))) i = Range.word s i :=
++  Range.word_eq (Range.set_other d _ i (by simpa using Ne.symm different))
++
++private theorem comparison (raw : runOp policy s m (.cmp fn a b) = .ok out) :
++    out.slots = s ∧ ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ out.ok = fn.eval x y := by
++  obtain ⟨x,left,more⟩ := bind_ok raw
++  obtain ⟨y,right,done⟩ := bind_ok more
++  cases done
++  exact ⟨rfl,x,y,left,right,rfl⟩
++
++private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.room].Nodup)
++    (h : Valid r f s) (which : Action r op ok) (ran : runOp policy s m op = .ok out)
++    (taken : out.ok = ok) (keep : Valid r base out.slots) : Valid r (which.apply r base f) out.slots := by
++  have ineq : r.index ≠ r.limit := by simp [List.nodup_cons] at distinct; exact distinct.2.1.1
++  have roomIndex : r.room ≠ r.index := by simp [List.nodup_cons] at distinct; exact Ne.symm distinct.2.1.2
++  have roomLimit : r.room ≠ r.limit := by simp [List.nodup_cons] at distinct; exact Ne.symm distinct.2.2
++  cases which with
++  | keep => exact keep
++  | zero =>
++    refine ⟨keep.cap,fun _ => ?_,keep.room,keep.wide,keep.one⟩
++    obtain ⟨v,read,done⟩ := bind_ok ran
++    change Except.ok 0 = _ at read
++    cases read; cases done
++    exact Nat.le_trans (Range.set_word_le (s := s) r.index 0) (Nat.zero_le _)
++  | difference =>
++    refine ⟨keep.cap,keep.ordered,fun checked => ?_,keep.wide,keep.one⟩
++    obtain ⟨n,rn,more⟩ := bind_ok ran
++    obtain ⟨i,ri,done⟩ := bind_ok more
++    cases done
++    have ordered := h.ordered checked
++    have wi := Range.seen ri; have wn := Range.seen rn
++    rw [wi,wn] at ordered
++    have dv := Range.set_word_le (s := s) r.room (Bin.sub.eval n i)
++    change _ ≤ (n-i).toNat at dv
++    rw [UInt64.toNat_sub_of_le n i (UInt64.le_iff_toNat_le.mpr ordered)] at dv
++    rw [word_after _ roomIndex,word_after _ roomLimit,wi,wn]
++    change i.toNat + Range.word (s.set! r.room (some (.word (Bin.sub.eval n i)))) r.room ≤ n.toNat
++    omega
++  | bump k _ =>
++    refine ⟨keep.cap,fun checked => ?_,keep.room,keep.wide,keep.one⟩
++    obtain ⟨i,ri,more⟩ := bind_ok ran
++    obtain ⟨added,rk,done⟩ := bind_ok more
++    change Except.ok k = _ at rk
++    cases rk; cases done
++    have wi := Range.seen ri
++    have bound : i.toNat + k.toNat ≤ Range.word s r.limit := by
++      rcases Bool.or_eq_true_iff.mp checked with hit | hit
++      · obtain ⟨width,old⟩ := Bool.and_eq_true_iff.mp hit
++        rw [beq_iff_eq.mp width,← wi]
++        exact h.wide old
++      · obtain ⟨one,old⟩ := Bool.and_eq_true_iff.mp hit
++        have same := beq_iff_eq.mp one
++        have lt := h.one old
++        rw [same]
++        change i.toNat + 1 ≤ _
++        omega
++    rw [word_after _ ineq]
++    apply Nat.le_trans (Range.set_word_le (s := s) r.index (Bin.add.eval i k))
++    simp only [Bin.eval,UInt64.toNat_add]
++    exact Nat.le_trans (Nat.mod_le ..) bound
++  | atLeast k eq =>
++    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
++    change Except.ok k = _ at rx; cases rx
++    have cmp : k.toNat ≤ y.toNat := UInt64.le_iff_toNat_le.mp (of_decide_eq_true (taken ▸ result.symm))
++    refine ⟨keep.cap,keep.ordered,keep.room,fun good => ?_,keep.one⟩
++    rcases Bool.or_eq_true_iff.mp good with old | enough
++    · exact keep.wide old
++    · rw [same,← eq]
++      have margin := h.room enough
++      rw [Range.seen ry] at margin
++      omega
++  | notBelow k eq =>
++    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
++    change Except.ok k = _ at ry; cases ry
++    have cmp : ¬x < k := of_decide_eq_false (taken ▸ result.symm)
++    have ord := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp cmp)
++    refine ⟨keep.cap,keep.ordered,keep.room,fun good => ?_,keep.one⟩
++    rcases Bool.or_eq_true_iff.mp good with old | enough
++    · exact keep.wide old
++    · rw [same,← eq]
++      have margin := h.room enough
++      rw [Range.seen rx] at margin
++      omega
++  | unequal =>
++    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
++    have test : (x == y) = false := result.symm.trans taken
++    have ne : x.toNat ≠ y.toNat := fun e => (beq_eq_false_iff_ne.mp test) (UInt64.toNat_inj.mp e)
++    refine ⟨keep.cap,keep.ordered,keep.room,keep.wide,fun good => ?_⟩
++    rcases Bool.or_eq_true_iff.mp good with old | order
++    · exact keep.one old
++    · have le := h.ordered order
++      rw [same,Range.seen rx,Range.seen ry]
++      rw [Range.seen rx,Range.seen ry] at le
++      omega
++  | ordered =>
++    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
++    have le : x ≤ y := of_decide_eq_true (result.symm.trans taken)
++    refine ⟨keep.cap,fun _ => ?_,keep.room,keep.wide,keep.one⟩
++    rw [same,Range.seen rx,Range.seen ry]
++    exact UInt64.le_iff_toNat_le.mp le
++
++private theorem operation (distinct : [r.view,r.index,r.limit,r.room].Nodup)
++    (h : Valid r f s) (raw : runOp policy s m op = .ok out) :
++    Valid r (r.transfer op out.ok f) out.slots :=
++  action_sound r distinct h (r.action op out.ok) raw rfl
++    (preserve_sound h (Range.run_permits r.cursor raw) (Range.run_permits r.margin raw))
++
++private theorem call_preserves (h : Valid r f s) (same : ∀ i, i ∉ args → t[i]? = s[i]?) :
++    Valid r (r.transfer (.call name types args windows) ok f) t := by
++  change Valid r (preserve f (r.cursor.writes args) (r.margin.writes args)) t
++  exact preserve_sound h (Range.writes same) (Range.writes same)
++
++private theorem edge_valid (c : Certificate p) (fit : Valid c.rule f s)
++    (step : Range.RawStep p policy pc s dst t) :
++    ∃ out, (dst,out) ∈ c.rule.edges p pc f ∧ Valid c.rule out t := by
++  cases step with
++  | jump atPC => exact ⟨f,by simp [Rule.edges,atPC],fit⟩
++  | @op m instr out yes no atPC executed =>
++    refine ⟨_,?_,operation c.distinct fit executed⟩
++    cases h : out.ok <;> simp [Rule.edges,atPC,h]
++  | @windowRefused _ name types args w ws yes atPC =>
++    exact ⟨c.rule.transfer (.call name types args (w :: ws)) false f,by simp [Rule.edges,atPC],call_preserves fit (fun _ _ => rfl)⟩
++  | @call yes no args name types windows atPC ok returned =>
++    refine ⟨c.rule.transfer (.call name types args windows) ok f,?_,call_preserves fit (Range.call_other _ returned _)⟩
++    cases ok <;> simp [Rule.edges,atPC]
++
++private theorem history_visit (h : History prog policy proc start pc s) :
++    Optimize.Visit (Range.RawStep proc policy) start pc s := by
++  induction h with
++  | entry => exact .entry
++  | jump _ atPC ih => exact .next ih (.jump atPC)
++  | op _ atPC raw ih => exact .next ih (.op atPC raw)
++  | windowRefused _ atPC _ ih => exact .next ih (.windowRefused atPC)
++  | call _ atPC _ _ _ _ ih _ => exact .next ih (.call atPC _ _)
++
++private theorem Certificate.extent (c : Certificate p) (trace : History prog policy p start pc s)
++    (admit : c.admits pc view i width = true) : Range.word s i + width ≤ Range.extent s view := by
++  have init : Valid c.rule {} start := by constructor <;> simp
++  obtain ⟨facts,found,h⟩ := Optimize.facts_on_visit c.closed init
++    (fun eq v => beq_iff_eq.mp eq ▸ join_right v) (fun v e => edge_valid c v e) (history_visit trace)
++  change (c.table[pc]?).join = some facts at found
++  simp only [Certificate.admits,found,Option.any_some,Bool.and_eq_true_iff,Bool.or_eq_true_iff,beq_iff_eq] at admit
++  obtain ⟨⟨rfl,rfl⟩,cap,wide | one⟩ := admit
++  · obtain ⟨rfl,v⟩ := wide
++    exact Nat.le_trans (h.wide v) (h.cap cap)
++  · obtain ⟨rfl,v⟩ := one
++    exact Nat.le_trans (h.one v) (h.cap cap)
++
++/-- Every dynamically indexed read or write admitted by this plan fits the
++    real borrowed byte view at that reference-machine instruction. -/
++theorem Plan.byte_fits {layout : ByteLayout} (p : Plan proc)
++    (reach : Reachable prog policy root args initial proc pc s)
++    (admit : p.admits pc owner index layout.bytes = true)
++    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v) :
++    v.toNat + layout.bytes ≤ bytes.length := by
++  obtain ⟨_,trace⟩ := reach.history
++  cases index with
++  | lit => contradiction
++  | reg i =>
++    obtain ⟨c,_,hit⟩ := List.any_eq_true.mp admit
++    have bound := c.extent trace hit
++    simpa [Range.seen read,Range.extent,OwnerHeaders.header,OwnerHeaders.tag,view,Except.toOption] using bound
++
++theorem Plan.reference_load {layout : ByteLayout} (p : Plan proc)
++    (reach : Reachable prog policy root args initial proc pc s)
++    (admit : p.admits pc owner index layout.bytes = true)
++    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v) :
++    runOp policy s m (.byteLoad dst owner index layout) =
++      .ok ⟨true,s.set! dst (some (.word (bytes.wordAt m v.toNat layout))),m⟩ := by
++  have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
++  simp [runOp,get,read,Nat.not_lt.mpr (p.byte_fits reach admit view read),bind,Except.bind,pure,Except.pure]
++
++/-- A value wider than the element still refuses with the exact incoming memory. -/
++theorem Plan.oversized_store {layout : ByteLayout} (p : Plan proc)
++    (reach : Reachable prog policy root args initial proc pc s)
++    (admit : p.admits pc owner index layout.bytes = true)
++    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v)
++    (value : readArg s a = .ok w) (large : w > layout.maxValue) :
++    runOp policy s m (.byteStore owner index a layout) = .ok ⟨false,s,m⟩ := by
++  have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
++  simp [runOp,get,read,value,Nat.not_lt.mpr (p.byte_fits reach admit view read),large,bind,Except.bind,pure,Except.pure]
++
++end Vive.Values.Remaining
+diff --git a/core/Vive/Values/Run.lean b/core/Vive/Values/Run.lean
+index afb161513..f512267c9 100644
+--- a/core/Vive/Values/Run.lean
++++ b/core/Vive/Values/Run.lean
+@@ -54,6 +54,7 @@ private def ByteView.window (parent : ByteView) (start count : Nat) : Option Byt
+ 
+ inductive Value where
+   | word (n : UInt64)
++  | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
+   | owner (id : Nat) (cells : Array UInt64)
+   | span (cells : Subarray UInt64)
+   | byteView (view : ByteView)
+@@ -92,7 +93,7 @@ def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
+   | .reference (.owner _ cells) => return cells.toSubarray
+   | _ => throw "reference: expected an owner or span"
+ 
+-private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
++def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
+   match ← liveAt slots i with
+   | .indexed n cells | .reference (.indexed n cells) => return (n, cells)
+   | _ => throw "reference: expected indexed storage"
+@@ -133,7 +134,7 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
+     without relying on the C layout or on raw bits left after a move. -/
+ private partial def release (v : Value) (mem : Memory) : Memory :=
+   match v with
+-  | .word _ | .span _ | .byteView _ | .reference _ | .slice .. => mem
++  | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
+   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
+   | .record fields => fields.foldr release mem
+   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
+@@ -162,8 +163,32 @@ def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLay
+     value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+   return value
+ 
++private def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (IEEE.Raw p) := do
++  let .fp q bits ← liveAt slots i | throw s!"reference: expected {p.spelling} at slot {i}"
++  if same : q = p then return same ▸ bits
++  throw s!"reference: expected {p.spelling} at slot {i}"
++
++def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
++  | .fromBits p a => do
++    let n ← readArg slots a
++    if n.toNat < 2^p.width then return some (.fp p (BitVec.ofNat p.width n.toNat))
++    return none
++  | .bits p i => do return some (.word (← readFloat slots p i).toNat.toUInt64)
++  | .ofWord p a => do return some (.fp p (IEEE.ofWord p (← readArg slots a)))
++  | .convert p q i => do return some (.fp q (IEEE.convert p q (← readFloat slots p i)))
++  | .neg p i => do return some (.fp p (IEEE.negate p (← readFloat slots p i)))
++  | .binary p op i j => do return some (.fp p (op.apply p (← readFloat slots p i) (← readFloat slots p j)))
++  | .fma p i j k => do
++    return some (.fp p (IEEE.fma p (← readFloat slots p i) (← readFloat slots p j) (← readFloat slots p k)))
++
+ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
++  | .scalar dst op => do
++    match ← scalarResult slots op with
++    | some v => return ⟨true, slots.set! dst (some v), mem⟩
++    | none => return ⟨false, slots, mem⟩
+   | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
++  | .countZeros side dst a => do
++    return ⟨true, slots.set! dst (some (.word (side.count (← readArg slots a)))), mem⟩
+   | .bin fn dst a b => do
+     let v := fn.eval (← readArg slots a) (← readArg slots b)
+     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+@@ -253,6 +278,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
+     let (cap, c) ← readCompact slots cursor
+     let some (v, updated) := c.next | return ⟨false, slots, mem⟩
+     return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
++  | .compactNextBack cursor dst => do
++    let (cap, c) ← readCompact slots cursor
++    let some (v, updated) := c.nextBack | return ⟨false, slots, mem⟩
++    return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
+   | .compactKeep cursor src => do
+     let (cap, c) ← readCompact slots cursor
+     let some updated := c.keep (← liveAt slots src) | return ⟨false, slots, mem⟩
+diff --git a/core/Vive/Values/ScalarInputs.lean b/core/Vive/Values/ScalarInputs.lean
+new file mode 100644
+index 000000000..409af257e
+--- /dev/null
++++ b/core/Vive/Values/ScalarInputs.lean
+@@ -0,0 +1,76 @@
++import Vive.Values.Syntax
++import Vive.Values.RangeFacts
++
++namespace Vive.Values.ScalarInputs
++
++/-- The success footprint covers writes on either return edge. Unknown writes
++    or passing the slot to another call prevent this certificate. -/
++def untouched (i : Nat) (op : Op) :=
++  (Range.writtenSlots true op).any fun changed => !changed.contains i
++
++def keeps (i : Nat) : Instr → Bool
++  | .step op .. => untouched i op
++  | _ => true
++
++def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
++  callee.decl.foreignSymbol.isNone &&
++    (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar) &&
++    callee.code.all (keeps i)
++
++private def literalSlot (value : UInt64) := s!"(call word {value})"
++
++/-- Materialize each distinct literal in an unspellable local at entry. Branches
++    to the original first line skip that prelude, and the caller's instructions
++    keep their original source locations. Checked calls cannot write this local. -/
++def expandLiterals (d : Proc) : Result Proc := do
++  let hasLiteral := d.body.any fun line => match line.words with
++    | "call" :: _ :: actuals => actuals.any fun token => token.front.isDigit
++    | _ => false
++  unless hasLiteral do return d
++  let mut values : Array UInt64 := #[]
++  let mut body := #[]
++  for line in d.body do
++    match line.words with
++    | "call" :: callee :: rest =>
++      let (actuals, suffix) := rest.span (fun s => s != "?" && s != "->" && s != "else")
++      let mut names := #[]
++      for actual in actuals do
++        if let some value ← problemAt line.location (wordLiteral? actual) then
++          unless values.contains value do values := values.push value
++          names := names.push (literalSlot value)
++        else names := names.push actual
++      body := body.push { line with words := "call" :: callee :: (names.toList ++ suffix) }
++    | _ => body := body.push line
++  if values.isEmpty then return d
++  let slots : List Slot := values.toList.map fun value =>
++    { name := literalSlot value, ty := .word, location := some d.location }
++  let reserved := fun (s : String) => s.startsWith "(call word "
++  if d.slots.any (fun slot => reserved slot.name) || d.body.any (fun line => line.words.any reserved) then
++    throw "reserved call literal name in procedure"
++  let initializers : Array Line := values.map fun value =>
++    { location := d.location, words := ["set", literalSlot value, toString value] }
++  return { d with
++    locals := d.locals ++ slots
++    body := initializers ++ body
++    labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
++
++private def requireReadOnly (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
++  if readOnly target position then .ok ()
++  else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back"
++
++/-- Repeated positions and literals have no separate caller places available
++    for writeback. Validate their actual target bodies after every call is resolved. -/
++def checkCalls (program : Checked) (caller : CheckedProc) (firstLiteral : Nat) : Result Unit := do
++  let slots := caller.decl.slots.toArray
++  for (instruction, pc) in caller.code.toList.zipIdx do
++    let .step (.call name _ args _) .. := instruction | continue
++    if args.Nodup && (slots.size == firstLiteral || args.all (· < firstLiteral)) then continue
++    let selected := args.zipIdx.filter fun (slot, _) =>
++      slot ≥ firstLiteral || (slots[slot]!.ty.isScalar && args.count slot > 1)
++    if selected.isEmpty then continue
++    let some target := program.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
++    for (slot, position) in selected do
++      let what := if slot ≥ firstLiteral then "a word literal" else s!"repeated '{slots[slot]!.name}'"
++      problemAt caller.decl.body[pc]!.location (requireReadOnly target position what)
++
++end Vive.Values.ScalarInputs
+diff --git a/core/Vive/Values/ShiftRuns.lean b/core/Vive/Values/ShiftRuns.lean
+new file mode 100644
+index 000000000..194b69352
+--- /dev/null
++++ b/core/Vive/Values/ShiftRuns.lean
+@@ -0,0 +1,234 @@
++import Vive.Values.ReferenceHistory
++import Vive.BitCount
++
++/-! Lower an unsigned shift-to-zero counting loop to the bit length of its
++    incoming word. Each omitted iteration writes only the word and a distinct
++    accumulator. Entry through a retained interior label still executes normally. -/
++namespace Vive.Values.ShiftRuns
++
++private def width (n : Nat) := if n = 0 then 0 else n.log2 + 1
++
++private theorem width_step (n : Nat) (pos : n ≠ 0) : width n = width (n / 2) + 1 := by
++  by_cases big : 2 ≤ n
++  · have hn : n / 2 ≠ 0 := by omega
++    simp only [width, if_neg pos, if_neg hn]
++    conv => lhs; rw [Nat.log2, if_pos big]
++  · have : n = 1 := by omega
++    subst n
++    simp [width, Nat.log2]
++
++private theorem nat_count (x : UInt64) : 64 - (BitEnd.count .high x).toNat = width x.toNat := by
++  by_cases z : x = 0
++  · subst x; decide
++  · have nz : x.toNat ≠ 0 := fun zero => z (UInt64.toNat_inj.mp zero)
++    have small := (Nat.log2_lt nz).2 (UInt64.toNat_lt x)
++    have fit : 63 - x.toNat.log2 < 2^64 := by omega
++    simp [BitEnd.count, z, width, nz, Nat.mod_eq_of_lt fit]
++    omega
++
++private def half (x : UInt64) := Bin.shr.eval x 1
++
++private theorem half_nat (x : UInt64) : (half x).toNat = x.toNat / 2 := by
++  simp [half, Bin.eval, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
++
++/-- The scalar recurrence of the two checked operations, including unsigned
++    accumulator wrap. Its only terminal word is zero. -/
++inductive Counted (increment : UInt64) : UInt64 → UInt64 → UInt64 → Prop where
++  | zero (a) : Counted increment 0 a a
++  | step (nonzero : x ≠ 0) (tail : Counted increment (half x) (a + increment) out) :
++      Counted increment x a out
++
++def total (x a increment : UInt64) := a + (64 - (BitEnd.high.count x)) * increment
++
++private theorem total_width (x a d : UInt64) :
++    total x a d = a + (width x.toNat).toUInt64 * d := by
++  have bound := BitEnd.count_le .high x
++  have bits := nat_count x
++  have diff : (64 : UInt64) - BitEnd.high.count x = (width x.toNat).toUInt64 := by
++    apply UInt64.toNat_inj.mp
++    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr bound)]
++    change 64 - (BitEnd.high.count x).toNat = width x.toNat % 2^64
++    rw [Nat.mod_eq_of_lt (by omega : width x.toNat < 2^64)]
++    exact bits
++  simp only [total, diff]
++
++theorem counted_total (x a increment : UInt64) : Counted increment x a (total x a increment) := by
++  generalize n_eq : x.toNat = n
++  induction n using Nat.strongRecOn generalizing x a with
++  | ind n ih =>
++    by_cases z : x = 0
++    · subst x; simpa [total, BitEnd.count] using (Counted.zero (increment := increment) a)
++    · have pos : n ≠ 0 := fun hz => z (UInt64.toNat_inj.mp (n_eq.trans hz))
++      have hs := width_step n pos
++      have less : n / 2 < n := Nat.div_lt_self (by omega) (by decide)
++      have hn : (half x).toNat = n / 2 := by rw [half_nat,n_eq]
++      have more := Counted.step z (ih (n/2) less (half x) (a + increment) hn)
++      rw [total_width, hn] at more
++      rw [total_width, n_eq, hs]
++      have commute (i j k : UInt64) : i + (j + k) = j + (i + k) := by
++        rw [← UInt64.add_assoc, UInt64.add_comm i j, UInt64.add_assoc]
++      simpa [UInt64.ofNat_add, UInt64.add_mul, UInt64.add_assoc, UInt64.add_comm, commute] using more
++
++private def Edge (p : CheckedProc) (pc target : Nat) :=
++  pc = target ∨ p.code[pc]? = some (.jump target)
++
++private def edge? (p : CheckedProc) (pc target : Nat) : Option (PLift (Edge p pc target)) :=
++  if same : pc = target then some ⟨Or.inl same⟩ else
++    match j : p.code[pc]? with
++    | some (.jump k) => if h : k = target then some ⟨Or.inr (by simpa [h] using j)⟩ else none
++    | _ => none
++
++private def next (p : CheckedProc) (pc : Nat) : Nat := match p.code[pc]? with
++  | some (.jump k) => k
++  | _ => pc
++
++private def Path (p : CheckedProc) (head first shiftPC bumpPC afterShift afterBump : Nat) :=
++  (first = shiftPC ∧ Edge p afterShift bumpPC ∧ Edge p afterBump head) ∨
++  (first = bumpPC ∧ Edge p afterBump shiftPC ∧ Edge p afterShift head)
++
++private def path? (p : CheckedProc) (head first shiftPC bumpPC afterShift afterBump : Nat) :
++    Option (PLift (Path p head first shiftPC bumpPC afterShift afterBump)) := do
++  if h : first = shiftPC then
++    let between ← edge? p afterShift bumpPC
++    let back ← edge? p afterBump head
++    return ⟨Or.inl ⟨h,between.down,back.down⟩⟩
++  else if h : first = bumpPC then
++    let between ← edge? p afterBump shiftPC
++    let back ← edge? p afterShift head
++    return ⟨Or.inr ⟨h,between.down,back.down⟩⟩
++  else none
++
++/-- Both orders of the two independent updates count the same iterations.
++    The checked instructions and any intervening jump are part of the witness. -/
++structure Loop (p : CheckedProc) (head : Nat) where
++  word : Nat
++  accumulator : Nat
++  increment : UInt64
++  finish : Nat
++  first : Nat
++  shiftPC : Nat
++  bumpPC : Nat
++  afterShift : Nat
++  afterBump : Nat
++  shiftNo : Nat
++  bumpNo : Nat
++  distinct : word ≠ accumulator
++  test : p.code[head]? = some (.step (.cmp .eq (.reg word) (.lit 0)) finish first)
++  shift : p.code[shiftPC]? = some (.step (.bin .shr word (.reg word) (.lit 1)) afterShift shiftNo)
++  bump : p.code[bumpPC]? = some (.step (.bin .add accumulator (.reg accumulator) (.lit increment)) afterBump bumpNo)
++  path : Path p head first shiftPC bumpPC afterShift afterBump
++
++private def pair? (p : CheckedProc) (first : Nat) : Option (Nat × Nat) :=
++  match p.code[first]? with
++  | some (.step (.bin .shr ..) yes _) => some (first, next p yes)
++  | some (.step (.bin .add ..) yes _) => some (next p yes, first)
++  | _ => none
++
++def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) :=
++  match t : p.code[head]? with
++  | some (.step (.cmp .eq (.reg x) (.lit z)) finish first) =>
++    if hz : z = 0 then do
++      let (shiftPC,bumpPC) ← pair? p first
++      match shift : p.code[shiftPC]? with
++      | some (.step (.bin .shr dst (.reg src) (.lit k)) afterShift shiftNo) =>
++        if hw : dst = x ∧ src = x ∧ k = 1 then
++          match bump : p.code[bumpPC]? with
++          | some (.step (.bin .add a (.reg fromSlot) (.lit d)) afterBump bumpNo) =>
++            if ha : fromSlot = a ∧ x ≠ a then do
++              let path ← path? p head first shiftPC bumpPC afterShift afterBump
++              return { word := x, accumulator := a, increment := d, finish, first, shiftPC, bumpPC, afterShift, afterBump,
++                       shiftNo, bumpNo, distinct := ha.2, test := by simpa [hz] using t,
++                       shift := by simpa [hw.1, hw.2.1, hw.2.2] using shift,
++                       bump := by simpa [ha.1] using bump, path := path.down }
++            else none
++          | _ => none
++        else none
++      | _ => none
++    else none
++  | _ => none
++
++open Reference
++
++private def frame (loop : Loop p head) (s : Slots) (x a : UInt64) :=
++  (s.set! loop.word (some (.word x))).set! loop.accumulator (some (.word a))
++
++private theorem read_word (q : Loop p head) (s : Slots) (hx : q.word < s.size) (x a : UInt64) :
++    readArg (frame q s x a) (.reg q.word) = .ok x := by
++  simp [frame,readArg,liveAt,Array.set!_eq_setIfInBounds,q.distinct,Ne.symm q.distinct,
++        Array.getElem?_setIfInBounds_self_of_lt hx,bind,Except.bind,pure,Except.pure]
++
++private theorem read_acc (q : Loop p head) (s : Slots) (ha : q.accumulator < s.size) (x a : UInt64) :
++    readArg (frame q s x a) (.reg q.accumulator) = .ok a := by
++  have get : (frame q s x a)[q.accumulator]? = some (some (.word a)) := by
++    simp only [frame,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,Array.size_setIfInBounds,if_pos ha]
++  simp [readArg,liveAt,get,bind,Except.bind,pure,Except.pure]
++
++private theorem write_word (q : Loop p head) (s : Slots) (x a y : UInt64) :
++    (frame q s x a).set! q.word (some (.word y)) = frame q s y a := by
++  simp only [frame,Array.set!_eq_setIfInBounds]
++  rw [Array.setIfInBounds_comm _ _ (Ne.symm q.distinct)]
++  simp
++
++private theorem write_acc (q : Loop p head) (s : Slots) (x a b : UInt64) :
++    (frame q s x a).set! q.accumulator (some (.word b)) = frame q s x b := by
++  simp [frame,Array.set!_eq_setIfInBounds]
++
++private theorem follow_edge (e : Edge p pc target) (h : History prog policy p initial pc state) :
++    History prog policy p initial target state := by
++  rcases e with eq | jump
++  · rwa [← eq]
++  · exact History.jump h jump
++
++/-- The empty loop exits without reading or initializing the accumulator. -/
++theorem history_zero (q : Loop p head) (mem : Memory) (read : readArg s (.reg q.word) = .ok 0)
++    (start : History prog policy p initial head s) : History prog policy p initial q.finish s := by
++  apply History.op start q.test (m := mem) (out := ⟨true,s,mem⟩)
++  rw [runOp,read]
++  rfl
++
++/-- Starting at the recognized header, its checked scalar instructions reach
++    the exact emitted exit frame with the same memory and untouched slots.
++    The proof also applies after entry through an interior label. -/
++theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
++    (hx : q.word < base.size) (ha : q.accumulator < base.size) (x a : UInt64)
++    (start : History prog policy p initial head (frame q base x a)) :
++    History prog policy p initial q.finish (frame q base 0 (total x a q.increment)) := by
++  have follow {w seed out} (n : Counted q.increment w seed out) :
++      History prog policy p initial head (frame q base w seed) →
++      History prog policy p initial q.finish (frame q base 0 out) := by
++    induction n with
++    | zero a =>
++      intro h
++      have test : runOp policy (frame q base 0 a) mem (.cmp .eq (.reg q.word) (.lit 0)) =
++          .ok ⟨true,frame q base 0 a,mem⟩ := by
++        rw [runOp, read_word q base hx]
++        rfl
++      exact History.op h q.test test
++    | @step x seed out nz _ tail =>
++      intro h
++      have test : runOp policy (frame q base x seed) mem (.cmp .eq (.reg q.word) (.lit 0)) =
++          .ok ⟨false,frame q base x seed,mem⟩ := by
++        rw [runOp, read_word q base hx]
++        simp [readArg,Cmp.eval,nz,pure,Except.pure,bind,Except.bind]
++      have shift (v b : UInt64) (atShift : History prog policy p initial q.shiftPC (frame q base v b)) :
++          History prog policy p initial q.afterShift (frame q base (half v) b) := by
++        apply History.op atShift q.shift (m := mem) (out := ⟨true,frame q base (half v) b,mem⟩)
++        rw [runOp, read_word q base hx]
++        simp [readArg,half,pure,Except.pure,bind,Except.bind]
++        exact write_word q base v b _
++      have bump (v b : UInt64) (atBump : History prog policy p initial q.bumpPC (frame q base v b)) :
++          History prog policy p initial q.afterBump (frame q base v (b + q.increment)) := by
++        apply History.op atBump q.bump (m := mem) (out := ⟨true,frame q base v (b + q.increment),mem⟩)
++        rw [runOp, read_acc q base ha]
++        simp [readArg,Bin.eval,pure,Except.pure,bind,Except.bind]
++        exact write_acc q base v b _
++      have first : History prog policy p initial q.first (frame q base x seed) := History.op h q.test test
++      apply tail
++      rcases q.path with ⟨fst, between, back⟩ | ⟨fst, between, back⟩
++      · rw [fst] at first
++        exact follow_edge back (bump _ _ (follow_edge between (shift _ _ first)))
++      · rw [fst] at first
++        exact follow_edge back (shift _ _ (follow_edge between (bump _ _ first)))
++  exact follow (counted_total x a q.increment) start
++
++end Vive.Values.ShiftRuns
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index a1f05c74f..34524cf36 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -29,7 +29,7 @@ private def tokens (s : String) : List String := Id.run do
+ def usesStorage (source : String) : Bool :=
+   (source.splitOn "\n").any (fun line => tokens line == ["import", "storage"])
+ 
+-private def problemAt (loc : String) (r : Result α) : Result α :=
++def problemAt (loc : String) (r : Result α) : Result α :=
+   r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
+ 
+ private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
+@@ -71,7 +71,7 @@ private def exitNames (args : List Slot) (words : List String) : Result (List St
+   return names
+ 
+ private def header (resolve : Resolve) (loc origin name : String) (isPrivate : Bool) (sig : List String) : Result Proc := do
+-  let (name, params, keyParams) ← declaredProc name
++  let (name, params, keyParams, orderParams) ← declaredProc name
+   let "in" :: sig := sig | throw "expected 'in <slots> ok <slots> err <slots>'"
+   let (entry, rest) ← clause "ok" sig
+   let (yes, no) ← clause "err" rest
+@@ -80,7 +80,7 @@ private def header (resolve : Resolve) (loc origin name : String) (isPrivate : B
+   let yes ← exitNames args yes
+   let no ← exitNames args no
+   return { name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
+-           origin, isPrivate, keyParams }
++           origin, isPrivate, keyParams, orderParams }
+ 
+ private structure RecordSource where
+   location : String
+@@ -104,19 +104,19 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource :=
+ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+   let mut fields := #[]
+   let mut readable := #[]
+-  let mut readNext := false
++  let mut markers : List String := []
+   for token in r.fields do
+-    if token == "read" then
+-      if readNext then throw "'read' must precede a field"
+-      readNext := true
++    if token == "read" || token == "order" then
++      if markers.contains token then throw s!"'{token}' must precede a field"
++      markers := token :: markers
+     else
+       let s ← slot resolve r.params r.location token
+       if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
+       unless s.live do throw s!"record field '{s.name}' cannot be vacant"
+-      fields := fields.push s.toField
+-      if readNext then readable := readable.push s.name
+-      readNext := false
+-  if readNext then throw "'read' must precede a field"
++      fields := fields.push { s.toField with isOrderField := markers.contains "order" }
++      if markers.contains "read" then readable := readable.push s.name
++      markers := []
++  if let mark :: _ := markers then throw s!"'{mark}' must precede a field"
+   distinct "record field" (fields.toList.map (·.name))
+   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
+            isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList }
+diff --git a/core/Vive/Values/VacantSuffix.lean b/core/Vive/Values/VacantSuffix.lean
+new file mode 100644
+index 000000000..d0e50e837
+--- /dev/null
++++ b/core/Vive/Values/VacantSuffix.lean
+@@ -0,0 +1,58 @@
++import Vive.Values.RangeFacts
++
++namespace Vive.Values.VacantSuffix
++
++/-- Every cell in [first, limit) of this table is vacant. -/
++structure Fact where
++  table : Nat
++  first : Nat
++  limit : Nat
++  deriving DecidableEq
++
++/-- A literal put in the known suffix consumes one vacancy. All strictly
++    higher indices remain available. -/
++def put? (fact : Option Fact) (op : Op) : Option Fact := do
++  let f ← fact
++  let .sput table (.lit i) _ := op | none
++  if table = f.table ∧ f.first ≤ i.toNat ∧ i.toNat < f.limit then
++    some { f with first := i.toNat + 1 }
++  else none
++
++def common (a b : Option Fact) : Option Fact := if a = b then a else none
++
++/-- The outer option omits an impossible edge. The inner one records what
++    is known about the table on a possible edge. -/
++def effect (f : Option Fact) (ok : Bool) (op : Op) : Option (Option Fact) :=
++  match op with
++  | .sinit table (.lit n) => some (if ok then some ⟨table, 0, n.toNat⟩ else none)
++  | .sput .. =>
++    match put? f op with
++    | some next => if ok then some (some next) else none
++    | none => some none
++  | .call .. => some none
++  | _ => some (f.filter fun v => (Range.writtenSlots ok op).any fun changed => !changed.contains v.table)
++
++def advance (code : Array Instr) (pc : Nat) (f : Option Fact) : List (Nat × Option Fact) :=
++  match code[pc]? with
++  | some (.jump dst) => [(dst, f)]
++  | some (.step op yes no) =>
++    ((effect f true op).toList.map (yes, ·)) ++ ((effect f false op).toList.map (no, ·))
++  | _ => []
++
++def solve (code : Array Instr) := Optimize.forward code.size none common (advance code)
++
++structure Certificate (code : Array Instr) where
++  states : Array (Option (Option Fact))
++  closed : solve code = some states
++
++def Certificate.provesPut (c : Certificate code) (pc : Nat) (op : Op) : Bool :=
++  (put? ((c.states[pc]?).join.join) op).isSome
++
++/-- The checker only runs the pass in procedures that can establish a fact. -/
++def analyze (code : Array Instr) : Option (Certificate code) := do
++  unless code.any (fun i => match i with | .step (.sinit _ (.lit _)) .. => true | _ => false) do none
++  match h : solve code with
++  | some states => some ⟨states, h⟩
++  | none => none
++
++end Vive.Values.VacantSuffix
+diff --git a/core/Vive/Values/WordInputs.lean b/core/Vive/Values/WordInputs.lean
+index 185995ff5..6707a5858 100644
+--- a/core/Vive/Values/WordInputs.lean
++++ b/core/Vive/Values/WordInputs.lean
+@@ -1,32 +1,27 @@
+ import Vive.Values.RangeReference
+ 
+ namespace Vive.Values.WordInputs
+-open Reference
+-
+-/-- The success footprint covers writes on both edges. Unknown operations
+-    keep the parameter by reference. -/
+-private def untouched (i : Nat) (op : Op) :=
+-  (Range.writtenSlots true op).any fun changed => !changed.contains i
+-
+-private def keeps (i : Nat) : Instr → Bool
+-  | .step op .. => untouched i op
+-  | _ => true
++open Reference ScalarInputs
+ 
+ def select (proc : CheckedProc) : List Nat :=
+   proc.decl.args.zipIdx.filterMap fun (s,i) =>
+     if s.live && s.ty == .word && proc.code.all (keeps i) then some i else none
+ 
+-private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
+-    (selected : i ∈ select proc) (atPC : proc.code[pc]? = some (.step op yes no)) : untouched i op = true := by
++private theorem selected_keeps {proc : CheckedProc} {i : Nat} (selected : i ∈ select proc) :
++    proc.code.all (keeps i) = true := by
+   obtain ⟨⟨slot,j⟩,_,picked⟩ := List.mem_filterMap.mp selected
+   change (if slot.live && slot.ty == .word && proc.code.all (keeps j) then some j else none) = some i at picked
+   split at picked <;> rename_i eligible
+   · cases Option.some.inj picked
+-    obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
+-    have kept := (Array.all_eq_true.mp (Bool.and_eq_true_iff.mp eligible).2) pc bound
+-    simpa [same,keeps] using kept
++    exact (Bool.and_eq_true_iff.mp eligible).2
+   · contradiction
+ 
++private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
++    (all : proc.code.all (keeps i) = true) (atPC : proc.code[pc]? = some (.step op yes no)) :
++    untouched i op = true := by
++  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
++  simpa [same,keeps] using (Array.all_eq_true.mp all) pc bound
++
+ private theorem on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok : Bool) :
+     ∃ changed, Range.writtenSlots ok op = some changed ∧ i ∉ changed := by
+   cases op <;> cases ok <;> simp_all [untouched,Range.writtenSlots,List.contains_iff_mem]
+@@ -34,7 +29,7 @@ private theorem on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok :
+ /-- A selected input retains its actual slot value and occupancy on every
+     reachable reference-machine visit. A returning call may replace all
+     passed slots on either edge. A selected input is outside that list. -/
+-theorem reference_slot (selected : i ∈ select proc)
++private theorem reference_kept (all : proc.code.all (keeps i) = true)
+     (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? := by
+   induction trace with
+   | entry => rfl
+@@ -43,10 +38,34 @@ theorem reference_slot (selected : i ∈ select proc)
+     cases edge with
+     | jump | windowRefused => rfl
+     | op atPC raw =>
+-      obtain ⟨changed,known,outside⟩ := on_edge (kept_at selected atPC) _
++      obtain ⟨changed,known,outside⟩ := on_edge (kept_at all atPC) _
+       exact Range.reference_writes raw known i outside
+     | call atPC _ returned =>
+       apply Range.call_other
+-      simpa [untouched,Range.writtenSlots,List.contains_iff_mem] using kept_at selected atPC
++      simpa [untouched,Range.writtenSlots,List.contains_iff_mem] using kept_at all atPC
++
++theorem reference_slot (selected : i ∈ select proc)
++    (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
++  reference_kept (selected_keeps selected) trace
++
++/-- The predicate used to admit a literal or repeated call input preserves the
++    complete caller-supplied scalar at every visit in the callee, on either edge. -/
++theorem readOnly_reference_slot (certified : readOnly proc i = true)
++    (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
++  reference_kept (Bool.and_eq_true_iff.mp certified).2 trace
++
++/-- Two certified parameters that begin with the same input still agree at
++    every reference-machine visit, including the ordinary return site. -/
++theorem readOnly_pair (left : readOnly proc i = true) (right : readOnly proc j = true)
++    (inputs : start[i]? = start[j]?) (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) :
++    s[i]? = s[j]? := by
++  rw [readOnly_reference_slot left trace, readOnly_reference_slot right trace, inputs]
++
++/-- On an ordinary return the machine writes the actuals back in order.
++    Writing an unchanged duplicate has exactly the effect of writing it once. -/
++theorem restore_pair (caller returned : Slots) (slot : Nat) (same : returned[0]! = returned[1]!) :
++    restoreArgs (moveArgs caller [slot,slot]) [slot,slot] returned =
++      restoreArgs (moveArgs caller [slot]) [slot] returned := by
++  simp [restoreArgs, moveArgs, List.zipIdx, Array.set!_eq_setIfInBounds, same]
+ 
+ end Vive.Values.WordInputs
+diff --git a/core/Vive/Values/WordNarrow.lean b/core/Vive/Values/WordNarrow.lean
+new file mode 100644
+index 000000000..c3324eb9d
+--- /dev/null
++++ b/core/Vive/Values/WordNarrow.lean
+@@ -0,0 +1,489 @@
++import Vive.Values.RangeReference
++import Vive.Values.ReferenceHistory
++
++/-! Keep a word in the native 32-bit datapath when every write preserves its
++    upper zero bits. Loops use the same invariant on every incoming edge. -/
++namespace Vive.Values.WordNarrow
++open Reference
++
++abbrev Fits (x : UInt64) := x.toNat < 2^32
++
++/-- The C emitter uses the reduced literal count directly. Both word sizes
++    therefore shift by exactly the same number, including counts above 63. -/
++theorem shift_eq (fit : Fits x) (count : k.toNat % 64 < 32) :
++    Bin.shr.eval x k = (x.toUInt32 >>> (k.toNat % 64).toUInt32).toUInt64 := by
++  apply UInt64.toNat_inj.mp
++  simp [Bin.eval, UInt64.toNat_shiftRight, UInt32.toNat_shiftRight,
++        Nat.mod_eq_of_lt fit, Nat.mod_eq_of_lt count]
++
++private theorem shift_zero (fit : Fits v) (high : 32 ≤ k.toNat % 64) : Bin.shr.eval v k = 0 := by
++  apply UInt64.toNat_inj.mp
++  simp only [Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftRight_eq_div_pow]
++  exact Nat.div_eq_of_lt (Nat.lt_of_lt_of_le fit (Nat.pow_le_pow_right (by decide) high))
++
++private theorem high_fits (x k : UInt64) (high : 32 ≤ k.toNat % 64) : Fits (Bin.shr.eval x k) := by
++  simp only [Fits,Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftRight_eq_div_pow]
++  apply (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2
++  apply Nat.lt_of_lt_of_le (UInt64.toNat_lt x)
++  calc
++    2^64 = 2^32 * 2^32 := by decide
++    _ ≤ 2^32 * 2^(k.toNat % 64) := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) high)
++
++private def highCount : Arg → Bool
++  | .lit k => 32 ≤ k.toNat % 64
++  | .reg _ => false
++
++private def arg (narrow : List Nat) : Arg → Bool
++  | .lit v => decide (Fits v)
++  | .reg i => narrow.contains i
++
++private def bin (narrow : List Nat) (op : Bin) (a b : Arg) : Bool := match op with
++  | .band => arg narrow a || arg narrow b
++  | .xor => arg narrow a && arg narrow b
++  | .shr => arg narrow a || highCount b
++  | .order => true
++  | _ => false
++
++/-- One slot's value may be vacant or a different type. Only observable
++    words need an upper bound. -/
++private def At (s : Slots) (i : Nat) := ∀ v, s[i]? = some (some (.word v)) → Fits v
++private def Holds (s : Slots) (narrow : List Nat) := ∀ i ∈ narrow, At s i
++
++private theorem arg_fits (h : Holds s narrow) (known : arg narrow a = true)
++    (read : readArg s a = .ok v) : Fits v := by
++  cases a with
++  | lit x => change Except.ok x = _ at read; cases read; exact of_decide_eq_true known
++  | reg i =>
++    have mark : i ∈ narrow := List.contains_iff_mem.mp known
++    cases found : s[i]? with
++    | none => simp [readArg,liveAt,found,bind,Except.bind] at read
++    | some value =>
++      cases value with
++      | none => simp [readArg,liveAt,found,bind,Except.bind] at read
++      | some value =>
++        cases value <;> simp [readArg,liveAt,found,bind,Except.bind,pure,Except.pure,throw] at read
++        subst v
++        exact h i mark _ found
++
++private theorem bin_fits (h : Holds s narrow) (known : bin narrow op a b = true)
++    (ra : readArg s a = .ok x) (rb : readArg s b = .ok y) : Fits (op.eval x y) := by
++  cases op <;> simp [bin] at known
++  case band =>
++    change (x &&& y).toNat < 2^32
++    rw [UInt64.toNat_and]
++    rcases known with left|right
++    · rw [Nat.and_comm]
++      exact Nat.and_lt_two_pow _ (arg_fits h left ra)
++    · exact Nat.and_lt_two_pow _ (arg_fits h right rb)
++  case xor =>
++    change (x ^^^ y).toNat < 2^32
++    rw [UInt64.toNat_xor]
++    exact Nat.xor_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
++  case shr =>
++    rcases known with left|right
++    · change (x >>> (y % 64)).toNat < 2^32
++      rw [UInt64.toNat_shiftRight]
++      exact Nat.lt_of_le_of_lt (Nat.shiftRight_le ..) (arg_fits h left ra)
++    · cases b with
++      | lit k => change Except.ok k = _ at rb; cases rb; exact high_fits _ _ (of_decide_eq_true right)
++      | reg => contradiction
++  case order =>
++    simp only [Bin.eval]
++    split <;> first | decide | (split <;> decide)
++
++private theorem set_preserves (keep : At s i) (assign : i = d → Fits v) :
++    At (s.set! d (some (.word v))) i := by
++  intro w read
++  by_cases same : d = i
++  · subst i
++    by_cases hd : d < s.size
++    · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt hd] at read
++      cases read
++      exact assign rfl
++    · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,hd] at read
++  · rw [Range.set_other d _ i (by simpa using Ne.symm same)] at read
++    exact keep w read
++
++
++private def elsewhere (i : Nat) (op : Op) :=
++  [true,false].all fun ok => (Range.writtenSlots ok op).any fun changed => !changed.contains i
++
++private def smallScalar : ScalarInstr → Bool
++  | .bits .binary32 _ => true
++  | _ => false
++
++private theorem scalar_fits (small : smallScalar op = true)
++    (produced : scalarResult s op = .ok (some v)) : ∃ w, v = .word w ∧ Fits w := by
++  cases op <;> try contradiction
++  case bits precision src =>
++    cases precision <;> try contradiction
++    obtain ⟨bits,_,done⟩ := bind_ok produced
++    cases done
++    refine ⟨_,rfl,?_⟩
++    change bits.toNat % 2^64 < 2^32
++    exact Nat.lt_of_le_of_lt (Nat.mod_le ..) bits.isLt
++
++private def keeps (narrow : List Nat) (callee : String → Bool) (i : Nat) (op : Op) : Bool :=
++  match op with
++  | .countZeros .. => true
++  | .scalar d op => i != d || smallScalar op
++  | .set d a => i != d || arg narrow a
++  | .bin f d a b => i != d || bin narrow f a b
++  | .select _ d _ _ a b => i != d || (arg narrow a && arg narrow b)
++  | .lookup d t => i != d || t.words.all (fun w => decide (Fits w))
++  | .byteLoad d _ _ layout => i != d || decide (layout.bytes ≤ 4)
++  | .byteStore .. => true
++  | .call name _ actual windows =>
++    !actual.contains i || (actual == [i] && windows.isEmpty && callee name)
++  | _ => elsewhere i op
++
++private def allowed (proc : CheckedProc) (narrow : List Nat) (callee : String → Bool) (i : Nat) :=
++  proc.code.all fun
++    | .step op .. => keeps narrow callee i op
++    | _ => true
++
++private theorem at_pc {proc : CheckedProc} {pc yes no : Nat} (closed : allowed proc narrow f i = true)
++    (atPC : proc.code[pc]? = some (.step op yes no)) : keeps narrow f i op = true := by
++  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
++  simpa [same] using Array.all_eq_true.mp closed pc bound
++
++private theorem unchanged (raw : runOp policy s m op = .ok out) (known : elsewhere i op = true)
++    (old : At s i) : At out.slots i := by
++  have edge := List.all_eq_true.mp known out.ok (by cases out.ok <;> simp)
++  cases found : Range.writtenSlots out.ok op with
++  | none => simp [found] at edge
++  | some changed =>
++    have away : i ∉ changed := by simpa [found,List.contains_iff_mem] using edge
++    intro w read
++    rw [Range.reference_writes raw found i away] at read
++    exact old _ read
++
++private theorem lane_fits (b : UInt8) {n : Nat} (count : n ≤ 24) :
++    (b.toNat <<< n) % 2^64 < 2^32 := by
++  apply Nat.lt_of_le_of_lt (Nat.mod_le ..)
++  rw [Nat.shiftLeft_eq]
++  calc
++    b.toNat * 2^n ≤ b.toNat * 2^24 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) count)
++    _ < 256 * 2^24 := Nat.mul_lt_mul_of_pos_right (UInt8.toNat_lt b) (by decide)
++    _ = 2^32 := by decide
++
++private theorem byte_nat (b : UInt8) : b.toNat < 2^32 :=
++  Nat.lt_trans (UInt8.toNat_lt _) (by decide)
++
++private theorem byte_fits (view : ByteView) (mem : Memory) (i : Nat) (width : layout.bytes ≤ 4) :
++    Fits (view.wordAt mem i layout) := by
++  cases layout <;> simp [ByteLayout.bytes] at width <;>
++    simp [ByteView.wordAt,ByteLayout.bytes,ByteLayout.shiftAt,ByteLayout.bigEndian,
++      Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
++  case u8 => exact byte_nat _
++  case u16le => exact Nat.or_lt_two_pow (byte_nat _) (lane_fits _ (by decide))
++  case u16be => exact Nat.or_lt_two_pow (lane_fits _ (by decide)) (byte_nat _)
++  case u24le =>
++    exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (byte_nat _) (lane_fits _ (by decide))) (lane_fits _ (by decide))
++  case u24be =>
++    exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (lane_fits _ (by decide)) (lane_fits _ (by decide))) (byte_nat _)
++  case u32le =>
++    exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow (byte_nat _) (lane_fits _ (by decide)))
++      (lane_fits _ (by decide))) (lane_fits _ (by decide))
++  case u32be =>
++    exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow (lane_fits _ (by decide)) (lane_fits _ (by decide)))
++      (lane_fits _ (by decide))) (byte_nat _)
++
++private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
++    (known : keeps narrow f i op = true) (raw : runOp policy s m op = .ok out) : At out.slots i := by
++  have old := h i mark
++  cases op <;> try exact unchanged raw known old
++  case countZeros side d a =>
++    obtain ⟨v,_,done⟩ := bind_ok raw
++    cases done
++    apply set_preserves old
++    intro _
++    exact Nat.lt_of_le_of_lt (side.count_le v) (by decide)
++  case scalar d op =>
++    obtain ⟨value,produced,done⟩ := bind_ok raw
++    cases value with
++    | none => cases done; exact old
++    | some v =>
++      cases done
++      by_cases same : i = d
++      · subst i
++        obtain ⟨w,rfl,fit⟩ := scalar_fits (by simpa [keeps] using known) produced
++        exact set_preserves old fun _ => fit
++      · intro w read
++        rw [Range.set_other d _ i (by simpa using same)] at read
++        exact old w read
++  case set d a =>
++    obtain ⟨v,read,done⟩ := bind_ok raw
++    cases done
++    apply set_preserves old
++    rintro rfl
++    exact arg_fits h (by simpa [keeps] using known) read
++  case bin op d a b =>
++    obtain ⟨v,ra,next⟩ := bind_ok raw
++    obtain ⟨w,rb,done⟩ := bind_ok next
++    cases done
++    apply set_preserves old
++    rintro rfl
++    exact bin_fits h (by simpa [keeps] using known) ra rb
++  case select cmp d a b yes no =>
++    obtain ⟨x,_,next⟩ := bind_ok raw
++    obtain ⟨y,_,next⟩ := bind_ok next
++    obtain ⟨v,read,done⟩ := bind_ok next
++    cases done
++    apply set_preserves old
++    rintro rfl
++    apply arg_fits h _ read
++    split <;> simp_all [keeps]
++  case lookup d table =>
++    obtain ⟨v,_,done⟩ := bind_ok raw
++    cases hit : table.words[v.toNat]? <;> simp [hit,pure,Except.pure] at done <;> subst out
++    · exact old
++    · apply set_preserves old
++      rintro rfl
++      have all := Array.all_eq_true.mp (by simpa [keeps] using known :
++        table.words.all (fun w => decide (Fits w)) = true)
++      obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp hit
++      exact of_decide_eq_true (by simpa [same] using all v.toNat bound)
++  case byteLoad d src a layout =>
++    obtain ⟨view,_,next⟩ := bind_ok raw
++    obtain ⟨v,_,done⟩ := bind_ok next
++    dsimp only at done
++    split at done <;> cases done
++    · exact old
++    · apply set_preserves old
++      rintro rfl
++      exact byte_fits view m v.toNat (by simpa [keeps] using known)
++  case byteStore dst idx arg layout =>
++    obtain ⟨view,_,next⟩ := bind_ok raw
++    obtain ⟨v,_,next⟩ := bind_ok next
++    obtain ⟨w,_,done⟩ := bind_ok next
++    dsimp only at done
++    split at done
++    · cases done; exact old
++    · obtain ⟨_,_,last⟩ := bind_ok done
++      obtain ⟨_,_,finish⟩ := bind_ok last
++      cases finish; exact old
++  case call => contradiction
++
++
++/-- A unary helper can pass its range back to the caller when all its writes
++    preserve a narrow input. A call that passes that input to another helper
++    is deliberately outside this leaf summary. -/
++private def leaf (p : Checked) (name : String) :=
++  (p.procs.find? (·.decl.name == name)).any fun proc =>
++    proc.decl.foreignSymbol.isNone && proc.decl.args.length == 1 &&
++      allowed proc [0] (fun _ => false) 0
++
++private theorem singleton_holds (h : At s 0) : Holds s [0] := by
++  intro i hi
++  simpa only [List.mem_singleton.mp hi] using h
++
++private theorem leaf_history (trace : History p policy proc start pc s)
++    (closed : allowed proc [0] (fun _ => false) 0 = true) (input : At start 0) : At s 0 := by
++  induction trace with
++  | entry => exact input
++  | jump _ _ ih => exact ih closed input
++  | op _ atPC raw ih =>
++    exact op_preserves (singleton_holds (ih closed input)) (by simp) (at_pc closed atPC) raw
++  | windowRefused _ _ _ ih => exact ih closed input
++  | @call _ _ _ _ _ _ actual _ _ _ _ _ _ _ _ _ prior atPC _ found body ret ih _ =>
++    have away : 0 ∉ actual := by simpa [keeps,List.contains_iff_mem] using at_pc closed atPC
++    intro w read
++    rw [Range.call_other _ _ _ 0 away] at read
++    exact ih closed input _ read
++
++private theorem bang_fit (h : At s i) (read : s[i]! = some (.word w)) : Fits w := by
++  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] at read
++  cases found : s[i]? with
++  | none => simp [found] at read
++  | some val =>
++    simp [found] at read
++    subst val
++    exact h _ found
++
++private theorem enter_single (h : At s i) : At (entrySlots proc #[s[i]!]) 0 := by
++  intro w read
++  rw [entrySlots,Array.getElem?_append_left (by simp)] at read
++  exact bang_fit h (by simpa using read)
++
++private theorem restore_single (h : At returned 0) :
++    At (restoreArgs (moveArgs s [i]) [i] returned) i := by
++  intro w read
++  change ((s.set! i none).set! i returned[0]!)[i]? = some (some (.word w)) at read
++  rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self] at read
++  split at read <;> simp at read
++  exact bang_fit h read
++
++private theorem history (trace : History p policy proc start pc s)
++    (closed : ∀ i ∈ narrow, allowed proc narrow (leaf p) i = true)
++    (input : Holds start narrow) : Holds s narrow := by
++  induction trace with
++  | entry => exact input
++  | jump _ _ ih => exact ih closed input
++  | op _ atPC raw ih =>
++    exact fun i mark => op_preserves (ih closed input) mark (at_pc (closed i mark) atPC) raw
++  | windowRefused _ _ _ ih => exact ih closed input
++  | @call _ _ _ _ name _ actual windows _ _ _ _ _ _ _ _ prior atPC prepared found body ret ih _ =>
++    have priorH := ih closed input
++    intro i mark
++    have ok := at_pc (closed i mark) atPC
++    by_cases away : i ∉ actual
++    · intro w read
++      rw [Range.call_other _ _ _ i away] at read
++      exact priorH i mark w read
++    · obtain ⟨⟨args,empty⟩,hit⟩ : (actual = [i] ∧ windows = []) ∧ leaf p name = true := by
++        simpa [keeps,List.contains_iff_mem,away] using ok
++      subst actual; subst windows
++      simp only [prepare_empty,Except.ok.injEq,Option.some.injEq,Prod.mk.injEq] at prepared
++      obtain ⟨rfl,rfl⟩ := prepared
++      simp [leaf,found] at hit
++      apply restore_single
++      apply leaf_history body hit.2
++      simpa using enter_single (proc := _) (priorH i mark)
++
++private structure Plan (p : Checked) (proc : CheckedProc) where
++  slots : List Nat
++  localSlot : ∀ i ∈ slots, proc.decl.args.length ≤ i
++  closed : ∀ i ∈ slots, allowed proc slots (leaf p) i = true
++
++private def empty (p : Checked) (proc : CheckedProc) : Plan p proc :=
++  ⟨[],by simp,by simp⟩
++
++private def writes : Op → Option (List Nat)
++  | .scalar d _ | .byteLoad d .. => some [d]
++  | .byteStore .. => some []
++  | op => Range.writtenSlots true op
++
++private theorem not_written (known : writes op = some dsts) (away : i ∉ dsts) :
++    keeps narrow f i op = true := by
++  cases op <;> simp_all [writes,keeps,elsewhere,Range.writtenSlots,List.contains_iff_mem] <;>
++    subst dsts <;> simp_all
++
++private def inputs : Op → List Nat
++  | .set _ a => regs [a]
++  | .bin _ _ a b | .select _ _ _ _ a b => regs [a,b]
++  | _ => []
++where
++  regs (args : List Arg) := args.filterMap fun | .reg i => some i | .lit _ => none
++
++private structure Uses where
++  definitions : Array (List Op)
++  users : Array (List Nat)
++  edges : Nat := 0
++
++private def index (proc : CheckedProc) : Option Uses := do
++  let n := proc.decl.slots.length
++  let mut uses := { definitions := Array.replicate n [], users := Array.replicate n [] : Uses }
++  for ins in proc.code do
++    if let .step op .. := ins then
++      let dsts ← writes op
++      for d in dsts do
++        uses := { uses with definitions := uses.definitions.modify d (op :: ·) }
++        for src in inputs op do
++          uses := { uses with users := uses.users.modify src (d :: ·), edges := uses.edges + 1 }
++  return uses
++
++/-- Each removed slot can enqueue its users once. The initial queue plus the
++    number of use edges bounds the complete traversal. -/
++private def removeWide (g : Uses) (callee : String → Bool) : Nat → List Nat → List Nat → List Nat
++  | _, [], live => live
++  | 0, _ :: _, _ => []
++  | fuel+1, i :: todo, live =>
++    if !live.contains i || (g.definitions[i]?.getD []).all (keeps live callee i) then
++      removeWide g callee fuel todo live
++    else removeWide g callee fuel (g.users[i]?.getD [] ++ todo) (live.erase i)
++
++private theorem remaining (g : Uses) (f : String → Bool) (fuel : Nat) (todo live : List Nat) :
++    removeWide g f fuel todo live ⊆ live := by
++  induction fuel generalizing todo live with
++  | zero => cases todo <;> simp [removeWide]
++  | succ fuel ih =>
++    cases todo with
++    | nil => simp [removeWide]
++    | cons i rest =>
++      simp only [removeWide]
++      split
++      · exact ih _ _
++      · exact List.Subset.trans (ih _ _) List.erase_subset
++
++private def validates (slots : List Nat) (f : String → Bool) (op : Op) :=
++  (writes op).any fun dsts => dsts.all fun i => !slots.contains i || keeps slots f i op
++
++private theorem validated (valid : validates slots f op = true) (mark : i ∈ slots) :
++    keeps slots f i op = true := by
++  cases known : writes op with
++  | none => simp [validates,known] at valid
++  | some dsts =>
++    by_cases mem : i ∈ dsts
++    · have all : dsts.all (fun j => !slots.contains j || keeps slots f j op) = true := by
++        simpa [validates,known] using valid
++      simpa [List.contains_iff_mem,mark] using List.all_eq_true.mp all i mem
++    · exact not_written known mem
++
++private def verify (p : Checked) (proc : CheckedProc) (slots : List Nat)
++    (locals : ∀ i ∈ slots, proc.decl.args.length ≤ i) : Plan p proc :=
++  if proof : proc.code.all (fun | .step op .. => validates slots (leaf p) op | _ => true) then
++    ⟨slots,locals,by
++      intro i mark
++      apply Array.all_eq_true.mpr
++      intro pc bound
++      have valid := Array.all_eq_true.mp proof pc bound
++      cases ins : proc.code[pc] <;> simp [ins] at valid ⊢
++      exact validated valid mark⟩
++  else empty p proc
++
++private def plan (p : Checked) (proc : CheckedProc) : Plan p proc := Id.run do
++  unless proc.code.any (fun
++    | .step (.bin .shr _ (.reg _) (.lit _)) .. => true
++    | _ => false) do return empty p proc
++  let some g := index proc | return empty p proc
++  let locals := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
++    if s.ty == .word then some (proc.decl.args.length + j) else none
++  let slots := removeWide g (leaf p) (locals.length + g.edges) locals locals
++  if slots.isEmpty then return empty p proc
++  return verify p proc slots (by
++    intro i hi
++    obtain ⟨⟨s,j⟩,_,picked⟩ := List.mem_filterMap.mp (remaining _ _ _ _ _ hi)
++    change (if s.ty == .word then some (proc.decl.args.length + j) else none) = some i at picked
++    split at picked <;> simp_all <;> omega)
++
++def select (p : Checked) (proc : CheckedProc) := (plan p proc).slots
++
++inductive Shift where
++  | word32 (amount : Nat)
++  | zero
++
++def shift? (slots : List Nat) (i : Nat) (k : UInt64) : Option Shift :=
++  if slots.contains i then
++    let n := k.toNat % 64
++    some (if n < 32 then .word32 n else .zero)
++  else none
++
++/-- On every reachable interpreter prefix, the selected C expression has the
++    exact Core word value. Every emitted 32-bit shift has a defined count. -/
++theorem reference_shift (reach : Reachable p policy root args initial proc pc s)
++    (rootMember : root ∈ p.procs) (rootShape : args.size = root.decl.args.length)
++    (arity : incomingArity p proc = true) (read : readArg s (.reg i) = .ok v)
++    (hit : shift? (select p proc) i k = some rule) :
++    match rule with
++    | .word32 n => n < 32 ∧ Bin.shr.eval v k = (v.toUInt32 >>> n.toUInt32).toUInt64
++    | .zero => Bin.shr.eval v k = 0 := by
++  unfold shift? at hit
++  split at hit <;> try contradiction
++  rename_i mark
++  have selected : i ∈ (plan p proc).slots := List.contains_iff_mem.mp mark
++  obtain ⟨argv,shape,trace⟩ := reach.entry_history rootMember rootShape arity
++  have start : Holds (entrySlots proc argv) (plan p proc).slots := by
++    intro j hj w seen
++    have localSlot := (plan p proc).localSlot j hj
++    rw [entrySlots,Array.getElem?_append_right (by omega)] at seen
++    simp only [Array.getElem?_replicate] at seen
++    split at seen <;> simp at seen
++  have fit := arg_fits (history trace (plan p proc).closed start)
++    (by simpa [arg,List.contains_iff_mem] using selected : arg (plan p proc).slots (.reg i) = true) read
++  dsimp only at hit
++  split at hit <;> rename_i count <;> cases Option.some.inj hit
++  · exact ⟨count,shift_eq fit count⟩
++  · exact shift_zero fit (by omega)
++
++end Vive.Values.WordNarrow
+diff --git a/core/runtime/ieee.h b/core/runtime/ieee.h
+new file mode 100644
+index 000000000..85741425e
+--- /dev/null
++++ b/core/runtime/ieee.h
+@@ -0,0 +1,89 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_IEEE_H
++#define VIVE_IEEE_H
++
++#include <stdint.h>
++#include <stdbool.h>
++#include <string.h>
++#include <float.h>
++#include <math.h>
++#if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
++#error "Vive floating point requires strict IEEE arithmetic"
++#endif
++#if defined(__clang__)
++#pragma STDC FENV_ACCESS ON
++#pragma STDC FP_CONTRACT OFF
++#elif defined(__GNUC__)
++#pragma GCC optimize ("no-fast-math","rounding-math","fp-contract=off")
++#endif
++_Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
++               FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 && FLT_MAX_EXP == 128 &&
++               DBL_MAX_EXP == 1024 && (FLT_EVAL_METHOD == 0 || FLT_EVAL_METHOD == 16), "Vive binary32/64 target");
++
++static inline float vv_ieee_f32(uint32_t bits) {
++    float value; memcpy(&value,&bits,sizeof(value)); return value;
++}
++static inline double vv_ieee_f64(uint64_t bits) {
++    double value; memcpy(&value,&bits,sizeof(value)); return value;
++}
++static inline uint32_t vv_ieee_bits32(float value) {
++    uint32_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
++}
++static inline uint64_t vv_ieee_bits64(double value) {
++    uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
++}
++
++/* An admitted synchronous export owns the thread's FP controls. Foreign calls
++   can change them. Restore the controls on both exits, before continuing. */
++#if defined(__x86_64__)
++#include <xmmintrin.h>
++typedef struct { unsigned mxcsr; uint16_t cw; } vv_ieee_control;
++static inline vv_ieee_control vv_ieee_save(void) {
++    vv_ieee_control c = {.mxcsr = _mm_getcsr()};
++    __asm__ volatile("fnstcw %0" : "=m"(c.cw));
++    return c;
++}
++static inline bool vv_ieee_admitted(void) {
++    if ((_mm_getcsr() & 0xffc0u) != 0x1f80u) return false;
++    /* Clang may append FWAIT to strict inline assembly. Branch out of the
++       no-wait read before that instruction if an x87 exception is unmasked. */
++    uint16_t cw;
++    uint16_t bits;
++    __asm__ goto("fnstcw %[cw]\n\t"
++                 "mov{w %[cw],%[bits]| %[bits],%[cw]}\n\t"
++                 "and{w $0x0c3f,%[bits]| %[bits],0x0c3f}\n\t"
++                 "cmp{w $0x003f,%[bits]| %[bits],0x003f}\n\t"
++                 "jne %l[refused]"
++                 : [cw] "=m"(cw), [bits] "=&r"(bits) : : "cc" : refused);
++    return true;
++refused:
++    return false;
++}
++static inline void vv_ieee_restore(vv_ieee_control c) {
++    unsigned flags = _mm_getcsr() & 0x3fu;
++    _mm_setcsr((c.mxcsr & ~0x3fu) | flags);
++    /* A foreign callee can return with an exception pending and unmasked.
++       FNSTENV masks it without clearing its sticky flag before FLDCW. */
++    unsigned char environment[28];
++    __asm__ volatile("fnstenv %0\n\tfldcw %1" : "=&m"(environment) : "m"(c.cw) : "memory");
++}
++#elif defined(__aarch64__)
++typedef uint64_t vv_ieee_control;
++static inline vv_ieee_control vv_ieee_save(void) {
++    uint64_t c;
++    __asm__ volatile("mrs %0, fpcr" : "=r"(c));
++    return c;
++}
++static inline bool vv_ieee_admitted(void) {
++    return !(vv_ieee_save() & ((UINT64_C(1)<<24)|(UINT64_C(3)<<22)|0x9f00u|3u));
++}
++static inline void vv_ieee_restore(vv_ieee_control c) {
++    __asm__ volatile("msr fpcr, %0\n\tisb" :: "r"(c) : "memory");
++}
++#else
++typedef unsigned vv_ieee_control;
++static inline vv_ieee_control vv_ieee_save(void) { return 0; }
++static inline bool vv_ieee_admitted(void) { return false; }
++static inline void vv_ieee_restore(vv_ieee_control c) { (void)c; }
++#endif
++#endif
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index c7d6d1c39..4f6354eb2 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -2,6 +2,7 @@
+ #define VIVE_VALUES_H
+ 
+ #include <stdbool.h>
++#include <limits.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ #include <stdlib.h>
+@@ -26,6 +27,34 @@
+ #endif
+ #endif
+ 
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
+ static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
+ #ifdef __clang__
+     return __builtin_unpredictable(test) ? yes : no;

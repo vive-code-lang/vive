@@ -1,0 +1,2057 @@
+diff --git a/core/runtime/runtime.c b/core/runtime/runtime.c
+index d9400f966..39aaf50b6 100644
+--- a/core/runtime/runtime.c
++++ b/core/runtime/runtime.c
+@@ -1,6 +1,5 @@
+ #include "runtime.h"
+ #include "allocation.h"
+-#include <stdatomic.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <pthread.h>
+@@ -65,42 +64,6 @@ static void push(struct vive_node **head, uint64_t value) {
+     *head = node;
+ }
+ 
+-#if VIVE_OBSERVE
+-/* The closed service owns the journal until all its workers have joined. */
+-struct receipt {
+-    uint64_t bank, epoch;
+-    struct receipt *next;
+-};
+-static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+-static struct receipt *receipts;
+-static struct receipt **next_receipt = &receipts;
+-
+-void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+-    struct receipt *entry = malloc(sizeof *entry);
+-    if (!entry) _Exit(70);
+-    *entry = (struct receipt){bank, epoch, NULL};
+-    pthread_mutex_lock(&receipt_lock);
+-    *next_receipt = entry;
+-    next_receipt = &entry->next;
+-    pthread_mutex_unlock(&receipt_lock);
+-}
+-
+-void vive_collect_receipts(struct vive_row *rows, size_t count) {
+-    while (receipts) {
+-        struct receipt *entry = receipts;
+-        receipts = entry->next;
+-        for (size_t i = 0; i < count; ++i) {
+-            if (rows[i].bank == entry->bank) {
+-                push(&rows[i].receipts, entry->epoch);
+-                break;
+-            }
+-        }
+-        free(entry);
+-    }
+-    next_receipt = &receipts;
+-}
+-#endif
+-
+ static void discard(struct vive_node **head) {
+     while (*head) {
+         struct vive_node *node = *head;
+@@ -109,48 +72,26 @@ static void discard(struct vive_node **head) {
+     }
+ }
+ 
+-bool vive_heap_enabled(void) { return !fail_allocations; }
+-
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
++static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+         && count <= SIZE_MAX / sizeof(uint64_t);
+ }
+ 
+-void vive_issue(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    row->v.owner.epoch = row->next;
+-#endif
+-    row->next++;
+-}
+-
+-void vive_retire(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    push(&row->receipts, row->v.owner.epoch);
+-#endif
+-#if !VIVE_OBSERVE
+-    (void)row;
+-#endif
+-}
+-
+-void vive_init_private(struct vive_row *rows, size_t count) {
+-    static _Atomic uint64_t next = UINT64_C(1) << 63;
+-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+-    for (size_t i = 0; i < count; ++i)
+-        rows[i].bank = first + i;
+-}
+-
+ bool vive_allocate(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
++    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+     uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+     if (count && !cells) return false;
+     row->v.owner.cells = cells;
+     row->v.owner.length = count;
+-    vive_issue(row);
++#if VIVE_OBSERVE
++    row->v.owner.epoch = row->next;
++#endif
++    row->next++;
+     return true;
+ }
+ 
+ bool vive_grow(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count)) return false;
++    if (!allocation_allowed(row, count)) return false;
+     uint64_t old = row->v.owner.length;
+     if (count <= old) return true;
+     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
+@@ -163,7 +104,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
+ 
+ void vive_release(struct vive_row *row) {
+     free(row->v.owner.cells);
+-    vive_retire(row);
++#if VIVE_OBSERVE
++    push(&row->receipts, row->v.owner.epoch);
++#endif
+     row->v.word = 0;
+ }
+ 
+diff --git a/core/runtime/runtime.h b/core/runtime/runtime.h
+index 69250bd3e..8ceb7ad14 100644
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,41 +39,21 @@ static inline uint64_t vive_ctz(uint64_t word) {
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+ 
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+-
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+ bool vive_allocate(struct vive_row *row, uint64_t count);
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+new file mode 100644
+index 000000000..344e82729
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,328 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+index c83510e8c..a61f67cad 100644
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -1,6 +1,6 @@
+ import byte_io.vive
+ 
+-map byte_copy_bulk u8 u8 word_identity
++private map byte_copy_bulk u8 u8 word_identity
+ 
+ # Copy into the destination prefix. A short destination keeps every byte.
+ proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
+@@ -23,10 +23,3 @@ bulk:
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..8b5f97e13 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -30,51 +32,3 @@ proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+ failed:
+   return err
+ end
+-
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+-# Read or write one 32-bit word at a byte offset. A zero order selects
+-# little endian and a nonzero order selects big endian.
+-proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u32le ?
+-  return ok
+-network: bytes.read value src offset u32be ?
+-  return ok
+-end
+-
+-proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
+-  eq big 0 -> little network
+-little: bytes.write dst offset u32le value ?
+-  return ok
+-network: bytes.write dst offset u32be value ?
+-  return ok
+-end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+diff --git a/ports/ffmpeg/matroska/blocks/drain.c b/ports/ffmpeg/matroska/blocks/drain.c
+new file mode 100644
+index 000000000..0aeb760c3
+--- /dev/null
++++ b/ports/ffmpeg/matroska/blocks/drain.c
+@@ -0,0 +1,71 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#define _POSIX_C_SOURCE 200809L
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavformat/avformat.h"
++
++static int64_t clock_ns(clockid_t id)
++{
++    struct timespec ts;
++    clock_gettime(id, &ts);
++    return ts.tv_sec * INT64_C(1000000000) + ts.tv_nsec;
++}
++
++static void packet(const char *tag, const AVPacket *pkt)
++{
++    printf("%s %d %"PRId64" %"PRId64" %"PRId64" %"PRId64" %d %d %d ",
++           tag, pkt->stream_index, pkt->pts, pkt->dts, pkt->duration, pkt->pos,
++           pkt->flags, pkt->size, pkt->side_data_elems);
++    for (int i = 0; i < pkt->size; ++i) printf("%02x", pkt->data[i]);
++    for (int i = 0; i < pkt->side_data_elems; ++i) {
++        const AVPacketSideData *sd = &pkt->side_data[i];
++        printf(" %d:", sd->type);
++        for (size_t j = 0; j < sd->size; ++j) printf("%02x", sd->data[j]);
++    }
++    putchar('\n');
++}
++
++int main(int argc, char **argv)
++{
++    if (argc != 3 && argc != 4) return 2;
++    int bench = !strcmp(argv[1], "bench"), repeat = bench && argc == 4 ? atoi(argv[3]) : 1;
++    if (repeat <= 0 || (!bench && strcmp(argv[1], "dump"))) return 2;
++    uint64_t cpu = 0, wall = 0, packets = 0, bytes = 0;
++    for (int pass = 0; pass < repeat; ++pass) {
++        AVFormatContext *fmt = NULL;
++        AVPacket *pkt = av_packet_alloc(), *held = av_packet_alloc();
++        int ret, ok = 0;
++        if (!pkt || !held || avformat_open_input(&fmt, argv[2], NULL, NULL) < 0)
++            goto close;
++        /* No prefetched packet buffer from avformat_find_stream_info. */
++        fmt->flags |= AVFMT_FLAG_NOPARSE | AVFMT_FLAG_NOFILLIN;
++        uint64_t cpu_start = clock_ns(CLOCK_THREAD_CPUTIME_ID), wall_start = clock_ns(CLOCK_MONOTONIC);
++        while ((ret = av_read_frame(fmt, pkt)) >= 0) {
++            if (!bench) {
++                if (!packets && av_packet_ref(held, pkt) < 0) goto close;
++                packet("packet", pkt);
++            }
++            ++packets;
++            bytes += pkt->size;
++            av_packet_unref(pkt);
++        }
++        wall += clock_ns(CLOCK_MONOTONIC) - wall_start;
++        cpu += clock_ns(CLOCK_THREAD_CPUTIME_ID) - cpu_start;
++        if (ret != AVERROR_EOF || av_read_frame(fmt, pkt) != AVERROR_EOF) goto close;
++        if (!bench && held->buf) {
++            avformat_close_input(&fmt);
++            packet("held", held);
++        }
++        ok = 1;
++close:
++        avformat_close_input(&fmt);
++        av_packet_free(&pkt);
++        av_packet_free(&held);
++        if (!ok) return 1;
++    }
++    if (bench) printf("%"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n", packets, bytes, cpu, wall);
++    return 0;
++}
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/setparams/build.py b/ports/ffmpeg/setparams/build.py
+new file mode 100644
+index 000000000..d6e45d109
+--- /dev/null
++++ b/ports/ffmpeg/setparams/build.py
+@@ -0,0 +1,80 @@
++"""Build the three FFmpeg 8.1.1 metadata filters with stock or Vive policy."""
++import argparse
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from upstream.build import prepare
++
++SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++FLAGS = [
++    "--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc", "--disable-debug",
++    "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe,md5",
++    "--enable-demuxer=rawvideo,nut,matroska,image2,wav,pcm_s16le,mxf", "--enable-indev=lavfi",
++    "--enable-muxer=rawvideo,nut,matroska,framecrc,crc,mxf,mxf_d10",
++    "--enable-decoder=rawvideo,pgmyuv,ffv1,dvvideo,pcm_s16le,mpeg2video,wrapped_avframe",
++    "--enable-encoder=rawvideo,ffv1,dvvideo,pcm_s16le,mpeg2video,wrapped_avframe",
++    "--enable-filter=setparams,setfield,setrange,setdar,fieldorder,pad,scale,format,testsrc,premultiply,premultiply_dynamic,showinfo,split,aformat,aresample",
++]
++
++
++def library(out, native, cc, runtime=None, source=None, flags=()):
++    out.mkdir(parents=True, exist_ok=True)
++    runtime = runtime or native.resolve().parents[3] / "runtime"
++    objects = []
++    for name in ("init", "query", "frame"):
++        entry = "setparams_" + name
++        generated = out / (entry + ".c")
++        with generated.open("wb") as dest:
++            subprocess.run([native, "export", source or HERE / "setparams.vive", entry, "vive_" + entry],
++                           stdout=dest, check=True)
++        obj = generated.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O2", "-fPIC", *flags, "-I", runtime, "-c", generated, "-o", obj],
++                       check=True)
++        objects.append(obj)
++    for header in ("vive_setparams.h", "setparams_adapter.h"):
++        shutil.copyfile(HERE / header, out / header)
++    archive = out / "libvive_setparams.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(args):
++    out = args.out.resolve()
++    src, target = out / ("src-" + args.mode), out / args.mode
++    target.mkdir(parents=True, exist_ok=True)
++    prepare(src, args.archive.resolve())
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
++    configure = [src / "configure", *FLAGS, "--cc=" + args.cc]
++    cflags, ldflags = (SAN.copy(), SAN.copy()) if args.sanitize else ([], [])
++    if args.mode == "vive":
++        patch = HERE / "ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env,
++                          capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        provider = out / "provider"
++        library(provider, args.native_c.resolve(), args.cc, flags=cflags)
++        configure.append("--enable-libvive-setparams")
++        cflags.append("-I" + str(provider))
++        ldflags.append("-L" + str(provider))
++    if cflags:
++        configure.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        configure.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run(configure, cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(args.jobs), "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    for option in ("out", "archive", "native-c"):
++        parser.add_argument("--" + option, type=Path, required=True)
++    parser.add_argument("--mode", choices=("stock", "vive"), required=True)
++    parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    parser.add_argument("-j", dest="jobs", type=int, default=2)
++    parser.add_argument("--sanitize", action="store_true")
++    build(parser.parse_args())
+diff --git a/ports/ffmpeg/setparams/setparams.vive b/ports/ffmpeg/setparams/setparams.vive
+new file mode 100644
+index 000000000..9ee87cbd6
+--- /dev/null
++++ b/ports/ffmpeg/setparams/setparams.vive
+@@ -0,0 +1,73 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavfilter/vf_setparams.c, Copyright (c) 2012 Stefano Sabatini.
++import storage
++
++# The smaller registrations expose only one option. All other parameters
++# default to automatic even though the common private context starts zeroed.
++proc setparams_init in fieldonly:word mode:word range:word field?:word color?:word other?:word ok = field color other err =
++  set other 0xffffffffffffffff
++  eq fieldonly 0 -> setrange setfield
++setrange: set field other
++  set color range
++  return ok
++setfield: set field mode
++  set color other
++  return ok
++end
++
++# Bit positions follow the upstream query order: colorspace, range, alpha.
++proc setparams_query in space:word range:word alpha:word mask?:word ok = mask err =
++  set mask 0
++  lt space 0x8000000000000000 -> space_out range_test
++space_out: add mask mask 1
++range_test: lt range 0x8000000000000000 -> range_out alpha_test
++range_out: add mask mask 2
++alpha_test: lt alpha 0x8000000000000000 -> alpha_out done
++alpha_out: add mask mask 4
++done: return ok
++end
++
++private proc setparams_value in requested:word original:word result?:word ok = result err =
++  lt requested 0x8000000000000000 -> override preserve
++override: set result requested
++  return ok
++preserve: set result original
++  return ok
++end
++
++private proc setparams_flag in flags:word bit:word enable:word out?:word ok = out err =
++  locals inverse:word
++  xor inverse bit 0xffffffffffffffff
++  and out flags inverse
++  eq enable 0 -> done setbit
++setbit: xor out out bit
++done: return ok
++end
++
++proc setparams_frame in mode:word flags:word interlace:word topfirst:word orng:word rng:word opri:word pri:word otrc:word trc:word ospc:word spc:word oloc:word loc:word oalpha:word alpha:word newflags?:word newrange?:word newpri?:word newtrc?:word newspc?:word newloc?:word newalpha?:word ok = newflags newrange newpri newtrc newspc newloc newalpha err =
++  locals ordered?:word zero:word one:word f?:word r?:word p?:word t?:word s?:word l?:word a?:word
++  set zero 0
++  set one 1
++  eq mode 2 -> progressive field
++progressive: call setparams_flag flags interlace zero f ?
++  jump color
++field: eq mode 0xffffffffffffffff -> keep interlaced
++keep: set f flags
++  jump color
++interlaced: call setparams_flag flags interlace one ordered ?
++  call setparams_flag ordered topfirst mode f ?
++color: call setparams_value orng rng r ?
++  call setparams_value opri pri p ?
++  call setparams_value otrc trc t ?
++  call setparams_value ospc spc s ?
++  call setparams_value oloc loc l ?
++  call setparams_value oalpha alpha a ?
++  set newflags f
++  set newrange r
++  set newpri p
++  set newtrc t
++  set newspc s
++  set newloc l
++  set newalpha a
++  return ok
++end
+diff --git a/ports/ffmpeg/setparams/setparams_adapter.h b/ports/ffmpeg/setparams/setparams_adapter.h
+new file mode 100644
+index 000000000..4194c1ab0
+--- /dev/null
++++ b/ports/ffmpeg/setparams/setparams_adapter.h
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Included from libavfilter/vf_setparams.c after SetParamsContext. */
++#include <vive_setparams.h>
++
++static int vive_setparams_defaults(SetParamsContext *s, int field_only)
++{
++    uint64_t field, range, other;
++    vive_setparams_init(field_only, s->field_mode, s->color_range, &field, &range, &other);
++    s->field_mode = (int)field;
++    s->color_range = (int)range;
++    s->color_primaries = s->color_trc = s->colorspace = s->chroma_location = s->alpha_mode = (int)other;
++    return 0;
++}
++
++static int vive_setparams_formats(const SetParamsContext *s, AVFilterFormatsConfig *out)
++{
++    AVFilterFormats **slots[] = { &out->color_spaces, &out->color_ranges, &out->alpha_modes };
++    const int values[] = { s->colorspace, s->color_range, s->alpha_mode };
++    uint64_t mask;
++    vive_setparams_query(s->colorspace, s->color_range, s->alpha_mode, &mask);
++    for (int i = 0; i < 3; ++i) {
++        if (mask & (1u << i)) {
++            int ret = ff_formats_ref(ff_make_formats_list_singleton(values[i]), slots[i]);
++            if (ret < 0)
++                return ret;
++        }
++    }
++    return 0;
++}
++
++static void vive_setparams_metadata(const SetParamsContext *s, AVFrame *frame)
++{
++    uint64_t flags, range, primaries, trc, space, chroma, alpha;
++    vive_setparams_frame(s->field_mode, frame->flags, AV_FRAME_FLAG_INTERLACED, AV_FRAME_FLAG_TOP_FIELD_FIRST,
++                         s->color_range, frame->color_range, s->color_primaries, frame->color_primaries,
++                         s->color_trc, frame->color_trc, s->colorspace, frame->colorspace,
++                         s->chroma_location, frame->chroma_location, s->alpha_mode, frame->alpha_mode,
++                         &flags, &range, &primaries, &trc, &space, &chroma, &alpha);
++    frame->flags = (int)flags;
++    frame->color_range = (int)range;
++    frame->color_primaries = (int)primaries;
++    frame->color_trc = (int)trc;
++    frame->colorspace = (int)space;
++    frame->chroma_location = (int)chroma;
++    frame->alpha_mode = (int)alpha;
++}
+diff --git a/ports/ffmpeg/setparams/vive_setparams.h b/ports/ffmpeg/setparams/vive_setparams.h
+new file mode 100644
+index 000000000..bbb491e2d
+--- /dev/null
++++ b/ports/ffmpeg/setparams/vive_setparams.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SETPARAMS_H
++#define VIVE_SETPARAMS_H
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_setparams_init(uint64_t field_only, uint64_t field, uint64_t range,
++                         uint64_t *new_field, uint64_t *new_range, uint64_t *other);
++bool vive_setparams_query(uint64_t space, uint64_t range, uint64_t alpha, uint64_t *mask);
++bool vive_setparams_frame(uint64_t mode, uint64_t flags, uint64_t interlaced, uint64_t top_field_first,
++                          uint64_t opt_range, uint64_t range, uint64_t opt_primaries, uint64_t primaries,
++                          uint64_t opt_trc, uint64_t trc, uint64_t opt_space, uint64_t space,
++                          uint64_t opt_chroma, uint64_t chroma, uint64_t opt_alpha, uint64_t alpha,
++                          uint64_t *out_flags, uint64_t *out_range, uint64_t *out_primaries,
++                          uint64_t *out_trc, uint64_t *out_space, uint64_t *out_chroma, uint64_t *out_alpha);
++#endif
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
+diff --git a/ports/ffmpeg/vflip/api.c b/ports/ffmpeg/vflip/api.c
+new file mode 100644
+index 000000000..570ca0732
+--- /dev/null
++++ b/ports/ffmpeg/vflip/api.c
+@@ -0,0 +1,319 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <limits.h>
++#include <stddef.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "libavfilter/avfilter.h"
++#include "libavfilter/buffersink.h"
++#include "libavfilter/buffersrc.h"
++#include "libavfilter/filters.h"
++#include "libavfilter/video.h"
++#include "libavutil/avassert.h"
++#include "libavutil/buffer.h"
++#include "libavutil/dict.h"
++#include "libavutil/frame.h"
++#include "libavutil/imgutils.h"
++#include "libavutil/mem.h"
++#include "libavutil/pixdesc.h"
++
++typedef struct Graph {
++    AVFilterGraph *graph;
++    AVFilterContext *src, *flip, *sink;
++} Graph;
++
++static AVFilterContext *observed;
++static int output_negative, refuse, calls, drops, input_drops;
++enum { MARGIN = 13, PAD = 0xd3 };
++
++static void release(void *opaque, uint8_t *data)
++{
++    ++*(int *)opaque;
++    av_free(data);
++}
++
++static int rows(enum AVPixelFormat fmt, int p, int h)
++{
++    if (fmt == AV_PIX_FMT_PAL8 && p == 1)
++        return 1;
++    int sub = p == 1 || p == 2 ? av_pix_fmt_desc_get(fmt)->log2_chroma_h : 0;
++    return ((h - 1) >> sub) + 1;
++}
++
++static int widths(enum AVPixelFormat fmt, int w, int sizes[4])
++{
++    int planes = 0;
++    av_assert0(!av_image_fill_linesizes(sizes, fmt, w));
++    if (fmt == AV_PIX_FMT_PAL8)
++        sizes[1] = AVPALETTE_SIZE;
++    while (planes < 4 && sizes[planes])
++        ++planes;
++    return planes;
++}
++
++static void reverse_storage(AVFrame *f)
++{
++    for (int p = 0; p < 4; ++p) {
++        if (f->data[p] && f->linesize[p]) {
++            f->data[p] += (ptrdiff_t)(rows(f->format, p, f->height) - 1) * f->linesize[p];
++            f->linesize[p] = -f->linesize[p];
++        }
++    }
++}
++
++AVFrame *__real_ff_get_video_buffer(AVFilterLink *, int, int);
++AVFrame *__wrap_ff_get_video_buffer(AVFilterLink *link, int w, int h)
++{
++    if (link->src != observed)
++        return __real_ff_get_video_buffer(link, w, h);
++    ++calls;
++    if (refuse)
++        return NULL;
++    AVFrame *f = __real_ff_get_video_buffer(link, w, h);
++    if (f) {
++        int p = 0;
++        while (p < AV_NUM_DATA_POINTERS && f->buf[p]) {
++            memset(f->buf[p]->data, PAD, f->buf[p]->size);
++            ++p;
++        }
++        av_assert0(p < AV_NUM_DATA_POINTERS);
++        f->buf[p] = av_buffer_create(av_malloc(1), 1, release, &drops, 0);
++        av_assert0(f->buf[p]);
++        if (output_negative)
++            reverse_storage(f);
++    }
++    return f;
++}
++
++static Graph open_graph(enum AVPixelFormat fmt, int w, int h)
++{
++    Graph g = { .graph = avfilter_graph_alloc() };
++    char args[128];
++    g.graph->nb_threads = 1;
++    avfilter_graph_set_auto_convert(g.graph, AVFILTER_AUTO_CONVERT_NONE);
++    snprintf(args, sizeof(args), "video_size=%dx%d:pix_fmt=%d:time_base=1/100:pixel_aspect=3/2", w, h, fmt);
++    av_assert0(!avfilter_graph_create_filter(&g.src, avfilter_get_by_name("buffer"), "in", args, NULL, g.graph));
++    av_assert0(!avfilter_graph_create_filter(&g.flip, avfilter_get_by_name("vflip"), "flip", NULL, NULL, g.graph));
++    av_assert0(!avfilter_graph_create_filter(&g.sink, avfilter_get_by_name("buffersink"), "out", NULL, NULL, g.graph));
++    av_assert0(!avfilter_link(g.src, 0, g.flip, 0) && !avfilter_link(g.flip, 0, g.sink, 0));
++    av_assert0(!avfilter_graph_config(g.graph, NULL));
++    observed = g.flip;
++    calls = drops = input_drops = refuse = output_negative = 0;
++    return g;
++}
++
++static AVFrame *external_frame(enum AVPixelFormat fmt, int w, int h, int negative)
++{
++    AVFrame *f = av_frame_alloc();
++    int size[4], nb = widths(fmt, w, size);
++    f->width = w; f->height = h; f->format = fmt;
++    for (int p = 0; p < nb; ++p) {
++        int pitch = size[p] + 3 + p, ph = rows(fmt, p, h);
++        int bytes = 2 * MARGIN + ph * pitch;
++        uint8_t *data = av_malloc(bytes);
++        av_assert0(data);
++        memset(data, PAD, bytes);
++        f->buf[p] = av_buffer_create(data, bytes, release, &input_drops, 0);
++        av_assert0(f->buf[p]);
++        f->data[p] = data + MARGIN;
++        f->linesize[p] = fmt == AV_PIX_FMT_PAL8 && p == 1 ? 0 : pitch;
++    }
++    if (negative)
++        reverse_storage(f);
++    return f;
++}
++
++static uint8_t value(int p, int y, int x)
++{
++    return (3 + 47*p + 19*y + 7*x) & 255;
++}
++
++static void fill(AVFrame *f)
++{
++    int size[4], nb = widths(f->format, f->width, size);
++    for (int p = 0; p < nb; ++p)
++        for (int y = 0; y < rows(f->format, p, f->height); ++y)
++            for (int x = 0; x < size[p]; ++x)
++                f->data[p][(ptrdiff_t)y * f->linesize[p] + x] = value(p, y, x);
++    f->pts = 42; f->duration = 7; f->sample_aspect_ratio = (AVRational){3, 2};
++    f->flags = AV_FRAME_FLAG_KEY | AV_FRAME_FLAG_INTERLACED | AV_FRAME_FLAG_TOP_FIELD_FIRST;
++    av_dict_set(&f->metadata, "origin", "vflip-input", 0);
++}
++
++static void inspect(AVFrame *f, int flipped, int emit)
++{
++    int size[4], nb = widths(f->format, f->width, size);
++    int bayer = !!(av_pix_fmt_desc_get(f->format)->flags & AV_PIX_FMT_FLAG_BAYER);
++    for (int p = 0; p < nb; ++p) {
++        int h = rows(f->format, p, f->height);
++        for (int y = 0; y < h; ++y) {
++            int from = !flipped ? y : bayer ? h - 2 - (y & ~1) + (y & 1) : h - 1 - y;
++            uint8_t *row = f->data[p] + (ptrdiff_t)y * f->linesize[p];
++            for (int x = 0; x < size[p]; ++x) {
++                av_assert0(row[x] == value(p, from, x));
++                if (emit)
++                    printf("%02x", row[x]);
++            }
++            for (int x = size[p]; x < abs(f->linesize[p]); ++x)
++                av_assert0(row[x] == PAD);
++        }
++    }
++}
++
++static int run_graph(enum AVPixelFormat fmt, int w, int h, int negative, int held, int provided,
++                     int neg_dst, int fail, int odd, int malformed)
++{
++    Graph g = open_graph(fmt, w, h);
++    const int bayer = !!(av_pix_fmt_desc_get(fmt)->flags & AV_PIX_FMT_FLAG_BAYER);
++    int size[4], nb = widths(fmt, w, size);
++    AVFrame *f, *alias, *out = av_frame_alloc(), *eof = av_frame_alloc();
++    if (provided) {
++        output_negative = !negative;
++        f = ff_get_video_buffer(g.src->outputs[0], w, h);
++        av_assert0(f && calls == 1 && (f->linesize[0] < 0) == negative);
++    } else {
++        f = external_frame(fmt, w, h, negative);
++    }
++    fill(f);
++    const AVBuffer *original = f->buf[0]->buffer;
++    uint8_t *starts[4];
++    int pitches[4];
++    memcpy(starts, f->data, sizeof(starts)); memcpy(pitches, f->linesize, sizeof(pitches));
++    if (malformed) {
++        f->buf[0]->size = MARGIN + 1;
++        f->data[0] = f->buf[0]->data + MARGIN;
++        if (malformed == 2)
++            f->linesize[0] = INT_MIN;
++    }
++    alias = held ? av_frame_clone(f) : NULL;
++    av_assert0(!held || alias);
++    av_assert0(!av_buffersrc_add_frame(g.src, f) && !f->buf[0]);
++    av_frame_free(&f);
++    av_assert0(!av_buffersrc_close(g.src, 49, 0));
++    int before = calls;
++    output_negative = neg_dst; refuse = fail;
++    int ret = av_buffersink_get_frame(g.sink, out);
++    int allocated = calls - before;
++    av_assert0(allocated == (bayer && !odd));
++    if (odd || malformed) {
++        av_assert0(ret == AVERROR_INVALIDDATA && !out->buf[0]);
++    } else if (fail) {
++        av_assert0(ret == AVERROR(ENOMEM) && !out->buf[0]);
++    } else {
++        av_assert0(!ret && (out->buf[0]->buffer != original) == bayer);
++        av_assert0((out->linesize[0] < 0) == (bayer ? neg_dst : !negative));
++        if (!bayer) {
++            for (int p = 0; p < nb; ++p) {
++                av_assert0(out->data[p] == starts[p] + (ptrdiff_t)(rows(fmt,p,h)-1)*pitches[p]);
++                av_assert0(out->linesize[p] == -pitches[p]);
++            }
++        }
++        av_assert0(out->pts == 42 && out->duration == 7 && out->sample_aspect_ratio.num == 3 && out->sample_aspect_ratio.den == 2);
++        av_assert0(out->flags == (AV_FRAME_FLAG_KEY | AV_FRAME_FLAG_INTERLACED | AV_FRAME_FLAG_TOP_FIELD_FIRST));
++        av_assert0(!strcmp(av_dict_get(out->metadata, "origin", NULL, 0)->value, "vflip-input"));
++        av_assert0(av_buffersink_get_frame(g.sink, eof) == AVERROR_EOF && av_buffersink_get_frame(g.sink, eof) == AVERROR_EOF);
++    }
++    avfilter_graph_free(&g.graph);
++    printf("case %s %d %d %d %d %d %d %d %d %d %d ", av_get_pix_fmt_name(fmt), w,h,negative,held,provided,neg_dst,fail,bayer,allocated,ret);
++    if (alias && !malformed)
++        inspect(alias, 0, 0);
++    if (!ret)
++        inspect(out, 1, 1);
++    av_frame_free(&alias); av_frame_free(&out); av_frame_free(&eof);
++    printf(" %d %d\n", input_drops, drops);
++    if (!odd) {
++        av_assert0(input_drops == (provided ? 0 : nb));
++        av_assert0(drops == calls - fail);
++    }
++    return input_drops;
++}
++
++/* The metadata-only path can carry an opaque address outside AVBufferRef.
++ * Give it real storage and check all bytes survive, in either orientation. */
++static void opaque_plane(int stride)
++{
++    uint8_t storage[12];
++    memset(storage, 0x4b, sizeof(storage));
++    Graph g = open_graph(AV_PIX_FMT_GRAY8, 7, 5);
++    AVFrame *f = external_frame(AV_PIX_FMT_GRAY8, 7, 5, 0), *out = av_frame_alloc();
++    fill(f);
++    uint8_t *handle = storage + (stride < 0 ? 6 : 2);
++    f->data[3] = handle;
++    f->linesize[3] = stride;
++    av_assert0(!av_buffersrc_add_frame(g.src, f));
++    av_frame_free(&f);
++    av_assert0(!av_buffersrc_close(g.src, 49, 0) && !av_buffersink_get_frame(g.sink, out));
++    av_assert0(out->data[3] == handle + 4 * stride && out->linesize[3] == -stride);
++    avfilter_graph_free(&g.graph);
++    inspect(out, 1, 0);
++    av_frame_free(&out);
++    av_assert0(input_drops == 1);
++    for (size_t i = 0; i < sizeof(storage); ++i)
++        av_assert0(storage[i] == 0x4b);
++    printf("handle %d %d\n", stride, -stride);
++}
++
++int main(int argc, char **argv)
++{
++    av_log_set_level(AV_LOG_ERROR);
++    if (argc == 2 && !strcmp(argv[1], "allocator")) {
++        Graph g = open_graph(AV_PIX_FMT_YUV420P, 7, 5);
++        AVFrame *f = ff_get_video_buffer(g.src->outputs[0], 7, 5);
++        av_assert0(f && calls == 1);
++        printf("allocation %d %d %d\n", f->linesize[0], f->linesize[1], f->linesize[2]);
++        avfilter_graph_free(&g.graph);
++        av_frame_free(&f);
++        av_assert0(drops == 1);
++        return 0;
++    }
++    if (argc == 2 && !strcmp(argv[1], "opaque")) {
++        for (int stride = -1; stride <= 1; ++stride)
++            opaque_plane(stride);
++        return 0;
++    }
++    if (argc == 2 && !strcmp(argv[1], "odd")) {
++        run_graph(AV_PIX_FMT_BAYER_BGGR8, 7, 3, 1, 1, 0, 0, 0, 1, 0);
++        fflush(stdout);
++        return 0;
++    }
++    if (argc == 2 && !strcmp(argv[1], "short")) {
++        for (int neg = 0; neg < 2; ++neg)
++            for (int held = 0; held < 2; ++held)
++                for (int kind = 1; kind <= 2; ++kind) {
++                    run_graph(AV_PIX_FMT_GRAY8, 7, 4, neg, held, 0, 0, 0, 0, kind);
++                    run_graph(AV_PIX_FMT_BAYER_RGGB8, 7, 4, neg, held, 0, 0, 0, 0, kind);
++                }
++        return 0;
++    }
++    const char *formats[] = { "gray", "rgb24", "yuv420p", "yuv422p", "yuv410p", "yuva420p", "gbrp10le", "monow", "pal8",
++        "bayer_bggr8", "bayer_rggb8", "bayer_gbrg8", "bayer_grbg8", "bayer_bggr16le", "bayer_bggr16be", "bayer_rggb16le",
++        "bayer_rggb16be", "bayer_gbrg16le", "bayer_gbrg16be", "bayer_grbg16le", "bayer_grbg16be" };
++    const int widths[] = { 1, 7, 18 }, heights[] = { 1, 2, 3, 4, 5, 8 };
++    for (unsigned f = 0; f < sizeof(formats)/sizeof(*formats); ++f) {
++        enum AVPixelFormat fmt = av_get_pix_fmt(formats[f]);
++        int bayer = !!(av_pix_fmt_desc_get(fmt)->flags & AV_PIX_FMT_FLAG_BAYER);
++        for (unsigned wi = 0; wi < sizeof(widths)/sizeof(*widths); ++wi)
++            for (unsigned hi = 0; hi < sizeof(heights)/sizeof(*heights); ++hi) {
++                int h = heights[hi];
++                if (bayer && (h & 1))
++                    continue;
++                for (int neg = 0; neg < 2; ++neg)
++                    for (int held = 0; held < 2; ++held)
++                        for (int provided = 0; provided < 2; ++provided)
++                            for (int dst = 0; dst <= bayer; ++dst)
++                                run_graph(fmt, widths[wi], h, neg, held, provided, dst, 0, 0, 0);
++            }
++        if (bayer)
++            run_graph(fmt, 7, 4, 1, 1, 0, 0, 1, 0, 0);
++    }
++    Graph g = open_graph(AV_PIX_FMT_YUV420P, 7, 5);
++    refuse = 1;
++    AVFilterLink *link = g.src->outputs[0];
++    av_assert0(!link->dstpad->get_buffer.video(link, 7, 5) && calls == 1 && !drops);
++    AVFrame *fallback = ff_get_video_buffer(link, 7, 5);
++    av_assert0(fallback && fallback->linesize[0] > 0 && calls == 2);
++    avfilter_graph_free(&g.graph);
++    av_frame_free(&fallback);
++    puts("allocator-refusal direct=NULL generic=default");
++    return 0;
++}
+diff --git a/ports/ffmpeg/vflip/bench.py b/ports/ffmpeg/vflip/bench.py
+new file mode 100644
+index 000000000..4c2b8d91c
+--- /dev/null
++++ b/ports/ffmpeg/vflip/bench.py
+@@ -0,0 +1,54 @@
++"""Measure full FFmpeg CPU and wall time for zero-copy and Bayer vflip."""
++import argparse
++import json
++from pathlib import Path
++import resource
++from statistics import median
++import subprocess
++import time
++
++from media import flipped, pack, pixels
++
++
++def child_cpu():
++    t=resource.getrusage(resource.RUSAGE_CHILDREN)
++    return t.ru_utime+t.ru_stime
++
++
++def suite(root,work,cpu,repeats):
++    work.mkdir(parents=True,exist_ok=True)
++    results=[]
++    for w,h,count in ((352,288,2048),(1920,1080,256)):
++        for fmt,graph in (('gray','vflip'),('gray','copy,vflip'),('bayer_rggb16le','vflip')):
++            bayer=fmt.startswith('bayer_'); image=pixels(fmt,[(w*(2 if bayer else 1),h)],0)
++            src=work/f'{w}x{h}-{fmt}.raw';src.write_bytes(pack(image));want=flipped(image,bayer)
++            def cmd(arm,n,dst):
++                return ['taskset','-c',str(cpu),root/arm/'ffmpeg','-v','error','-y','-nostdin','-stream_loop','-1','-f','rawvideo',
++                        '-pixel_format',fmt,'-video_size',f'{w}x{h}','-i',src,'-filter_threads','1','-vf',graph,'-threads','1',
++                        '-c:v','rawvideo','-pix_fmt',fmt,'-frames:v',str(n),'-f','rawvideo',dst]
++            arms=('stock','vive')
++            for arm in arms:
++                assert subprocess.check_output(cmd(arm,1,'pipe:1'))==want
++                subprocess.run(cmd(arm,count,'/dev/null'),check=True)
++            times={a:{'cpu':[],'wall':[]} for a in arms}
++            for i in range(repeats):
++                for arm in (arms if i%2==0 else arms[::-1]):
++                    before=child_cpu();start=time.perf_counter_ns()
++                    subprocess.run(cmd(arm,count,'/dev/null'),check=True)
++                    times[arm]['wall'].append((time.perf_counter_ns()-start)/1e9)
++                    times[arm]['cpu'].append(child_cpu()-before)
++            summary={}
++            for metric in ('cpu','wall'):
++                ratios=[v/s for s,v in zip(times['stock'][metric],times['vive'][metric])]
++                summary[metric]={'paired_median':median(ratios),'range':[min(ratios),max(ratios)]}
++            results.append(dict(width=w,height=h,format=fmt,frames=count,graph=graph,frame_bytes=len(want),
++                                samples_seconds=times,ratios=summary))
++    return results
++
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    for k in ('build','work','report'):p.add_argument('--'+k,type=Path,required=True)
++    p.add_argument('--cpu',type=int,required=True);p.add_argument('--repeats',type=int,default=9);a=p.parse_args()
++    rows=suite(a.build.resolve(),a.work.resolve(),a.cpu,a.repeats);a.report.write_text(json.dumps(rows,indent=2)+'\n')
++    for r in rows:print(r['width'],r['height'],r['format'],r['graph'],r['ratios']['cpu']['paired_median'])
+diff --git a/ports/ffmpeg/vflip/build.py b/ports/ffmpeg/vflip/build.py
+new file mode 100644
+index 000000000..762ca9b16
+--- /dev/null
++++ b/ports/ffmpeg/vflip/build.py
+@@ -0,0 +1,81 @@
++"""Build the original FFmpeg vflip registration with native or Vive callbacks."""
++import argparse
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from setparams.build import SAN
++from upstream.build import prepare
++
++FLAGS = [
++    "--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc", "--disable-debug",
++    "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe,md5",
++    "--enable-demuxer=rawvideo,nut,image2", "--enable-muxer=rawvideo,nut,framecrc,crc",
++    "--enable-encoder=rawvideo,ffv1,pcm_s16le", "--enable-decoder=rawvideo,ffv1,pgmyuv",
++    "--enable-filter=vflip,crop,scale,format,null,copy,showinfo",
++]
++
++
++def library(out, native, cc, runtime=None, plane=None, frame=None, flags=()):
++    out.mkdir(parents=True, exist_ok=True)
++    runtime = runtime or native.resolve().parents[3] / "runtime"
++    objects = []
++    for name in ("kind", "view", "bayer", "frame", "buffer"):
++        owns_frame = name in ("frame", "buffer")
++        source = (frame or HERE / "frame.vive") if owns_frame else (plane or HERE / "plane.vive")
++        entry = "vflip_" + name
++        generated = out / (entry + ".c")
++        cmd = [native, "export", source, entry, "vive_" + entry]
++        if owns_frame:
++            cmd.extend(["--trust-foreign-module", source])
++        with generated.open("wb") as dest:
++            subprocess.run(cmd, stdout=dest, check=True)
++        obj = generated.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O2", "-fPIC", *flags, "-I", runtime, "-include", HERE / "vive_vflip.h",
++                        "-c", generated, "-o", obj], check=True)
++        objects.append(obj)
++    for name in ("vive_vflip.h", "vflip_adapter.h"):
++        shutil.copyfile(HERE / name, out / name)
++    archive = out / "libvive_vflip.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(a):
++    out = a.out.resolve()
++    src, product = out / ("src-" + a.mode), out / a.mode
++    product.mkdir(parents=True, exist_ok=True)
++    prepare(src, a.archive.resolve())
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
++    args = [src / "configure", *FLAGS, "--cc=" + a.cc]
++    cflags, ldflags = (SAN.copy(), SAN.copy()) if a.sanitize else ([], [])
++    if a.mode == "vive":
++        patch = HERE / "ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        provider = out / "provider"
++        library(provider, a.native_c.resolve(), a.cc, flags=cflags)
++        args.append("--enable-libvive-vflip")
++        cflags.append("-I" + str(provider))
++        ldflags.append("-L" + str(provider))
++    if cflags:
++        args.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        args.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run(args, cwd=product, env=env, check=True)
++    subprocess.run(["make", "-j" + str(a.jobs), "ffmpeg", "ffprobe"], cwd=product, env=env, check=True)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for name in ("out", "archive", "native-c"):
++        p.add_argument("--" + name, type=Path, required=True)
++    p.add_argument("--mode", choices=("stock", "vive"), required=True)
++    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    p.add_argument("-j", dest="jobs", type=int, default=2)
++    p.add_argument("--sanitize", action="store_true")
++    build(p.parse_args())
+diff --git a/ports/ffmpeg/vflip/check.py b/ports/ffmpeg/vflip/check.py
+new file mode 100644
+index 000000000..31869cccd
+--- /dev/null
++++ b/ports/ffmpeg/vflip/check.py
+@@ -0,0 +1,82 @@
++"""Compare full public AVFrame images, allocation orientation and physical releases."""
++import argparse
++from collections import Counter
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++
++from build import HERE, SAN
++
++
++def client(build, arm, out, cc, sanitize, provider=None):
++    b = build / arm
++    libs = [b / ("lib" + lib) / ("lib" + lib + ".a") for lib in ("avfilter", "avformat", "avcodec", "swscale", "swresample", "avutil")]
++    if arm == "vive":
++        libs.append(provider or build / "provider/libvive_vflip.a")
++    exe = out / ("api-" + arm)
++    subprocess.run([cc, "-std=c11", "-O2", *(SAN if sanitize else []), "-I", b, "-I", build / ("src-" + arm),
++                    HERE / "api.c", "-Wl,--wrap=ff_get_video_buffer", *libs, "-lm", "-lpthread", "-o", exe], check=True)
++    return exe
++
++
++def invoke(exe, *args, expect_success=True):
++    p = subprocess.run([exe, *args], capture_output=True, timeout=240,
++                       env={**os.environ, "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1", "LSAN_OPTIONS": "exitcode=23"})
++    if expect_success and p.returncode:
++        raise ValueError((exe, args, p.returncode, p.stdout[-300:], p.stderr[-1300:]))
++    return p
++
++
++def compare(build, out, cc, sanitize):
++    out.mkdir(parents=True, exist_ok=True)
++    programs = {arm: client(build, arm, out, cc, sanitize) for arm in ("stock", "vive")}
++    raw = [invoke(exe).stdout for exe in programs.values()]
++    assert raw[0] == raw[1]
++    rows = raw[0].decode().splitlines()
++    assert rows.pop() == "allocator-refusal direct=NULL generic=default"
++    cases = Counter(); formats = set(); releases = 0; active_bytes = 0
++    for row in rows:
++        _, fmt, w, h, neg, held, provided, nout, fail, bayer, calls, ret, tail = row.split(" ", 12)
++        payload, external, allocated = tail.split(" ")
++        active_bytes += len(bytes.fromhex(payload)); releases += int(external) + int(allocated)
++        cases[(int(bayer), int(provided), int(neg), int(held), int(nout), int(fail))] += 1
++        formats.add(fmt)
++        assert int(ret) == (-12 if int(fail) else 0)
++    short = invoke(programs["vive"], "short").stdout.decode().splitlines()
++    assert len(short) == 16 and all("-1094995529" in line for line in short)
++    handles = [invoke(exe, "opaque").stdout.decode().splitlines() for exe in programs.values()]
++    assert handles[0] == handles[1] == ["handle -1 1", "handle 0 0", "handle 1 -1"]
++    odd = {}
++    for arm, exe in programs.items():
++        stock_leak = arm == "stock" and sanitize
++        p = invoke(exe, "odd", expect_success=not stock_leak)
++        record = p.stdout.decode().strip()
++        assert "-1094995529" in record and (record.endswith(" 0 0") if arm == "stock" else record.endswith(" 1 0")), record
++        if stock_leak:
++            assert p.returncode == 23 and b"LeakSanitizer: detected memory leaks" in p.stderr, p.stderr[-1500:]
++        diagnostic = re.search(rb"SUMMARY: AddressSanitizer: [^\n]+", p.stderr)
++        odd[arm] = dict(trace=record, program_status=p.returncode, leak=diagnostic[0].decode() if diagnostic else None)
++    imported = {}
++    for arm in programs:
++        symbols = subprocess.check_output(["nm", "-u", build / arm / "libavfilter/vf_vflip.o"], text=True)
++        imported[arm] = sorted(line.split()[-1] for line in symbols.splitlines() if "vive_vflip_" in line)
++    assert imported == {"stock": [], "vive": ["vive_vflip_bayer", "vive_vflip_buffer", "vive_vflip_frame", "vive_vflip_kind", "vive_vflip_view"]}
++    return dict(sanitized=sanitize, graphs=len(rows), compared_bytes=active_bytes, observed_releases=releases,
++                formats=sorted(formats), groups=[dict(bayer=bool(b), provided=bool(p), negative=bool(n), held=bool(a),
++                    negative_output=bool(d), refused=bool(f), cases=v) for (b,p,n,a,d,f),v in sorted(cases.items())],
++                allocator_refusal="direct pad returning NULL, generic FFmpeg fallback allocates",
++                short_planes=short, opaque_planes=handles[0], odd_height=odd, imports=imported)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for name in ("build", "work", "report"):
++        p.add_argument("--" + name, type=Path, required=True)
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("--cc", default="cc")
++    a = p.parse_args()
++    result = compare(a.build.resolve(), a.work.resolve(), a.cc, a.sanitize)
++    a.report.write_text(json.dumps(result, indent=2) + "\n")
++    print(result["graphs"], "registered graphs,", result["compared_bytes"], "pixel bytes,", result["observed_releases"], "releases")
+diff --git a/ports/ffmpeg/vflip/controls.py b/ports/ffmpeg/vflip/controls.py
+new file mode 100644
+index 000000000..ae16f2557
+--- /dev/null
++++ b/ports/ffmpeg/vflip/controls.py
+@@ -0,0 +1,63 @@
++"""Observe independent vflip source changes in the registered tool and input pad."""
++import argparse
++import json
++from pathlib import Path
++import shlex
++import subprocess
++
++from build import HERE, library
++from check import client
++from media import observe
++
++CHANGES = {
++    'view': ('frame', 'ordinary: call reverse_planes raw input_h vsub else bad_input', 'ordinary: eq raw raw else bad_input'),
++    'bayer': ('plane', 'sub to to 2', 'set to row'),
++    'allocator': ('frame', 'call reverse_planes raw h vsub else invalid', 'eq raw raw else invalid'),
++}
++
++
++def changed(root, native, cc, out, name):
++    module, before, after = CHANGES[name]
++    directory = out/'ports/ffmpeg/vflip'; directory.mkdir(parents=True,exist_ok=True)
++    if not (out/'core').exists():
++        (out/'core').symlink_to(native.resolve().parents[3],target_is_directory=True)
++    source=directory/(module+'.vive'); original=(HERE/source.name).read_text(); assert original.count(before)==1
++    source.write_text(original.replace(before,after))
++    archive=library(out,native,cc,**{module:source})
++    target=root/'vive'
++    lines=subprocess.check_output(['make','-snW','libavfilter/libavfilter.a','V=1','ffmpeg_g'],cwd=target,text=True).splitlines()
++    cmd,=(shlex.split(line) for line in lines if ' -o ffmpeg_g ' in line)
++    cmd[cmd.index('ffmpeg_g')]=str(out/'ffmpeg'); provider='-L'+str(root/'provider');assert provider in cmd
++    subprocess.run(['-L'+str(out) if arg==provider else arg for arg in cmd],cwd=target,check=True)
++    return archive
++
++
++def control(root,native,cc,out,name):
++    work=out/name; archive=changed(root,native,cc,work,name); stock=root/'stock'
++    if name=='allocator':
++        traces=[]
++        for arm,provider in (('stock',None),('vive',None),('vive',archive)):
++            exe=client(root,arm,work,cc,False,provider)
++            trace=subprocess.check_output([exe,'allocator'],text=True).split();traces.append([int(x) for x in trace[1:]])
++        assert traces[0]==traces[1] and all(n<0 for n in traces[0]) and traces[2]==[-n for n in traces[0]],traces
++        plain=[observe(t,stock,work,'gray','vflip',True,True) for t in (stock,work)]
++        assert plain[0]==plain[1]
++        return dict(registered_pad='ff_get_video_buffer(source->outputs[0])',stock_stride=traces[0],changed_stride=traces[2],
++                    independent='plain gray vflip without a custom input allocator',decoded_bytes=len(plain[0][2]))
++    fmt,independent=('gray','bayer_bggr8') if name=='view' else ('bayer_bggr8','gray')
++    pair=[observe(arm,stock,work,fmt,'vflip',True,True,verify=arm!=work) for arm in (stock,root/'vive',work)]
++    assert pair[0]==pair[1] and pair[0][1]==pair[2][1]
++    different=[i for i,(a,b) in enumerate(zip(pair[0][2],pair[2][2])) if a!=b];assert different
++    ref,mut=[observe(t,stock,work,independent,'vflip',True,True) for t in (stock,work)]
++    assert ref==mut
++    first=different[0]
++    return dict(format=fmt,decoded_bytes=len(pair[0][2]),different_bytes=len(different),
++                first_difference=[first,pair[0][2][first],pair[2][2][first]],independent_format=independent)
++
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    for k in ('build','native-c','work','report'):p.add_argument('--'+k,type=Path,required=True)
++    p.add_argument('--cc',default='cc');a=p.parse_args()
++    data={n:control(a.build.resolve(),a.native_c.resolve(),a.cc,a.work.resolve(),n) for n in CHANGES}
++    a.report.write_text(json.dumps(data,indent=2)+'\n');print(len(data),'source-only registered vflip controls')
+diff --git a/ports/ffmpeg/vflip/ffmpeg.patch b/ports/ffmpeg/vflip/ffmpeg.patch
+new file mode 100644
+index 000000000..1973d47a7
+--- /dev/null
++++ b/ports/ffmpeg/vflip/ffmpeg.patch
+@@ -0,0 +1,48 @@
++--- a/configure
+++++ b/configure
++@@ -256,6 +256,7 @@
++   --enable-libopencore-amrnb enable AMR-NB de/encoding via libopencore-amrnb [no]
++   --enable-libopencore-amrwb enable AMR-WB decoding via libopencore-amrwb [no]
++   --enable-libopencv       enable video filtering via libopencv [no]
+++  --enable-libvive-vflip   use checked vertical flips [no]
++   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
++   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
++   --enable-libopenmpt      enable decoding tracked files via libopenmpt [no]
++@@ -2066,6 +2067,7 @@
++     liboapv
++     libopencv
++     libopencolorio
+++    libvive_vflip
++     libopenh264
++     libopenjpeg
++     libopenmpt
++@@ -7340,6 +7342,8 @@
++ enabled libopencv         && { check_pkg_config libopencv opencv4 opencv2/core/core_c.h cvCreateImageHeader ||
++                                require libopencv opencv2/core/core_c.h cvCreateImageHeader -lopencv_core -lopencv_imgproc; }
++ enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config
+++enabled libvive_vflip && { require libvive_vflip vive_vflip.h vive_vflip_kind -lvive_vflip;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_vflip_extralibs"; }
++ enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
++ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
++                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
++--- a/libavfilter/vf_vflip.c
+++++ b/libavfilter/vf_vflip.c
++@@ -34,6 +34,9 @@
++     int bayer;
++ } FlipContext;
++ 
+++#if CONFIG_LIBVIVE_VFLIP
+++#include <vflip_adapter.h>
+++#else
++ static int config_input(AVFilterLink *link)
++ {
++     FlipContext *flip = link->dst->priv;
++@@ -117,6 +120,8 @@
++ 
++     return ff_filter_frame(link->dst->outputs[0], frame);
++ }
+++#endif
+++
++ static const AVFilterPad avfilter_vf_vflip_inputs[] = {
++     {
++         .name             = "default",
+diff --git a/ports/ffmpeg/vflip/frame.vive b/ports/ffmpeg/vflip/frame.vive
+new file mode 100644
+index 000000000..343d9ca07
+--- /dev/null
++++ b/ports/ffmpeg/vflip/frame.vive
+@@ -0,0 +1,79 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavfilter/vf_vflip.c, Copyright (c) 2007 Bobby Bingham.
++import storage
++
++resource FlipFrame handle:word
++
++private foreign trusted nounwind proc allocate c ff_vive_vflip_alloc in link:word width:word h:word source:word raw?:word ok = raw err =
++private foreign trusted nounwind proc plane c ff_vive_vflip_plane in raw:word index:word h:word vsub:word ok = err =
++private foreign trusted nounwind proc copy c ff_vive_vflip_bayer in src:word dst:word width:word h:word ok = err =
++private foreign trusted nounwind proc release c ff_vive_vflip_free in raw:word ok = err =
++private foreign trusted nounwind proc publish c ff_vive_vflip_send in link:word raw:word status?:word ok = status err =
++private foreign trusted nounwind proc log_odd c ff_vive_vflip_log_odd in link:word ok = err =
++
++private proc dispose in frame:FlipFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call release raw -> done done
++done: return ok
++end
++
++private proc send in frame:FlipFrame link:word status?:word ok link status err link
++  locals raw:word
++  unpack frame raw
++  call publish link raw status ?
++  return ok
++end
++
++private proc reverse_planes in raw:word h:word vsub:word ok = err =
++  locals index:word
++  set index 0
++next: lt index 4 -> present done
++present: call plane raw index h vsub ?
++  add index index 1
++  jump next
++done: return ok
++end
++
++# When an upstream producer requests video storage, lend it a pre-flipped
++# layout. Its subsequent ordinary filter callback restores the orientation.
++proc vflip_buffer in link:word width:word h:word vsub:word output?:word ok = output err =
++  locals zero:word raw?:word handle:word frame:FlipFrame
++  set zero 0
++  call allocate link width h zero raw else missing
++  set handle raw
++  pack frame handle
++  call reverse_planes raw h vsub else invalid
++  unpack frame output
++  return ok
++invalid: call dispose frame -> missing missing
++missing: set output 0
++  return ok
++end
++
++proc vflip_frame in link:word raw:word input_h:word width:word h:word vsub:word kind:word nomem:word invalid:word status?:word ok = status err =
++  locals input:FlipFrame output:FlipFrame handle:word new?:word bytes:word odd:word
++  set handle raw
++  pack input handle
++  eq kind 0 -> ordinary bayer
++ordinary: call reverse_planes raw input_h vsub else bad_input
++  call send input link status ?
++  return ok
++bayer: and odd h 1
++  eq odd 0 -> acquire wrong_height
++wrong_height: call log_odd link -> bad_input bad_input
++acquire: call allocate link width h raw new else no_output
++  set handle new
++  pack output handle
++  mul bytes width kind
++  call copy raw new bytes h else bad_copy
++  call dispose input -> deliver deliver
++deliver: call send output link status ?
++  return ok
++bad_copy: call dispose output -> bad_input bad_input
++bad_input: set status invalid
++  jump drop_input
++no_output: set status nomem
++drop_input: call dispose input -> done done
++done: return ok
++end
+diff --git a/ports/ffmpeg/vflip/media.py b/ports/ffmpeg/vflip/media.py
+new file mode 100644
+index 000000000..8bba9fea6
+--- /dev/null
++++ b/ports/ffmpeg/vflip/media.py
+@@ -0,0 +1,126 @@
++"""Compare complete FFmpeg file, pipe and live frames with independent row-order expectations."""
++import argparse
++import json
++import os
++from pathlib import Path
++import selectors
++import subprocess
++import time
++
++# Width and height of each physical pixel plane, including rounded chroma.
++FORMATS = {
++    "gray": (9, 5, [(9,5)], "ffv1"), "rgba": (7,3,[(28,3)], "ffv1"),
++    "yuv420p": (9,5,[(9,5),(5,3),(5,3)], "ffv1"), "yuva420p": (9,5,[(9,5),(5,3),(5,3),(9,5)], "rawvideo"),
++    "gbrp10le": (7,5,[(14,5)] * 3, "rawvideo"), "bayer_bggr8": (9,6,[(9,6)], "rawvideo"),
++    "bayer_rggb16le": (7,4,[(14,4)], "rawvideo"), "bayer_gbrg16be": (9,8,[(18,8)], "rawvideo"),
++}
++GRAPHS = {"vflip": "once", "vflip,vflip": "twice", "copy,vflip": "once", "vflip,copy": "once",
++          "vflip=enable='lt(n,2)'": "timeline"}
++
++
++def pixels(fmt, planes, i):
++    def row(p, y, n):
++        v = 3 + i*29 + p*47 + y*19
++        if fmt == "gbrp10le":
++            return b"".join(((v*3+x*17)&1023).to_bytes(2,"little") for x in range(n//2))
++        return bytes((v + x*7) & 255 for x in range(n))
++    return [[row(p,y,n) for y in range(h)] for p,(n,h) in enumerate(planes)]
++
++
++def pack(image):
++    return b"".join(row for plane in image for row in plane)
++
++
++def flipped(image, bayer):
++    if not bayer:
++        return pack([plane[::-1] for plane in image])
++    return pack([[plane[len(plane) - 2 - (i & ~1) + (i & 1)] for i in range(len(plane))] for plane in image])
++
++
++def run(cmd, data=None):
++    p = subprocess.run(cmd, input=data, capture_output=True, timeout=40)
++    if p.returncode:
++        raise ValueError((cmd, p.returncode, p.stderr[-1400:]))
++    return p.stdout
++
++
++def observe(tools, stock, work, fmt, graph, pin, pout, verify=True):
++    w,h,planes,codec = FORMATS[fmt]
++    frames = [pixels(fmt,planes,i) for i in range(5)]
++    raw = b"".join(pack(image) for image in frames)
++    work.mkdir(parents=True, exist_ok=True)
++    src,dst = work/'input.raw',work/'output.nut'
++    src.write_bytes(raw)
++    args = [tools/'ffmpeg', '-v','error','-nostdin','-y','-fflags','+bitexact','-f','rawvideo','-pixel_format',fmt,
++            '-video_size',f'{w}x{h}','-framerate','7','-i','pipe:0' if pin else src,'-filter_threads','1','-vf',graph,
++            '-threads','1','-pix_fmt',fmt,'-c:v',codec,*(['-level','3'] if codec=='ffv1' else []),
++            '-flags','+bitexact','-fflags','+bitexact','-f','nut','pipe:1' if pout else dst]
++    output=run(args,raw if pin else None); encoded=output if pout else dst.read_bytes()
++    fields=json.loads(run([stock/'ffprobe','-v','error','-of','json','-show_entries',
++                           'stream=width,height,pix_fmt,codec_name:frame=pts,width,height,pix_fmt','-i','pipe:0'],encoded))
++    actual=run([stock/'ffmpeg','-v','error','-i','pipe:0','-threads','1','-pix_fmt',fmt,'-f','rawvideo','pipe:1'],encoded)
++    assert len(fields['frames'])==5 and len(actual)==len(raw)
++    if verify:
++        mode=GRAPHS[graph]
++        wanted=b''.join(pack(image) if mode=='twice' or mode=='timeline' and i>=2 else flipped(image,fmt.startswith('bayer_'))
++                        for i,image in enumerate(frames))
++        assert actual==wanted,(fmt,graph,next((i for i,(a,b) in enumerate(zip(actual,wanted)) if a!=b),None))
++    return encoded,fields,actual
++
++
++def live(exe, fmt, graph):
++    w=h=64; width=w*(2 if fmt.endswith('16le') else 1); planes=[(width,h)]
++    imgs=[pixels(fmt,planes,i) for i in range(6)]
++    wanted=b''.join(flipped(f,fmt.startswith('bayer_')) for f in imgs)
++    argv=[exe,'-v','error','-nostdin','-probesize','32','-analyzeduration','0','-fpsprobesize','0','-f','rawvideo',
++          '-pixel_format',fmt,'-video_size','64x64','-framerate','7','-i','pipe:0','-filter_threads','1','-vf',graph,
++          '-threads','1','-c:v','rawvideo','-pix_fmt',fmt,'-flush_packets','1','-f','rawvideo','pipe:1']
++    with subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0) as proc:
++        try:
++            output=bytearray(); size=width*h
++            with selectors.DefaultSelector() as sel:
++                os.set_blocking(proc.stdin.fileno(),False)
++                sel.register(proc.stdout,selectors.EVENT_READ)
++                for start,required in ((0,1),(3,4)):
++                    buf=memoryview(b''.join(pack(f) for f in imgs[start:start+3])); deadline=time.monotonic()+20
++                    sel.register(proc.stdin,selectors.EVENT_WRITE)
++                    while buf or len(output)<required*size:
++                        events=sel.select(max(0,deadline-time.monotonic()))
++                        if not events:raise RuntimeError((fmt,graph,'no live frame',required,len(output)))
++                        for key,_ in events:
++                            if key.fileobj is proc.stdin:
++                                buf=buf[os.write(proc.stdin.fileno(),buf):]
++                                if not buf:sel.unregister(proc.stdin)
++                            else:
++                                chunk=os.read(proc.stdout.fileno(),65536)
++                                if not chunk:raise RuntimeError(proc.stderr.read().decode())
++                                output.extend(chunk)
++                    assert output[:required*size]==wanted[:required*size]
++            proc.stdin.close();output.extend(proc.stdout.read());assert proc.wait(timeout=20)==0 and output==wanted
++            return bytes(output)
++        finally:
++            if proc.poll() is None:proc.kill()
++
++
++def check(root, work):
++    rows=[]
++    for fmt in FORMATS:
++        for graph in GRAPHS:
++            for pin,pout in ((False,False),(True,False),(False,True),(True,True)):
++                pair=[observe(root/a,root/'stock',work,fmt,graph,pin,pout) for a in ('stock','vive')]
++                assert pair[0]==pair[1],(fmt,graph,pin,pout)
++                enc,fields,raw=pair[0]
++                rows.append(dict(format=fmt,graph=graph,input_pipe=pin,output_pipe=pout,encoded_bytes=len(enc),
++                                 decoded_bytes=len(raw),stream=fields['streams'][0],pts=[f['pts'] for f in fields['frames']]))
++    streaming=[]
++    for fmt,graph in (('gray','vflip'),('gray','copy,vflip'),('bayer_rggb16le','vflip')):
++        pair=[live(root/a/'ffmpeg',fmt,graph) for a in ('stock','vive')];assert pair[0]==pair[1]
++        streaming.append(dict(format=fmt,graph=graph,physical_bytes=len(pair[0]),before_input_close=[1,4],frames=6))
++    return dict(media=rows,live=streaming)
++
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    for key in ('build','work','report'):p.add_argument('--'+key,type=Path,required=True)
++    a=p.parse_args();result=check(a.build.resolve(),a.work.resolve());a.report.write_text(json.dumps(result,indent=2)+'\n')
++    print(len(result['media']),'FFmpeg/NUT file and pipe cases;',len(result['live']),'held-open real pixel streams')
+diff --git a/ports/ffmpeg/vflip/plane.vive b/ports/ffmpeg/vflip/plane.vive
+new file mode 100644
+index 000000000..5400efb21
+--- /dev/null
++++ b/ports/ffmpeg/vflip/plane.vive
+@@ -0,0 +1,84 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavfilter/vf_vflip.c, Copyright (c) 2007 Bobby Bingham.
++import ../../../core/std/byte_copy.vive
++
++# A nonzero kind is also the number of bytes per Bayer sample.
++proc vflip_kind in flags:word bayer_flag:word component_step:word kind?:word ok = kind err =
++  locals selected:word
++  and selected flags bayer_flag
++  eq selected 0 -> ordinary bayer
++ordinary: set kind 0
++  return ok
++bayer: lt 1 component_step -> wide narrow
++wide: set kind 2
++  return ok
++narrow: set kind 1
++  return ok
++end
++
++# The last row of a chroma plane has index (h-1) >> log2_chroma_h.
++# low and high are inclusive backing bounds. Opaque hardware planes use
++# their address range only. No memory behind an ordinary plane is read.
++proc vflip_view in index:word h:word vsub:word origin:word stride:word low:word high:word flipped?:word pitch?:word ok = flipped pitch err =
++  locals last:word step:word room:word delta:word
++  lt 0 h else invalid
++  le h 0x7fffffff else invalid
++  le low origin else invalid
++  le origin high else invalid
++  eq stride 0 -> stationary rows
++stationary: set flipped origin
++  set pitch 0
++  return ok
++rows: sub last h 1
++  eq index 1 -> chroma second
++second: eq index 2 -> chroma distance
++chroma: lt vsub 64 else invalid
++  shr last last vsub
++distance: le stride 0x7fffffff -> forward backward
++forward: sub room high origin
++  mul delta last stride
++  le delta room else invalid
++  add flipped origin delta
++  sub pitch 0 stride
++  return ok
++backward: sub step 0 stride
++  le step 0x7fffffff else invalid
++  sub room origin low
++  mul delta last step
++  le delta room else invalid
++  sub flipped origin delta
++  set pitch step
++  return ok
++invalid: return err
++end
++
++private proc vflip_row in src:bytes dst:mutbytes origin:word stride:word out:word pitch:word row:word to:word width:word ok = err =
++  locals a:word b:word written?:word
++  mul a row stride
++  add a origin a
++  mul b to pitch
++  add b out b
++  call byte_copy src[a,width] dst[b,width] written ?
++  return ok
++end
++
++# Bayer colors alternate every two rows. Reverse the pairs but keep the
++# two members of each pair in their original order.
++proc vflip_bayer in src:bytes dst:mutbytes origin:word stride:word out:word pitch:word width:word h:word rows_done?:word ok = rows_done err =
++  locals row:word to:word second:word other:word odd:word
++  and odd h 1
++  eq odd 0 else invalid
++  set row 0
++next: lt row h -> pair done
++pair: sub to h row
++  sub to to 2
++  call vflip_row src dst origin stride out pitch row to width ?
++  add second row 1
++  add other to 1
++  call vflip_row src dst origin stride out pitch second other width ?
++  add row row 2
++  jump next
++done: set rows_done row
++  return ok
++invalid: return err
++end
+diff --git a/ports/ffmpeg/vflip/vflip_adapter.h b/ports/ffmpeg/vflip/vflip_adapter.h
+new file mode 100644
+index 000000000..d57e68a1c
+--- /dev/null
++++ b/ports/ffmpeg/vflip/vflip_adapter.h
+@@ -0,0 +1,94 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Included in libavfilter/vf_vflip.c after its original private context. */
++#include <vive_vflip.h>
++
++bool ff_vive_vflip_alloc(uint64_t link, uint64_t w, uint64_t h, uint64_t source, uint64_t *output)
++{
++    AVFilterLink *input = (AVFilterLink *)(uintptr_t)link;
++    AVFrame *frame = ff_get_video_buffer(input->dst->outputs[0], w, h);
++    if (!frame)
++        return false;
++    if (source)
++        av_frame_copy_props(frame, (AVFrame *)(uintptr_t)source);
++    *output = (uintptr_t)frame;
++    return true;
++}
++
++bool ff_vive_vflip_plane(uint64_t raw, uint64_t index, uint64_t height, uint64_t vsub)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)raw;
++    uint64_t low = 0, high = UINTPTR_MAX, origin, pitch;
++    if (!frame->data[index])
++        return true;
++    AVBufferRef *buf = av_frame_get_plane_buffer(frame, index);
++    if (buf) {
++        low = (uintptr_t)buf->data;
++        high = low + buf->size - 1;
++    }
++    if (!vive_vflip_view(index, height, vsub, (uintptr_t)frame->data[index], frame->linesize[index],
++                         low, high, &origin, &pitch))
++        return false;
++    frame->data[index] = (uint8_t *)(uintptr_t)origin;
++    frame->linesize[index] = (int)(int64_t)pitch;
++    return true;
++}
++
++bool ff_vive_vflip_bayer(uint64_t input, uint64_t output, uint64_t bytes, uint64_t height)
++{
++    AVFrame *src = (AVFrame *)(uintptr_t)input, *dst = (AVFrame *)(uintptr_t)output;
++    AVBufferRef *in = av_frame_get_plane_buffer(src, 0), *out = av_frame_get_plane_buffer(dst, 0);
++    uint64_t rows;
++    if (!in || !out)
++        return false;
++    return vive_vflip_bayer(in->data, in->size, out->data, out->size, src->data[0] - in->data, src->linesize[0],
++                            dst->data[0] - out->data, dst->linesize[0], bytes, height, &rows);
++}
++
++bool ff_vive_vflip_free(uint64_t raw)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)raw;
++    av_frame_free(&frame);
++    return true;
++}
++
++bool ff_vive_vflip_send(uint64_t link, uint64_t raw, uint64_t *status)
++{
++    AVFilterLink *input = (AVFilterLink *)(uintptr_t)link;
++    *status = (uint64_t)(int64_t)ff_filter_frame(input->dst->outputs[0], (AVFrame *)(uintptr_t)raw);
++    return true;
++}
++
++bool ff_vive_vflip_log_odd(uint64_t link)
++{
++    AVFilterLink *input = (AVFilterLink *)(uintptr_t)link;
++    av_log(input->dst, AV_LOG_ERROR, "Bayer vertical flip needs even height\n");
++    return true;
++}
++
++static int config_input(AVFilterLink *link)
++{
++    FlipContext *flip = link->dst->priv;
++    const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(link->format);
++    uint64_t kind;
++    if (!vive_vflip_kind(desc->flags, AV_PIX_FMT_FLAG_BAYER, desc->comp[0].step, &kind))
++        return AVERROR_BUG;
++    flip->vsub = desc->log2_chroma_h;
++    flip->bayer = kind;
++    return 0;
++}
++
++static AVFrame *get_video_buffer(AVFilterLink *link, int w, int h)
++{
++    const FlipContext *flip = link->dst->priv;
++    uint64_t output;
++    return vive_vflip_buffer((uintptr_t)link, w, h, flip->vsub, &output) ? (AVFrame *)(uintptr_t)output : NULL;
++}
++
++static int filter_frame(AVFilterLink *link, AVFrame *frame)
++{
++    const FlipContext *flip = link->dst->priv;
++    const AVFilterLink *out = link->dst->outputs[0];
++    uint64_t status;
++    return vive_vflip_frame((uintptr_t)link, (uintptr_t)frame, link->h, out->w, out->h, flip->vsub, flip->bayer,
++                            (int64_t)AVERROR(ENOMEM), (int64_t)AVERROR_INVALIDDATA, &status) ? (int)status : AVERROR_BUG;
++}
+diff --git a/ports/ffmpeg/vflip/vive_vflip.h b/ports/ffmpeg/vflip/vive_vflip.h
+new file mode 100644
+index 000000000..b6106028c
+--- /dev/null
++++ b/ports/ffmpeg/vflip/vive_vflip.h
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_VFLIP_H
++#define VIVE_VFLIP_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_vflip_kind(uint64_t flags, uint64_t bayer_flag, uint64_t component_step, uint64_t *kind);
++bool vive_vflip_view(uint64_t index, uint64_t height, uint64_t vsub, uint64_t origin, uint64_t stride,
++                     uint64_t low, uint64_t high, uint64_t *flipped, uint64_t *pitch);
++bool vive_vflip_bayer(const uint8_t *src, size_t source_size, uint8_t *dst, size_t output_size,
++                      uint64_t origin, uint64_t stride, uint64_t out, uint64_t pitch,
++                      uint64_t row_bytes, uint64_t height, uint64_t *rows_done);
++bool vive_vflip_buffer(uint64_t link, uint64_t width, uint64_t height, uint64_t vsub, uint64_t *output);
++bool vive_vflip_frame(uint64_t link, uint64_t raw, uint64_t input_height, uint64_t width, uint64_t height,
++                      uint64_t vsub, uint64_t kind, uint64_t nomem, uint64_t invalid, uint64_t *status);
++
++bool ff_vive_vflip_alloc(uint64_t link, uint64_t width, uint64_t height, uint64_t source, uint64_t *output);
++bool ff_vive_vflip_plane(uint64_t raw, uint64_t index, uint64_t height, uint64_t vsub);
++bool ff_vive_vflip_bayer(uint64_t src, uint64_t dst, uint64_t bytes, uint64_t height);
++bool ff_vive_vflip_free(uint64_t raw);
++bool ff_vive_vflip_send(uint64_t link, uint64_t raw, uint64_t *status);
++bool ff_vive_vflip_log_odd(uint64_t link);
++#endif
