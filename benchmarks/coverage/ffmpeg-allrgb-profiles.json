@@ -11,7 +11,8 @@
       "benchmarks/studies/ffmpeg/allrgb_profiles/originals.json",
       "benchmarks/studies/ffmpeg/allrgb_profiles/registered.json",
       "benchmarks/studies/ffmpeg/allrgb_profiles/issued-c.json.gz",
-      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md"
+      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/qualification-linux.json"
     ],
     "cases": [],
     "metrics": [
@@ -40,7 +41,8 @@
       "benchmarks/studies/ffmpeg/allrgb_profiles/originals.json",
       "benchmarks/studies/ffmpeg/allrgb_profiles/registered.json",
       "benchmarks/studies/ffmpeg/allrgb_profiles/issued-c.json.gz",
-      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md"
+      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/qualification-linux.json"
     ],
     "cases": [],
     "metrics": [
@@ -69,7 +71,8 @@
       "benchmarks/studies/ffmpeg/allrgb_profiles/originals.json",
       "benchmarks/studies/ffmpeg/allrgb_profiles/registered.json",
       "benchmarks/studies/ffmpeg/allrgb_profiles/issued-c.json.gz",
-      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md"
+      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/qualification-linux.json"
     ],
     "cases": [],
     "metrics": [

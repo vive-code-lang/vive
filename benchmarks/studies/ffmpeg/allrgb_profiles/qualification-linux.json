@@ -1,0 +1,2354 @@
+{
+  "source_host": "vive-products-history-nov02-0",
+  "source_host_group": "ffmpeg-allrgb-registered-profiles-linux",
+  "host": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "toolchain": {
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "libc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39",
+    "valgrind": "valgrind-3.22.0"
+  },
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "sdk_configuration": "--disable-autodetect --disable-doc --disable-debug --disable-ffplay --cc=clang --enable-version3 --enable-zlib",
+  "source_graphs": {
+    "611f3aca03c227f54bd24d2171dfa39f8aaf5fda": {
+      "project": "historical",
+      "matched_files": [
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avfilter/testsrc/allrgb.vive",
+        "ports/ffmpeg/avfilter/testsrc/allrgb_adapter.h",
+        "ports/ffmpeg/avfilter/testsrc/descriptor.vive",
+        "ports/ffmpeg/avfilter/testsrc/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/testsrc/registered.c",
+        "ports/ffmpeg/avfilter/testsrc/rows.vive",
+        "ports/ffmpeg/avfilter/testsrc/vive_testsrc.h",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive"
+      ]
+    },
+    "992ac09b0e9e6e945ef088f0d85ece64cfb0e9ca": {
+      "project": "historical",
+      "matched_files": [
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avfilter/testsrc/allrgb.vive",
+        "ports/ffmpeg/avfilter/testsrc/allrgb_adapter.h",
+        "ports/ffmpeg/avfilter/testsrc/descriptor.vive",
+        "ports/ffmpeg/avfilter/testsrc/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/testsrc/registered.c",
+        "ports/ffmpeg/avfilter/testsrc/rows.vive",
+        "ports/ffmpeg/avfilter/testsrc/vive_testsrc.h",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive"
+      ]
+    },
+    "a280dd87834c828cead397825f400266ddb99f7d": {
+      "project": "carry",
+      "matched_files": [
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avfilter/testsrc/allrgb.vive",
+        "ports/ffmpeg/avfilter/testsrc/allrgb_adapter.h",
+        "ports/ffmpeg/avfilter/testsrc/descriptor.vive",
+        "ports/ffmpeg/avfilter/testsrc/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/testsrc/registered.c",
+        "ports/ffmpeg/avfilter/testsrc/rows.vive",
+        "ports/ffmpeg/avfilter/testsrc/vive_testsrc.h",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive"
+      ]
+    }
+  },
+  "original": {
+    "row": [
+      {
+        "post": 26971,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 2626014,
+        "fresh_pid": 792272,
+        "original_Ir": 318844928,
+        "fresh_Ir": 318844928,
+        "difference_Ir": 0,
+        "marker": "vive_allrgb_row"
+      },
+      {
+        "post": 26971,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 2635545,
+        "fresh_pid": 792915,
+        "original_Ir": 318844928,
+        "fresh_Ir": 318844928,
+        "difference_Ir": 0,
+        "marker": "vive_allrgb_row"
+      },
+      {
+        "post": 26971,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 2642192,
+        "fresh_pid": 793526,
+        "original_Ir": 256409600,
+        "fresh_Ir": 256409600,
+        "difference_Ir": 0,
+        "marker": "vive_allyuv_row"
+      },
+      {
+        "post": 26971,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 2654713,
+        "fresh_pid": 793938,
+        "original_Ir": 256409600,
+        "fresh_Ir": 256409600,
+        "difference_Ir": 0,
+        "marker": "vive_allyuv_row"
+      },
+      {
+        "post": 27048,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 2879864,
+        "fresh_pid": 794015,
+        "original_Ir": 318844928,
+        "fresh_Ir": 318844928,
+        "difference_Ir": 0,
+        "marker": "vive_allrgb_row"
+      },
+      {
+        "post": 27048,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 2890844,
+        "fresh_pid": 795098,
+        "original_Ir": 117530624,
+        "fresh_Ir": 117530624,
+        "difference_Ir": 0,
+        "marker": "vive_allrgb_row"
+      },
+      {
+        "post": 27048,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 2897621,
+        "fresh_pid": 795129,
+        "original_Ir": 256409600,
+        "fresh_Ir": 256409600,
+        "difference_Ir": 0,
+        "marker": "vive_allyuv_row"
+      },
+      {
+        "post": 27048,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 2925352,
+        "fresh_pid": 795182,
+        "original_Ir": 155762688,
+        "fresh_Ir": 155762688,
+        "difference_Ir": 0,
+        "marker": "vive_allyuv_row"
+      },
+      {
+        "post": 27600,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 1833918,
+        "fresh_pid": 795329,
+        "original_Ir": 318844928,
+        "fresh_Ir": 318844928,
+        "difference_Ir": 0,
+        "marker": "vive_allrgb_row"
+      },
+      {
+        "post": 27600,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 1844245,
+        "fresh_pid": 795377,
+        "original_Ir": 117530624,
+        "fresh_Ir": 117530624,
+        "difference_Ir": 0,
+        "marker": "vive_allrgb_row"
+      },
+      {
+        "post": 27600,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 1854067,
+        "fresh_pid": 795410,
+        "original_Ir": 294129664,
+        "fresh_Ir": 294129664,
+        "difference_Ir": 0,
+        "marker": "vive_allyuv_row"
+      },
+      {
+        "post": 27600,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 1868488,
+        "fresh_pid": 795493,
+        "original_Ir": 189296640,
+        "fresh_Ir": 189296640,
+        "difference_Ir": 0,
+        "marker": "vive_allyuv_row"
+      },
+      {
+        "post": 27944,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 2996113,
+        "fresh_pid": 796592,
+        "original_Ir": 318844928,
+        "fresh_Ir": 318844928,
+        "difference_Ir": 0,
+        "marker": "vive_allrgb_row"
+      },
+      {
+        "post": 27944,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 3003673,
+        "fresh_pid": 796682,
+        "original_Ir": 117530624,
+        "fresh_Ir": 117530624,
+        "difference_Ir": 0,
+        "marker": "vive_allrgb_row"
+      },
+      {
+        "post": 27944,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 3006405,
+        "fresh_pid": 796702,
+        "original_Ir": 294129664,
+        "fresh_Ir": 294129664,
+        "difference_Ir": 0,
+        "marker": "vive_allyuv_row"
+      },
+      {
+        "post": 27944,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 3015104,
+        "fresh_pid": 796809,
+        "original_Ir": 189296640,
+        "fresh_Ir": 189296640,
+        "difference_Ir": 0,
+        "marker": "vive_allyuv_row"
+      }
+    ],
+    "paint": [
+      {
+        "post": 27048,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 3040203,
+        "fresh_pid": 792273,
+        "original_Ir": 318918675,
+        "fresh_Ir": 318918675,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27048,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 3102901,
+        "fresh_pid": 792916,
+        "original_Ir": 256507932,
+        "fresh_Ir": 256507932,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      },
+      {
+        "post": 27048,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 3061832,
+        "fresh_pid": 793875,
+        "original_Ir": 117604371,
+        "fresh_Ir": 117604371,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27048,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 3121273,
+        "fresh_pid": 793908,
+        "original_Ir": 155861020,
+        "fresh_Ir": 155861020,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      },
+      {
+        "post": 27048,
+        "role": "stock",
+        "filter": "allrgb",
+        "original_pid": 3025867,
+        "fresh_pid": 794002,
+        "original_Ir": 92315653,
+        "fresh_Ir": 92315653,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27048,
+        "role": "stock",
+        "filter": "allyuv",
+        "original_pid": 3081094,
+        "fresh_pid": 794038,
+        "original_Ir": 171106327,
+        "fresh_Ir": 171106327,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      },
+      {
+        "post": 27600,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 1877672,
+        "fresh_pid": 795132,
+        "original_Ir": 318918675,
+        "fresh_Ir": 318918675,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27600,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 1917654,
+        "fresh_pid": 795172,
+        "original_Ir": 294227996,
+        "fresh_Ir": 294227996,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      },
+      {
+        "post": 27600,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 1893495,
+        "fresh_pid": 795284,
+        "original_Ir": 117604371,
+        "fresh_Ir": 117604371,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27600,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 1938979,
+        "fresh_pid": 795334,
+        "original_Ir": 189394972,
+        "fresh_Ir": 189394972,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      },
+      {
+        "post": 27600,
+        "role": "stock",
+        "filter": "allrgb",
+        "original_pid": 1861886,
+        "fresh_pid": 795428,
+        "original_Ir": 92315653,
+        "fresh_Ir": 92315653,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27600,
+        "role": "stock",
+        "filter": "allyuv",
+        "original_pid": 1902500,
+        "fresh_pid": 795462,
+        "original_Ir": 171106327,
+        "fresh_Ir": 171106327,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      },
+      {
+        "post": 27944,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 3005731,
+        "fresh_pid": 796564,
+        "original_Ir": 318918675,
+        "fresh_Ir": 318918675,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27944,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 3027859,
+        "fresh_pid": 796609,
+        "original_Ir": 294227996,
+        "fresh_Ir": 294227996,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      },
+      {
+        "post": 27944,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 3014854,
+        "fresh_pid": 796704,
+        "original_Ir": 117604371,
+        "fresh_Ir": 117604371,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27944,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 3038110,
+        "fresh_pid": 796768,
+        "original_Ir": 189394972,
+        "fresh_Ir": 189394972,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      },
+      {
+        "post": 27944,
+        "role": "stock",
+        "filter": "allrgb",
+        "original_pid": 2996781,
+        "fresh_pid": 796833,
+        "original_Ir": 92315653,
+        "fresh_Ir": 92315653,
+        "difference_Ir": 0,
+        "marker": "allrgb_fill_picture"
+      },
+      {
+        "post": 27944,
+        "role": "stock",
+        "filter": "allyuv",
+        "original_pid": 3021249,
+        "fresh_pid": 796858,
+        "original_Ir": 171106327,
+        "fresh_Ir": 171106327,
+        "difference_Ir": 0,
+        "marker": "allyuv_fill_picture"
+      }
+    ],
+    "whole": [
+      {
+        "post": 27048,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 3048956,
+        "fresh_pid": 792122,
+        "original_Ir": 680474835,
+        "fresh_Ir": 680424329,
+        "difference_Ir": -50506,
+        "exclusive_attribution": {
+          "original_self_Ir": 680474835,
+          "fresh_self_Ir": 680424329,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -51157,
+            "libc.so.6": 651
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -50483
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              706
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -484
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -240
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -44
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strchrnul_avx2",
+              -11
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allrgb_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27048,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 3111493,
+        "fresh_pid": 792581,
+        "original_Ir": 1464320758,
+        "fresh_Ir": 1464270274,
+        "difference_Ir": -50484,
+        "exclusive_attribution": {
+          "original_self_Ir": 1464320758,
+          "fresh_self_Ir": 1464270274,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -51157,
+            "libc.so.6": 673
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -50483
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              728
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -484
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -240
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -44
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strchrnul_avx2",
+              -11
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allyuv_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27048,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 3070785,
+        "fresh_pid": 793140,
+        "original_Ir": 479160469,
+        "fresh_Ir": 479110022,
+        "difference_Ir": -50447,
+        "exclusive_attribution": {
+          "original_self_Ir": 479160469,
+          "fresh_self_Ir": 479110022,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -51157,
+            "libc.so.6": 710
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -50483
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              677
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -484
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -240
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              44
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strchrnul_avx2",
+              -11
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allrgb_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27048,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 3134540,
+        "fresh_pid": 793428,
+        "original_Ir": 1363673831,
+        "fresh_Ir": 1363623364,
+        "difference_Ir": -50467,
+        "exclusive_attribution": {
+          "original_self_Ir": 1363673831,
+          "fresh_self_Ir": 1363623364,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -51157,
+            "libc.so.6": 690
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -50483
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              699
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -484
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -240
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              44
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -42
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allyuv_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27048,
+        "role": "stock",
+        "filter": "allrgb",
+        "original_pid": 3031460,
+        "fresh_pid": 793878,
+        "original_Ir": 453871340,
+        "fresh_Ir": 453820847,
+        "difference_Ir": -50493,
+        "exclusive_attribution": {
+          "original_self_Ir": 453871340,
+          "fresh_self_Ir": 453820847,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -51157,
+            "libc.so.6": 664
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -50483
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              735
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -484
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -240
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -60
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strchrnul_avx2",
+              -11
+            ]
+          ],
+          "named_row_entries": {}
+        }
+      },
+      {
+        "post": 27048,
+        "role": "stock",
+        "filter": "allyuv",
+        "original_pid": 3089257,
+        "fresh_pid": 793923,
+        "original_Ir": 1378919060,
+        "fresh_Ir": 1378868592,
+        "difference_Ir": -50468,
+        "exclusive_attribution": {
+          "original_self_Ir": 1378919060,
+          "fresh_self_Ir": 1378868592,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -51143,
+            "libc.so.6": 675
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -50483
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              746
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -484
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -240
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -60
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "strcspn",
+              14
+            ]
+          ],
+          "named_row_entries": {}
+        }
+      },
+      {
+        "post": 27600,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 1886043,
+        "fresh_pid": 794013,
+        "original_Ir": 680477440,
+        "fresh_Ir": 680424329,
+        "difference_Ir": -53111,
+        "exclusive_attribution": {
+          "original_self_Ir": 680477440,
+          "fresh_self_Ir": 680424329,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53600,
+            "libc.so.6": 489
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              525
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -28
+            ],
+            [
+              "libc.so.6",
+              "__strchrnul_avx2",
+              -8
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allrgb_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27600,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 1926554,
+        "fresh_pid": 794872,
+        "original_Ir": 1502043427,
+        "fresh_Ir": 1501990338,
+        "difference_Ir": -53089,
+        "exclusive_attribution": {
+          "original_self_Ir": 1502043427,
+          "fresh_self_Ir": 1501990338,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53600,
+            "libc.so.6": 511
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              547
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -28
+            ],
+            [
+              "libc.so.6",
+              "__strchrnul_avx2",
+              -8
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allyuv_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27600,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 1896714,
+        "fresh_pid": 795151,
+        "original_Ir": 479163113,
+        "fresh_Ir": 479109820,
+        "difference_Ir": -53293,
+        "exclusive_attribution": {
+          "original_self_Ir": 479163113,
+          "fresh_self_Ir": 479109820,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53600,
+            "libc.so.6": 307
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              443
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -100
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -28
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allrgb_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27600,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 1953615,
+        "fresh_pid": 795174,
+        "original_Ir": 1397210394,
+        "fresh_Ir": 1397157123,
+        "difference_Ir": -53271,
+        "exclusive_attribution": {
+          "original_self_Ir": 1397210394,
+          "fresh_self_Ir": 1397157123,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53600,
+            "libc.so.6": 329
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              465
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -100
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -28
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allyuv_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27600,
+        "role": "stock",
+        "filter": "allrgb",
+        "original_pid": 1869208,
+        "fresh_pid": 795212,
+        "original_Ir": 453873971,
+        "fresh_Ir": 453820847,
+        "difference_Ir": -53124,
+        "exclusive_attribution": {
+          "original_self_Ir": 453873971,
+          "fresh_self_Ir": 453820847,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53594,
+            "libc.so.6": 470
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              588
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -66
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -44
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ]
+          ],
+          "named_row_entries": {}
+        }
+      },
+      {
+        "post": 27600,
+        "role": "stock",
+        "filter": "allyuv",
+        "original_pid": 1908545,
+        "fresh_pid": 795293,
+        "original_Ir": 1378921708,
+        "fresh_Ir": 1378868592,
+        "difference_Ir": -53116,
+        "exclusive_attribution": {
+          "original_self_Ir": 1378921708,
+          "fresh_self_Ir": 1378868592,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53608,
+            "libc.so.6": 492
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              610
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -66
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -44
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ]
+          ],
+          "named_row_entries": {}
+        }
+      },
+      {
+        "post": 27944,
+        "role": "held",
+        "filter": "allrgb",
+        "original_pid": 3009547,
+        "fresh_pid": 795404,
+        "original_Ir": 680478012,
+        "fresh_Ir": 680424226,
+        "difference_Ir": -53786,
+        "exclusive_attribution": {
+          "original_self_Ir": 680478012,
+          "fresh_self_Ir": 680424226,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53600,
+            "libc.so.6": -186
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              -109
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -41
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -36
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allrgb_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27944,
+        "role": "held",
+        "filter": "allyuv",
+        "original_pid": 3031528,
+        "fresh_pid": 795443,
+        "original_Ir": 1502044049,
+        "fresh_Ir": 1501990281,
+        "difference_Ir": -53768,
+        "exclusive_attribution": {
+          "original_self_Ir": 1502044049,
+          "fresh_self_Ir": 1501990281,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53600,
+            "libc.so.6": -168
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              -131
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -47
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              10
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allyuv_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27944,
+        "role": "new",
+        "filter": "allrgb",
+        "original_pid": 3017173,
+        "fresh_pid": 796565,
+        "original_Ir": 479163547,
+        "fresh_Ir": 479109944,
+        "difference_Ir": -53603,
+        "exclusive_attribution": {
+          "original_self_Ir": 479163547,
+          "fresh_self_Ir": 479109944,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53600,
+            "libc.so.6": -3
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              -113
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              100
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              10
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allrgb_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27944,
+        "role": "new",
+        "filter": "allyuv",
+        "original_pid": 3048438,
+        "fresh_pid": 796591,
+        "original_Ir": 1397210866,
+        "fresh_Ir": 1397157219,
+        "difference_Ir": -53647,
+        "exclusive_attribution": {
+          "original_self_Ir": 1397210866,
+          "fresh_self_Ir": 1397157219,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53622,
+            "libc.so.6": -25
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              -135
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              100
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "strcspn",
+              -14
+            ]
+          ],
+          "named_row_entries": {
+            "vive_allyuv_row": 4096
+          }
+        }
+      },
+      {
+        "post": 27944,
+        "role": "stock",
+        "filter": "allrgb",
+        "original_pid": 3003076,
+        "fresh_pid": 796623,
+        "original_Ir": 453874111,
+        "fresh_Ir": 453820847,
+        "difference_Ir": -53264,
+        "exclusive_attribution": {
+          "original_self_Ir": 453874111,
+          "fresh_self_Ir": 453820847,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53586,
+            "libc.so.6": 322
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              434
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -60
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -41
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ]
+          ],
+          "named_row_entries": {}
+        }
+      },
+      {
+        "post": 27944,
+        "role": "stock",
+        "filter": "allyuv",
+        "original_pid": 3024144,
+        "fresh_pid": 796683,
+        "original_Ir": 1378921865,
+        "fresh_Ir": 1378868592,
+        "difference_Ir": -53273,
+        "exclusive_attribution": {
+          "original_self_Ir": 1378921865,
+          "fresh_self_Ir": 1378868592,
+          "object_differences": {
+            "ld-linux-x86-64.so.2": -53600,
+            "libc.so.6": 327
+          },
+          "largest_function_differences": [
+            [
+              "ld-linux-x86-64.so.2",
+              "__GI___tunables_init",
+              -52884
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_next_ld_env_entry",
+              -514
+            ],
+            [
+              "libc.so.6",
+              "__strcmp_avx2",
+              445
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_sysdep_parse_arguments",
+              -252
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_cache_libcmp",
+              87
+            ],
+            [
+              "libc.so.6",
+              "__strrchr_avx2",
+              -60
+            ],
+            [
+              "libc.so.6",
+              "__strspn_sse42",
+              -47
+            ],
+            [
+              "ld-linux-x86-64.so.2",
+              "_dl_load_cache_lookup",
+              -37
+            ]
+          ],
+          "named_row_entries": {}
+        }
+      }
+    ]
+  },
+  "fresh_frozen": {
+    "row": [
+      {
+        "role": "before",
+        "filter": "allrgb",
+        "pid": 796891,
+        "guest_Ir": 117530624,
+        "registered_client_self_Ir": 117530624,
+        "row_entries": {
+          "vive_allrgb_row": 4096
+        }
+      },
+      {
+        "role": "after",
+        "filter": "allrgb",
+        "pid": 796927,
+        "guest_Ir": 117530624,
+        "registered_client_self_Ir": 117530624,
+        "row_entries": {
+          "vive_allrgb_row": 4096
+        }
+      },
+      {
+        "role": "before",
+        "filter": "allyuv",
+        "pid": 797143,
+        "guest_Ir": 155656192,
+        "registered_client_self_Ir": 138809344,
+        "row_entries": {
+          "vive_allyuv_row": 4096
+        }
+      },
+      {
+        "role": "after",
+        "filter": "allyuv",
+        "pid": 798101,
+        "guest_Ir": 155656192,
+        "registered_client_self_Ir": 138809344,
+        "row_entries": {
+          "vive_allyuv_row": 4096
+        }
+      }
+    ],
+    "paint": [
+      {
+        "role": "stock",
+        "filter": "allrgb",
+        "pid": 796998,
+        "guest_Ir": 92315653,
+        "registered_client_self_Ir": 92315653,
+        "row_entries": {}
+      },
+      {
+        "role": "before",
+        "filter": "allrgb",
+        "pid": 798049,
+        "guest_Ir": 117604371,
+        "registered_client_self_Ir": 117604371,
+        "row_entries": {
+          "vive_allrgb_row": 4096
+        }
+      },
+      {
+        "role": "after",
+        "filter": "allrgb",
+        "pid": 798098,
+        "guest_Ir": 117604371,
+        "registered_client_self_Ir": 117604371,
+        "row_entries": {
+          "vive_allrgb_row": 4096
+        }
+      },
+      {
+        "role": "stock",
+        "filter": "allyuv",
+        "pid": 798138,
+        "guest_Ir": 171106327,
+        "registered_client_self_Ir": 171106327,
+        "row_entries": {}
+      },
+      {
+        "role": "before",
+        "filter": "allyuv",
+        "pid": 798276,
+        "guest_Ir": 155754524,
+        "registered_client_self_Ir": 138907676,
+        "row_entries": {
+          "vive_allyuv_row": 4096
+        }
+      },
+      {
+        "role": "after",
+        "filter": "allyuv",
+        "pid": 798317,
+        "guest_Ir": 155754524,
+        "registered_client_self_Ir": 138907676,
+        "row_entries": {
+          "vive_allyuv_row": 4096
+        }
+      }
+    ],
+    "whole": [
+      {
+        "role": "stock",
+        "filter": "allrgb",
+        "pid": 796765,
+        "guest_Ir": 453820847,
+        "registered_client_self_Ir": 293865533,
+        "row_entries": {}
+      },
+      {
+        "role": "before",
+        "filter": "allrgb",
+        "pid": 796767,
+        "guest_Ir": 479110083,
+        "registered_client_self_Ir": 319154638,
+        "row_entries": {
+          "vive_allrgb_row": 4096
+        }
+      },
+      {
+        "role": "after",
+        "filter": "allrgb",
+        "pid": 796786,
+        "guest_Ir": 479110024,
+        "registered_client_self_Ir": 319154638,
+        "row_entries": {
+          "vive_allrgb_row": 4096
+        }
+      },
+      {
+        "role": "stock",
+        "filter": "allyuv",
+        "pid": 796805,
+        "guest_Ir": 1378868592,
+        "registered_client_self_Ir": 1262043517,
+        "row_entries": {}
+      },
+      {
+        "role": "before",
+        "filter": "allyuv",
+        "pid": 796870,
+        "guest_Ir": 1363516906,
+        "registered_client_self_Ir": 1229844866,
+        "row_entries": {
+          "vive_allyuv_row": 4096
+        }
+      },
+      {
+        "role": "after",
+        "filter": "allyuv",
+        "pid": 797892,
+        "guest_Ir": 1363516861,
+        "registered_client_self_Ir": 1229844866,
+        "row_entries": {
+          "vive_allyuv_row": 4096
+        }
+      }
+    ]
+  },
+  "inputs": {
+    "allrgb": {
+      "name": "allrgb",
+      "format": "rgb24",
+      "rate": "5",
+      "duration": "0.2",
+      "direction": 1,
+      "frames": 1,
+      "allocations": 1,
+      "no_demand": -1497649742,
+      "eof": -541478725,
+      "inspected_backing_bytes": 50855870,
+      "threads": 1
+    },
+    "allyuv": {
+      "name": "allyuv",
+      "format": "yuv444p",
+      "rate": "5",
+      "duration": "0.2",
+      "direction": 1,
+      "frames": 1,
+      "allocations": 1,
+      "no_demand": -1497649742,
+      "eof": -541478725,
+      "inspected_backing_bytes": 51904314,
+      "threads": 1
+    }
+  },
+  "controls": [
+    {
+      "name": "allrgb",
+      "format": "rgb24",
+      "rate": "5",
+      "duration": "0",
+      "direction": 1,
+      "frames": 0,
+      "allocations": 0,
+      "no_demand": -1497649742,
+      "eof": -541478725,
+      "inspected_backing_bytes": 0,
+      "threads": 1
+    },
+    {
+      "name": "allrgb",
+      "format": "rgb24",
+      "rate": "30000/1001",
+      "duration": "0.1",
+      "direction": -1,
+      "frames": 3,
+      "allocations": 1,
+      "no_demand": -1497649742,
+      "eof": -541478725,
+      "inspected_backing_bytes": 50855870,
+      "threads": 3
+    }
+  ],
+  "issued_objects": {
+    "carry-prior": {
+      "source": "a280dd87834c828cead397825f400266ddb99f7d",
+      "issuer": "1c997111d493cf842ca6adff31e147d299a52107",
+      "members_rebuilt_byte_identically": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ]
+    },
+    "carry-selected": {
+      "source": "a280dd87834c828cead397825f400266ddb99f7d",
+      "issuer": "a280dd87834c828cead397825f400266ddb99f7d",
+      "members_rebuilt_byte_identically": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ]
+    },
+    "counted": {
+      "source": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+      "issuer": "6e0bd65d8dce164b8c7bdb4e8844a8b8e454ed21",
+      "members_rebuilt_byte_identically": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ]
+    },
+    "joined": {
+      "source": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+      "issuer": "655f462be4f4059a01a676010ef80a18957ecc55",
+      "members_rebuilt_byte_identically": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ]
+    },
+    "prior": {
+      "source": "992ac09b0e9e6e945ef088f0d85ece64cfb0e9ca",
+      "issuer": "d9ca995bcdc684997f221f0eece42e17dcf146cf",
+      "members_rebuilt_byte_identically": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ]
+    },
+    "selected": {
+      "source": "992ac09b0e9e6e945ef088f0d85ece64cfb0e9ca",
+      "issuer": "992ac09b0e9e6e945ef088f0d85ece64cfb0e9ca",
+      "members_rebuilt_byte_identically": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ]
+    },
+    "widen": {
+      "source": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+      "issuer": "994abaee3b081b05f8758007b19c0b22958a0aaa",
+      "members_rebuilt_byte_identically": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ]
+    }
+  },
+  "actors": {
+    "after": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "33945fc69ea90aed3bb8109e5e3902081c76bcb1",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 229,
+        "allyuv_row": 225
+      }
+    },
+    "before": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "273722b978a5d48bf95c5a2c89195132f2735510",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 229,
+        "allyuv_row": 225
+      }
+    },
+    "carry-prior": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "3c5ab1cb711017cbd29c4199af86e7276f8cbd69",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 134,
+        "allyuv_row": 321
+      }
+    },
+    "carry-selected": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "d8df2901a332c2bf837852bc003a6d551bf17d32",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 229,
+        "allyuv_row": 321
+      }
+    },
+    "counted": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "60c5b668776e1f1a039077ac402f7c62b754b3a0",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 229,
+        "allyuv_row": 321
+      }
+    },
+    "joined": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "dac142c13316aa7a720e1c9af35693429a31ff01",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 133,
+        "allyuv_row": 321
+      }
+    },
+    "prior": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "e7eccbcc9c7ccd3d11ffbd9b1aed372727ec14cd",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 134,
+        "allyuv_row": 321
+      }
+    },
+    "selected": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "8af23f658be0445f2a69ce2557da173d545066f3",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 229,
+        "allyuv_row": 321
+      }
+    },
+    "stock": {
+      "registered_bytes": 27771144,
+      "gnu_build_id": "4397dee335c8708631e9293a3eab03b85e10dde5",
+      "independent_cold_relink_bytes_equal": false
+    },
+    "widen": {
+      "registered_bytes": 27780856,
+      "gnu_build_id": "fee239859fdf0c7123d3ee3fcc9493d276f4b8de",
+      "independent_cold_relink_bytes_equal": false,
+      "provider_roots": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "row_symbol_bytes": {
+        "allrgb_row": 133,
+        "allyuv_row": 321
+      }
+    }
+  },
+  "normal": {
+    "row": {
+      "outer_wall_ns": 7037780890,
+      "prepare_wall_ns": 20602285,
+      "profile_processes": 2,
+      "outside_marker_controls": 2
+    },
+    "paint": {
+      "outer_wall_ns": 6185592897,
+      "prepare_wall_ns": 20537476,
+      "profile_processes": 2,
+      "outside_marker_controls": 2
+    },
+    "whole": {
+      "outer_wall_ns": 6555154540,
+      "prepare_wall_ns": 20758821,
+      "profile_processes": 2,
+      "outside_marker_controls": 2
+    }
+  },
+  "historical_program_aliases": [],
+  "source_custody": "Original four source-stage profiles, their seven compiler-issued archive members and recovered preceding joined provider are retained separately from the rebuilt products and raw fresh Callgrind traces.",
+  "stock_program_build_ids": {
+    "original": {
+      "ffmpeg": [
+        "5acfef219ea118c5638b69846964a4872cf0cd6e",
+        "548c1cd494313144934904a6a3ccf652150c8cf6"
+      ],
+      "ffprobe": [
+        "e071db482adde1622c1ab78dddbb87b2baf33c57",
+        "78c2de9080c6f1b805bf55666e1c17d27cc6eec2"
+      ],
+      "native-registered": "81376ab83cee0e59556ce3d29de7530c39914714",
+      "registered": "327ba449aefd1a80db49acca9ff2d0d6eddb606e"
+    },
+    "fresh": {
+      "ffmpeg": "8c923621301b35ef85abe009e19a92861101af81",
+      "ffprobe": "5f01083c96355c2a395820e5481ff6168a9cb31c"
+    }
+  },
+  "summary": {
+    "original_marks": 52,
+    "fresh_historical_marks": 52,
+    "fresh_frozen_marks": 16,
+    "physical_original_provider_objects": 49,
+    "matching_original_named_marks": 34,
+    "whole_programs_with_exact_registered_client_self_Ir": 18
+  },
+  "controlled_RGB_paint": [
+    {
+      "role": "stock-O2",
+      "guest_Ir": 92315653,
+      "direct_checks": 0,
+      "symbol_bytes": 144,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-O3",
+      "guest_Ir": 117604371,
+      "direct_checks": 94,
+      "symbol_bytes": 229,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-O2-unroll4",
+      "guest_Ir": 92434451,
+      "direct_checks": 94,
+      "symbol_bytes": 415,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-pointer-loop",
+      "guest_Ir": 92434451,
+      "direct_checks": 94,
+      "symbol_bytes": 262,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-pointer-loop64",
+      "guest_Ir": 92434451,
+      "direct_checks": 94,
+      "symbol_bytes": 262,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-index-loop",
+      "guest_Ir": 117604371,
+      "direct_checks": 94,
+      "symbol_bytes": 230,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-index-loop64",
+      "guest_Ir": 117604371,
+      "direct_checks": 94,
+      "symbol_bytes": 230,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-x32",
+      "guest_Ir": 117604371,
+      "direct_checks": 94,
+      "symbol_bytes": 228,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-pos32",
+      "guest_Ir": 218267667,
+      "direct_checks": 94,
+      "symbol_bytes": 228,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    },
+    {
+      "role": "checked-xpos32",
+      "guest_Ir": 218267667,
+      "direct_checks": 94,
+      "symbol_bytes": 228,
+      "complete_registered_output": {
+        "name": "allrgb",
+        "format": "rgb24",
+        "rate": "5",
+        "duration": "0.2",
+        "direction": 1,
+        "frames": 1,
+        "allocations": 1,
+        "no_demand": -1497649742,
+        "eof": -541478725,
+        "inspected_backing_bytes": 50855870,
+        "threads": 1
+      }
+    }
+  ],
+  "published_normal_revision": "24171b8a74c4f80c9ee8752b6b5cb7555ce522b8",
+  "published_normal_group": "ffmpeg-allrgb-published-defaults-linux",
+  "published_normals": [
+    {
+      "id": "ffmpeg-allrgb-registered-row-instructions",
+      "outer_wall_ns": 7151983639,
+      "prepare_wall_ns": 21038750,
+      "physical_marked_processes": 2,
+      "physical_control_processes": 2,
+      "marked_pids": [
+        798458,
+        798476
+      ],
+      "scored_rows": [
+        [
+          "held",
+          "allrgb",
+          318844928
+        ],
+        [
+          "new",
+          "allrgb",
+          117530624
+        ]
+      ]
+    },
+    {
+      "id": "ffmpeg-allrgb-registered-paint-instructions",
+      "outer_wall_ns": 6287026979,
+      "prepare_wall_ns": 21015603,
+      "physical_marked_processes": 2,
+      "physical_control_processes": 2,
+      "marked_pids": [
+        798504,
+        798523
+      ],
+      "scored_rows": [
+        [
+          "new",
+          "allrgb",
+          117604371
+        ],
+        [
+          "stock",
+          "allrgb",
+          92315653
+        ]
+      ]
+    },
+    {
+      "id": "ffmpeg-allrgb-registered-whole-instructions",
+      "outer_wall_ns": 6715327585,
+      "prepare_wall_ns": 21110328,
+      "physical_marked_processes": 2,
+      "physical_control_processes": 2,
+      "marked_pids": [
+        798541,
+        799580
+      ],
+      "scored_rows": [
+        [
+          "new",
+          "allrgb",
+          479109843
+        ],
+        [
+          "stock",
+          "allrgb",
+          453820869
+        ]
+      ]
+    }
+  ]
+}
