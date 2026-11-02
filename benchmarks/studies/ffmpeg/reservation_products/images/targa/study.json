@@ -1,0 +1,79 @@
+{
+  "id": "targa",
+  "title": "Targa registered codec and complete FFmpeg transcodes",
+  "port": "targa",
+  "original_core": "51cc2bed86a2f47908636470682629cc1a4f073f",
+  "upstream": "FFmpeg 8.1.1",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "d1506629c1354a8cce3daced234f860d6e27460d",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/values.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avutil/overlap_view.h",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/targa/README.md",
+        "ports/ffmpeg/targa/build.py",
+        "ports/ffmpeg/targa/cinewave.h",
+        "ports/ffmpeg/targa/cinewave.vive",
+        "ports/ffmpeg/targa/decode.h",
+        "ports/ffmpeg/targa/decode.vive",
+        "ports/ffmpeg/targa/encode.h",
+        "ports/ffmpeg/targa/encode.vive",
+        "ports/ffmpeg/targa/ffmpeg.patch",
+        "ports/ffmpeg/targa/header.vive",
+        "ports/ffmpeg/targa/native-fixes.patch",
+        "ports/ffmpeg/targa/output.h",
+        "ports/ffmpeg/targa/pixels.vive",
+        "ports/ffmpeg/targa/targa_vive.h",
+        "ports/ffmpeg/targa/view.h",
+        "ports/ffmpeg/targa/y216.vive"
+      ],
+      "directory": "source"
+    }
+  },
+  "arms": {
+    "repaired": "repaired/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "scope": "Encode or decode resident frames 24 times, then transcode five original Targa images from a file or pipe.",
+  "fixtures": {
+    "CBW8.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/CBW8.TGA",
+    "CCM8.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/CCM8.TGA",
+    "CTC16.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/CTC16.TGA",
+    "CTC24.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/CTC24.TGA",
+    "CTC32.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/CTC32.TGA",
+    "UBW8.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/UBW8.TGA",
+    "UCM8.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/UCM8.TGA",
+    "UTC16.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/UTC16.TGA",
+    "UTC24.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/UTC24.TGA",
+    "UTC32.TGA": "https://fate-suite.ffmpeg.org/targa-conformance/UTC32.TGA"
+  },
+  "configure": [
+    "--disable-autodetect",
+    "--disable-everything",
+    "--disable-debug",
+    "--disable-doc",
+    "--disable-ffplay",
+    "--enable-pic",
+    "--enable-protocol=file,pipe",
+    "--enable-demuxer=image2,image2pipe,rawvideo,mov,avi",
+    "--enable-muxer=image2,image2pipe,rawvideo,framecrc,framemd5,null,crc",
+    "--enable-decoder=targa,targa_y216,rawvideo,pgmyuv",
+    "--enable-encoder=targa,rawvideo,pgmyuv",
+    "--enable-filter=scale,format,setpts"
+  ],
+  "feature": "--enable-libvive-targa",
+  "header": "targa_vive.h"
+}

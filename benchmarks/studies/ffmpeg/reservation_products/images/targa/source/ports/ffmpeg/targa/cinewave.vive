@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+resource CineWaveFrame read context:word
+private foreign trusted nounwind proc acquire c tga_get_frame in job:word reason?:word ok = err = reason
+private foreign trusted nounwind proc plane c tga_output_plane in job:word index:word width:word height:word ok = err =
+private foreign trusted nounwind proc line c ff_y216_line in job:word plane:word y:word at:word span:word width:word ok = err =
+private foreign trusted nounwind proc writable c tga_writable in job:word planes:word reason?:word ok = err = reason
+private foreign trusted nounwind proc publish c tga_publish_frame in job:word ok = err =
+private foreign trusted nounwind proc discard c tga_discard_frame in job:word ok = err =
+
+proc tga_y216_frame in job:word w:word h:word size:word short_packet:word invalid:word code?:word ok = code err =
+  locals aligned:word span:word bytes:word chroma:word y:word index:word off:word owner:word frame:CineWaveFrame
+  lt 0 w else bad
+  lt 0 h else bad
+  le w 2147483647 else bad
+  add aligned w 3
+  and aligned aligned 0xfffffffffffffffc
+  shl span aligned 2
+  divmod aligned off size span else bad
+  le h aligned else bad
+  call acquire job code else done
+  set owner job
+  pack frame owner
+  shl bytes w 1
+  add chroma w 1
+  and chroma chroma 0xfffffffffffffffe
+  call plane job 0 bytes h else cancel
+  call plane job 1 chroma h else cancel
+  call plane job 2 chroma h else cancel
+  call writable job 3 code else drop_error
+  set y 0
+  set off 0
+row: eq y h -> complete begin
+begin: set index 0
+pixel_plane: call line job index y off span w else cancel
+  add index index 1
+  lt index 3 -> pixel_plane more
+more: add off off span
+  add y y 1
+  jump row
+complete: set code size
+  unpack frame owner
+  call publish owner -> done done
+cancel: set code invalid
+drop_error: unpack frame owner
+  call discard owner -> done done
+bad: set code short_packet
+done: return ok
+end

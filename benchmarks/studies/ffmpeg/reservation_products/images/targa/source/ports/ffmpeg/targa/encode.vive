@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+resource TargaPacket read context:word
+private foreign trusted nounwind proc input c ff_tga_input in job:word active:word h:word palette:word ok = err =
+private foreign trusted nounwind proc acquire c ff_tga_get_packet in job:word capacity:word reason?:word ok = err = reason
+private foreign trusted nounwind proc header c ff_tga_packet_header in job:word mode:word w:word h:word bits:word start?:word ok = start err =
+private foreign trusted nounwind proc pack_row c ff_tga_packet_row in job:word y:word at:word room:word unit:word packed:word count?:word ok = count err =
+private foreign trusted nounwind proc finish c ff_tga_packet_footer in job:word at:word packed:word count?:word ok = count err =
+private foreign trusted nounwind proc publish c ff_tga_publish_packet in job:word count:word ok = err =
+private foreign trusted nounwind proc discard c ff_tga_discard_packet in job:word ok = err =
+
+proc tga_encode_frame in job:word w:word h:word mode:word rle:word invalid:word code?:word ok = code err =
+  locals unit:word active:word pal:word raw:word capacity:word bits:word start?:word pos:word bound:word room:word y:word count?:word packed:word owner:word packet:TargaPacket
+  call tga_dimensions w h else bad
+  lt 0 mode else bad
+  le mode 5 else bad
+  select.lt unit mode 3 2 mode
+  sub unit unit 1
+  mul active w unit
+  select.eq pal mode 2 1024 0
+  call input job active h pal else bad
+  mul raw active h
+  add raw raw pal
+  add capacity raw 1069
+  le capacity 2147483583 else bad
+  call acquire job capacity code else done
+  set owner job
+  pack packet owner
+  shl bits unit 3
+  select.eq bits mode 1 40 bits
+  call header job mode w h bits start else cancel
+  add bound start raw
+  set packed rle
+restart: set y 0
+  set pos start
+row: eq y h -> trailer encode_one
+encode_one: sub room bound pos
+  call pack_row job y pos room unit packed count -> advance fallback
+fallback: eq packed 0 -> cancel uncompressed
+uncompressed: set packed 0
+  jump restart
+advance: add pos pos count
+  drop count
+  add y y 1
+  jump row
+trailer: call finish job pos packed count else cancel
+  unpack packet owner
+  set code 0
+  call publish owner count -> done done
+cancel: unpack packet owner
+  set code invalid
+  call discard owner -> done done
+bad: set code invalid
+done: return ok
+end

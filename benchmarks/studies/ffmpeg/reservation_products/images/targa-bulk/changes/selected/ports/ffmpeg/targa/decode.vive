@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+resource TargaFrame read context:word
+private foreign trusted nounwind proc configure c ff_tga_dimensions in job:word w:word h:word mode:word reason?:word ok = err = reason
+private foreign trusted nounwind proc acquire c tga_get_frame in job:word reason?:word ok = err = reason
+private foreign trusted nounwind proc project c tga_output_plane in job:word plane:word active:word h:word ok = err =
+private foreign trusted nounwind proc palette c ff_tga_frame_palette in job:word at:word first:word colors:word unit:word ok = err =
+private foreign trusted nounwind proc raw_rows c ff_tga_raw_rows in job:word start:word top:word ok = err =
+private foreign trusted nounwind proc unpack_row c ff_tga_frame_row in job:word y:word pos:word rem:word rep:word seed:word unit:word rle:word right:word next?:word left?:word kind?:word sample?:word ok = next left kind sample err =
+private foreign trusted nounwind proc writable c tga_writable in job:word planes:word reason?:word ok = err = reason
+private foreign trusted nounwind proc publish c tga_publish_frame in job:word ok = err =
+private foreign trusted nounwind proc discard c tga_discard_frame in job:word ok = err =
+
+proc tga_decode_frame in job:word src:bytes invalid:word code?:word ok = code err =
+  locals w?:word h?:word mode?:word kind?:word flags?:word first?:word colors?:word palunit?:word palat?:word pos?:word total:word base:word unit:word active:word rowsize:word rle:word top:word right:word inter:word mask:word y:word row:word pass:word rem:word rep:word seed:word next?:word left?:word tag?:word sample?:word owner:word frame:TargaFrame
+  call tga_header src w h mode kind flags first colors palunit palat pos else bad
+  bytes.len total src
+  call configure job w h mode code else done
+  and base kind 247
+  eq base 0 -> empty payload
+empty: set code total
+  return ok
+payload: select.lt unit mode 3 1 mode
+  select.lt mask mode 3 0 1
+  sub unit unit mask
+  mul active w unit
+  and rle kind 8
+  eq rle 0 -> raw get
+raw: mul rowsize active h
+  add rowsize rowsize pos
+  le rowsize total else bad
+get: call acquire job code else done
+  set owner job
+  pack frame owner
+  call project job 0 active h else cancel
+  eq mode 2 -> cmap get_one
+get_one: call writable job 1 code else drop_error
+  jump setup
+cmap: call project job 1 1024 1 else cancel
+  call writable job 2 code else drop_error
+  eq colors 0 -> setup apply_palette
+apply_palette: call palette job palat first colors palunit else cancel
+setup: and top flags 32
+  and right flags 16
+  and mask flags 128
+  select.eq inter mask 0 1 4
+  and mask flags 64
+  select.eq inter mask 0 inter 2
+  set pass 0
+  set y 0
+  set rem 0
+  set rep 0
+  set seed 0
+  eq rle 0 -> raw_order rows
+raw_order: eq right 0 -> linear rows
+linear: eq inter 1 -> blit rows
+blit: call raw_rows job pos top -> finish rows
+rows: eq top 0 -> bottom direct
+bottom: sub row h y
+  sub row row 1
+  jump read
+direct: set row y
+read: call unpack_row job row pos rem rep seed unit rle right next left tag sample else cancel
+  set pos next
+  set rem left
+  set rep tag
+  set seed sample
+  drop next
+  drop left
+  drop tag
+  drop sample
+  add y y inter
+  lt y h -> rows next_pass
+next_pass: add pass pass 1
+  lt pass inter -> remaining finish
+remaining: set y pass
+  lt y h -> rows finish
+finish: eq rem 0 else cancel
+  set code total
+  unpack frame owner
+  call publish owner -> done done
+cancel: set code invalid
+drop_error: unpack frame owner
+  call discard owner -> done done
+bad: set code invalid
+done: return ok
+end

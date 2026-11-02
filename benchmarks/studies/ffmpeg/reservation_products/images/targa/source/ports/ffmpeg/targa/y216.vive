@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# CineWave packs U Y0 V Y1 as little-endian words and pads each row to four
+# pixels. An odd last pixel still has one U and V sample in its packed pair.
+private proc y216_sample in src:bytes at:word dst:mutbytes out:word big:word ok = err =
+  locals value:word high:word low:word
+  bytes.read value src at u16le ?
+  shl low value 2
+  shr high value 14
+  or value low high
+  and value value 65535
+  eq big 0 -> le be
+le: bytes.write dst out u16le value ?
+  return ok
+be: bytes.write dst out u16be value ?
+  return ok
+end
+
+proc tga_y216_plane in src:bytes dst:mutbytes w:word plane:word big:word ok = err =
+  locals num:word step:word i:word pos:word out:word
+  eq plane 0 -> luma chroma
+luma: set pos 2
+  set step 4
+  set num w
+  jump start
+chroma: le plane 2 ?
+  select.eq pos plane 1 0 4
+  set step 8
+  add num w 1
+  shr num num 1
+start: set i 0
+next: eq i num -> done sample
+sample: shl out i 1
+  call y216_sample src pos dst out big ?
+  add pos pos step
+  add i i 1
+  jump next
+done: return ok
+end

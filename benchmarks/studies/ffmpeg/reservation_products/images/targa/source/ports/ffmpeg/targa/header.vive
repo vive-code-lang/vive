@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+
+bytefields TgaHeader 18 id:u8@0 palette:u8@1 type:u8@2 first:u16le@3 colors:u16le@5 palbits:u8@7 width:u16le@12 height:u16le@14 bits:u8@16 flags:u8@17
+
+proc tga_header in src:bytes w?:word h?:word mode?:word kind?:word flags?:word first?:word colors?:word palunit?:word palette?:word start?:word ok = w h mode kind flags first colors palunit palette start err =
+  locals id:word present:word bits:word depth:word base:word n:word stop:word size:word
+  stage results
+  bytes.len size src
+  le TgaHeader.extent size ?
+  bytes.read w src TgaHeader.width ?
+  bytes.read h src TgaHeader.height ?
+  bytes.read kind src TgaHeader.type ?
+  bytes.read bits src TgaHeader.bits ?
+  bytes.read flags src TgaHeader.flags ?
+  bytes.read id src TgaHeader.id ?
+  bytes.read present src TgaHeader.palette ?
+  add palette id TgaHeader.extent
+  le palette size ?
+  set first 0
+  set colors 0
+  set palunit 0
+  eq present 0 -> format entry
+entry: bytes.read first src TgaHeader.first ?
+  bytes.read colors src TgaHeader.colors ?
+  eq colors 0 -> format entries
+entries: add stop first colors
+  le stop 256 ?
+  bytes.read depth src TgaHeader.palbits ?
+  eq depth 15 -> p2 e16
+e16: eq depth 16 -> p2 e24
+e24: eq depth 24 -> p3 e32
+e32: eq depth 32 ?
+  set palunit 4
+  jump format
+p2: set palunit 2
+  jump format
+p3: set palunit 3
+format: mul n colors palunit
+  add start palette n
+  le start size ?
+  and base kind 247
+  eq bits 8 -> eight b15
+eight: select.eq mode base 3 1 2
+  return ok
+b15: eq bits 15 -> two b16
+b16: eq bits 16 -> two b24
+b24: eq bits 24 -> three b32
+b32: eq bits 32 ?
+  set mode 5
+  return ok
+two: set mode 3
+  return ok
+three: set mode 4
+  return ok
+end
+
+proc tga_dimensions in w:word h:word ok = err =
+  lt 0 w ?
+  le w 65535 ?
+  lt 0 h ?
+  le h 65535 ?
+  return ok
+end
+
+proc tga_read_palette in src:bytes dst:mutbytes first:word colors:word unit:word big:word ok = err =
+  locals i:word at:word off:word color:word red:word green:word blue:word low:word
+  set i 0
+next: eq i colors -> done read
+read: mul at i unit
+  eq unit 2 -> rgb555 other
+other: eq unit 3 -> rgb24 rgba
+rgb24: bytes.read color src at u24le ?
+  or color color 0xff000000
+  jump store
+rgba: bytes.read color src at u32le ?
+  jump store
+rgb555: bytes.read color src at u16le ?
+  and red color 0x7c00
+  shl red red 9
+  and green color 0x03e0
+  shl green green 6
+  and blue color 31
+  shl blue blue 3
+  or color red green
+  or color color blue
+  and low color 0xe0e0e0
+  shr low low 5
+  or color color low
+  or color color 0xff000000
+store: add off first i
+  mul off off 4
+  eq big 0 -> little native_be
+little: bytes.write dst off u32le color ?
+  jump more
+native_be: bytes.write dst off u32be color ?
+more: add i i 1
+  jump next
+done: return ok
+end
+
+proc tga_start_image in dst:mutbytes palette:bytes mode:word w:word h:word big:word start?:word ok = start err =
+  locals i:word type:word unit:word at:word off:word color:word alpha:word bits:word flags:word
+  stage results
+  set start TgaHeader.extent
+  call byte_fill dst 0 start 0 ?
+  bytes.write dst TgaHeader.width w ?
+  bytes.write dst TgaHeader.height h ?
+  set flags 32
+  set type 2
+  set start TgaHeader.extent
+  eq mode 1 -> gray indexed
+gray: set type 3
+  set bits 8
+  jump out
+indexed: eq mode 2 -> pal direct
+pal: set unit 3
+  set i 0
+scan: eq i 256 -> palheader read_alpha
+read_alpha: shl at i 2
+  select.eq off big 0 3 0
+  add off at off
+  bytes.load alpha palette off ?
+  eq alpha 255 -> advance with_alpha
+advance: add i i 1
+  jump scan
+with_alpha: set unit 4
+palheader: set bits 8
+  set type 1
+  bytes.write dst TgaHeader.palette 1 ?
+  bytes.write dst TgaHeader.colors 256 ?
+  shl alpha unit 3
+  bytes.write dst TgaHeader.palbits alpha ?
+  set i 0
+colors: eq i 256 -> out one
+one: shl at i 2
+  eq big 0 -> le be
+le: bytes.read color palette at u32le ?
+  jump put
+be: bytes.read color palette at u32be ?
+put: eq unit 3 -> put3 put4
+put3: and color color 0xffffff
+  bytes.write dst start u24le color ?
+  jump more
+put4: bytes.write dst start u32le color ?
+more: add start start unit
+  add i i 1
+  jump colors
+direct: eq mode 3 -> rgb555 bgr
+rgb555: set bits 16
+  jump out
+bgr: eq mode 4 -> rgb24 bgra
+rgb24: set bits 24
+  jump out
+bgra: eq mode 5 ?
+  set bits 32
+  set flags 40
+out: bytes.write dst TgaHeader.type type ?
+  bytes.write dst TgaHeader.bits bits ?
+  bytes.write dst TgaHeader.flags flags ?
+  return ok
+end
+
+proc tga_finish_image in dst:mutbytes at:word packed:word written?:word ok = written err =
+  locals kind:word pos:word
+  eq packed 0 -> footer mark
+mark: bytes.read kind dst TgaHeader.type ?
+  or kind kind 8
+  bytes.write dst TgaHeader.type kind ?
+footer: bytes.write dst at u64be 0 ?
+  add pos at 8
+  bytes.write dst pos u64be 0x5452554556495349 ?
+  add pos at 16
+  bytes.write dst pos u64be 0x4f4e2d5846494c45 ?
+  add pos at 24
+  bytes.write dst pos u16be 0x2e00 ?
+  add written at 26
+  return ok
+end

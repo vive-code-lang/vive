@@ -1,0 +1,189 @@
+--- a/libavcodec/targa.c
++++ b/libavcodec/targa.c
+@@ -29,6 +29,52 @@
+     GetByteContext gb;
+ } TargaContext;
+ 
++/* Independent C repair used for the two native reference decoders. */
++#include "libavutil/buffer_internal.h"
++typedef struct TargaSpan { uintptr_t lo; uint64_t pitch, rows, width; } TargaSpan;
++static int targa_prepare_native(AVFrame *frame, AVPacket *pkt, int planes,
++                                const int *width, const int *height)
++{
++    TargaSpan spans[3];
++    for (int k = 0; k < planes; ++k) {
++        int64_t pitch = frame->linesize[k]; uintptr_t addr = (uintptr_t)frame->data[k];
++        int rows = height[k];
++        uint64_t step = FFABS(pitch), reach = (rows - 1) * step;
++        if (!addr || (rows > 1 && step < width[k]) || (pitch < 0 && addr < reach))
++            return AVERROR_INVALIDDATA;
++        uintptr_t low = pitch < 0 ? addr - reach : addr;
++        if (reach > UINTPTR_MAX - low || (uint64_t)width[k] > UINTPTR_MAX - low - reach)
++            return AVERROR_INVALIDDATA;
++        uintptr_t end = low + reach + width[k];
++        if (frame->buf[0]) {
++            int granted = 0;
++            for (int i = 0; i < AV_NUM_DATA_POINTERS; ++i) {
++                AVBufferRef *ref = frame->buf[i];
++                if (ref && !(ref->buffer->flags & AV_BUFFER_FLAG_READONLY) &&
++                    low >= (uintptr_t)ref->data && end - (uintptr_t)ref->data <= ref->size)
++                    granted = 1;
++            }
++            if (!granted) return AVERROR_INVALIDDATA;
++        }
++        for (int y = 0; y < rows; ++y) {
++            uintptr_t a = low + y * step, b = (uintptr_t)pkt->data;
++            if (a < b + pkt->size && b < a + width[k]) return AVERROR_INVALIDDATA;
++        }
++        spans[k] = (TargaSpan){low, step, rows, width[k]};
++        for (int p = 0; p < k; ++p) {
++            const TargaSpan *s = &spans[p];
++            uint64_t i = 0, j = 0;
++            while (i < rows && j < s->rows) {
++                uintptr_t a = low + i * step, b = s->lo + j * s->pitch;
++                if (a + width[k] <= b) i++;
++                else if (b + s->width <= a) j++;
++                else return AVERROR_INVALIDDATA;
++            }
++        }
++    }
++    return av_frame_make_writable(frame);
++}
++
+ static uint8_t *advance_line(uint8_t *start, uint8_t *line,
+                              int stride, int *y, int h, int interleave)
+ {
+@@ -66,6 +112,8 @@
+         type  = bytestream2_get_byteu(&s->gb);
+         count = (type & 0x7F) + 1;
+         type &= 0x80;
++        if (bytestream2_get_bytes_left(&s->gb) < (type ? depth : count * depth))
++            return AVERROR_INVALIDDATA;
+         if (!type) {
+             do {
+                 int n  = FFMIN(count, w - x);
+@@ -189,6 +237,10 @@
+ 
+     if ((ret = ff_get_buffer(avctx, p, 0)) < 0)
+         return ret;
++    int widths[] = { w * ((bpp + 1) >> 3), 1024 }, heights[] = { h, 1 };
++    ret = targa_prepare_native(p, avpkt, avctx->pix_fmt == AV_PIX_FMT_PAL8 ? 2 : 1, widths, heights);
++    if (ret < 0)
++        return ret;
+     p->pict_type = AV_PICTURE_TYPE_I;
+ 
+     if (flags & TGA_TOPTOBOTTOM) {
+@@ -215,6 +267,8 @@
+             return AVERROR_INVALIDDATA;
+         }
+         pal_size = colors * pal_sample_size;
++        if (bytestream2_get_bytes_left(&s->gb) < pal_size)
++            return AVERROR_INVALIDDATA;
+         if (avctx->pix_fmt != AV_PIX_FMT_PAL8) //should not occur but skip palette anyway
+             bytestream2_skip(&s->gb, pal_size);
+         else {
+@@ -285,6 +339,7 @@
+                     FFSWAP(uint8_t, ((uint8_t *)line)[3 * x + 1], ((uint8_t *)line)[3 * w - 3 * x - 2]);
+                     FFSWAP(uint8_t, ((uint8_t *)line)[3 * x + 2], ((uint8_t *)line)[3 * w - 3 * x - 1]);
+                     break;
++                case 15:
+                 case 16:
+                     FFSWAP(uint16_t, ((uint16_t *)line)[x], ((uint16_t *)line)[w - x - 1]);
+                     break;
+--- a/libavcodec/targa_y216dec.c
++++ b/libavcodec/targa_y216dec.c
+@@ -23,6 +23,53 @@
+ #include "codec_internal.h"
+ #include "decode.h"
+ 
++#include "libavutil/intreadwrite.h"
++/* Independent C repair used for the two native reference decoders. */
++#include "libavutil/buffer_internal.h"
++typedef struct TargaSpan { uintptr_t lo; uint64_t pitch, rows, width; } TargaSpan;
++static int targa_prepare_native(AVFrame *frame, AVPacket *pkt, int planes,
++                                const int *width, const int *height)
++{
++    TargaSpan spans[3];
++    for (int k = 0; k < planes; ++k) {
++        int64_t pitch = frame->linesize[k]; uintptr_t addr = (uintptr_t)frame->data[k];
++        int rows = height[k];
++        uint64_t step = FFABS(pitch), reach = (rows - 1) * step;
++        if (!addr || (rows > 1 && step < width[k]) || (pitch < 0 && addr < reach))
++            return AVERROR_INVALIDDATA;
++        uintptr_t low = pitch < 0 ? addr - reach : addr;
++        if (reach > UINTPTR_MAX - low || (uint64_t)width[k] > UINTPTR_MAX - low - reach)
++            return AVERROR_INVALIDDATA;
++        uintptr_t end = low + reach + width[k];
++        if (frame->buf[0]) {
++            int granted = 0;
++            for (int i = 0; i < AV_NUM_DATA_POINTERS; ++i) {
++                AVBufferRef *ref = frame->buf[i];
++                if (ref && !(ref->buffer->flags & AV_BUFFER_FLAG_READONLY) &&
++                    low >= (uintptr_t)ref->data && end - (uintptr_t)ref->data <= ref->size)
++                    granted = 1;
++            }
++            if (!granted) return AVERROR_INVALIDDATA;
++        }
++        for (int y = 0; y < rows; ++y) {
++            uintptr_t a = low + y * step, b = (uintptr_t)pkt->data;
++            if (a < b + pkt->size && b < a + width[k]) return AVERROR_INVALIDDATA;
++        }
++        spans[k] = (TargaSpan){low, step, rows, width[k]};
++        for (int p = 0; p < k; ++p) {
++            const TargaSpan *s = &spans[p];
++            uint64_t i = 0, j = 0;
++            while (i < rows && j < s->rows) {
++                uintptr_t a = low + i * step, b = s->lo + j * s->pitch;
++                if (a + width[k] <= b) i++;
++                else if (b + s->width <= a) j++;
++                else return AVERROR_INVALIDDATA;
++            }
++        }
++    }
++    return av_frame_make_writable(frame);
++}
++
+ static av_cold int y216_decode_init(AVCodecContext *avctx)
+ {
+     avctx->pix_fmt             = AV_PIX_FMT_YUV422P16;
+@@ -36,10 +83,10 @@
+ {
+     const uint16_t *src = (uint16_t *)avpkt->data;
+     uint16_t *y, *u, *v;
+-    int aligned_width = FFALIGN(avctx->width, 4);
++    uint64_t aligned_width = FFALIGN((uint64_t)avctx->width, 4);
+     int i, j, ret;
+ 
+-    if (avpkt->size < 4 * avctx->height * aligned_width) {
++    if (avpkt->size < 4ULL * avctx->height * aligned_width) {
+         av_log(avctx, AV_LOG_ERROR, "Insufficient input data.\n");
+         return AVERROR(EINVAL);
+     }
+@@ -47,16 +94,22 @@
+     if ((ret = ff_get_buffer(avctx, pic, 0)) < 0)
+         return ret;
+ 
++    int widths[] = { 2 * avctx->width, FFALIGN(avctx->width, 2), FFALIGN(avctx->width, 2) };
++    int heights[] = { avctx->height, avctx->height, avctx->height };
++    ret = targa_prepare_native(pic, avpkt, 3, widths, heights);
++    if (ret < 0)
++        return ret;
+     y = (uint16_t *)pic->data[0];
+     u = (uint16_t *)pic->data[1];
+     v = (uint16_t *)pic->data[2];
+ 
+     for (i = 0; i < avctx->height; i++) {
+-        for (j = 0; j < avctx->width >> 1; j++) {
+-            u[    j    ] = src[4 * j    ] << 2 | src[4 * j    ] >> 14;
+-            y[2 * j    ] = src[4 * j + 1] << 2 | src[4 * j + 1] >> 14;
+-            v[    j    ] = src[4 * j + 2] << 2 | src[4 * j + 2] >> 14;
+-            y[2 * j + 1] = src[4 * j + 3] << 2 | src[4 * j + 3] >> 14;
++        for (j = 0; j < (avctx->width + 1) >> 1; j++) {
++            u[    j    ] = AV_RL16(src + 4 * j + 0) << 2 | AV_RL16(src + 4 * j + 0) >> 14;
++            y[2 * j    ] = AV_RL16(src + 4 * j + 1) << 2 | AV_RL16(src + 4 * j + 1) >> 14;
++            v[    j    ] = AV_RL16(src + 4 * j + 2) << 2 | AV_RL16(src + 4 * j + 2) >> 14;
++            if (2 * j + 1 < avctx->width)
++                y[2 * j + 1] = AV_RL16(src + 4 * j + 3) << 2 | AV_RL16(src + 4 * j + 3) >> 14;
+         }
+ 
+         y += pic->linesize[0] >> 1;

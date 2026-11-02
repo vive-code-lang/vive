@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+
+private proc tga_read in src:bytes at:word width:word pixel?:word ok = pixel err =
+  eq width 1 -> one larger
+one: bytes.load pixel src at ?
+  return ok
+larger: eq width 2 -> two larger3
+two: bytes.read pixel src at u16le ?
+  return ok
+larger3: eq width 3 -> three four
+three: bytes.read pixel src at u24le ?
+  return ok
+four: eq width 4 ?
+  bytes.read pixel src at u32le ?
+  return ok
+end
+
+private proc tga_write in dst:mutbytes at:word width:word pixel:word ok = err =
+  eq width 1 -> one larger
+one: bytes.store dst at pixel ?
+  return ok
+larger: eq width 2 -> two larger3
+two: bytes.write dst at u16le pixel ?
+  return ok
+larger3: eq width 3 -> three four
+three: bytes.write dst at u24le pixel ?
+  return ok
+four: eq width 4 ?
+  bytes.write dst at u32le pixel ?
+  return ok
+end
+
+private proc tga_reverse in row:mutbytes w:word unit:word ok = err =
+  locals a:word b:word left?:word right?:word
+  set a 0
+  sub b w 1
+  mul b b unit
+next: lt a b -> swap done
+swap: call tga_read row a unit left ?
+  call tga_read row b unit right ?
+  call tga_write row a unit right ?
+  call tga_write row b unit left ?
+  drop left
+  drop right
+  add a a unit
+  sub b b unit
+  jump next
+done: return ok
+end
+
+# Runs may straddle scan lines. Keep the unconsumed pixel count and the
+# repeated pixel's wire offset between calls; never borrow a native row twice.
+proc tga_unpack_row in src:bytes dst:mutbytes pos:word remaining:word repeated:word seed:word unit:word rle:word right:word next?:word left?:word kind?:word sample?:word ok = next left kind sample err =
+  locals n:word x:word w:word rest:word count:word span:word tag:word only:word
+  stage results
+  bytes.len n dst
+  divmod w rest n unit ?
+  eq rest 0 ?
+  lt 0 w ?
+  set x 0
+  eq rle 0 -> raw block
+raw: call byte_copy_into src[pos,n] dst ?
+  add pos pos n
+  jump flip
+block: eq x n -> flip take
+take: eq remaining 0 -> header expand
+header: bytes.load tag src pos ?
+  add pos pos 1
+  and remaining tag 127
+  add remaining remaining 1
+  and repeated tag 128
+  eq repeated 0 -> expand seed_pixel
+seed_pixel: set seed pos
+  add pos pos unit
+expand: sub rest n x
+  divmod count only rest unit ?
+  select.lt count remaining count remaining count
+  mul span count unit
+  eq repeated 0 -> literal repeat
+literal: call byte_copy_into src[pos,span] dst[x,span] ?
+  add pos pos span
+  jump advance
+repeat: call byte_copy_into src[seed,unit] dst[x,unit] ?
+  call byte_repeat_prefix dst[x,span] unit ?
+advance: add x x span
+  sub remaining remaining count
+  jump block
+flip: eq right 0 -> done reverse
+reverse: call tga_reverse dst w unit ?
+done: set next pos
+  set left remaining
+  set kind repeated
+  set sample seed
+  return ok
+end
+
+# FFmpeg's RLE writer caps each run at 127 and leaves a repeated pair inside
+# an 8-bit literal run when the following pixel makes that representation cheaper.
+private proc tga_count in row:bytes pos:word max:word unit:word same:word count?:word ok = count err =
+  locals at:word prev:word current?:word following?:word want:word i:word ahead:word
+  stage results
+  set count 1
+  set at pos
+  call tga_read row at unit current ?
+  set prev current
+  drop current
+scan: lt count max -> compare done
+compare: add at at unit
+  call tga_read row at unit current ?
+  select.eq want current prev 1 0
+  eq same want -> more stop
+stop: eq same 0 -> literal done
+literal: eq unit 1 -> pair back
+pair: add i count 1
+  lt i max -> look back
+look: add ahead at unit
+  call tga_read row ahead unit following ?
+  select.eq want current following 1 0
+  drop following
+  eq want 1 -> back more
+back: sub count count 1
+  return ok
+more: set prev current
+  drop current
+  add count count 1
+  jump scan
+done: return ok
+end
+
+proc tga_pack_row in row:bytes dst:mutbytes unit:word written?:word ok = written err =
+  locals n:word x:word left:word rem:word cap:word count?:word bytes:word tag:word start:word w:word
+  stage results
+  bytes.len n row
+  divmod w rem n unit ?
+  eq rem 0 ?
+  set written 0
+  set x 0
+loop: eq x n -> done choose
+choose: sub left n x
+  divmod cap rem left unit ?
+  select.lt cap cap 127 cap 127
+  call tga_count row x cap unit 1 count ?
+  lt 1 count -> repeat literal
+repeat: add tag count 127
+  set bytes unit
+  jump emit
+literal: drop count
+  call tga_count row x cap unit 0 count ?
+  sub tag count 1
+  mul bytes count unit
+emit: bytes.store dst written tag ?
+  add start written 1
+  call byte_copy_into row[x,bytes] dst[start,bytes] ?
+  add written start bytes
+  mul bytes count unit
+  add x x bytes
+  drop count
+  jump loop
+done: return ok
+end
+
+proc tga_copy_row in src:bytes dst:mutbytes count?:word ok = count err =
+  call byte_copy src dst count ?
+  return ok
+end

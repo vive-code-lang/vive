@@ -1,0 +1,28 @@
+{
+  "id": "targa-bulk",
+  "title": "Targa rectangle and stdlib controls on registered and complete decodes",
+  "foundation": "targa",
+  "port": "targa",
+  "scope": "96 decodes through four linked FFCodec descriptors. 32 raw UTC24 frames per file or stdin command. Normal selected Targa registers and the original five-file and pipe transcodes.",
+  "observers": {
+    "registered": "96 decodes through four linked FFCodec descriptors.",
+    "whole": "32 raw UTC24 frames per file or stdin command.",
+    "installed": "Normal selected Targa registers and the original five-file and pipe transcodes."
+  },
+  "source_revision": "d7e2228b846a7e1c24bd930e3e174a2d7b05af3c",
+  "original_core": "51cc2bed86a2f47908636470682629cc1a4f073f",
+  "arms": {
+    "c": "controls/c",
+    "old": "controls/old",
+    "standard": "controls/standard",
+    "selected": "controls/selected"
+  },
+  "sources": {
+    "variants": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "d7e2228b846a7e1c24bd930e3e174a2d7b05af3c",
+      "files": [],
+      "directory": "changes"
+    }
+  }
+}

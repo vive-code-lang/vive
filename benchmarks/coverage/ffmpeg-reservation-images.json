@@ -150,5 +150,81 @@
         "port-sunrast-literals"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-targa",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/targa/study.json",
+    "title": "Targa registered codec and complete FFmpeg transcodes",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered frames",
+      "complete active pixel or packet equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/targa/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/build.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/archive.py",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/targa.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/issuers/sources.json"
+    ],
+    "cases": [],
+    "scope": "Encode or decode resident frames 24 times, then transcode five original Targa images from a file or pipe.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0, Clang 18, GNU binutils and pkg-config",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build targa --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-targa"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-targa-bulk",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/targa-bulk/study.json",
+    "title": "Targa rectangle and stdlib controls on registered and complete decodes",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered frames",
+      "complete active pixel or packet equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/targa-bulk/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/variant_receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/variant_build.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/archive.py",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/targa-bulk.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/issuers/sources.json"
+    ],
+    "cases": [],
+    "scope": "96 decodes through four linked FFCodec descriptors. 32 raw UTC24 frames per file or stdin command. Normal selected Targa registers and the original five-file and pipe transcodes.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0, Clang 18, GNU binutils and pkg-config",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build targa-bulk --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-targa-bulk"
+      ]
+    }
   }
 ]
