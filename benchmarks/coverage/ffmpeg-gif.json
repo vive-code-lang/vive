@@ -155,5 +155,34 @@
         "port-gif-demux"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-gif-mux",
+    "source": "ports/ffmpeg/gif_mux/packet.vive",
+    "title": "Registered GIF muxer, duration and packet controller",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "complete_output_bytes",
+      "operation_ns"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/gif/mux/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/mux/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/mux/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/mux/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Time real AVFormat writes of resident GIF packets and complete FFmpeg remux commands. Compare the original external data operations, last-frame duration, resource controller and embedded-controller products.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-gif-mux"
+      ]
+    }
   }
 ]

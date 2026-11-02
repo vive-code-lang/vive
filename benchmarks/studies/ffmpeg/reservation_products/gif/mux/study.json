@@ -1,0 +1,194 @@
+{
+  "id": "gif-mux",
+  "title": "Registered GIF muxer, duration and packet controller",
+  "scope": "Time real AVFormat writes of resident GIF packets and complete FFmpeg remux commands. Compare the original external data operations, last-frame duration, resource controller and embedded-controller products.",
+  "upstream": "FFmpeg n8.1.1",
+  "original_core": "29176212064cd86d664c2aeecfbbbe8a110623db",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "corrected-c": "corrected-c/ffmpeg",
+    "initial": "initial/ffmpeg",
+    "duration": "duration/ffmpeg",
+    "controller": "controller/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "default_jobs": [
+    "resident-small",
+    "remux-m4nb-file"
+  ],
+  "sources": {
+    "mux-first": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "b6f5b4619615b733983fbd7de9256ab1b0dfbfb7",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_mux/build.py",
+        "ports/ffmpeg/gif_mux/ffmpeg.patch",
+        "ports/ffmpeg/gif_mux/native-fixes.patch",
+        "ports/ffmpeg/gif_mux/output.h",
+        "ports/ffmpeg/gif_mux/packet.vive",
+        "ports/ffmpeg/gif_mux/vive_gif_mux.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/mux-first.patch"
+      ],
+      "port": "gif_mux"
+    },
+    "mux-duration": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "8caab18cf0d97f332486e17c1e9c68c13fa5d6ab",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_mux/build.py",
+        "ports/ffmpeg/gif_mux/ffmpeg.patch",
+        "ports/ffmpeg/gif_mux/native-fixes.patch",
+        "ports/ffmpeg/gif_mux/output.h",
+        "ports/ffmpeg/gif_mux/packet.vive",
+        "ports/ffmpeg/gif_mux/vive_gif_mux.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/mux-first.patch",
+        "../sources/mux-duration.patch"
+      ],
+      "port": "gif_mux"
+    },
+    "mux-controller": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "d3f7d80fed06cc3815afb4d6300bf08bec2f26df",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_mux/build.py",
+        "ports/ffmpeg/gif_mux/controller.vive",
+        "ports/ffmpeg/gif_mux/ffmpeg.patch",
+        "ports/ffmpeg/gif_mux/native-fixes.patch",
+        "ports/ffmpeg/gif_mux/output.h",
+        "ports/ffmpeg/gif_mux/packet.vive",
+        "ports/ffmpeg/gif_mux/vive_gif_mux.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/mux-first.patch",
+        "../sources/mux-duration.patch",
+        "../sources/mux-controller.patch"
+      ],
+      "port": "gif_mux"
+    },
+    "mux-inline": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "3bafec2424825613a75bf5670022394cdb0ffef4",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_mux/build.py",
+        "ports/ffmpeg/gif_mux/controller.vive",
+        "ports/ffmpeg/gif_mux/ffmpeg.patch",
+        "ports/ffmpeg/gif_mux/native-fixes.patch",
+        "ports/ffmpeg/gif_mux/output.h",
+        "ports/ffmpeg/gif_mux/packet.vive",
+        "ports/ffmpeg/gif_mux/vive_gif_mux.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/mux-first.patch",
+        "../sources/mux-duration.patch",
+        "../sources/mux-controller.patch",
+        "../sources/mux-inline.patch"
+      ],
+      "port": "gif_mux"
+    },
+    "compiler": {
+      "issuer": "29176212"
+    }
+  },
+  "products": {
+    "stock": {},
+    "corrected-c": {
+      "components": [
+        "libavformat/gif"
+      ],
+      "source_patch": [
+        "mux-inline",
+        "native-fixes.patch"
+      ]
+    },
+    "initial": {
+      "providers": [
+        "mux-first"
+      ]
+    },
+    "duration": {
+      "providers": [
+        "mux-duration"
+      ]
+    },
+    "controller": {
+      "providers": [
+        "mux-controller"
+      ]
+    },
+    "checked": {
+      "providers": [
+        "mux-inline"
+      ]
+    }
+  },
+  "client": "bench.c",
+  "compiler": "compiler"
+}
