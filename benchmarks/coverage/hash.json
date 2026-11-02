@@ -29,7 +29,7 @@
       "hash-map-owned-reserved-4096",
       "hash-set-owned-reserved-4096"
     ],
-    "scope": "The original grow/reserve lifecycle is preserved at 128 records. The owned set also crosses a power-of-two capacity boundary at 129. The archived allocator and profile tables retain the larger 4,096 and 65,536-record measurements. Selected map and set cells also use the original 4,096-record cohort.",
+    "scope": "The original grow/reserve lifecycle is preserved at 128 records. The owned set also crosses a power-of-two capacity boundary at 129. The archived allocator and profile tables retain the larger 4,096 and 65,536-record measurements. Selected map and set cells also use the original 4,096-record cohort. For live Linux allocator and cache/branch observations, run runtime-owned-collection-heap and runtime-owned-collection-profile. The profile uses the ordinary 4,096-record reserved-set shape.",
     "replay": {
       "cwd": ".",
       "argv": [

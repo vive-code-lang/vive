@@ -27,12 +27,21 @@
       "stdlib-utf16-encode-surrogates",
       "stdlib-utf16-encode-unpaired-tail"
     ],
-    "scope": "The archived cost buyer separately marks strict decoding, lossy decoding and folding a borrowed UTF-16 encoder. It defines 4,096- and 65,536-unit profiles without a checked-in numeric instruction table. The native cases call the original complete root on 4,096 units, including pattern construction, decoding and the digest. The retained UTF-16 methods use the suite’s shared UTF-8 owner and character cursor. Preflight compares strict, lossy and encode digests from the archived Python codec oracle at six lengths, including an odd surrogate run and a late unpaired surrogate. Rust uses the archived control; C++ uses ICU UTF-16 and UTF-8 operations."
+    "scope": "The archived cost buyer separately marks strict decoding, lossy decoding and folding a borrowed UTF-16 encoder. It defines 4,096- and 65,536-unit profiles without a checked-in numeric instruction table. The native cases call the original complete root on 4,096 units, including pattern construction, decoding and the digest. The retained UTF-16 methods use the suite’s shared UTF-8 owner and character cursor. Preflight compares strict, lossy and encode digests from the archived Python codec oracle at six lengths, including an odd surrogate run and a late unpaired surrogate. Rust uses the archived control, and C++ uses ICU UTF-16 and UTF-8 operations.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/utf16/cost.py",
+        "$ISSUER_CORE",
+        "$OUT"
+      ]
+    }
   },
   {
     "id": "owned-octets-append",
     "title": "Append a typed slice into an owning octet string",
-    "source": "core/bench/owned-octets/measure.vive",
+    "source": "954e6dd4385406fb07db3731112440daedaed152:core/bench/owned-octets/measure.vive",
     "metrics": [
       "marked guest instructions",
       "median nanoseconds per 64 KiB append in two link layouts",
@@ -52,7 +61,17 @@
       "stdlib-octets-append-shifted-grow",
       "stdlib-octets-append-all-offsets"
     ],
-    "scope": "The owning-octet study reports measured Xeon timings and instruction counts for a contiguous typed-slice append. Its marker encloses the append and the public length/capacity reads. The native timer encloses the original OctetText export, including input validation, owner construction, result copying and destruction. Aligned and shifted 64 KiB inputs use reserved and growing destinations. The alignment sweep cycles through all 64 pairs of source start and destination prefix modulo eight, and checks every resulting byte, the exact capacity and the poison suffix. The native C++ control uses a byte vector to expose the same capacity on both standard libraries. The historical elapsed-time C++ control used std::string."
+    "scope": "The owning-octet study reports measured Xeon timings and instruction counts for a contiguous typed-slice append. Its marker encloses the append and the public length/capacity reads. The native timer encloses the original OctetText export, including input validation, owner construction, result copying and destruction. Aligned and shifted 64 KiB inputs use reserved and growing destinations. The alignment sweep cycles through all 64 pairs of source start and destination prefix modulo eight, and checks every resulting byte, the exact capacity and the poison suffix. The native C++ control uses a byte vector to expose the same capacity on both standard libraries. The historical elapsed-time C++ control used std::string.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/owned-octets/profile_append.py",
+        "$ISSUER_CORE",
+        "$OUT",
+        "--offsets"
+      ]
+    }
   },
   {
     "id": "owned-octets-collections",
@@ -78,7 +97,17 @@
       "stdlib-octets-collections-repeated-1024",
       "stdlib-octets-collections-eight-keys-4096"
     ],
-    "scope": "All seven historical input shapes use the original key and query sequences, including repeated inserts across 256 keys and across eight keys. The original Rust hash/BTreeMap control and the C++ word-hash control emit the same first-insertion, lookup and sorted-removal frames. Input setup and whole-frame comparison are outside the native timer."
+    "scope": "All seven historical input shapes use the original key and query sequences, including repeated inserts across 256 keys and across eight keys. The original Rust hash/BTreeMap control and the C++ word-hash control emit the same first-insertion, lookup and sorted-removal frames. Input setup and whole-frame comparison are outside the native timer.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/owned-octets/profile_collections.py",
+        "$ISSUER_CORE",
+        "$OUT",
+        "$ISSUER_REVISION"
+      ]
+    }
   },
   {
     "id": "owned-octets-nested-seek",
@@ -99,12 +128,22 @@
       "stdlib-octets-seek-reverse-hit",
       "stdlib-octets-seek-reverse-miss"
     ],
-    "scope": "The historical conformance corpus covers 29,772 nested-slice queries. The bounded native corpus selects twelve two-hit and absent fixtures around reverse-block boundaries. Hits just outside the nested range must be invisible, and a refused search preserves its scalar result. Each native arm creates the owned input vector before searching."
+    "scope": "The historical conformance corpus covers 29,772 nested-slice queries. The bounded native corpus selects twelve two-hit and absent fixtures around reverse-block boundaries. Hits just outside the nested range must be invisible, and a refused search preserves its scalar result. Each native arm creates the owned input vector before searching.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/owned-octets/check_fields.py",
+        "$ISSUER_CORE",
+        "$OUT",
+        "--seek"
+      ]
+    }
   },
   {
     "id": "owned-octets-string-search",
     "title": "Contiguous octet string search and complete split histories",
-    "source": "core/bench/utf8-mutate/search_region.vive",
+    "source": "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06:core/bench/utf8-mutate/search_region.vive",
     "metrics": [
       "marked guest instructions for the historical typed, packed and stock controls",
       "native ns per complete checked export"
@@ -125,6 +164,18 @@
       "stdlib-octets-text-split-dense-one",
       "stdlib-octets-text-split-overlap-three"
     ],
-    "scope": "The native cases reproduce the historical 64 KiB late and absent two-byte input, the 8 KiB dense single-byte split and the overlapping three-byte split. They run the real string API over ByteVector storage and retain the original bounds, poison and output layout. The historical marker excludes construction and the second traversal that verifies the result. The native timer includes both."
+    "scope": "The native cases reproduce the historical 64 KiB late and absent two-byte input, the 8 KiB dense single-byte split and the overlapping three-byte split. They run the real string API over ByteVector storage and retain the original bounds, poison and output layout. The historical marker excludes construction and the second traversal that verifies the result. The native timer includes both.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/utf8-mutate/profile_search.py",
+        "$ISSUER_CORE",
+        "$OUT",
+        "--subject-core",
+        "$ORIGINAL_OCTETS_CORE",
+        "--two-byte-only"
+      ]
+    }
   }
 ]
