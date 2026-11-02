@@ -1,0 +1,365 @@
+[
+  {
+    "id": "authoring-six-check-control",
+    "source": "benchmarks/studies/authoring_history/replay.py",
+    "title": "Source cost of six guards in the stored-choice Core client",
+    "metrics": [
+      "authored_source_bytes",
+      "authored_source_lines",
+      "cl100k_base_tokens",
+      "o200k_base_tokens"
+    ],
+    "evidence": [
+      "surface/tests/resources/stored-choice/peer/README.md",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Recounts the complete original 404-token client, the exact delivered 1,713-byte guarded client, and the three separately charged Surface source files. Both encodings reproduce 455 for the guarded client and 812/811 for the Surface combination.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/replay.py",
+        "six-check-control"
+      ]
+    }
+  },
+  {
+    "id": "authoring-provider-editor-context",
+    "source": "surface/authoring/provider-edits/context_validate.py",
+    "title": "Serialized provider-editor inspection context",
+    "metrics": [
+      "serialized_request_reply_tokens",
+      "retained_source_tokens",
+      "disclosed_content_subtotal_tokens",
+      "selected_content_subtotal_tokens"
+    ],
+    "evidence": [
+      "docs/research/results/provider-bound-edits/selected-context.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Recounts all four retained editing cases, including each internal request, serialized response, selected source, provider source and adapter. The two content-subtotal arms reproduce 2,930 versus 3,076 cl100k and 2,936 versus 3,089 o200k tokens. Retrieval effort, model turns and full-conversation cost were outside the recorded comparison.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/replay.py",
+        "provider-editor-context"
+      ]
+    }
+  },
+  {
+    "id": "authoring-signed-nintendo",
+    "source": "benchmarks/studies/authoring_history/sources/signed/header-shared.vive",
+    "title": "Signed comparisons in Nintendo geometry, history and directory source",
+    "metrics": [
+      "authored_source_bytes",
+      "authored_source_lines",
+      "cl100k_base_tokens",
+      "o200k_base_tokens"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/sources.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original arithmetic modules, changed procedures and shared header are recounted in both encodings. The absent 928-byte inline header input retains its original 252/255 token observation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/replay.py",
+        "signed-nintendo"
+      ]
+    }
+  },
+  {
+    "id": "authoring-wordtable-literals",
+    "source": "benchmarks/studies/authoring_history/sources/tables/table-packed/wave/info.vive",
+    "title": "Numeric and packed-literal WAVE and AIFF identifier tables",
+    "metrics": [
+      "authored_source_bytes",
+      "authored_source_lines",
+      "cl100k_base_tokens",
+      "o200k_base_tokens"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/sources.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Recounts the 28 original file, declaration, interval and comment-free selections and eight aggregates, including the 1,049-to-680-byte mapped table text.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/replay.py",
+        "wordtable-literals"
+      ]
+    }
+  },
+  {
+    "id": "authoring-staged-results",
+    "source": "benchmarks/studies/authoring_history/sources/staged/dpx_header-proposed.vive",
+    "title": "Staged DPX, VC-3, ProRes and VP9 parser source costs",
+    "metrics": [
+      "authored_source_bytes",
+      "authored_source_lines",
+      "cl100k_base_tokens",
+      "o200k_base_tokens"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/sources.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Recounts eleven original source selections, including the generated DPX reverse-drop control. Whole-compiler DPX/VC-3 events and ProRes/VP9 compiler-product observations have separate registered receivers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/replay.py",
+        "staged-results"
+      ]
+    }
+  },
+  {
+    "id": "authoring-av1-value-ffi",
+    "source": "benchmarks/studies/authoring_history/value_ffi.py",
+    "title": "AV1 fixed-value and pointer return symbols and regular provider exports",
+    "metrics": [
+      "linked_symbol_text_bytes",
+      "emitted_c_bytes",
+      "object_file_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/sources/value-result/expectations.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Reissues the original private compilers for the twelve external and embedded regular controls and the checked direct-result clients. The native x86-64 ELF reports 995 pointer-entry and 194 value-entry text bytes. Complete C and ordinary objects match across the two source compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/value_ffi.py"
+      ]
+    }
+  },
+  {
+    "id": "authoring-staged-compiler",
+    "source": "benchmarks/studies/authoring_history/staged_compiler.py",
+    "title": "Whole-compiler DPX and VC-3 staged result issuance and original export artifacts",
+    "metrics": [
+      "compiler_guest_instructions",
+      "emitted_c_bytes",
+      "emitted_header_bytes",
+      "object_file_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/sources/staged-compiler/original.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Runs the six original Valgrind Callgrind nativeC commands on the actual DPX and VC-3 source graph. The old and experimental compilers issue four distinct procedures across the ordinary and staged forms. Every complete emitted C/header matches its historical source artifact, and every ordinary ELF length matches its original build. The archived guest counts are retained beside the fresh host counts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/staged_compiler.py"
+      ]
+    }
+  },
+  {
+    "id": "core-flac-frame-emission",
+    "source": "benchmarks/studies/authoring_history/flac_emission.py",
+    "title": "Original FLAC frame generated C extent",
+    "metrics": [
+      "emitted_c_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz",
+      "benchmarks/studies/ffmpeg/profiles/original/flac_encode_frame.c.gz"
+    ],
+    "cases": [],
+    "scope": "Builds the original c9dd99666 compiler and issues the original checked FLAC frame function. The complete emitted C matches the retained 46,374-byte unit linked into the Darwin application.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/flac_emission.py"
+      ]
+    }
+  },
+  {
+    "id": "core-aac-config-emission",
+    "source": "benchmarks/studies/authoring_history/sources/aac-config/ports/ffmpeg/aac/config/config.vive",
+    "title": "Original checked AAC configuration C and static archive",
+    "metrics": [
+      "emitted_c_bytes",
+      "static_archive_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/packet_emission.py",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Uses the original bfd9dcd36 source and c76fe1936/e216a76f8 issuers. Both build the real AAC configuration library and decode the independent AAC-LC stereo input. The retained source-specific observer reports the 21,885-byte C unit and 9,216-byte static archive.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/packet_emission.py",
+        "aac"
+      ]
+    }
+  },
+  {
+    "id": "core-latm-writer-emission",
+    "source": "benchmarks/studies/authoring_history/sources/latm/ports/ffmpeg/latm/mux.vive",
+    "title": "Original registered LATM source, adapter, generated C and static library",
+    "metrics": [
+      "authored_source_bytes",
+      "native_adapter_bytes",
+      "emitted_c_bytes",
+      "static_archive_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/packet_emission.py",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Issues all four original LATM exports with e216a76f8 and the historical Clang flags and archive member names. The complete source, adapter, C and static library reproduce 5,138, 3,393, 30,386 and 14,082 bytes. The issued library is exercised on real LOAS, setup and passthrough schedules.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/packet_emission.py",
+        "latm"
+      ]
+    }
+  },
+  {
+    "id": "core-volume-provider-symbols",
+    "source": "benchmarks/studies/authoring_history/volume_symbols.py",
+    "title": "Original S32 and F32 volume provider symbols and named machine instructions",
+    "metrics": [
+      "exported_symbol_bytes",
+      "machine_opcode_counts",
+      "authored_source_bytes",
+      "authored_source_lines"
+    ],
+    "evidence": [
+      "benchmarks/studies/authoring_history/sources/volume/original.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "Reissues the original and corrected S32 and F32 plane functions with e216a76f8 and GCC 13. Reads each actual ELF symbol extent and every original named opcode count. Source extents, physical and noncomment lines are counted separately. The exported routines halve signed and floating samples and refuse partial samples.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/volume_symbols.py"
+      ]
+    }
+  },
+  {
+    "id": "core-srt-mux-archives",
+    "source": "benchmarks/studies/authoring_history/sources/srt-mux/ports/ffmpeg/srt/build.py",
+    "title": "Original SRT release and sanitized muxer archives",
+    "metrics": [
+      "archive_bytes",
+      "archive_member_bytes"
+    ],
+    "evidence": [
+      "42975b20c:ports/ffmpeg/srt/build.py",
+      "045298cec:ports/ffmpeg/srt/results-linux.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original issuer builds two SRT header/packet exports. Clang 18 builds the release archive and GCC 13 builds the fatal ASan/UBSan archive at the historical source-path length. An independent linked client checks accepted and refused inputs. The receiver reports actual archive and member extents.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/mux_archives.py",
+        "srt"
+      ]
+    }
+  },
+  {
+    "id": "core-rawformat-mux-archives",
+    "source": "benchmarks/studies/authoring_history/sources/rawformat-mux/ports/ffmpeg/rawformat/encode/build.py",
+    "title": "Original raw-format release and sanitized muxer archives",
+    "metrics": [
+      "archive_bytes",
+      "archive_member_bytes"
+    ],
+    "evidence": [
+      "4e022e93:ports/ffmpeg/rawformat/encode/build.py",
+      "2850ab0bd:ports/ffmpeg/rawformat/encode/results-linux.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original issuer builds five raw muxer policy exports. Clang 18 builds the release archive and GCC 13 builds the fatal ASan/UBSan archive at the historical source-path length. An independent linked client checks accepted and refused inputs. The receiver reports actual archive and member extents.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/mux_archives.py",
+        "rawformat"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-mace-archive-members",
+    "source": "benchmarks/studies/authoring_history/mace_members.py",
+    "title": "QuickTime MACE codec members and complete FFmpeg/FFprobe footprints",
+    "metrics": [
+      "archive_member_bytes",
+      "linked_program_bytes"
+    ],
+    "evidence": [
+      "79a79d79d:ports/ffmpeg/mace/qualification.json",
+      "8801f1111:ports/ffmpeg/upstream/media_build.py",
+      "235db8a18:ports/ffmpeg/mace/build.py",
+      "benchmarks/studies/authoring_history/sources/mace-products/sizes.json",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original registered release, Git and combined FFmpeg profiles expose six physical libavcodec.a mace.o members and twelve linked program extents. Both tools report matching component registries. All six decode the complete original mono MACE3 movie. The combined build uses the measured 37-caller registrar and the official FFmpeg source. The primary source build matches all twelve original program lengths. A second build under a longer path changes the checked combined FFmpeg by one 4,096-byte page. A supplied retained product tree can be inspected separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/mace_members.py"
+      ]
+    }
+  },
+  {
+    "id": "defradb-counter-ffi-archive",
+    "source": "benchmarks/studies/authoring_history/defra_ffi.py",
+    "title": "Issued DefraDB stored-counter operand static archive",
+    "metrics": [
+      "static_archive_bytes",
+      "archive_member_bytes",
+      "generated_c_bytes"
+    ],
+    "evidence": [
+      "dab5e9b968:experiments/defra_counter_ffi.py",
+      "docs/vive/results/defra-counter-ffi.json",
+      "examples/defra/int64_counter.vive",
+      "benchmarks/studies/authoring_history/evidence/qualified.json.gz"
+    ],
+    "cases": [],
+    "scope": "The numeric prototype emits the original 1,601-byte counter unit. Clang 18.1.8 and GNU ar 2.43 recreate the 1,186-byte archive, and Ubuntu Clang 18.1.3 issues 1,202 bytes. Both linked clients check 2,169 signed wraparound pairs. Removing the compiler comment section makes the two fresh objects byte-identical. The full stored-document Rust fixture and its build time have their own receiver.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/authoring_history/defra_ffi.py"
+      ]
+    }
+  }
+]

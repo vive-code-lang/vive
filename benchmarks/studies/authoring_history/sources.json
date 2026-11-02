@@ -1,0 +1,943 @@
+{
+  "six-check-control": {
+    "inputs": [
+      {
+        "name": "original",
+        "source": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd:core/bench/resource/escaping-choice/client.vive",
+        "expected": {
+          "bytes": 1555,
+          "cl100k_base": 404,
+          "o200k_base": 404
+        }
+      },
+      {
+        "name": "six checks",
+        "source": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd:surface/tests/resources/stored-choice/peer/choice-with-domains.vive.inc",
+        "expected": {
+          "bytes": 1713,
+          "cl100k_base": 455,
+          "o200k_base": 455
+        }
+      },
+      {
+        "name": "Surface client",
+        "source": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd:surface/tests/resources/stored-choice/surface/client.vive",
+        "expected": {
+          "bytes": 1193,
+          "cl100k_base": 309,
+          "o200k_base": 309
+        }
+      },
+      {
+        "name": "Surface provider facade",
+        "source": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd:surface/tests/resources/stored-choice/surface/provider.vive",
+        "expected": {
+          "bytes": 1569,
+          "cl100k_base": 403,
+          "o200k_base": 402
+        }
+      },
+      {
+        "name": "Core entry adapter",
+        "source": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd:surface/tests/resources/stored-choice/surface/entry.vive.inc",
+        "expected": {
+          "bytes": 401,
+          "cl100k_base": 100,
+          "o200k_base": 100
+        }
+      }
+    ],
+    "groups": [
+      {
+        "name": "Surface client, provider and entry adapter",
+        "inputs": [
+          "Surface client",
+          "Surface provider facade",
+          "Core entry adapter"
+        ],
+        "expected": {
+          "cl100k_base": 812,
+          "o200k_base": 811
+        }
+      }
+    ]
+  },
+  "wordtable-literals": {
+    "inputs": [
+      {
+        "name": "numeric file wave/info.vive",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/wave/info.vive",
+        "file": "tables/numeric/wave/info.vive",
+        "expected": {
+          "bytes": 10486,
+          "cl100k_base": 3325,
+          "o200k_base": 3316
+        }
+      },
+      {
+        "name": "numeric interval wave/info.vive",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/wave/info.vive",
+        "file": "tables/numeric/wave/info.vive",
+        "expected": {
+          "bytes": 862,
+          "cl100k_base": 459,
+          "o200k_base": 452
+        },
+        "declarations": [
+          "wav_info_keys",
+          "wav_info_converted"
+        ]
+      },
+      {
+        "name": "numeric file aiff/container.vive",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/aiff/container.vive",
+        "file": "tables/numeric/aiff/container.vive",
+        "expected": {
+          "bytes": 6484,
+          "cl100k_base": 2128,
+          "o200k_base": 2125
+        }
+      },
+      {
+        "name": "numeric interval aiff/container.vive",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/aiff/container.vive",
+        "file": "tables/numeric/aiff/container.vive",
+        "expected": {
+          "bytes": 114,
+          "cl100k_base": 78,
+          "o200k_base": 78
+        },
+        "declarations": [
+          "aiff_tags"
+        ]
+      },
+      {
+        "name": "numeric file aiff/mux.vive",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/aiff/mux.vive",
+        "file": "tables/numeric/aiff/mux.vive",
+        "expected": {
+          "bytes": 4658,
+          "cl100k_base": 1502,
+          "o200k_base": 1503
+        }
+      },
+      {
+        "name": "numeric interval aiff/mux.vive",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/aiff/mux.vive",
+        "file": "tables/numeric/aiff/mux.vive",
+        "expected": {
+          "bytes": 74,
+          "cl100k_base": 41,
+          "o200k_base": 41
+        },
+        "declarations": [
+          "aiff_text_tag"
+        ]
+      },
+      {
+        "name": "numeric declarations wav_info_keys",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/wave/info.vive",
+        "file": "tables/numeric/wave/info.vive",
+        "expected": {
+          "bytes": 620,
+          "cl100k_base": 337,
+          "o200k_base": 329
+        },
+        "declaration": "wav_info_keys",
+        "strip_comments": false
+      },
+      {
+        "name": "numeric declarations wav_info_converted",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/wave/info.vive",
+        "file": "tables/numeric/wave/info.vive",
+        "expected": {
+          "bytes": 241,
+          "cl100k_base": 122,
+          "o200k_base": 123
+        },
+        "declaration": "wav_info_converted",
+        "strip_comments": false
+      },
+      {
+        "name": "numeric declarations aiff_tags",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/aiff/container.vive",
+        "file": "tables/numeric/aiff/container.vive",
+        "expected": {
+          "bytes": 114,
+          "cl100k_base": 78,
+          "o200k_base": 78
+        },
+        "declaration": "aiff_tags",
+        "strip_comments": false
+      },
+      {
+        "name": "numeric declarations aiff_text_tag",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/aiff/mux.vive",
+        "file": "tables/numeric/aiff/mux.vive",
+        "expected": {
+          "bytes": 74,
+          "cl100k_base": 41,
+          "o200k_base": 41
+        },
+        "declaration": "aiff_text_tag",
+        "strip_comments": false
+      },
+      {
+        "name": "numeric stripped_declarations wav_info_keys",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/wave/info.vive",
+        "file": "tables/numeric/wave/info.vive",
+        "expected": {
+          "bytes": 433,
+          "cl100k_base": 248,
+          "o200k_base": 248
+        },
+        "declaration": "wav_info_keys",
+        "strip_comments": true
+      },
+      {
+        "name": "numeric stripped_declarations wav_info_converted",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/wave/info.vive",
+        "file": "tables/numeric/wave/info.vive",
+        "expected": {
+          "bytes": 177,
+          "cl100k_base": 94,
+          "o200k_base": 94
+        },
+        "declaration": "wav_info_converted",
+        "strip_comments": true
+      },
+      {
+        "name": "numeric stripped_declarations aiff_tags",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/aiff/container.vive",
+        "file": "tables/numeric/aiff/container.vive",
+        "expected": {
+          "bytes": 114,
+          "cl100k_base": 78,
+          "o200k_base": 78
+        },
+        "declaration": "aiff_tags",
+        "strip_comments": true
+      },
+      {
+        "name": "numeric stripped_declarations aiff_text_tag",
+        "source": "01769656eaa2d180108e227a7234aa2465036305:ports/ffmpeg/aiff/mux.vive",
+        "file": "tables/numeric/aiff/mux.vive",
+        "expected": {
+          "bytes": 74,
+          "cl100k_base": 41,
+          "o200k_base": 41
+        },
+        "declaration": "aiff_text_tag",
+        "strip_comments": true
+      },
+      {
+        "name": "table-packed file wave/info.vive",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/wave/info.vive",
+        "file": "tables/table-packed/wave/info.vive",
+        "expected": {
+          "bytes": 10141,
+          "cl100k_base": 3124,
+          "o200k_base": 3122
+        }
+      },
+      {
+        "name": "table-packed interval wave/info.vive",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/wave/info.vive",
+        "file": "tables/table-packed/wave/info.vive",
+        "expected": {
+          "bytes": 517,
+          "cl100k_base": 258,
+          "o200k_base": 258
+        },
+        "declarations": [
+          "wav_info_keys",
+          "wav_info_converted"
+        ]
+      },
+      {
+        "name": "table-packed file aiff/container.vive",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/aiff/container.vive",
+        "file": "tables/table-packed/aiff/container.vive",
+        "expected": {
+          "bytes": 6468,
+          "cl100k_base": 2095,
+          "o200k_base": 2092
+        }
+      },
+      {
+        "name": "table-packed interval aiff/container.vive",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/aiff/container.vive",
+        "file": "tables/table-packed/aiff/container.vive",
+        "expected": {
+          "bytes": 98,
+          "cl100k_base": 45,
+          "o200k_base": 45
+        },
+        "declarations": [
+          "aiff_tags"
+        ]
+      },
+      {
+        "name": "table-packed file aiff/mux.vive",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/aiff/mux.vive",
+        "file": "tables/table-packed/aiff/mux.vive",
+        "expected": {
+          "bytes": 4650,
+          "cl100k_base": 1490,
+          "o200k_base": 1491
+        }
+      },
+      {
+        "name": "table-packed interval aiff/mux.vive",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/aiff/mux.vive",
+        "file": "tables/table-packed/aiff/mux.vive",
+        "expected": {
+          "bytes": 66,
+          "cl100k_base": 29,
+          "o200k_base": 29
+        },
+        "declarations": [
+          "aiff_text_tag"
+        ]
+      },
+      {
+        "name": "table-packed declarations wav_info_keys",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/wave/info.vive",
+        "file": "tables/table-packed/wave/info.vive",
+        "expected": {
+          "bytes": 363,
+          "cl100k_base": 187,
+          "o200k_base": 187
+        },
+        "declaration": "wav_info_keys",
+        "strip_comments": false
+      },
+      {
+        "name": "table-packed declarations wav_info_converted",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/wave/info.vive",
+        "file": "tables/table-packed/wave/info.vive",
+        "expected": {
+          "bytes": 153,
+          "cl100k_base": 71,
+          "o200k_base": 71
+        },
+        "declaration": "wav_info_converted",
+        "strip_comments": false
+      },
+      {
+        "name": "table-packed declarations aiff_tags",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/aiff/container.vive",
+        "file": "tables/table-packed/aiff/container.vive",
+        "expected": {
+          "bytes": 98,
+          "cl100k_base": 45,
+          "o200k_base": 45
+        },
+        "declaration": "aiff_tags",
+        "strip_comments": false
+      },
+      {
+        "name": "table-packed declarations aiff_text_tag",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/aiff/mux.vive",
+        "file": "tables/table-packed/aiff/mux.vive",
+        "expected": {
+          "bytes": 66,
+          "cl100k_base": 29,
+          "o200k_base": 29
+        },
+        "declaration": "aiff_text_tag",
+        "strip_comments": false
+      },
+      {
+        "name": "table-packed stripped_declarations wav_info_keys",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/wave/info.vive",
+        "file": "tables/table-packed/wave/info.vive",
+        "expected": {
+          "bytes": 363,
+          "cl100k_base": 187,
+          "o200k_base": 187
+        },
+        "declaration": "wav_info_keys",
+        "strip_comments": true
+      },
+      {
+        "name": "table-packed stripped_declarations wav_info_converted",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/wave/info.vive",
+        "file": "tables/table-packed/wave/info.vive",
+        "expected": {
+          "bytes": 153,
+          "cl100k_base": 71,
+          "o200k_base": 71
+        },
+        "declaration": "wav_info_converted",
+        "strip_comments": true
+      },
+      {
+        "name": "table-packed stripped_declarations aiff_tags",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/aiff/container.vive",
+        "file": "tables/table-packed/aiff/container.vive",
+        "expected": {
+          "bytes": 98,
+          "cl100k_base": 45,
+          "o200k_base": 45
+        },
+        "declaration": "aiff_tags",
+        "strip_comments": true
+      },
+      {
+        "name": "table-packed stripped_declarations aiff_text_tag",
+        "source": "4fefaeb584858fc362319cafdb67853cfd803003 compiler experiment:ports/ffmpeg/aiff/mux.vive",
+        "file": "tables/table-packed/aiff/mux.vive",
+        "expected": {
+          "bytes": 66,
+          "cl100k_base": 29,
+          "o200k_base": 29
+        },
+        "declaration": "aiff_text_tag",
+        "strip_comments": true
+      }
+    ],
+    "groups": [
+      {
+        "name": "numeric declarations_total",
+        "inputs": [
+          "numeric declarations wav_info_keys",
+          "numeric declarations wav_info_converted",
+          "numeric declarations aiff_tags",
+          "numeric declarations aiff_text_tag"
+        ],
+        "expected": {
+          "bytes": 1049,
+          "cl100k_base": 578,
+          "o200k_base": 571
+        }
+      },
+      {
+        "name": "numeric wavetables_total",
+        "inputs": [
+          "numeric declarations wav_info_keys",
+          "numeric declarations wav_info_converted"
+        ],
+        "expected": {
+          "bytes": 861,
+          "cl100k_base": 459,
+          "o200k_base": 452
+        }
+      },
+      {
+        "name": "numeric stripped_total",
+        "inputs": [
+          "numeric stripped_declarations wav_info_keys",
+          "numeric stripped_declarations wav_info_converted",
+          "numeric stripped_declarations aiff_tags",
+          "numeric stripped_declarations aiff_text_tag"
+        ],
+        "expected": {
+          "bytes": 798,
+          "cl100k_base": 461,
+          "o200k_base": 461
+        }
+      },
+      {
+        "name": "numeric files_total",
+        "inputs": [
+          "numeric file wave/info.vive",
+          "numeric file aiff/container.vive",
+          "numeric file aiff/mux.vive"
+        ],
+        "expected": {
+          "bytes": 21628,
+          "cl100k_base": 6955,
+          "o200k_base": 6944
+        }
+      },
+      {
+        "name": "table-packed declarations_total",
+        "inputs": [
+          "table-packed declarations wav_info_keys",
+          "table-packed declarations wav_info_converted",
+          "table-packed declarations aiff_tags",
+          "table-packed declarations aiff_text_tag"
+        ],
+        "expected": {
+          "bytes": 680,
+          "cl100k_base": 332,
+          "o200k_base": 332
+        }
+      },
+      {
+        "name": "table-packed wavetables_total",
+        "inputs": [
+          "table-packed declarations wav_info_keys",
+          "table-packed declarations wav_info_converted"
+        ],
+        "expected": {
+          "bytes": 516,
+          "cl100k_base": 258,
+          "o200k_base": 258
+        }
+      },
+      {
+        "name": "table-packed stripped_total",
+        "inputs": [
+          "table-packed stripped_declarations wav_info_keys",
+          "table-packed stripped_declarations wav_info_converted",
+          "table-packed stripped_declarations aiff_tags",
+          "table-packed stripped_declarations aiff_text_tag"
+        ],
+        "expected": {
+          "bytes": 680,
+          "cl100k_base": 332,
+          "o200k_base": 332
+        }
+      },
+      {
+        "name": "table-packed files_total",
+        "inputs": [
+          "table-packed file wave/info.vive",
+          "table-packed file aiff/container.vive",
+          "table-packed file aiff/mux.vive"
+        ],
+        "expected": {
+          "bytes": 21259,
+          "cl100k_base": 6709,
+          "o200k_base": 6705
+        }
+      }
+    ]
+  },
+  "staged-results": {
+    "inputs": [
+      {
+        "name": "dpx_header original",
+        "source": "1b211e40:ports/ffmpeg/dpx/header.vive",
+        "file": "staged/dpx_header-original.vive",
+        "expected": {
+          "bytes": 2221,
+          "lines": 49,
+          "words": 255,
+          "cl100k_base": 557,
+          "o200k_base": 583
+        },
+        "declaration": "dpx_header",
+        "trailing_blank": true
+      },
+      {
+        "name": "dpx_header proposed",
+        "source": "157aea007:ports/ffmpeg/dpx/header.vive",
+        "file": "staged/dpx_header-proposed.vive",
+        "expected": {
+          "bytes": 1402,
+          "lines": 36,
+          "words": 201,
+          "cl100k_base": 380,
+          "o200k_base": 383
+        },
+        "declaration": "dpx_header",
+        "trailing_blank": true
+      },
+      {
+        "name": "dpx_header expanded",
+        "source": "499af893 compiler experiment:ports/ffmpeg/dpx/header.vive",
+        "file": "staged/dpx_header-expanded.vive",
+        "expected": {
+          "bytes": 2292,
+          "lines": 49,
+          "words": 255,
+          "cl100k_base": 557,
+          "o200k_base": 583
+        },
+        "declaration": "dpx_header",
+        "trailing_blank": true
+      },
+      {
+        "name": "dnxhd_decode_rows original",
+        "source": "867d64c7:ports/ffmpeg/dnxhd/rows.vive",
+        "file": "staged/dnxhd_decode_rows-original.vive",
+        "expected": {
+          "bytes": 1805,
+          "lines": 70,
+          "words": 248,
+          "cl100k_base": 510,
+          "o200k_base": 513
+        },
+        "declaration": "dnxhd_decode_rows",
+        "trailing_blank": true
+      },
+      {
+        "name": "dnxhd_decode_rows proposed",
+        "source": "373e4d2c6:ports/ffmpeg/dnxhd/rows.vive",
+        "file": "staged/dnxhd_decode_rows-proposed.vive",
+        "expected": {
+          "bytes": 1643,
+          "lines": 66,
+          "words": 230,
+          "cl100k_base": 474,
+          "o200k_base": 477
+        },
+        "declaration": "dnxhd_decode_rows",
+        "trailing_blank": true
+      },
+      {
+        "name": "dnxhd_decode_rows expanded",
+        "source": "499af893 compiler experiment:ports/ffmpeg/dnxhd/rows.vive",
+        "file": "staged/dnxhd_decode_rows-expanded.vive",
+        "expected": {
+          "bytes": 2184,
+          "lines": 72,
+          "words": 256,
+          "cl100k_base": 579,
+          "o200k_base": 582
+        },
+        "declaration": "dnxhd_decode_rows",
+        "trailing_blank": true
+      },
+      {
+        "name": "prores_frame_fields ordinary",
+        "source": "ee4d3b970:ports/ffmpeg/prores/parser/frame.vive",
+        "file": "staged/prores_frame_fields-ordinary.vive",
+        "expected": {
+          "bytes": 923,
+          "o200k_base": 269,
+          "cl100k_base": 268
+        },
+        "declaration": "prores_frame_fields"
+      },
+      {
+        "name": "prores_frame_fields staged",
+        "source": "f699b2e76:ports/ffmpeg/prores/parser/frame.vive",
+        "file": "staged/prores_frame_fields-staged.vive",
+        "expected": {
+          "bytes": 869,
+          "o200k_base": 241,
+          "cl100k_base": 240
+        },
+        "declaration": "prores_frame_fields"
+      },
+      {
+        "name": "vp9_frame_class ordinary",
+        "source": "ee4d3b970:ports/ffmpeg/vp9/parser/frame.vive",
+        "file": "staged/vp9_frame_class-ordinary.vive",
+        "expected": {
+          "bytes": 640,
+          "o200k_base": 203,
+          "cl100k_base": 201
+        },
+        "declaration": "vp9_frame_class"
+      },
+      {
+        "name": "vp9_frame_class staged",
+        "source": "f699b2e76:ports/ffmpeg/vp9/parser/frame.vive",
+        "file": "staged/vp9_frame_class-staged.vive",
+        "expected": {
+          "bytes": 669,
+          "o200k_base": 199,
+          "cl100k_base": 197
+        },
+        "declaration": "vp9_frame_class"
+      },
+      {
+        "name": "dpx_header reverse_drops",
+        "source": "d624908f:ports/ffmpeg/dpx/header.vive, with the original rollback source generator",
+        "file": "staged/dpx_header-reverse_drops.vive",
+        "expected": {
+          "bytes": 2024,
+          "lines": 49,
+          "words": 257,
+          "cl100k_base": 519,
+          "o200k_base": 529
+        },
+        "declaration": "dpx_header",
+        "trailing_blank": true
+      }
+    ],
+    "groups": []
+  },
+  "signed-nintendo": {
+    "inputs": [
+      {
+        "name": "history module old",
+        "source": "9ff829c179:ports/ffmpeg/nintendo_history/history.vive",
+        "file": "signed/history-old.vive",
+        "expected": {
+          "bytes": 5491,
+          "lines": 139,
+          "cl100k_base": 1401,
+          "o200k_base": 1403
+        }
+      },
+      {
+        "name": "history procedure old",
+        "source": "9ff829c179:ports/ffmpeg/nintendo_history/history.vive",
+        "file": "signed/history-old.vive",
+        "declaration": "nintendo_history_chunks",
+        "expected": {
+          "bytes": 2371,
+          "lines": 74,
+          "cl100k_base": 634,
+          "o200k_base": 635
+        }
+      },
+      {
+        "name": "history module new",
+        "source": "c391df180e:ports/ffmpeg/nintendo_history/history.vive",
+        "file": "signed/history-new.vive",
+        "expected": {
+          "bytes": 5449,
+          "lines": 138,
+          "cl100k_base": 1381,
+          "o200k_base": 1383
+        }
+      },
+      {
+        "name": "history procedure new",
+        "source": "c391df180e:ports/ffmpeg/nintendo_history/history.vive",
+        "file": "signed/history-new.vive",
+        "declaration": "nintendo_history_chunks",
+        "expected": {
+          "bytes": 2281,
+          "lines": 72,
+          "cl100k_base": 603,
+          "o200k_base": 604
+        }
+      },
+      {
+        "name": "directory module old",
+        "source": "9ff829c179:ports/ffmpeg/nintendo_directory/directory.vive",
+        "file": "signed/directory-old.vive",
+        "expected": {
+          "bytes": 3770,
+          "lines": 115,
+          "cl100k_base": 1071,
+          "o200k_base": 1077
+        }
+      },
+      {
+        "name": "directory procedure old",
+        "source": "9ff829c179:ports/ffmpeg/nintendo_directory/directory.vive",
+        "file": "signed/directory-old.vive",
+        "declaration": "nintendo_directory",
+        "expected": {
+          "bytes": 2525,
+          "lines": 93,
+          "cl100k_base": 743,
+          "o200k_base": 747
+        }
+      },
+      {
+        "name": "directory module new",
+        "source": "c391df180e:ports/ffmpeg/nintendo_directory/directory.vive",
+        "file": "signed/directory-new.vive",
+        "expected": {
+          "bytes": 3772,
+          "lines": 115,
+          "cl100k_base": 1059,
+          "o200k_base": 1065
+        }
+      },
+      {
+        "name": "directory procedure new",
+        "source": "c391df180e:ports/ffmpeg/nintendo_directory/directory.vive",
+        "file": "signed/directory-new.vive",
+        "declaration": "nintendo_directory",
+        "expected": {
+          "bytes": 2479,
+          "lines": 92,
+          "cl100k_base": 720,
+          "o200k_base": 724
+        }
+      },
+      {
+        "name": "stdlib module old",
+        "source": "9ff829c1:core/std/signed_arithmetic.vive",
+        "file": "signed/stdlib-old.vive",
+        "expected": {
+          "bytes": 1049,
+          "lines": 43,
+          "cl100k_base": 312,
+          "o200k_base": 315
+        }
+      },
+      {
+        "name": "stdlib module new",
+        "source": "c391df180:core/std/signed_arithmetic.vive",
+        "file": "signed/stdlib-new.vive",
+        "expected": {
+          "bytes": 1275,
+          "lines": 52,
+          "cl100k_base": 385,
+          "o200k_base": 388
+        }
+      },
+      {
+        "name": "stdlib i64_lt",
+        "source": "c391df180:core/std/signed_arithmetic.vive",
+        "file": "signed/stdlib-new.vive",
+        "declaration": "i64_lt",
+        "expected": {
+          "bytes": 162,
+          "lines": 7,
+          "cl100k_base": 63,
+          "o200k_base": 63
+        }
+      },
+      {
+        "name": "stdlib addition",
+        "source": "c391df180:core/std/signed_arithmetic.vive",
+        "file": "signed/stdlib-addition.vive",
+        "expected": {
+          "bytes": 226,
+          "lines": 9,
+          "cl100k_base": 74,
+          "o200k_base": 74
+        }
+      },
+      {
+        "name": "Nintendo header standard signed comparison",
+        "source": "26b58c3ba:ports/ffmpeg/nintendo_geometry/geometry.vive",
+        "file": "signed/header-shared.vive",
+        "declaration": "nintendo_header_geometry",
+        "expected": {
+          "bytes": 844,
+          "lines": 25,
+          "cl100k_base": 221,
+          "o200k_base": 224
+        }
+      }
+    ],
+    "groups": [
+      {
+        "name": "history module change",
+        "inputs": [
+          "history module new"
+        ],
+        "subtract": [
+          "history module old"
+        ],
+        "expected": {
+          "bytes": -42,
+          "lines": -1,
+          "cl100k_base": -20,
+          "o200k_base": -20
+        }
+      },
+      {
+        "name": "history procedure change",
+        "inputs": [
+          "history procedure new"
+        ],
+        "subtract": [
+          "history procedure old"
+        ],
+        "expected": {
+          "bytes": -90,
+          "lines": -2,
+          "cl100k_base": -31,
+          "o200k_base": -31
+        }
+      },
+      {
+        "name": "directory module change",
+        "inputs": [
+          "directory module new"
+        ],
+        "subtract": [
+          "directory module old"
+        ],
+        "expected": {
+          "bytes": 2,
+          "lines": 0,
+          "cl100k_base": -12,
+          "o200k_base": -12
+        }
+      },
+      {
+        "name": "directory procedure change",
+        "inputs": [
+          "directory procedure new"
+        ],
+        "subtract": [
+          "directory procedure old"
+        ],
+        "expected": {
+          "bytes": -46,
+          "lines": -1,
+          "cl100k_base": -23,
+          "o200k_base": -23
+        }
+      },
+      {
+        "name": "two complete callers",
+        "inputs": [
+          "history module new",
+          "directory module new"
+        ],
+        "subtract": [
+          "history module old",
+          "directory module old"
+        ],
+        "expected": {
+          "bytes": -40,
+          "lines": -1,
+          "cl100k_base": -32,
+          "o200k_base": -32
+        }
+      },
+      {
+        "name": "two changed procedures",
+        "inputs": [
+          "history procedure new",
+          "directory procedure new"
+        ],
+        "subtract": [
+          "history procedure old",
+          "directory procedure old"
+        ],
+        "expected": {
+          "bytes": -136,
+          "lines": -3,
+          "cl100k_base": -54,
+          "o200k_base": -54
+        }
+      },
+      {
+        "name": "all three modules",
+        "inputs": [
+          "history module new",
+          "directory module new",
+          "stdlib module new"
+        ],
+        "subtract": [
+          "history module old",
+          "directory module old",
+          "stdlib module old"
+        ],
+        "expected": {
+          "bytes": 186,
+          "lines": 8,
+          "cl100k_base": 41,
+          "o200k_base": 41
+        }
+      }
+    ],
+    "archived_source_rows": [
+      {
+        "name": "Nintendo header inline signed comparison",
+        "measurements": {
+          "bytes": 928,
+          "lines": 27,
+          "cl100k_base": 252,
+          "o200k_base": 255
+        },
+        "original_delta": {
+          "bytes": -84,
+          "lines": -2,
+          "cl100k_base": -31,
+          "o200k_base": -31
+        },
+        "source": "bcb83df27:ports/ffmpeg/nintendo_geometry/evidence/26b58c3b/originals.json",
+        "scope": "The original table and executable/C controls survive. The complete 1,271,573,248-byte original tar contains 51,549 entries and no authored .vive file. All five retained Git revisions of this path with the procedure carry the 844-byte standard form."
+      }
+    ]
+  }
+}
