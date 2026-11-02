@@ -27,7 +27,8 @@
     "whole_original_regrade": 0.156785,
     "phases_default": 0.896026,
     "phases_all_eight_jobs": 20.7974,
-    "phases_original_regrade": 0.185917
+    "phases_original_regrade": 0.185917,
+    "cold_public_all_four_issuers_and_32_programs": 263.25800000000004
   },
   "checked_source_units": [
     {
@@ -307,5 +308,26 @@
   "issue": {
     "number": 149,
     "scope": "The checked field-forwarding intervention isolates traversal. Further work on checked ordered ranges can use the independent Rust and Clang++ traversal frames. These profiles use their dated issuers."
+  },
+  "cold_public": {
+    "programs": 32,
+    "identical_linked_text_to_seeded_build": 2,
+    "equal_emitted_C_units": 24,
+    "scopes": {
+      "whole": {
+        "original_marks": 128,
+        "distinct_operations": 96,
+        "verified_complete_outputs": 96,
+        "exact_original_marks": 128,
+        "seconds": 3.4871093118563294
+      },
+      "phases": {
+        "original_marks": 912,
+        "distinct_operations": 624,
+        "verified_complete_outputs": 624,
+        "exact_original_marks": 912,
+        "seconds": 21.18943389505148
+      }
+    }
   }
 }
