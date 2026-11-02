@@ -234,6 +234,47 @@
     }
   },
   {
+    "id": "core-foreign-worker-products",
+    "source": "0e829a508:ports/ffmpeg/wavpack/format/build.py",
+    "title": "Foreign worker prototypes in the actual WavPack, HTML, CID and owned caller products",
+    "metrics": [
+      "generated C and header bytes",
+      "Clang object file and section bytes",
+      "linked executable and WavPack archive bytes",
+      "byte-identical products",
+      "owned allocation/OS histories",
+      "collision-safe foreign calls and refused outputs",
+      "matched copy-guard object text bytes and whole text equality",
+      "C++ and Rust packet-prefix object text bytes",
+      "packet-prefix content and refusal checks"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/compiler_exports/foreign_products.py",
+      "benchmarks/studies/core/compiler_exports/history/foreign-worker.patch",
+      "11e8149b:core/bench/foreign/owned-buffer/check.py",
+      "0e829a508:ports/ffmpeg/avutil/local_exports.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-foreign-worker-products.md",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-foreign-worker-products.json.gz"
+    ],
+    "cases": [],
+    "scope": "Build the original eight-root WavPack static archive and value header, HTML conversion, CID parser, owned foreign buffer and symbol-collision hosts. The fast owned sample takes every eleventh original history and three compiler-like provider names. --full checks all 1,000 owned histories and 768 collision calls per compiler. Whole compiler instruction counts are in core-foreign-worker-exports. With --copy-control and the selected unification pair, reinsert the prior checked copy in both emitted C products, measure the fixed packet entry and reusable range alternatives, and compare checked Clang C++ and Rust objects over 201 byte-exact and refused packets.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "ar",
+      "GNU binutils",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/foreign_products.py"
+      ]
+    }
+  },
+  {
     "id": "core-foreign-parameter-exports",
     "source": "49819a41a:ports/defradb/bootstrap_typed_client/session.vive",
     "title": "Intact compiler instruction cost for the foreign parameter module",
