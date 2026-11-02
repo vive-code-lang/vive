@@ -1,0 +1,64 @@
+[
+  {
+    "id": "stdlib-object-vector-back",
+    "source": "core/bench/vector-iteration/results/back-only/RESULTS.md",
+    "title": "Compiled public, raw and direct vector tail traversal",
+    "metrics": [
+      "ELF text bytes",
+      "complete text equality"
+    ],
+    "evidence": [
+      "core/bench/vector-iteration/results/back-only/RESULTS.md",
+      "benchmarks/studies/stdlib/iterator_objects/README.md"
+    ],
+    "cases": [],
+    "scope": "Three original translation units, with each compiled section compared to the original raw 524-byte record.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/iterator_objects/run.py",
+        "vector-back"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/iterator_objects/run.py",
+        "vector-back"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-object-deque-window",
+    "source": "benchmarks/studies/stdlib/iterator_objects/deque/extents.json",
+    "title": "Combined and split guarded document-window object symbols",
+    "metrics": [
+      "object-relative function offset",
+      "function bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/iterator_objects/deque/extents.json",
+      "benchmarks/studies/stdlib/iterator_objects/README.md"
+    ],
+    "cases": [],
+    "scope": "Five defined function extents in three original component objects. GNU nm reports offsets relative to each relocatable text section.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/iterator_objects/run.py",
+        "deque-window"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/iterator_objects/run.py",
+        "deque-window"
+      ]
+    }
+  }
+]
