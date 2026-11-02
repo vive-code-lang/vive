@@ -10,7 +10,7 @@
     ],
     "evidence": [
       "benchmarks/studies/defradb/fifo_split_entry/README.md",
-      "benchmarks/studies/defradb/fifo_split_entry/qualification.json.gz"
+      "benchmarks/studies/defradb/fifo_split_entry/qualification-linux.json.gz"
     ],
     "cases": [],
     "scope": "Reissues the original nominal owning exporter under both entry policies and reads all five recorded GNU nm extents in the actual three Clang -O3 x86-64-v3 window objects.",

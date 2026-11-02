@@ -1296,7 +1296,7 @@
       "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/old-window.symbols",
       "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/split-window.symbols",
       "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/raw-window.symbols",
-      "benchmarks/studies/defradb/fifo_split_entry/qualification.json.gz"
+      "benchmarks/studies/defradb/fifo_split_entry/qualification-linux.json.gz"
     ],
     "cases": [
       "bounded-fifo-width-zero",
