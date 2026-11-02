@@ -1,0 +1,108 @@
+[
+  {
+    "id": "surface-temporary-word-elf",
+    "source": "benchmarks/studies/surface/linked_fixtures.py",
+    "title": "Whole executables for the original temporary words fixtures",
+    "metrics": [
+      "artifact_bytes",
+      "source_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/temporary-words/baseline.json",
+      "docs/research/results/temporary-words/candidate.json",
+      "docs/research/results/temporary-words/consumed-both.json",
+      "docs/research/results/temporary-words/consumed-err.json",
+      "docs/research/results/temporary-words/consumed-ok.json",
+      "docs/research/results/temporary-words/postmerge-loops.json",
+      "docs/research/results/temporary-words/singletons.json"
+    ],
+    "cases": [],
+    "scope": "Rebuild the checked historical source, C unit, original observer and whole O0/O2/sanitized Linux ELF. Retain file extents and .text separately for every admitted inline/shared client. The full selector covers 7 recorded source cohorts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/linked_fixtures.py",
+        "temporary-words"
+      ]
+    }
+  },
+  {
+    "id": "surface-lazy-local-elf",
+    "source": "benchmarks/studies/surface/linked_fixtures.py",
+    "title": "Whole executables for the original lazy scalar locals fixtures",
+    "metrics": [
+      "artifact_bytes",
+      "source_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/lazy-scalar-locals/alias.json",
+      "docs/research/results/lazy-scalar-locals/baseline.json",
+      "docs/research/results/lazy-scalar-locals/consumed-both.json",
+      "docs/research/results/lazy-scalar-locals/consumed-err.json",
+      "docs/research/results/lazy-scalar-locals/consumed-ok.json",
+      "docs/research/results/lazy-scalar-locals/helpers.json",
+      "docs/research/results/lazy-scalar-locals/loops.json",
+      "docs/research/results/lazy-scalar-locals/singletons.json"
+    ],
+    "cases": [],
+    "scope": "Rebuild the checked historical source, C unit, original observer and whole O0/O2/sanitized Linux ELF. Retain file extents and .text separately for every admitted inline/shared client. The full selector covers 8 recorded source cohorts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/linked_fixtures.py",
+        "lazy-scalar-locals"
+      ]
+    }
+  },
+  {
+    "id": "surface-output-slot-elf",
+    "source": "benchmarks/studies/surface/linked_fixtures.py",
+    "title": "Whole executables for the original output slot budget fixtures",
+    "metrics": [
+      "artifact_bytes",
+      "source_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/output-slot-budget/repaired-consumed-both.json",
+      "docs/research/results/output-slot-budget/repaired-consumed-err.json",
+      "docs/research/results/output-slot-budget/repaired-consumed-ok.json",
+      "docs/research/results/output-slot-budget/repaired-loops.json",
+      "docs/research/results/output-slot-budget/repaired-singletons.json"
+    ],
+    "cases": [],
+    "scope": "Rebuild the checked historical source, C unit, original observer and whole O0/O2/sanitized Linux ELF. Retain file extents and .text separately for every admitted inline/shared client. The full selector covers 5 recorded source cohorts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/linked_fixtures.py",
+        "output-slot-budget"
+      ]
+    }
+  },
+  {
+    "id": "surface-conversion-guard-elf",
+    "source": "benchmarks/studies/surface/linked_fixtures.py",
+    "title": "Whole executables for the original conversion guards fixtures",
+    "metrics": [
+      "artifact_bytes",
+      "source_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/conversion-guards/after.json",
+      "docs/research/results/conversion-guards/before.json"
+    ],
+    "cases": [],
+    "scope": "Rebuild the checked historical source, C unit, original observer and whole O0/O2/sanitized Linux ELF. Retain file extents and .text separately for every admitted inline/shared client. The full selector covers 2 recorded source cohorts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/linked_fixtures.py",
+        "conversion-guards"
+      ]
+    }
+  }
+]
