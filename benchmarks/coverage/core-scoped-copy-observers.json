@@ -169,6 +169,7 @@
     ],
     "evidence": [
       "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/source/measured-wide.patch.xz",
       "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
       "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
       "benchmarks/studies/core/scoped_copy_observers/products.py",
@@ -178,7 +179,7 @@
       "benchmarks/studies/core/scoped_copy_observers/README.md"
     ],
     "cases": [],
-    "scope": "The two source-built compilers export the same APNG copy. Full reissues the original held, changed, changed, held sequence of four whole compiler processes.",
+    "scope": "The original argument-cursor and measured b19c6285 wide-field compilers export the APNG copy. Full reissues the four recorded whole-process calls in their original order.",
     "replay": {
       "cwd": ".",
       "argv": [

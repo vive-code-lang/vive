@@ -153,6 +153,13 @@
         "mutable-argument-broad"
       ],
       "marker_source": "f13ca28b"
+    },
+    "wide-measured": {
+      "revision": "b19c62851ed5b0ecffb35b3bfe8bd8a379b63724",
+      "regolith_source": "held",
+      "patches": [
+        "measured-wide"
+      ]
     }
   },
   "exports": {

@@ -336,7 +336,49 @@
       }
     },
     "core-wide-field-copy-export-instructions": {
-      "prepare": {
+      "quick-1": {
+        "outer_wall_seconds": 3.2472911728546023,
+        "source_processes": 2,
+        "available_cpus": [
+          92,
+          94
+        ],
+        "parallel_process_limit": 2,
+        "named_copy_regions": 0,
+        "original_emission_matches": 2,
+        "identical_whole_guest_ir": 0,
+        "original_guest_ir_total": 206676648,
+        "fresh_guest_ir_total": 205605137
+      },
+      "quick-2": {
+        "outer_wall_seconds": 3.25108614936471,
+        "source_processes": 2,
+        "available_cpus": [
+          92,
+          94
+        ],
+        "parallel_process_limit": 2,
+        "named_copy_regions": 0,
+        "original_emission_matches": 2,
+        "identical_whole_guest_ir": 0,
+        "original_guest_ir_total": 206676648,
+        "fresh_guest_ir_total": 205604993
+      },
+      "full": {
+        "outer_wall_seconds": 12.273952417075634,
+        "source_processes": 4,
+        "available_cpus": [
+          92,
+          94
+        ],
+        "parallel_process_limit": 1,
+        "named_copy_regions": 0,
+        "original_emission_matches": 4,
+        "identical_whole_guest_ir": 0,
+        "original_guest_ir_total": 413341825,
+        "fresh_guest_ir_total": 411209692
+      },
+      "later-source-prepare": {
         "outer_wall_seconds": 3.169274499,
         "source_processes": 2,
         "available_cpus": [
@@ -352,7 +394,7 @@
         "original_guest_ir_total": 206676648,
         "fresh_guest_ir_total": 205613273
       },
-      "quick-1": {
+      "later-source-quick-1": {
         "outer_wall_seconds": 3.282489648,
         "source_processes": 2,
         "available_cpus": [
@@ -368,7 +410,7 @@
         "original_guest_ir_total": 206676648,
         "fresh_guest_ir_total": 205613277
       },
-      "quick-2": {
+      "later-source-quick-2": {
         "outer_wall_seconds": 3.105146285,
         "source_processes": 2,
         "available_cpus": [
@@ -384,7 +426,7 @@
         "original_guest_ir_total": 206676648,
         "fresh_guest_ir_total": 205613268
       },
-      "full": {
+      "later-source-full": {
         "outer_wall_seconds": 13.640006069,
         "source_processes": 4,
         "available_cpus": [
@@ -648,5 +690,13 @@
         12
       ]
     }
+  },
+  "measured_wide_field_compiler": {
+    "original_source": "b19c62851ed5b0ecffb35b3bfe8bd8a379b63724",
+    "later_source": "360ba423aa28a6eee0829cc079ca0f900cf621b5",
+    "nativeC_project_imports": 169,
+    "different_project_imports": 0,
+    "independently_built_nativeC_bytes": 36057736,
+    "complete_nativeC_ELF_equal": true
   }
 }
