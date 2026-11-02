@@ -47,3 +47,5 @@ Use the base product build and named films in the [decoder guide](README.md). Th
 ```
 
 The original field roots are `work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/{fourxm-8afd292d-original-clock-participants,fourxm-8afd292d-fixed-clock,fourxm-classic-rgb-92798613-source,fourxm-classic-row-410f708a-source,fourxm-classic-idct-a2eade61-source}`. The saved reports separate restored original programs, original counter fields, source-built guest profiles and source-built native clocks.
+
+The two measured follow-ups isolate recursive command dispatch in version-2 predictive decoding and the checked two-pass transform on warmed classic I-pictures. [Predictive tree #242](https://github.com/vive-code-lang/vive/issues/242) · [Classic IDCT #243](https://github.com/vive-code-lang/vive/issues/243)
