@@ -1,0 +1,16 @@
+[package]
+name = "value-result-cid-reader"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+cid = { version = "=0.11.3", features = ["serde"] }
+
+[features]
+value = []
+upstream = []
+
+[profile.release]
+opt-level = 3
+debug = "line-tables-only"
+

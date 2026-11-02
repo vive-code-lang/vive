@@ -1,0 +1,26 @@
+[
+  {
+    "id": "ffmpeg-av1-value-return",
+    "title": "Registered FFmpeg AV1 OBU parsing through native result ABIs",
+    "source": "benchmarks/studies/core/resources/native_value/av1_value.py",
+    "metrics": [
+      "marked guest instructions and AVPacket/OBU counts",
+      "wall and thread CPU nanoseconds per parsed header",
+      "registered packet, side-data and bitstream-filter surfaces",
+      "emitted C, callback object and linked ELF bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/resources/native_value/pins.json",
+      "benchmarks/studies/core/resources/native_value/history/av1-observations.json.gz"
+    ],
+    "cases": [],
+    "scope": "FFmpeg 8.1.1 parses the six genuine IVF streams through its actual OBU callback. Both source distributions cover built-in and DVD configurations, checked by-value and grouped results, independently compiled deliberate mutations, file and pipe routes, and the two frozen issuers when supplied.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/resources/native_value/av1_value.py"
+      ]
+    }
+  }
+]

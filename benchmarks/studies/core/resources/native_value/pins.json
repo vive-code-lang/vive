@@ -1,0 +1,16 @@
+{
+  "public_base": "0de6bbaf941a5e23b20b779d8018b0b1230469f2",
+  "application": "d26a6cba036d8fe9d85fa2c20ff7edb68f28a759",
+  "issuers": {
+    "value": "3fa3c4ad6f3483cf0935951e0d4b92872bbeb87f",
+    "binding": "d863b31db281b417f3afdedbf7192fa3a04b7b06"
+  },
+  "corrected_value_carrier": "0de6bbaf941a5e23b20b779d8018b0b1230469f2",
+  "corrected_private_value": "6907d1f610244170c162c9e0b71a71575a3c8e93",
+  "installed_binding_carrier": "d26a6cba036d8fe9d85fa2c20ff7edb68f28a759",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "rust": "1.95.0",
+  "manual_binding": "c49e4ae85c1a518711cf42e8ffdeb611c960de94",
+  "av1_caller": "290406474ffc0a58e1f0dd42204a873d2b6bedc7",
+  "fate": "2ce757f11e2c5fbf74ff470bb3db71212f2dc7fa"
+}

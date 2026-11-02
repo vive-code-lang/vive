@@ -1,0 +1,52 @@
+[
+  {
+    "id": "core-cid-value-return",
+    "title": "Rust CID parsing through checked out parameters and value returns",
+    "source": "benchmarks/studies/core/resources/native_value/cid.py",
+    "metrics": [
+      "marked guest instructions",
+      "wall and thread CPU nanoseconds per CID",
+      "emitted C and Rust declaration bytes",
+      "object and linked ELF text and file bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/resources/native_value/pins.json",
+      "benchmarks/studies/core/resources/native_value/history/cid-observations.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original upstream Rust reader and two checked C ABIs on the same two genuine IDs, seven status cases and full 31,088-row mix. Record the original marked and elapsed denominators separately and optionally compare the two frozen compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/resources/native_value/cid.py",
+        "value"
+      ]
+    }
+  },
+  {
+    "id": "core-cid-generated-value-binding",
+    "title": "Generated and manual Rust CID declarations at O2 and O3",
+    "source": "benchmarks/studies/core/resources/native_value/cid.py",
+    "metrics": [
+      "marked guest instructions",
+      "wall and thread CPU nanoseconds per CID",
+      "emitted C and Rust declaration bytes",
+      "object and linked ELF text and file bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/resources/native_value/pins.json",
+      "benchmarks/studies/core/resources/native_value/history/cid-observations.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original Cargo reader consumes four matched generated/manual \u00d7 O2/O3 C products, plus raw and installed declaration receivers, over the genuine, status and mixed CID histories.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/resources/native_value/cid.py",
+        "binding"
+      ]
+    }
+  }
+]

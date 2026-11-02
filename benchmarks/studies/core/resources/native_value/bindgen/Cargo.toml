@@ -1,0 +1,7 @@
+[package]
+name = "vive-checked-header-diagnostic"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+bindgen = { version = "=0.71.1", default-features = false, features = ["runtime"] }
