@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from benchmarks.studies.research import arithmetic, backptr_export, bend, forms, layout, paired, pcm_exports, private_names, reference, schedule
 from benchmarks.measure import host
+from benchmarks.tokenizer import select_environment
 from benchmarks.studies.research import scalar_inputs
 
 STUDIES = {
@@ -41,6 +42,8 @@ STUDIES = {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("study", choices=STUDIES)
+    parser.add_argument("--python-env", type=Path, default=os.getenv("VIVE_BENCH_RESEARCH_ENV"),
+                        help="environment containing tiktoken or z3-solver for the selected study")
     parser.add_argument("--artifacts", type=Path, help="retain emitted sources, binaries and report.json here")
     parser.add_argument("--samples", type=int, default=3, help="interleaved samples per implementation")
     parser.add_argument("--check-only", action="store_true", help="use 32 input rows, 2 layouts and one smoke sample")
@@ -54,6 +57,7 @@ def main():
     parser.add_argument("--emit-only", action="store_true", help="write portable fork protocol C units for a target worker")
     parser.add_argument("--fork-units", type=Path, help="use the directory produced by fork-protocol-size --emit-only")
     args = parser.parse_args()
+    select_environment(args.python_env)
     if args.check_only:
         args.samples, args.rows, args.layouts = 1, 32, 2
     if min(args.samples, args.rows, args.layouts) < 1:
