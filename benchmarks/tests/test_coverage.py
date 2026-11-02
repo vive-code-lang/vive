@@ -16,7 +16,7 @@ class ComponentDiscovery(TestCase):
             rows = [
                 {"id": "codec", "title": "Codec", "components": ["core", "ffmpeg"], "cases": ["control"]},
                 {"id": "editor", "title": "Editor", "components": ["surface"], "cases": []},
-                {"title": "Storage", "components": ["defradb"], "cases": []},
+                {"title": "Storage", "components": ["defradb"], "replay": {"argv": ["storage-study"]}},
             ]
             (registry / "mixed.json").write_text(json.dumps(rows))
             with patch.object(coverage, "MODULE", module):
@@ -28,4 +28,4 @@ class ComponentDiscovery(TestCase):
                 self.assertEqual(ids("compiler"), ["codec", "editor"])
                 self.assertEqual(ids("ports"), ["codec", "mixed-storage"])
                 self.assertEqual(ids("core", "ffmpeg"), ["codec"])
-                self.assertEqual(coverage.in_areas({"control": 1, "unrelated": 2}, ["ffmpeg"]), {"control": 1})
+                self.assertEqual(coverage.in_areas({"control": 1, "unrelated": 2}, ["ports"]), {"control": 1})

@@ -38,7 +38,7 @@ def records(areas=()):
             if not whole_family and components.isdisjoint(row.get("components", ())):
                 continue
             slug = re.sub(r"[^a-z0-9]+", "-", row["title"].lower()).strip("-")
-            result.append({**row, "area": file.stem, "id": row.get("id", f"{file.stem}-{slug}")})
+            result.append({"cases": [], **row, "area": file.stem, "id": row.get("id", f"{file.stem}-{slug}")})
     if areas and not result:
         raise ValueError("no historical studies in " + ", ".join(areas))
     return result
