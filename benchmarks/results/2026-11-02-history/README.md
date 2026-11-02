@@ -16,7 +16,7 @@ From the Vive checkout, set `before` and `after` to clean checkouts of the compi
 
 ## Coverage
 
-The audit covers 7,168 reachable commits, including 6,036 public ancestors of the audit tip, 5,313 distinct structured result files across 3,153 historical paths, and 5,510 Markdown blobs. The registry has 613 historical records and 331 bounded study commands. The coverage view identifies records that describe conformance, an acceptance target or work without a performance measurement. The catalog keeps them visible with their evidence limits. [Audit method and source families](../../HISTORY.md)
+The audit covers 7,168 reachable commits, including 6,036 public ancestors of the audit tip, 5,313 distinct structured result files across 3,153 historical paths, and 5,510 Markdown blobs. The coverage view identifies records that describe conformance, an acceptance target or work without a performance measurement. The catalog keeps them visible with their evidence limits. [Audit method and source families](../../HISTORY.md)
 
 | Native module | Kernels | Inputs |
 |---|---:|---:|
@@ -59,7 +59,7 @@ Use `--cpu` on Linux to reproduce a pinned run. The replay script builds and qua
 
 ## Measured results
 
-All 1,633 inputs passed their four-arm qualification on both machines. Each of the four timed sweeps returned 1,633 successful results. The raw cohorts contain 209,024 arm observations.
+All 1,633 inputs passed their four-arm qualification on both machines. Each of the four timed sweeps returned 1,633 successful results. The raw cohorts contain 209,024 arm observations. Of 2,129 repeatable slower host/input/baseline comparisons, 2,125 link to GitHub work and four were explained by matched placement controls. Each row includes both seed medians and its evidence. [Issue handoff](issues.md)
 
 | Host | Baseline for post Vive | Faster | Slower | Mixed | Unresolved |
 |---|---|---:|---:|---:|---:|
