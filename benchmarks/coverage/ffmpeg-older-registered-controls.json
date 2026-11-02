@@ -59,5 +59,66 @@
         "port-cyuv-stride-allocator"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-cyuv-stride-paired",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/cyuv-stride-paired/study.json",
+    "title": "Same-process CYUV registered decode across borrowed-stride compiler transitions",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "operation_ns",
+      "paired policy nanoseconds and frames",
+      "parent/ship identical-pointer controls",
+      "pooled within-block shipping/parent ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/cyuv-stride-paired/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/cyuv-stride-paired.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/cyuv-stride-paired/original-counts.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/cyuv-stride-paired-restored.json.gz"
+    ],
+    "cases": [
+      "cycles-cyuv-raw-8x8-separate",
+      "cycles-cyuv-raw-8x8-shared",
+      "runs-cyuv-raw-8x8-separate",
+      "runs-cyuv-raw-8x8-shared",
+      "cycles-cyuv-raw-4x4096-separate",
+      "cycles-cyuv-raw-4x4096-shared",
+      "runs-cyuv-raw-4x4096-separate",
+      "runs-cyuv-raw-4x4096-shared",
+      "cycles-cyuv-planar-8x8-separate",
+      "cycles-cyuv-planar-8x8-shared",
+      "runs-cyuv-planar-8x8-separate",
+      "runs-cyuv-planar-8x8-shared",
+      "cycles-cyuv-planar-8x128-separate",
+      "cycles-cyuv-planar-8x128-shared",
+      "runs-cyuv-planar-8x128-separate",
+      "runs-cyuv-planar-8x128-shared",
+      "cycles-cyuv-planar-4x512-separate",
+      "cycles-cyuv-planar-4x512-shared",
+      "runs-cyuv-planar-4x512-separate",
+      "runs-cyuv-planar-4x512-shared",
+      "cycles-cyuv-planar-4x4096-separate",
+      "cycles-cyuv-planar-4x4096-shared",
+      "runs-cyuv-planar-4x4096-separate",
+      "runs-cyuv-planar-4x4096-shared"
+    ],
+    "scope": "One FFmpeg registration and plane object load four disjointness providers. Interleaved parent, parent-B, shipping, shipping-B, C++ and checked C run on the same AVFrame geometry, packet and complete pixel oracle. The B controls use identical function pointers.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build cyuv-stride-paired --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-cyuv-stride-paired"
+      ]
+    }
   }
 ]
