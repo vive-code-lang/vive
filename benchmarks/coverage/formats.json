@@ -734,7 +734,10 @@
     "cases": [
       "raw-pcm-packet-size"
     ],
-    "scope": "The original FFprobe process read 64 KiB and 16 MiB of stereo s16le at 44.1 kHz and printed four and 1,024 packets. The microcase computes the 16,384-byte extent used by each read. It excludes process startup, AVIO and CSV formatting."
+    "scope": "The original FFprobe process read 64 KiB and 16 MiB of stereo s16le at 44.1 kHz and printed four and 1,024 packets. The microcase computes the 16,384-byte extent used by each read. It excludes process startup, AVIO and CSV formatting.",
+    "studies": [
+      "ffmpeg-command-raw-pcm-size"
+    ]
   },
   {
     "source": "ports/ffmpeg/pcm/disc/framing/framing.vive",
@@ -1090,7 +1093,10 @@
       "pcm-packet-read-custody",
       "raw-pcm-packet-size"
     ],
-    "scope": "The public 64-KiB and 16-MiB process comparison includes the size decision and complete packet receive/publish path. The fast custody case drives the current shared checked handoff with a common in-memory provider and verifies complete, short and EOF status, stream index, corrupt mask, bytes and offset. The portable size case covers the called sizing policy."
+    "scope": "The public 64-KiB and 16-MiB process comparison includes the size decision and complete packet receive/publish path. The fast custody case drives the current shared checked handoff with a common in-memory provider and verifies complete, short and EOF status, stream index, corrupt mask, bytes and offset. The portable size case covers the called sizing policy.",
+    "studies": [
+      "ffmpeg-command-raw-pcm-read"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/probe_raw_chunk.vive",

@@ -1,0 +1,239 @@
+diff --git a/ports/ffmpeg/pcm/format/build.py b/ports/ffmpeg/pcm/format/build.py
+index 87fe36586..cf54a0295 100644
+--- a/ports/ffmpeg/pcm/format/build.py
++++ b/ports/ffmpeg/pcm/format/build.py
+@@ -9,55 +9,35 @@ HERE = Path(__file__).resolve().parent
+ CORE = HERE.parents[3] / "core"
+ sys.path.insert(0, str(HERE.parents[1]))
+ from upstream.build import prepare
+-from pcm.header import build as header
+ 
+-EXPORTS = ("pcm_packet_size", "pcm_seek_position", "pcm_raw_read")
+-AIFF_EXPORTS = ("aiff_packet_request", "aiff_packet_finish")
++EXPORTS = ("pcm_packet_size", "pcm_seek_position")
+ SANITIZE = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+ CONFIG = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
+           "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
+           "--enable-protocol=file,pipe", "--enable-demuxer=pcm_*,sln,wav,aiff",
+-          "--enable-muxer=pcm_*,wav,aiff,framecrc", "--enable-decoder=pcm_*,adpcm_ima_qt",
+-          "--enable-encoder=pcm_*,adpcm_ima_qt", "--enable-filter=aresample"]
++          "--enable-muxer=pcm_*,wav,aiff,framecrc", "--enable-decoder=pcm_*", "--enable-encoder=pcm_*"]
+ CONTROLS = {
+     "packets": ("divmod count rem bitrate 80 ?", "divmod count rem bitrate 40 ?"),
+     "seek": ("mul pos count block", "mul pos count block\n  add pos pos block"),
+-    "aiff": ("divmod blocks rem 4096 align ?", "divmod blocks rem 2048 align ?"),
+-    "flags": ("and flags flags mask", "set flags corrupt"),
+ }
+ 
+ 
+ def library(link, core, cc, native=None, mutation=None, flags=()):
+     link.mkdir(exist_ok=True, parents=True)
+     compiler = native or core / ".lake/build/bin/nativeC"
+-    pcm = HERE / "packet.vive"
+-    receive = HERE / "read.vive"
+-    aiff = HERE.parents[1] / "aiff/packet.vive"
++    module = HERE / "packet.vive"
+     if mutation:
+         old, new = CONTROLS[mutation]
+-        target = {"aiff": aiff, "flags": receive}.get(mutation, pcm)
+-        src = target.read_text()
++        src = module.read_text()
+         assert src.count(old) == 1
+-        module = link / target.name
+-        src = src.replace("../../avutil/time/time.vive", os.path.relpath(HERE.parents[1] / "avutil/time/time.vive", link))
+-        module.write_text(src.replace(old, new))
+-        if mutation == "aiff":
+-            aiff = module
+-        else:
+-            if mutation != "flags":
+-                pcm = module
+-            receive = link / "read.vive"
+-            text = receive.read_text() if mutation == "flags" else (HERE / "read.vive").read_text()
+-            receive.write_text(text.replace("import packet.vive", "import " + os.path.relpath(pcm, link)))
++        module = link / "control.vive"
++        timing = os.path.relpath(HERE.parents[1] / "avutil/time/time.vive", link)
++        module.write_text(src.replace("../../avutil/time/time.vive", timing).replace(old, new))
+     objects = []
+-    modules = dict.fromkeys(EXPORTS, pcm)
+-    modules.update(dict.fromkeys(AIFF_EXPORTS, aiff))
+-    modules["pcm_raw_read"] = receive
+-    for name, entry in modules.items():
++    for name in EXPORTS:
+         source = link / (name + ".c")
+         with source.open("w") as out:
+-            trust = ["--trust-foreign-module", entry] if entry == receive else []
+-            subprocess.run([compiler, "export", entry, name, "vive_" + name, *trust], stdout=out, check=True)
++            subprocess.run([compiler, "export", module, name, "vive_" + name], stdout=out, check=True)
+         obj = source.with_suffix(".o")
+         subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *flags, "-I", core / "runtime", "-c", source, "-o", obj], check=True)
+         objects.append(obj)
+@@ -85,18 +65,12 @@ def build(args):
+         configure.extend(["--enable-version3", "--enable-libvive-pcm-format"])
+         cflags.append("-I" + str(HERE))
+         ldflags.append("-L" + str(link))
+-        if args.with_header:
+-            if '#include "pcm_header_vive.h"' not in (src / "libavformat/pcmdec.c").read_text():
+-                subprocess.run(["git", "apply", header.HERE / "ffmpeg.patch"], cwd=src, env=env, check=True)
+-            core = args.core.resolve()
+-            header.library(link, args.native_c or core / ".lake/build/bin/nativeC", core / "runtime", args.cc, flags)
+-            configure.append("--enable-libvive-pcm-header")
+-            cflags.append("-I" + str(header.HERE))
+     if cflags:
+         configure.append("--extra-cflags=" + " ".join(cflags))
+     if ldflags:
+         configure.append("--extra-ldflags=" + " ".join(ldflags))
+-    subprocess.run(configure, cwd=target, env=env, check=True)
++    if not (target / "config.h").exists():
++        subprocess.run(configure, cwd=target, env=env, check=True)
+     subprocess.run(["make", "-j" + str(args.jobs), "ffprobe", "ffmpeg"], cwd=target, env=env, check=True)
+     return target
+ 
+@@ -110,6 +84,5 @@ if __name__ == "__main__":
+     p.add_argument("--native-c", type=Path)
+     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+     p.add_argument("--sanitize", action="store_true")
+-    p.add_argument("--with-header", action="store_true", help="also use the checked raw PCM stream header and L16 options")
+     p.add_argument("-j", "--jobs", type=int, default=4)
+     print(build(p.parse_args()))
+diff --git a/ports/ffmpeg/pcm/format/ffmpeg.patch b/ports/ffmpeg/pcm/format/ffmpeg.patch
+index d77d49c63..e9d13e767 100644
+--- a/ports/ffmpeg/pcm/format/ffmpeg.patch
++++ b/ports/ffmpeg/pcm/format/ffmpeg.patch
+@@ -48,52 +48,15 @@
+      int nb_samples, max_samples, bits_per_sample;
+      int64_t bitrate;
+  
+-@@ -52,10 +61,38 @@
++@@ -52,6 +61,7 @@
+      }
+  
+      return par->block_align * nb_samples;
+ +#endif
+  }
+-+
+-+#if CONFIG_LIBVIVE_PCM_FORMAT
+-+bool ff_vive_pcm_read(uint64_t io, uint64_t packet, uint64_t size, uint64_t *status, uint64_t *flags)
+-+{
+-+    AVPacket *pkt = (AVPacket *)(uintptr_t)packet;
+-+    *status = av_get_packet((AVIOContext *)(uintptr_t)io, pkt, (int)size);
+-+    *flags = (unsigned)pkt->flags;
+-+    return true;
+-+}
+-+
+-+bool ff_vive_pcm_publish(uint64_t packet, uint64_t flags, uint64_t stream)
+-+{
+-+    AVPacket *pkt = (AVPacket *)(uintptr_t)packet;
+-+    pkt->flags = (int)flags;
+-+    pkt->stream_index = (int)stream;
+-+    return true;
+-+}
+-+#endif
+  
+  int ff_pcm_read_packet(AVFormatContext *s, AVPacket *pkt)
+- {
+-+#if CONFIG_LIBVIVE_PCM_FORMAT
+-+    const AVCodecParameters *par = s->streams[0]->codecpar;
+-+    uint64_t status;
+-+    if (!vive_pcm_raw_read((uintptr_t)s->pb, (uintptr_t)pkt, par->block_align,
+-+                           av_get_bits_per_sample(par->codec_id), par->sample_rate, par->ch_layout.nb_channels,
+-+                           par->bit_rate, AV_PKT_FLAG_CORRUPT, &status))
+-+        return AVERROR(EINVAL);
+-+    return (int)status;
+-+#else
+-     int ret, size;
+- 
+-     size = ff_pcm_default_packet_size(s->streams[0]->codecpar);
+-@@ -68,11 +105,26 @@
+-     pkt->stream_index = 0;
+- 
+-     return ret;
+-+#endif
+- }
+- 
++@@ -73,6 +83,20 @@
+  int ff_pcm_read_seek(AVFormatContext *s,
+                       int stream_index, int64_t timestamp, int flags)
+  {
+@@ -114,63 +77,9 @@
+      AVStream *st;
+      int block_align;
+      int64_t byte_rate;
+-@@ -104,4 +156,5 @@
++@@ -104,4 +128,5 @@
+      if ((ret = avio_seek(s->pb, pos + ffformatcontext(s)->data_offset, SEEK_SET)) < 0)
+          return ret;
+      return 0;
+ +#endif
+  }
+---- a/libavformat/aiffdec.c
+-+++ b/libavformat/aiffdec.c
+-@@ -27,6 +27,9 @@
+- #include "demux.h"
+- #include "internal.h"
+- #include "pcm.h"
+-+#if CONFIG_LIBVIVE_PCM_FORMAT
+-+#include "pcm_format_vive.h"
+-+#endif
+- #include "aiff.h"
+- #include "id3v2.h"
+- #include "mov_chan.h"
+-@@ -443,6 +446,15 @@
+-         return AVERROR_INVALIDDATA;
+-     }
+- 
+-+#if CONFIG_LIBVIVE_PCM_FORMAT
+-+    const enum AVCodecID id = st->codecpar->codec_id;
+-+    const int single = id == AV_CODEC_ID_ADPCM_IMA_QT || id == AV_CODEC_ID_GSM ||
+-+                       id == AV_CODEC_ID_QDM2 || id == AV_CODEC_ID_QCELP;
+-+    uint64_t request, whole, duration;
+-+    if (!vive_aiff_packet_request(max_size, st->codecpar->block_align, single, &request))
+-+        return AVERROR_INVALIDDATA;
+-+    size = (int)request;
+-+#else
+-     /* Now for that packet */
+-     switch (st->codecpar->codec_id) {
+-     case AV_CODEC_ID_ADPCM_IMA_QT:
+-@@ -457,15 +469,23 @@
+-             return AVERROR_INVALIDDATA;
+-     }
+-     size = FFMIN(max_size, size);
+-+#endif
+-     res = av_get_packet(s->pb, pkt, size);
+-     if (res < 0)
+-         return res;
+- 
+-+#if CONFIG_LIBVIVE_PCM_FORMAT
+-+    if (!vive_aiff_packet_finish(size, res, st->codecpar->block_align, aiff->block_duration, &whole, &duration))
+-+        return AVERROR_INVALIDDATA;
+-+    if (whole)
+-+        pkt->flags &= ~AV_PKT_FLAG_CORRUPT;
+-+    pkt->duration = duration;
+-+#else
+-     if (size >= st->codecpar->block_align)
+-         pkt->flags &= ~AV_PKT_FLAG_CORRUPT;
+--    /* Only one stream in an AIFF file */
+-+    pkt->duration = (res / st->codecpar->block_align) * (int64_t) aiff->block_duration;
+-+#endif
+-     pkt->stream_index = 0;
+--    pkt->duration     = (res / st->codecpar->block_align) * (int64_t) aiff->block_duration;
+-     return 0;
+- }
+- 
+diff --git a/ports/ffmpeg/pcm/format/pcm_format_vive.h b/ports/ffmpeg/pcm/format/pcm_format_vive.h
+index 8352a65c0..bf3af4358 100644
+--- a/ports/ffmpeg/pcm/format/pcm_format_vive.h
++++ b/ports/ffmpeg/pcm/format/pcm_format_vive.h
+@@ -5,13 +5,6 @@
+ #include <stdint.h>
+ 
+ bool vive_pcm_packet_size(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+-bool vive_pcm_raw_read(uint64_t io, uint64_t packet, uint64_t align, uint64_t bits, uint64_t rate,
+-                       uint64_t channels, uint64_t bitrate, uint64_t corrupt, uint64_t *status);
+-bool ff_vive_pcm_read(uint64_t io, uint64_t packet, uint64_t size, uint64_t *status, uint64_t *flags);
+-bool ff_vive_pcm_publish(uint64_t packet, uint64_t flags, uint64_t stream);
+ bool vive_pcm_seek_position(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                             uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+-bool vive_aiff_packet_request(uint64_t left, uint64_t align, uint64_t single, uint64_t *size);
+-bool vive_aiff_packet_finish(uint64_t request, uint64_t received, uint64_t align, uint64_t block_duration,
+-                             uint64_t *whole, uint64_t *duration);
+ #endif

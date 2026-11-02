@@ -1,0 +1,62 @@
+[
+  {
+    "id": "ffmpeg-command-raw-pcm-size",
+    "source": "05a93b2fd:ports/ffmpeg/pcm/format/packet.vive",
+    "title": "Registered raw PCM packet-size and seek FFprobe process clock",
+    "metrics": [
+      "complete FFprobe elapsed nanoseconds",
+      "paired median and inclusive quartiles",
+      "complete packet CSV for 64 KiB and 16 MiB",
+      "registered checked callback count"
+    ],
+    "evidence": [
+      "4dc4e9cac:ports/ffmpeg/pcm/format/raw-pcm-linux.json",
+      "benchmarks/studies/ffmpeg/raw_pcm_format/original.json",
+      "benchmarks/studies/ffmpeg/raw_pcm_format/qualification.json",
+      "benchmarks/studies/ffmpeg/raw_pcm_format/README.md"
+    ],
+    "cases": [],
+    "scope": "Each stock/checked pair starts a fresh FFprobe, opens raw s16le stereo at 44.1 kHz, reads all input and prints complete packet CSV. The original edition measured 24 pairs at 64 KiB and 24 at 16 MiB. The quick run measures two balanced pairs per input.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/ffmpeg/raw_pcm_format/run.py",
+        "size"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-raw-pcm-read",
+    "source": "2cf9a6888:ports/ffmpeg/pcm/format/read.vive",
+    "title": "Registered raw PCM packet receive and stream-header FFprobe process clock",
+    "metrics": [
+      "complete FFprobe elapsed nanoseconds",
+      "paired median and inclusive quartiles",
+      "complete packet CSV for 64 KiB and 16 MiB",
+      "registered checked callback count"
+    ],
+    "evidence": [
+      "99965a595:ports/ffmpeg/pcm/format/read-linux.json",
+      "benchmarks/studies/ffmpeg/raw_pcm_format/original.json",
+      "benchmarks/studies/ffmpeg/raw_pcm_format/qualification.json",
+      "benchmarks/studies/ffmpeg/raw_pcm_format/README.md"
+    ],
+    "cases": [],
+    "scope": "Each stock/checked pair starts a fresh FFprobe, opens raw s16le stereo at 44.1 kHz, reads all input and prints complete packet CSV. The original edition measured 24 pairs at 64 KiB and 24 at 16 MiB. The quick run measures two balanced pairs per input.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/ffmpeg/raw_pcm_format/run.py",
+        "read"
+      ]
+    }
+  }
+]

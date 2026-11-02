@@ -1,0 +1,275 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "source_host_payload": "ffmpeg-raw-pcm-avformat-processes-linux",
+  "cpu_affinity": [
+    94
+  ],
+  "sibling": 95,
+  "editions": {
+    "size": {
+      "original": [
+        {
+          "input_bytes": 65536,
+          "packets": 4,
+          "pairs": 24,
+          "median_ms": {
+            "stock": 1.1663355,
+            "vive": 1.1679005
+          },
+          "paired_vive_over_stock": 1.0023953940179435
+        },
+        {
+          "input_bytes": 16777216,
+          "packets": 1024,
+          "pairs": 24,
+          "median_ms": {
+            "stock": 10.7137435,
+            "vive": 10.6792115
+          },
+          "paired_vive_over_stock": 0.9960836332486436
+        }
+      ],
+      "fresh": {
+        "bounded": {
+          "media": [
+            {
+              "input_bytes": 65536,
+              "packets": 4,
+              "pairs": 2,
+              "median_ms": {
+                "stock": 1.0142335,
+                "vive": 1.0033265
+              },
+              "paired_vive_over_stock": 0.9895765702335886
+            },
+            {
+              "input_bytes": 16777216,
+              "packets": 1024,
+              "pairs": 2,
+              "median_ms": {
+                "stock": 9.015834,
+                "vive": 9.077432
+              },
+              "paired_vive_over_stock": 1.0068344419918827
+            }
+          ],
+          "sibling": {
+            "sibling_cpu": 95,
+            "sibling_busy_jiffies": 0,
+            "sibling_idle_jiffies": 13
+          }
+        },
+        "full-a": {
+          "media": [
+            {
+              "input_bytes": 65536,
+              "packets": 4,
+              "pairs": 24,
+              "median_ms": {
+                "stock": 0.994383,
+                "vive": 1.0061555
+              },
+              "paired_vive_over_stock": 1.0091255199184128
+            },
+            {
+              "input_bytes": 16777216,
+              "packets": 1024,
+              "pairs": 24,
+              "median_ms": {
+                "stock": 8.953337,
+                "vive": 8.955048
+              },
+              "paired_vive_over_stock": 1.0017733913557414
+            }
+          ],
+          "sibling": {
+            "sibling_cpu": 95,
+            "sibling_busy_jiffies": 0,
+            "sibling_idle_jiffies": 57
+          }
+        },
+        "full-b": {
+          "media": [
+            {
+              "input_bytes": 65536,
+              "packets": 4,
+              "pairs": 24,
+              "median_ms": {
+                "stock": 1.007054,
+                "vive": 0.9928945
+              },
+              "paired_vive_over_stock": 0.9869229470592007
+            },
+            {
+              "input_bytes": 16777216,
+              "packets": 1024,
+              "pairs": 24,
+              "median_ms": {
+                "stock": 9.050135,
+                "vive": 9.052832
+              },
+              "paired_vive_over_stock": 0.9989587867385434
+            }
+          ],
+          "sibling": {
+            "sibling_cpu": 95,
+            "sibling_busy_jiffies": 0,
+            "sibling_idle_jiffies": 58
+          }
+        }
+      },
+      "registered_callback_counts_64k": {
+        "vive_pcm_packet_size": 5
+      },
+      "object_imports": {
+        "stock": {
+          "pcm": []
+        },
+        "vive": {
+          "pcm": [
+            "vive_pcm_packet_size",
+            "vive_pcm_seek_position"
+          ]
+        }
+      }
+    },
+    "read": {
+      "original": [
+        {
+          "input_bytes": 65536,
+          "packets": 4,
+          "pairs": 24,
+          "median_ms": {
+            "stock": 1.2316365,
+            "vive": 1.256402
+          },
+          "paired_vive_over_stock": 1.0226620723646898
+        },
+        {
+          "input_bytes": 16777216,
+          "packets": 1024,
+          "pairs": 24,
+          "median_ms": {
+            "stock": 12.3898915,
+            "vive": 11.865742
+          },
+          "paired_vive_over_stock": 0.9491184411324947
+        }
+      ],
+      "fresh": {
+        "bounded": {
+          "media": [
+            {
+              "input_bytes": 65536,
+              "packets": 4,
+              "pairs": 2,
+              "median_ms": {
+                "stock": 0.9893025,
+                "vive": 1.040866
+              },
+              "paired_vive_over_stock": 1.052427096047692
+            },
+            {
+              "input_bytes": 16777216,
+              "packets": 1024,
+              "pairs": 2,
+              "median_ms": {
+                "stock": 9.0506225,
+                "vive": 9.070715
+              },
+              "paired_vive_over_stock": 1.0022358613274973
+            }
+          ],
+          "sibling": {
+            "sibling_cpu": 95,
+            "sibling_busy_jiffies": 0,
+            "sibling_idle_jiffies": 13
+          }
+        },
+        "full-a": {
+          "media": [
+            {
+              "input_bytes": 65536,
+              "packets": 4,
+              "pairs": 24,
+              "median_ms": {
+                "stock": 0.9914695,
+                "vive": 1.0027685
+              },
+              "paired_vive_over_stock": 1.010588674183098
+            },
+            {
+              "input_bytes": 16777216,
+              "packets": 1024,
+              "pairs": 24,
+              "median_ms": {
+                "stock": 9.029776,
+                "vive": 9.029215
+              },
+              "paired_vive_over_stock": 1.0031096756547917
+            }
+          ],
+          "sibling": {
+            "sibling_cpu": 95,
+            "sibling_busy_jiffies": 0,
+            "sibling_idle_jiffies": 57
+          }
+        },
+        "full-b": {
+          "media": [
+            {
+              "input_bytes": 65536,
+              "packets": 4,
+              "pairs": 24,
+              "median_ms": {
+                "stock": 1.01224,
+                "vive": 0.9990295
+              },
+              "paired_vive_over_stock": 0.9854751052001167
+            },
+            {
+              "input_bytes": 16777216,
+              "packets": 1024,
+              "pairs": 24,
+              "median_ms": {
+                "stock": 9.054189,
+                "vive": 9.0670105
+              },
+              "paired_vive_over_stock": 0.9992859190551717
+            }
+          ],
+          "sibling": {
+            "sibling_cpu": 95,
+            "sibling_busy_jiffies": 0,
+            "sibling_idle_jiffies": 58
+          }
+        }
+      },
+      "registered_callback_counts_64k": {
+        "vive_pcm_raw_header": 1,
+        "vive_pcm_raw_read": 5
+      },
+      "object_imports": {
+        "stock": {
+          "pcm": [],
+          "pcmdec": [],
+          "aiffdec": []
+        },
+        "vive": {
+          "pcm": [
+            "vive_pcm_packet_size",
+            "vive_pcm_raw_read",
+            "vive_pcm_seek_position"
+          ],
+          "pcmdec": [
+            "vive_pcm_raw_header"
+          ],
+          "aiffdec": [
+            "vive_aiff_packet_finish",
+            "vive_aiff_packet_request"
+          ]
+        }
+      }
+    }
+  }
+}
