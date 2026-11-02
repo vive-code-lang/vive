@@ -57,7 +57,7 @@
     "cases": [
       "core-activation-frames-0"
     ],
-    "scope": "Compare the two stock Vive issuers, Clang C++, Rust, a matched direct result pointer and a matched direct zero-depth branch. The stock and two repaired Core units preserve status, results and acquire/release counts on all 45 successful or failed allocation positions at depths 0 through 8. --full also times the five populated depths. --counter measures the original call and same-driver controls on Linux.",
+    "scope": "Compare the two stock Vive issuers, Clang C++, Rust, a matched direct result pointer and a matched direct zero-depth branch. The stock and two repaired Core units preserve status, results and acquire/release counts on all 45 successful or failed allocation positions at depths 0 through 8. --controls reuses the compiled variants and reruns the fault checker. --full also times the five populated depths. --counter measures the original call and same-driver controls on Linux.",
     "requires": [
       "Clang",
       "Rust",

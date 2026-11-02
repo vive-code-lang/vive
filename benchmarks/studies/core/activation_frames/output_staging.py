@@ -7,7 +7,7 @@ import re
 import subprocess
 import tempfile
 
-from zero_control import build
+from zero_control import build, check_faults, products
 
 HERE = Path(__file__).resolve().parent
 BENCH = HERE.parents[2] / 'bench'
@@ -38,6 +38,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--built', type=Path, help='reuse the output of bench check for the activation frames kernel')
     parser.add_argument('--prepared', type=Path, help='reuse the output of bench prepare')
+    parser.add_argument('--controls', type=Path, help='reuse the two control libraries and failure checker from a prior build')
     parser.add_argument('--before', type=Path, help='comparison compiler checkout passed to bench check')
     parser.add_argument('--after', type=Path, help='post-unification compiler checkout passed to bench check')
     parser.add_argument('--cc', default='clang')
@@ -46,7 +47,7 @@ def main():
     parser.add_argument('--seeds', type=int, nargs='+', default=[4107])
     parser.add_argument('--counter', action='store_true', help='also count marked guest instructions with Linux Callgrind')
     parser.add_argument('--full', action='store_true', help='time all six recursive depths')
-    parser.add_argument('--check-only', action='store_true', help='build controls and verify all 45 allocation-failure positions')
+    parser.add_argument('--check-only', action='store_true', help='verify all 45 allocation-failure positions without timing')
     parser.add_argument('--artifacts', type=Path)
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
@@ -61,8 +62,12 @@ def main():
                     command += [flag, value]
             subprocess.run(command, check=True)
         manifest = json.loads((built / 'build.json').read_text())
-        prepared = args.prepared or Path(manifest['prepared'])
-        variants, witness = build(prepared, built, out / 'controls', args.cc)
+        if args.controls:
+            controls = args.controls.resolve()
+            variants, witness = products(controls), check_faults(controls)
+        else:
+            prepared = args.prepared or Path(manifest['prepared'])
+            variants, witness = build(prepared, built, out / 'controls', args.cc)
         elapsed, counts = [], []
         if not args.check_only:
             pattern = 'core-activation-frames-*' if args.full else 'core-activation-frames-0'

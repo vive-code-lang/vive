@@ -11,6 +11,15 @@ HERE = Path(__file__).resolve().parent
 SYMBOL = 'vive_bench_activation_frames'
 
 
+def products(out):
+    suffix = '.dylib' if platform.system() == 'Darwin' else '.so'
+    return {name: str((out / (name + suffix)).resolve()) for name in ('zero-shortcut', 'direct-output')}
+
+
+def check_faults(out):
+    return subprocess.check_output([out / 'check-faults'], text=True).strip()
+
+
 def build(prepared, built, out, cc):
     out.mkdir(parents=True, exist_ok=True)
     darwin = platform.system() == 'Darwin'
@@ -26,16 +35,14 @@ def build(prepared, built, out, cc):
         raise ValueError('the selected compiler already renders the observed output transfer differently')
     bodies = {'zero-shortcut': '  if (!x0) { *result = 5; return true; }\n' + entry[1],
               'direct-output': '  return ' + call[1] + '(x0, result);'}
-    products = {}
+    variants = products(out)
     for name, body in bodies.items():
         unit = out / (name + '.c')
         obj = out / (name + '.o')
-        image = out / (name + ('.dylib' if darwin else '.so'))
         unit.write_text(source[:entry.start(1)] + body + source[entry.end(1):])
         subprocess.run([cc, *flags, '-std=c11', '-I', runtime, '-c', unit, '-o', obj], check=True)
         subprocess.run([cc, '-dynamiclib' if darwin else '-shared', '-pthread', obj, built / 'native/runtime-after.o',
-                        '-o', image], check=True)
-        products[name] = str(image.resolve())
+                        '-o', variants[name]], check=True)
     objects = []
     for name, unit in [('original', original_path), ('zero_shortcut', out / 'zero-shortcut.c'),
                        ('direct_output', out / 'direct-output.c')]:
@@ -45,8 +52,7 @@ def build(prepared, built, out, cc):
         objects.append(obj)
     check = out / 'check-faults'
     subprocess.run([cc, *flags, HERE / 'zero_compare.c', *objects, built / 'native/runtime-after.o', '-o', check], check=True)
-    witness = subprocess.check_output([check], text=True).strip()
-    return products, witness
+    return variants, check_faults(out)
 
 
 def main():

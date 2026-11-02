@@ -42,7 +42,7 @@
     "evidence": [
       "benchmarks/studies/core/scoped_history/audio/README.md"
     ],
-    "scope": "Use the original four full/short PCM shapes to cross prefix fitting with per-frame checking and enabled/disabled vectorization. All controls use the same Clang pixel arithmetic and check the complete output and refusal.",
+    "scope": "One paired block uses all four original full/short PCM shapes and all five arms to cross prefix fitting with per-frame checking and enabled/disabled vectorization. All controls use the same Clang pixel arithmetic and check the complete output and refusal. --full restores 15 paired blocks. --controls reuses the two compiled libraries and their original Clang remarks.",
     "replay": {
       "cwd": ".",
       "argv": [
