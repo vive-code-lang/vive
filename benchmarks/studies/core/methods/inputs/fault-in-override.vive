@@ -1,0 +1,46 @@
+import storage
+
+resource Ticket number:word
+private record Box<T> item:T
+private record Phantom<T> marker:word
+
+private proc finish<T> in item:T n?:word ok n err -
+  drop item
+  set n 0
+  return ok
+end
+
+private proc close_box in item:Box<Ticket> n?:word ok n err -
+  locals ticket:Ticket
+  unpack item ticket
+  fault
+end
+
+bind finish<Box<Ticket>> close_box
+
+private proc pass<X,Y> in item:Y n?:word ok n err -
+  call finish<Y> item n ?
+  return ok
+end
+
+private proc swap<A,B> in item:A n?:word ok n err -
+  call pass<B,A> item n ?
+  return ok
+end
+
+proc boxed in input:word n?:word ok input n err input
+  locals ticket:Ticket box:Box<Ticket> copy:word
+  set copy input
+  pack ticket copy
+  pack box ticket
+  call swap<Box<Ticket>,word> box n ?
+  return ok
+end
+
+proc phantom in input:word n?:word ok input n err input
+  locals item:Phantom<Ticket> copy:word
+  set copy input
+  pack item copy
+  call swap<Phantom<Ticket>,word> item n ?
+  return ok
+end

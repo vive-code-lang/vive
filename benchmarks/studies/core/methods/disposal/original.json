@@ -1,0 +1,164 @@
+{
+  "staging": {
+    "parent": {
+      "role": "stage-parent",
+      "revision": "ee243d2472398e247fcb74f9cd9d6714961e0f26",
+      "whole": [
+        {
+          "records": 1,
+          "ir": 7707226,
+          "export_bytes": 784
+        },
+        {
+          "records": 16,
+          "ir": 13033233,
+          "export_bytes": 784
+        },
+        {
+          "records": 64,
+          "ir": 32983148,
+          "export_bytes": 784
+        },
+        {
+          "records": 128,
+          "ir": 64457429,
+          "export_bytes": 784
+        }
+      ],
+      "marked": [],
+      "hosts": [
+        {
+          "profile": "gcc-asan-ubsan",
+          "calls": 12,
+          "exe_bytes": 36136
+        },
+        {
+          "profile": "clang18-lto",
+          "calls": 12,
+          "exe_bytes": 7896
+        }
+      ]
+    },
+    "candidate": {
+      "role": "stage",
+      "revision": "2fc5f0c03242f322a73240989cb5d92aa5f2b1e5",
+      "whole": [
+        {
+          "records": 1,
+          "ir": 7706891,
+          "export_bytes": 784
+        },
+        {
+          "records": 16,
+          "ir": 13038432,
+          "export_bytes": 784
+        },
+        {
+          "records": 64,
+          "ir": 32991773,
+          "export_bytes": 784
+        },
+        {
+          "records": 128,
+          "ir": 64421064,
+          "export_bytes": 784
+        }
+      ],
+      "marked": [],
+      "hosts": [
+        {
+          "profile": "gcc-asan-ubsan",
+          "calls": 12,
+          "exe_bytes": 36128
+        },
+        {
+          "profile": "clang18-lto",
+          "calls": 12,
+          "exe_bytes": 7896
+        }
+      ]
+    }
+  },
+  "released": {
+    "parent": {
+      "role": "disposal-parent",
+      "revision": "18f55a00c03681fedaff97a4c702edb98249e546",
+      "whole": [
+        {
+          "records": 1,
+          "ir": 7705313,
+          "export_bytes": 784
+        },
+        {
+          "records": 16,
+          "ir": 13034122,
+          "export_bytes": 784
+        },
+        {
+          "records": 64,
+          "ir": 32989254,
+          "export_bytes": 784
+        },
+        {
+          "records": 128,
+          "ir": 64410491,
+          "export_bytes": 784
+        }
+      ],
+      "marked": [],
+      "hosts": [
+        {
+          "profile": "gcc-asan-ubsan",
+          "calls": 12,
+          "exe_bytes": 36112
+        },
+        {
+          "profile": "clang18-lto",
+          "calls": 12,
+          "exe_bytes": 7896
+        }
+      ],
+      "compiler_elf_bytes": 39862864
+    },
+    "candidate": {
+      "role": "disposal",
+      "revision": "d88d0b627ae774c027820a776d4458cad42682f2",
+      "whole": [
+        {
+          "records": 1,
+          "ir": 7705458,
+          "export_bytes": 784
+        },
+        {
+          "records": 16,
+          "ir": 13034750,
+          "export_bytes": 784
+        },
+        {
+          "records": 64,
+          "ir": 32986433,
+          "export_bytes": 784
+        },
+        {
+          "records": 128,
+          "ir": 64454689,
+          "export_bytes": 784
+        }
+      ],
+      "marked": [],
+      "hosts": [
+        {
+          "profile": "gcc-asan-ubsan",
+          "calls": 12,
+          "exe_bytes": 36096
+        },
+        {
+          "profile": "clang18-lto",
+          "calls": 12,
+          "exe_bytes": 7896
+        }
+      ],
+      "compiler_elf_bytes": 39857936
+    }
+  }
+}

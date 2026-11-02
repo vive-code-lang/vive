@@ -1,0 +1,24 @@
+import storage
+
+resource Ticket number:word
+
+private record Tag0 word:word
+
+private proc finish<T> in item:T out?:word ok out err -
+  drop item
+  set out 0
+  return ok
+end
+private proc first in item:Tag0 out?:word ok out err -
+  unpack item out
+  return ok
+end
+bind finish<Tag0> first
+
+proc drive0 in n:word out?:word ok = out err =
+  locals value:Tag0 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag0> value out ?
+  return ok
+end

@@ -1,0 +1,33 @@
+[
+  {
+    "id": "core-source-method-disposal",
+    "source": "benchmarks/studies/core/methods/disposal/README.md",
+    "title": "Whole compiler cost of selecting source method disposers",
+    "metrics": [
+      "whole_compiler_guest_instructions",
+      "compiler_elf_bytes",
+      "emitted_c_bytes",
+      "host_elf_bytes",
+      "correctness",
+      "stripped_compiler_elf_bytes",
+      "linked_compiler_text_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/methods/disposal/original.json",
+      "benchmarks/studies/core/methods/issuers.json",
+      "benchmarks/studies/core/methods/disposal/results/xeon-8573c.json",
+      "benchmarks/studies/core/methods/disposal/results/measurements.json.gz",
+      "benchmarks/studies/core/methods/disposal/results/diagnostics.json.gz"
+    ],
+    "cases": [],
+    "scope": "The two original compiler pairs compile 1/16/64/128 nominal modules, execute the selected boxed and phantom clients, reject three bad disposal programs and link the original sanitized and LTO host controls. Both shipping issuers execute the same source roles.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/methods/replay.py",
+        "disposal"
+      ]
+    }
+  }
+]

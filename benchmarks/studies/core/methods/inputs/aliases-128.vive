@@ -1,0 +1,1294 @@
+import storage
+
+resource Ticket number:word
+
+private record Tag0 word:word
+
+private record Tag1 word:word
+
+private record Tag2 word:word
+
+private record Tag3 word:word
+
+private record Tag4 word:word
+
+private record Tag5 word:word
+
+private record Tag6 word:word
+
+private record Tag7 word:word
+
+private record Tag8 word:word
+
+private record Tag9 word:word
+
+private record Tag10 word:word
+
+private record Tag11 word:word
+
+private record Tag12 word:word
+
+private record Tag13 word:word
+
+private record Tag14 word:word
+
+private record Tag15 word:word
+
+private record Tag16 word:word
+
+private record Tag17 word:word
+
+private record Tag18 word:word
+
+private record Tag19 word:word
+
+private record Tag20 word:word
+
+private record Tag21 word:word
+
+private record Tag22 word:word
+
+private record Tag23 word:word
+
+private record Tag24 word:word
+
+private record Tag25 word:word
+
+private record Tag26 word:word
+
+private record Tag27 word:word
+
+private record Tag28 word:word
+
+private record Tag29 word:word
+
+private record Tag30 word:word
+
+private record Tag31 word:word
+
+private record Tag32 word:word
+
+private record Tag33 word:word
+
+private record Tag34 word:word
+
+private record Tag35 word:word
+
+private record Tag36 word:word
+
+private record Tag37 word:word
+
+private record Tag38 word:word
+
+private record Tag39 word:word
+
+private record Tag40 word:word
+
+private record Tag41 word:word
+
+private record Tag42 word:word
+
+private record Tag43 word:word
+
+private record Tag44 word:word
+
+private record Tag45 word:word
+
+private record Tag46 word:word
+
+private record Tag47 word:word
+
+private record Tag48 word:word
+
+private record Tag49 word:word
+
+private record Tag50 word:word
+
+private record Tag51 word:word
+
+private record Tag52 word:word
+
+private record Tag53 word:word
+
+private record Tag54 word:word
+
+private record Tag55 word:word
+
+private record Tag56 word:word
+
+private record Tag57 word:word
+
+private record Tag58 word:word
+
+private record Tag59 word:word
+
+private record Tag60 word:word
+
+private record Tag61 word:word
+
+private record Tag62 word:word
+
+private record Tag63 word:word
+
+private record Tag64 word:word
+
+private record Tag65 word:word
+
+private record Tag66 word:word
+
+private record Tag67 word:word
+
+private record Tag68 word:word
+
+private record Tag69 word:word
+
+private record Tag70 word:word
+
+private record Tag71 word:word
+
+private record Tag72 word:word
+
+private record Tag73 word:word
+
+private record Tag74 word:word
+
+private record Tag75 word:word
+
+private record Tag76 word:word
+
+private record Tag77 word:word
+
+private record Tag78 word:word
+
+private record Tag79 word:word
+
+private record Tag80 word:word
+
+private record Tag81 word:word
+
+private record Tag82 word:word
+
+private record Tag83 word:word
+
+private record Tag84 word:word
+
+private record Tag85 word:word
+
+private record Tag86 word:word
+
+private record Tag87 word:word
+
+private record Tag88 word:word
+
+private record Tag89 word:word
+
+private record Tag90 word:word
+
+private record Tag91 word:word
+
+private record Tag92 word:word
+
+private record Tag93 word:word
+
+private record Tag94 word:word
+
+private record Tag95 word:word
+
+private record Tag96 word:word
+
+private record Tag97 word:word
+
+private record Tag98 word:word
+
+private record Tag99 word:word
+
+private record Tag100 word:word
+
+private record Tag101 word:word
+
+private record Tag102 word:word
+
+private record Tag103 word:word
+
+private record Tag104 word:word
+
+private record Tag105 word:word
+
+private record Tag106 word:word
+
+private record Tag107 word:word
+
+private record Tag108 word:word
+
+private record Tag109 word:word
+
+private record Tag110 word:word
+
+private record Tag111 word:word
+
+private record Tag112 word:word
+
+private record Tag113 word:word
+
+private record Tag114 word:word
+
+private record Tag115 word:word
+
+private record Tag116 word:word
+
+private record Tag117 word:word
+
+private record Tag118 word:word
+
+private record Tag119 word:word
+
+private record Tag120 word:word
+
+private record Tag121 word:word
+
+private record Tag122 word:word
+
+private record Tag123 word:word
+
+private record Tag124 word:word
+
+private record Tag125 word:word
+
+private record Tag126 word:word
+
+private record Tag127 word:word
+
+private proc finish<T> in item:T out?:word ok out err -
+  drop item
+  set out 0
+  return ok
+end
+private proc first in item:Tag0 out?:word ok out err -
+  unpack item out
+  return ok
+end
+bind finish<Tag0> first
+
+proc drive0 in n:word out?:word ok = out err =
+  locals value:Tag0 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag0> value out ?
+  return ok
+end
+
+proc drive1 in n:word out?:word ok = out err =
+  locals value:Tag1 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag1> value out ?
+  return ok
+end
+
+proc drive2 in n:word out?:word ok = out err =
+  locals value:Tag2 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag2> value out ?
+  return ok
+end
+
+proc drive3 in n:word out?:word ok = out err =
+  locals value:Tag3 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag3> value out ?
+  return ok
+end
+
+proc drive4 in n:word out?:word ok = out err =
+  locals value:Tag4 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag4> value out ?
+  return ok
+end
+
+proc drive5 in n:word out?:word ok = out err =
+  locals value:Tag5 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag5> value out ?
+  return ok
+end
+
+proc drive6 in n:word out?:word ok = out err =
+  locals value:Tag6 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag6> value out ?
+  return ok
+end
+
+proc drive7 in n:word out?:word ok = out err =
+  locals value:Tag7 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag7> value out ?
+  return ok
+end
+
+proc drive8 in n:word out?:word ok = out err =
+  locals value:Tag8 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag8> value out ?
+  return ok
+end
+
+proc drive9 in n:word out?:word ok = out err =
+  locals value:Tag9 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag9> value out ?
+  return ok
+end
+
+proc drive10 in n:word out?:word ok = out err =
+  locals value:Tag10 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag10> value out ?
+  return ok
+end
+
+proc drive11 in n:word out?:word ok = out err =
+  locals value:Tag11 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag11> value out ?
+  return ok
+end
+
+proc drive12 in n:word out?:word ok = out err =
+  locals value:Tag12 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag12> value out ?
+  return ok
+end
+
+proc drive13 in n:word out?:word ok = out err =
+  locals value:Tag13 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag13> value out ?
+  return ok
+end
+
+proc drive14 in n:word out?:word ok = out err =
+  locals value:Tag14 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag14> value out ?
+  return ok
+end
+
+proc drive15 in n:word out?:word ok = out err =
+  locals value:Tag15 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag15> value out ?
+  return ok
+end
+
+proc drive16 in n:word out?:word ok = out err =
+  locals value:Tag16 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag16> value out ?
+  return ok
+end
+
+proc drive17 in n:word out?:word ok = out err =
+  locals value:Tag17 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag17> value out ?
+  return ok
+end
+
+proc drive18 in n:word out?:word ok = out err =
+  locals value:Tag18 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag18> value out ?
+  return ok
+end
+
+proc drive19 in n:word out?:word ok = out err =
+  locals value:Tag19 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag19> value out ?
+  return ok
+end
+
+proc drive20 in n:word out?:word ok = out err =
+  locals value:Tag20 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag20> value out ?
+  return ok
+end
+
+proc drive21 in n:word out?:word ok = out err =
+  locals value:Tag21 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag21> value out ?
+  return ok
+end
+
+proc drive22 in n:word out?:word ok = out err =
+  locals value:Tag22 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag22> value out ?
+  return ok
+end
+
+proc drive23 in n:word out?:word ok = out err =
+  locals value:Tag23 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag23> value out ?
+  return ok
+end
+
+proc drive24 in n:word out?:word ok = out err =
+  locals value:Tag24 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag24> value out ?
+  return ok
+end
+
+proc drive25 in n:word out?:word ok = out err =
+  locals value:Tag25 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag25> value out ?
+  return ok
+end
+
+proc drive26 in n:word out?:word ok = out err =
+  locals value:Tag26 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag26> value out ?
+  return ok
+end
+
+proc drive27 in n:word out?:word ok = out err =
+  locals value:Tag27 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag27> value out ?
+  return ok
+end
+
+proc drive28 in n:word out?:word ok = out err =
+  locals value:Tag28 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag28> value out ?
+  return ok
+end
+
+proc drive29 in n:word out?:word ok = out err =
+  locals value:Tag29 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag29> value out ?
+  return ok
+end
+
+proc drive30 in n:word out?:word ok = out err =
+  locals value:Tag30 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag30> value out ?
+  return ok
+end
+
+proc drive31 in n:word out?:word ok = out err =
+  locals value:Tag31 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag31> value out ?
+  return ok
+end
+
+proc drive32 in n:word out?:word ok = out err =
+  locals value:Tag32 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag32> value out ?
+  return ok
+end
+
+proc drive33 in n:word out?:word ok = out err =
+  locals value:Tag33 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag33> value out ?
+  return ok
+end
+
+proc drive34 in n:word out?:word ok = out err =
+  locals value:Tag34 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag34> value out ?
+  return ok
+end
+
+proc drive35 in n:word out?:word ok = out err =
+  locals value:Tag35 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag35> value out ?
+  return ok
+end
+
+proc drive36 in n:word out?:word ok = out err =
+  locals value:Tag36 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag36> value out ?
+  return ok
+end
+
+proc drive37 in n:word out?:word ok = out err =
+  locals value:Tag37 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag37> value out ?
+  return ok
+end
+
+proc drive38 in n:word out?:word ok = out err =
+  locals value:Tag38 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag38> value out ?
+  return ok
+end
+
+proc drive39 in n:word out?:word ok = out err =
+  locals value:Tag39 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag39> value out ?
+  return ok
+end
+
+proc drive40 in n:word out?:word ok = out err =
+  locals value:Tag40 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag40> value out ?
+  return ok
+end
+
+proc drive41 in n:word out?:word ok = out err =
+  locals value:Tag41 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag41> value out ?
+  return ok
+end
+
+proc drive42 in n:word out?:word ok = out err =
+  locals value:Tag42 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag42> value out ?
+  return ok
+end
+
+proc drive43 in n:word out?:word ok = out err =
+  locals value:Tag43 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag43> value out ?
+  return ok
+end
+
+proc drive44 in n:word out?:word ok = out err =
+  locals value:Tag44 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag44> value out ?
+  return ok
+end
+
+proc drive45 in n:word out?:word ok = out err =
+  locals value:Tag45 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag45> value out ?
+  return ok
+end
+
+proc drive46 in n:word out?:word ok = out err =
+  locals value:Tag46 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag46> value out ?
+  return ok
+end
+
+proc drive47 in n:word out?:word ok = out err =
+  locals value:Tag47 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag47> value out ?
+  return ok
+end
+
+proc drive48 in n:word out?:word ok = out err =
+  locals value:Tag48 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag48> value out ?
+  return ok
+end
+
+proc drive49 in n:word out?:word ok = out err =
+  locals value:Tag49 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag49> value out ?
+  return ok
+end
+
+proc drive50 in n:word out?:word ok = out err =
+  locals value:Tag50 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag50> value out ?
+  return ok
+end
+
+proc drive51 in n:word out?:word ok = out err =
+  locals value:Tag51 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag51> value out ?
+  return ok
+end
+
+proc drive52 in n:word out?:word ok = out err =
+  locals value:Tag52 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag52> value out ?
+  return ok
+end
+
+proc drive53 in n:word out?:word ok = out err =
+  locals value:Tag53 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag53> value out ?
+  return ok
+end
+
+proc drive54 in n:word out?:word ok = out err =
+  locals value:Tag54 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag54> value out ?
+  return ok
+end
+
+proc drive55 in n:word out?:word ok = out err =
+  locals value:Tag55 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag55> value out ?
+  return ok
+end
+
+proc drive56 in n:word out?:word ok = out err =
+  locals value:Tag56 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag56> value out ?
+  return ok
+end
+
+proc drive57 in n:word out?:word ok = out err =
+  locals value:Tag57 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag57> value out ?
+  return ok
+end
+
+proc drive58 in n:word out?:word ok = out err =
+  locals value:Tag58 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag58> value out ?
+  return ok
+end
+
+proc drive59 in n:word out?:word ok = out err =
+  locals value:Tag59 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag59> value out ?
+  return ok
+end
+
+proc drive60 in n:word out?:word ok = out err =
+  locals value:Tag60 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag60> value out ?
+  return ok
+end
+
+proc drive61 in n:word out?:word ok = out err =
+  locals value:Tag61 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag61> value out ?
+  return ok
+end
+
+proc drive62 in n:word out?:word ok = out err =
+  locals value:Tag62 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag62> value out ?
+  return ok
+end
+
+proc drive63 in n:word out?:word ok = out err =
+  locals value:Tag63 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag63> value out ?
+  return ok
+end
+
+proc drive64 in n:word out?:word ok = out err =
+  locals value:Tag64 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag64> value out ?
+  return ok
+end
+
+proc drive65 in n:word out?:word ok = out err =
+  locals value:Tag65 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag65> value out ?
+  return ok
+end
+
+proc drive66 in n:word out?:word ok = out err =
+  locals value:Tag66 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag66> value out ?
+  return ok
+end
+
+proc drive67 in n:word out?:word ok = out err =
+  locals value:Tag67 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag67> value out ?
+  return ok
+end
+
+proc drive68 in n:word out?:word ok = out err =
+  locals value:Tag68 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag68> value out ?
+  return ok
+end
+
+proc drive69 in n:word out?:word ok = out err =
+  locals value:Tag69 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag69> value out ?
+  return ok
+end
+
+proc drive70 in n:word out?:word ok = out err =
+  locals value:Tag70 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag70> value out ?
+  return ok
+end
+
+proc drive71 in n:word out?:word ok = out err =
+  locals value:Tag71 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag71> value out ?
+  return ok
+end
+
+proc drive72 in n:word out?:word ok = out err =
+  locals value:Tag72 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag72> value out ?
+  return ok
+end
+
+proc drive73 in n:word out?:word ok = out err =
+  locals value:Tag73 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag73> value out ?
+  return ok
+end
+
+proc drive74 in n:word out?:word ok = out err =
+  locals value:Tag74 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag74> value out ?
+  return ok
+end
+
+proc drive75 in n:word out?:word ok = out err =
+  locals value:Tag75 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag75> value out ?
+  return ok
+end
+
+proc drive76 in n:word out?:word ok = out err =
+  locals value:Tag76 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag76> value out ?
+  return ok
+end
+
+proc drive77 in n:word out?:word ok = out err =
+  locals value:Tag77 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag77> value out ?
+  return ok
+end
+
+proc drive78 in n:word out?:word ok = out err =
+  locals value:Tag78 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag78> value out ?
+  return ok
+end
+
+proc drive79 in n:word out?:word ok = out err =
+  locals value:Tag79 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag79> value out ?
+  return ok
+end
+
+proc drive80 in n:word out?:word ok = out err =
+  locals value:Tag80 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag80> value out ?
+  return ok
+end
+
+proc drive81 in n:word out?:word ok = out err =
+  locals value:Tag81 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag81> value out ?
+  return ok
+end
+
+proc drive82 in n:word out?:word ok = out err =
+  locals value:Tag82 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag82> value out ?
+  return ok
+end
+
+proc drive83 in n:word out?:word ok = out err =
+  locals value:Tag83 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag83> value out ?
+  return ok
+end
+
+proc drive84 in n:word out?:word ok = out err =
+  locals value:Tag84 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag84> value out ?
+  return ok
+end
+
+proc drive85 in n:word out?:word ok = out err =
+  locals value:Tag85 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag85> value out ?
+  return ok
+end
+
+proc drive86 in n:word out?:word ok = out err =
+  locals value:Tag86 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag86> value out ?
+  return ok
+end
+
+proc drive87 in n:word out?:word ok = out err =
+  locals value:Tag87 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag87> value out ?
+  return ok
+end
+
+proc drive88 in n:word out?:word ok = out err =
+  locals value:Tag88 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag88> value out ?
+  return ok
+end
+
+proc drive89 in n:word out?:word ok = out err =
+  locals value:Tag89 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag89> value out ?
+  return ok
+end
+
+proc drive90 in n:word out?:word ok = out err =
+  locals value:Tag90 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag90> value out ?
+  return ok
+end
+
+proc drive91 in n:word out?:word ok = out err =
+  locals value:Tag91 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag91> value out ?
+  return ok
+end
+
+proc drive92 in n:word out?:word ok = out err =
+  locals value:Tag92 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag92> value out ?
+  return ok
+end
+
+proc drive93 in n:word out?:word ok = out err =
+  locals value:Tag93 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag93> value out ?
+  return ok
+end
+
+proc drive94 in n:word out?:word ok = out err =
+  locals value:Tag94 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag94> value out ?
+  return ok
+end
+
+proc drive95 in n:word out?:word ok = out err =
+  locals value:Tag95 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag95> value out ?
+  return ok
+end
+
+proc drive96 in n:word out?:word ok = out err =
+  locals value:Tag96 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag96> value out ?
+  return ok
+end
+
+proc drive97 in n:word out?:word ok = out err =
+  locals value:Tag97 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag97> value out ?
+  return ok
+end
+
+proc drive98 in n:word out?:word ok = out err =
+  locals value:Tag98 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag98> value out ?
+  return ok
+end
+
+proc drive99 in n:word out?:word ok = out err =
+  locals value:Tag99 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag99> value out ?
+  return ok
+end
+
+proc drive100 in n:word out?:word ok = out err =
+  locals value:Tag100 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag100> value out ?
+  return ok
+end
+
+proc drive101 in n:word out?:word ok = out err =
+  locals value:Tag101 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag101> value out ?
+  return ok
+end
+
+proc drive102 in n:word out?:word ok = out err =
+  locals value:Tag102 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag102> value out ?
+  return ok
+end
+
+proc drive103 in n:word out?:word ok = out err =
+  locals value:Tag103 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag103> value out ?
+  return ok
+end
+
+proc drive104 in n:word out?:word ok = out err =
+  locals value:Tag104 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag104> value out ?
+  return ok
+end
+
+proc drive105 in n:word out?:word ok = out err =
+  locals value:Tag105 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag105> value out ?
+  return ok
+end
+
+proc drive106 in n:word out?:word ok = out err =
+  locals value:Tag106 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag106> value out ?
+  return ok
+end
+
+proc drive107 in n:word out?:word ok = out err =
+  locals value:Tag107 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag107> value out ?
+  return ok
+end
+
+proc drive108 in n:word out?:word ok = out err =
+  locals value:Tag108 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag108> value out ?
+  return ok
+end
+
+proc drive109 in n:word out?:word ok = out err =
+  locals value:Tag109 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag109> value out ?
+  return ok
+end
+
+proc drive110 in n:word out?:word ok = out err =
+  locals value:Tag110 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag110> value out ?
+  return ok
+end
+
+proc drive111 in n:word out?:word ok = out err =
+  locals value:Tag111 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag111> value out ?
+  return ok
+end
+
+proc drive112 in n:word out?:word ok = out err =
+  locals value:Tag112 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag112> value out ?
+  return ok
+end
+
+proc drive113 in n:word out?:word ok = out err =
+  locals value:Tag113 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag113> value out ?
+  return ok
+end
+
+proc drive114 in n:word out?:word ok = out err =
+  locals value:Tag114 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag114> value out ?
+  return ok
+end
+
+proc drive115 in n:word out?:word ok = out err =
+  locals value:Tag115 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag115> value out ?
+  return ok
+end
+
+proc drive116 in n:word out?:word ok = out err =
+  locals value:Tag116 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag116> value out ?
+  return ok
+end
+
+proc drive117 in n:word out?:word ok = out err =
+  locals value:Tag117 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag117> value out ?
+  return ok
+end
+
+proc drive118 in n:word out?:word ok = out err =
+  locals value:Tag118 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag118> value out ?
+  return ok
+end
+
+proc drive119 in n:word out?:word ok = out err =
+  locals value:Tag119 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag119> value out ?
+  return ok
+end
+
+proc drive120 in n:word out?:word ok = out err =
+  locals value:Tag120 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag120> value out ?
+  return ok
+end
+
+proc drive121 in n:word out?:word ok = out err =
+  locals value:Tag121 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag121> value out ?
+  return ok
+end
+
+proc drive122 in n:word out?:word ok = out err =
+  locals value:Tag122 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag122> value out ?
+  return ok
+end
+
+proc drive123 in n:word out?:word ok = out err =
+  locals value:Tag123 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag123> value out ?
+  return ok
+end
+
+proc drive124 in n:word out?:word ok = out err =
+  locals value:Tag124 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag124> value out ?
+  return ok
+end
+
+proc drive125 in n:word out?:word ok = out err =
+  locals value:Tag125 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag125> value out ?
+  return ok
+end
+
+proc drive126 in n:word out?:word ok = out err =
+  locals value:Tag126 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag126> value out ?
+  return ok
+end
+
+proc drive127 in n:word out?:word ok = out err =
+  locals value:Tag127 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag127> value out ?
+  return ok
+end

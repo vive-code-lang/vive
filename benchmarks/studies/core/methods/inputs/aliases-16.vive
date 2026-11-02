@@ -1,0 +1,174 @@
+import storage
+
+resource Ticket number:word
+
+private record Tag0 word:word
+
+private record Tag1 word:word
+
+private record Tag2 word:word
+
+private record Tag3 word:word
+
+private record Tag4 word:word
+
+private record Tag5 word:word
+
+private record Tag6 word:word
+
+private record Tag7 word:word
+
+private record Tag8 word:word
+
+private record Tag9 word:word
+
+private record Tag10 word:word
+
+private record Tag11 word:word
+
+private record Tag12 word:word
+
+private record Tag13 word:word
+
+private record Tag14 word:word
+
+private record Tag15 word:word
+
+private proc finish<T> in item:T out?:word ok out err -
+  drop item
+  set out 0
+  return ok
+end
+private proc first in item:Tag0 out?:word ok out err -
+  unpack item out
+  return ok
+end
+bind finish<Tag0> first
+
+proc drive0 in n:word out?:word ok = out err =
+  locals value:Tag0 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag0> value out ?
+  return ok
+end
+
+proc drive1 in n:word out?:word ok = out err =
+  locals value:Tag1 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag1> value out ?
+  return ok
+end
+
+proc drive2 in n:word out?:word ok = out err =
+  locals value:Tag2 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag2> value out ?
+  return ok
+end
+
+proc drive3 in n:word out?:word ok = out err =
+  locals value:Tag3 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag3> value out ?
+  return ok
+end
+
+proc drive4 in n:word out?:word ok = out err =
+  locals value:Tag4 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag4> value out ?
+  return ok
+end
+
+proc drive5 in n:word out?:word ok = out err =
+  locals value:Tag5 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag5> value out ?
+  return ok
+end
+
+proc drive6 in n:word out?:word ok = out err =
+  locals value:Tag6 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag6> value out ?
+  return ok
+end
+
+proc drive7 in n:word out?:word ok = out err =
+  locals value:Tag7 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag7> value out ?
+  return ok
+end
+
+proc drive8 in n:word out?:word ok = out err =
+  locals value:Tag8 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag8> value out ?
+  return ok
+end
+
+proc drive9 in n:word out?:word ok = out err =
+  locals value:Tag9 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag9> value out ?
+  return ok
+end
+
+proc drive10 in n:word out?:word ok = out err =
+  locals value:Tag10 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag10> value out ?
+  return ok
+end
+
+proc drive11 in n:word out?:word ok = out err =
+  locals value:Tag11 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag11> value out ?
+  return ok
+end
+
+proc drive12 in n:word out?:word ok = out err =
+  locals value:Tag12 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag12> value out ?
+  return ok
+end
+
+proc drive13 in n:word out?:word ok = out err =
+  locals value:Tag13 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag13> value out ?
+  return ok
+end
+
+proc drive14 in n:word out?:word ok = out err =
+  locals value:Tag14 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag14> value out ?
+  return ok
+end
+
+proc drive15 in n:word out?:word ok = out err =
+  locals value:Tag15 copy:word
+  set copy n
+  pack value copy
+  call finish<Tag15> value out ?
+  return ok
+end
