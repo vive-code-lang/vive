@@ -602,5 +602,32 @@
       "same-address-and-opcode/rip-relative": 5606
     },
     "observation": "All compared input object machine text matches. In the 52-callback resident executable, objdump found the same instruction addresses and opcodes. The different instructions address data relative to the instruction pointer."
+  },
+  "tracked_issues": {
+    "registered_spatial_specialization": {
+      "issue": 262,
+      "receiver": "ffmpeg-h264-intra-chroma and ffmpeg-h264-intra-filtered",
+      "observations": [
+        "specialization/30-intra16-8",
+        "specialization/30-intra16-10",
+        "specialization/42-high",
+        "callback_attribution/instructions-chroma-intra16-8",
+        "callback_attribution/instructions-filtered-high"
+      ]
+    },
+    "registered_lossless_reconstruction": {
+      "issue": 263,
+      "receiver": "ffmpeg-h264-intra-lossless",
+      "observations": [
+        "specialization/52-lossless-422-x264-164",
+        "specialization/52-yuv420p-lossless",
+        "callback_attribution/instructions-lossless-lossless-422-x264-164",
+        "callback_attribution/instructions-lossless-yuv420p-lossless"
+      ]
+    },
+    "constituent_native_kernels": {
+      "issue": 122,
+      "observation": "native_leaf_controls"
+    }
   }
 }
