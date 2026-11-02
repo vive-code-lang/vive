@@ -2403,5 +2403,58 @@
         "instructions"
       ]
     }
+  },
+  {
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/r34/untile",
+    "cases": [],
+    "id": "ffmpeg-port-untile",
+    "title": "Registered FFmpeg selected and cached Untile grids",
+    "metrics": [
+      "warm graph thread CPU ns per emitted tile",
+      "warm graph wall ns per emitted tile",
+      "whole process wall/user/system CPU",
+      "child page faults and context switches"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/untile/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/untile/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/untile-registered-clocks.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/snapshot-video-filters.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/filter-all-outputs.json.gz"
+    ],
+    "scope": "8 RGB24/YUV420P, 2×2/4×4 and SD/HD grids. Run stock, previous, both public compiler issuers and the preserved original registered controls. CPU and wall intervals cover complete graph work with resident input and output AVFrames. Independent pixel checks run outside each reported timing interval. A separate registered build verifies every active pixel in every emitted image.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-untile"
+      ]
+    }
+  },
+  {
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/r34/untile",
+    "cases": [],
+    "id": "ffmpeg-untile-guest-instructions",
+    "title": "Marked registered selected and cached Untile grids guest instructions",
+    "metrics": [
+      "marked Callgrind guest instructions per emitted tile",
+      "complete active output bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/untile/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/filter_graphs.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/untile-guest-instructions.json.gz"
+    ],
+    "scope": "8 RGB24/YUV420P, 2×2/4×4 and SD/HD grids. Preserve the actual Callgrind region from the original single-thread AVFilter client. Source-built and historical native programs compare the same complete output count and coordinates.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/filter_graphs.py",
+        "untile",
+        "instructions"
+      ]
+    }
   }
 ]

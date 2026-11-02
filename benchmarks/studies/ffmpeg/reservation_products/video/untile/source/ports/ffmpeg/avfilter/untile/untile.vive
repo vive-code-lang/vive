@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Untile, Copyright (c) 2020 Nicolas George.
+import storage
+import ../../../../core/std/strided_range.vive
+
+proc untile_grid in cols:word rows:word frames?:word ok = frames err =
+  locals n:word
+  lt 0 cols ?
+  lt 0 rows ?
+  mul n cols rows
+  le n 0xffffffff ?
+  set frames n
+  return ok
+end
+
+# Divide before checking chroma alignment. A large grid dimension must not
+# wrap to zero when shifted by the subsampling factor.
+proc untile_dimensions in width:word height:word cols:word rows:word sx:word sy:word w?:word h?:word ok = w h err =
+  locals a:word b:word rem:word mask:word
+  divmod a rem width cols ?
+  eq rem 0 ?
+  divmod b rem height rows ?
+  eq rem 0 ?
+  shl mask 1 sx
+  sub mask mask 1
+  and rem a mask
+  eq rem 0 ?
+  shl mask 1 sy
+  sub mask mask 1
+  and rem b mask
+  eq rem 0 ?
+  set w a
+  set h b
+  return ok
+end
+
+# Offset of the tile within its plane, independent of the sign of its pitch.
+proc untile_window in origin:word size:word stride:word y:word x:word width:word rows:word start?:word ok = start err =
+  locals off?:word valid?:word
+  call byte_row_offset origin size stride y x width off ?
+  call byte_rows_within off size width rows stride valid ?
+  eq valid 1 ?
+  set start off
+  return ok
+end
+
+resource TileFrame address:word
+private foreign trusted nounwind proc acquire c ff_vive_untile_acquire in job:word last:word raw?:word ok = raw err =
+private foreign trusted nounwind proc plane c ff_vive_untile_plane in job:word raw:word p:word x:word y:word ok = err =
+private foreign trusted nounwind proc release c ff_vive_untile_release in raw:word ok = err =
+private foreign trusted nounwind proc submit c ff_vive_untile_submit in job:word raw:word next:word stamp:word future:word status?:word ok = status err =
+
+private proc drop_frame in frame:TileFrame ok - err -
+  locals raw:word
+  unpack frame raw
+  call release raw -> done done
+done: return ok
+end
+
+private proc publish in frame:TileFrame job:word next:word stamp:word future:word status?:word ok job next stamp future status err job next stamp future
+  locals raw:word
+  unpack frame raw
+  call submit job raw next stamp future status ?
+  return ok
+end
+
+# Every output holds its own reference. Move the stored frame on the final
+# tile and clone it on the others. Advance the cursor and PTS before delivery.
+proc untile_emit in job:word current:word frames:word cols:word w:word h:word sx:word sy:word pal:word pts:word delta:word nomem:word invalid:word status?:word ok = status err =
+  locals raw?:word token:word frame:TileFrame next:word last:word row:word col:word x:word y:word p:word dx:word dy:word future:word
+  add next current 1
+  set last 0
+  eq next frames -> final take
+final: set last 1
+  set next 0
+take: call acquire job last raw else oom
+  set token raw
+  pack frame token
+  divmod row col current cols else bad
+  mul x w col
+  mul y h row
+  set p 0
+views: lt p 4 else ready
+  eq p 0 -> full chroma
+chroma: eq p 3 -> full palette
+palette: eq pal 1 -> advance scaled
+scaled: shr dx x sx
+  shr dy y sy
+  jump bind
+full: set dx x
+  set dy y
+bind: call plane job raw p dx dy else bad
+advance: add p p 1
+  jump views
+ready: add future pts delta
+  call publish frame job next pts future status ?
+  return ok
+bad: call drop_frame frame -> invalid_frame invalid_frame
+invalid_frame: set status invalid
+  return ok
+oom: set status nomem
+  return ok
+end

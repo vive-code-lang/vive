@@ -1,0 +1,61 @@
+{
+  "id": "untile",
+  "title": "Untile graph with cached per-plane line sizes",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "4259de0fbffaf81dff1a98e9a66ca90a54667da0",
+      "files": [
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/build.py",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/untile/build.py",
+        "ports/ffmpeg/avfilter/untile/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/untile/untile.vive",
+        "ports/ffmpeg/avfilter/untile/untile_adapter.h",
+        "ports/ffmpeg/avfilter/untile/vive_untile.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "directory": "source"
+    },
+    "previous": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "b95deda155a4fd5c77c5dbdee3a44eafe6788dae",
+      "files": [
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/build.py",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/untile/build.py",
+        "ports/ffmpeg/avfilter/untile/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/untile/untile.vive",
+        "ports/ffmpeg/avfilter/untile/untile_adapter.h",
+        "ports/ffmpeg/avfilter/untile/vive_untile.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "directory": "previous"
+    }
+  },
+  "arms": {
+    "stock": "stock/registered",
+    "previous": "previous/registered",
+    "before": "before/registered",
+    "after": "after/registered"
+  },
+  "inputs": {},
+  "arm_sources": {
+    "previous": "previous"
+  },
+  "arm_issuers": {
+    "previous": "after"
+  },
+  "filter_object": "vf_untile",
+  "package": "avfilter/untile",
+  "macro": "CONFIG_LIBVIVE_UNTILE",
+  "scope": "The registered Untile graph clocks each emitted output tile at two grid sizes and two source resolutions, including the original and cached line-size variants."
+}
