@@ -1,0 +1,3193 @@
+{
+  "host": {
+    "worker": "vive-integrations-history-nov02-0",
+    "processor": "Intel Xeon Platinum 8573C",
+    "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+    "timer": "CLOCK_MONOTONIC across complete native lifecycle",
+    "timed_cpus": [
+      26,
+      38
+    ],
+    "parked_siblings": [
+      27,
+      39
+    ],
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+  },
+  "editions": {
+    "suffix": {
+      "original": "8f49b9eae256cf9d24a9846a1c66388b18ea199e",
+      "public": "8f49b9eae256cf9d24a9846a1c66388b18ea199e",
+      "compiler_tree": "de8aadb99766a343380c976d8570c9ac2cfac1fa",
+      "subject": "vector-truncate",
+      "issuer_source": "8f49b9eae256cf9d24a9846a1c66388b18ea199e"
+    },
+    "fill": {
+      "original": "db9454d21efccc66b9b7e2c5e54d05d1184f4fdc",
+      "public": "db9454d21efccc66b9b7e2c5e54d05d1184f4fdc",
+      "compiler_tree": "de8aadb99766a343380c976d8570c9ac2cfac1fa",
+      "subject": "vector-truncate",
+      "issuer_source": "8f49b9eae256cf9d24a9846a1c66388b18ea199e"
+    },
+    "eager": {
+      "original": "5d0edce3aaba7a22e605bad41176e74189b8500b",
+      "public": "19caace833e3e82051765ea339046b5968be4d57",
+      "compiler_tree": "c8063735ecc7a79b6486fc5f8ba32e2158fded96",
+      "subject": "vector-drain",
+      "issuer_source": "19caace833e3e82051765ea339046b5968be4d57"
+    },
+    "deferred": {
+      "original": "e5a1f323ee6a9b9fcd3009f47f806f4c91666c7a",
+      "public": "a5d600187bcad4d304fa8e27b7e55261f718caea",
+      "compiler_tree": "c8063735ecc7a79b6486fc5f8ba32e2158fded96",
+      "subject": "vector-drain",
+      "issuer_source": "19caace833e3e82051765ea339046b5968be4d57"
+    },
+    "first": {
+      "original": "5cc7537fd6808422ca33223a9048acfc2600d2b2",
+      "public": "fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b",
+      "compiler_tree": "c8063735ecc7a79b6486fc5f8ba32e2158fded96",
+      "subject": "vector-drain",
+      "issuer_source": "19caace833e3e82051765ea339046b5968be4d57"
+    },
+    "extra-eager": {
+      "original": "c4d4c8d3d2cd0a212b35fe9a26aabfcc6514cf22",
+      "public": "bb639c24cad266ccf2dec3726afa62e0201a247e",
+      "compiler_tree": "c8063735ecc7a79b6486fc5f8ba32e2158fded96",
+      "subject": "vector-drain",
+      "issuer_source": "19caace833e3e82051765ea339046b5968be4d57"
+    },
+    "extra-first": {
+      "original": "c7a74152ad1adafea84819a2c373645f540ef0cd",
+      "public": "dc7cb9a319fd34754239f530a393d80501c3e882",
+      "compiler_tree": "c8063735ecc7a79b6486fc5f8ba32e2158fded96",
+      "subject": "vector-drain",
+      "issuer_source": "19caace833e3e82051765ea339046b5968be4d57"
+    },
+    "shrink": {
+      "original": "f96a3ee3de21ca4dc23d64ddcf997fbe7c9667c3",
+      "public": "f96a3ee3de21ca4dc23d64ddcf997fbe7c9667c3",
+      "compiler_tree": "d143853857da56bb80851b3f14c0ba7f052a99bf",
+      "subject": "sequence-shrink",
+      "issuer_source": "f96a3ee3de21ca4dc23d64ddcf997fbe7c9667c3"
+    }
+  },
+  "original_totals": {
+    "case_layouts": 440,
+    "children": 12292,
+    "pilots": 2080,
+    "offers": 4379,
+    "accepted": 3200,
+    "ratio_rows": 760
+  },
+  "preflight_calls": 3280,
+  "held_elf_comparisons": [
+    {
+      "panel": "suffix",
+      "kind": "cut_word",
+      "role": "vive",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-truncate/8f49-clock/cut_word-vive-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/8f49b9eae256cf9d24a9846a1c66388b18ea199e/historical/cut_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16344,
+      "source_bytes": 16344,
+      "text_equal": true,
+      "text_bytes": [
+        1975,
+        1975
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "suffix",
+      "kind": "cut_owner",
+      "role": "vive",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-truncate/8f49-clock/cut_owner-vive-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/8f49b9eae256cf9d24a9846a1c66388b18ea199e/historical/cut_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16344,
+      "source_bytes": 16344,
+      "text_equal": true,
+      "text_bytes": [
+        1587,
+        1587
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "suffix",
+      "kind": "cut_owner",
+      "role": "vive",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-truncate/8f49-clock/cut_owner-vive-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/8f49b9eae256cf9d24a9846a1c66388b18ea199e/historical/cut_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16344,
+      "source_bytes": 16344,
+      "text_equal": true,
+      "text_bytes": [
+        1596,
+        1596
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "suffix",
+      "kind": "cut_word",
+      "role": "vive",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-truncate/8f49-clock/cut_word-vive-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/8f49b9eae256cf9d24a9846a1c66388b18ea199e/historical/cut_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16344,
+      "source_bytes": 16344,
+      "text_equal": true,
+      "text_bytes": [
+        1980,
+        1980
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "fill",
+      "kind": "cut_word",
+      "role": "vive",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-truncate/db94-clock/cut_word-vive-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/db9454d21efccc66b9b7e2c5e54d05d1184f4fdc/historical/cut_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        1564,
+        1564
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "fill",
+      "kind": "cut_owner",
+      "role": "vive",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-truncate/db94-clock/cut_owner-vive-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/db9454d21efccc66b9b7e2c5e54d05d1184f4fdc/historical/cut_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        1852,
+        1852
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "fill",
+      "kind": "cut_owner",
+      "role": "vive",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-truncate/db94-clock/cut_owner-vive-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/db9454d21efccc66b9b7e2c5e54d05d1184f4fdc/historical/cut_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        1842,
+        1842
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "fill",
+      "kind": "cut_word",
+      "role": "vive",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-truncate/db94-clock/cut_word-vive-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/db9454d21efccc66b9b7e2c5e54d05d1184f4fdc/historical/cut_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        1562,
+        1562
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "eager",
+      "kind": "drain_owner",
+      "role": "vive",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/5d0-clock/drain_owner-vive-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16432,
+      "source_bytes": 16432,
+      "text_equal": true,
+      "text_bytes": [
+        2764,
+        2764
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "eager",
+      "kind": "drain_word",
+      "role": "vive",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/5d0-clock/drain_word-vive-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        2123,
+        2123
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "eager",
+      "kind": "drain_word",
+      "role": "vive",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/5d0-clock/drain_word-vive-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        2124,
+        2124
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "eager",
+      "kind": "drain_owner",
+      "role": "vive",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/5d0-clock/drain_owner-vive-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16432,
+      "source_bytes": 16432,
+      "text_equal": true,
+      "text_bytes": [
+        2768,
+        2768
+      ],
+      ".c_equal": true,
+      ".o_equal": true
+    },
+    {
+      "panel": "deferred",
+      "kind": "drain_word",
+      "role": "eager",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies/drain_word-eager-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        2124,
+        2124
+      ]
+    },
+    {
+      "panel": "deferred",
+      "kind": "drain_word",
+      "role": "deferred",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies/drain_word-deferred-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/a5d600187bcad4d304fa8e27b7e55261f718caea/historical/drain_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        3276,
+        3276
+      ]
+    },
+    {
+      "panel": "deferred",
+      "kind": "drain_owner",
+      "role": "eager",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies/drain_owner-eager-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16432,
+      "source_bytes": 16432,
+      "text_equal": true,
+      "text_bytes": [
+        2764,
+        2764
+      ]
+    },
+    {
+      "panel": "deferred",
+      "kind": "drain_owner",
+      "role": "deferred",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies/drain_owner-deferred-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/a5d600187bcad4d304fa8e27b7e55261f718caea/historical/drain_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        3020,
+        3020
+      ]
+    },
+    {
+      "panel": "deferred",
+      "kind": "drain_owner",
+      "role": "eager",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies/drain_owner-eager-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16432,
+      "source_bytes": 16432,
+      "text_equal": true,
+      "text_bytes": [
+        2768,
+        2768
+      ]
+    },
+    {
+      "panel": "deferred",
+      "kind": "drain_owner",
+      "role": "deferred",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies/drain_owner-deferred-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/a5d600187bcad4d304fa8e27b7e55261f718caea/historical/drain_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        3011,
+        3011
+      ]
+    },
+    {
+      "panel": "deferred",
+      "kind": "drain_word",
+      "role": "eager",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies/drain_word-eager-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        2123,
+        2123
+      ]
+    },
+    {
+      "panel": "deferred",
+      "kind": "drain_word",
+      "role": "deferred",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies/drain_word-deferred-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/a5d600187bcad4d304fa8e27b7e55261f718caea/historical/drain_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        3268,
+        3268
+      ]
+    },
+    {
+      "panel": "first",
+      "kind": "drain_word",
+      "role": "eager",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-first/drain_word-eager-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        2123,
+        2123
+      ]
+    },
+    {
+      "panel": "first",
+      "kind": "drain_word",
+      "role": "first",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-first/drain_word-first-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b/historical/drain_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        3395,
+        3395
+      ]
+    },
+    {
+      "panel": "first",
+      "kind": "drain_owner",
+      "role": "eager",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-first/drain_owner-eager-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16432,
+      "source_bytes": 16432,
+      "text_equal": true,
+      "text_bytes": [
+        2764,
+        2764
+      ]
+    },
+    {
+      "panel": "first",
+      "kind": "drain_owner",
+      "role": "first",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-first/drain_owner-first-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b/historical/drain_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16432,
+      "source_bytes": 16432,
+      "text_equal": true,
+      "text_bytes": [
+        3148,
+        3148
+      ]
+    },
+    {
+      "panel": "first",
+      "kind": "drain_word",
+      "role": "eager",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-first/drain_word-eager-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        2124,
+        2124
+      ]
+    },
+    {
+      "panel": "first",
+      "kind": "drain_word",
+      "role": "first",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-first/drain_word-first-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b/historical/drain_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        3404,
+        3404
+      ]
+    },
+    {
+      "panel": "first",
+      "kind": "drain_owner",
+      "role": "eager",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-first/drain_owner-eager-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/19caace833e3e82051765ea339046b5968be4d57/historical/drain_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16432,
+      "source_bytes": 16432,
+      "text_equal": true,
+      "text_bytes": [
+        2768,
+        2768
+      ]
+    },
+    {
+      "panel": "first",
+      "kind": "drain_owner",
+      "role": "first",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-first/drain_owner-first-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b/historical/drain_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16432,
+      "source_bytes": 16432,
+      "text_equal": true,
+      "text_bytes": [
+        3138,
+        3138
+      ]
+    },
+    {
+      "panel": "extra",
+      "kind": "drain_word",
+      "role": "eager",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-extra/drain_word-eager-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/bb639c24cad266ccf2dec3726afa62e0201a247e/historical/drain_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        2389,
+        2389
+      ]
+    },
+    {
+      "panel": "extra",
+      "kind": "drain_word",
+      "role": "first",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-extra/drain_word-first-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/dc7cb9a319fd34754239f530a393d80501c3e882/historical/drain_word/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        3516,
+        3516
+      ]
+    },
+    {
+      "panel": "extra",
+      "kind": "drain_owner",
+      "role": "eager",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-extra/drain_owner-eager-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/bb639c24cad266ccf2dec3726afa62e0201a247e/historical/drain_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16464,
+      "source_bytes": 16464,
+      "text_equal": true,
+      "text_bytes": [
+        3360,
+        3360
+      ]
+    },
+    {
+      "panel": "extra",
+      "kind": "drain_owner",
+      "role": "first",
+      "layout": "clock-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-extra/drain_owner-first-clock-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/dc7cb9a319fd34754239f530a393d80501c3e882/historical/drain_owner/clock-first",
+      "whole_elf_equal": true,
+      "original_bytes": 20528,
+      "source_bytes": 20528,
+      "text_equal": true,
+      "text_bytes": [
+        4450,
+        4450
+      ]
+    },
+    {
+      "panel": "extra",
+      "kind": "drain_word",
+      "role": "eager",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-extra/drain_word-eager-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/bb639c24cad266ccf2dec3726afa62e0201a247e/historical/drain_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        2396,
+        2396
+      ]
+    },
+    {
+      "panel": "extra",
+      "kind": "drain_word",
+      "role": "first",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-extra/drain_word-first-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/dc7cb9a319fd34754239f530a393d80501c3e882/historical/drain_word/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16400,
+      "source_bytes": 16400,
+      "text_equal": true,
+      "text_bytes": [
+        3516,
+        3516
+      ]
+    },
+    {
+      "panel": "extra",
+      "kind": "drain_owner",
+      "role": "eager",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-extra/drain_owner-eager-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/bb639c24cad266ccf2dec3726afa62e0201a247e/historical/drain_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 16464,
+      "source_bytes": 16464,
+      "text_equal": true,
+      "text_bytes": [
+        3356,
+        3356
+      ]
+    },
+    {
+      "panel": "extra",
+      "kind": "drain_owner",
+      "role": "first",
+      "layout": "kernel-first",
+      "original": "/tmp/vive-vector-lifecycle-clocks-1626/held/vector-drain/strategies-extra/drain_owner-first-kernel-first",
+      "source_reissue": "/tmp/vive-vector-lifecycle-clocks-1626/cache/products/dc7cb9a319fd34754239f530a393d80501c3e882/historical/drain_owner/kernel-first",
+      "whole_elf_equal": true,
+      "original_bytes": 20528,
+      "source_bytes": 20528,
+      "text_equal": true,
+      "text_bytes": [
+        4460,
+        4460
+      ]
+    }
+  ],
+  "frozen_elf_comparisons": [
+    {
+      "edition": "suffix",
+      "kind": "cut_owner",
+      "layout": "clock-first",
+      "before_bytes": 16344,
+      "after_bytes": 16344,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "suffix",
+      "kind": "cut_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16344,
+      "after_bytes": 16344,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "suffix",
+      "kind": "cut_word",
+      "layout": "clock-first",
+      "before_bytes": 16344,
+      "after_bytes": 16344,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "suffix",
+      "kind": "cut_word",
+      "layout": "kernel-first",
+      "before_bytes": 16344,
+      "after_bytes": 16344,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "fill",
+      "kind": "cut_owner",
+      "layout": "clock-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "fill",
+      "kind": "cut_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "fill",
+      "kind": "cut_word",
+      "layout": "clock-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "fill",
+      "kind": "cut_word",
+      "layout": "kernel-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "eager",
+      "kind": "drain_owner",
+      "layout": "clock-first",
+      "before_bytes": 16432,
+      "after_bytes": 16432,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "eager",
+      "kind": "drain_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16432,
+      "after_bytes": 16432,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "eager",
+      "kind": "drain_word",
+      "layout": "clock-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "eager",
+      "kind": "drain_word",
+      "layout": "kernel-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "deferred",
+      "kind": "drain_owner",
+      "layout": "clock-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "deferred",
+      "kind": "drain_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "deferred",
+      "kind": "drain_word",
+      "layout": "clock-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "deferred",
+      "kind": "drain_word",
+      "layout": "kernel-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "first",
+      "kind": "drain_owner",
+      "layout": "clock-first",
+      "before_bytes": 16432,
+      "after_bytes": 16432,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "first",
+      "kind": "drain_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16432,
+      "after_bytes": 16432,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "first",
+      "kind": "drain_word",
+      "layout": "clock-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "first",
+      "kind": "drain_word",
+      "layout": "kernel-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "extra-eager",
+      "kind": "drain_owner",
+      "layout": "clock-first",
+      "before_bytes": 16432,
+      "after_bytes": 16432,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "extra-eager",
+      "kind": "drain_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16432,
+      "after_bytes": 16432,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "extra-eager",
+      "kind": "drain_word",
+      "layout": "clock-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "extra-eager",
+      "kind": "drain_word",
+      "layout": "kernel-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "extra-first",
+      "kind": "drain_owner",
+      "layout": "clock-first",
+      "before_bytes": 16432,
+      "after_bytes": 16432,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "extra-first",
+      "kind": "drain_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16432,
+      "after_bytes": 16432,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "extra-first",
+      "kind": "drain_word",
+      "layout": "clock-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "extra-first",
+      "kind": "drain_word",
+      "layout": "kernel-first",
+      "before_bytes": 16400,
+      "after_bytes": 16400,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_deque_owner",
+      "layout": "clock-first",
+      "before_bytes": 20672,
+      "after_bytes": 20672,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_deque_owner",
+      "layout": "kernel-first",
+      "before_bytes": 20672,
+      "after_bytes": 20672,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_deque_word",
+      "layout": "clock-first",
+      "before_bytes": 20672,
+      "after_bytes": 20672,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_deque_word",
+      "layout": "kernel-first",
+      "before_bytes": 20672,
+      "after_bytes": 20672,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_heap_owner",
+      "layout": "clock-first",
+      "before_bytes": 16408,
+      "after_bytes": 16408,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_heap_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16408,
+      "after_bytes": 16408,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_heap_word",
+      "layout": "clock-first",
+      "before_bytes": 16408,
+      "after_bytes": 16408,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_heap_word",
+      "layout": "kernel-first",
+      "before_bytes": 16408,
+      "after_bytes": 16408,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_vector_owner",
+      "layout": "clock-first",
+      "before_bytes": 16416,
+      "after_bytes": 16416,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_vector_owner",
+      "layout": "kernel-first",
+      "before_bytes": 16416,
+      "after_bytes": 16416,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_vector_word",
+      "layout": "clock-first",
+      "before_bytes": 16408,
+      "after_bytes": 16408,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    },
+    {
+      "edition": "shrink",
+      "kind": "seq_vector_word",
+      "layout": "kernel-first",
+      "before_bytes": 16408,
+      "after_bytes": 16408,
+      "before_text": 0,
+      "after_text": 0,
+      "text_equal": true,
+      "whole_file_equal": true
+    }
+  ],
+  "ownership": {
+    "suffix": {
+      "report": {
+        "suffix": {
+          "source": "8f49b9eae256cf9d24a9846a1c66388b18ea199e",
+          "original_checker": "core/bench/vector-truncate/check.py",
+          "output": "120 stock Vec histories, 1400 original allocation/drop histories, 188 Reference, 3 checker refusals"
+        }
+      },
+      "physical": {
+        "batch_observations": 1520,
+        "batch_children": 2,
+        "reference": 188,
+        "rejected_sources": 3
+      }
+    },
+    "fill": {
+      "report": {
+        "fill": {
+          "source": "db9454d21efccc66b9b7e2c5e54d05d1184f4fdc",
+          "original_checker": "core/bench/vector-truncate/check.py",
+          "output": "120 stock Vec histories, 1400 original allocation/drop histories, 188 Reference, 3 checker refusals"
+        }
+      },
+      "physical": {
+        "batch_observations": 1520,
+        "batch_children": 2,
+        "reference": 188,
+        "rejected_sources": 3
+      }
+    },
+    "eager": {
+      "report": {
+        "eager": {
+          "source": "19caace833e3e82051765ea339046b5968be4d57",
+          "original_checker": "core/bench/vector-drain/check.py",
+          "output": "1182 stock bounded drains, 14238 allocation/drop histories, 231 Reference; 18 held-owner Rust histories, 90 held-owner allocation histories, 36 held-owner Reference, 4 checker refusals"
+        }
+      },
+      "physical": {
+        "batch_observations": 15528,
+        "batch_children": 21,
+        "reference": 267,
+        "rejected_sources": 4
+      }
+    },
+    "deferred": {
+      "report": {
+        "deferred": {
+          "source": "a5d600187bcad4d304fa8e27b7e55261f718caea",
+          "original_checker": "core/bench/vector-drain/check.py",
+          "output": "1182 stock bounded drains, 14238 allocation/drop histories, 231 Reference; 18 held-owner Rust histories, 90 held-owner allocation histories, 36 held-owner Reference, 4 checker refusals"
+        }
+      },
+      "physical": {
+        "batch_observations": 15528,
+        "batch_children": 21,
+        "reference": 267,
+        "rejected_sources": 4
+      }
+    },
+    "first": {
+      "report": {
+        "first": {
+          "source": "fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b",
+          "original_checker": "core/bench/vector-drain/check.py",
+          "output": "1182 stock bounded drains, 14238 allocation/drop histories, 231 Reference; 18 held-owner Rust histories, 90 held-owner allocation histories, 36 held-owner Reference, 4 checker refusals"
+        }
+      },
+      "physical": {
+        "batch_observations": 15528,
+        "batch_children": 21,
+        "reference": 267,
+        "rejected_sources": 4
+      }
+    },
+    "extra-eager": {
+      "report": {
+        "extra-eager": {
+          "source": "bb639c24cad266ccf2dec3726afa62e0201a247e",
+          "original_checker": "core/bench/vector-drain/check.py",
+          "output": "1182 stock bounded drains, 14238 allocation/drop histories, 231 Reference; 18 held-owner Rust histories, 90 held-owner allocation histories, 36 held-owner Reference, 4 checker refusals"
+        }
+      },
+      "physical": {
+        "batch_observations": 15528,
+        "batch_children": 21,
+        "reference": 267,
+        "rejected_sources": 4
+      }
+    },
+    "extra-first": {
+      "report": {
+        "extra-first": {
+          "source": "dc7cb9a319fd34754239f530a393d80501c3e882",
+          "original_checker": "core/bench/vector-drain/check.py",
+          "output": "1182 stock bounded drains, 14238 allocation/drop histories, 231 Reference; 18 held-owner Rust histories, 90 held-owner allocation histories, 36 held-owner Reference, 4 checker refusals"
+        }
+      },
+      "physical": {
+        "batch_observations": 15528,
+        "batch_children": 21,
+        "reference": 267,
+        "rejected_sources": 4
+      }
+    },
+    "shrink": {
+      "report": {
+        "shrink": {
+          "source": "f96a3ee3de21ca4dc23d64ddcf997fbe7c9667c3",
+          "original_checker": "core/bench/sequence-shrink/check.py",
+          "output": "vector 98 stock comparisons; 260 native histories; 7 Reference; 778 original payload observations; 4 resize-refusal observations; two mandatory and two loan checks\nheap 98 stock comparisons; 260 native histories; 7 Reference; 778 original payload observations; 4 resize-refusal observations; two mandatory and two loan checks\ndeque 208 stock comparisons; 522 native histories; 23 Reference; 2110 original payload observations; 6 resize-refusal observations; two mandatory and two loan checks"
+        }
+      },
+      "physical": {
+        "batch_observations": 1446,
+        "batch_children": 6,
+        "reference": 37,
+        "rejected_sources": 6
+      }
+    }
+  },
+  "panels": {
+    "suffix": {
+      "archive": {
+        "case_layouts": 48,
+        "physical_children": 1254,
+        "calibrations": 192,
+        "offered_groups": 531,
+        "admitted_groups": 384,
+        "matched_table_rows": 48
+      },
+      "source": "18119/8f49-clock",
+      "canonical_roles": {
+        "vive": "suffix",
+        "rust": "suffix"
+      },
+      "runs": {
+        "normal": {
+          "wall_seconds": 3.911902458,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-clock"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 17,
+              "accepted_groups": 4,
+              "physical_children": 34,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9734890405211052,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 8,
+              "accepted_groups": 4,
+              "physical_children": 32,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9561782719949894,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {},
+          "resource_overlap": "competing CPU26 guard; see independent normal-repeat and normal-processes"
+        },
+        "original": {
+          "wall_seconds": 198.304310592,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--audit",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/original/suffix-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 48,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 386,
+              "accepted_groups": 384,
+              "physical_children": 772,
+              "accepted_children": 768,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9961293003180107,
+              "ratio_rows": 48
+            }
+          },
+          "fresh_hook_rows": 48,
+          "original_hook_rows": 48,
+          "original_hook_matches": 48,
+          "raw_child_calls": {
+            "rust": 10517540,
+            "vive": 10517540
+          }
+        },
+        "unification": {
+          "wall_seconds": 88.543210437,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "unification",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/unification/suffix-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 48,
+          "cohorts": {
+            "unification": {
+              "offered_groups": 98,
+              "accepted_groups": 96,
+              "physical_children": 392,
+              "accepted_children": 384,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9943073223789297,
+              "ratio_rows": 288
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "before": 2944112,
+            "rust": 2944112,
+            "clang++": 2944112,
+            "after": 2944112
+          }
+        },
+        "held": {
+          "wall_seconds": 6.861423144,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--held-programs",
+            "/tmp/vive-vector-lifecycle-clocks-1626/held",
+            "--blocks",
+            "1",
+            "--batch-divisor",
+            "8",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/held/suffix-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": true,
+          "batch_divisor": 8,
+          "case_layouts": 48,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 49,
+              "accepted_groups": 48,
+              "physical_children": 98,
+              "accepted_children": 96,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9840742422103792,
+              "ratio_rows": 48
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "vive": 162661,
+            "rust": 162661
+          }
+        },
+        "normal-repeat": {
+          "wall_seconds": 1.121488653,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-clock"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 8,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9726723487434639,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9808380772249399,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "normal-processes": {
+          "wall_seconds": 1.122707599,
+          "argv": [
+            "/root/.pyenv/versions/3.12.13/bin/python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-clock",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/normal-processes/suffix-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 8,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9750152897042996,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9791123806683276,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "vive": 5110,
+            "rust": 10220,
+            "before": 5110,
+            "after": 5110,
+            "clang++": 5110
+          }
+        }
+      }
+    },
+    "fill": {
+      "archive": {
+        "case_layouts": 48,
+        "physical_children": 1314,
+        "calibrations": 192,
+        "offered_groups": 561,
+        "admitted_groups": 384,
+        "matched_table_rows": 48
+      },
+      "source": "18119/db94-clock",
+      "canonical_roles": {
+        "vive": "fill",
+        "rust": "fill"
+      },
+      "runs": {
+        "normal": {
+          "wall_seconds": 1.167072949,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-fill-clock"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 5,
+              "accepted_groups": 4,
+              "physical_children": 10,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9776234716603341,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9776928385036736,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "original": {
+          "wall_seconds": 153.836467238,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-fill-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--audit",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/original/fill-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 48,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 385,
+              "accepted_groups": 384,
+              "physical_children": 770,
+              "accepted_children": 768,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.993456735784135,
+              "ratio_rows": 48
+            }
+          },
+          "fresh_hook_rows": 48,
+          "original_hook_rows": 48,
+          "original_hook_matches": 48,
+          "raw_child_calls": {
+            "rust": 3017983,
+            "vive": 3017983
+          }
+        },
+        "unification": {
+          "wall_seconds": 72.58960485,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-fill-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "unification",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/unification/fill-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 48,
+          "cohorts": {
+            "unification": {
+              "offered_groups": 99,
+              "accepted_groups": 96,
+              "physical_children": 396,
+              "accepted_children": 384,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9957537468266934,
+              "ratio_rows": 288
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "rust": 790951,
+            "before": 790951,
+            "after": 790951,
+            "clang++": 790951
+          }
+        },
+        "held": {
+          "wall_seconds": 5.996858962,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-fill-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--held-programs",
+            "/tmp/vive-vector-lifecycle-clocks-1626/held",
+            "--blocks",
+            "1",
+            "--batch-divisor",
+            "8",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/held/fill-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 8,
+          "case_layouts": 48,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 48,
+              "accepted_groups": 48,
+              "physical_children": 96,
+              "accepted_children": 96,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9833002265594566,
+              "ratio_rows": 48
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "vive": 47106,
+            "rust": 47106
+          }
+        },
+        "normal-repeat": {
+          "wall_seconds": 1.396902638,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-fill-clock"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 8,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9633091302760656,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.971171486161394,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "normal-processes": {
+          "wall_seconds": 1.086752612,
+          "argv": [
+            "/root/.pyenv/versions/3.12.13/bin/python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-suffix-fill-clock",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/normal-processes/fill-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 8,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9720237597991584,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9683873057031044,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "rust": 5592,
+            "vive": 2796,
+            "clang++": 2796,
+            "after": 2796,
+            "before": 2796
+          }
+        }
+      }
+    },
+    "eager": {
+      "archive": {
+        "case_layouts": 64,
+        "physical_children": 1490,
+        "calibrations": 256,
+        "offered_groups": 617,
+        "admitted_groups": 512,
+        "matched_table_rows": 64
+      },
+      "source": "18456/5d0-clock",
+      "canonical_roles": {
+        "vive": "eager",
+        "rust": "eager"
+      },
+      "runs": {
+        "normal": {
+          "wall_seconds": 1.106566033,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-eager-clock"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 8,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9760541986084191,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9781414263016805,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "original": {
+          "wall_seconds": 207.834323977,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-eager-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--audit",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/original/eager-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 64,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 513,
+              "accepted_groups": 512,
+              "physical_children": 1026,
+              "accepted_children": 1024,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9957449066402351,
+              "ratio_rows": 64
+            }
+          },
+          "fresh_hook_rows": 64,
+          "original_hook_rows": 64,
+          "original_hook_matches": 64,
+          "raw_child_calls": {
+            "rust": 3665788,
+            "vive": 3665788
+          }
+        },
+        "unification": {
+          "wall_seconds": 98.672350397,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-eager-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "unification",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/unification/eager-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 64,
+          "cohorts": {
+            "unification": {
+              "offered_groups": 134,
+              "accepted_groups": 128,
+              "physical_children": 536,
+              "accepted_children": 512,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9961913502749815,
+              "ratio_rows": 384
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "clang++": 960683,
+            "after": 960683,
+            "before": 960683,
+            "rust": 960683
+          }
+        },
+        "held": {
+          "wall_seconds": 8.192041971,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-eager-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--held-programs",
+            "/tmp/vive-vector-lifecycle-clocks-1626/held",
+            "--blocks",
+            "1",
+            "--batch-divisor",
+            "8",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/held/eager-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 8,
+          "case_layouts": 64,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 65,
+              "accepted_groups": 64,
+              "physical_children": 130,
+              "accepted_children": 128,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9835480059684247,
+              "ratio_rows": 64
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "vive": 57367,
+            "rust": 57367
+          }
+        },
+        "normal-repeat": {
+          "wall_seconds": 1.200957662,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-eager-clock"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 8,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9705602135283629,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9722232417315039,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "normal-processes": {
+          "wall_seconds": 1.159105045,
+          "argv": [
+            "/root/.pyenv/versions/3.12.13/bin/python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-eager-clock",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/normal-processes/eager-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 8,
+              "accepted_children": 8,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9688578653964816,
+              "ratio_rows": 2
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9763186823424196,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "vive": 2840,
+            "rust": 5680,
+            "after": 2840,
+            "clang++": 2840,
+            "before": 2840
+          }
+        }
+      }
+    },
+    "deferred": {
+      "archive": {
+        "case_layouts": 64,
+        "physical_children": 1728,
+        "calibrations": 384,
+        "offered_groups": 448,
+        "admitted_groups": 384,
+        "matched_table_rows": 192
+      },
+      "source": "18456/strategies",
+      "canonical_roles": {
+        "eager": "eager",
+        "deferred": "deferred",
+        "rust": "deferred"
+      },
+      "runs": {
+        "normal": {
+          "wall_seconds": 1.124193943,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-deferred-clock"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9699213912325428,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9748194737379166,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "original": {
+          "wall_seconds": 229.416845578,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-deferred-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--audit",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/original/deferred-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 64,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 387,
+              "accepted_groups": 384,
+              "physical_children": 1161,
+              "accepted_children": 1152,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9948437071617561,
+              "ratio_rows": 192
+            }
+          },
+          "fresh_hook_rows": 96,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "deferred": 2860649,
+            "rust": 2860649,
+            "eager": 2860649
+          }
+        },
+        "unification": {
+          "wall_seconds": 99.184250207,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-deferred-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "unification",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/unification/deferred-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 64,
+          "cohorts": {
+            "unification": {
+              "offered_groups": 135,
+              "accepted_groups": 128,
+              "physical_children": 540,
+              "accepted_children": 512,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9959671899797828,
+              "ratio_rows": 384
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "rust": 1000612,
+            "before": 1000612,
+            "after": 1000612,
+            "clang++": 1000612
+          }
+        },
+        "held": {
+          "wall_seconds": 9.543561627,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-deferred-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--held-programs",
+            "/tmp/vive-vector-lifecycle-clocks-1626/held",
+            "--blocks",
+            "1",
+            "--batch-divisor",
+            "8",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/held/deferred-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 8,
+          "case_layouts": 64,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 64,
+              "accepted_groups": 64,
+              "physical_children": 192,
+              "accepted_children": 192,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9856105811201837,
+              "ratio_rows": 192
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "eager": 59151,
+            "deferred": 59151,
+            "rust": 59151
+          }
+        },
+        "normal-repeat": {
+          "wall_seconds": 1.194902396,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-deferred-clock"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9678540989098126,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9757852435117,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "normal-processes": {
+          "wall_seconds": 1.1550151,
+          "argv": [
+            "/root/.pyenv/versions/3.12.13/bin/python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-deferred-clock",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/normal-processes/deferred-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9673841859851625,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.97559773314494,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "eager": 2826,
+            "deferred": 2826,
+            "rust": 5652,
+            "after": 2826,
+            "clang++": 2826,
+            "before": 2826
+          }
+        }
+      }
+    },
+    "first": {
+      "archive": {
+        "case_layouts": 64,
+        "physical_children": 2742,
+        "calibrations": 384,
+        "offered_groups": 786,
+        "admitted_groups": 384,
+        "matched_table_rows": 192
+      },
+      "source": "18456/strategies-first",
+      "canonical_roles": {
+        "eager": "eager",
+        "first": "first",
+        "rust": "first"
+      },
+      "runs": {
+        "normal": {
+          "wall_seconds": 142.474284645,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-first-yield-clock"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 27,
+              "accepted_groups": 4,
+              "physical_children": 81,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9442868921855186,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 767,
+              "accepted_groups": 4,
+              "physical_children": 3068,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9436809772380242,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {},
+          "resource_overlap": "competing CPU26 guard; see independent normal-repeat and normal-processes"
+        },
+        "original": {
+          "wall_seconds": 216.531699364,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-first-yield-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--audit",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/original/first-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 64,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 385,
+              "accepted_groups": 384,
+              "physical_children": 1155,
+              "accepted_children": 1152,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9970985115711866,
+              "ratio_rows": 192
+            }
+          },
+          "fresh_hook_rows": 96,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "rust": 2716720,
+            "eager": 2716720,
+            "first": 2716720
+          }
+        },
+        "unification": {
+          "wall_seconds": 94.540577852,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-first-yield-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "unification",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/unification/first-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 64,
+          "cohorts": {
+            "unification": {
+              "offered_groups": 131,
+              "accepted_groups": 128,
+              "physical_children": 524,
+              "accepted_children": 512,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9939114435922027,
+              "ratio_rows": 384
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "clang++": 906917,
+            "after": 906917,
+            "before": 906917,
+            "rust": 906917
+          }
+        },
+        "held": {
+          "wall_seconds": 9.278167511,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-first-yield-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--held-programs",
+            "/tmp/vive-vector-lifecycle-clocks-1626/held",
+            "--blocks",
+            "1",
+            "--batch-divisor",
+            "8",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/held/first-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": true,
+          "batch_divisor": 8,
+          "case_layouts": 64,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 64,
+              "accepted_groups": 64,
+              "physical_children": 192,
+              "accepted_children": 192,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9830623959076986,
+              "ratio_rows": 192
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "eager": 56534,
+            "first": 56534,
+            "rust": 56534
+          }
+        },
+        "normal-repeat": {
+          "wall_seconds": 1.163793413,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-first-yield-clock"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9767549536562393,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9702813896954336,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "normal-processes": {
+          "wall_seconds": 1.140651515,
+          "argv": [
+            "/root/.pyenv/versions/3.12.13/bin/python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-first-yield-clock",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/normal-processes/first-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9770515975976736,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9710933262304793,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "eager": 2418,
+            "rust": 4836,
+            "first": 2418,
+            "after": 2418,
+            "before": 2418,
+            "clang++": 2418
+          }
+        }
+      }
+    },
+    "extra": {
+      "archive": {
+        "case_layouts": 32,
+        "physical_children": 852,
+        "calibrations": 192,
+        "offered_groups": 220,
+        "admitted_groups": 192,
+        "matched_table_rows": 96
+      },
+      "source": "18456/strategies-extra",
+      "canonical_roles": {
+        "eager": "extra-eager",
+        "first": "extra-first",
+        "rust": "extra-first"
+      },
+      "runs": {
+        "normal": {
+          "wall_seconds": 1.264614911,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-additional-ranges-clock"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 5,
+              "accepted_groups": 4,
+              "physical_children": 15,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9715615239929958,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9624771591975249,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "original": {
+          "wall_seconds": 119.464827938,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-additional-ranges-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--audit",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/original/extra-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 32,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 198,
+              "accepted_groups": 192,
+              "physical_children": 594,
+              "accepted_children": 576,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9967380439375401,
+              "ratio_rows": 96
+            }
+          },
+          "fresh_hook_rows": 48,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "eager": 1394473,
+            "rust": 1394473,
+            "first": 1394473
+          }
+        },
+        "unification": {
+          "wall_seconds": 47.446328475,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-additional-ranges-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "unification",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/unification/extra-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 32,
+          "cohorts": {
+            "unification": {
+              "offered_groups": 65,
+              "accepted_groups": 64,
+              "physical_children": 260,
+              "accepted_children": 256,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9963639045630842,
+              "ratio_rows": 192
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "after": 452199,
+            "before": 452199,
+            "rust": 452199,
+            "clang++": 452199
+          }
+        },
+        "held": {
+          "wall_seconds": 4.951373089,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-additional-ranges-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--held-programs",
+            "/tmp/vive-vector-lifecycle-clocks-1626/held",
+            "--blocks",
+            "1",
+            "--batch-divisor",
+            "8",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/held/extra-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": true,
+          "batch_divisor": 8,
+          "case_layouts": 32,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 33,
+              "accepted_groups": 32,
+              "physical_children": 99,
+              "accepted_children": 96,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9861483451813581,
+              "ratio_rows": 96
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "eager": 30617,
+            "first": 30617,
+            "rust": 30617
+          }
+        },
+        "normal-repeat": {
+          "wall_seconds": 1.097489989,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-additional-ranges-clock"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9689920387795516,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9650168372300982,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "normal-processes": {
+          "wall_seconds": 1.104644943,
+          "argv": [
+            "/root/.pyenv/versions/3.12.13/bin/python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-vector-drain-additional-ranges-clock",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/normal-processes/extra-groups.jsonl"
+          ],
+          "cpu": 38,
+          "sibling": 39,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 2,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.970419196128309,
+              "ratio_rows": 6
+            },
+            "unification": {
+              "offered_groups": 4,
+              "accepted_groups": 4,
+              "physical_children": 16,
+              "accepted_children": 16,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9590764534900583,
+              "ratio_rows": 12
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "eager": 1932,
+            "rust": 3864,
+            "first": 1932,
+            "after": 1932,
+            "before": 1932,
+            "clang++": 1932
+          }
+        }
+      }
+    },
+    "shrink": {
+      "archive": {
+        "case_layouts": 120,
+        "physical_children": 2912,
+        "calibrations": 480,
+        "offered_groups": 1216,
+        "admitted_groups": 960,
+        "matched_table_rows": 120
+      },
+      "source": "24307",
+      "canonical_roles": {
+        "vive": "shrink",
+        "rust": "shrink"
+      },
+      "runs": {
+        "normal": {
+          "wall_seconds": 1.493202255,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-sequence-shrink-restore-clock"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 3,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 6,
+              "accepted_groups": 6,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9681088535682534,
+              "ratio_rows": 3
+            },
+            "unification": {
+              "offered_groups": 6,
+              "accepted_groups": 6,
+              "physical_children": 24,
+              "accepted_children": 24,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9737960939913645,
+              "ratio_rows": 18
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "original": {
+          "wall_seconds": 391.142120458,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-sequence-shrink-restore-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "historical",
+            "--audit",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/original/shrink-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 120,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 999,
+              "accepted_groups": 960,
+              "physical_children": 1998,
+              "accepted_children": 1920,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9801456230139242,
+              "ratio_rows": 120
+            }
+          },
+          "fresh_hook_rows": 120,
+          "original_hook_rows": 120,
+          "original_hook_matches": 120,
+          "raw_child_calls": {
+            "rust": 1010136160,
+            "vive": 745852841
+          }
+        },
+        "unification": {
+          "wall_seconds": 244.327431068,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-sequence-shrink-restore-clock",
+            "--",
+            "--full",
+            "--comparison",
+            "unification",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/unification/shrink-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": true,
+          "batch_divisor": 1,
+          "case_layouts": 120,
+          "cohorts": {
+            "unification": {
+              "offered_groups": 247,
+              "accepted_groups": 240,
+              "physical_children": 988,
+              "accepted_children": 960,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9815077407130394,
+              "ratio_rows": 720
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "clang++": 183669287,
+            "after": 183669287,
+            "before": 183669287,
+            "rust": 255416323
+          }
+        },
+        "normal-repeat": {
+          "wall_seconds": 1.504020879,
+          "argv": [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-sequence-shrink-restore-clock"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 3,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 6,
+              "accepted_groups": 6,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9729988661268194,
+              "ratio_rows": 3
+            },
+            "unification": {
+              "offered_groups": 6,
+              "accepted_groups": 6,
+              "physical_children": 24,
+              "accepted_children": 24,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9724172266308359,
+              "ratio_rows": 18
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {}
+        },
+        "normal-processes": {
+          "wall_seconds": 1.515540253,
+          "argv": [
+            "/root/.pyenv/versions/3.12.13/bin/python3",
+            "-I",
+            "-S",
+            "-B",
+            "benchmarks/bench",
+            "study",
+            "stdlib-sequence-shrink-restore-clock",
+            "--raw",
+            "/tmp/vive-vector-lifecycle-clocks-1626/receipts/normal-processes/shrink-groups.jsonl"
+          ],
+          "cpu": 26,
+          "sibling": 27,
+          "full": false,
+          "batch_divisor": 16,
+          "case_layouts": 3,
+          "cohorts": {
+            "historical": {
+              "offered_groups": 6,
+              "accepted_groups": 6,
+              "physical_children": 12,
+              "accepted_children": 12,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9719150017128817,
+              "ratio_rows": 3
+            },
+            "unification": {
+              "offered_groups": 6,
+              "accepted_groups": 6,
+              "physical_children": 24,
+              "accepted_children": 24,
+              "maximum_accepted_sibling_ticks": 0,
+              "minimum_accepted_cpu_wall": 0.9760512317886698,
+              "ratio_rows": 18
+            }
+          },
+          "fresh_hook_rows": 0,
+          "original_hook_rows": 0,
+          "original_hook_matches": 0,
+          "raw_child_calls": {
+            "rust": 97816,
+            "vive": 45780,
+            "clang++": 45780,
+            "after": 45780,
+            "before": 45780
+          }
+        }
+      }
+    }
+  },
+  "original_program_custody": "stdlib-vector-lifecycle-held-programs",
+  "fresh_custody": "stdlib-vector-lifecycle-clocks-linux",
+  "host_overlap": {
+    "cpu": 26,
+    "competing_start_utc": "2026-11-02T16:41:17.279370Z",
+    "competing_last_scored_utc": "2026-11-02T16:44:57.100584Z",
+    "first_full_vec_utc": "2026-11-02T16:44:59Z",
+    "overlapping_initial_default": [
+      "suffix",
+      "first"
+    ],
+    "normal_repeats": "All seven repeated independently, with an additional stream of every physical default child."
+  }
+}

@@ -1,0 +1,316 @@
+[
+  {
+    "id": "stdlib-vector-suffix-clock",
+    "title": "Buffer-filled vector suffix disposal and refill",
+    "source": "8f49b9eae256cf9d24a9846a1c66388b18ea199e:core/bench/vector-truncate/measure.py",
+    "metrics": [
+      "complete native lifecycle elapsed nanoseconds per call",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete returned digest",
+      "allocator calls and original two-word owners"
+    ],
+    "evidence": [
+      "core/bench/vector-truncate/results/buffer-fill-ratios.tsv",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/README.md",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/measurements.json.gz"
+    ],
+    "cases": [
+      "vector-truncate-word",
+      "vector-clear-refill-word",
+      "vector-truncate-owner",
+      "vector-clear-refill-owner"
+    ],
+    "components": [
+      "stdlib"
+    ],
+    "scope": "The original 48 case/layout inputs contain 1,254 timed and calibration children. The clock covers allocation, fill, the selected operation, survivor observation and destruction.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vector_lifecycle_clocks/run.py",
+        "suffix"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-suffix-fill-clock",
+    "title": "Public vector fill around suffix disposal",
+    "source": "db9454d21efccc66b9b7e2c5e54d05d1184f4fdc:core/bench/vector-truncate/measure.py",
+    "metrics": [
+      "complete native lifecycle elapsed nanoseconds per call",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete returned digest",
+      "allocator calls and original two-word owners"
+    ],
+    "evidence": [
+      "core/bench/vector-truncate/results/public-ratios.tsv",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/README.md",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/measurements.json.gz"
+    ],
+    "cases": [
+      "vector-truncate-word",
+      "vector-clear-refill-word",
+      "vector-truncate-owner",
+      "vector-clear-refill-owner"
+    ],
+    "components": [
+      "stdlib"
+    ],
+    "scope": "The original 48 case/layout inputs contain 1,314 timed and calibration children. The clock covers allocation, fill, the selected operation, survivor observation and destruction.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vector_lifecycle_clocks/run.py",
+        "fill"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-drain-eager-clock",
+    "title": "Eager vector drain lifecycles",
+    "source": "19caace833e3e82051765ea339046b5968be4d57:core/bench/vector-drain/measure.py",
+    "metrics": [
+      "complete native lifecycle elapsed nanoseconds per call",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete returned digest",
+      "allocator calls and original two-word owners"
+    ],
+    "evidence": [
+      "core/bench/vector-drain/results/eager-ratios.tsv",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/README.md",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/measurements.json.gz"
+    ],
+    "cases": [
+      "vector-drain-word-both",
+      "vector-drain-word-first",
+      "vector-drain-word-drop",
+      "vector-drain-owner-both",
+      "vector-drain-owner-first",
+      "vector-drain-owner-drop"
+    ],
+    "components": [
+      "stdlib"
+    ],
+    "scope": "The original 64 case/layout inputs contain 1,490 timed and calibration children. The clock covers allocation, fill, the selected operation, survivor observation and destruction.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vector_lifecycle_clocks/run.py",
+        "eager"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-drain-deferred-clock",
+    "title": "Eager and first-back deferred vector drains",
+    "source": "a5d600187bcad4d304fa8e27b7e55261f718caea:core/bench/vector-drain/measure.py",
+    "metrics": [
+      "complete native lifecycle elapsed nanoseconds per call",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete returned digest",
+      "allocator calls and original two-word owners"
+    ],
+    "evidence": [
+      "core/bench/vector-drain/results/deferred-comparison.tsv",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/README.md",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/measurements.json.gz"
+    ],
+    "cases": [
+      "vector-drain-word-both",
+      "vector-drain-word-first",
+      "vector-drain-word-drop",
+      "vector-drain-owner-both",
+      "vector-drain-owner-first",
+      "vector-drain-owner-drop"
+    ],
+    "components": [
+      "stdlib"
+    ],
+    "scope": "The original 64 case/layout inputs contain 1,728 timed and calibration children. The clock covers allocation, fill, the selected operation, survivor observation and destruction.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vector_lifecycle_clocks/run.py",
+        "deferred"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-drain-first-yield-clock",
+    "title": "Eager and first-yield vector drains",
+    "source": "fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b:core/bench/vector-drain/measure.py",
+    "metrics": [
+      "complete native lifecycle elapsed nanoseconds per call",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete returned digest",
+      "allocator calls and original two-word owners"
+    ],
+    "evidence": [
+      "core/bench/vector-drain/results/first-yield-comparison.tsv",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/README.md",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/measurements.json.gz"
+    ],
+    "cases": [
+      "vector-drain-word-both",
+      "vector-drain-word-first",
+      "vector-drain-word-drop",
+      "vector-drain-owner-both",
+      "vector-drain-owner-first",
+      "vector-drain-owner-drop"
+    ],
+    "components": [
+      "stdlib"
+    ],
+    "scope": "The original 64 case/layout inputs contain 2,742 timed and calibration children. The clock covers allocation, fill, the selected operation, survivor observation and destruction.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vector_lifecycle_clocks/run.py",
+        "first"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-drain-additional-ranges-clock",
+    "title": "Prefix, front-only and abandoned vector drains",
+    "source": "dc7cb9a319fd34754239f530a393d80501c3e882:core/bench/vector-drain/measure.py",
+    "metrics": [
+      "complete native lifecycle elapsed nanoseconds per call",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete returned digest",
+      "allocator calls and original two-word owners"
+    ],
+    "evidence": [
+      "core/bench/vector-drain/results/additional-geometries.tsv",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/README.md",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/measurements.json.gz"
+    ],
+    "cases": [
+      "vector-drain-word-both",
+      "vector-drain-word-first",
+      "vector-drain-word-drop",
+      "vector-drain-owner-both",
+      "vector-drain-owner-first",
+      "vector-drain-owner-drop"
+    ],
+    "components": [
+      "stdlib"
+    ],
+    "scope": "The original 32 case/layout inputs contain 852 timed and calibration children. The clock covers allocation, fill, the selected operation, survivor observation and destruction.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vector_lifecycle_clocks/run.py",
+        "extra"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-sequence-shrink-restore-clock",
+    "title": "Vector, binary heap and wrapped deque shrink lifecycles",
+    "source": "f96a3ee3de21ca4dc23d64ddcf997fbe7c9667c3:core/bench/sequence-shrink/measure.py",
+    "metrics": [
+      "complete native lifecycle elapsed nanoseconds per call",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete returned digest",
+      "allocator calls and original two-word owners"
+    ],
+    "evidence": [
+      "core/bench/sequence-shrink/results/shrink-ratios.tsv",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/README.md",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/vector_lifecycle_clocks/measurements.json.gz"
+    ],
+    "cases": [
+      "sequence-shrink-vector-word",
+      "sequence-shrink-vector-word-sparse",
+      "sequence-shrink-vector-word-floor",
+      "sequence-shrink-vector-word-full-floor",
+      "sequence-shrink-vector-word-empty",
+      "sequence-shrink-vector-owner",
+      "sequence-shrink-vector-owner-sparse",
+      "sequence-shrink-vector-owner-floor",
+      "sequence-shrink-vector-owner-full-floor",
+      "sequence-shrink-vector-owner-empty",
+      "sequence-shrink-heap-word",
+      "sequence-shrink-heap-word-sparse",
+      "sequence-shrink-heap-word-floor",
+      "sequence-shrink-heap-word-full-floor",
+      "sequence-shrink-heap-word-empty",
+      "sequence-shrink-heap-owner",
+      "sequence-shrink-heap-owner-sparse",
+      "sequence-shrink-heap-owner-floor",
+      "sequence-shrink-heap-owner-full-floor",
+      "sequence-shrink-heap-owner-empty",
+      "sequence-shrink-deque-word",
+      "sequence-shrink-deque-word-sparse",
+      "sequence-shrink-deque-word-floor",
+      "sequence-shrink-deque-word-full-floor",
+      "sequence-shrink-deque-word-empty",
+      "sequence-shrink-deque-owner",
+      "sequence-shrink-deque-owner-sparse",
+      "sequence-shrink-deque-owner-floor",
+      "sequence-shrink-deque-owner-full-floor",
+      "sequence-shrink-deque-owner-empty"
+    ],
+    "components": [
+      "stdlib"
+    ],
+    "scope": "The original 120 case/layout inputs contain 2,912 timed and calibration children. The clock covers allocation, fill, the selected operation, survivor observation and destruction.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/vector_lifecycle_clocks/run.py",
+        "shrink"
+      ]
+    }
+  }
+]

@@ -63,6 +63,18 @@ Word transfer(Word n, Word mode, Make make) {
     return digest;
 }
 
+std::pair<Word, Word> drain_range(Word n, Word mode) {
+    switch (mode) {
+    case 1: return {0, n};
+    case 2: return {n / 2, n};
+    case 4: return {n / 2, std::min(n, n / 2 + 1)};
+    case 5: return {0, n / 4};
+    case 7: return {n / 2, n / 2};
+    case 8: return {0, n / 2};
+    default: return {n / 4, n - n / 4};
+    }
+}
+
 template<class Make>
 Word drain(Word n, Word mode, Make make) {
     std::vector<decltype(make(0))> values;
@@ -71,16 +83,20 @@ Word drain(Word n, Word mode, Make make) {
     Word digest = 7;
     mix(digest, values.size());
     observe_back(values, digest);
-    // The registered geometries all drain the middle half.
-    const Word first = n / 4, end = n - n / 4;
-    Word front = first, back = end;
-    for (Word step = 0;; ++step) {
-        mix(digest, back - front);
-        if (front == back || mode == 11 || (mode == 10 && step == 1)) break;
-        auto item = std::move(values[mode == 3 && (step & 1) ? --back : front++]);
-        mix(digest, tag(item));
+    if (mode != 0) {
+        const auto [first, end] = drain_range(n, mode);
+        Word front = first, back = end;
+        for (Word step = 0;; ++step) {
+            mix(digest, back - front);
+            if (front == back || mode == 5 || mode == 11) break;
+            if ((mode == 6 || mode == 10) && step == 1) break;
+            const bool from_back = mode == 6 ||
+                (mode != 1 && mode != 9 && mode != 10 && (step & 1));
+            auto item = std::move(values[from_back ? --back : front++]);
+            mix(digest, tag(item));
+        }
+        values.erase(values.begin() + first, values.begin() + end);
     }
-    values.erase(values.begin() + first, values.begin() + end);
     mix(digest, values.size());
     pop_all(values, digest);
     return digest;
@@ -90,15 +106,17 @@ template<class Make>
 Word truncate(Word n, Word mode, Make make) {
     std::vector<decltype(make(0))> values;
     values.reserve(n);
-    const Word rounds = mode == 2 ? 1 : 4;
+    const Word rounds = mode == 0 ? 0 : mode <= 2 ? 1 : 4;
+    const Word boundary = mode == 2 ? n / 2 : mode == 4 ? n - (n != 0) : mode == 5 ? n : 0;
     Word digest = 7;
     for (Word epoch = 0; epoch <= rounds; ++epoch) {
-        for (Word i = values.size(); i < n; ++i) values.push_back(make(value_at(epoch * 65537 + i)));
+        const Word target = epoch == 0 || mode != 1 ? n : 0;
+        for (Word i = values.size(); i < target; ++i) values.push_back(make(value_at(epoch * 65537 + i)));
         mix(digest, values.size());
         observe_back(values, digest);
         if (epoch != rounds) {
-            if (mode == 3) values.clear();
-            else values.erase(values.begin() + n / 2, values.end());
+            if (boundary == 0) values.clear();
+            else values.erase(values.begin() + boundary, values.end());
             mix(digest, values.size());
         }
     }
