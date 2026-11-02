@@ -1,0 +1,416 @@
+{
+  "receiver": "fits-controller",
+  "measured": "2026-11-02",
+  "platform": "Intel Xeon Platinum 8573C, Linux x86_64, Clang 18",
+  "cpu": 79,
+  "ffmpeg": [
+    "8.1.1 official release",
+    "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  ],
+  "runs": {
+    "default": {
+      "cpu": 79,
+      "elapsed_seconds": 1.006,
+      "warmups": 0,
+      "jobs": [
+        {
+          "name": "official-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 286218.25
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.828044,
+              "operation_ns_per_unit": 237016.25
+            },
+            "r57": {
+              "paired_operation_ratio": 1.050739,
+              "operation_ns_per_unit": 300666.25
+            },
+            "final": {
+              "paired_operation_ratio": 1.100038,
+              "operation_ns_per_unit": 314711.25
+            }
+          }
+        },
+        {
+          "name": "official-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3887836.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.974107,
+              "operation_ns_per_unit": 3787460.0
+            },
+            "r57": {
+              "paired_operation_ratio": 1.015796,
+              "operation_ns_per_unit": 3950165.0
+            },
+            "final": {
+              "paired_operation_ratio": 1.000522,
+              "operation_ns_per_unit": 3889027.0
+            }
+          }
+        },
+        {
+          "name": "official-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 4057337.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 1.009376,
+              "operation_ns_per_unit": 4094119.0
+            },
+            "r57": {
+              "paired_operation_ratio": 1.044197,
+              "operation_ns_per_unit": 4235808.5
+            },
+            "final": {
+              "paired_operation_ratio": 1.07578,
+              "operation_ns_per_unit": 4364095.5
+            }
+          }
+        }
+      ]
+    },
+    "full": {
+      "cpu": 79,
+      "elapsed_seconds": 6.254,
+      "warmups": 1,
+      "jobs": [
+        {
+          "name": "official-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 7,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 338336.625
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.842335,
+              "operation_ns_per_unit": 284875.875
+            },
+            "r57": {
+              "paired_operation_ratio": 1.072259,
+              "operation_ns_per_unit": 362460.375
+            },
+            "final": {
+              "paired_operation_ratio": 1.13697,
+              "operation_ns_per_unit": 384678.625
+            }
+          }
+        },
+        {
+          "name": "official-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 7,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 4007708.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.981729,
+              "operation_ns_per_unit": 3809923.0
+            },
+            "r57": {
+              "paired_operation_ratio": 1.020552,
+              "operation_ns_per_unit": 3947254.0
+            },
+            "final": {
+              "paired_operation_ratio": 0.988164,
+              "operation_ns_per_unit": 3960274.0
+            }
+          }
+        },
+        {
+          "name": "official-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 7,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3913592.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.985522,
+              "operation_ns_per_unit": 3852597.0
+            },
+            "r57": {
+              "paired_operation_ratio": 1.018929,
+              "operation_ns_per_unit": 3981027.0
+            },
+            "final": {
+              "paired_operation_ratio": 1.021548,
+              "operation_ns_per_unit": 3983369.0
+            }
+          }
+        },
+        {
+          "name": "official-first-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 7,
+          "qualified_bytes": {
+            "stock": 524288,
+            "first": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3563377.0
+            },
+            "first": {
+              "paired_operation_ratio": 1.027356,
+              "operation_ns_per_unit": 3629696.0
+            }
+          }
+        },
+        {
+          "name": "git-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 7,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 282103.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.835707,
+              "operation_ns_per_unit": 235989.375
+            },
+            "r57": {
+              "paired_operation_ratio": 1.064007,
+              "operation_ns_per_unit": 299456.875
+            },
+            "final": {
+              "paired_operation_ratio": 1.095359,
+              "operation_ns_per_unit": 309183.5
+            }
+          }
+        },
+        {
+          "name": "git-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 7,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3577637.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.970704,
+              "operation_ns_per_unit": 3472827.0
+            },
+            "r57": {
+              "paired_operation_ratio": 1.018007,
+              "operation_ns_per_unit": 3608454.0
+            },
+            "final": {
+              "paired_operation_ratio": 1.01361,
+              "operation_ns_per_unit": 3633397.0
+            }
+          }
+        },
+        {
+          "name": "git-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 7,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3838215.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.986957,
+              "operation_ns_per_unit": 3789487.0
+            },
+            "r57": {
+              "paired_operation_ratio": 1.022476,
+              "operation_ns_per_unit": 3922127.0
+            },
+            "final": {
+              "paired_operation_ratio": 1.023282,
+              "operation_ns_per_unit": 3917816.0
+            }
+          }
+        },
+        {
+          "name": "git-first-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 7,
+          "qualified_bytes": {
+            "stock": 524288,
+            "first": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3522907.0
+            },
+            "first": {
+              "paired_operation_ratio": 1.018832,
+              "operation_ns_per_unit": 3598606.0
+            }
+          }
+        }
+      ]
+    },
+    "confirm": {
+      "cpu": 87,
+      "elapsed_seconds": 0.53,
+      "warmups": 1,
+      "jobs": [
+        {
+          "name": "official-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 281169.125
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.839619,
+              "operation_ns_per_unit": 237525.875
+            },
+            "r57": {
+              "paired_operation_ratio": 1.064655,
+              "operation_ns_per_unit": 299762.0
+            },
+            "final": {
+              "paired_operation_ratio": 1.102526,
+              "operation_ns_per_unit": 309685.5
+            }
+          }
+        },
+        {
+          "name": "git-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 524288,
+            "matched-c": 524288,
+            "r57": 524288,
+            "final": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 279482.875
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.836991,
+              "operation_ns_per_unit": 237319.125
+            },
+            "r57": {
+              "paired_operation_ratio": 1.062743,
+              "operation_ns_per_unit": 298003.25
+            },
+            "final": {
+              "paired_operation_ratio": 1.099843,
+              "operation_ns_per_unit": 307709.875
+            }
+          }
+        }
+      ]
+    }
+  }
+}

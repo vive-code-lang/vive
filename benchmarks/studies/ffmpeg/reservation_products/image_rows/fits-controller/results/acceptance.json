@@ -1,0 +1,1086 @@
+{
+  "official": [
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    }
+  ],
+  "git": [
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/file008.fits",
+      "bytes": 270720,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 131072,
+        "probe": 1153
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0005.fits",
+      "bytes": 48960,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 22236,
+        "probe": 926
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/tst0006.fits",
+      "bytes": 112320,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 26642,
+        "probe": 917
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "fits/x0cj010ct_d0h.fit",
+      "bytes": 552960,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "raw": 524288,
+        "probe": 5169
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "gif/m4nb.gif",
+      "bytes": 2100,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 72000,
+        "decoded": 51840
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-gray8.png",
+      "bytes": 15282,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 20160,
+        "decoded": 16384
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb24.png",
+      "bytes": 33678,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 54720,
+        "decoded": 49152
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgb48.png",
+      "bytes": 52482,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 103680,
+        "decoded": 98304
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "stock",
+      "medium": "file",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "stock",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "first",
+      "medium": "file",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "first",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "final",
+      "medium": "file",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    },
+    {
+      "input": "png1/lena-rgba64.png",
+      "bytes": 92746,
+      "arm": "final",
+      "medium": "stdin",
+      "outputs": {
+        "encoded": 135360,
+        "decoded": 131072
+      }
+    }
+  ]
+}

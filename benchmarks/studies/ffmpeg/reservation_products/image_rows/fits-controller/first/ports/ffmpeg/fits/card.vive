@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/ascii_signed.vive
+import ../../../core/std/byte_copy.vive
+
+# Copy the keyword and value of a literal 80-byte FITS card. The metadata
+# API takes NUL-terminated strings. Quoted and parenthesized values retain
+# their delimiters, including the implied final delimiter of a cut record.
+proc fits_card in src:bytes key:mutbytes value:mutbytes tag?:word key_len?:word value_len?:word ok = tag key_len value_len err =
+  locals pos:word v:word start:word close:word used:word out:word byte:word
+  stage results
+  bytes.len v src
+  eq v 80 ?
+  set pos 0
+  set tag 0
+key_byte: lt pos 8 else key_end
+  bytes.load v src pos ?
+  eq v 32 -> key_end key_zero
+key_zero: eq v 0 -> key_end append
+append: bytes.store key pos v ?
+  shl tag tag 8
+  or tag tag v
+  add pos pos 1
+  jump key_byte
+key_end: bytes.store key pos 0 ?
+  add key_len pos 1
+pad_key: lt pos 8 else equals
+  shl tag tag 8
+  or tag tag 32
+  add pos pos 1
+  jump pad_key
+equals: bytes.load v src 8 ?
+  set out 0
+  eq v 61 else end
+  set pos 10
+skip: lt pos 80 else end
+  bytes.load v src pos ?
+  eq v 32 -> space begin
+space: add pos pos 1
+  jump skip
+begin: set start pos
+  add pos pos 1
+  select.eq close v 39 39 0
+  select.eq close v 40 41 close
+scan: lt pos 80 else finish
+  bytes.load byte src pos ?
+  eq close 0 -> plain quoted
+quoted: eq byte close -> finish advance
+plain: eq byte 32 -> finish slash
+slash: eq byte 47 -> finish advance
+advance: add pos pos 1
+  jump scan
+finish: sub used pos start
+  call byte_copy_into src[start,used] value ?
+  set out used
+  eq close 0 -> end delimiter
+delimiter: bytes.store value out close ?
+  add out out 1
+end: bytes.store value out 0 ?
+  add value_len out 1
+  return ok
+end
+
+# Actions are the fields of FITSHeader in the FFmpeg representation:
+# 0 metadata only, 1 SIMPLE, 2 XTENSION, 3 BITPIX, 4 NAXIS, 5 axis,
+# 6 BLANK, 7 BSCALE, 8 BZERO, 9 CTYPE3, 10 DATAMAX, 11 DATAMIN,
+# 12 END, 13 GROUPS, 14 GCOUNT, 15 PCOUNT.
+proc fits_card_step in tag:word key:bytes value:bytes state:word index:word axes:word next?:word action?:word number?:word ok = next action number err =
+  locals first:word end?:word integer?:word overflow?:word axis:word prefix:word
+  stage results
+  set next state
+  set number 0
+  set action 0
+  bytes.load first value 0 ?
+  eq state 0 -> simple maybe_extension
+simple: eq tag 0x53494d504c452020 ?
+  eq first 84 -> simple_done nonstandard
+nonstandard: eq first 70 ?
+simple_done: set next 2
+  set action 1
+  return ok
+maybe_extension: eq state 1 -> extension maybe_bits
+extension: eq tag 0x5854454e53494f4e ?
+  set next 2
+  set action 2
+  bytes.read prefix value 0 u64be else finish
+  eq prefix 0x27494d4147452020 else finish
+  bytes.read prefix value 8 u16be else finish
+  eq prefix 0x2027 else finish
+  bytes.load prefix value 10 ?
+  select.eq number prefix 0 1 0
+  return ok
+maybe_bits: eq state 2 -> bits maybe_axes
+bits: eq tag 0x4249545049582020 ?
+  call ascii_signed value 0 10 end integer overflow ?
+  lt 0 end ?
+  set number integer
+  eq integer 8 -> bits_done test16
+test16: eq integer 16 -> bits_done test32
+test32: eq integer 32 -> bits_done test64
+test64: eq integer 64 -> bits_done negative32
+negative32: eq integer 0xffffffffffffffe0 -> bits_done negative64
+negative64: eq integer 0xffffffffffffffc0 ?
+bits_done: set next 3
+  set action 3
+  return ok
+maybe_axes: eq state 3 -> dimensions maybe_shape
+dimensions: eq tag 0x4e41584953202020 ?
+  call ascii_signed value 0 10 end integer overflow ?
+  lt 0 end ?
+  le integer 999 ?
+  set number integer
+  set action 4
+  select.eq next integer 0 7 4
+  return ok
+maybe_shape: eq state 4 -> dimension rest
+dimension: shr prefix tag 24
+  eq prefix 0x4e41584953 ?
+  call ascii_signed key 5 10 end integer overflow ?
+  add axis index 1
+  eq integer axis ?
+  lt index 999 ?
+  drop end
+  drop integer
+  drop overflow
+  call ascii_signed value 0 10 end integer overflow ?
+  lt 0 end ?
+  le integer 2147483647 ?
+  set number integer
+  set action 5
+  select.eq next axis axes 7 4
+  return ok
+rest: eq state 7 ?
+  eq tag 0x454e442020202020 -> last blank
+last: set action 12
+  return ok
+blank: eq tag 0x424c414e4b202020 -> integer_blank scale
+integer_blank: set action 6
+  jump optional
+scale: eq tag 0x425343414c452020 -> real_scale zero
+real_scale: set action 7
+  return ok
+zero: eq tag 0x425a45524f202020 -> real_zero ctype
+real_zero: set action 8
+  return ok
+ctype: eq tag 0x4354595045332020 -> channels maximum
+channels: bytes.read prefix value 0 u32be else finish
+  eq prefix 0x27524742 else finish
+  set action 9
+  return ok
+maximum: eq tag 0x444154414d415820 -> real_max minimum
+real_max: set action 10
+  return ok
+minimum: eq tag 0x444154414d494e20 -> real_min groups
+real_min: set action 11
+  return ok
+groups: eq tag 0x47524f5550532020 -> group gcount
+group: lt 0 first else finish
+  set action 13
+  select.eq number first 84 1 0
+  return ok
+gcount: eq tag 0x47434f554e542020 -> g_count pcount
+g_count: set action 14
+  jump optional
+pcount: eq tag 0x50434f554e542020 else finish
+  set action 15
+optional: call ascii_signed value 0 10 end integer overflow ?
+  lt 0 end -> present absent
+absent: set action 0
+  return ok
+present: eq action 6 -> assign count
+count: le integer 2147483647 ?
+assign: set number integer
+finish: return ok
+end

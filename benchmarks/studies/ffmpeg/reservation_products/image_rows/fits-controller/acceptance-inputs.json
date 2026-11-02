@@ -1,0 +1,56 @@
+[
+  {
+    "name": "fits/file008.fits",
+    "url": "https://fate-suite.ffmpeg.org/fits/file008.fits",
+    "bytes": 270720,
+    "sha256": "a7b2b05834c39ea9f962e3ce866172f178d622fa7a0f7af25c5e49b9030547b7"
+  },
+  {
+    "name": "fits/tst0005.fits",
+    "url": "https://fate-suite.ffmpeg.org/fits/tst0005.fits",
+    "bytes": 48960,
+    "sha256": "83c46365d6a8a19e50b798aedff506d92dde84859846df26c496ff14ba869d06"
+  },
+  {
+    "name": "fits/tst0006.fits",
+    "url": "https://fate-suite.ffmpeg.org/fits/tst0006.fits",
+    "bytes": 112320,
+    "sha256": "9574a9e45e881020078390df68bc17febc234519d2275062c117b88ca06d19f9"
+  },
+  {
+    "name": "fits/x0cj010ct_d0h.fit",
+    "url": "https://fate-suite.ffmpeg.org/fits/x0cj010ct_d0h.fit",
+    "bytes": 552960,
+    "sha256": "996e285b7d6cd2edd632aa628285a4301412ac334362ea084c640a0dc517e72a"
+  },
+  {
+    "name": "gif/m4nb.gif",
+    "url": "https://fate-suite.ffmpeg.org/gif/m4nb.gif",
+    "bytes": 2100,
+    "sha256": "b5b495caf1eb1f1cf7b15a1998faa33a6f4a49999e5edd435d4ff91265ff1ce5"
+  },
+  {
+    "name": "png1/lena-gray8.png",
+    "url": "https://fate-suite.ffmpeg.org/png1/lena-gray8.png",
+    "bytes": 15282,
+    "sha256": "0ce1b5f23dcc25882489505f41a9e9cb7475c197b5a26fcbd2c63b37217adeab"
+  },
+  {
+    "name": "png1/lena-rgb24.png",
+    "url": "https://fate-suite.ffmpeg.org/png1/lena-rgb24.png",
+    "bytes": 33678,
+    "sha256": "c75de80fb07e831a0517d9106b11fa5a766c544575acea2c0fc329a56c9d8c34"
+  },
+  {
+    "name": "png1/lena-rgb48.png",
+    "url": "https://fate-suite.ffmpeg.org/png1/lena-rgb48.png",
+    "bytes": 52482,
+    "sha256": "383a14619d5e0450353a197dc6b109a84e00eca6cbc8d736a8d8c84ac7b2a98d"
+  },
+  {
+    "name": "png1/lena-rgba64.png",
+    "url": "https://fate-suite.ffmpeg.org/png1/lena-rgba64.png",
+    "bytes": 92746,
+    "sha256": "c477631035b27ca303db7b95015531b65baa1fcf4f950ef17ba03b71ba5c13c3"
+  }
+]

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import formats.vive
+private foreign trusted nounwind proc render c ff_fits_mux_render in job:word w:word h:word planes:word depth:word first:word ok = err =
+private foreign trusted nounwind proc primary c ff_fits_mux_primary in job:word first:word ok = err =
+private foreign trusted nounwind proc write_header c ff_fits_mux_header in job:word ok = err =
+private foreign trusted nounwind proc write_payload c ff_fits_mux_payload in job:word ok = err =
+proc fits_mux_open in job:word ok = err =
+  call primary job 1 ?
+  return ok
+end
+proc fits_mux_packet in job:word format:word w:word h:word first:word ok = err =
+  locals planes?:word depth?:word
+  call fits_input_format format planes depth ?
+  call render job w h planes depth first ?
+  call write_header job ?
+  call primary job 0 ?
+  call write_payload job ?
+  return ok
+end

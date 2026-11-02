@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+import registration.vive
+
+proc fits_probe_bytes in src:bytes ok = err =
+  locals prefix:word
+  bytes.read prefix src 0 u64be ?
+  eq prefix 0x53494d504c452020 ?
+  bytes.read prefix src 8 u64be ?
+  eq prefix 0x3d20202020202020 ?
+  bytes.read prefix src 16 u64be ?
+  eq prefix 0x2020202020202020 ?
+  bytes.read prefix src 24 u32be ?
+  eq prefix 0x20202020 ?
+  bytes.read prefix src 28 u16be ?
+  eq prefix 0x2054 ?
+  return ok
+end
+
+# FITS computes one data-unit extent from arbitrary-dimensional positive
+# axes. Group records exclude axis 1. PCOUNT is in pixels per group, and
+# only a nonempty image or primary HDU reaches the decoder.
+proc fits_hdu_extent in dims:span bits:word groups:word pcount:word gcount:word candidate:word image?:word padded?:word ok = image padded err =
+  locals n:word i:word size:word axis:word width:word limit:word blocks:word leftover:word nbytes?:word
+  stage results
+  span.len n dims
+  le n 999 ?
+  set size 0
+  set image candidate
+  lt 0 n -> shape no_axes
+no_axes: set image 0
+  jump extra
+shape: eq groups 0 -> first grouped
+first: span.load size dims 0 ?
+  le size 2147483647 ?
+  jump rest
+grouped: set image 0
+  select.eq size n 1 0 1
+rest: set i 1
+next: lt i n else extra
+  span.load axis dims i ?
+  le axis 2147483647 ?
+  eq axis 0 -> empty product
+empty: set size 0
+  jump advance
+product: call byte_extent size axis 0x7fffffffffffffff nbytes ?
+  set size nbytes
+  drop nbytes
+advance: add i i 1
+  jump next
+extra: sub limit 0x7fffffffffffffff size
+  le pcount limit ?
+  add size size pcount
+  lt bits 0x8000000000000000 -> positive negative
+negative: sub width 0 bits
+  jump unit
+positive: set width bits
+unit: shr width width 3
+  mul width width gcount
+  eq width 0 -> empty_unit check
+check: call byte_extent size width 0x7ffffffffffff4c0 nbytes ?
+  set size nbytes
+  drop nbytes
+  lt 0 size else empty_unit
+  add blocks size 2879
+  divmod blocks leftover blocks 2880 ?
+  mul padded blocks 2880
+  return ok
+empty_unit: set padded 0
+  set image 0
+  return ok
+end
+
+proc fits_probe_score in valid:word maximum:word score?:word ok = score err =
+  eq valid 0 -> reject accept
+reject: set score 0
+  return ok
+accept: sub score maximum 1
+  return ok
+end
+
+private foreign trusted nounwind proc stream c ff_fits_open_stream in job:word media:word codec:word precision:word num:word den:word ok = err =
+private foreign trusted nounwind proc primary c ff_fits_demux_primary in job:word first:word ok = err =
+
+proc fits_demux_open in job:word num:word den:word nomem:word code?:word ok = code err =
+  locals media:word codec:word
+  set media 0
+  call fits_registration media ?
+  set codec 1
+  call fits_registration codec ?
+  call stream job media codec 64 den num else failed
+  call primary job 1 ?
+  set code 0
+  return ok
+failed: set code nomem
+  return ok
+end
+
+resource FITSBlocks read packet:word
+private foreign trusted nounwind proc init c ff_fits_hdu_init in job:word state:word ok = err =
+private foreign trusted nounwind proc append c ff_fits_append in job:word count:word amount?:word reason?:word ok = amount err = reason
+private foreign trusted nounwind proc parse c ff_fits_block_card in job:word offset:word done?:word reason?:word ok = done err = reason
+private foreign trusted nounwind proc is_extension c ff_fits_is_extension in job:word extension?:word ok = extension err =
+private foreign trusted nounwind proc extent c ff_fits_hdu in job:word candidate:word image?:word size?:word ok = image size err =
+private foreign trusted nounwind proc skip c ff_fits_skip in job:word size:word reason?:word ok = err = reason
+private foreign trusted nounwind proc packet_size c ff_fits_packet_size in job:word size?:word ok = size err =
+private foreign trusted nounwind proc window c ff_fits_packet_window in job:word offset:word size:word index:word flags:word duration:word ok = err =
+private foreign trusted nounwind proc clear c ff_fits_packet_clear in job:word ok = err =
+
+proc fits_read_packet in job:word first:word capacity:word invalid:word too_large:word code?:word ok = code err =
+  locals amount?:word ended?:word image?:word size?:word off:word state:word extension?:word eligible:word primary_hdu:word n?:word header:word room:word owner:word packet:FITSBlocks
+  set owner job
+  pack packet owner
+  set primary_hdu first
+  select.eq state first 0 1 0
+  call init job state else invalid_data
+block: call append job 2880 amount code else release
+  eq amount 2880 else invalid_data
+  drop amount
+  set off 0
+card: call parse job off ended code else release
+  eq ended 0 -> more unit
+more: drop ended
+  add off off 80
+  lt off 2880 -> card block
+unit: drop ended
+  call is_extension job extension else invalid_data
+  or eligible primary_hdu extension
+  drop extension
+  call primary job 0 else invalid_data
+  set primary_hdu 0
+  call extent job eligible image size else invalid_data
+  eq image 0 -> bypass payload
+bypass: call skip job size code else release
+  drop image
+  drop size
+  call clear job else invalid_data
+  call init job 1 else invalid_data
+  jump block
+payload: call packet_size job n else invalid_data
+  le 80 n else invalid_data
+  sub header n 80
+  le header capacity else range_error
+  sub room capacity header
+  le size room else range_error
+  call window job 80 header 0 1 1 else invalid_data
+  call append job size amount code else release
+  set code 0
+  unpack packet owner
+  return ok
+range_error: set code too_large
+  jump release
+invalid_data: set code invalid
+release: unpack packet owner
+  call clear owner -> done done
+done: return ok
+end

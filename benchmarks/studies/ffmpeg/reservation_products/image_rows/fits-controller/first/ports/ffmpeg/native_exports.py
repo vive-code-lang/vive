@@ -1,0 +1,40 @@
+"""Emit the port's procedure-named C files from checked Vive source modules."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def export_arguments(names, procedures, value_roots):
+    arguments = []
+    values = []
+    for name in names:
+        symbol = "vive_" + name
+        arguments.extend((procedures.get(name, name), symbol))
+        if name in value_roots:
+            values.extend(("--value-root", symbol))
+    return arguments + values
+
+
+def export_sources(native, out, groups, *, procedures=None, value_roots=(), grants=(), cwd=None):
+    procedures = procedures or {}
+    out.mkdir(parents=True, exist_ok=True)
+    generated = []
+    with tempfile.TemporaryDirectory(dir=out) as temp:
+        staging = Path(temp)
+        for source, names in groups:
+            names = tuple(names)
+            entries = export_arguments(names, procedures, value_roots)
+            subprocess.run([native, "export-many", source, staging, *entries, *grants],
+                           cwd=cwd, check=True)
+            for name in names:
+                symbol = "vive_" + name
+                path = out / (name + ".c")
+                (staging / (symbol + ".c")).replace(path)
+                header = out / "value-results" / (symbol + ".h")
+                if name in value_roots:
+                    header.parent.mkdir(exist_ok=True)
+                    (staging / (symbol + ".h")).replace(header)
+                else:
+                    header.unlink(missing_ok=True)
+                generated.append(path)
+    return generated

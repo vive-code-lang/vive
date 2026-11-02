@@ -52,5 +52,29 @@
         "port-fits-signed16"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-fits-controller",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/image_rows/fits-controller/study.json",
+    "title": "Registered FITS controller on the original signed-16 image",
+    "metrics": [
+      "registered_codec_ns",
+      "whole_process_wall_ns",
+      "complete_decoded_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/image_rows/fits-controller/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/image_rows/fits-controller/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "The first R58 controller had original functional receipts. The final four-arm timing plan was unrun. The bounded receiver freshly measures the official and Git SDKs on the literal 512×512 FITS image through AVCodec and full file/stdin commands.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-fits-controller"
+      ]
+    }
   }
 ]
