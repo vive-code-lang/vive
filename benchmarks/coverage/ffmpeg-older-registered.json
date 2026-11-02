@@ -597,5 +597,52 @@
         "port-loco-films"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-alias-pix",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/alias-pix/study.json",
+    "title": "Registered Alias PIX decoder and encoder callback instructions",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "callback_ir",
+      "complete pixels and packets"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/alias-pix/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/alias-pix.json.gz"
+    ],
+    "cases": [
+      "dec-first",
+      "dec-firstgray",
+      "enc-first",
+      "enc-firstgray",
+      "dec-run-3-513",
+      "enc-run-1-513",
+      "first-decode-file",
+      "first-decode-stdin",
+      "first-encode-file",
+      "first-encode-stdin",
+      "firstgray-decode-file",
+      "firstgray-decode-stdin",
+      "firstgray-encode-file",
+      "firstgray-encode-stdin"
+    ],
+    "scope": "Six original Callgrind callback regions and complete file/stdin decode and re-encode on both real FATE images. Check every pixel or packet byte.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build alias-pix --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-alias-pix"
+      ]
+    }
   }
 ]

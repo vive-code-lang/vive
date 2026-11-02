@@ -1,0 +1,54 @@
+{
+  "id": "alias-pix",
+  "title": "Registered Alias PIX decoder and encoder callback instructions",
+  "scope": "Six original Callgrind callback regions and complete file/stdin decode and re-encode on both real FATE images. Check every pixel or packet byte.",
+  "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
+  "compiler": "issuer",
+  "sources": {
+    "issuer": {
+      "issuer": "d171b924"
+    },
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "5929e4f1d636563a33a55adb7a74d7c6decd9d45",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/alias_pix/alias_pix_decode.h",
+        "ports/ffmpeg/alias_pix/alias_pix_encode.h",
+        "ports/ffmpeg/alias_pix/alias_pix_view.h",
+        "ports/ffmpeg/alias_pix/alias_pix_vive.h",
+        "ports/ffmpeg/alias_pix/build.py",
+        "ports/ffmpeg/alias_pix/ffmpeg.patch",
+        "ports/ffmpeg/alias_pix/native.patch",
+        "ports/ffmpeg/alias_pix/output.vive",
+        "ports/ffmpeg/alias_pix/pixels.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/upstream/avclient.py"
+      ],
+      "patch": "port.patch"
+    }
+  },
+  "arms": {
+    "release-stock": "release-stock/ffmpeg",
+    "release-native": "release-native/ffmpeg",
+    "release-checked": "release-checked/ffmpeg",
+    "git-stock": "git-stock/ffmpeg",
+    "git-native": "git-native/ffmpeg",
+    "git-checked": "git-checked/ffmpeg"
+  },
+  "numeric_qualification_revision": "2df9b63d7e7d4b6c3f3c77e4b9e559eb7cdeb721"
+}
