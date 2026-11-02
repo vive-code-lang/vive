@@ -112,3 +112,27 @@ taskset -c "$cpu" python3 benchmarks/results/2026-11-02-history/diagnostics/cach
 Each pair maps the same backing file for its heap and pthread stack at fixed virtual addresses. Both executables are linked at fixed code addresses. A resettable allocator keeps the three allocations at matching offsets and can insert space immediately before the 9,984-byte radix scratch. Each process warms 64 calls, then measures five batches of 221 calls. The replay checks the full suffix digest on every call. It shuffles three independent processes per issuer across 20 backings, then sweeps the fastest and slowest backings twice for each spacing. All backing files and generated executables live in a temporary directory for the duration of the experiment. An independent run of the published driver on the same Xeon measured 1.019× across a new set of 20 paired backings. [Replay samples](cached-placement-repeat.json.gz)
 
 The public [slice summary](slice-summary.json) contains the reported medians, object comparisons and counter measurements. The [raw samples](slice-samples.json.gz) retain the independent timing processes, both heap experiments, input-size sweeps, instruction-level variants and comparator/allocation counts behind those summaries.
+
+## Dense word split on M5
+
+The two stock M5 runs measured dense splitting 2.72× and 2.10× slower after unification. The complete worker and clock objects are byte-identical. Linking the unused pre- or post-unification runtime object puts the worker entry at 0x590 or 0x5e0 and moves the clock helpers by the same 80 bytes. Both compiler issuers produce byte-identical complete dylibs when they share the runtime object and link name. Across the whole suite, 390 of 445 M5 kernels and 388 of 445 Xeon kernels had identical compiled code, data, relocation records, symbols and reachable providers. [M5 object inventory](objects-m5.json) · [Xeon object inventory](objects-xeon.json)
+
+On M5, the placement replay uses the same 257-word allocation and stack for each arm. It shuffles the seven arms in nine blocks at twelve buffer offsets in each of eleven fresh processes. Each block warms 64 calls, measures 512 calls with the original clock and checks the full digest on every call. Interposition verifies one allocation and release of the same 2,056-byte buffer per call.
+
+| Paired comparison | Median ratio | 95% process bootstrap |
+| --- | ---: | ---: |
+| Original post / original pre | 2.419× | 2.050–2.615 |
+| Pre kernel, post layout / pre layout | 2.375× | 2.253–2.571 |
+| Post kernel, post layout / pre layout | 2.532× | 2.366–2.666 |
+| Post / pre kernel, fixed pre layout | 0.982× | 0.918–1.015 |
+| Post / pre kernel, fixed post layout | 0.995× | 0.993–0.998 |
+| Two labels calling the same address | 1.000× | 0.999–1.002 |
+
+The slowdown follows the linked layout with either issuer's worker. A further instruction-alignment sweep could separate the worker loop from the adjacent clock and call stubs. The replay also retains 66 runs of the stock driver with its default allocator, across the two originals and four common-layout links. [Raw samples, addresses and checks](dense-split-placement.json.gz)
+
+Run the placement replay on a Mac from a stock benchmark build. Add `--smoke` for a shorter check.
+
+```sh
+python3 benchmarks/results/2026-11-02-history/diagnostics/dense_split_placement.py \
+    --built "$build_dir" --output dense-split-placement.json.gz
+```
