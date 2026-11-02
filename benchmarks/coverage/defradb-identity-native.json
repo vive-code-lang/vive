@@ -1,0 +1,60 @@
+[
+  {
+    "id": "defradb-cid-text-stored-identities",
+    "source": "ports/defradb/cid_text/encode.vive",
+    "title": "Format the 59 CIDv1 frames recorded by DefraDB",
+    "metrics": [
+      "nanoseconds per stored CID"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/identity_index/source/identity/text-bench.c",
+      "benchmarks/studies/defradb/identity_index/source/identity/cid-text.cpp",
+      "benchmarks/studies/defradb/identity_index/fixtures/text.frames",
+      "benchmarks/studies/defradb/identity_index/provenance.json"
+    ],
+    "cases": [
+      "db-cid-text-stored-journal"
+    ],
+    "scope": "One scan formats all 59 consecutive stored CIDv1 inputs into the same pre-sized output buffer. Each checked Vive, Clang++ and Rust arm verifies the original complete multibase text and length."
+  },
+  {
+    "id": "defradb-docid-v5-stored-identities",
+    "source": "ports/defradb/docid_v5/uuid.vive",
+    "title": "Hash the production UUIDv5 namespace and 59 stored CID strings",
+    "metrics": [
+      "nanoseconds per stored UUID seed"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/identity_index/source/identity/seed-bench.c",
+      "benchmarks/studies/defradb/identity_index/fixtures/seed.frames",
+      "benchmarks/studies/defradb/identity_index/provenance.json"
+    ],
+    "cases": [
+      "db-docid-v5-stored-journal"
+    ],
+    "scope": "One scan hashes the production namespace and each 59-byte CID string. All four arms expose the original 92-byte SHA-1 state, five digest words and UUIDv5 version/variant result. The complete Rust DocID constructor and hardware/OpenSSL throughput remain separate in the registered identity study."
+  },
+  {
+    "id": "defradb-stored-identity-controls",
+    "source": "benchmarks/studies/defradb/identity_native/diagnose.py",
+    "title": "CID base32 loop and native SHA-1 provider controls",
+    "metrics": [
+      "marked CID guest instructions",
+      "native SHA-1 hardware blocks"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/identity_native/cid_control.cpp",
+      "ports/defradb/cid_text/text.vive",
+      "core/runtime/vive_sha1_block.h"
+    ],
+    "cases": [],
+    "scope": "Use a four-arm identity build to check each of the 59 archived records in one preflight, one warmup and one measured scan. Cross single-digit and grouped base32 with arithmetic and lookup alphabets. Count checked SHA-1 provider calls over the same three scans.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/identity_native/diagnose.py"
+      ]
+    }
+  }
+]

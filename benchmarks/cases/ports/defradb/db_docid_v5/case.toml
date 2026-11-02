@@ -1,0 +1,20 @@
+source = "ports/defradb/docid_v5/uuid.vive"
+procedure = "docid_v5"
+description = "Hash the fixed namespace and each stored 59-byte CID string into a UUIDv5 seed"
+evidence = "benchmarks/studies/defradb/identity_index/source/identity/seed-bench.c"
+cpp_symbol = "cpp_stored_docid_v5"
+rust_symbol = "rust_stored_docid_v5"
+cpp_standard = "c++20"
+source_builder = "source.py"
+support = ["benchmarks/cases/ports/defradb/identity_frames.hpp"]
+
+[files]
+"seed.frames" = "benchmarks/studies/defradb/identity_index/fixtures/seed.frames"
+
+[[cases]]
+name = "db-docid-v5-stored-journal"
+shape = "59-stored-names"
+unit = "stored seed"
+units_per_call = 59
+probe_calls = 2
+max_calls = 64

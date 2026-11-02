@@ -1,0 +1,19 @@
+source = "ports/defradb/cid_text/encode.vive"
+procedure = "encode"
+description = "Format the 59 stored CIDv1 binary frames as lower-case multibase base32"
+evidence = "benchmarks/studies/defradb/identity_index/source/identity/text-bench.c"
+cpp = "benchmarks/studies/defradb/identity_index/source/identity/cid-text.cpp"
+cpp_symbol = "vive_cid_text"
+rust_symbol = "rust_stored_cid_text"
+support = ["benchmarks/cases/ports/defradb/identity_frames.hpp"]
+
+[files]
+"text.frames" = "benchmarks/studies/defradb/identity_index/fixtures/text.frames"
+
+[[cases]]
+name = "db-cid-text-stored-journal"
+shape = "59-stored-cids"
+unit = "stored CID"
+units_per_call = 59
+probe_calls = 4
+max_calls = 512
