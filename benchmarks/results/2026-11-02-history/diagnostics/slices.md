@@ -48,6 +48,16 @@ The input is a 496-word mixed suffix with rank zero. The endpoint scan in core/s
 
 Native Callgrind counted 6,484 instructions, 996 reads and 995 conditional branches for the original endpoint. Rust used 2,504/505/566. The direction-specialized scratch variant gave 2,608/504/565 in the earlier marked driver. Hoisting bounds checks alone cut the instruction count substantially while leaving wall time unchanged. Restrict direction/value specialization to a known pure typed comparator. A general comparator can inspect identities and refuse.
 
+## Interior ranks, word joins and ordered ranges
+
+On the mixed 496-word suffix, the stock interior selector made 3,392 comparisons and 3,027 swaps, including 11 group-of-five fallback stages. Giving its cheap pivot an unlimited budget reduced that to 1,681 comparisons and 1,679 swaps, and time fell from 5,457 to 2,979 ns. The same change increased the mountain input from 6,838 to 32,301 ns and raised swaps from 3,893 to 30,895. The duplicate-rich input finished in one partition without using the fallback. An improved pivot must preserve the adversarial safeguard.
+
+The generic and bulk word-join workers produce the same 268-word digest for four 64-word parts. In the first clean Xeon cohort the measured operation took 298.6 ns through the generic worker and 57.1 ns through the bulk worker. Clang++ took 81.5/81.6 ns and Rust 49.6/49.5 ns with the same inputs. For 64 four-word parts the Vive times were 391.3/400.9 ns.
+
+The clean V2 ordered-set control at 128 entries measured 3,959/5,218/1,843 ns for Vive/Clang++/Rust construction and disposal. Each additional bounded alternating range cost approximately 303/67/47 ns. Comparing sixteen full walks with one gave 1,848/436/301 ns per additional walk. Vive requested two additional heap buffers per nonempty range. Both controls reused their tree storage.
+
+At 64 long ordered packed keys, constructing and disposing of the tree without querying cost 7,932/6,043/3,705 ns in Vive/Clang++/Rust. Each additional 64-query pass added about 4,144/2,387/3,173 ns, compared with 2,017/2,116/2,849 ns on short keys. Each query pass includes decoding and materializing the key before its bound probe. [Matched inputs, counters and timing samples](slice-ordered-phases.json.gz)
+
 ## Other control gaps
 
 * **One-step rotation.** The stdlib reverses two subranges, then reverses the full child. Saving one element and moving the rest once brings a 256-word rotation from 60.4 to 35.2 ns, alongside Clang++ 35.1 and Rust 36.3. For owning descriptors, the same change gave 45.7 ns from 112.1, alongside Clang++ 418 and Rust 47.9. Each variant passed every registered input and preserved the full digest.
