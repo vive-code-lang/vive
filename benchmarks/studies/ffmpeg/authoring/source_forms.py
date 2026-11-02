@@ -1,13 +1,12 @@
 """Recount the frozen container and codec sources using their original row boundaries."""
 import io
 import json
-import os
 import re
 import subprocess
-import sys
 import tarfile
 
 from accounting import same
+from benchmarks.tokenizer import python_command
 
 FFMPEG = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
 CONTAINERS = {"avi": "6026dac2b19fe0fdc0f434d86907b5203c670a94",
@@ -70,9 +69,8 @@ def early_counter(root, directory, upstream, edition, retained):
     extract(root, revision, source_paths, directory)
     extract(root, edition, ["ports/ffmpeg/source_cost.py", "ports/ffmpeg/reference.py"], directory)
     port = directory / "ports/ffmpeg"
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(port), os.environ.get("PYTHONPATH", "")))}
-    fresh = json.loads(subprocess.check_output([sys.executable, "-B", port/"source_cost.py",
-                       "--upstream", upstream], cwd=directory, env=env))
+    fresh = json.loads(subprocess.check_output([*python_command(), port/"source_cost.py",
+                       "--upstream", upstream], cwd=directory))
     observed = {row["source"]: row for row in fresh["rows"]}
     expected = {row["source"]: row for row in retained["rows"]}
     same(observed, expected, expected)

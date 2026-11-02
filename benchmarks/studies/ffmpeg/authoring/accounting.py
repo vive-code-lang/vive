@@ -6,7 +6,7 @@ import subprocess
 import tarfile
 from types import SimpleNamespace
 
-import tiktoken
+from benchmarks.tokenizer import load_tokenizer
 
 
 def same(observed, retained, fields):
@@ -19,7 +19,7 @@ def forms(port, read):
     path = port/"authoring/resource-forms"
     saved = read(path/"results.json")
     study = runpy.run_path(str(path/"replay-tools/study.py"))
-    encodings = [tiktoken.get_encoding(n) for n in ("o200k_base","cl100k_base")]
+    encodings = [load_tokenizer().get_encoding(n) for n in ("o200k_base","cl100k_base")]
     def score(text):
         return {"bytes":len(text.encode()), **{e.name:len(e.encode(text)) for e in encodings}}
     def source(rev, name):

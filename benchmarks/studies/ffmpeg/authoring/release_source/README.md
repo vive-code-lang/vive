@@ -3,8 +3,10 @@
 The receiver recounts frozen Vive modules, upstream FFmpeg C functions, adapter and declaration files, original diff variants and regenerated SubRip C. It applies the counting method recorded for each subject, including complete files with comments, declarations through their closing delimiter, separately tokenized components and the original transcode lowering and transpose patches. The two named encodings are `o200k_base` and `cl100k_base`. The qualification used tiktoken 0.13.0. [Subjects, source extents and original values](inventory.json)
 
 ```sh
-./benchmarks/bench study ffmpeg-authoring-release-source --out /tmp/ffmpeg-release-source.json
+./benchmarks/bench study ffmpeg-authoring-release-source -- --tokenizer-env /path/to/venv --out /tmp/ffmpeg-release-source.json
 ```
+
+Select an environment containing tiktoken with `--tokenizer-env` or `VIVE_BENCH_TOKEN_ENV`. Command help and `--evidence-only` use only the Python standard library.
 
 An ordinary Vive checkout supplies the public Git objects. Each source entry records its original revision and path. A public witness is another reachable revision containing the same Git blob at that path. The study retains the original file bytes when public history has no matching blob. It also retains the uncommitted H.264 scalar control recovered from two identical copies in its original release cache. The snapshots preserve their source notices and license terms. FFmpeg inputs come from upstream commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. The receiver uses the primary checkout’s cached FFmpeg source, accepts `--ffmpeg-source /path/to/FFmpeg`, or downloads the required files at that public commit.
 

@@ -9,12 +9,12 @@ import sys
 import tarfile
 import tempfile
 
-import tiktoken
 
 ROOT = Path(__file__).resolve().parents[3]
 PORT = ROOT / "ports/ffmpeg"
 AUTH = PORT / "authoring"
-sys.path.insert(0, str(Path(__file__).with_name("authoring")))
+sys.path[:0] = [str(Path(__file__).with_name("authoring")), str(ROOT)]
+from benchmarks.tokenizer import load_tokenizer, python_command, select_environment
 from accounting import source_cost
 from source_forms import codecs, containers
 
@@ -36,6 +36,7 @@ def blob(revision, path):
 
 
 def size_and_tokens(text):
+    tiktoken = load_tokenizer()
     return {"bytes": len(text.encode()), **{name: len(tiktoken.get_encoding(name).encode(
         text, disallowed_special=())) for name in TOKENIZERS}}
 
@@ -65,7 +66,7 @@ def archive_json(path, member):
 def execute(script, args, work, label, expected_exit=0, media_pipes=False):
     log = work / (label + ".log")
     with log.open("w") as f:
-        runtime = [sys.executable]
+        runtime = python_command()
         if media_pipes and sys.platform == "darwin":
             runtime.append(Path(__file__).with_name("authoring")/"pipe_grader.py")
         job = subprocess.run([*runtime, script, *map(str, args)], stdout=f, stderr=f, cwd=ROOT)
@@ -89,7 +90,7 @@ def packets(kind, args, work):
         mapped = read(AUTH / "mapped.json")
         result["integrator_after_change"] = {"source": count(PCM, "pcm24.vive", mapped["candidates"][0]),
                                             "historical": mapped, "blind_submission": False}
-    if args.evidence_only:
+    if args.recount_only:
         return result
     native = args.native_c or args.cache / "authoring-pilot/toolchain/nativeC"
     if not pcm and not args.native_c:
@@ -135,7 +136,7 @@ def hflip_row(args, work):
     rows = [count(v["source_revision"],v["path"].removeprefix("ports/ffmpeg/"),
                   {"bytes":v["bytes"],**v["tokens"]}) for v in expected.values()]
     result = {"historical":record,"sources":rows,"attempts":"The independent C first submission passed without repair. The checked row was an existing release."}
-    if args.evidence_only: return result
+    if args.recount_only: return result
     release = args.release or args.cache/"releases"/record["checked_release"]
     oracle = work/"check.c"
     oracle.write_bytes(blob(record["checked_release"],"hflip/check.c"))
@@ -205,7 +206,7 @@ def scheduler(kind, args, work):
     result = {"historical":historical, "sources":rows, "attempts":attempts}
     if kind == "encode":
         result["source_parts"] = source_parts
-    if args.evidence_only: return result
+    if args.recount_only: return result
     if kind == "encode":
         root = stage(work,ENCODER_ORACLE)
         script = root/"ports/ffmpeg/encode/check.py"
@@ -259,6 +260,20 @@ def scheduler(kind, args, work):
     return result
 
 
+def retained_evidence(study):
+    from benchmarks.coverage import records
+    row = next(row for row in records() if row['id'] == 'ffmpeg-authoring-'+study)
+    observations = {}
+    for reference in row['evidence']:
+        if reference.endswith('.json'):
+            if ':' in reference:
+                data = subprocess.check_output(['git', '-C', ROOT, 'show', reference])
+            else:
+                data = (ROOT/reference).read_bytes()
+            observations[reference] = json.loads(data)
+    return {'study': study, 'mode': 'retained evidence', 'model_calls': 0, 'observations': observations}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("study",choices=("pcm24","paeth","hflip-row","encode","transcode","recode","resource-forms","recode-source","hflip-source","parallel-source","container-source","codec-source","av-source"))
@@ -272,10 +287,20 @@ def main():
     p.add_argument("--mapped-compiler-revision",help="revision of an explicitly selected packed PCM24 compiler")
     p.add_argument("--release",type=Path,help="selected checked/pair directory for the command study")
     p.add_argument("--c-pair",type=Path,help="transcode first C grade directory")
-    p.add_argument("--evidence-only",action="store_true",help="recount retained sources and read historical outcomes without grading")
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument("--evidence-only",action="store_true",help="read the published source counts and grader observations")
+    modes.add_argument("--recount-only",action="store_true",help="recount retained sources with the selected tokenizer and skip grading")
+    p.add_argument("--tokenizer-env",type=Path,default=os.environ.get("VIVE_BENCH_TOKEN_ENV"),
+                   help="Python environment containing tiktoken for fresh source counts")
     p.add_argument("--work",type=Path,help="new directory to retain fresh grader reports and logs")
     p.add_argument("--out",type=Path,help="write the compact study report as JSON")
     args = p.parse_args()
+    if args.evidence_only:
+        text = json.dumps(retained_evidence(args.study), indent=2)+"\n"
+        if args.out: args.out.write_text(text)
+        else: print(text, end="")
+        return
+    select_environment(args.tokenizer_env)
     if args.native_c and not args.compiler_revision: p.error("--native-c requires --compiler-revision")
     if args.mapped_native_c and not args.mapped_compiler_revision: p.error("--mapped-native-c requires --mapped-compiler-revision")
     for option in ("cache","stock_build","release","c_pair","native_c","mapped_native_c","work"):
@@ -290,7 +315,7 @@ def main():
         elif args.study == "container-source": report = containers(ROOT,size_and_tokens)
         elif args.study == "codec-source": report = codecs(ROOT,work,args.cache,args.upstream,size_and_tokens)
         else: report = source_cost(args.study,work,ROOT,PORT,execute,read)
-        data = {"study":args.study,"tokenizers":list(TOKENIZERS),"tiktoken":tiktoken.__version__,
+        data = {"study":args.study,"tokenizers":list(TOKENIZERS),"tiktoken":load_tokenizer().__version__,
                 "model_calls":0,"metric":"Complete authored source tokens including comments. The historical trials did not measure billed model tokens or total agent work.", **report}
         text = json.dumps(data,indent=2)+"\n"
         if args.out: args.out.write_text(text)

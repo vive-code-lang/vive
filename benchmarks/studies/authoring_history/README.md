@@ -1,5 +1,7 @@
 # Source accounting and original compiler observers
 
+For a fresh source or editor-token count, select an environment containing tiktoken with `--tokenizer-env /path/to/venv` or `VIVE_BENCH_TOKEN_ENV`. Use `--evidence-only` on these five receivers to read their published observations with the standard library.
+
 The source studies recount the measured text with the original `cl100k_base` and `o200k_base` tokenizers. Each row identifies its source, the original selection, and the recorded result. Whole files, procedure bodies, selected declarations, comment-free forms and serialized editing context have different boundaries. Run the registered selectors with `./benchmarks/bench study ID`. Python needs `tiktoken` for the source rows.
 
 | Study | Original observation |

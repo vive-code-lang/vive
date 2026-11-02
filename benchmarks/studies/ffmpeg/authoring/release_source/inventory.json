@@ -130,7 +130,7 @@
       "project": "Vive",
       "revision": "39bfc57d670a6954a11874728009c935a09a2a65",
       "path": "ports/ffmpeg/bsf/vvc_annexb/ffmpeg.patch",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "39bfc57d670a6954a11874728009c935a09a2a65:ports/ffmpeg/bsf/vvc_annexb/filter.vive": {
       "project": "Vive",
@@ -142,19 +142,19 @@
       "project": "Vive",
       "revision": "39bfc57d670a6954a11874728009c935a09a2a65",
       "path": "ports/ffmpeg/bsf/vvc_annexb/vvc_annexb_adapter.h",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "39bfc57d670a6954a11874728009c935a09a2a65:ports/ffmpeg/bsf/vvc_annexb/vvc_annexb_vive.h": {
       "project": "Vive",
       "revision": "39bfc57d670a6954a11874728009c935a09a2a65",
       "path": "ports/ffmpeg/bsf/vvc_annexb/vvc_annexb_vive.h",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "39bfc57d670a6954a11874728009c935a09a2a65:ports/ffmpeg/bsf/vvc_annexb/wire.vive": {
       "project": "Vive",
       "revision": "39bfc57d670a6954a11874728009c935a09a2a65",
       "path": "ports/ffmpeg/bsf/vvc_annexb/wire.vive",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "3e702e580be6276bbf4c9f949e09d383402c90a4:ports/ffmpeg/surface/paeth.vive": {
       "project": "Vive",
@@ -352,7 +352,7 @@
       "project": "Vive",
       "revision": "791357c577bd5a568c77dcf618917a6d9f702400",
       "path": "ports/ffmpeg/bsf/hevc_annexb/ffmpeg.patch",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "791357c577bd5a568c77dcf618917a6d9f702400:ports/ffmpeg/bsf/hevc_annexb/filter.vive": {
       "project": "Vive",
@@ -364,19 +364,19 @@
       "project": "Vive",
       "revision": "791357c577bd5a568c77dcf618917a6d9f702400",
       "path": "ports/ffmpeg/bsf/hevc_annexb/hevc_annexb_adapter.h",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "791357c577bd5a568c77dcf618917a6d9f702400:ports/ffmpeg/bsf/hevc_annexb/hevc_annexb_vive.h": {
       "project": "Vive",
       "revision": "791357c577bd5a568c77dcf618917a6d9f702400",
       "path": "ports/ffmpeg/bsf/hevc_annexb/hevc_annexb_vive.h",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "791357c577bd5a568c77dcf618917a6d9f702400:ports/ffmpeg/bsf/hevc_annexb/wire.vive": {
       "project": "Vive",
       "revision": "791357c577bd5a568c77dcf618917a6d9f702400",
       "path": "ports/ffmpeg/bsf/hevc_annexb/wire.vive",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "791357c577bd5a568c77dcf618917a6d9f702400:ports/ffmpeg/bsf/nal_framing.vive": {
       "project": "Vive",
@@ -436,7 +436,7 @@
       "project": "Vive",
       "revision": "7f1e5e2d885611181ed6bf0c35f64364efcd6705",
       "path": "ports/ffmpeg/bsf/h264_annexb/annexb_vive.h",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "7f1e5e2d885611181ed6bf0c35f64364efcd6705:ports/ffmpeg/bsf/h264_annexb/build.py": {
       "project": "Vive",
@@ -448,7 +448,7 @@
       "project": "Vive",
       "revision": "7f1e5e2d885611181ed6bf0c35f64364efcd6705",
       "path": "ports/ffmpeg/bsf/h264_annexb/ffmpeg.patch",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "7f1e5e2d885611181ed6bf0c35f64364efcd6705:ports/ffmpeg/bsf/h264_annexb/filter.vive": {
       "project": "Vive",
@@ -460,7 +460,7 @@
       "project": "Vive",
       "revision": "7f1e5e2d885611181ed6bf0c35f64364efcd6705",
       "path": "ports/ffmpeg/bsf/h264_annexb/h264_annexb_adapter.h",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "7f1e5e2d885611181ed6bf0c35f64364efcd6705:ports/ffmpeg/bsf/h264_annexb/wire.vive": {
       "project": "Vive",
@@ -616,7 +616,7 @@
       "project": "Vive",
       "revision": "8ff4a43ad5061380c153646b9c55d0ece67b32e8",
       "path": "ports/ffmpeg/bsf/mpeg4_unpack/wire.vive",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "92adcb674d2d3e2ded49af897c6c1d0cfd3dc5c3:ports/ffmpeg/results/transcode/ergonomics/media-forwarding.patch": {
       "project": "Vive",
@@ -694,7 +694,7 @@
       "project": "Vive",
       "revision": "93a5d2af68df5c093bc835a7f2e19300c7069b50",
       "path": "ports/ffmpeg/avutil/rational/float.vive",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "93a5d2af68df5c093bc835a7f2e19300c7069b50:ports/ffmpeg/avutil/rational/nearest.vive": {
       "project": "Vive",
@@ -706,13 +706,13 @@
       "project": "Vive",
       "revision": "93a5d2af68df5c093bc835a7f2e19300c7069b50",
       "path": "ports/ffmpeg/avutil/rational/rational.vive",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "93a5d2af68df5c093bc835a7f2e19300c7069b50:ports/ffmpeg/avutil/rational/rational_vive.h": {
       "project": "Vive",
       "revision": "93a5d2af68df5c093bc835a7f2e19300c7069b50",
       "path": "ports/ffmpeg/avutil/rational/rational_vive.h",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "93a5d2af68df5c093bc835a7f2e19300c7069b50:ports/ffmpeg/avutil/rational/reduce.vive": {
       "project": "Vive",
@@ -724,7 +724,7 @@
       "project": "Vive",
       "revision": "93a5d2af68df5c093bc835a7f2e19300c7069b50",
       "path": "ports/ffmpeg/avutil/rational/vive_rational.h",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "93a5d2af68df5c093bc835a7f2e19300c7069b50:ports/ffmpeg/swresample/clock.vive": {
       "project": "Vive",
@@ -778,7 +778,7 @@
       "project": "Vive",
       "revision": "983aa94b900856d23feb8ace2570a4a9ed104a68",
       "path": "ports/ffmpeg/avutil/rational/rational.vive",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "983aa94b900856d23feb8ace2570a4a9ed104a68:ports/ffmpeg/avutil/rational/reduce.vive": {
       "project": "Vive",
@@ -809,7 +809,7 @@
       "project": "Vive",
       "revision": "b27f42ba462ee9447a6b2806771546c916851a02",
       "path": "ports/ffmpeg/bsf/mjpeg2jpeg/filter.vive",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "b27f42ba462ee9447a6b2806771546c916851a02:ports/ffmpeg/bsf/mjpeg2jpeg/jfif_vive.h": {
       "project": "Vive",
@@ -881,7 +881,7 @@
       "project": "Vive",
       "revision": "c1985a1ad1f20da91dc4228df06f95d342219679",
       "path": "ports/ffmpeg/bsf/h264_annexb/ffmpeg.patch",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "c1985a1ad1f20da91dc4228df06f95d342219679:ports/ffmpeg/bsf/h264_annexb/filter.vive": {
       "project": "Vive",
@@ -1336,13 +1336,13 @@
       "project": "Vive",
       "revision": "f04dcd81e4246f7d8ff71082c66fe8e1c63ba732",
       "path": "ports/ffmpeg/wave/info.c",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "f04dcd81e4246f7d8ff71082c66fe8e1c63ba732:ports/ffmpeg/wave/info.vive": {
       "project": "Vive",
       "revision": "f04dcd81e4246f7d8ff71082c66fe8e1c63ba732",
       "path": "ports/ffmpeg/wave/info.vive",
-      "public_revision": "b883cb505f6ab153b629c808a1ce06ccf8e6392d"
+      "public_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
     },
     "fb2d9180ec5ec6ff065a5e751091ddd28f07d7f3:ports/ffmpeg/pcm/disc/disc.vive": {
       "project": "Vive",

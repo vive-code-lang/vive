@@ -11,7 +11,9 @@ import subprocess
 import tempfile
 import urllib.request
 
-import tiktoken
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+from benchmarks.tokenizer import load_tokenizer, select_environment
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
@@ -32,7 +34,7 @@ def measures(parts, join):
               "lines": sum(len(s.splitlines()) for s in parts),
               "words": sum(len(s.split()) for s in parts)}
     for name in ("o200k_base", "cl100k_base"):
-        encoder = tiktoken.get_encoding(name)
+        encoder = load_tokenizer().get_encoding(name)
         result[name] = sum(len(encoder.encode(s, disallowed_special=())) for s in parts)
     return result
 
@@ -122,7 +124,7 @@ def recount(manifest, sources):
                         "recounted": fresh, "fresh_only": supplemental,
                         "archived": record.get("archived", {}), "existing_studies": record.get("existing_studies", []),
                         **({"additional_archived":record["additional_archived"]} if record.get("additional_archived") else {})})
-    return {"study": "ffmpeg-authoring-release-source", "tiktoken": tiktoken.__version__,
+    return {"study": "ffmpeg-authoring-release-source", "tiktoken": load_tokenizer().__version__,
             "tokenizers": ["o200k_base", "cl100k_base"], "records": records,
             "indexed_values": sum(r["indexed_values"] for r in records),
             "indexed_recounted": sum(len(r["recounted"]) - len(r["additional_recounted"]) for r in records),
@@ -139,18 +141,26 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--repo", type=Path, default=ROOT)
     p.add_argument("--ffmpeg-source", type=Path, help="unmodified FFmpeg 8.1.1 source checkout")
+    p.add_argument("--tokenizer-env", type=Path, default=os.environ.get("VIVE_BENCH_TOKEN_ENV"),
+                   help="Python environment containing tiktoken for the source recount")
+    p.add_argument("--evidence-only", action="store_true", help="read the published source qualification")
     p.add_argument("--out", type=Path)
     args = p.parse_args()
-    manifest = json.loads((HERE / "inventory.json").read_text())
-    source = args.ffmpeg_source
-    if source is None:
-        common = Path(subprocess.check_output(["git", "-C", args.repo, "rev-parse",
-            "--path-format=absolute", "--git-common-dir"], text=True).strip())
-        cached = common.parent / ".research-cache/ffmpeg" / ("FFmpeg-" + UPSTREAM)
-        if cached.is_dir():
-            source = cached
-    with tempfile.TemporaryDirectory(prefix="vive-release-source-") as temp:
-        report = recount(manifest, Sources(manifest["sources"], args.repo, source, Path(temp)))
+    if args.evidence_only:
+        report = {"study": "ffmpeg-authoring-release-source", "mode": "retained evidence",
+                  "observation": json.loads((HERE / "qualification.json").read_text())}
+    else:
+        select_environment(args.tokenizer_env)
+        manifest = json.loads((HERE / "inventory.json").read_text())
+        source = args.ffmpeg_source
+        if source is None:
+            common = Path(subprocess.check_output(["git", "-C", args.repo, "rev-parse",
+                "--path-format=absolute", "--git-common-dir"], text=True).strip())
+            cached = common.parent / ".research-cache/ffmpeg" / ("FFmpeg-" + UPSTREAM)
+            if cached.is_dir():
+                source = cached
+        with tempfile.TemporaryDirectory(prefix="vive-release-source-") as temp:
+            report = recount(manifest, Sources(manifest["sources"], args.repo, source, Path(temp)))
     data = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if args.out:
         args.out.write_text(data)
