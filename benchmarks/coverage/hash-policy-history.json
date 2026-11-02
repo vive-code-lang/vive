@@ -1,0 +1,150 @@
+[
+  {
+    "id": "hash-policy-initial-instructions",
+    "source": "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/hash-bound/README.md",
+    "title": "User-defined hash policy instructions for initial lazy map and set",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policies/README.md",
+      "benchmarks/studies/stdlib/hash_policies/original.json",
+      "7b4ae56b:core/bench/hash-bound/words.vive",
+      "benchmarks/studies/stdlib/hash_policies/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Callgrind brackets the complete owned-salt map or set, including both insert offers, reserve, lookup, extraction, destruction and the final digest. Default grades two original profiles. --full selects the original finite grid. The unification comparison holds the dense library source fixed.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policies/run.py",
+        "initial"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-capacity-instructions",
+    "source": "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/hash-bound/README.md",
+    "title": "User-defined hash policy instructions for lazy and reserved Rust map and set",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policies/README.md",
+      "benchmarks/studies/stdlib/hash_policies/original.json",
+      "e2d4c4c9:core/bench/hash-bound/words.vive",
+      "benchmarks/studies/stdlib/hash_policies/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Callgrind brackets the complete owned-salt map or set, including both insert offers, reserve, lookup, extraction, destruction and the final digest. Default grades two original profiles. --full selects the original finite grid. The unification comparison holds the dense library source fixed.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policies/run.py",
+        "capacity"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-clang-instructions",
+    "source": "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/hash-bound/README.md",
+    "title": "User-defined hash policy instructions for Clang GNU node and Boost flat tables",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policies/README.md",
+      "benchmarks/studies/stdlib/hash_policies/original.json",
+      "39bd396e:core/bench/hash-bound/words.vive",
+      "benchmarks/studies/stdlib/hash_policies/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Callgrind brackets the complete owned-salt map or set, including both insert offers, reserve, lookup, extraction, destruction and the final digest. Default grades two original profiles. --full selects the original finite grid. The unification comparison holds the dense library source fixed.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policies/run.py",
+        "clang"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-dense-instructions",
+    "source": "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/hash-bound/README.md",
+    "title": "Earlier and dense user-defined hash chains against GNU node and Boost flat tables",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policies/README.md",
+      "benchmarks/studies/stdlib/hash_policies/original.json",
+      "benchmarks/studies/stdlib/hash_policies/qualification.json.gz",
+      "3b650738:core/std/hash_policy.vive",
+      "e69aebe3:core/std/hash_policy.vive",
+      "5f1f3995:core/bench/hash-bound/stock.cpp"
+    ],
+    "cases": [],
+    "scope": "Reissue the exact 3b650738 and e69aebe3 libraries with the common 3b8caf05 Core compiler. Measure both checked tables and both Clang C++ controls over the eight original lazy/reserved histories. The independently retained 384-process elapsed table is exposed by --history.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policies/run.py",
+        "dense"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-unification-instructions",
+    "source": "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/hash-bound/README.md",
+    "title": "User-defined hash policy instructions for dense map and set before and after Core unification",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policies/README.md",
+      "benchmarks/studies/stdlib/hash_policies/original.json",
+      "e69aebe3:core/bench/hash-bound/words.vive",
+      "benchmarks/studies/stdlib/hash_policies/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Callgrind brackets the complete owned-salt map or set, including both insert offers, reserve, lookup, extraction, destruction and the final digest. Default grades two original profiles. --full selects the original finite grid. The unification comparison holds the dense library source fixed.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policies/run.py",
+        "unification"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-chain-order",
+    "source": "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/hash-bound/README.md",
+    "title": "Dense hash collision-chain order and key comparisons",
+    "metrics": [
+      "instructions",
+      "key-comparisons"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policies/README.md",
+      "e69aebe3:core/std/hash_policy.vive",
+      "e69aebe3:core/bench/hash-bound/stock.cpp",
+      "benchmarks/studies/stdlib/hash_policies/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Compare tail/head insertion and order-preserving/reversing rehash, and measure two valid-input controls that remove only the directory bound and live-slot check in policy_find. Count key comparisons by phase. Separate uninstrumented programs report whole-history guest instructions. The default runs the original reserved 256-key collision set.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policies/run.py",
+        "unification",
+        "--chain-order"
+      ]
+    }
+  }
+]
