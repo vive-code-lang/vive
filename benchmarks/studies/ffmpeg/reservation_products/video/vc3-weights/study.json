@@ -1,0 +1,81 @@
+{
+  "id": "vc3-weights",
+  "title": "Registered VC-3 decoder with changing two-plane weight maps",
+  "sources": {
+    "port": {
+      "base": "90bbbd0bf7f6970042922a076ebc3a3054dce5f9",
+      "revision": "b3623e96b2bc6f29be6a139db60f69eb2faacd83",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/dnxhd/build.py",
+        "ports/ffmpeg/dnxhd/dnxhd_adapter.h",
+        "ports/ffmpeg/dnxhd/dnxhd_vive.h",
+        "ports/ffmpeg/dnxhd/encoder.vive",
+        "ports/ffmpeg/dnxhd/ffmpeg.patch",
+        "ports/ffmpeg/dnxhd/fields.vive",
+        "ports/ffmpeg/dnxhd/header.vive",
+        "ports/ffmpeg/dnxhd/parser.vive",
+        "ports/ffmpeg/dnxhd/profile.vive",
+        "ports/ffmpeg/dnxhd/quant.vive",
+        "ports/ffmpeg/dnxhd/rows.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "directory": "source"
+    },
+    "previous": {
+      "base": "90bbbd0bf7f6970042922a076ebc3a3054dce5f9",
+      "revision": "5ec24c068248665d5ae73db0aaf004b1fabde6d8",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/dnxhd/build.py",
+        "ports/ffmpeg/dnxhd/dnxhd_adapter.h",
+        "ports/ffmpeg/dnxhd/dnxhd_vive.h",
+        "ports/ffmpeg/dnxhd/encoder.vive",
+        "ports/ffmpeg/dnxhd/ffmpeg.patch",
+        "ports/ffmpeg/dnxhd/fields.vive",
+        "ports/ffmpeg/dnxhd/header.vive",
+        "ports/ffmpeg/dnxhd/parser.vive",
+        "ports/ffmpeg/dnxhd/profile.vive",
+        "ports/ffmpeg/dnxhd/quant.vive",
+        "ports/ffmpeg/dnxhd/rows.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "directory": "previous"
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "previous": "previous/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "packages": {
+    "dnxhd": "CONFIG_LIBVIVE_DNXHD"
+  },
+  "codec_objects": [
+    "dnxhddec"
+  ],
+  "clients": {
+    "registered": "../vc3-decoder/registered.c"
+  },
+  "expanded_upstream": true,
+  "inputs": {},
+  "scope": "Registered VC-3 decoder with changing two-plane weight maps in the registered FFmpeg 8.1.1 caller.",
+  "arm_sources": {
+    "previous": "previous"
+  },
+  "arm_issuers": {
+    "previous": "after"
+  },
+  "codec_headers": [
+    "dnxhddata.h"
+  ]
+}

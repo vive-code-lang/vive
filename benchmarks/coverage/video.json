@@ -2093,5 +2093,84 @@
         "original-decoder"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vc3-weights",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/study.json",
+    "title": "VC-3 registered decoder with scaled luma and chroma weights",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-decoder/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-weights.json.gz"
+    ],
+    "cases": [
+      "ffmpeg-vc3-weights-changing",
+      "ffmpeg-vc3-weights-held"
+    ],
+    "scope": "Registered VC-3 decoder with changing two-plane weight maps in the registered FFmpeg 8.1.1 caller.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vc3-weights"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vc3-weight-clock",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
+    "title": "VC-3 changing and held two-plane macroblock updates",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-direct-original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-direct-public.json.gz"
+    ],
+    "cases": [
+      "ffmpeg-vc3-weights-changing",
+      "ffmpeg-vc3-weights-held"
+    ],
+    "scope": "Execute the original R50 or R51 clients and compare complete table or frame outputs before timing. The fixed-address study rechecks all 2,205 text addresses.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
+        "direct"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vc3-weight-fixed-address",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
+    "title": "VC-3 registered decoders with fixed text addresses",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-fixed-address-original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-fixed-address-public.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/public_products.py"
+    ],
+    "cases": [],
+    "scope": "Execute the original R50 or R51 clients and compare complete table or frame outputs before timing. The fixed-address study rechecks all 2,205 text addresses. Source-built registered decoders also swap equal-sized weight export sections and check the complete common function-address map before decoding.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
+        "fixed-address"
+      ]
+    }
   }
 ]
