@@ -1,0 +1,25 @@
+source = "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/source/ports/ffmpeg/vp6/models/four_tap.vive"
+source_builder = "source.py"
+legacy_storage = true
+procedure = "vp6_filter_diag4"
+description = "The registered scalar VP6 diagonal callback reconstructs one 8×8 block from eleven source rows, with separate horizontal and vertical four-tap weights."
+evidence = "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/README.md"
+
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"blocks.bin" = "benchmarks/cases/ports/ffmpeg/video/video_vp6_diagonal/blocks.bin"
+
+[[cases]]
+name = "ffmpeg-vp6-diagonal-positive-pitch"
+shape = "positive"
+unit = "block"
+units_per_call = 1
+probe_calls = 2048
+
+[[cases]]
+name = "ffmpeg-vp6-diagonal-negative-pitch"
+shape = "negative"
+unit = "block"
+units_per_call = 1
+probe_calls = 2048
