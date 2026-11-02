@@ -1,0 +1,7 @@
+# Source provenance
+
+The public base is `c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd`. The shared FFmpeg preparation stages its archived `probe-after` and `caf` profiles. This directory records the additional source changes needed for the streaming probe at `6dfaa272745a3949843938ea3bb82468867e03be` and the registered CAF reader and writer at `7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d`. The manifest lists the checked imports, host files and public-base files used in each overlay. [Source inventory](profiles.json) · [Shared source preparation](../../sources/README.md)
+
+The AMR format at `02ec1af23e9de726304d218088eceb2f6ef15925` and the AMR parser at `af82be0face86a1bc2c64897b4ad13039ccd408a` are both in public Vive Git history. The preparation command reads their source directly from Git. The Core compiler and runtime for these two registrations come from the AMR format revision. The Core implementation in both historical revisions is identical.
+
+The staged source preserves each original file's copyright and license terms. The CAF and AMR port files derived from FFmpeg retain their LGPL notices. Original Vive tools and compiler sources retain the project's Apache 2.0 license with the LLVM exception. The staging command includes the project license, notice and upstream FFmpeg license texts. The FATE AMR media is fetched separately from its pinned public mirror. [Vive licensing](../../../../../docs/licensing.md)

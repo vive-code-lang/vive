@@ -1,0 +1,93 @@
+{
+  "public_base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "profiles": {
+    "probe-stream": {
+      "revision": "6dfaa272745a3949843938ea3bb82468867e03be",
+      "base_profile": "probe-after",
+      "public_files": [
+        "ports/ffmpeg/probe/read.c"
+      ],
+      "files": [
+        "ports/ffmpeg/aiff/container.vive",
+        "ports/ffmpeg/aiff/packet.vive",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive",
+        "ports/ffmpeg/pcm/format/packet.vive",
+        "ports/ffmpeg/probe/bench.py",
+        "ports/ffmpeg/probe/build.py",
+        "ports/ffmpeg/probe/main.c",
+        "ports/ffmpeg/probe/probe.h",
+        "ports/ffmpeg/probe/probe.vive",
+        "ports/ffmpeg/probe/raw.vive",
+        "ports/ffmpeg/probe/read.c",
+        "ports/ffmpeg/probe/stream_check.py",
+        "ports/ffmpeg/probe/writer.c"
+      ]
+    },
+    "caf-variants": {
+      "revision": "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d",
+      "base_profile": "caf",
+      "public_files": [
+        "core/std/bit_reader.vive",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive",
+        "ports/ffmpeg/h264_entropy/bits.vive",
+        "ports/ffmpeg/h264_nal.vive",
+        "ports/ffmpeg/matroska/aac_ffv1.vive",
+        "ports/ffmpeg/matroska/codecs.vive",
+        "ports/ffmpeg/matroska/ebml.vive",
+        "ports/ffmpeg/mov/seek.vive",
+        "ports/ffmpeg/mov/size_field.vive",
+        "ports/ffmpeg/mov/tables.vive",
+        "ports/ffmpeg/mpaudio/frame.vive",
+        "ports/ffmpeg/opus/packet.vive",
+        "ports/ffmpeg/probe/avc.vive"
+      ],
+      "files": [
+        "core/std/bit_reader.vive",
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/aac/rates.vive",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/samplefmt/rate.vive",
+        "ports/ffmpeg/avutil/time/time.vive",
+        "ports/ffmpeg/caf/aac_cookie.vive",
+        "ports/ffmpeg/caf/build.py",
+        "ports/ffmpeg/caf/check.py",
+        "ports/ffmpeg/caf/chunks.vive",
+        "ports/ffmpeg/caf/cookies.vive",
+        "ports/ffmpeg/caf/ffmpeg.patch",
+        "ports/ffmpeg/caf/fixed_table.vive",
+        "ports/ffmpeg/caf/format.vive",
+        "ports/ffmpeg/caf/frames.vive",
+        "ports/ffmpeg/caf/index.vive",
+        "ports/ffmpeg/caf/index_check.py",
+        "ports/ffmpeg/caf/index_client.c",
+        "ports/ffmpeg/caf/info.vive",
+        "ports/ffmpeg/caf/vive_caf.h",
+        "ports/ffmpeg/h264_entropy/bits.vive",
+        "ports/ffmpeg/h264_nal.vive",
+        "ports/ffmpeg/matroska/aac_ffv1.vive",
+        "ports/ffmpeg/matroska/codecs.vive",
+        "ports/ffmpeg/matroska/ebml.vive",
+        "ports/ffmpeg/mov/aac_edit.vive",
+        "ports/ffmpeg/mov/avc_edit.vive",
+        "ports/ffmpeg/mov/avc_key.vive",
+        "ports/ffmpeg/mov/chan.vive",
+        "ports/ffmpeg/mov/mp3.vive",
+        "ports/ffmpeg/mov/registered/ctts_run.vive",
+        "ports/ffmpeg/mov/registered/handbrake.vive",
+        "ports/ffmpeg/mov/registered/mp3_packet.vive",
+        "ports/ffmpeg/mov/registered/packet_flags.vive",
+        "ports/ffmpeg/mov/registered/sync_sample.vive",
+        "ports/ffmpeg/mov/seek.vive",
+        "ports/ffmpeg/mov/size_field.vive",
+        "ports/ffmpeg/mov/tables.vive",
+        "ports/ffmpeg/mpaudio/frame.vive",
+        "ports/ffmpeg/opus/packet.vive",
+        "ports/ffmpeg/probe/avc.vive",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/upstream/filter_input_layout.patch"
+      ]
+    }
+  }
+}
