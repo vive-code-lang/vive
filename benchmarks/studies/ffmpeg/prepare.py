@@ -37,6 +37,11 @@ def stage(repo, dest, case):
         inventory=json.loads((HERE/'sources/revisions.json').read_text())
         snapshot=inventory['profiles'][case]
         base=inventory['base']
+    return stage_snapshot(repo,dest,case,base,snapshot,HERE/'sources'/(case+'.patch'),
+                          with_ffmpeg=not case.startswith('issuer-'))
+
+
+def stage_snapshot(repo,dest,case,base,snapshot,patch,with_ffmpeg=True):
     revision=snapshot['revision']
     target=dest/case
     if (target/'revision').is_file() and (target/'revision').read_text().strip()==revision:
@@ -44,7 +49,7 @@ def stage(repo, dest, case):
     dest.mkdir(parents=True,exist_ok=True)
     available=set(subprocess.check_output(['git','-C',repo,'ls-tree','-r','--name-only',base],text=True).splitlines())
     paths=[f for f in snapshot['files'] if f in available]
-    if not case.startswith('issuer-'):
+    if with_ffmpeg:
         paths.extend(sorted(path for path in available if path.startswith('ports/ffmpeg/upstream/licenses/')))
     with tempfile.TemporaryDirectory(dir=dest,prefix=case+'-stage-') as tmp:
         folder=Path(tmp)/'source'
@@ -52,7 +57,6 @@ def stage(repo, dest, case):
         archive=Path(tmp)/'source.tar'
         subprocess.run(['git','-C',repo,'archive','--output',archive,base,'LICENSE','NOTICE',*paths],check=True)
         subprocess.run(['tar','-xf',archive,'-C',folder],check=True)
-        patch=HERE/'sources'/(case+'.patch')
         if patch.is_file() and patch.stat().st_size:
             env=dict(os.environ,GIT_CEILING_DIRECTORIES=str(folder.parent))
             subprocess.run(['git','apply','--whitespace=nowarn',patch],cwd=folder,env=env,check=True)
