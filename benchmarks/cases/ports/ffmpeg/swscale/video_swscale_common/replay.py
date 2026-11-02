@@ -205,7 +205,7 @@ def main():
     parser.add_argument("--calls", type=int, default=8)
     parser.add_argument("--blocks", type=int, default=6, help="zero verifies all outputs without timing")
     args = parser.parse_args()
-    args.compiler, args.stock_build = args.compiler.resolve(), args.stock_build.resolve()
+    args.compiler, args.stock_build = args.compiler.absolute(), args.stock_build.resolve()
     args.ffmpeg = (args.ffmpeg or args.stock_build / "ffmpeg").resolve()
     if args.calls < 1 or args.blocks < 0:
         parser.error("calls must be positive and blocks nonnegative")
