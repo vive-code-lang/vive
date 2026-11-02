@@ -1,0 +1,59 @@
+[
+  {
+    "id": "core-checked-lanes-cid-counter",
+    "source": "b5df8260c36f9208b1617c1a51c9fc84aace0bed:ports/defradb/block_sha256/digest.vive",
+    "title": "Compiler policies in the Rust76 parent-block content ID operation",
+    "metrics": [
+      "marked guest instructions for 128 complete registered CIDs",
+      "native and guest CID and canonical-block round trip"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes_cid/original.json.gz",
+      "benchmarks/studies/core/checked_lanes_cid/issuer-sources.json.xz",
+      "benchmarks/studies/core/checked_lanes_cid/cid_measure.rs"
+    ],
+    "cases": [
+      "defradb-sha256-parent"
+    ],
+    "scope": "The original Rust76 database API computes the content ID of the complete canonical 334-byte DAG-CBOR parent 128 times. The default compares the held and integrated Clang-issued procedures at the public compiler crossing. --all runs all 53 observations across 12 source treatments. --comparison matched runs the pre- and post-unification compilers, Clang++ and upstream Rust through that same method.",
+    "requires": [
+      "Linux x86-64, Clang/Clang++ 18, GCC 13, Valgrind with headers, Lean 4.19.0 and Cargo with the pinned upstream Rust76 source"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes_cid/run.py"
+      ]
+    }
+  },
+  {
+    "id": "core-checked-lanes-cid-clock",
+    "source": "b5df8260c36f9208b1617c1a51c9fc84aace0bed:ports/defradb/block_sha256/digest.vive",
+    "title": "Native registered Rust76 parent-block content ID generation",
+    "metrics": [
+      "application wall and process CPU ns per full CID",
+      "original 24 balanced admitted blocks, 848 children",
+      "complete canonical CID and parent-block round trip"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes_cid/original-clock.json.xz",
+      "benchmarks/studies/core/checked_lanes_cid/cid_clock.rs",
+      "benchmarks/studies/core/checked_lanes_cid/timestamps.c"
+    ],
+    "cases": [
+      "defradb-sha256-parent"
+    ],
+    "scope": "The genuine upstream database method checks the canonical parent, warms 1,024 calls and clocks repeated full CID generation. The default runs two Clang blocks with 4,096 calls per child. --original-order replays both historical host compilers and all 24 admitted block geometries at 131,072 calls. --comparison matched runs the frozen before/after Core against Clang++ and Rust through the same database method.",
+    "requires": [
+      "Linux x86-64, Clang/Clang++ 18, GCC 13, Lean 4.19.0 and Cargo with the pinned upstream Rust76 source"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes_cid/clock.py"
+      ]
+    }
+  }
+]

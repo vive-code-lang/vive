@@ -1,0 +1,310 @@
+{
+  "original_observations": 53,
+  "exact_source_Ir_matches": 53,
+  "matched": {
+    "before": 3669775,
+    "after": 3669775,
+    "cpp": 3393807,
+    "rust": 2242701
+  },
+  "panels": {
+    "23745": [
+      {
+        "role": "f916623e",
+        "cc": "clang-18",
+        "Ir": 9512847
+      },
+      {
+        "role": "f916623e",
+        "cc": "gcc-13",
+        "Ir": 6381711
+      },
+      {
+        "role": "e18edfba",
+        "cc": "clang-18",
+        "Ir": 9512847
+      },
+      {
+        "role": "e18edfba",
+        "cc": "gcc-13",
+        "Ir": 6381711
+      },
+      {
+        "role": "rust",
+        "cc": "rustc",
+        "Ir": 2242701
+      }
+    ],
+    "24189": [
+      {
+        "role": "e18edfba",
+        "cc": "clang-18",
+        "Ir": 9512847
+      },
+      {
+        "role": "e18edfba",
+        "cc": "gcc-13",
+        "Ir": 6381711
+      },
+      {
+        "role": "75c3bf02",
+        "cc": "clang-18",
+        "Ir": 6218127
+      },
+      {
+        "role": "75c3bf02",
+        "cc": "gcc-13",
+        "Ir": 4990863
+      },
+      {
+        "role": "rust",
+        "cc": "rustc",
+        "Ir": 2242701
+      }
+    ],
+    "24263": [
+      {
+        "role": "75c3bf02",
+        "cc": "clang-18",
+        "Ir": 6218127
+      },
+      {
+        "role": "75c3bf02",
+        "cc": "gcc-13",
+        "Ir": 4990863
+      },
+      {
+        "role": "ab8bbfe0",
+        "cc": "clang-18",
+        "Ir": 5232783
+      },
+      {
+        "role": "ab8bbfe0",
+        "cc": "gcc-13",
+        "Ir": 4990863
+      }
+    ],
+    "25000": [
+      {
+        "role": "ab8bbfe0",
+        "cc": "clang-18",
+        "Ir": 5232783
+      },
+      {
+        "role": "ab8bbfe0",
+        "cc": "gcc-13",
+        "Ir": 4990863
+      },
+      {
+        "role": "5862d1ff",
+        "cc": "clang-18",
+        "Ir": 4906255
+      },
+      {
+        "role": "5862d1ff",
+        "cc": "gcc-13",
+        "Ir": 4740239
+      }
+    ],
+    "25237": [
+      {
+        "role": "c4956ce9",
+        "cc": "clang-18",
+        "Ir": 4906255
+      },
+      {
+        "role": "c4956ce9",
+        "cc": "gcc-13",
+        "Ir": 4740239
+      },
+      {
+        "role": "d8c9986d",
+        "cc": "clang-18",
+        "Ir": 4070671
+      },
+      {
+        "role": "d8c9986d",
+        "cc": "gcc-13",
+        "Ir": 4740239
+      }
+    ],
+    "25260": [
+      {
+        "role": "c4956ce9",
+        "cc": "clang-18",
+        "Ir": 4906255
+      },
+      {
+        "role": "c4956ce9",
+        "cc": "gcc-13",
+        "Ir": 4740239
+      },
+      {
+        "role": "adad55a7",
+        "cc": "clang-18",
+        "Ir": 4906255
+      },
+      {
+        "role": "adad55a7",
+        "cc": "gcc-13",
+        "Ir": 4740239
+      }
+    ],
+    "25642": [
+      {
+        "role": "00cdaac7",
+        "cc": "clang-18",
+        "Ir": 4906255
+      },
+      {
+        "role": "00cdaac7",
+        "cc": "gcc-13",
+        "Ir": 4740239
+      },
+      {
+        "role": "352b1d65",
+        "cc": "clang-18",
+        "Ir": 4522255
+      },
+      {
+        "role": "352b1d65",
+        "cc": "gcc-13",
+        "Ir": 4460047
+      },
+      {
+        "role": "rust",
+        "cc": "rustc",
+        "Ir": 2242701
+      }
+    ],
+    "25738": [
+      {
+        "role": "00cdaac7",
+        "cc": "clang-18",
+        "Ir": 4906255
+      },
+      {
+        "role": "00cdaac7",
+        "cc": "gcc-13",
+        "Ir": 4740239
+      },
+      {
+        "role": "6e730498",
+        "cc": "clang-18",
+        "Ir": 3686671
+      },
+      {
+        "role": "6e730498",
+        "cc": "gcc-13",
+        "Ir": 4460047
+      }
+    ],
+    "25862": [
+      {
+        "role": "352b1d65",
+        "cc": "clang-18",
+        "Ir": 4522255
+      },
+      {
+        "role": "352b1d65",
+        "cc": "gcc-13",
+        "Ir": 4460047
+      },
+      {
+        "role": "ef2e443e",
+        "cc": "clang-18",
+        "Ir": 4517647
+      },
+      {
+        "role": "ef2e443e",
+        "cc": "gcc-13",
+        "Ir": 4453007
+      }
+    ],
+    "26076": [
+      {
+        "role": "c10c24f6",
+        "cc": "clang-18",
+        "Ir": 3267215
+      },
+      {
+        "role": "c10c24f6",
+        "cc": "gcc-13",
+        "Ir": 4019599
+      },
+      {
+        "role": "db4230f2",
+        "cc": "clang-18",
+        "Ir": 3682063
+      },
+      {
+        "role": "db4230f2",
+        "cc": "gcc-13",
+        "Ir": 4453007
+      },
+      {
+        "role": "c10c24f6",
+        "cc": "clang-18",
+        "Ir": 3267215
+      },
+      {
+        "role": "c10c24f6",
+        "cc": "gcc-13",
+        "Ir": 4019599
+      }
+    ],
+    "26802": [
+      {
+        "role": "0fc4136f",
+        "cc": "clang-18",
+        "Ir": 3064463
+      },
+      {
+        "role": "0fc4136f",
+        "cc": "gcc-13",
+        "Ir": 3829135
+      },
+      {
+        "role": "7008544e",
+        "cc": "clang-18",
+        "Ir": 3064463
+      },
+      {
+        "role": "7008544e",
+        "cc": "gcc-13",
+        "Ir": 3829135
+      }
+    ],
+    "26831": [
+      {
+        "role": "611f3aca",
+        "cc": "clang-18",
+        "Ir": 9512847
+      },
+      {
+        "role": "611f3aca",
+        "cc": "gcc-13",
+        "Ir": 6381711
+      },
+      {
+        "role": "655f462b",
+        "cc": "clang-18",
+        "Ir": 3682063
+      },
+      {
+        "role": "655f462b",
+        "cc": "gcc-13",
+        "Ir": 4453007
+      }
+    ]
+  },
+  "default_outer_seconds": 0.573,
+  "all_prepared_outer_seconds_4_jobs": 3.923,
+  "matched_prepared_outer_seconds_4_jobs": 0.509,
+  "checked_output": "128 complete canonical 334-byte parent CIDs matched per process, with the separate canonical-block round trip per linked product",
+  "retained_provider_comparison": {
+    "eight_original_emitted_C_units_equal": true,
+    "four_original_host_objects_text_equal": true,
+    "complete_original_object_matches": 0
+  }
+}

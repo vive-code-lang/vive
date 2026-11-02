@@ -8,11 +8,17 @@ import time
 MASK = (1 << 64) - 1
 
 
+def cpu_ticks(cpu):
+    if cpu is None:
+        return None, None
+    fields = next(line.split()[1:9] for line in Path("/proc/stat").read_text().splitlines()
+                  if line.startswith(f"cpu{cpu} "))
+    user, nice, system, idle, waiting, irq, softirq, steal = map(int, fields)
+    return user + nice + system + irq + softirq + steal, idle + waiting
+
+
 def busy(cpu):
-    if cpu is None: return None
-    line = next(l for l in Path("/proc/stat").read_text().splitlines() if l.startswith(f"cpu{cpu} "))
-    values = list(map(int, line.split()[1:]))
-    return sum(values[i] for i in (0, 1, 2, 5, 6, 7))
+    return cpu_ticks(cpu)[0]
 
 
 def child_cpu():
