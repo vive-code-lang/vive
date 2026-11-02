@@ -198,5 +198,101 @@
         "foreign-worker"
       ]
     }
+  },
+  {
+    "id": "core-foreign-parameter-exports",
+    "source": "49819a41a:ports/defradb/bootstrap_typed_client/session.vive",
+    "title": "Intact compiler instruction cost for the foreign parameter module",
+    "metrics": [
+      "whole nativeC Callgrind guest instructions",
+      "issued C/header bytes",
+      "fresh process wall and child CPU ns"
+    ],
+    "evidence": [
+      "6b23f859e:core/Vive/Values/Foreign/Parameters.lean",
+      "benchmarks/studies/core/compiler_exports/replay.py",
+      "benchmarks/studies/core/dev_loop/README.md"
+    ],
+    "cases": [],
+    "scope": "Issue the six original read-only exports in one export-local request. --full also issues the 41-file trusted DefraDB typed session. The historical compiler pair sees identical argv and normalized input paths. This observer counts the complete nativeC process independently of the withdraw/restore developer-loop timings.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Valgrind Callgrind",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "foreign-parameters"
+      ]
+    }
+  },
+  {
+    "id": "core-foreign-slot-exports",
+    "source": "f6b89aea9:ports/defradb/bootstrap_typed_client/session.vive",
+    "title": "Intact compiler instruction cost for foreign slot effects",
+    "metrics": [
+      "whole nativeC Callgrind guest instructions",
+      "issued C/header bytes",
+      "fresh process wall and child CPU ns"
+    ],
+    "evidence": [
+      "18e0c7858:core/Vive/Values/Foreign/SlotEffects.lean",
+      "benchmarks/studies/core/compiler_exports/replay.py",
+      "benchmarks/studies/core/dev_loop/README.md"
+    ],
+    "cases": [],
+    "scope": "Issue the six original read-only exports in one export-local request. --full also issues the 41-file trusted DefraDB typed session. The historical compiler pair sees identical argv and normalized input paths. This observer counts the complete nativeC process independently of the withdraw/restore developer-loop timings.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Valgrind Callgrind",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "foreign-slots"
+      ]
+    }
+  },
+  {
+    "id": "core-worker-function-exports",
+    "source": "cd285aeb2:ports/ffmpeg/wavpack/encoder/residual.vive",
+    "title": "Intact WavPack export cost for the native worker declaration split",
+    "metrics": [
+      "whole nativeC Callgrind guest instructions",
+      "issued C/header bytes",
+      "fresh process wall and child CPU ns"
+    ],
+    "evidence": [
+      "cd285aeb2:core/Vive/Values/Native/WorkerBody.lean",
+      "benchmarks/studies/core/compiler_exports/replay.py",
+      "benchmarks/studies/core/dev_loop/README.md"
+    ],
+    "cases": [],
+    "scope": "Reuse the original single export-many request for the residual WavPack word encoder and compare the two original compiler products at the same argv and source path. The original protected caller and development edit costs are separate selections.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Valgrind Callgrind",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "worker-functions"
+      ]
+    }
   }
 ]
