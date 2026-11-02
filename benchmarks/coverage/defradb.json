@@ -1714,7 +1714,9 @@
       "benchmarks/studies/defradb/fifo_source/README.md",
       "benchmarks/studies/defradb/fifo_source/query76.patch",
       "benchmarks/studies/defradb/fifo_source/window.patch",
-      "benchmarks/studies/defradb/fifo_source/application-oracles.json.gz"
+      "benchmarks/studies/defradb/fifo_source/application-oracles.json.gz",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/application/RESULTS.md",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/application/summary.json.gz"
     ],
     "cases": [],
     "scope": "Runs all 12 original queries on the rebuilt stock, checked raw-frame, typed and fused-window Rust76 releases when DEFRA_FIFO_PRODUCTS names their directory. Each arm receives a fresh copy of the same closed 2,051 SlowRows and 2,051 indexed FastRows store. The unindexed path deep-clones real Rust Docs. The requests use their original byte payloads. Every row, flag and cursor is checked against the independently saved full HTTP body after the clock. The stock official release runs by itself when the directory is omitted. The original 576-process archive and the live bounded replay are separate observations.",
@@ -1761,7 +1763,9 @@
       "benchmarks/studies/defradb/fifo_source/component/main.rs",
       "benchmarks/studies/defradb/fifo_source/component/control.cpp",
       "benchmarks/studies/defradb/fifo_source/component/measure.py",
-      "benchmarks/studies/defradb/fifo_source/component/profile.py"
+      "benchmarks/studies/defradb/fifo_source/component/profile.py",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/timing.jsonl.gz",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/profile/instructions.tsv"
     ],
     "cases": [],
     "scope": "Runs the original Rust VecDeque, C++ deque, composed Vive owned calls and fused Vive window on the 64-byte pinned Rust Doc and serde_json 1.0.149 when DEFRA_FIFO_PRODUCTS names the rebuilt directory. Each scan deep-clones 4,096 rows and verifies the independent retained-value digest at widths 1, 2, 65 and 1,025. Linux Callgrind collects inside the width-65 scan. Without the product directory the study builds the two native controls. HTTP request timing has its own registered study.",
