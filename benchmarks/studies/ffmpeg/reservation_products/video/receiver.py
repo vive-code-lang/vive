@@ -191,7 +191,16 @@ def encoder_jobs(study,products,arms,work):
             cache=products.cache/'historical/video-media';cache.mkdir(parents=True,exist_ok=True);source=cache/'Sequence_1-Apple_ProRes_422_Proxy.mov'
             if not source.is_file():
                 with urlopen('https://fate-suite.ffmpeg.org/prores/'+source.name,timeout=90) as response:source.write_bytes(response.read())
-        stream=products.inputs.get('encoder-stream',source);pipe=route=='stdin';input_path=stream if pipe else source
+        pipe=route=='stdin'
+        input_path=source
+        if pipe:
+            input_path=products.inputs.get('encoder-stream')
+            if input_path is None:
+                input_path=work/'encoder-stream.mov'
+                with input_path.open('wb') as stream:
+                    subprocess.run([program(study,products,'stock'),'-v','error','-nostdin','-i',source,
+                                    '-map','0:v:0','-c:v','copy','-movflags','frag_keyframe+empty_moov+default_base_moof',
+                                    '-f','mov','pipe:1'],stdout=stream,check=True)
         cmd={a:[program(study,products,a),'-nostdin','-v','error','-threads','1','-i','pipe:0' if pipe else input_path,'-map','0:v:0','-an','-frames:v','1','-vf','scale='+size,'-pix_fmt','yuv422p10le','-threads:v','1','-c:v','prores_ks' if ks else 'prores_aw','-movflags','frag_keyframe+empty_moov+default_base_moof','-f','mov','pipe:1'] for a in arms}
         def movie(path):
             data=bytes_observer(path)

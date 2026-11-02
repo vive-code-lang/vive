@@ -2,6 +2,8 @@
 
 Each family lives in `<area>/<family>/` and owns its inputs, original observer and qualification. A `study.json` names the arm executables and source roles. Its `driver.py` builds those products and returns the bounded jobs. The shared FFmpeg runner qualifies each job’s complete observable output before collecting alternating or rotating child timings.
 
+The [registered input guide](INPUTS.md) lists the source-build prerequisites, original public media and offline paths for 44 image, video, filter and subtitle families.
+
 ```sh
 python3 benchmarks/studies/ffmpeg/reservation_products/prepare.py list
 python3 benchmarks/studies/ffmpeg/reservation_products/prepare.py stage FAMILY --repo . --sources "$SOURCES"
