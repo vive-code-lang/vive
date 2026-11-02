@@ -255,5 +255,48 @@
         "port-rawvideo-callback"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-rawvideo-encoder",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/rawvideo-encoder/study.json",
+    "title": "Registered rawvideo encoder row copying on three r210 film frames",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered_cpu_ns",
+      "registered_wall_ns",
+      "packet_bytes",
+      "sampled_packet_bytes_sum"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/rawvideo-encoder/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/rawvideo-encoder.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/rawvideo-encoder/original-counts.json"
+    ],
+    "cases": [
+      "31x17-rgb24",
+      "320x180-rgb24",
+      "320x180-yuyv422",
+      "320x180-rgba64be",
+      "1280x720-rgb24",
+      "1280x720-yuyv422",
+      "1280x720-rgba64be"
+    ],
+    "scope": "R38 selected and previous encoder plus stock. Open and copy into aligned AVFrames before the measured registered send/receive/packet-unref loop. Verify all three complete packets against an independent format transform.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build rawvideo-encoder --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-rawvideo-encoder"
+      ]
+    }
   }
 ]
