@@ -34,6 +34,7 @@ For another CPU, `prepare` saves generated C, runtime sources, controls, driver 
     ./benchmarks/bench run --prepared /tmp/vive-inputs --out /tmp/vive-run --cpu 4
     ./benchmarks/bench run png-paeth --built /tmp/vive-run --out /tmp/vive-repeat --seed 71 --blocks 24
     ./benchmarks/bench report /tmp/vive-repeat/results.json
+    ./benchmarks/bench report /tmp/vive-repeat/results.json 'png-*' --rank before --limit 5
 
 `--cpu` pins native samples on Linux. On macOS the scheduler selects the CPU. Use a quiet machine for measurements. `check` executes the complete correctness preflight and compares the checksum of one actual call across arms. It saves the witnesses and failures in `verification.json`. Use `--quick` for eight paired blocks with a one-millisecond target, and `--representative` for the first input shape of each selected kernel. Omitting the latter runs every selected shape. Quoted case patterns and repeated `--area` arguments work across list, prepare, check and run.
 

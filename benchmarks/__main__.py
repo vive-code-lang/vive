@@ -13,7 +13,7 @@ import sys
 from .build import command, compile_native, prepare, revision
 from .catalog import Case, ROOT, case_rows, load_catalog, selected
 from .coverage import describe, in_areas, records, study
-from .measure import check_case, host, render, sample
+from .measure import check, host, render, sample
 
 
 def read(path):
@@ -104,6 +104,9 @@ def main(argv=None):
             p.add_argument("--sample-ms", type=float, help="target duration for the fastest arm")
     p = sub.add_parser("report")
     p.add_argument("result", type=Path)
+    p.add_argument("cases", nargs="*", help="case names or quoted patterns")
+    p.add_argument("--rank", choices=["before", "cpp", "rust"], help="largest after/baseline paired ratio first")
+    p.add_argument("--limit", type=int)
     p = sub.add_parser("diagnose")
     p.add_argument("case")
     p.add_argument("--out", type=Path, required=True, help="run directory containing build.json")
@@ -119,7 +122,20 @@ def main(argv=None):
             describe(rows, args.details)
         return
     if args.action == "report":
-        render(read(args.result))
+        report = read(args.result)
+        rows = report["results"]
+        if args.cases:
+            from fnmatch import fnmatchcase
+            rows = {name: row for name, row in rows.items() if any(fnmatchcase(name, p) for p in args.cases)}
+        if args.rank:
+            if not all(args.rank in row["after_over"] for row in rows.values()):
+                raise ValueError(f"the report contains no common {args.rank} baseline")
+            rows = dict(sorted(rows.items(), key=lambda item: item[1]["after_over"][args.rank]["median"], reverse=True))
+        if args.limit is not None:
+            rows = dict(list(rows.items())[:args.limit])
+        if not rows:
+            raise ValueError("no matching results")
+        render({**report, "results": rows})
         return
     if args.action == "diagnose":
         diagnose(args.out.resolve(), args.case, args.objdump)
@@ -170,16 +186,9 @@ def main(argv=None):
     write(out / "build.json", build)
     machine = host(args.cpu)
     if args.action == "check":
-        passed, failures = {}, {}
-        for case in cases:
-            product = build["products"][case.kernel]
-            try:
-                passed[case.name] = check_case(case, product, args.seed)
-                print(f"{case.name}: checked {', '.join(product['arms'])}", flush=True)
-            except (OSError, RuntimeError, ValueError) as error:
-                failures[case.name] = str(error)
-                print(f"{case.name}: {error}", file=sys.stderr, flush=True)
-        write(out / "verification.json", {"seed": args.seed, "checksums": passed, "failures": failures})
+        passed, failures = check(cases, build["products"], args.seed, args.jobs if args.cpu is None else 1)
+        write(out / "verification.json", {"suite_revision": meta["suite_revision"], "host": machine,
+              "compilers": meta["compilers"], "seed": args.seed, "checksums": passed, "failures": failures})
         if failures:
             raise RuntimeError(f"{len(failures)} cases failed. See {out / 'verification.json'}")
     if args.action == "run":

@@ -1,5 +1,6 @@
 """Paired native samples. Compilation, corpus construction and checking are outside the clock."""
 from contextlib import contextmanager, ExitStack
+from concurrent.futures import ThreadPoolExecutor
 import math
 import os
 import platform
@@ -109,6 +110,31 @@ def check_case(case, product, seed):
         if len(set(witnesses.values())) != 1:
             raise ValueError(f"{case.name}, seed {seed}: one-call checksums differ: {witnesses}")
         return witnesses["after"]
+
+
+def check(cases, products, seed, jobs):
+    groups = {}
+    for case in cases:
+        groups.setdefault(case.kernel, []).append(case)
+
+    def verify(group):
+        passed, failures = {}, {}
+        product = products[group[0].kernel]
+        for case in group:
+            try:
+                passed[case.name] = check_case(case, product, seed)
+                print(f"{case.name}: checked {', '.join(product['arms'])}", flush=True)
+            except (OSError, RuntimeError, ValueError) as error:
+                failures[case.name] = str(error)
+                print(f"{case.name}: {error}", flush=True)
+        return passed, failures
+
+    passed, failures = {}, {}
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        for witnesses, errors in pool.map(verify, groups.values()):
+            passed.update(witnesses)
+            failures.update(errors)
+    return passed, failures
 
 
 def calibrate(case, arms, run, sample_ms, seed):
