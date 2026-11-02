@@ -1,0 +1,63 @@
+source = "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/clamp_row.vive"
+source_builder = "source.py"
+legacy_storage = true
+procedure = "clamp_row"
+description = "FFmpeg maskedclamp checked pixel row with complete and partial byte views."
+evidence = "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/README.md"
+cpp_standard = "c++17"
+
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"row.hpp" = "benchmarks/cases/ports/ffmpeg/video/masked_rows/row.hpp"
+"row.rs" = "benchmarks/cases/ports/ffmpeg/video/masked_rows/row.rs"
+"workload.hpp" = "benchmarks/cases/ports/ffmpeg/video/masked_rows/workload.hpp"
+
+[[cases]]
+name = "ffmpeg-maskedclamp-u8-31"
+shape = "u8-31"
+unit = "written pixel"
+units_per_call = 31
+probe_calls = 512
+
+[[cases]]
+name = "ffmpeg-maskedclamp-u8-320"
+shape = "u8-320"
+unit = "written pixel"
+units_per_call = 320
+probe_calls = 512
+
+[[cases]]
+name = "ffmpeg-maskedclamp-u16le-320"
+shape = "u16le-320"
+unit = "written pixel"
+units_per_call = 320
+probe_calls = 512
+
+[[cases]]
+name = "ffmpeg-maskedclamp-u16be-31"
+shape = "u16be-31"
+unit = "written pixel"
+units_per_call = 31
+probe_calls = 512
+
+[[cases]]
+name = "ffmpeg-maskedclamp-u8-wide-capture"
+shape = "u8-wide-capture"
+unit = "written pixel"
+units_per_call = 31
+probe_calls = 512
+
+[[cases]]
+name = "ffmpeg-maskedclamp-short-reference"
+shape = "short-reference"
+unit = "written pixel"
+units_per_call = 30
+probe_calls = 512
+
+[[cases]]
+name = "ffmpeg-maskedclamp-odd-output"
+shape = "odd-output"
+unit = "written pixel"
+units_per_call = 30
+probe_calls = 512
