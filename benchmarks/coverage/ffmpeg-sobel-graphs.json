@@ -1,0 +1,89 @@
+[
+  {
+    "id": "ffmpeg-sobel-sqrt-graph-clock",
+    "source": "8d6856fa5215cbe97fb309e636dbb5079051fecf:core/NativeMain.lean",
+    "title": "Loaded HD Sobel with foreign and typed square root",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "registered graph CPU time",
+      "registered graph wall time",
+      "complete gray HD output"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/sobel_graphs/README.md",
+      "benchmarks/studies/ffmpeg/sobel_graphs/original.json.gz",
+      "benchmarks/studies/ffmpeg/sobel_graphs/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "One registered Sobel AVFilterGraph thread runs the original 1920\u00d71080 gray input, three warmup frames and a measured two-frame or original 16-frame interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/sobel_graphs/run.py",
+        "sqrt"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-sobel-multiview-graph-clock",
+    "source": "1667da9ec67536e287c3eca95ac5dce9fbf356cb:core/NativeMain.lean",
+    "title": "Loaded HD Sobel with the fixed, scalar and AVX-512 interiors",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "registered graph CPU time",
+      "registered graph wall time",
+      "complete gray HD output"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/sobel_graphs/README.md",
+      "benchmarks/studies/ffmpeg/sobel_graphs/original.json.gz",
+      "benchmarks/studies/ffmpeg/sobel_graphs/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "One registered Sobel AVFilterGraph thread runs the original 1920\u00d71080 gray input, three warmup frames and a measured two-frame or original 16-frame interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/sobel_graphs/run.py",
+        "multiview"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-sobel-fma-graph-clock",
+    "source": "benchmarks/studies/ffmpeg/sobel_frames/rows.vive",
+    "title": "Loaded HD Sobel with explicit FMA and checked word-sink versions",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "registered graph CPU time",
+      "registered graph wall time",
+      "complete gray HD output"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/sobel_graphs/README.md",
+      "benchmarks/studies/ffmpeg/sobel_graphs/original.json.gz",
+      "benchmarks/studies/ffmpeg/sobel_graphs/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "One registered Sobel AVFilterGraph thread runs the original 1920\u00d71080 gray input, three warmup frames and a measured two-frame or original 16-frame interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/sobel_graphs/run.py",
+        "fma"
+      ]
+    }
+  }
+]

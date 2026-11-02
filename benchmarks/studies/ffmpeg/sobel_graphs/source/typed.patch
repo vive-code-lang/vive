@@ -1,0 +1,93 @@
+--- a/rows.vive
++++ b/rows.vive
+@@ -147,43 +147,3 @@
+ refused:
+   return err
+ end
+-
+-# FFmpeg has a different callback for each byte depth and FP contraction
+-# policy. Keep these invariants outside the pixel loop across the C export.
+-proc sobel_byte in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word ok = err =
+-  locals step:word big:word peak:word fused:word
+-  set step 1
+-  set big 0
+-  set peak 255
+-  set fused 0
+-  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+-  return ok
+-end
+-
+-proc sobel_icl in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word ok = err =
+-  locals step:word big:word peak:word fused:word
+-  set step 1
+-  set big 0
+-  set peak 255
+-  set fused 1
+-  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+-  return ok
+-end
+-
+-proc sobel_half_le in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word peak:word ok = err =
+-  locals step:word big:word fused:word
+-  set step 2
+-  set big 0
+-  set fused 0
+-  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+-  return ok
+-end
+-
+-proc sobel_half_be in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word peak:word ok = err =
+-  locals step:word big:word fused:word
+-  set step 2
+-  set big 1
+-  set fused 0
+-  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+-  return ok
+-end
+--- a/sobel_adapter.h
++++ b/sobel_adapter.h
+@@ -12,19 +12,14 @@
+     size_t left = c[0] - base, center = c[1] - base, right = c[2] - base;
+     size_t bytes = (size_t)width * step;
+     size_t span = bytes + FFMAX3(left, center, right);
+-    uint32_t scale_bits = av_float2int(scale), bias_bits = av_float2int(bias);
+-    if (step == 2) {
+-        ViveSobelHalfRow *row = HAVE_BIGENDIAN ? vive_sobel_half_be : vive_sobel_half_le;
+-        return row(base, span, c[4] - center, span, c[7] - center, span, dst, bytes,
+-                   left, center, right, scale_bits, bias_bits, peak);
+-    }
++    ViveSobelRow *row = vive_sobel_row;
+ #if defined(VIVE_SOBEL_FMA_ROW)
+-    ViveSobelByteRow *row = fused ? vive_sobel_icl_fma : vive_sobel_byte;
+-#else
+-    ViveSobelByteRow *row = fused ? vive_sobel_icl : vive_sobel_byte;
++    if (fused)
++        row = vive_sobel_fma_row;
+ #endif
+-    return row(base, span, c[4] - center, span, c[7] - center, span, dst, bytes,
+-               left, center, right, scale_bits, bias_bits);
++    return row(base, span, c[4] - center, span, c[7] - center, span,
++               dst, bytes, left, center, right, step, HAVE_BIGENDIAN,
++               av_float2int(scale), av_float2int(bias), step == 1 ? UINT8_MAX : peak, fused);
+ }
+ 
+ #define SOBEL_CALLBACK(name, step, fused, native) \
+--- a/vive_sobel.h
++++ b/vive_sobel.h
+@@ -10,15 +10,7 @@
+                           uint64_t left, uint64_t center, uint64_t right, uint64_t step,
+                           uint64_t big, uint64_t scale, uint64_t bias, uint64_t peak, uint64_t fused);
+ ViveSobelRow vive_sobel_row;
+-typedef bool ViveSobelByteRow(const uint8_t *top, size_t ntop, const uint8_t *mid, size_t nmid,
+-                             const uint8_t *bot, size_t nbot, uint8_t *dst, size_t ndst,
+-                             uint64_t left, uint64_t center, uint64_t right, uint64_t scale, uint64_t bias);
+-typedef bool ViveSobelHalfRow(const uint8_t *top, size_t ntop, const uint8_t *mid, size_t nmid,
+-                             const uint8_t *bot, size_t nbot, uint8_t *dst, size_t ndst,
+-                             uint64_t left, uint64_t center, uint64_t right, uint64_t scale, uint64_t bias, uint64_t peak);
+-ViveSobelByteRow vive_sobel_byte, vive_sobel_icl;
+-ViveSobelHalfRow vive_sobel_half_le, vive_sobel_half_be;
+ #if defined(VIVE_SOBEL_FMA_ROW)
+-ViveSobelByteRow vive_sobel_icl_fma;
++ViveSobelRow vive_sobel_fma_row;
+ #endif
+ #endif

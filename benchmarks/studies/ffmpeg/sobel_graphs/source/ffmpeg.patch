@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -240,4 +240,5 @@
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
++  --enable-libvive-sobel    use checked Sobel row kernels [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2054,4 +2055,5 @@
+     libgsm
+     libiec61883
++    libvive_sobel
+     libilbc
+     libjack
+@@ -7277,4 +7279,7 @@
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_sobel     && { enabled x86_64 || die "libvive-sobel requires x86-64";
++                               require libvive_sobel vive_sobel.h vive_sobel_row "-lvive_sobel $libm_extralibs";
++                               avfilter_extralibs="$avfilter_extralibs libvive_sobel_extralibs"; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+--- a/libavfilter/convolution.h
++++ b/libavfilter/convolution.h
+@@ -118,4 +118,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_SOBEL
++#include "sobel_adapter.h"
++#endif
++
+ static inline void ff_sobel_init(ConvolutionContext *s, int depth, int nb_planes)
+ {
+@@ -134,4 +138,7 @@
+     ff_sobel_init_x86(s, depth, nb_planes);
+ #endif
++#if CONFIG_LIBVIVE_SOBEL
++    select_checked_sobel(s, nb_planes);
++#endif
+ }
+ #endif

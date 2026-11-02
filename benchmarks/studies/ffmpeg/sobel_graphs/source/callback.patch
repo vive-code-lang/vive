@@ -1,0 +1,51 @@
+--- a/rows.vive
++++ b/rows.vive
+@@ -1,6 +1,8 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 libavfilter/convolution.h and x86/vf_convolution.asm.
+ import storage
++
++private foreign trusted nounwind proc square_root c ff_vive_sobel_sqrtf in raw:word value?:word ok = value err =
+ 
+ # CVTTPS2DQ and CVTTSS2SI truncate to signed 32 bits. VPMOVUSDB then
+ # treats that dword as unsigned. The assembly tail packs it as signed.
+@@ -32,7 +34,7 @@
+ end
+ 
+ private proc sobel_pixel in a:word b:word c:word d:word f:word g:word h:word i:word scale:f32 bias:f32 fused:word unsigned_lane:word peak:word value?:word ok = value err =
+-  locals base:word gx:word gy:word minus:word plus:word root:word
++  locals base:word gx:word gy:word minus:word plus:word root:word rooted?:word
+   locals x:f32 y:f32 xx:f32 yy:f32 sum:f32 magnitude:f32 scaled:f32 adjusted:f32
+   sub base i a
+   sub gy f d
+@@ -60,7 +62,9 @@
+ joined:
+   fp.fma sum y y xx
+ norm:
+-  fp.sqrt magnitude sum
++  fp.bits root sum
++  call square_root root rooted ?
++  fp.from_bits magnitude rooted ?
+   eq fused 0 -> separate contract
+ separate:
+   fp.mul scaled magnitude scale
+--- /dev/null
++++ b/root.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <math.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <string.h>
++
++/* All inputs are the nonnegative binary32 sums of the checked gradients. */
++static inline bool ff_vive_sobel_sqrtf(uint64_t raw, uint64_t *result)
++{
++    uint32_t bits = (uint32_t)raw;
++    float value;
++    memcpy(&value, &bits, sizeof(value));
++    value = sqrtf(value);
++    memcpy(&bits, &value, sizeof(bits));
++    *result = bits;
++    return true;
++}
