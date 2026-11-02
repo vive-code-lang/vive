@@ -1,0 +1,40 @@
+[
+  {
+    "id": "stdlib-slice-resident-values",
+    "source": "281c8052c7fc863eab164836578a3db8488f5882:core/bench/slice-chunks/traversal/measure.py",
+    "title": "Checked slice chunks and windows over actual resident values",
+    "metrics": [
+      "marked query nanoseconds and repetitions",
+      "literal-width and runtime-width Rust paired quartiles",
+      "child CPU/wall and sibling busy ticks",
+      "first-resident mutation digests and query allocation counts"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_resident_values/README.md",
+      "benchmarks/studies/stdlib/slice_resident_values/sources.json",
+      "benchmarks/studies/stdlib/slice_resident_values/history.json.gz",
+      "benchmarks/studies/stdlib/slice_resident_values/qualification.json",
+      "benchmarks/studies/stdlib/slice_resident_values/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "Two resident payload types, two sizes, eight traversal modes, two ELF placements and three actual linked subjects. Each query reads both endpoint values relative to an independent sentinel. The default samples six cells.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "taskset",
+        "-c",
+        "44",
+        "python3",
+        "resident-cohort.py",
+        "time"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_resident_values/run.py"
+      ]
+    }
+  }
+]
