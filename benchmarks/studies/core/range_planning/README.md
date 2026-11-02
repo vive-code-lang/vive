@@ -86,3 +86,16 @@ Compare two prepared Core trees with the same fixtures. The pass clock starts af
 Repeat with a different seed. The short run uses eight balanced pairs per cell. Use `--full` for 32 pairs, `--case png-copy` to select the application control, and `--phase pass` or `--phase compiler` to isolate a clock. On Linux, `--cpu N` pins the measurement process and its children.
 
 The [M5 Max comparison](../../../results/2026-11-02-distance/README.md) retains both seeds, complete-export clocks and native qualification.
+
+
+## Checked word identity
+
+Use the same paired runner with `--stage identity` to compare word propagation across two built Core revisions. The native pass clock loads and checks each source and prepares call effects before timing. Each iteration runs the production word pass and counts the comparisons in its output. The compiler clock times a complete C export with matching executable layouts.
+
+```sh
+./benchmarks/bench study core-indexed-range-planning -- --stage identity \
+  --before-core /path/to/before/core --core /path/to/after/core \
+  --cache /tmp/vive-identity --full --seed 20261102 --report /tmp/identity.json
+```
+
+`record-field` and `png-copy` measure the copy-free path. `record-copy-join` tests a remaining-length guard forwarded through two branches. `selected-copies` compares two words whose original sources can differ across the join. `av1-header` measures the FFmpeg port’s sized OBU reader with real calls, copies and error exits. Use `--case NAME --phase pass` for a short iteration.

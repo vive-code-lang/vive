@@ -1,4 +1,4 @@
-"""Compare remaining-distance planning and complete C export on prepared Core trees."""
+"""Paired clocks for checked word passes and complete C export."""
 from pathlib import Path
 import os
 import platform
@@ -22,20 +22,28 @@ CASES = {
 
 
 def compare(args, out):
+    cases = CASES
+    module, metric = 'DistancePass', 'certificates'
+    if args.stage == 'identity':
+        cases = {'record-field': CASES['record-field'], 'png-copy': CASES['png-copy'],
+                 'record-copy-join': (FIXTURE, 'record_copy_join', 'record_copy_join'),
+                 'selected-copies': (FIXTURE, 'selected_copies', 'selected_copies'),
+                 'av1-header': ('ports/ffmpeg/av1_obu/header.vive', 'av1_sized_obu_header', 'av1_sized_obu_header')}
+        module, metric = 'WordPass', 'remaining_comparisons'
     if args.list_cases:
-        return list(CASES)
+        return list(cases)
     if not args.before_core or not args.core:
-        raise ValueError('distance requires --before-core and --core pointing to built Core trees')
+        raise ValueError(f'{args.stage} requires --before-core and --core pointing to built Core trees')
     cores = {'before': args.before_core.resolve(), 'after': args.core.resolve()}
     phases = ('pass', 'compiler') if args.phase in ('all', 'costs') else (args.phase,)
     if set(phases) - {'pass', 'compiler'}:
-        raise ValueError('distance supports pass and compiler clocks')
+        raise ValueError(f'{args.stage} supports pass and compiler clocks')
     actors = {}
     if 'pass' in phases:
-        source = (HERE / 'DistancePass.lean').read_text()
+        source = (HERE / (module + '.lean')).read_text()
         for arm, core in cores.items():
-            actors[arm] = build(args.cache / 'distance' / arm, core, package='distance_benchmark',
-                                module='DistancePass', program='distancePass', source=source, lake=args.lake)
+            actors[arm] = build(args.cache / args.stage / arm, core, package=f'{args.stage}_benchmark',
+                                module=module, program=module[0].lower()+module[1:], source=source, lake=args.lake)
     if args.prepare_only:
         return {arm: str(actor) for arm, actor in actors.items()}
     if args.cpu is not None:
@@ -53,8 +61,8 @@ def compare(args, out):
     rng = random.Random(seed)
     rounds, pairs = (512, 32) if args.full else (128, 8)
     rows, cells = [], []
-    for case in args.case or CASES:
-        path, proc, entry = CASES[case]
+    for case in args.case or cases:
+        path, proc, entry = cases[case]
         path = args.repo.resolve() / path
         for phase in phases:
             commands = {arm: ([actors[arm], path, proc, str(rounds)] if phase == 'pass' else
@@ -70,20 +78,20 @@ def compare(args, out):
                     result = subprocess.run(commands[arm], check=True, stdout=subprocess.PIPE if phase == 'pass'
                                             else subprocess.DEVNULL)
                     elapsed = time.perf_counter_ns() - start
-                    certificates = None
+                    score_per_round = None
                     if phase == 'pass':
                         elapsed, score = map(int, result.stdout.split())
-                        certificates = score // rounds
+                        score_per_round = score // rounds
                         elapsed /= rounds
                     values[arm] = elapsed
                     rows.append(dict(case=case, phase=phase, arm=arm, trial=trial, ns=elapsed,
-                                     certificates=certificates))
+                                     **{metric: score_per_round}))
                 if trial:
                     ratios.append(values['after'] / values['before'])
             cells.append(dict(case=case, phase=phase, median_ratio=statistics.median(ratios),
                               interval95=median_interval(ratios)))
     revisions = {arm: subprocess.check_output(['git', '-C', core, 'rev-parse', 'HEAD'], text=True).strip()
                  for arm, core in cores.items()}
-    return dict(stage='distance', host=platform.platform(), revisions=revisions,
+    return dict(stage=args.stage, host=platform.platform(), revisions=revisions,
                 seed=seed, cpu=args.cpu, rounds=rounds,
                 pairs=pairs, cells=cells, observations=rows)
