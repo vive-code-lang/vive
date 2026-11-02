@@ -1,0 +1,456 @@
+{
+  "map": {
+    "source": "49a6fc2556dc3fa74c49b65b33a56466c3b04d34",
+    "issuer": "224169b907dbce076cf9795de34240feb191de7a",
+    "roles": {
+      "cpp": "C++20 unordered_map with transparent std::hash<string_view> and owning values",
+      "original": "checked PackedBytes query construction followed by map_remove",
+      "vive": "checked map_remove_bytes on caller windows"
+    },
+    "rows": [
+      {
+        "entries": 0,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 25.0
+      },
+      {
+        "entries": 0,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 25.0
+      },
+      {
+        "entries": 0,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 26.0
+      },
+      {
+        "entries": 1,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 515.0
+      },
+      {
+        "entries": 1,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 712.0
+      },
+      {
+        "entries": 1,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 410.0
+      },
+      {
+        "entries": 16,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 8945.0
+      },
+      {
+        "entries": 16,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 11138.0
+      },
+      {
+        "entries": 16,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 6784.0
+      },
+      {
+        "entries": 16,
+        "shape": 1,
+        "role": "cpp",
+        "Ir_per_region": 6983.0
+      },
+      {
+        "entries": 16,
+        "shape": 1,
+        "role": "original",
+        "Ir_per_region": 10210.0
+      },
+      {
+        "entries": 16,
+        "shape": 1,
+        "role": "vive",
+        "Ir_per_region": 5728.0
+      },
+      {
+        "entries": 16,
+        "shape": 2,
+        "role": "cpp",
+        "Ir_per_region": 11754.0
+      },
+      {
+        "entries": 16,
+        "shape": 2,
+        "role": "original",
+        "Ir_per_region": 11594.5
+      },
+      {
+        "entries": 16,
+        "shape": 2,
+        "role": "vive",
+        "Ir_per_region": 7511.5
+      },
+      {
+        "entries": 16,
+        "shape": 3,
+        "role": "cpp",
+        "Ir_per_region": 9813.0
+      },
+      {
+        "entries": 16,
+        "shape": 3,
+        "role": "original",
+        "Ir_per_region": 10569.5
+      },
+      {
+        "entries": 16,
+        "shape": 3,
+        "role": "vive",
+        "Ir_per_region": 6224.0
+      },
+      {
+        "entries": 128,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 73784.0
+      },
+      {
+        "entries": 128,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 86809.5
+      },
+      {
+        "entries": 128,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 54743.0
+      },
+      {
+        "entries": 128,
+        "shape": 1,
+        "role": "cpp",
+        "Ir_per_region": 61404.0
+      },
+      {
+        "entries": 128,
+        "shape": 1,
+        "role": "original",
+        "Ir_per_region": 78571.0
+      },
+      {
+        "entries": 128,
+        "shape": 1,
+        "role": "vive",
+        "Ir_per_region": 45956.0
+      },
+      {
+        "entries": 128,
+        "shape": 2,
+        "role": "cpp",
+        "Ir_per_region": 96258.0
+      },
+      {
+        "entries": 128,
+        "shape": 2,
+        "role": "original",
+        "Ir_per_region": 92842.5
+      },
+      {
+        "entries": 128,
+        "shape": 2,
+        "role": "vive",
+        "Ir_per_region": 61535.0
+      },
+      {
+        "entries": 128,
+        "shape": 3,
+        "role": "cpp",
+        "Ir_per_region": 78711.5
+      },
+      {
+        "entries": 128,
+        "shape": 3,
+        "role": "original",
+        "Ir_per_region": 84070.0
+      },
+      {
+        "entries": 128,
+        "shape": 3,
+        "role": "vive",
+        "Ir_per_region": 51852.5
+      },
+      {
+        "entries": 1024,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 596838.0
+      },
+      {
+        "entries": 1024,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 695962.0
+      },
+      {
+        "entries": 1024,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 441917.0
+      },
+      {
+        "entries": 1024,
+        "shape": 3,
+        "role": "cpp",
+        "Ir_per_region": 645183.0
+      },
+      {
+        "entries": 1024,
+        "shape": 3,
+        "role": "original",
+        "Ir_per_region": 670433.0
+      },
+      {
+        "entries": 1024,
+        "shape": 3,
+        "role": "vive",
+        "Ir_per_region": 414065.5
+      }
+    ]
+  },
+  "set": {
+    "source": "28f671d59857e0905750be45266f617e3906b612",
+    "issuer": "224169b907dbce076cf9795de34240feb191de7a",
+    "roles": {
+      "cpp": "C++20 unordered_set with transparent std::hash<string_view> and owned extracted keys",
+      "original": "checked PackedBytes query construction followed by set_take",
+      "vive": "checked set_take_bytes on caller windows"
+    },
+    "rows": [
+      {
+        "entries": 0,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 24.0
+      },
+      {
+        "entries": 0,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 25.0
+      },
+      {
+        "entries": 0,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 25.0
+      },
+      {
+        "entries": 1,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 431.0
+      },
+      {
+        "entries": 1,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 658.0
+      },
+      {
+        "entries": 1,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 360.0
+      },
+      {
+        "entries": 16,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 7406.0
+      },
+      {
+        "entries": 16,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 9356.0
+      },
+      {
+        "entries": 16,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 4968.0
+      },
+      {
+        "entries": 16,
+        "shape": 1,
+        "role": "cpp",
+        "Ir_per_region": 5878.0
+      },
+      {
+        "entries": 16,
+        "shape": 1,
+        "role": "original",
+        "Ir_per_region": 8698.0
+      },
+      {
+        "entries": 16,
+        "shape": 1,
+        "role": "vive",
+        "Ir_per_region": 4319.0
+      },
+      {
+        "entries": 16,
+        "shape": 2,
+        "role": "cpp",
+        "Ir_per_region": 10385.0
+      },
+      {
+        "entries": 16,
+        "shape": 2,
+        "role": "original",
+        "Ir_per_region": 10127.0
+      },
+      {
+        "entries": 16,
+        "shape": 2,
+        "role": "vive",
+        "Ir_per_region": 5648.5
+      },
+      {
+        "entries": 16,
+        "shape": 3,
+        "role": "cpp",
+        "Ir_per_region": 8883.5
+      },
+      {
+        "entries": 16,
+        "shape": 3,
+        "role": "original",
+        "Ir_per_region": 9357.0
+      },
+      {
+        "entries": 16,
+        "shape": 3,
+        "role": "vive",
+        "Ir_per_region": 4710.5
+      },
+      {
+        "entries": 128,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 60505.5
+      },
+      {
+        "entries": 128,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 74533.0
+      },
+      {
+        "entries": 128,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 39667.0
+      },
+      {
+        "entries": 128,
+        "shape": 1,
+        "role": "cpp",
+        "Ir_per_region": 51552.0
+      },
+      {
+        "entries": 128,
+        "shape": 1,
+        "role": "original",
+        "Ir_per_region": 68779.0
+      },
+      {
+        "entries": 128,
+        "shape": 1,
+        "role": "vive",
+        "Ir_per_region": 33942.0
+      },
+      {
+        "entries": 128,
+        "shape": 2,
+        "role": "cpp",
+        "Ir_per_region": 83349.0
+      },
+      {
+        "entries": 128,
+        "shape": 2,
+        "role": "original",
+        "Ir_per_region": 80312.0
+      },
+      {
+        "entries": 128,
+        "shape": 2,
+        "role": "vive",
+        "Ir_per_region": 44899.5
+      },
+      {
+        "entries": 128,
+        "shape": 3,
+        "role": "cpp",
+        "Ir_per_region": 69180.5
+      },
+      {
+        "entries": 128,
+        "shape": 3,
+        "role": "original",
+        "Ir_per_region": 73988.5
+      },
+      {
+        "entries": 128,
+        "shape": 3,
+        "role": "vive",
+        "Ir_per_region": 37593.0
+      },
+      {
+        "entries": 1024,
+        "shape": 0,
+        "role": "cpp",
+        "Ir_per_region": 489577.0
+      },
+      {
+        "entries": 1024,
+        "shape": 0,
+        "role": "original",
+        "Ir_per_region": 596809.0
+      },
+      {
+        "entries": 1024,
+        "shape": 0,
+        "role": "vive",
+        "Ir_per_region": 318482.0
+      },
+      {
+        "entries": 1024,
+        "shape": 3,
+        "role": "cpp",
+        "Ir_per_region": 566927.0
+      },
+      {
+        "entries": 1024,
+        "shape": 3,
+        "role": "original",
+        "Ir_per_region": 591404.5
+      },
+      {
+        "entries": 1024,
+        "shape": 3,
+        "role": "vive",
+        "Ir_per_region": 301109.5
+      }
+    ]
+  }
+}

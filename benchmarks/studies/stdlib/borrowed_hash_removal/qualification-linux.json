@@ -1,0 +1,826 @@
+{
+  "host": "Intel Xeon Platinum 8573C (x86-64-v3), Linux",
+  "source": {
+    "map": "49a6fc2556dc3fa74c49b65b33a56466c3b04d34",
+    "map_released_client": "00dd8566fa80cda89b8105c676d8f0db6870ad02",
+    "set": "28f671d59857e0905750be45266f617e3906b612",
+    "historical_issuer": "224169b907dbce076cf9795de34240feb191de7a",
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "comparators": {
+    "historical": [
+      "borrowed checked query",
+      "copied checked query",
+      "transparent Clang++ 18 C++20"
+    ],
+    "frozen": [
+      "pre-unification compiler",
+      "post-unification compiler",
+      "transparent Clang++ 18 C++20",
+      "Rust 1.88 borrowed map/set key"
+    ]
+  },
+  "complete_outputs": "Every process independently calculated and checked the full returned resident digest, including the remaining population, on warm-up and all measured invocations.",
+  "evidence": "benchmarks/results/2026-11-02-history/evidence/stdlib/borrowed-hash-removal.json.gz",
+  "warm_cli_seconds": {
+    "stdlib-hash-map-borrowed-removal-instructions": 0.722,
+    "stdlib-hash-map-borrowed-removal-clock": 0.2,
+    "stdlib-hash-set-borrowed-removal-instructions": 0.714,
+    "stdlib-hash-set-borrowed-removal-clock": 0.201
+  },
+  "collections": {
+    "map": {
+      "original_inputs": 12,
+      "original_marks": 36,
+      "source_replay_marks": 36,
+      "frozen_four_arm_marks": 48,
+      "original_source_products": {
+        "borrowed/issued-c": {
+          "source_or_product_bytes": [
+            30533,
+            30533
+          ],
+          "whole_file_equal": true
+        },
+        "borrowed/provider": {
+          "source_or_product_bytes": [
+            6296,
+            6304
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            4327,
+            4327
+          ],
+          "text_equal": true
+        },
+        "borrowed/fixture": {
+          "source_or_product_bytes": [
+            3520,
+            3520
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            1111,
+            1111
+          ],
+          "text_equal": true
+        },
+        "borrowed/count": {
+          "source_or_product_bytes": [
+            20992,
+            20992
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            6834,
+            6834
+          ],
+          "text_equal": true
+        },
+        "borrowed/driver": {
+          "source_or_product_bytes": [
+            2976,
+            2968
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            1108,
+            1108
+          ],
+          "text_equal": true
+        },
+        "copied/issued-c": {
+          "source_or_product_bytes": [
+            30533,
+            30533
+          ],
+          "whole_file_equal": true
+        },
+        "copied/provider": {
+          "source_or_product_bytes": [
+            6080,
+            6080
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            3959,
+            3959
+          ],
+          "text_equal": true
+        },
+        "copied/fixture": {
+          "source_or_product_bytes": [
+            3520,
+            3520
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            1111,
+            1111
+          ],
+          "text_equal": true
+        },
+        "copied/count": {
+          "source_or_product_bytes": [
+            21000,
+            20992
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            6466,
+            6466
+          ],
+          "text_equal": true
+        },
+        "copied/driver": {
+          "source_or_product_bytes": [
+            2976,
+            2968
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            1108,
+            1108
+          ],
+          "text_equal": true
+        },
+        "cpp/provider": {
+          "source_or_product_bytes": [
+            15824,
+            15824
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            1115,
+            1115
+          ],
+          "text_equal": true
+        },
+        "cpp/fixture": {
+          "source_or_product_bytes": [
+            3520,
+            3520
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            1111,
+            1111
+          ],
+          "text_equal": true
+        },
+        "cpp/count": {
+          "source_or_product_bytes": [
+            24832,
+            24816
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            5522,
+            5522
+          ],
+          "text_equal": true
+        },
+        "cpp/driver": {
+          "source_or_product_bytes": [
+            2976,
+            2968
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            1108,
+            1108
+          ],
+          "text_equal": true
+        }
+      },
+      "frozen_products": {
+        "provider": {
+          "source_or_product_bytes": [
+            6304,
+            6304
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            4327,
+            4327
+          ],
+          "text_equal": true
+        },
+        "clock": {
+          "source_or_product_bytes": [
+            21208,
+            21208
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            6946,
+            6946
+          ],
+          "text_equal": true
+        },
+        "count": {
+          "source_or_product_bytes": [
+            20992,
+            20992
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            6834,
+            6834
+          ],
+          "text_equal": true
+        },
+        "emitted_c": {
+          "source_or_product_bytes": [
+            30533,
+            30480
+          ],
+          "whole_file_equal": false
+        }
+      },
+      "timing": {
+        "seeds": [
+          902941,
+          349187
+        ],
+        "blocks": 16,
+        "cpu": 28,
+        "parked_sibling": 29,
+        "accepted_groups": [
+          192,
+          192
+        ],
+        "children_scored": 1536,
+        "after_over_control": {
+          "16-shape-2": {
+            "before": [
+              0.9991313146051677,
+              1.0017423441242959
+            ],
+            "cpp": [
+              0.5118647868434556,
+              0.517118703988287
+            ],
+            "rust": [
+              0.7435597926444272,
+              0.7464730986271133
+            ]
+          },
+          "1024-shape-3": {
+            "before": [
+              1.0094334637104847,
+              0.9985301654624855
+            ],
+            "cpp": [
+              0.48820068210782885,
+              0.48701196077033415
+            ],
+            "rust": [
+              0.8147774338729175,
+              0.8118395996385825
+            ]
+          },
+          "128-shape-1": {
+            "before": [
+              0.9993274199417501,
+              0.9987741317465842
+            ],
+            "cpp": [
+              0.5757941311751043,
+              0.5720927217361893
+            ],
+            "rust": [
+              0.6228680144762522,
+              0.6178276500691547
+            ]
+          },
+          "128-shape-2": {
+            "before": [
+              0.9969359426406859,
+              1.0015671093903529
+            ],
+            "cpp": [
+              0.5210924948033651,
+              0.5193734323489907
+            ],
+            "rust": [
+              0.7271780953823868,
+              0.730678272170268
+            ]
+          },
+          "128-shape-0": {
+            "before": [
+              0.9977225487274983,
+              1.003134092671909
+            ],
+            "cpp": [
+              0.6043449192980817,
+              0.6096608052063426
+            ],
+            "rust": [
+              0.6785350533545058,
+              0.6857053848785393
+            ]
+          },
+          "16-shape-0": {
+            "before": [
+              0.9968640467056733,
+              1.005405817923936
+            ],
+            "cpp": [
+              0.6080349809772461,
+              0.6129360982617663
+            ],
+            "rust": [
+              0.6714330950712483,
+              0.6787759251946108
+            ]
+          },
+          "0-shape-0": {
+            "before": [
+              1.000190517885149,
+              0.9998794846810564
+            ],
+            "cpp": [
+              0.9813892366113633,
+              0.9775525688500769
+            ],
+            "rust": [
+              0.9742282703172851,
+              0.9744156017823995
+            ]
+          },
+          "1-shape-0": {
+            "before": [
+              0.9997432906546712,
+              1.000530147418099
+            ],
+            "cpp": [
+              0.691270548881633,
+              0.6919209228581227
+            ],
+            "rust": [
+              0.8368859917224181,
+              0.8371179858562388
+            ]
+          },
+          "128-shape-3": {
+            "before": [
+              1.0038049495992734,
+              0.998730138427778
+            ],
+            "cpp": [
+              0.517274434612269,
+              0.5162042314429822
+            ],
+            "rust": [
+              0.6957368210615246,
+              0.6886834254462657
+            ]
+          },
+          "16-shape-3": {
+            "before": [
+              0.9957849061108113,
+              1.0034903700894406
+            ],
+            "cpp": [
+              0.49935162974113023,
+              0.49941068718619297
+            ],
+            "rust": [
+              0.6969836548187841,
+              0.697563988106168
+            ]
+          },
+          "1024-shape-0": {
+            "before": [
+              1.0030481406044558,
+              1.0074169589971325
+            ],
+            "cpp": [
+              0.5335388664904404,
+              0.536487650101682
+            ],
+            "rust": [
+              0.7618361457111524,
+              0.7569338755748971
+            ]
+          },
+          "16-shape-1": {
+            "before": [
+              1.0017876913495074,
+              0.9980055797215881
+            ],
+            "cpp": [
+              0.6650400073232468,
+              0.6593112881402998
+            ],
+            "rust": [
+              0.6753285052528496,
+              0.6747802532723031
+            ]
+          }
+        },
+        "repeatable_after_slow_at_five_percent": []
+      }
+    },
+    "set": {
+      "original_inputs": 12,
+      "original_marks": 36,
+      "source_replay_marks": 36,
+      "frozen_four_arm_marks": 48,
+      "original_source_products": {
+        "borrowed/issued-c": {
+          "source_or_product_bytes": [
+            33801,
+            33801
+          ],
+          "whole_file_equal": true
+        },
+        "borrowed/provider": {
+          "source_or_product_bytes": [
+            7720,
+            7720
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            5246,
+            5246
+          ],
+          "text_equal": true
+        },
+        "borrowed/fixture": {
+          "source_or_product_bytes": [
+            3520,
+            3520
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            1111,
+            1111
+          ],
+          "text_equal": true
+        },
+        "borrowed/count": {
+          "source_or_product_bytes": [
+            21000,
+            20992
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            7954,
+            7954
+          ],
+          "text_equal": true
+        },
+        "borrowed/driver": {
+          "source_or_product_bytes": [
+            3200,
+            3184
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            1327,
+            1327
+          ],
+          "text_equal": true
+        },
+        "copied/issued-c": {
+          "source_or_product_bytes": [
+            33801,
+            33801
+          ],
+          "whole_file_equal": true
+        },
+        "copied/provider": {
+          "source_or_product_bytes": [
+            7912,
+            7912
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            5242,
+            5242
+          ],
+          "text_equal": true
+        },
+        "copied/fixture": {
+          "source_or_product_bytes": [
+            3520,
+            3520
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            1111,
+            1111
+          ],
+          "text_equal": true
+        },
+        "copied/count": {
+          "source_or_product_bytes": [
+            21008,
+            20992
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            7954,
+            7954
+          ],
+          "text_equal": true
+        },
+        "copied/driver": {
+          "source_or_product_bytes": [
+            3200,
+            3184
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            1327,
+            1327
+          ],
+          "text_equal": true
+        },
+        "cpp/provider": {
+          "source_or_product_bytes": [
+            16248,
+            16248
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            856,
+            856
+          ],
+          "text_equal": true
+        },
+        "cpp/fixture": {
+          "source_or_product_bytes": [
+            3520,
+            3520
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            1111,
+            1111
+          ],
+          "text_equal": true
+        },
+        "cpp/count": {
+          "source_or_product_bytes": [
+            24872,
+            24856
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            5650,
+            5650
+          ],
+          "text_equal": true
+        },
+        "cpp/driver": {
+          "source_or_product_bytes": [
+            3200,
+            3184
+          ],
+          "whole_file_equal": false,
+          "text_bytes": [
+            1327,
+            1327
+          ],
+          "text_equal": true
+        }
+      },
+      "frozen_products": {
+        "provider": {
+          "source_or_product_bytes": [
+            7720,
+            7720
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            5246,
+            5246
+          ],
+          "text_equal": true
+        },
+        "clock": {
+          "source_or_product_bytes": [
+            25304,
+            25304
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            8114,
+            8114
+          ],
+          "text_equal": true
+        },
+        "count": {
+          "source_or_product_bytes": [
+            20992,
+            20992
+          ],
+          "whole_file_equal": true,
+          "text_bytes": [
+            7954,
+            7954
+          ],
+          "text_equal": true
+        },
+        "emitted_c": {
+          "source_or_product_bytes": [
+            33801,
+            33587
+          ],
+          "whole_file_equal": false
+        }
+      },
+      "timing": {
+        "seeds": [
+          902941,
+          349187
+        ],
+        "blocks": 16,
+        "cpu": 28,
+        "parked_sibling": 29,
+        "accepted_groups": [
+          192,
+          192
+        ],
+        "children_scored": 1536,
+        "after_over_control": {
+          "16-shape-2": {
+            "before": [
+              0.9985311258508098,
+              0.9987972746364997
+            ],
+            "cpp": [
+              0.4068763183451801,
+              0.4068776938877632
+            ],
+            "rust": [
+              0.7679254826415353,
+              0.76608325410082
+            ]
+          },
+          "1024-shape-3": {
+            "before": [
+              0.996058142582892,
+              1.0018278531898792
+            ],
+            "cpp": [
+              0.38112995259956306,
+              0.3787465494303929
+            ],
+            "rust": [
+              0.8262910146263617,
+              0.8308327598402279
+            ]
+          },
+          "128-shape-1": {
+            "before": [
+              1.0134851731024277,
+              1.002160180546697
+            ],
+            "cpp": [
+              0.48453501175331104,
+              0.47302983885997896
+            ],
+            "rust": [
+              0.646542954551049,
+              0.6401628689756242
+            ]
+          },
+          "128-shape-2": {
+            "before": [
+              0.9966914173364836,
+              1.0037782729412588
+            ],
+            "cpp": [
+              0.4229353044309232,
+              0.4255165117169787
+            ],
+            "rust": [
+              0.7917146847201062,
+              0.8014139909780345
+            ]
+          },
+          "128-shape-0": {
+            "before": [
+              1.0002760192159632,
+              1.0000102760964766
+            ],
+            "cpp": [
+              0.46078369067583247,
+              0.45367242976433564
+            ],
+            "rust": [
+              0.6781364013459554,
+              0.6758538144568165
+            ]
+          },
+          "16-shape-0": {
+            "before": [
+              1.0024084223471075,
+              1.0018753258019777
+            ],
+            "cpp": [
+              0.4656835775231282,
+              0.46711943908107023
+            ],
+            "rust": [
+              0.8700109747022973,
+              0.8665419525544142
+            ]
+          },
+          "0-shape-0": {
+            "before": [
+              1.0000332527368447,
+              1.0004540533251782
+            ],
+            "cpp": [
+              1.0020563633540913,
+              1.0155525759872974
+            ],
+            "rust": [
+              0.9998852817583682,
+              1.0001021700163728
+            ]
+          },
+          "1-shape-0": {
+            "before": [
+              0.9990111173681444,
+              1.0012987527439832
+            ],
+            "cpp": [
+              0.6565473076363108,
+              0.6573905661686356
+            ],
+            "rust": [
+              0.874383252721419,
+              0.8762567984503105
+            ]
+          },
+          "128-shape-3": {
+            "before": [
+              1.0096459947205658,
+              0.9952331644103032
+            ],
+            "cpp": [
+              0.42525184697942064,
+              0.41927131812986074
+            ],
+            "rust": [
+              0.726216798895837,
+              0.7296122981939717
+            ]
+          },
+          "16-shape-3": {
+            "before": [
+              1.001264179778923,
+              0.9998766097042779
+            ],
+            "cpp": [
+              0.38887815298288414,
+              0.3883742261152814
+            ],
+            "rust": [
+              0.7055532409210925,
+              0.7066991516673287
+            ]
+          },
+          "1024-shape-0": {
+            "before": [
+              1.0067553101339932,
+              0.9987252946738144
+            ],
+            "cpp": [
+              0.4396361685004626,
+              0.4412912959029537
+            ],
+            "rust": [
+              0.7919029124034908,
+              0.7831296819626541
+            ]
+          },
+          "16-shape-1": {
+            "before": [
+              1.0016775672031701,
+              1.0276320080589534
+            ],
+            "cpp": [
+              0.5861011522225881,
+              0.6014280069614928
+            ],
+            "rust": [
+              0.8157874932248113,
+              0.8259561298027273
+            ]
+          }
+        },
+        "repeatable_after_slow_at_five_percent": []
+      }
+    }
+  }
+}

@@ -1,0 +1,114 @@
+[
+  {
+    "title": "Borrowed hash map removal from populated residents",
+    "metrics": [
+      "marked guest instructions per complete removal batch",
+      "returned-owner digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/borrowed_hash_removal/source/historical.json",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/source/map_driver.c",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/README.md",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/borrowed-hash-removal.json.gz"
+    ],
+    "cases": [],
+    "scope": "Twelve original marked cells compare copied and borrowed checked keys with transparent C++20 removal. A separate same-workload replay compares both Core issuers, Clang++ and Rust. Fixture construction and survivor destruction are outside the measured interval.",
+    "id": "stdlib-hash-map-borrowed-removal-instructions",
+    "source": "benchmarks/studies/stdlib/borrowed_hash_removal/measure.py",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/borrowed_hash_removal/measure.py",
+        "map"
+      ]
+    }
+  },
+  {
+    "title": "Prepared borrowed hash map removal elapsed time",
+    "metrics": [
+      "marked wall time per complete removal batch",
+      "marked thread CPU time per complete removal batch",
+      "paired compiler and native-control ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/borrowed_hash_removal/source/historical.json",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/source/map_driver.c",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/README.md",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/borrowed-hash-removal.json.gz"
+    ],
+    "cases": [],
+    "scope": "Twelve original marked cells compare copied and borrowed checked keys with transparent C++20 removal. A separate same-workload replay compares both Core issuers, Clang++ and Rust. Fixture construction and survivor destruction are outside the measured interval.",
+    "id": "stdlib-hash-map-borrowed-removal-clock",
+    "source": "benchmarks/studies/stdlib/borrowed_hash_removal/measure.py",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/borrowed_hash_removal/measure.py",
+        "map",
+        "--edition",
+        "frozen",
+        "--clock"
+      ]
+    }
+  },
+  {
+    "title": "Borrowed hash set removal from populated residents",
+    "metrics": [
+      "marked guest instructions per complete removal batch",
+      "returned-owner digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/borrowed_hash_removal/source/historical.json",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/source/set_driver.c",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/README.md",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/borrowed-hash-removal.json.gz"
+    ],
+    "cases": [],
+    "scope": "Twelve original marked cells compare copied and borrowed checked keys with transparent C++20 removal. A separate same-workload replay compares both Core issuers, Clang++ and Rust. Fixture construction and survivor destruction are outside the measured interval.",
+    "id": "stdlib-hash-set-borrowed-removal-instructions",
+    "source": "benchmarks/studies/stdlib/borrowed_hash_removal/measure.py",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/borrowed_hash_removal/measure.py",
+        "set"
+      ]
+    }
+  },
+  {
+    "title": "Prepared borrowed hash set removal elapsed time",
+    "metrics": [
+      "marked wall time per complete removal batch",
+      "marked thread CPU time per complete removal batch",
+      "paired compiler and native-control ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/borrowed_hash_removal/source/historical.json",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/source/set_driver.c",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/README.md",
+      "benchmarks/studies/stdlib/borrowed_hash_removal/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/borrowed-hash-removal.json.gz"
+    ],
+    "cases": [],
+    "scope": "Twelve original marked cells compare copied and borrowed checked keys with transparent C++20 removal. A separate same-workload replay compares both Core issuers, Clang++ and Rust. Fixture construction and survivor destruction are outside the measured interval.",
+    "id": "stdlib-hash-set-borrowed-removal-clock",
+    "source": "benchmarks/studies/stdlib/borrowed_hash_removal/measure.py",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/borrowed_hash_removal/measure.py",
+        "set",
+        "--edition",
+        "frozen",
+        "--clock"
+      ]
+    }
+  }
+]
