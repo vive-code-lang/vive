@@ -165,5 +165,50 @@
         "port-vcr1-byte-lowering"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-netpbm-controller",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-controller/study.json",
+    "title": "Registered Netpbm decoder and parser controllers with complete file and stdin commands",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "operation_ns",
+      "registered decoder frames and parser packets",
+      "complete active bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-controller/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/netpbm-controller.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-controller/original-counts.json"
+    ],
+    "cases": [
+      "small",
+      "lena",
+      "yuv",
+      "pam",
+      "pfm",
+      "phm",
+      "ascii",
+      "binary",
+      "file",
+      "stdin"
+    ],
+    "scope": "Six AVCodec decoders, two AVParser streams and twelve complete PPM FFmpeg children per transport. Compare stock, independent C and checked Vive on each FFmpeg 8.1.1 origin.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build netpbm-controller --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-netpbm-controller"
+      ]
+    }
   }
 ]
