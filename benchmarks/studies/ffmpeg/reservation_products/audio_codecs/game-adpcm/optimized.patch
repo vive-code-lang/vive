@@ -1,0 +1,188 @@
+--- a/ports/ffmpeg/adpcm/continuous.vive
++++ b/ports/ffmpeg/adpcm/continuous.vive
+@@ -118,23 +118,6 @@
+ 
+ proc carry_expand in kind:word code:word sample:word index:word ok = err =
+   locals step:word q:word diff:word
+-  eq kind 49 -> mtf ordinary
+-mtf:
+-  set step index
+-  call ima_step step ?
+-  shl diff code 1
+-  sub diff diff 15
+-  mul diff diff step
+-  add sample sample diff
+-  sar sample sample 4 64
+-  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
+-  set q code
+-  call mtf_adjust q ?
+-  sext q q 8
+-  add index index q
+-  call adpcm_clip_signed index 0 88 ?
+-  return ok
+-ordinary:
+   eq kind 23 -> scaled ws
+ ws: eq kind 27 -> scaled others
+ scaled: call ima_scaled_expand code 3 sample index ?
+@@ -153,20 +136,104 @@
+   return ok
+ end
+ 
+-private table mtf_adjust u8
+-  8 6 4 2 255 255 255 255 255 255 255 255 2 4 6 8
++# One plus the MTF index adjustment. State is unsigned and starts at zero.
++private table mtf_advance u8
++  9 7 5 3 0 0 0 0 0 0 0 0 3 5 7 9
++end
++
++private proc mtf_step in code:word pred:word idx:word ok = err =
++  locals step:word delta:word advance:word one:word
++  set step idx
++  call ima_step step ?
++  shl delta code 1
++  sub delta delta 15
++  mul delta delta step
++  add pred pred delta
++  # The weighted sum fits signed 20 bits before shifting to a PCM sample.
++  sar pred pred 4 64
++  set advance code
++  call mtf_advance advance ?
++  add idx idx advance
++  select.eq one idx 0 0 1
++  sub idx idx one
++  select.lt idx 88 idx 88 idx
++  return ok
++end
++
++private proc mtf_byte in pair:word pred:word idx:word first?:word ok = first err =
++  locals code:word prior:word
++  shr code pair 4
++  call mtf_step code pred idx ?
++  set prior pred
++  and code pair 15
++  call mtf_step code pred idx ?
++  set first prior
++  return ok
++end
++
++proc mtf_samples in src:bytes dst:mutbytes state:mutbytes channels:word count:word big:word ok = err =
++  locals l?:word li?:word r?:word ri?:word l0?:word r0?:word byte:word other:word at:word pos:word end:word next:word
++  call carry_load state 0 l li ?
++  set at 0
++  set pos 0
++  eq channels 1 -> mono stereo
++mono:
++  shr end count 1
++single:
++  bytes.read byte src at u8 ?
++  call mtf_byte byte l li l0 ?
++  call adpcm_store_pair dst pos l0 l big ?
++  drop l0
++  add at at 1
++  add pos pos 4
++  lt at end -> single left_done
++stereo:
++  call carry_load state 1 r ri ?
++  set end count
++both:
++  bytes.read byte src at u16le ?
++  shr other byte 8
++  and byte byte 255
++  call mtf_byte byte l li l0 ?
++  call mtf_byte other r ri r0 ?
++  call adpcm_store_pair dst pos l0 r0 big ?
++  add next pos 4
++  call adpcm_store_pair dst next l r big ?
++  drop l0
++  drop r0
++  add at at 2
++  add pos pos 8
++  lt at end -> both right_done
++right_done: call carry_save state 1 r ri ?
++  drop r
++  drop ri
++left_done: call carry_save state 0 l li ?
++  return ok
+ end
+ 
+ # DAT4 packets concatenate equal channel blocks. Their first four bytes are
+ # reserved; the predictor and step index come from the previous packet.
+ proc dat4_samples in src:bytes dst:mutbytes state:mutbytes channel:word count:word big:word ok = err =
+-  locals sample?:word index?:word base:word size:word
++  locals sample?:word index?:word base:word size:word end:word pos:word byte:word code:word first:word
+   call carry_load state channel sample index ?
+   shr size count 1
+-  add size size 4
+-  mul base size channel
++  add end size 4
++  mul base end channel
+   add base base 4
+-  call ima_mono_samples src dst count big base 3 sample index ?
++  add end base size
++  set pos 0
++pair:
++  bytes.read byte src base u8 ?
++  shr code byte 4
++  call ima_scaled_expand code 3 sample index ?
++  set first sample
++  and code byte 15
++  call ima_scaled_expand code 3 sample index ?
++  call adpcm_store_pair dst pos first sample big ?
++  add base base 1
++  add pos pos 4
++  lt base end -> pair finish
++finish:
+   call carry_save state channel sample index ?
+   return ok
+ end
+--- a/ports/ffmpeg/adpcm/frames.vive
++++ b/ports/ffmpeg/adpcm/frames.vive
+@@ -328,13 +328,22 @@
+ # Native DR1 buffers can share an AVBufferRef. Check the actual active
+ # ranges returned for each plane before any sample is written.
+ private proc admit_planes in frame:ADPCMOutput planes:word width:word ok = err =
+-  locals job:word i:word j:word a?:word size?:word b?:word other?:word delta:word
++  locals job:word i:word j:word a?:word size?:word b?:word other?:word delta:word lowest:word highest:word
+   unpack frame job
+   set i 0
++  set lowest 0xffffffffffffffff
++  set highest 0
+ next: lt i planes else admitted
+   call span job i a size else invalid
+   le width size else invalid
+-  set j 0
++  eq i 0 -> advance outside
++outside: le a lowest -> left right
++left: sub delta lowest a
++  le width delta -> advance compare
++right: le highest a -> high compare
++high: sub delta a highest
++  le width delta -> advance compare
++compare: set j 0
+ earlier: lt j i else advance
+   call span job j b other else invalid
+   le a b -> below above
+@@ -346,7 +355,9 @@
+   drop other
+   add j j 1
+   jump earlier
+-advance: drop a
++advance: select.lt lowest a lowest a lowest
++  select.lt highest highest a a highest
++  drop a
+   drop size
+   add i i 1
+   jump next
+--- a/ports/ffmpeg/adpcm/samples.vive
++++ b/ports/ffmpeg/adpcm/samples.vive
+@@ -186,7 +186,9 @@
+ dat4: shl size samples 1
+   call dat4_samples src dst[0,size] state channel samples big ?
+   return ok
+-mtf_test: eq kind 49 -> carried agm_test
++mtf_test: eq kind 49 -> mtf agm_test
++mtf: call mtf_samples src dst state channels samples big ?
++  return ok
+ agm_test: eq kind 47 -> agm moflex_test
+ agm: mul size samples channels
+   shl size size 1

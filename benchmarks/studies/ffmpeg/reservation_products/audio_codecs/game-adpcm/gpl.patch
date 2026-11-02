@@ -1,0 +1,399 @@
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/block_ima.vive
+@@ -0,0 +1,150 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import continuous.vive
++import ../../../core/std/byte_io.vive
++
++# MAGIX packs eight samples for each stereo channel in adjacent LE words.
++proc magix_shape in bytes:word align:word channels:word count?:word used?:word ok = count used err =
++  locals size:word rem:word
++  eq channels 2 ?
++  select.eq size align 0 bytes align
++  select.lt size size bytes size bytes
++  lt 8 size ?
++  and rem size 7
++  eq rem 0 ?
++  sub count size 8
++  set used size
++  return ok
++end
++
++proc magix_samples in src:bytes dst:mutbytes big:word job:word ok = err =
++  locals l?:word li?:word r?:word ri?:word at:word out:word size:word a:word b:word pos:word j:word code:word
++  call read_i16_order src 0 0 l ?
++  call read_i16_order src 2 0 li ?
++  call ima_valid_index job 0 li ?
++  call read_i16_order src 4 0 r ?
++  call read_i16_order src 6 0 ri ?
++  call ima_valid_index job 1 ri ?
++  bytes.len size src
++  set at 8
++  set out 0
++group:
++  bytes.read a src at u32le ?
++  add pos at 4
++  bytes.read b src pos u32le ?
++  set j 0
++pair:
++  and code a 15
++  call ima_scaled_expand code 3 l li ?
++  and code b 15
++  call ima_scaled_expand code 3 r ri ?
++  call adpcm_store_pair dst out l r big ?
++  shr a a 4
++  shr b b 4
++  add out out 4
++  add j j 1
++  lt j 8 -> pair next
++next:
++  add at at 8
++  lt at size -> group finished
++finished: return ok
++end
++
++# HVQM4 carries predictor state between packets. Seed packets put right before
++# left in the PCM stream, as do the paired nibbles in each following byte.
++proc hvqm4_shape in src:bytes channels:word count?:word ok = count err =
++  locals mode:word size:word seed:word at:word n:word rem:word
++  bytes.len size src
++  bytes.read mode src 0 u16be ?
++  select.eq seed mode 1 2 0
++  select.eq seed mode 3 3 seed
++  mul at seed channels
++  add at at 6
++  lt at size ?
++  sub n size at
++  shl n n 1
++  divmod n rem n channels ?
++  set count n
++  return ok
++end
++
++private proc hvqm4_seed in src:bytes mode:word at:word pred:word idx:word ok = err =
++  locals header:word
++  bytes.read header src at u16be ?
++  add at at 2
++  eq mode 1 -> packed separate
++packed:
++  and pred header 0xff80
++  and idx header 127
++  jump clip
++separate:
++  set pred header
++  bytes.read idx src at u8 ?
++  add at at 1
++clip:
++  sext pred pred 16
++  select.lt idx 88 idx 88 idx
++  return ok
++end
++
++proc hvqm4_samples in src:bytes dst:mutbytes state:mutbytes channels:word count:word big:word ok = err =
++  locals mode:word seeded:word l?:word li?:word r?:word ri?:word at:word out:word size:word byte:word code:word first:word
++  bytes.read mode src 0 u16be ?
++  call carry_load state 0 l li ?
++  select.eq seeded mode 1 1 0
++  select.eq seeded mode 3 1 seeded
++  set at 6
++  set out 0
++  shl size count 1
++  eq seeded 0 -> layout left_seed
++left_seed:
++  call hvqm4_seed src mode at l li ?
++layout: eq channels 2 -> stereo mono_seed
++mono_seed: eq seeded 0 -> mono write_left
++write_left:
++  call adpcm_store_pcm dst out l big ?
++  add out out 2
++mono:
++  bytes.read byte src at u8 ?
++  and code byte 15
++  call ima_split_expand code l li ?
++  set first l
++  shr code byte 4
++  call ima_split_expand code l li ?
++  add at at 1
++  sub code size out
++  eq code 2 -> last both
++last:
++  # FFmpeg advances both nibbles. Only the first still belongs to this frame.
++  call adpcm_store_pcm dst out first big ?
++  jump finish
++both:
++  call adpcm_store_pair dst out first l big ?
++  add out out 4
++  lt out size -> mono finish
++stereo:
++  shl size size 1
++  call carry_load state 1 r ri ?
++  eq seeded 0 -> pairs right_seed
++right_seed:
++  call hvqm4_seed src mode at r ri ?
++  call adpcm_store_pair dst out r l big ?
++  add out out 4
++  eq out size -> right_done pairs
++pairs:
++  bytes.read byte src at u8 ?
++  and code byte 15
++  call ima_split_expand code r ri ?
++  shr code byte 4
++  call ima_split_expand code l li ?
++  call adpcm_store_pair dst out r l big ?
++  add at at 1
++  add out out 4
++  lt out size -> pairs right_done
++right_done:
++  call carry_save state 1 r ri ?
++  drop r
++  drop ri
++finish:
++  call carry_save state 0 l li ?
++  return ok
++end
+--- a/ports/ffmpeg/adpcm/frames.vive
++++ b/ports/ffmpeg/adpcm/frames.vive
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import storage
+ import shockwave.vive
++import block_ima.vive
+ import ea_series.vive
+ import ea_classic.vive
+ import ea_ima.vive
+@@ -62,7 +63,7 @@
+ dat4: le channels 14 ?
+   set layout 1
+   jump init
+-game_packed: eq kind 49 -> packed agm_open
++game_packed: le 49 kind -> packed agm_open
+ agm_open: eq kind 47 -> packed moflex_test
+ moflex_test: eq kind 46 -> moflex pda_test
+ moflex: le channels 2 ?
+@@ -418,7 +419,21 @@
+   eq kind 9 -> flash ea_kind
+ ea_kind: lt kind 13 -> ea newer
+ newer: lt 14 kind -> ima classic_or_xas
+-ima: lt 47 kind -> channel_bytes agm_test
++ima: eq kind 50 -> magix hvqm
++magix: call magix_shape bytes align channels count used else malformed
++  jump checked_stereo
++hvqm: eq kind 51 -> hvqm4 earlier_games
++hvqm4: le bytes 0x3fffffff else malformed
++  call hvqm4_shape src[0,bytes] channels count else malformed
++  set used bytes
++checked_stereo:
++  set maximum count
++  set planes 1
++  set carry_passes 1
++  mul width count channels
++  shl width width 1
++  jump allocate
++earlier_games: lt 47 kind -> channel_bytes agm_test
+ channel_bytes:
+   le bytes 0x3fffffff else malformed
+   divmod maximum width bytes channels else malformed
+--- a/ports/ffmpeg/adpcm/registered.patch
++++ b/ports/ffmpeg/adpcm/registered.patch
+@@ -15,7 +15,19 @@
+  enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+ --- a/libavcodec/adpcm.c
+ +++ b/libavcodec/adpcm.c
+-@@ -1176,5 +1176,8 @@
++@@ -653,7 +653,9 @@
++         uint8_t nibble = bytestream2_get_byte(gb);
++ 
++         *outbuf++ = ff_adpcm_ima_qt_expand_nibble(&c->status[st], nibble & 0xF);
++-        *outbuf++ = ff_adpcm_ima_qt_expand_nibble(&c->status[ 0], nibble >>  4);
+++        int16_t second = ff_adpcm_ima_qt_expand_nibble(&c->status[0], nibble >> 4);
+++        if (st || i + 1 < samples_to_do)
+++            *outbuf++ = second;
++     }
++ 
++     bytestream2_seek(gb, 0, SEEK_END);
++@@ -1175,6 +1177,9 @@
++         return 0;
+      if (buf_size > INT_MAX / 2)
+          return 0;
+ +    if ((avctx->codec_id == AV_CODEC_ID_ADPCM_IMA_DAT4 ||
+@@ -24,7 +36,16 @@
+  
+      switch (avctx->codec->id) {
+      /* constant, only check buf_size */
+-@@ -2946,82 +2946,104 @@
++@@ -1322,6 +1327,8 @@
++             avpriv_request_sample(avctx, "mono ADPCM Magix");
++             return AVERROR_PATCHWELCOME;
++         }
+++        if (buf_size % 8)
+++            return AVERROR_INVALIDDATA;
++         break;
++     CASE(ADPCM_IMA_WAV,
++         int bsize = ff_adpcm_ima_block_sizes[avctx->bits_per_coded_sample - 2];
++@@ -2946,82 +2953,104 @@
+  }
+  
+  
+@@ -36,7 +57,7 @@
+ +    CONFIG_ADPCM_EA_R1_DECODER || CONFIG_ADPCM_EA_R2_DECODER || CONFIG_ADPCM_EA_R3_DECODER || CONFIG_ADPCM_EA_DECODER || CONFIG_ADPCM_EA_XAS_DECODER || CONFIG_ADPCM_IMA_EA_EACS_DECODER || CONFIG_ADPCM_IMA_EA_SEAD_DECODER || CONFIG_ADPCM_IMA_AMV_DECODER || CONFIG_ADPCM_AFC_DECODER || CONFIG_ADPCM_DTK_DECODER || CONFIG_ADPCM_THP_DECODER || CONFIG_ADPCM_THP_LE_DECODER || CONFIG_ADPCM_IMA_RAD_DECODER || \
+ +    CONFIG_ADPCM_IMA_APC_DECODER || CONFIG_ADPCM_IMA_SSI_DECODER || CONFIG_ADPCM_IMA_APM_DECODER || CONFIG_ADPCM_IMA_ALP_DECODER || CONFIG_ADPCM_IMA_WS_DECODER || CONFIG_ADPCM_IMA_QT_DECODER || \
+ +    CONFIG_ADPCM_4XM_DECODER || CONFIG_ADPCM_IMA_ISS_DECODER || CONFIG_ADPCM_IMA_SMJPEG_DECODER || CONFIG_ADPCM_XA_DECODER || \
+-+    CONFIG_ADPCM_IMA_WAV_DECODER || CONFIG_ADPCM_SANYO_DECODER || CONFIG_ADPCM_ARGO_DECODER || CONFIG_ADPCM_IMA_CUNNING_DECODER || CONFIG_ADPCM_IMA_XBOX_DECODER || CONFIG_ADPCM_PSX_DECODER || CONFIG_ADPCM_YAMAHA_DECODER || CONFIG_ADPCM_AICA_DECODER || CONFIG_ADPCM_ZORK_DECODER || CONFIG_ADPCM_IMA_ACORN_DECODER || CONFIG_ADPCM_IMA_ESCAPE_DECODER || CONFIG_ADPCM_N64_DECODER || CONFIG_ADPCM_IMA_PDA_DECODER || CONFIG_ADPCM_IMA_MOFLEX_DECODER || CONFIG_ADPCM_AGM_DECODER || CONFIG_ADPCM_IMA_DAT4_DECODER || CONFIG_ADPCM_IMA_MTF_DECODER)
+++    CONFIG_ADPCM_IMA_WAV_DECODER || CONFIG_ADPCM_SANYO_DECODER || CONFIG_ADPCM_ARGO_DECODER || CONFIG_ADPCM_IMA_CUNNING_DECODER || CONFIG_ADPCM_IMA_XBOX_DECODER || CONFIG_ADPCM_PSX_DECODER || CONFIG_ADPCM_YAMAHA_DECODER || CONFIG_ADPCM_AICA_DECODER || CONFIG_ADPCM_ZORK_DECODER || CONFIG_ADPCM_IMA_ACORN_DECODER || CONFIG_ADPCM_IMA_ESCAPE_DECODER || CONFIG_ADPCM_N64_DECODER || CONFIG_ADPCM_IMA_PDA_DECODER || CONFIG_ADPCM_IMA_MOFLEX_DECODER || CONFIG_ADPCM_AGM_DECODER || CONFIG_ADPCM_IMA_DAT4_DECODER || CONFIG_ADPCM_IMA_MTF_DECODER || CONFIG_ADPCM_IMA_MAGIX_DECODER || CONFIG_ADPCM_IMA_HVQM4_DECODER)
+ +#include <vive_adpcm_registered.h>
+ +#endif
+ +
+@@ -85,13 +106,13 @@
+  /* Note: Do not forget to add new entries to the Makefile as well. */
+ -ADPCM_DECODER(ADPCM_4XM,         adpcm_4xm,         "ADPCM 4X Movie")
+ -ADPCM_DECODER(ADPCM_AFC,         adpcm_afc,         "ADPCM Nintendo Gamecube AFC")
++-ADPCM_DECODER(ADPCM_AGM,         adpcm_agm,         "ADPCM AmuseGraphics Movie")
++-ADPCM_DECODER(ADPCM_AICA,        adpcm_aica,        "ADPCM Yamaha AICA")
++-ADPCM_DECODER(ADPCM_ARGO,        adpcm_argo,        "ADPCM Argonaut Games")
+ +ADPCM_OWNED(ADPCM_4XM,         adpcm_4xm,         "ADPCM 4X Movie", vive_adpcm_fourxm_init)
+ +ADPCM_OWNED(ADPCM_AFC,         adpcm_afc,         "ADPCM Nintendo Gamecube AFC", vive_adpcm_afc_init)
+--ADPCM_DECODER(ADPCM_AGM,         adpcm_agm,         "ADPCM AmuseGraphics Movie")
+ +ADPCM_OWNED(ADPCM_AGM,         adpcm_agm,         "ADPCM AmuseGraphics Movie", vive_adpcm_agm_init)
+--ADPCM_DECODER(ADPCM_AICA,        adpcm_aica,        "ADPCM Yamaha AICA")
+ +ADPCM_OWNED(ADPCM_AICA,        adpcm_aica,        "ADPCM Yamaha AICA", vive_adpcm_aica_init)
+--ADPCM_DECODER(ADPCM_ARGO,        adpcm_argo,        "ADPCM Argonaut Games")
+ +ADPCM_OWNED(ADPCM_ARGO,        adpcm_argo,        "ADPCM Argonaut Games", vive_adpcm_argo_init)
+  ADPCM_DECODER(ADPCM_CIRCUS,      adpcm_circus,      "ADPCM Circus")
+ -ADPCM_DECODER(ADPCM_CT,          adpcm_ct,          "ADPCM Creative Technology")
+@@ -102,6 +123,17 @@
+ -ADPCM_DECODER(ADPCM_EA_R2,       adpcm_ea_r2,       "ADPCM Electronic Arts R2")
+ -ADPCM_DECODER(ADPCM_EA_R3,       adpcm_ea_r3,       "ADPCM Electronic Arts R3")
+ -ADPCM_DECODER(ADPCM_EA_XAS,      adpcm_ea_xas,      "ADPCM Electronic Arts XAS")
++-ADPCM_DECODER(ADPCM_IMA_ACORN,   adpcm_ima_acorn,   "ADPCM IMA Acorn Replay")
++-ADPCM_DECODER(ADPCM_IMA_AMV,     adpcm_ima_amv,     "ADPCM IMA AMV")
++-ADPCM_DECODER(ADPCM_IMA_APC,     adpcm_ima_apc,     "ADPCM IMA CRYO APC")
++-ADPCM_DECODER(ADPCM_IMA_APM,     adpcm_ima_apm,     "ADPCM IMA Ubisoft APM")
++-ADPCM_DECODER(ADPCM_IMA_CUNNING, adpcm_ima_cunning, "ADPCM IMA Cunning Developments")
++-ADPCM_DECODER(ADPCM_IMA_DAT4,    adpcm_ima_dat4,    "ADPCM IMA Eurocom DAT4")
++-ADPCM_DECODER(ADPCM_IMA_DK3,     adpcm_ima_dk3,     "ADPCM IMA Duck DK3")
++-ADPCM_DECODER(ADPCM_IMA_DK4,     adpcm_ima_dk4,     "ADPCM IMA Duck DK4")
++-ADPCM_DECODER(ADPCM_IMA_EA_EACS, adpcm_ima_ea_eacs, "ADPCM IMA Electronic Arts EACS")
++-ADPCM_DECODER(ADPCM_IMA_EA_SEAD, adpcm_ima_ea_sead, "ADPCM IMA Electronic Arts SEAD")
++-ADPCM_DECODER(ADPCM_IMA_ESCAPE,  adpcm_ima_escape,  "ADPCM IMA Acorn Escape")
+ +ADPCM_OWNED(ADPCM_CT,          adpcm_ct,          "ADPCM Creative Technology", vive_adpcm_ct_init)
+ +ADPCM_OWNED(ADPCM_DTK,         adpcm_dtk,         "ADPCM Nintendo Gamecube DTK", vive_adpcm_dtk_init)
+ +ADPCM_OWNED(ADPCM_EA,          adpcm_ea,          "ADPCM Electronic Arts", vive_adpcm_ea_classic_init)
+@@ -110,41 +142,25 @@
+ +ADPCM_OWNED(ADPCM_EA_R2,       adpcm_ea_r2,       "ADPCM Electronic Arts R2", vive_adpcm_ea_r2_init)
+ +ADPCM_OWNED(ADPCM_EA_R3,       adpcm_ea_r3,       "ADPCM Electronic Arts R3", vive_adpcm_ea_r3_init)
+ +ADPCM_OWNED(ADPCM_EA_XAS,      adpcm_ea_xas,      "ADPCM Electronic Arts XAS", vive_adpcm_ea_xas_init)
+--ADPCM_DECODER(ADPCM_IMA_ACORN,   adpcm_ima_acorn,   "ADPCM IMA Acorn Replay")
+ +ADPCM_OWNED(ADPCM_IMA_ACORN,   adpcm_ima_acorn,   "ADPCM IMA Acorn Replay", vive_adpcm_acorn_init)
+--ADPCM_DECODER(ADPCM_IMA_AMV,     adpcm_ima_amv,     "ADPCM IMA AMV")
+--ADPCM_DECODER(ADPCM_IMA_APC,     adpcm_ima_apc,     "ADPCM IMA CRYO APC")
+--ADPCM_DECODER(ADPCM_IMA_APM,     adpcm_ima_apm,     "ADPCM IMA Ubisoft APM")
+--ADPCM_DECODER(ADPCM_IMA_CUNNING, adpcm_ima_cunning, "ADPCM IMA Cunning Developments")
+ +ADPCM_OWNED(ADPCM_IMA_AMV,     adpcm_ima_amv,     "ADPCM IMA AMV", vive_adpcm_amv_init)
+ +ADPCM_CARRIED(ADPCM_IMA_APC,     adpcm_ima_apc,     "ADPCM IMA CRYO APC", vive_adpcm_apc_init)
+ +ADPCM_CARRIED(ADPCM_IMA_APM,     adpcm_ima_apm,     "ADPCM IMA Ubisoft APM", vive_adpcm_apm_init)
+ +ADPCM_OWNED(ADPCM_IMA_CUNNING, adpcm_ima_cunning, "ADPCM IMA Cunning Developments", vive_adpcm_cunning_init)
+--ADPCM_DECODER(ADPCM_IMA_DAT4,    adpcm_ima_dat4,    "ADPCM IMA Eurocom DAT4")
+ +ADPCM_OWNED(ADPCM_IMA_DAT4,    adpcm_ima_dat4,    "ADPCM IMA Eurocom DAT4", vive_adpcm_dat4_init)
+--ADPCM_DECODER(ADPCM_IMA_DK3,     adpcm_ima_dk3,     "ADPCM IMA Duck DK3")
+--ADPCM_DECODER(ADPCM_IMA_DK4,     adpcm_ima_dk4,     "ADPCM IMA Duck DK4")
+--ADPCM_DECODER(ADPCM_IMA_EA_EACS, adpcm_ima_ea_eacs, "ADPCM IMA Electronic Arts EACS")
+--ADPCM_DECODER(ADPCM_IMA_EA_SEAD, adpcm_ima_ea_sead, "ADPCM IMA Electronic Arts SEAD")
+ +ADPCM_OWNED(ADPCM_IMA_DK3,     adpcm_ima_dk3,     "ADPCM IMA Duck DK3", vive_adpcm_dk3_init)
+ +ADPCM_OWNED(ADPCM_IMA_DK4,     adpcm_ima_dk4,     "ADPCM IMA Duck DK4", vive_adpcm_dk4_init)
+ +ADPCM_OWNED(ADPCM_IMA_EA_EACS, adpcm_ima_ea_eacs, "ADPCM IMA Electronic Arts EACS", vive_adpcm_ea_eacs_init)
+ +ADPCM_OWNED(ADPCM_IMA_EA_SEAD, adpcm_ima_ea_sead, "ADPCM IMA Electronic Arts SEAD", vive_adpcm_ea_sead_init)
+--ADPCM_DECODER(ADPCM_IMA_ESCAPE,  adpcm_ima_escape,  "ADPCM IMA Acorn Escape")
+ +ADPCM_OWNED(ADPCM_IMA_ESCAPE,  adpcm_ima_escape,  "ADPCM IMA Acorn Escape", vive_adpcm_escape_init)
+  ADPCM_DECODER(ADPCM_IMA_HVQM2,   adpcm_ima_hvqm2,   "ADPCM IMA HVQM2")
+- ADPCM_DECODER(ADPCM_IMA_HVQM4,   adpcm_ima_hvqm4,   "ADPCM IMA HVQM4")
++-ADPCM_DECODER(ADPCM_IMA_HVQM4,   adpcm_ima_hvqm4,   "ADPCM IMA HVQM4")
+ -ADPCM_DECODER(ADPCM_IMA_ISS,     adpcm_ima_iss,     "ADPCM IMA Funcom ISS")
+-+ADPCM_OWNED(ADPCM_IMA_ISS,     adpcm_ima_iss,     "ADPCM IMA Funcom ISS", vive_adpcm_iss_init)
+- ADPCM_DECODER(ADPCM_IMA_MAGIX,   adpcm_ima_magix,   "ADPCM IMA Magix")
++-ADPCM_DECODER(ADPCM_IMA_MAGIX,   adpcm_ima_magix,   "ADPCM IMA Magix")
+ -ADPCM_DECODER(ADPCM_IMA_MOFLEX,  adpcm_ima_moflex,  "ADPCM IMA MobiClip MOFLEX")
+-+ADPCM_OWNED(ADPCM_IMA_MOFLEX,  adpcm_ima_moflex,  "ADPCM IMA MobiClip MOFLEX", vive_adpcm_moflex_init)
+ -ADPCM_DECODER(ADPCM_IMA_MTF,     adpcm_ima_mtf,     "ADPCM IMA Capcom's MT Framework")
+-+ADPCM_OWNED(ADPCM_IMA_MTF,     adpcm_ima_mtf,     "ADPCM IMA Capcom's MT Framework", vive_adpcm_mtf_init)
+ -ADPCM_DECODER(ADPCM_IMA_OKI,     adpcm_ima_oki,     "ADPCM IMA Dialogic OKI")
+-+ADPCM_OWNED(ADPCM_IMA_OKI,     adpcm_ima_oki,     "ADPCM IMA Dialogic OKI", vive_adpcm_oki_init)
+ -ADPCM_DECODER(ADPCM_IMA_PDA,     adpcm_ima_pda,     "ADPCM IMA PlayDate")
+-+ADPCM_OWNED(ADPCM_IMA_PDA,     adpcm_ima_pda,     "ADPCM IMA PlayDate", vive_adpcm_pda_init)
+ -ADPCM_DECODER(ADPCM_IMA_QT,      adpcm_ima_qt,      "ADPCM IMA QuickTime")
+ -ADPCM_DECODER(ADPCM_IMA_RAD,     adpcm_ima_rad,     "ADPCM IMA Radical")
+ -ADPCM_DECODER(ADPCM_IMA_SSI,     adpcm_ima_ssi,     "ADPCM IMA Simon & Schuster Interactive")
+@@ -152,6 +168,15 @@
+ -ADPCM_DECODER(ADPCM_IMA_ALP,     adpcm_ima_alp,     "ADPCM IMA High Voltage Software ALP")
+ -ADPCM_DECODER(ADPCM_IMA_WAV,     adpcm_ima_wav,     "ADPCM IMA WAV")
+ -ADPCM_DECODER(ADPCM_IMA_WS,      adpcm_ima_ws,      "ADPCM IMA Westwood")
++-ADPCM_DECODER(ADPCM_IMA_XBOX,    adpcm_ima_xbox,    "ADPCM IMA Xbox")
++-ADPCM_DECODER(ADPCM_MS,          adpcm_ms,          "ADPCM Microsoft")
+++ADPCM_OWNED(ADPCM_IMA_HVQM4,   adpcm_ima_hvqm4,   "ADPCM IMA HVQM4", vive_adpcm_hvqm4_init)
+++ADPCM_OWNED(ADPCM_IMA_ISS,     adpcm_ima_iss,     "ADPCM IMA Funcom ISS", vive_adpcm_iss_init)
+++ADPCM_OWNED(ADPCM_IMA_MAGIX,   adpcm_ima_magix,   "ADPCM IMA Magix", vive_adpcm_magix_init)
+++ADPCM_OWNED(ADPCM_IMA_MOFLEX,  adpcm_ima_moflex,  "ADPCM IMA MobiClip MOFLEX", vive_adpcm_moflex_init)
+++ADPCM_OWNED(ADPCM_IMA_MTF,     adpcm_ima_mtf,     "ADPCM IMA Capcom's MT Framework", vive_adpcm_mtf_init)
+++ADPCM_OWNED(ADPCM_IMA_OKI,     adpcm_ima_oki,     "ADPCM IMA Dialogic OKI", vive_adpcm_oki_init)
+++ADPCM_OWNED(ADPCM_IMA_PDA,     adpcm_ima_pda,     "ADPCM IMA PlayDate", vive_adpcm_pda_init)
+ +ADPCM_CARRIED(ADPCM_IMA_QT,      adpcm_ima_qt,      "ADPCM IMA QuickTime", vive_adpcm_qt_init)
+ +ADPCM_OWNED(ADPCM_IMA_RAD,     adpcm_ima_rad,     "ADPCM IMA Radical", vive_adpcm_rad_init)
+ +ADPCM_CARRIED(ADPCM_IMA_SSI,     adpcm_ima_ssi,     "ADPCM IMA Simon & Schuster Interactive", vive_adpcm_ssi_init)
+@@ -159,14 +184,12 @@
+ +ADPCM_CARRIED(ADPCM_IMA_ALP,     adpcm_ima_alp,     "ADPCM IMA High Voltage Software ALP", vive_adpcm_alp_init)
+ +ADPCM_OWNED(ADPCM_IMA_WAV,     adpcm_ima_wav,     "ADPCM IMA WAV", vive_adpcm_wav_init)
+ +ADPCM_CARRIED(ADPCM_IMA_WS,      adpcm_ima_ws,      "ADPCM IMA Westwood", vive_adpcm_ws_init)
+--ADPCM_DECODER(ADPCM_IMA_XBOX,    adpcm_ima_xbox,    "ADPCM IMA Xbox")
+ +ADPCM_OWNED(ADPCM_IMA_XBOX,    adpcm_ima_xbox,    "ADPCM IMA Xbox", vive_adpcm_xbox_init)
+--ADPCM_DECODER(ADPCM_MS,          adpcm_ms,          "ADPCM Microsoft")
+ +ADPCM_OWNED(ADPCM_MS,          adpcm_ms,          "ADPCM Microsoft", vive_adpcm_ms_init)
+  ADPCM_DECODER(ADPCM_MTAF,        adpcm_mtaf,        "ADPCM MTAF")
+ -ADPCM_DECODER(ADPCM_N64,         adpcm_n64,         "ADPCM Silicon Graphics N64")
++-ADPCM_DECODER(ADPCM_PSX,         adpcm_psx,         "ADPCM Playstation")
+ +ADPCM_OWNED(ADPCM_N64,         adpcm_n64,         "ADPCM Silicon Graphics N64", vive_adpcm_n64_init)
+--ADPCM_DECODER(ADPCM_PSX,         adpcm_psx,         "ADPCM Playstation")
+ +ADPCM_OWNED(ADPCM_PSX,         adpcm_psx,         "ADPCM Playstation", vive_adpcm_psx_init)
+  ADPCM_DECODER(ADPCM_PSXC,        adpcm_psxc,        "ADPCM Playstation C")
+ -ADPCM_DECODER(ADPCM_SANYO,       adpcm_sanyo,       "ADPCM Sanyo")
+@@ -187,6 +210,6 @@
+ +ADPCM_OWNED(ADPCM_XA,          adpcm_xa,          "ADPCM CDROM XA", vive_adpcm_cdxa_init)
+  ADPCM_DECODER(ADPCM_XMD,         adpcm_xmd,         "ADPCM Konami XMD")
+ -ADPCM_DECODER(ADPCM_YAMAHA,      adpcm_yamaha,      "ADPCM Yamaha")
++-ADPCM_DECODER(ADPCM_ZORK,        adpcm_zork,        "ADPCM Zork")
+ +ADPCM_OWNED(ADPCM_YAMAHA,      adpcm_yamaha,      "ADPCM Yamaha", vive_adpcm_yamaha_init)
+--ADPCM_DECODER(ADPCM_ZORK,        adpcm_zork,        "ADPCM Zork")
+ +ADPCM_OWNED(ADPCM_ZORK,        adpcm_zork,        "ADPCM Zork", vive_adpcm_zork_init)
+--- a/ports/ffmpeg/adpcm/samples.vive
++++ b/ports/ffmpeg/adpcm/samples.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import storage
++import block_ima.vive
+ import ../../../core/std/signed_arithmetic.vive
+ import math.vive
+ import duck.vive
+@@ -182,7 +183,13 @@
+   le samples 0x7fffffff ?
+   lt kind 10 -> scalar_count ea
+ ea: lt 14 kind -> ea_ima classic_or_planar
+-ea_ima: eq kind 48 -> dat4 mtf_test
++ea_ima: eq kind 50 -> magix hvqm_test
++magix: call magix_samples src dst big job ?
++  return ok
++hvqm_test: eq kind 51 -> hvqm4 earlier_games
++hvqm4: call hvqm4_samples src dst state channels samples big ?
++  return ok
++earlier_games: eq kind 48 -> dat4 mtf_test
+ dat4: shl size samples 1
+   call dat4_samples src dst[0,size] state channel samples big ?
+   return ok
+--- a/ports/ffmpeg/adpcm/vive_adpcm_registered.h
++++ b/ports/ffmpeg/adpcm/vive_adpcm_registered.h
+@@ -107,6 +107,8 @@
+ VIVE_ADPCM_INIT(agm, 47)
+ VIVE_ADPCM_INIT(dat4, 48)
+ VIVE_ADPCM_INIT(mtf, 49)
++VIVE_ADPCM_INIT(magix, 50)
++VIVE_ADPCM_INIT(hvqm4, 51)
+ #undef VIVE_ADPCM_INIT
+ 
+ static av_cold int vive_adpcm_block_init(AVCodecContext *ctx, unsigned kind)

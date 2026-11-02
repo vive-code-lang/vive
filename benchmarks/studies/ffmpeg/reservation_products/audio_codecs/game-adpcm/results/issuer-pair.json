@@ -1,0 +1,420 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "source_provider": "shared",
+  "historical_provider_revision": "ae1248163e1536882b38debd10ae0b5985c13898",
+  "historical_issuer": "ff407853",
+  "before_revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "after_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "source_edits": {
+    "before-unification": {},
+    "after-unification": {
+      "obsolete_storage_imports": 12
+    }
+  },
+  "cohort_cpu_affinity": {
+    "a": 90,
+    "b": 92
+  },
+  "cohort_seconds": {
+    "a": 7.504,
+    "b": 7.61
+  },
+  "prepared_source_issuance_and_link_seconds": 65.453,
+  "qualified_jobs": 6,
+  "qualified_arm_outputs_across_cohorts": 60,
+  "timed_observations": 420,
+  "jobs": {
+    "official-dat4-14-demuxed-issuers": {
+      "metric": "operation_ns",
+      "reference": "native-fixed",
+      "units": 401408,
+      "unit": "decoded channel sample",
+      "output_bytes": {
+        "native-fixed": 100352,
+        "shared": 100352,
+        "before-unification": 100352,
+        "after-unification": 100352,
+        "historical-o3": 100352
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 1681489,
+            "shared": 1816863,
+            "before-unification": 1738725,
+            "after-unification": 1747154,
+            "historical-o3": 1721487
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.080508,
+            "before-unification": 1.034039,
+            "after-unification": 1.039052,
+            "historical-o3": 1.023787
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.076744,
+            "before-unification": 1.032264,
+            "after-unification": 1.037955,
+            "historical-o3": 1.022466
+          },
+          "paired_post_over_pre": 1.005323
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 1678080,
+            "shared": 1815672,
+            "before-unification": 1738287,
+            "after-unification": 1751310,
+            "historical-o3": 1736512
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.081994,
+            "before-unification": 1.035879,
+            "after-unification": 1.043639,
+            "historical-o3": 1.034821
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.063011,
+            "before-unification": 1.036483,
+            "after-unification": 1.043639,
+            "historical-o3": 1.034821
+          },
+          "paired_post_over_pre": 1.006904
+        }
+      }
+    },
+    "official-hvqm4-1-record-64-issuers": {
+      "metric": "operation_ns",
+      "reference": "native-fixed",
+      "units": 32768,
+      "unit": "decoded channel sample",
+      "output_bytes": {
+        "native-fixed": 8192,
+        "shared": 8192,
+        "before-unification": 8192,
+        "after-unification": 8192,
+        "historical-o3": 8192
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 314913,
+            "shared": 345993,
+            "before-unification": 344256,
+            "after-unification": 339971,
+            "historical-o3": 344649
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.098694,
+            "before-unification": 1.093178,
+            "after-unification": 1.079571,
+            "historical-o3": 1.094426
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.098405,
+            "before-unification": 1.092933,
+            "after-unification": 1.078638,
+            "historical-o3": 1.089786
+          },
+          "paired_post_over_pre": 0.986533
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 313227,
+            "shared": 344943,
+            "before-unification": 342787,
+            "after-unification": 342230,
+            "historical-o3": 339895
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.101256,
+            "before-unification": 1.094372,
+            "after-unification": 1.092594,
+            "historical-o3": 1.08514
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.098169,
+            "before-unification": 1.091265,
+            "after-unification": 1.084058,
+            "historical-o3": 1.085354
+          },
+          "paired_post_over_pre": 0.993396
+        }
+      }
+    },
+    "official-hvqm4-2-record-1024-issuers": {
+      "metric": "operation_ns",
+      "reference": "native-fixed",
+      "units": 65536,
+      "unit": "decoded channel sample",
+      "output_bytes": {
+        "native-fixed": 16384,
+        "shared": 16384,
+        "before-unification": 16384,
+        "after-unification": 16384,
+        "historical-o3": 16384
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 200698,
+            "shared": 226937,
+            "before-unification": 223437,
+            "after-unification": 221694,
+            "historical-o3": 233964
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.130739,
+            "before-unification": 1.1133,
+            "after-unification": 1.104615,
+            "historical-o3": 1.165752
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.133478,
+            "before-unification": 1.126173,
+            "after-unification": 1.134663,
+            "historical-o3": 1.205857
+          },
+          "paired_post_over_pre": 1.002821
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 204558,
+            "shared": 234667,
+            "before-unification": 223293,
+            "after-unification": 225196,
+            "historical-o3": 238295
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.147191,
+            "before-unification": 1.091588,
+            "after-unification": 1.100891,
+            "historical-o3": 1.164926
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.14455,
+            "before-unification": 1.11197,
+            "after-unification": 1.140484,
+            "historical-o3": 1.179942
+          },
+          "paired_post_over_pre": 1.02303
+        }
+      }
+    },
+    "git-dat4-14-demuxed-issuers": {
+      "metric": "operation_ns",
+      "reference": "native-fixed",
+      "units": 401408,
+      "unit": "decoded channel sample",
+      "output_bytes": {
+        "native-fixed": 100352,
+        "shared": 100352,
+        "before-unification": 100352,
+        "after-unification": 100352,
+        "historical-o3": 100352
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 1678644,
+            "shared": 1827365,
+            "before-unification": 1736528,
+            "after-unification": 1734780,
+            "historical-o3": 1717207
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.088596,
+            "before-unification": 1.034483,
+            "after-unification": 1.033441,
+            "historical-o3": 1.022973
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.088573,
+            "before-unification": 1.034483,
+            "after-unification": 1.034006,
+            "historical-o3": 1.021488
+          },
+          "paired_post_over_pre": 0.993212
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 1684504,
+            "shared": 1800814,
+            "before-unification": 1745864,
+            "after-unification": 1757589,
+            "historical-o3": 1714506
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.069047,
+            "before-unification": 1.036426,
+            "after-unification": 1.043387,
+            "historical-o3": 1.017811
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.050148,
+            "before-unification": 1.031679,
+            "after-unification": 1.030588,
+            "historical-o3": 1.025816
+          },
+          "paired_post_over_pre": 1.008217
+        }
+      }
+    },
+    "git-hvqm4-1-record-64-issuers": {
+      "metric": "operation_ns",
+      "reference": "native-fixed",
+      "units": 32768,
+      "unit": "decoded channel sample",
+      "output_bytes": {
+        "native-fixed": 8192,
+        "shared": 8192,
+        "before-unification": 8192,
+        "after-unification": 8192,
+        "historical-o3": 8192
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 319228,
+            "shared": 346103,
+            "before-unification": 360842,
+            "after-unification": 341830,
+            "historical-o3": 340849
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.084187,
+            "before-unification": 1.130358,
+            "after-unification": 1.070802,
+            "historical-o3": 1.067729
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.082346,
+            "before-unification": 1.114049,
+            "after-unification": 1.080234,
+            "historical-o3": 1.071706
+          },
+          "paired_post_over_pre": 0.944843
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 314544,
+            "shared": 343321,
+            "before-unification": 344361,
+            "after-unification": 341779,
+            "historical-o3": 342823
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.091488,
+            "before-unification": 1.094794,
+            "after-unification": 1.086586,
+            "historical-o3": 1.089905
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.088304,
+            "before-unification": 1.098997,
+            "after-unification": 1.078718,
+            "historical-o3": 1.090759
+          },
+          "paired_post_over_pre": 0.992502
+        }
+      }
+    },
+    "git-hvqm4-2-record-1024-issuers": {
+      "metric": "operation_ns",
+      "reference": "native-fixed",
+      "units": 65536,
+      "unit": "decoded channel sample",
+      "output_bytes": {
+        "native-fixed": 16384,
+        "shared": 16384,
+        "before-unification": 16384,
+        "after-unification": 16384,
+        "historical-o3": 16384
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 199161,
+            "shared": 227044,
+            "before-unification": 221226,
+            "after-unification": 222749,
+            "historical-o3": 234084
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.140002,
+            "before-unification": 1.11079,
+            "after-unification": 1.118437,
+            "historical-o3": 1.175351
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.148135,
+            "before-unification": 1.11079,
+            "after-unification": 1.134331,
+            "historical-o3": 1.189651
+          },
+          "paired_post_over_pre": 0.999236
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native-fixed": 211766,
+            "shared": 228852,
+            "before-unification": 220344,
+            "after-unification": 223412,
+            "historical-o3": 234318
+          },
+          "ratio_of_medians_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.080683,
+            "before-unification": 1.040507,
+            "after-unification": 1.054995,
+            "historical-o3": 1.106495
+          },
+          "paired_ratio_to_reference": {
+            "native-fixed": 1.0,
+            "shared": 1.084139,
+            "before-unification": 1.054522,
+            "after-unification": 1.048444,
+            "historical-o3": 1.090062
+          },
+          "paired_post_over_pre": 1.014208
+        }
+      }
+    }
+  }
+}

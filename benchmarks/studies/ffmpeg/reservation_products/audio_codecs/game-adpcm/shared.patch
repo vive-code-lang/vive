@@ -1,0 +1,31 @@
+--- a/ports/ffmpeg/adpcm/ima_scaled.vive
++++ b/ports/ffmpeg/adpcm/ima_scaled.vive
+@@ -11,6 +11,11 @@
+ invalid: return err
+ end
+ 
++# One plus the IMA index adjustment keeps the saturating update unsigned.
++private table ima_advance u8
++  0 0 0 0 3 5 7 9
++end
++
+ # Each IMA variant shares the same saturation and index update. Only the
+ # magnitude differs between the product, independently rounded and ALP forms.
+ proc ima_apply_difference in code:word delta:word predictor:word index:word ok = err =
+@@ -21,13 +26,10 @@
+   select.eq change sign 0 delta change
+   add predictor predictor change
+   call adpcm_clip_signed predictor 0xffffffffffff8000 32767 ?
+-  lt q 4 -> lower raise
+-lower: select.eq change index 0 0 1
++  call ima_advance q ?
++  add index index q
++  select.eq change index 0 0 1
+   sub index index change
+-  return ok
+-raise: sub change q 3
+-  shl change change 1
+-  add index index change
+   select.lt index 88 index 88 index
+   return ok
+ end

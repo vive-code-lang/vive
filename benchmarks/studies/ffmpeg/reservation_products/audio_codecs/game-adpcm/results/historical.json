@@ -1,0 +1,903 @@
+{
+  "scope": "Original developer measurements and qualification records. Fresh measurements are in xeon-8573c.json. Historical timing groups are summarized at the original receiver boundary.",
+  "records": {
+    "game-ima-8e3ca9b9-originals/raw/official/clock.json": {
+      "mtf/1": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 11.271216256277901,
+          "selected": 13.938038417271205
+        },
+        "paired_ratio": 1.2403860653332388
+      },
+      "mtf/2": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 6.458775111607143,
+          "selected": 8.862940107073102
+        },
+        "paired_ratio": 1.3776259071960082
+      },
+      "dat4/1": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 11.473018101283483,
+          "selected": 13.150567190987724
+        },
+        "paired_ratio": 1.1459558411405837
+      },
+      "dat4/2": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 7.446752275739398,
+          "selected": 9.248410906110491
+        },
+        "paired_ratio": 1.2469961241300687
+      },
+      "dat4/14": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 4.830048853037309,
+          "selected": 6.784767617984694
+        },
+        "paired_ratio": 1.3978224249126467
+      }
+    },
+    "game-ima-e517948e-optimized/raw/official/clock.json": {
+      "mtf/1": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 11.271216256277901,
+          "selected": 13.938038417271205
+        },
+        "paired_ratio": 1.2403860653332388
+      },
+      "mtf/2": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 6.458775111607143,
+          "selected": 8.862940107073102
+        },
+        "paired_ratio": 1.3776259071960082
+      },
+      "dat4/1": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 11.473018101283483,
+          "selected": 13.150567190987724
+        },
+        "paired_ratio": 1.1459558411405837
+      },
+      "dat4/2": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 7.446752275739398,
+          "selected": 9.248410906110491
+        },
+        "paired_ratio": 1.2469961241300687
+      },
+      "dat4/14": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 4.830048853037309,
+          "selected": 6.784767617984694
+        },
+        "paired_ratio": 1.3978224249126467
+      }
+    },
+    "game-ima-e517948e-optimized/raw/official/direct-clock.json": {
+      "mtf-1-packet": {
+        "eligible": 7,
+        "ns_per_sample": {
+          "native-fixed": 11.184513636997767,
+          "selected": 13.893705095563616,
+          "speed-direct": 10.884985787527901,
+          "speed-direct-o3": 11.08339364188058
+        }
+      },
+      "mtf-2-packet": {
+        "eligible": 7,
+        "ns_per_sample": {
+          "native-fixed": 6.468378339494977,
+          "selected": 8.836771283830915,
+          "speed-direct": 6.062857491629464,
+          "speed-direct-o3": 6.162331717354911
+        }
+      },
+      "mtf-1-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": [
+          1792
+        ],
+        "ns_per_sample": {
+          "native-fixed": 2.8889857700892856,
+          "selected": 4.123842511858259,
+          "speed-direct": 1.8119877406529017,
+          "speed-direct-o3": 1.7851453508649553
+        }
+      },
+      "mtf-2-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": [
+          3584
+        ],
+        "ns_per_sample": {
+          "native-fixed": 2.0469894409179688,
+          "selected": 4.067015511648996,
+          "speed-direct": 1.5022038051060267,
+          "speed-direct-o3": 1.4651107788085938
+        }
+      },
+      "dat4-1-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 32,
+          "median": 32.0,
+          "max": 32
+        },
+        "ns_per_sample": {
+          "native-fixed": 11.578007289341517,
+          "selected": 13.057503836495536,
+          "speed-direct": 12.710154942103795,
+          "speed-direct-o3": 12.752999441964286
+        }
+      },
+      "dat4-2-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 64,
+          "median": 64.0,
+          "max": 64
+        },
+        "ns_per_sample": {
+          "native-fixed": 7.427828107561384,
+          "selected": 9.279478890555245,
+          "speed-direct": 8.633343287876674,
+          "speed-direct-o3": 8.825717381068639
+        }
+      },
+      "dat4-14-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 448,
+          "median": 448.0,
+          "max": 448
+        },
+        "ns_per_sample": {
+          "native-fixed": 4.812117596061862,
+          "selected": 6.734495824697066,
+          "speed-direct": 5.516242202447385,
+          "speed-direct-o3": 5.558807373046875
+        }
+      }
+    },
+    "game-ima-e517948e-optimized/raw/official/speed-clock.json": {
+      "mtf-1-packet": {
+        "eligible": 7,
+        "ns_per_sample": {
+          "native-fixed": 11.282344273158483,
+          "selected": 14.069471086774554,
+          "speed-flags": 13.029344831194196,
+          "speed-samples": 13.251813616071429,
+          "speed-bounds": 13.498336791992188
+        }
+      },
+      "mtf-2-packet": {
+        "eligible": 7,
+        "ns_per_sample": {
+          "native-fixed": 6.347983224051339,
+          "selected": 8.79231698172433,
+          "speed-flags": 8.21395765032087,
+          "speed-samples": 8.581954956054688,
+          "speed-bounds": 8.576285226004464
+        }
+      },
+      "mtf-1-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": [
+          1792
+        ],
+        "ns_per_sample": {
+          "native-fixed": 2.864508492606027,
+          "selected": 4.112843104771206,
+          "speed-flags": 3.770932878766741,
+          "speed-samples": 3.6981658935546875,
+          "speed-bounds": 3.718967982700893
+        }
+      },
+      "mtf-2-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": [
+          3584
+        ],
+        "ns_per_sample": {
+          "native-fixed": 2.0755647931780135,
+          "selected": 4.0443300519670755,
+          "speed-flags": 3.4787183489118303,
+          "speed-samples": 3.7069287981305803,
+          "speed-bounds": 3.6976318359375
+        }
+      },
+      "dat4-1-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 32,
+          "median": 32.0,
+          "max": 32
+        },
+        "ns_per_sample": {
+          "native-fixed": 11.153937203543526,
+          "selected": 13.043718610491071,
+          "speed-flags": 12.541111537388392,
+          "speed-samples": 12.591746738978795,
+          "speed-bounds": 12.35805184500558
+        }
+      },
+      "dat4-2-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 64,
+          "median": 64.0,
+          "max": 64
+        },
+        "ns_per_sample": {
+          "native-fixed": 7.345518929617746,
+          "selected": 9.261160714285714,
+          "speed-flags": 8.984076363699776,
+          "speed-samples": 8.803106035505023,
+          "speed-bounds": 8.76540047781808
+        }
+      },
+      "dat4-14-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 448,
+          "median": 448.0,
+          "max": 448
+        },
+        "ns_per_sample": {
+          "native-fixed": 4.792593819754464,
+          "selected": 6.719158561862245,
+          "speed-flags": 6.598915567203444,
+          "speed-samples": 6.147507648078763,
+          "speed-bounds": 5.245815354950574
+        }
+      }
+    },
+    "game-ima-ae124816-shared-index/raw/official/index-portfolio.json": {
+      "dat4/1/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 11.398428780691964,
+          "prior": 12.634576706659226,
+          "checked": 12.294815790085565
+        }
+      },
+      "dat4/2/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 7.413003104073661,
+          "prior": 8.653632027762276,
+          "checked": 8.354808262416295
+        }
+      },
+      "dat4/14/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 4.788662968849649,
+          "prior": 5.446322071308992,
+          "checked": 5.522623801717953
+        }
+      },
+      "mtf/1/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.8472493489583335,
+          "prior": 1.7779293968563987,
+          "checked": 1.7818530854724703
+        }
+      },
+      "mtf/2/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.039854503813244,
+          "prior": 1.488279070172991,
+          "checked": 1.4592474074590773
+        }
+      },
+      "magix/2/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 6.011541366577148,
+          "prior": 6.6241499582926435,
+          "checked": 6.378511428833008
+        }
+      },
+      "magix/2/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.3259760538736978,
+          "prior": 2.8122666676839194,
+          "checked": 2.477583567301432
+        }
+      },
+      "hvqm4/1/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 11.365704854329428,
+          "prior": 12.399669647216797,
+          "checked": 12.209340413411459
+        }
+      },
+      "hvqm4/1/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 3.741380055745443,
+          "prior": 4.18905512491862,
+          "checked": 3.787769317626953
+        }
+      },
+      "hvqm4/2/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 7.2231184641520185,
+          "prior": 8.041646321614584,
+          "checked": 7.637901306152344
+        }
+      },
+      "hvqm4/2/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 3.223417282104492,
+          "prior": 4.2235457102457685,
+          "checked": 3.778488794962565
+        }
+      }
+    },
+    "game-ima-fbfb6628-hvqm2/raw/official/portfolio.json": {
+      "dat4/1/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 11.113242013113839,
+          "prior": 12.295206705729166,
+          "checked": 11.637007940383185
+        }
+      },
+      "dat4/2/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 7.4210154215494795,
+          "prior": 8.6254148937407,
+          "checked": 7.862962995256696
+        }
+      },
+      "dat4/14/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 4.760209998305963,
+          "prior": 5.441759693379304,
+          "checked": 5.039863430723852
+        }
+      },
+      "mtf/1/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.8741934640066966,
+          "prior": 1.7714393252418155,
+          "checked": 1.7775719052269345
+        }
+      },
+      "mtf/2/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.1011846633184526,
+          "prior": 1.4779750279017858,
+          "checked": 1.4690050397600447
+        }
+      },
+      "magix/2/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 6.028104146321614,
+          "prior": 6.6935240427653,
+          "checked": 6.3497269948323565
+        }
+      },
+      "magix/2/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.334756851196289,
+          "prior": 2.7955144246419272,
+          "checked": 2.450494130452474
+        }
+      },
+      "hvqm4/1/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 11.41634750366211,
+          "prior": 12.408318837483725,
+          "checked": 11.94555918375651
+        }
+      },
+      "hvqm4/1/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 3.762009938557943,
+          "prior": 4.18157958984375,
+          "checked": 3.7783075968424478
+        }
+      },
+      "hvqm4/2/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 7.220913569132487,
+          "prior": 7.891563415527344,
+          "checked": 7.588289260864258
+        }
+      },
+      "hvqm4/2/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 3.399599075317383,
+          "prior": 4.196187337239583,
+          "checked": 3.7146428426106772
+        }
+      }
+    },
+    "game-ima-8e3ca9b9-originals/raw/git/clock.json": {
+      "mtf/1": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 11.089926583426339,
+          "selected": 13.899355207170759
+        },
+        "paired_ratio": 1.2515499666443506
+      },
+      "mtf/2": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 6.358265468052456,
+          "selected": 8.893750871930804
+        },
+        "paired_ratio": 1.3995860970006515
+      },
+      "dat4/1": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 11.367937360491071,
+          "selected": 13.112357003348214
+        },
+        "paired_ratio": 1.1446444896861676
+      },
+      "dat4/2": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 7.431797572544643,
+          "selected": 9.203119550432477
+        },
+        "paired_ratio": 1.248174170861302
+      },
+      "dat4/14": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 4.811801209741709,
+          "selected": 6.801387864716199
+        },
+        "paired_ratio": 1.4104402583101472
+      }
+    },
+    "game-ima-e517948e-optimized/raw/git/clock.json": {
+      "mtf/1": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 11.089926583426339,
+          "selected": 13.899355207170759
+        },
+        "paired_ratio": 1.2515499666443506
+      },
+      "mtf/2": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 6.358265468052456,
+          "selected": 8.893750871930804
+        },
+        "paired_ratio": 1.3995860970006515
+      },
+      "dat4/1": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 11.367937360491071,
+          "selected": 13.112357003348214
+        },
+        "paired_ratio": 1.1446444896861676
+      },
+      "dat4/2": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 7.431797572544643,
+          "selected": 9.203119550432477
+        },
+        "paired_ratio": 1.248174170861302
+      },
+      "dat4/14": {
+        "accepted": 9,
+        "median_ns_per_channel_sample": {
+          "native-fixed": 4.811801209741709,
+          "selected": 6.801387864716199
+        },
+        "paired_ratio": 1.4104402583101472
+      }
+    },
+    "game-ima-e517948e-optimized/raw/git/direct-clock.json": {
+      "mtf-1-packet": {
+        "eligible": 7,
+        "ns_per_sample": {
+          "native-fixed": 11.139781406947545,
+          "selected": 13.952848161969866,
+          "speed-direct": 10.797799246651786,
+          "speed-direct-o3": 11.048063005719866
+        }
+      },
+      "mtf-2-packet": {
+        "eligible": 7,
+        "ns_per_sample": {
+          "native-fixed": 6.452564784458706,
+          "selected": 8.80711909702846,
+          "speed-direct": 6.0547332763671875,
+          "speed-direct-o3": 6.164426531110491
+        }
+      },
+      "mtf-1-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": [
+          1792
+        ],
+        "ns_per_sample": {
+          "native-fixed": 2.863501412527902,
+          "selected": 4.127798897879464,
+          "speed-direct": 1.7949022565569197,
+          "speed-direct-o3": 1.8158809116908483
+        }
+      },
+      "mtf-2-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": [
+          3584
+        ],
+        "ns_per_sample": {
+          "native-fixed": 2.048412867954799,
+          "selected": 4.04601069859096,
+          "speed-direct": 1.4902420043945312,
+          "speed-direct-o3": 1.466493879045759
+        }
+      },
+      "dat4-1-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 32,
+          "median": 32.0,
+          "max": 32
+        },
+        "ns_per_sample": {
+          "native-fixed": 11.394300188337054,
+          "selected": 13.135622297014509,
+          "speed-direct": 12.635530744280134,
+          "speed-direct-o3": 12.718248639787946
+        }
+      },
+      "dat4-2-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 64,
+          "median": 64.0,
+          "max": 64
+        },
+        "ns_per_sample": {
+          "native-fixed": 7.412881033761161,
+          "selected": 9.207540239606585,
+          "speed-direct": 8.692815508161273,
+          "speed-direct-o3": 8.793146405901227
+        }
+      },
+      "dat4-14-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 448,
+          "median": 448.0,
+          "max": 448
+        },
+        "ns_per_sample": {
+          "native-fixed": 4.856093426139987,
+          "selected": 6.743851019411671,
+          "speed-direct": 5.49949988540338,
+          "speed-direct-o3": 5.577559490593112
+        }
+      }
+    },
+    "game-ima-e517948e-optimized/raw/git/speed-clock.json": {
+      "mtf-1-packet": {
+        "eligible": 7,
+        "ns_per_sample": {
+          "native-fixed": 10.994062151227679,
+          "selected": 13.750250680106026,
+          "speed-flags": 12.931479317801339,
+          "speed-samples": 13.179005214146205,
+          "speed-bounds": 13.218736921037946
+        }
+      },
+      "mtf-2-packet": {
+        "eligible": 7,
+        "ns_per_sample": {
+          "native-fixed": 6.237395150320871,
+          "selected": 8.836224147251674,
+          "speed-flags": 8.273979187011719,
+          "speed-samples": 8.58101327078683,
+          "speed-bounds": 8.572393144880023
+        }
+      },
+      "mtf-1-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": [
+          1792
+        ],
+        "ns_per_sample": {
+          "native-fixed": 2.8820103236607144,
+          "selected": 4.114331926618304,
+          "speed-flags": 3.733555385044643,
+          "speed-samples": 3.725487845284598,
+          "speed-bounds": 3.6365509033203125
+        }
+      },
+      "mtf-2-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": [
+          3584
+        ],
+        "ns_per_sample": {
+          "native-fixed": 2.1110153198242188,
+          "selected": 4.0637937273297995,
+          "speed-flags": 3.503576006208147,
+          "speed-samples": 3.7195837838309154,
+          "speed-bounds": 3.710205078125
+        }
+      },
+      "dat4-1-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 32,
+          "median": 32.0,
+          "max": 32
+        },
+        "ns_per_sample": {
+          "native-fixed": 11.237801688058036,
+          "selected": 12.994986397879464,
+          "speed-flags": 12.545237949916295,
+          "speed-samples": 12.531358991350446,
+          "speed-bounds": 12.243979317801339
+        }
+      },
+      "dat4-2-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 64,
+          "median": 64.0,
+          "max": 64
+        },
+        "ns_per_sample": {
+          "native-fixed": 7.4021115984235495,
+          "selected": 9.218262808663505,
+          "speed-flags": 8.980107988630023,
+          "speed-samples": 8.76715087890625,
+          "speed-bounds": 8.720347813197545
+        }
+      },
+      "dat4-14-file": {
+        "eligible": 7,
+        "bytes_per_demuxed_packet": {
+          "observations": 64,
+          "min": 448,
+          "median": 448.0,
+          "max": 448
+        },
+        "ns_per_sample": {
+          "native-fixed": 4.83766018614477,
+          "selected": 6.766941615513393,
+          "speed-flags": 6.626146589006696,
+          "speed-samples": 6.150114721181441,
+          "speed-bounds": 5.247289540816326
+        }
+      }
+    },
+    "game-ima-ae124816-shared-index/raw/git/index-portfolio.json": {
+      "dat4/1/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 11.41752697172619,
+          "prior": 12.587316603887649,
+          "checked": 12.356664748418899
+        }
+      },
+      "dat4/2/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 7.394479660760789,
+          "prior": 8.663348243350075,
+          "checked": 8.375246320452009
+        }
+      },
+      "dat4/14/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 4.7735801229671555,
+          "prior": 5.430273873465402,
+          "checked": 5.533154234594228
+        }
+      },
+      "mtf/1/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.8640558151971724,
+          "prior": 1.7819707961309523,
+          "checked": 1.788359142485119
+        }
+      },
+      "mtf/2/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.061348324730283,
+          "prior": 1.478942144484747,
+          "checked": 1.4597916376023066
+        }
+      },
+      "magix/2/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 6.02925173441569,
+          "prior": 6.701526006062825,
+          "checked": 6.3879044850667315
+        }
+      },
+      "magix/2/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.3247769673665366,
+          "prior": 2.7797037760416665,
+          "checked": 2.4738051096598306
+        }
+      },
+      "hvqm4/1/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 11.37570826212565,
+          "prior": 12.377827962239584,
+          "checked": 12.2518679300944
+        }
+      },
+      "hvqm4/1/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 3.7143211364746094,
+          "prior": 4.290301005045573,
+          "checked": 3.771764119466146
+        }
+      },
+      "hvqm4/2/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 7.085020065307617,
+          "prior": 8.037899017333984,
+          "checked": 7.689959208170573
+        }
+      },
+      "hvqm4/2/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 3.2884604136149087,
+          "prior": 4.223390579223633,
+          "checked": 3.7852865854899087
+        }
+      }
+    },
+    "game-ima-fbfb6628-hvqm2/raw/git/portfolio.json": {
+      "dat4/1/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 11.444914318266369,
+          "prior": 12.596098400297619,
+          "checked": 11.890664236886161
+        }
+      },
+      "dat4/2/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 7.423659551711309,
+          "prior": 8.64338611421131,
+          "checked": 7.819314139229911
+        }
+      },
+      "dat4/14/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 4.755776230169802,
+          "prior": 5.434854312818878,
+          "checked": 5.042572021484375
+        }
+      },
+      "mtf/1/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.8586658296130953,
+          "prior": 1.7824837820870536,
+          "checked": 1.7730829148065477
+        }
+      },
+      "mtf/2/demuxed": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.0407307942708335,
+          "prior": 1.4918968563988095,
+          "checked": 1.4857097807384672
+        }
+      },
+      "magix/2/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 6.008858362833659,
+          "prior": 6.680960973103841,
+          "checked": 6.333571751912435
+        }
+      },
+      "magix/2/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 2.3283494313557944,
+          "prior": 2.8175131479899087,
+          "checked": 2.392531077067057
+        }
+      },
+      "hvqm4/1/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 11.426336924235025,
+          "prior": 12.459181467692057,
+          "checked": 11.857425689697266
+        }
+      },
+      "hvqm4/1/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 3.7241299947102866,
+          "prior": 4.237430572509766,
+          "checked": 3.767805735270182
+        }
+      },
+      "hvqm4/2/64": {
+        "eligible": 7,
+        "medians": {
+          "native": 7.135244369506836,
+          "prior": 7.9919077555338545,
+          "checked": 7.613929748535156
+        }
+      },
+      "hvqm4/2/1024": {
+        "eligible": 7,
+        "medians": {
+          "native": 3.2656237284342446,
+          "prior": 4.254181543986003,
+          "checked": 3.7135798136393228
+        }
+      }
+    }
+  }
+}

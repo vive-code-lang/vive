@@ -261,5 +261,40 @@
         "port-g726-format"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-game-adpcm",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/game-adpcm/study.json",
+    "title": "Registered DAT4, MTF, MAGIX, HVQM4 and HVQM2 decode on original game audio shapes",
+    "metrics": [
+      "resident_elapsed_ns",
+      "resident_cpu_ns",
+      "packets",
+      "samples",
+      "complete_pcm_bytes",
+      "matched_pre_post_ratio",
+      "historical_clang_o3_ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/game-adpcm/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/game-adpcm/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/game-adpcm/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/game-adpcm/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/game-adpcm/results/samples.jsonl.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/ISSUER_COMPARISON.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/issuer_pair.py",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/game-adpcm/results/issuer-pair.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/game-adpcm/results/issuer-pair-samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Recover the original real FFmpeg packet histories from the 4,096-frame Luckynight excerpt and complete HVQM2 demo. Clock warmed registered decode and compare the entire PCM against an independent nibble decoder. Separate the short and demuxed MTF histories and the two GPL frame sizes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-game-adpcm"
+      ]
+    }
   }
 ]
