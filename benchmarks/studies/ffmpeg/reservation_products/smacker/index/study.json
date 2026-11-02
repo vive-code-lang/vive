@@ -1,0 +1,106 @@
+{
+  "id": "smacker-index",
+  "title": "Registered Smacker frame-index header",
+  "scope": "Count smacker_read_header and its actual read/add services on three original film headers. The prior control retains the other checked demux registrations.",
+  "upstream": "FFmpeg n8.1.1",
+  "arms": {
+    "prior": "prior/ffprobe_g",
+    "selected": "selected/ffprobe_g"
+  },
+  "default_jobs": [
+    "wetlogo-header"
+  ],
+  "default_counters": [
+    "wetlogo-header"
+  ],
+  "sources": {
+    "smk-index": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "77d7b769e99e05e41e87e3df19d77060fa6c22c3",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/smacker/demux_index/build.py",
+        "ports/ffmpeg/smacker/demux_index/ffmpeg.patch",
+        "ports/ffmpeg/smacker/demux_index/index.vive",
+        "ports/ffmpeg/smacker/demux_index/smacker_demux_index_adapter.h",
+        "ports/ffmpeg/smacker/demux_index/smacker_demux_index_check.h",
+        "ports/ffmpeg/smacker/demux_index/smacker_demux_index_vive.h",
+        "ports/ffmpeg/smacker/demux_palette/build.py",
+        "ports/ffmpeg/smacker/demux_palette/ffmpeg.patch",
+        "ports/ffmpeg/smacker/demux_palette/palette.vive",
+        "ports/ffmpeg/smacker/demux_palette/smacker_demux_palette_adapter.h",
+        "ports/ffmpeg/smacker/demux_palette/smacker_demux_palette_vive.h",
+        "ports/ffmpeg/smacker/demux_part/build.py",
+        "ports/ffmpeg/smacker/demux_part/ffmpeg.patch",
+        "ports/ffmpeg/smacker/demux_part/part.vive",
+        "ports/ffmpeg/smacker/demux_part/smacker_demux_part_adapter.h",
+        "ports/ffmpeg/smacker/demux_part/smacker_demux_part_vive.h",
+        "ports/ffmpeg/smacker/demux_prelude/build.py",
+        "ports/ffmpeg/smacker/demux_prelude/ffmpeg.patch",
+        "ports/ffmpeg/smacker/demux_prelude/prelude.vive",
+        "ports/ffmpeg/smacker/demux_prelude/smacker_demux_prelude_adapter.h",
+        "ports/ffmpeg/smacker/demux_prelude/smacker_demux_prelude_vive.h",
+        "ports/ffmpeg/smacker/demux_track/build.py",
+        "ports/ffmpeg/smacker/demux_track/ffmpeg.patch",
+        "ports/ffmpeg/smacker/demux_track/smacker_demux_track_adapter.h",
+        "ports/ffmpeg/smacker/demux_track/smacker_demux_track_vive.h",
+        "ports/ffmpeg/smacker/demux_track/track.vive",
+        "ports/ffmpeg/smacker/demux_video/build.py",
+        "ports/ffmpeg/smacker/demux_video/ffmpeg.patch",
+        "ports/ffmpeg/smacker/demux_video/smacker_demux_video_adapter.h",
+        "ports/ffmpeg/smacker/demux_video/smacker_demux_video_vive.h",
+        "ports/ffmpeg/smacker/demux_video/video.vive"
+      ],
+      "patches": [
+        "../../sources/r31-runtime.patch",
+        "smk-index.patch"
+      ]
+    },
+    "compiler": {
+      "issuer": "9b503186"
+    }
+  },
+  "registration": {
+    "sdk": "smacker",
+    "component": "libavformat/smacker",
+    "program": "ffprobe",
+    "stages": {
+      "prior": {
+        "patches": [
+          "registration.patch"
+        ],
+        "providers": [
+          "smk-index-demux_palette",
+          "smk-index-demux_part",
+          "smk-index-demux_prelude",
+          "smk-index-demux_track",
+          "smk-index-demux_video"
+        ]
+      },
+      "selected": {
+        "patches": [
+          "registration.patch"
+        ],
+        "providers": [
+          "smk-index-demux_index",
+          "smk-index-demux_palette",
+          "smk-index-demux_part",
+          "smk-index-demux_prelude",
+          "smk-index-demux_track",
+          "smk-index-demux_video"
+        ]
+      }
+    }
+  },
+  "compiler": "compiler"
+}

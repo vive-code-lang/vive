@@ -28,5 +28,35 @@
         "smacker-audio"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-smacker-index",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/smacker/index/study.json",
+    "title": "Registered Smacker header index and its per-entry services",
+    "metrics": [
+      "guest_instructions",
+      "guest_instructions_per_unit",
+      "service_calls",
+      "service_guest_instructions",
+      "complete_output_bytes",
+      "index_entries"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/index/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/index/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/index/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/index/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Count smacker_read_header on the original 100-, 488- and 787-entry movies. Record actual incoming calls to checked read/add and the FFmpeg index service, and compare complete ffprobe stream JSON.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "smacker-index"
+      ]
+    }
   }
 ]

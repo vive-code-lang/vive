@@ -1,0 +1,159 @@
+{
+  "smk-index-demux_index": {
+    "port": "smacker_demux_index",
+    "source": "smk-index",
+    "directory": "ports/ffmpeg/smacker/demux_index",
+    "header": "smacker_demux_index_vive.h",
+    "archive": "libvive_smacker_demux_index.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_demux_index.o"
+    ],
+    "groups": {
+      "index.vive": [
+        "smacker_demux_index"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/demux_index/smacker_demux_index_adapter.h",
+      "ports/ffmpeg/smacker/demux_index/smacker_demux_index_check.h",
+      "ports/ffmpeg/smacker/demux_index/smacker_demux_index_vive.h"
+    ]
+  },
+  "smk-index-demux_palette": {
+    "port": "smacker_demux_palette",
+    "source": "smk-index",
+    "directory": "ports/ffmpeg/smacker/demux_palette",
+    "header": "smacker_demux_palette_vive.h",
+    "archive": "libvive_smacker_demux_palette.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_demux_palette_run.o",
+      "vive_smacker_demux_palette_channel.o"
+    ],
+    "groups": {
+      "palette.vive": [
+        "smacker_demux_palette_run",
+        "smacker_demux_palette_channel"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/demux_palette/smacker_demux_palette_adapter.h",
+      "ports/ffmpeg/smacker/demux_palette/smacker_demux_palette_vive.h"
+    ]
+  },
+  "smk-index-demux_part": {
+    "port": "smacker_demux_part",
+    "source": "smk-index",
+    "directory": "ports/ffmpeg/smacker/demux_part",
+    "header": "smacker_demux_part_vive.h",
+    "archive": "libvive_smacker_demux_part.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_audio_part_layout.o",
+      "vive_smacker_audio_part_discard.o",
+      "vive_smacker_audio_part_packet.o"
+    ],
+    "groups": {
+      "part.vive": [
+        "smacker_audio_part_layout",
+        "smacker_audio_part_discard",
+        "smacker_audio_part_packet"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/demux_part/smacker_demux_part_adapter.h",
+      "ports/ffmpeg/smacker/demux_part/smacker_demux_part_vive.h"
+    ]
+  },
+  "smk-index-demux_prelude": {
+    "port": "smacker_demux_prelude",
+    "source": "smk-index",
+    "directory": "ports/ffmpeg/smacker/demux_prelude",
+    "header": "smacker_demux_prelude_vive.h",
+    "archive": "libvive_smacker_demux_prelude.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_demux_tag.o",
+      "vive_smacker_demux_probe.o",
+      "vive_smacker_demux_ticks.o",
+      "vive_smacker_demux_frames.o",
+      "vive_smacker_demux_tree_bytes.o"
+    ],
+    "groups": {
+      "prelude.vive": [
+        "smacker_demux_tag",
+        "smacker_demux_probe",
+        "smacker_demux_ticks",
+        "smacker_demux_frames",
+        "smacker_demux_tree_bytes"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/demux_prelude/smacker_demux_prelude_adapter.h",
+      "ports/ffmpeg/smacker/demux_prelude/smacker_demux_prelude_vive.h"
+    ]
+  },
+  "smk-index-demux_track": {
+    "port": "smacker_demux_track",
+    "source": "smk-index",
+    "directory": "ports/ffmpeg/smacker/demux_track",
+    "header": "smacker_demux_track_vive.h",
+    "archive": "libvive_smacker_demux_track.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_demux_track.o"
+    ],
+    "groups": {
+      "track.vive": [
+        "smacker_demux_track"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/demux_track/smacker_demux_track_adapter.h",
+      "ports/ffmpeg/smacker/demux_track/smacker_demux_track_vive.h"
+    ]
+  },
+  "smk-index-demux_video": {
+    "port": "smacker_demux_video",
+    "source": "smk-index",
+    "directory": "ports/ffmpeg/smacker/demux_video",
+    "header": "smacker_demux_video_vive.h",
+    "archive": "libvive_smacker_demux_video.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_video_window.o",
+      "vive_smacker_video_packet_size.o",
+      "vive_smacker_video_packet_prefix.o"
+    ],
+    "groups": {
+      "video.vive": [
+        "smacker_video_window",
+        "smacker_video_packet_size",
+        "smacker_video_packet_prefix"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/demux_video/smacker_demux_video_adapter.h",
+      "ports/ffmpeg/smacker/demux_video/smacker_demux_video_vive.h"
+    ]
+  }
+}
