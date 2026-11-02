@@ -529,7 +529,7 @@
       "sequence-shrink-deque-owner-full-floor",
       "sequence-shrink-deque-owner-empty"
     ],
-    "scope": "The direct 4,096-slot word and owner lifecycles exercise fit at half or one-sixteenth occupancy, an unchanged full floor, a three-quarter floor and an empty fit. The original Rust control uses each collection\u2019s real shrink API. C++ uses std::vector for vectors and heaps and an independently implemented contiguous ring with observable capacity for deques. The historical allocation audit and 65,536-slot cohort are retained separately."
+    "scope": "The direct 4,096-slot word and owner lifecycles exercise fit at half or one-sixteenth occupancy, an unchanged full floor, a three-quarter floor and an empty fit. The original Rust control uses each collection’s real shrink API. C++ uses std::vector for vectors and heaps and an independently implemented contiguous ring with observable capacity for deques. The historical allocation audit and 65,536-slot cohort are retained separately."
   },
   {
     "source": "core/bench/vector-extend-within/README.md",
@@ -879,7 +879,10 @@
       "benchmarks/studies/stdlib/vectors/README.md",
       "258b54e5582e51937dae4a675499870df4ccbc9f:core/bench/utf8-mutate/measure.vive",
       "258b54e5582e51937dae4a675499870df4ccbc9f:core/std/byte_vector.vive",
-      "benchmarks/studies/stdlib/vectors/packed-append.patch"
+      "benchmarks/studies/stdlib/vectors/packed-append.patch",
+      "benchmarks/studies/stdlib/vectors/append_history/original.json.gz",
+      "benchmarks/studies/stdlib/vectors/append_history/clock.c",
+      "benchmarks/studies/stdlib/vectors/append_history/qualification.json"
     ],
     "cases": [
       "stdlib-octets-append-aligned-reserved",
@@ -888,7 +891,7 @@
       "stdlib-octets-append-shifted-grow",
       "stdlib-octets-append-all-offsets"
     ],
-    "scope": "The four 64 KiB aligned/shifted and reserved/growing inputs compare original packed and contiguous Vive receivers with the actual Clang++ std::string append operation. Clock-first and kernel-first links reverse the measured symbol addresses for every arm. The Clang++ control uses GNU libstdc++ to preserve the original public capacities. Every arm checks the full output and poison suffix, immutable input and invalid-range refusal. The packed arm reconstructs original timing revision 73d7c7866 with its original one-file Git diff and public parent 258b54e55. The Clang++ library operation is rebuilt with recorded compiler and GNU library versions.",
+    "scope": "The default runs four historical storage implementations and GNU std::string with the selected issuer, checking the complete 64 KiB content, capacity, poison and refused range in two reversed link orders. The original subcommand rebuilds each of the four original source/issuer pairs, the historical Clang++ control and its clock-first and 211-byte padded placements. It regrades 1,112 recorded children and 32 original elapsed comparisons.",
     "replay": {
       "cwd": ".",
       "argv": [

@@ -9,12 +9,13 @@ import resource
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
 
 HERE = Path(__file__).resolve().parent
-ROOT = Path(subprocess.check_output(["git", "-C", HERE, "rev-parse", "--show-toplevel"], text=True).strip())
+ROOT = HERE.parents[3]
 TEXT = Path("core/bench/utf8-mutate/measure.vive")
 PROTOTYPE = "954e6dd4385406fb07db3731112440daedaed152"
 PUBLIC = "a669c13cd3f194e639160a49062ad2ca8da028de"
@@ -22,6 +23,7 @@ PACKED = "73d7c7866cda17c6a4c84af748979d60a3bb2de3"
 PACKED_PARENT = "258b54e5582e51937dae4a675499870df4ccbc9f"
 PACKED_MODULE = Path("core/std/byte_vector.vive")
 SUBJECTS = {
+    "packed-parent": (PACKED_PARENT, TEXT),
     "packed": (PACKED, TEXT),
     "OctetText": (PROTOTYPE, Path("core/bench/owned-octets/measure.vive")),
     "Utf8String-octets": (PUBLIC, TEXT),
@@ -80,7 +82,7 @@ def packed_source(freeze, directory):
     return source
 
 
-def build_programs(build, freeze, gnu_cxx):
+def build_programs(build, freeze, gnu_cxx, subjects):
     version = run([build.cxx, "--version"]).stdout.splitlines()[0]
     if "clang" not in version.lower():
         raise ValueError("Set CXX to Clang++ for the historical std::string control.")
@@ -90,7 +92,7 @@ def build_programs(build, freeze, gnu_cxx):
               for name in ("__GLIBCXX__", "_GLIBCXX_RELEASE")}
     caller = build.object(HERE / "append_driver.c", build.out / "driver.o")
     bodies = {}
-    for arm, (revision, entry) in SUBJECTS.items():
+    for arm, (revision, entry) in subjects.items():
         source = packed_source(freeze, build.out / arm) if arm == "packed" else freeze(ROOT, revision, entry, build.out / arm)
         bodies[arm] = build.export(source, "measure_mutation", "vive_mutation")
     bodies["clang-string"] = build.object(HERE / "append_string.cpp", build.out / "string.o", cxx_flags, cpp=True)
@@ -114,7 +116,8 @@ def main():
     receiver = ROOT / marked["replay"]["argv"][1]
     common = runpy.run_path(str(receiver))
     freeze = runpy.run_path(str(receiver.with_name("octet_regions.py")))["checked_sources"]
-    cli = argparse.ArgumentParser(description=__doc__)
+    cli = argparse.ArgumentParser(description=__doc__,
+        epilog="Use original [STAGE] to replay its frozen issuer and the original 211-byte padded placement.")
     cli.add_argument("--core", type=Path, default=common["installed_core"](), help="Core checkout with nativeC built")
     cli.add_argument("--out", type=Path, help="keep both link layouts and the JSON report")
     cli.add_argument("--check-only", action="store_true", help="verify both link orders with clocks disabled")
@@ -123,6 +126,8 @@ def main():
     cli.add_argument("--x86-64-v3", action="store_true", help="select the original compatible x86 target")
     cli.add_argument("--gnu-cxx", default=os.environ.get("GNU_CXX"), help="GNU C++ driver providing libstdc++ on macOS")
     cli.add_argument("--cpu", type=int, help="pin the runner and its children to a Linux CPU")
+    cli.add_argument("--subject", action="append", choices=SUBJECTS,
+                     help="compare only the selected Vive stage with the Clang++ string control")
     args = cli.parse_args()
     args.instructions, args.study = False, "append-layouts"
     if args.calls < 1 or args.rounds < 1:
@@ -137,9 +142,10 @@ def main():
         out = args.out.resolve() if args.out else Path(scratch)
         out.mkdir(parents=True, exist_ok=True)
         build = common["Build"](out, args)
-        programs, offsets, clang, stdlib = build_programs(build, freeze, args.gnu_cxx)
+        subjects = {name: SUBJECTS[name] for name in args.subject or SUBJECTS}
+        programs, offsets, clang, stdlib = build_programs(build, freeze, args.gnu_cxx, subjects)
         rows = []
-        arms = [*SUBJECTS, "clang-string"]
+        arms = [*subjects, "clang-string"]
         calls = 1 if args.check_only else args.calls
         for shifted in (0, 1):
             for grow in (0, 1):
@@ -172,13 +178,15 @@ def main():
                                 sample["process_wall_ns"], sample["process_cpu_ns"] = wall, cpu
                             samples.append(sample)
                 rows.append(dict(case=name, length=expected[0], capacity=expected[1], digest=expected[2], samples=samples))
+        stamp = build.core.parent / "revision"
+        issuer = stamp.read_text().strip() if stamp.is_file() else run(["git", "-C", build.core, "rev-parse", "HEAD"]).stdout.strip()
         report = dict(mode="check" if args.check_only else "elapsed", machine=platform.machine(),
                       source_revision=run(["git", "-C", ROOT, "rev-parse", "HEAD"]).stdout.strip(),
                       source_dirty=bool(run(["git", "-C", ROOT, "status", "--porcelain", "--",
                                              HERE.relative_to(ROOT), receiver.parent.relative_to(ROOT),
                                              "benchmarks/coverage/vectors.json"]).stdout),
-                      issuer=run(["git", "-C", build.core, "rev-parse", "HEAD"]).stdout.strip(),
-                      subjects={arm:f"{revision}:{entry}" for arm,(revision,entry) in SUBJECTS.items()},
+                      issuer=issuer,
+                      subjects={arm:f"{revision}:{entry}" for arm,(revision,entry) in subjects.items()},
                       packed_parent=PACKED_PARENT, packed_patch=str((HERE / "packed-append.patch").relative_to(ROOT)),
                       clang=clang, libstdcxx=stdlib, cpu=args.cpu,
                       target="x86-64-v3" if args.x86_64_v3 else "toolchain default",
@@ -190,4 +198,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["original"]:
+        del sys.argv[1]
+        runpy.run_path(str(HERE / "append_history/run.py"), run_name="__main__")
+    else:
+        main()
