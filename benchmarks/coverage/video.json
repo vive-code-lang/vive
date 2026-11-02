@@ -2160,7 +2160,8 @@
       "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-fixed-address-original.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-fixed-address-public.json.gz",
-      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/public_products.py"
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/public_products.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/NATIVE.md"
     ],
     "cases": [],
     "scope": "Execute the original R50 or R51 clients and compare complete table or frame outputs before timing. The fixed-address study rechecks all 2,205 text addresses. Source-built registered decoders also swap equal-sized weight export sections and check the complete common function-address map before decoding.",
