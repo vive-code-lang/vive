@@ -1,0 +1,247 @@
+diff --git a/core/Vive/Values/Optimize/GuardedStrides.lean b/core/Vive/Values/Optimize/GuardedStrides.lean
+index e112f2237..a58a88402 100644
+--- a/core/Vive/Values/Optimize/GuardedStrides.lean
++++ b/core/Vive/Values/Optimize/GuardedStrides.lean
+@@ -5,6 +5,7 @@ namespace Vive.Values.GuardedStrides
+ /-- At the advance instruction, the next lap can change only these three words. -/
+ structure Plan where
+   head : Nat
++  back : Nat
+   cursor : Nat
+   endpoint : Nat
+   remaining : Nat
+@@ -39,7 +40,7 @@ def at? (p : CheckedProc) (pc : Nat) : Option Plan := do
+   let .step (.bin .add cursor a b) next _ ← p.code[pc]? | none
+   let stride ← other? cursor a b
+   guard (stride != .lit 0)
+-  let head := match p.code[next]? with | some (.jump target) => target | _ => next
++  let (head, back) := match p.code[next]? with | some (.jump target) => (target, next) | _ => (next, pc)
+   let first ← below? p head cursor
+   let .step (.bin .add endpoint x y) check _ ← p.code[first.taken]? | none
+   let width ← other? cursor x y
+@@ -52,7 +53,7 @@ def at? (p : CheckedProc) (pc : Nat) : Option Plan := do
+   guard (cursor != endpoint && cursor != remaining && endpoint != remaining)
+   if stable : [stride, width, first.bound].all
+       (fun a => a != .reg cursor && a != .reg endpoint && a != .reg remaining) = true then
+-    return ⟨head, cursor, endpoint, remaining, stride, width, first.bound, first.strict, second.strict, stable⟩
++    return ⟨head, back, cursor, endpoint, remaining, stride, width, first.bound, first.strict, second.strict, stable⟩
+   else none
+ 
+ /-- Two guarded runs can alternate at one header. A divide on every short
+@@ -72,16 +73,41 @@ private def zeroActual (program : Checked) (p : CheckedProc) (entry : Bool) : Ar
+             called := true
+     return called
+ 
+-def plans (program : Checked) (p : CheckedProc) (entry : Bool) : Std.HashMap Nat Plan := Id.run do
++/-- The inclusive arm owns equal cursors; the strict arm owns the opposite
++    edge. Only endpoints may share storage between the two runs. -/
++private def compatible (left right : Plan) : Bool :=
++  let control := [left.cursor, right.cursor, left.remaining, right.remaining]
++  let writes := left.endpoint :: right.endpoint :: control
++  !left.headStrict && right.headStrict && decide control.Nodup &&
++    !control.contains left.endpoint && !control.contains right.endpoint &&
++    [left.stride, right.stride, left.width, right.width].all
++      (fun a => writes.all fun i => a != .reg i)
++
++structure Pair where
++  left : Plan
++  right : Plan
++  private valid : compatible left right = true
++
++structure Analysis where
++  singles : Std.HashMap Nat Plan := {}
++  pairs : Std.HashMap Nat Pair := {}
++
++def analyze (program : Checked) (p : CheckedProc) (entry : Bool) : Analysis := Id.run do
+   let mut candidates := []
+   for pc in [:p.code.size] do
+     if let some plan := at? p pc then candidates := (pc,plan) :: candidates
+-  let mut found := {}
++  let mut found : Analysis := {}
+   for (pc,plan) in candidates do
+     let peer := candidates.find? fun (_,other) =>
+       other.head == plan.head && plan.bound == .reg other.cursor && other.bound == .reg plan.cursor
+-    if peer.all (fun (_,other) => zeroActual program p entry other.stride) then
+-      found := found.insert pc plan
++    match peer with
++    | none => found := {found with singles := found.singles.insert pc plan}
++    | some (_,other) =>
++      if zeroActual program p entry other.stride then
++        found := {found with singles := found.singles.insert pc plan}
++      else if ok : compatible plan other = true then
++        unless zeroActual program p entry plan.stride do
++          found := {found with pairs := found.pairs.insert plan.head ⟨plan,other,ok⟩}
+   return found
+ 
+ end Vive.Values.GuardedStrides
+diff --git a/core/Vive/Values/Rust.lean b/core/Vive/Values/Rust.lean
+index ac3c88263..d610e6bcd 100644
+--- a/core/Vive/Values/Rust.lean
++++ b/core/Vive/Values/Rust.lean
+@@ -7,7 +7,7 @@ import Vive.Values.Optimize.ReadWindows
+ import Vive.Values.Optimize.TableScans
+ import Vive.Values.Optimize.CounterCycles
+ import Vive.Values.Optimize.ShiftRuns
+-import Vive.Values.Optimize.GuardedStrides
++import Vive.Values.RustStridePairs
+ import Vive.Values.Optimize.ByteSearch
+ import Vive.Values.Optimize.ByteIntervals
+ import Vive.Values.Optimize.ByteExtrema
+@@ -726,7 +726,8 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
+     return (plan,table)
+   let windows := ReadWindows.select proc observed
+   let cycles := CounterCycles.analyze proc
+-  let strides := GuardedStrides.plans program proc (match fn with | .entry _ => true | .worker _ => false)
++  let strides := GuardedStrides.analyze program proc (match fn with | .entry _ => true | .worker _ => false)
++  let paired := strides.pairs.map fun _ pair => (pair, RustStridePairs.enter pair arg)
+   let membershipByHead := WordMembership.plans proc fn.observed
+   let validation := RecordValidation.plans proc fn.observed
+   let searches := ByteSearch.plans proc
+@@ -748,13 +749,18 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
+   let blocks (peel : Bool) plans ranges (sharedEntry : Nat → Nat → Bool) (render : Nat → Nat → String) := do
+     let edge := fun src dst => render (src+shift) (dst+shift)
+     let lookup := fun src dst => (byHead[dst]?).filter fun plan => plan.back != src
+-    let searchEdge := if searches.isEmpty then edge else fun src dst =>
++    let strideEdge := if paired.isEmpty then edge else fun src dst =>
++      match paired[dst]? with
++      | some (pair,code) =>
++        if src != pair.left.back && src != pair.right.back then code ++ edge src dst else edge src dst
++      | none => edge src dst
++    let searchEdge := if searches.isEmpty then strideEdge else fun src dst =>
+       match lookup src dst with
+       | some plan => if peel then searchEntry plan (edge src plan.hit) (edge src plan.finish) (edge src dst)
+         else searchGroups plan ++ edge src dst
+       | none => match byAdvance[dst]? with
+         | some plan => if src != plan.test then searchGroups plan true ++ edge src dst else edge src dst
+-        | none => edge src dst
++        | none => strideEdge src dst
+     -- Try a distinct-exit scan on forward entries. The scalar backedge stays
+     -- cheap even when a rejecting path updates state and rejoins the loop.
+     let prefixEdge := if prefixes.isEmpty then searchEdge else fun src dst =>
+@@ -780,7 +786,7 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
+         | _,some plan => if plan.total then ⟨membership plan fn,[],[]⟩
+           else {b with code := membership plan fn ++ b.code}
+         | _,_ => b
+-      let b := match strides[i]? with
++      let b := match strides.singles[i]? with
+         | some stride => {b with code := guardedStride stride ++ b.code}
+         | none => b
+       if searches.isEmpty then return b
+@@ -849,7 +855,8 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
+     (searches.map (fun plan => (plan.field,plan.rowBytes))).eraseDups.map (fun (layout,row) => searchHelper layout row) ++
+     groups.toList.map (fun (_,g) => g.helper) ++ marked.toList.map (fun (_,r) => r.helper) ++
+     rootValidation.toList.map (recordValidation · fn) ++
+-    (prefixes[0]?).toList ++ [body.code,"}"]),body.uses⟩
++    (prefixes[0]?).toList ++ (if paired.isEmpty then [] else [RustStridePairs.helper]) ++
++    (paired[0]?).toList.map Prod.snd ++ [body.code,"}"]),body.uses⟩
+ 
+ def emit (program : Checked) (name : String) : Result String := do
+   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
+diff --git a/core/Vive/Values/RustStridePairs.lean b/core/Vive/Values/RustStridePairs.lean
+new file mode 100644
+index 000000000..85a65c6ab
+--- /dev/null
++++ b/core/Vive/Values/RustStridePairs.lean
+@@ -0,0 +1,102 @@
++import Vive.Values.Optimize.GuardedStrides
++
++namespace Vive.Values.RustStridePairs
++
++/-- Scalar locals record one complete period. Only a successful period writes
++    back to the actual procedure, so a failed trial resumes its original loop. -/
++def helper := r#"#[derive(Clone, Copy)]
++struct StrideRun {
++    at: u64,
++    width: u64,
++    count: u64,
++    step: u64,
++}
++struct StrideFinish {
++    at: u64,
++    count: u64,
++    end: u64,
++}
++#[inline]
++fn stride_cycle<const LEFT_STRICT: bool, const RIGHT_STRICT: bool>(
++    left: StrideRun, right: StrideRun,
++) -> Option<(StrideFinish, StrideFinish, bool)> {
++    fn below<const STRICT: bool>(x: u64, bound: u64) -> bool {
++        if STRICT { x < bound } else { x <= bound }
++    }
++    if left.count <= 8 || right.count <= 8 || left.step == 0 || right.step == 0 {
++        return None;
++    }
++    let first_left = left.at <= right.at;
++    let left_end = left.at.wrapping_add(left.width);
++    let right_end = right.at.wrapping_add(right.width);
++    if (first_left && !below::<LEFT_STRICT>(left_end, right.at))
++        || (!first_left && !below::<RIGHT_STRICT>(right_end, left.at)) {
++        return None;
++    }
++    if left.step == right.step {
++        let step = left.step;
++        if first_left {
++            let next = left.at.checked_add(step)?;
++            if right.at >= next || !below::<RIGHT_STRICT>(right_end, next) { return None; }
++        } else {
++            let next = right.at.checked_add(step)?;
++            if left.at > next || !below::<LEFT_STRICT>(left_end, next) { return None; }
++        }
++        let cycles = left.count.min(right.count) - 1;
++        let delta = cycles.checked_mul(step)?;
++        let high = left.at.max(right.at).max(left_end).max(right_end);
++        if high > u64::MAX - delta { return None; }
++        let before = delta - step;
++        let a = StrideFinish { at: left.at + delta, count: left.count - cycles, end: left_end + before };
++        let b = StrideFinish { at: right.at + delta, count: right.count - cycles, end: right_end + before };
++        return Some((a, b, !first_left));
++    }
++    let period = left.step.max(right.step);
++    let small = left.step.min(right.step);
++    let ratio = period.checked_div(small)?;
++    if ratio > 128 || period.checked_rem(small)? != 0 { return None; }
++    let left_steps = if left.step == period { 1 } else { ratio };
++    let right_steps = if right.step == period { 1 } else { ratio };
++    let cycles = (left.count - 1).checked_div(left_steps)?.min((right.count - 1).checked_div(right_steps)?);
++    if cycles < 2 { return None; }
++    let (mut a, mut b) = (left.at, right.at);
++    let (mut na, mut nb) = (left_steps, right_steps);
++    let (mut ae, mut be, mut high) = (0, 0, 0);
++    let mut last_left = false;
++    while na != 0 || nb != 0 {
++        last_left = a <= b;
++        if last_left {
++            ae = a.wrapping_add(left.width);
++            if na == 0 || !below::<LEFT_STRICT>(ae, b) { return None; }
++            a = a.checked_add(left.step)?;
++            high = high.max(ae);
++            na -= 1;
++        } else {
++            be = b.wrapping_add(right.width);
++            if nb == 0 || !below::<RIGHT_STRICT>(be, a) { return None; }
++            b = b.checked_add(right.step)?;
++            high = high.max(be);
++            nb -= 1;
++        }
++    }
++    let delta = (cycles - 1).checked_mul(period)?;
++    if a.max(b).max(high) > u64::MAX - delta { return None; }
++    let a = StrideFinish { at: a + delta, count: left.count - cycles * left_steps, end: ae + delta };
++    let b = StrideFinish { at: b + delta, count: right.count - cycles * right_steps, end: be + delta };
++    Some((a, b, last_left))
++}"#
++
++private def run (p : GuardedStrides.Plan) (arg : Arg → String) :=
++  "StrideRun { " ++ s!"at: v{p.cursor}, width: {arg p.width}, count: v{p.remaining}, step: {arg p.stride}" ++ " }"
++
++def enter (p : GuardedStrides.Pair) (arg : Arg → String) : String :=
++  let l := p.left; let r := p.right
++  let ends := if l.endpoint == r.endpoint then
++    s!"v{l.endpoint} = if last_left " ++ "{ a.end } else { b.end };"
++    else s!"v{l.endpoint} = a.end; v{r.endpoint} = b.end;"
++  String.intercalate "\n" [
++    s!"if let Some((a, b, last_left)) = stride_cycle::<{l.endStrict}, {r.endStrict}>({run l arg}, {run r arg})" ++ " {",
++    s!"v{l.cursor} = a.at; v{r.cursor} = b.at; v{l.remaining} = a.count; v{r.remaining} = b.count;",
++    ends, "}", ""]
++
++end Vive.Values.RustStridePairs

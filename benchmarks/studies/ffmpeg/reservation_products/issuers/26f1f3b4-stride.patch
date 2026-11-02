@@ -1,0 +1,148 @@
+diff --git a/core/Vive/Values/RustStridePairs.lean b/core/Vive/Values/RustStridePairs.lean
+index 85a65c6ab..a4ad36c27 100644
+--- a/core/Vive/Values/RustStridePairs.lean
++++ b/core/Vive/Values/RustStridePairs.lean
+@@ -2,12 +2,13 @@ import Vive.Values.Optimize.GuardedStrides
+ 
+ namespace Vive.Values.RustStridePairs
+ 
+-/-- Scalar locals record one complete period. Only a successful period writes
+-    back to the actual procedure, so a failed trial resumes its original loop. -/
++/-- The exporter returns the last complete scalar prefix, including the
++    endpoint values visible when control returns to the original header. -/
+ def helper := r#"#[derive(Clone, Copy)]
+ struct StrideRun {
+     at: u64,
+     width: u64,
++    end: u64,
+     count: u64,
+     step: u64,
+ }
+@@ -23,7 +24,66 @@ fn stride_cycle<const LEFT_STRICT: bool, const RIGHT_STRICT: bool>(
+     fn below<const STRICT: bool>(x: u64, bound: u64) -> bool {
+         if STRICT { x < bound } else { x <= bound }
+     }
+-    if left.count <= 8 || right.count <= 8 || left.step == 0 || right.step == 0 {
++    // Consume consecutive scalar turns while the other cursor is fixed.
++    // quota is the number permitted in this trial, or count - 1 at entry.
++    #[inline]
++    fn consecutive<const HEAD_STRICT: bool, const END_STRICT: bool>(
++        run: StrideRun, at: u64, peer: u64, quota: u64,
++    ) -> Option<StrideFinish> {
++        let end = at.wrapping_add(run.width);
++        if quota == 0 || run.step == 0
++            || !below::<HEAD_STRICT>(at, peer) || !below::<END_STRICT>(end, peer) {
++            return None;
++        }
++        let head_room = peer - at - HEAD_STRICT as u64;
++        let end_room = peer - end - END_STRICT as u64;
++        let room = head_room.min(end_room);
++        let extra = if quota > 1 && room >= run.step {
++            room.checked_div(run.step)?.min(quota - 1)
++        } else { 0 };
++        let before = extra * run.step;
++        Some(StrideFinish {
++            at: (at + before).checked_add(run.step)?,
++            count: quota - 1 - extra,
++            end: end + before,
++        })
++    }
++    // Continue at the scalar header. A group consumes no more than count - 1,
++    // so a failing comparison or the final decrement still executes there.
++    #[inline(never)]
++    fn finish_runs<const L: bool, const R: bool>(
++        left: StrideRun, right: StrideRun, mut a: StrideFinish, mut b: StrideFinish,
++        mut last: Option<bool>,
++    ) -> Option<(StrideFinish, StrideFinish, bool)> {
++        loop {
++            let side = a.at <= b.at;
++            if side {
++                let Some(turn) = consecutive::<false, L>(left, a.at, b.at, a.count.saturating_sub(1)) else { break };
++                a = StrideFinish { count: turn.count + 1, ..turn };
++            } else {
++                let Some(turn) = consecutive::<true, R>(right, b.at, a.at, b.count.saturating_sub(1)) else { break };
++                b = StrideFinish { count: turn.count + 1, ..turn };
++            }
++            last = Some(side);
++        }
++        last.map(|side| (a, b, side))
++    }
++    let initial = |run: StrideRun| StrideFinish { at: run.at, count: run.count, end: run.end };
++    let few = left.count.min(right.count);
++    if few <= 8 || left.step.min(right.step) == 0 {
++        if left.count == 1 && right.count > 8 {
++            let turn = consecutive::<true, RIGHT_STRICT>(right, right.at, left.at, right.count - 1)?;
++            let a = StrideFinish { at: left.at, count: left.count, end: left.end };
++            return Some((a, StrideFinish { count: turn.count + 1, ..turn }, false));
++        }
++        if right.count == 1 && left.count > 8 {
++            let turn = consecutive::<false, LEFT_STRICT>(left, left.at, right.at, left.count - 1)?;
++            let b = StrideFinish { at: right.at, count: right.count, end: right.end };
++            return Some((StrideFinish { count: turn.count + 1, ..turn }, b, true));
++        }
++        if (2..=8).contains(&few) && left.count.max(right.count) >= 64 {
++            return finish_runs::<LEFT_STRICT, RIGHT_STRICT>(left, right, initial(left), initial(right), None);
++        }
+         return None;
+     }
+     let first_left = left.at <= right.at;
+@@ -54,11 +114,16 @@ fn stride_cycle<const LEFT_STRICT: bool, const RIGHT_STRICT: bool>(
+     let period = left.step.max(right.step);
+     let small = left.step.min(right.step);
+     let ratio = period.checked_div(small)?;
+-    if ratio > 128 || period.checked_rem(small)? != 0 { return None; }
++    if period.checked_rem(small)? != 0 { return None; }
+     let left_steps = if left.step == period { 1 } else { ratio };
+     let right_steps = if right.step == period { 1 } else { ratio };
+     let cycles = (left.count - 1).checked_div(left_steps)?.min((right.count - 1).checked_div(right_steps)?);
+-    if cycles < 2 { return None; }
++    if cycles < 2 {
++        if ratio > 128 {
++            return finish_runs::<LEFT_STRICT, RIGHT_STRICT>(left, right, initial(left), initial(right), None);
++        }
++        return None;
++    }
+     let (mut a, mut b) = (left.at, right.at);
+     let (mut na, mut nb) = (left_steps, right_steps);
+     let (mut ae, mut be, mut high) = (0, 0, 0);
+@@ -66,28 +131,31 @@ fn stride_cycle<const LEFT_STRICT: bool, const RIGHT_STRICT: bool>(
+     while na != 0 || nb != 0 {
+         last_left = a <= b;
+         if last_left {
+-            ae = a.wrapping_add(left.width);
+-            if na == 0 || !below::<LEFT_STRICT>(ae, b) { return None; }
+-            a = a.checked_add(left.step)?;
++            let turn = consecutive::<false, LEFT_STRICT>(left, a, b, na)?;
++            a = turn.at;
++            ae = turn.end;
++            na = turn.count;
+             high = high.max(ae);
+-            na -= 1;
+         } else {
+-            be = b.wrapping_add(right.width);
+-            if nb == 0 || !below::<RIGHT_STRICT>(be, a) { return None; }
+-            b = b.checked_add(right.step)?;
++            let turn = consecutive::<true, RIGHT_STRICT>(right, b, a, nb)?;
++            b = turn.at;
++            be = turn.end;
++            nb = turn.count;
+             high = high.max(be);
+-            nb -= 1;
+         }
+     }
+     let delta = (cycles - 1).checked_mul(period)?;
+     if a.max(b).max(high) > u64::MAX - delta { return None; }
+     let a = StrideFinish { at: a + delta, count: left.count - cycles * left_steps, end: ae + delta };
+     let b = StrideFinish { at: b + delta, count: right.count - cycles * right_steps, end: be + delta };
++    if ratio > 128 {
++        return finish_runs::<LEFT_STRICT, RIGHT_STRICT>(left, right, a, b, Some(last_left));
++    }
+     Some((a, b, last_left))
+ }"#
+ 
+ private def run (p : GuardedStrides.Plan) (arg : Arg → String) :=
+-  "StrideRun { " ++ s!"at: v{p.cursor}, width: {arg p.width}, count: v{p.remaining}, step: {arg p.stride}" ++ " }"
++  "StrideRun { " ++ s!"at: v{p.cursor}, width: {arg p.width}, end: v{p.endpoint}, count: v{p.remaining}, step: {arg p.stride}" ++ " }"
+ 
+ def enter (p : GuardedStrides.Pair) (arg : Arg → String) : String :=
+   let l := p.left; let r := p.right

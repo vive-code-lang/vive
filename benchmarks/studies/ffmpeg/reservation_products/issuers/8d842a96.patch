@@ -1,0 +1,2835 @@
+diff --git a/core/Vive/ControlFlow.lean b/core/Vive/ControlFlow.lean
+index 31d147982..727be9fcb 100644
+--- a/core/Vive/ControlFlow.lean
++++ b/core/Vive/ControlFlow.lean
+@@ -14,6 +14,15 @@ namespace Vive.ControlFlow
+       pending := successors pc ++ pending
+   return live
+ 
++/-- End each source-order loop after its last reachable backedge. -/
++def loopEnds (edges : Array (List Nat)) (live : Array Bool) : Array Nat := Id.run do
++  let mut stops := Array.replicate edges.size 0
++  for h : src in [:edges.size] do
++    if live[src]! then
++      for dst in edges[src] do
++        if dst ≤ src then stops := stops.set! dst (max stops[dst]! (src+1))
++  return stops
++
+ private def rankOf (rank : Array Nat) (pc : Nat) := rank[pc]?.getD 0
+ 
+ private def validAt (edges : Array (List Nat)) (order rank : Array Nat) (pc : Nat) : Bool :=
+@@ -40,9 +49,29 @@ theorem Layout.target (l : Layout edges) (emitted : pc ∈ l.order.toList)
+   simp only [validAt,atPC,Option.any_some,List.all_eq_true] at all
+   simpa [Layout.position] using all dst (List.mem_cons_of_mem _ taken)
+ 
++/-- Test membership without changing the source order of the blocks. -/
++def Layout.keeps (l : Layout edges) (pc : Nat) := l.order[l.position pc]? == some pc
++
++theorem Layout.keeps_iff (l : Layout edges) : l.keeps pc = true ↔ pc ∈ l.order := by
++  simp only [Layout.keeps,beq_iff_eq]
++  constructor
++  · intro found
++    exact Array.mem_iff_getElem?.mpr ⟨_,found⟩
++  · intro member
++    obtain ⟨i,hi,rfl⟩ := Array.mem_iff_getElem.mp member
++    have pos : l.position l.order[i] = i := by simpa [getElem!_pos,hi] using l.source i hi
++    rw [pos,getElem?_pos l.order i hi]
++
++theorem Layout.keeps_entry (l : Layout edges) : l.keeps 0 = true :=
++  l.keeps_iff.mpr (Array.mem_iff_getElem?.mpr ⟨0,l.entry⟩)
++
++theorem Layout.keeps_edge (l : Layout edges) (kept : l.keeps pc = true)
++    (row : edges[pc]? = some next) (edge : dst ∈ next) : l.keeps dst = true :=
++  beq_iff_eq.mpr (l.target (Array.mem_toList.mpr (l.keeps_iff.mp kept)) row edge)
++
+ /-- Reverse postorder puts all edges of an acyclic graph forward, independent
+     of source label order. An explicit DFS stack also handles cyclic graphs. -/
+-def reversePostorder? (edges : Array (List Nat)) : Option (Layout edges) := do
++def reversePostorder? (edges : Array (List Nat)) (firstSuccessor : Bool := false) : Option (Layout edges) := do
+   let mut seen := Array.replicate edges.size false
+   let mut stack := [(0,false)]
+   let mut finished := []
+@@ -54,7 +83,9 @@ def reversePostorder? (edges : Array (List Nat)) : Option (Layout edges) := do
+       let visited ← seen[pc]?
+       unless visited do
+         seen := seen.set! pc true
+-        stack := edges[pc]!.foldl (fun rest dst => (dst,false) :: rest) ((pc,true) :: stack)
++        let next := edges[pc]!
++        let pending := if firstSuccessor then next.reverse else next
++        stack := pending.foldl (fun rest dst => (dst,false) :: rest) ((pc,true) :: stack)
+   let order := finished.toArray
+   let mut positions := Array.replicate edges.size 0
+   for i in [:order.size] do
+diff --git a/core/Vive/ControlFlow/LoopEntry.lean b/core/Vive/ControlFlow/LoopEntry.lean
+new file mode 100644
+index 000000000..3da3a4ffc
+--- /dev/null
++++ b/core/Vive/ControlFlow/LoopEntry.lean
+@@ -0,0 +1,129 @@
++import Vive.ControlFlow
++
++namespace Vive.ControlFlow
++
++/-- Put a copy of the loop body immediately before its header. Alternate
++    entries run that copy until they join the ordinary loop or leave it. -/
++structure LoopEntry where
++  header : Nat
++  stop : Nat
++
++namespace LoopEntry
++
++def copies (s : LoopEntry) := s.stop - (s.header + 1)
++
++def original (s : LoopEntry) (pc : Nat) :=
++  if pc < s.header then pc else pc + s.copies
++
++def copied (s : LoopEntry) (pc : Nat) :=
++  s.header ≤ pc && pc < s.header + s.copies
++
++def source (s : LoopEntry) (pc : Nat) :=
++  if pc < s.header then pc else if pc < s.header + s.copies then pc + 1 else pc - s.copies
++
++/-- An edge entering the middle from outside the original loop goes to the
++    copy. The copy's own forward edges also stay there until it reaches the
++    header or an exit. The copied source block `dst` occupies position `dst-1`. -/
++def target (s : LoopEntry) (pc dst : Nat) :=
++  if s.header < dst ∧ dst < s.stop ∧ (pc < s.header + s.copies ∨ s.stop + s.copies ≤ pc)
++    then dst - 1 else s.original dst
++
++/-- Forward jumps to the original header pass through its preheader. A
++    backward continue goes directly to the next iteration. -/
++def entersHeader (s : LoopEntry) (pc dst : Nat) :=
++  dst == s.header && pc < s.original s.header
++
++theorem entersHeader_target (s : LoopEntry) (entry : s.entersHeader pc dst = true) :
++    s.target pc dst = s.original s.header ∧ pc < s.target pc dst := by
++  simp only [entersHeader,Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at entry
++  obtain ⟨rfl,before⟩ := entry
++  simpa [target] using before
++
++@[simp] theorem source_original (s : LoopEntry) (pc : Nat) : s.source (s.original pc) = pc := by
++  by_cases before : pc < s.header
++  · simp [source,original,before]
++  · have later : ¬ pc + s.copies < s.header := by omega
++    have after : ¬ pc + s.copies < s.header + s.copies := by omega
++    simp [source,original,before,later,after]
++
++@[simp] theorem source_target (s : LoopEntry) (pc dst : Nat) : s.source (s.target pc dst) = dst := by
++  unfold target
++  split
++  · rename_i h
++    have start : ¬ dst - 1 < s.header := by omega
++    have endPos : dst - 1 < s.header + s.copies := by unfold copies; omega
++    rw [source,if_neg start,if_pos endPos]
++    omega
++  · exact s.source_original dst
++
++/-- A labeled backend only needs a new label when the edge enters a copy. -/
++def copiedTarget? (s : LoopEntry) (pc dst : Nat) : Option Nat :=
++  let next := s.target pc dst
++  if s.copied next then some (s.source next) else none
++
++theorem copiedTarget?_source (s : LoopEntry) (edge : s.copiedTarget? pc dst = some src) :
++    src = dst := by
++  simp only [copiedTarget?,source_target] at edge
++  split at edge <;> simp_all
++
++/-- Original iterations keep every edge on the original graph. -/
++theorem original_iteration (s : LoopEntry) (first : s.header ≤ pc) (last : pc < s.stop) :
++    s.copiedTarget? (s.original pc) dst = none := by
++  have before : ¬ pc < s.header := by omega
++  have stays : s.target (s.original pc) dst = s.original dst := by
++    unfold target
++    apply if_neg
++    simp only [original,if_neg before]
++    omega
++  simp only [copiedTarget?,stays]
++  by_cases early : dst < s.header
++  · simp [copied,original,early,show ¬ s.header ≤ dst by omega]
++  · simp [copied,original,early,show ¬ dst + s.copies < s.header + s.copies by omega]
++
++/-- The edge renderer uses the position of the selected copy of the instruction. -/
++theorem rendered_at (s : LoopEntry) (pc : Nat) :
++    (if s.copied pc then s.source pc - 1 else s.original (s.source pc)) = pc := by
++  by_cases before : pc < s.header
++  · have early : ¬ s.header ≤ pc := by omega
++    simp [copied,source,original,before,early]
++  · have after : s.header ≤ pc := by omega
++    by_cases middle : pc < s.header + s.copies
++    · simp [copied,source,before,after,middle]
++    · have originalPC : ¬ pc - s.copies < s.header := by omega
++      simp [copied,source,original,before,middle,originalPC]
++      omega
++
++theorem size_bound (s : LoopEntry) (within : s.stop ≤ n) : n + s.copies ≤ 2*n := by
++  unfold copies
++  omega
++
++def successors (s : LoopEntry) (edges : Array (List Nat)) (pc : Nat) :=
++  edges[s.source pc]!.map (s.target pc)
++
++def graph (s : LoopEntry) (edges : Array (List Nat)) :=
++  Array.ofFn fun (pc : Fin (edges.size + s.copies)) => s.successors edges pc
++
++/-- Projection preserves the entire ordered successor list, including two
++    distinct outcomes that happen to reach the same instruction. -/
++theorem project_successors (s : LoopEntry) (edges : Array (List Nat)) (pc : Nat) :
++    (s.successors edges pc).map s.source = edges[s.source pc]! := by
++  simp [successors,List.map_map,Function.comp_def]
++
++theorem graph_successors (s : LoopEntry) (edges : Array (List Nat)) (i : Fin (edges.size + s.copies)) :
++    (s.graph edges)[i.val]? = some (s.successors edges i) := by
++  simp [graph]
++
++/-- Find a loop with a side entry in source order. Entry zero is kept at zero,
++    and at most one copy of each original block can appear in the result. -/
++def find? (edges : Array (List Nat)) (live : Array Bool) : Option LoopEntry := Id.run do
++  let stops := loopEnds edges live
++  for header in [1:edges.size] do
++    let stop := stops[header]!
++    if header+1 < stop then
++      for h : src in [:edges.size] do
++        if live[src]! && (src < header || stop ≤ src) && edges[src].any (fun dst => header < dst && dst < stop) then
++          return some ⟨header,stop⟩
++  return none
++
++end LoopEntry
++end Vive.ControlFlow
+diff --git a/core/Vive/RustControl.lean b/core/Vive/RustControl.lean
+index bca9199c9..2a1338434 100644
+--- a/core/Vive/RustControl.lean
++++ b/core/Vive/RustControl.lean
+@@ -1,4 +1,4 @@
+-import Vive.ControlFlow
++import Vive.ControlFlow.LoopEntry
+ 
+ namespace Vive.RustControl
+ 
+@@ -6,6 +6,7 @@ namespace Vive.RustControl
+ def edge (pc target : Nat) := if target <= pc then s!"continue 'loop{target};" else s!"break 'b{target};"
+ 
+ private partial def region (code : Array String) (loops : Array Nat) (live : Array Bool)
++    (preheader : Option (Nat × String))
+     (start stop : Nat) (inside : Option Nat := none) : String := Id.run do
+   let mut out := ""; let mut pc := start
+   while pc < stop do
+@@ -14,19 +15,19 @@ private partial def region (code : Array String) (loops : Array Nat) (live : Arr
+       continue
+     let stopLoop := loops[pc]!
+     let (body,next) := if stopLoop > pc && inside != some pc then
+-      (s!"'loop{pc}: loop " ++ "{\n" ++ region code loops live pc stopLoop (some pc) ++ "\n}",stopLoop)
++      (s!"'loop{pc}: loop " ++ "{\n" ++ region code loops live preheader pc stopLoop (some pc) ++ "\n}",stopLoop)
+       else (code[pc]!,pc+1)
+-    out := s!"'b{pc}: " ++ "{\n" ++ out ++ "\n}\n" ++ body
++    let entry := match preheader with
++      | some (head,text) => if head == pc && inside != some pc then text else ""
++      | none => ""
++    out := s!"'b{pc}: " ++ "{\n" ++ out ++ "\n}\n" ++ entry ++ body
+     pc := next
+   return out
+ /-- Emit a checked procedure with single-entry, nested loop intervals. -/
+ def emit (successors : List (List Nat)) (code : List String)
+-    (live : Array Bool := Array.replicate code.length true) : Except String String := do
+-  let mut loops := Array.replicate code.length 0
+-  for (targets,pc) in successors.zipIdx do
+-    unless live[pc]! do continue
+-    for target in targets do
+-      if target <= pc then loops := loops.set! target (max loops[target]! (pc+1))
++    (live : Array Bool := Array.replicate code.length true)
++    (preheader : Option (Nat × String) := none) : Except String String := do
++  let loops := ControlFlow.loopEnds successors.toArray live
+   for (endA,a) in loops.toList.zipIdx do
+     if endA > a then
+       for (endB,b) in loops.toList.zipIdx do
+@@ -35,7 +36,7 @@ def emit (successors : List (List Nat)) (code : List String)
+         unless live[pc]! do continue
+         for target in targets do
+           if a < target && target < endA && (pc < a || endA <= pc) then throw "entry into loop body"
+-  return region code.toArray loops live 0 code.length
++  return region code.toArray loops live preheader 0 code.length
+ 
+ def reachable (successors : List (List Nat)) : Except String (Array Bool) :=
+   let edges := successors.toArray
+@@ -46,10 +47,35 @@ def reachable (successors : List (List Nat)) : Except String (Array Bool) :=
+     branches look like loops. All branch labels use the same checked layout. -/
+ def emitReordered (successors : Array (List Nat))
+     (render : (Nat → Nat → String) → Except String (Array String)) : Except String (Option String) := do
+-  let some layout := ControlFlow.reversePostorder? successors | return none
+-  let code ← render fun pc dst => edge (layout.position pc) (layout.position dst)
+-  let order := layout.order.toList
+-  let targets := order.map fun old => successors[old]!.map layout.position
+-  return (emit targets (order.map fun old => code[old]!)).toOption
++  let attempt (firstSuccessor : Bool) : Except String (Option String) := do
++    let some layout := ControlFlow.reversePostorder? successors firstSuccessor | return none
++    let code ← render fun pc dst => edge (layout.position pc) (layout.position dst)
++    let order := layout.order.toList
++    let targets := order.map fun old => successors[old]!.map layout.position
++    return (emit targets (order.map fun old => code[old]!)).toOption
++  if let some code ← attempt false then return some code
++  -- Visiting the other branch first can keep a nested loop and all its exits
++  -- together. Both orders carry the same original block and edge identities.
++  attempt true
++
++/-- Split a side entry only after both ordinary layouts failed. Render each
++    instruction with its original effects and an edge into the chosen layout. -/
++def emitSplit (edges : Array (List Nat)) (live : Array Bool)
++    (onEntry : Nat → Option String)
++    (render : (Nat → Nat → Bool) → (Nat → Nat → String) → Except String (Array String)) :
++    Except String (Option String) := do
++  let some plan := ControlFlow.LoopEntry.find? edges live | return none
++  let graph := plan.graph edges
++  let kept ← reachable graph.toList
++  let preheader := (onEntry plan.header).map (plan.original plan.header, ·)
++  let draw (place : Nat → Nat) := render
++    (fun pc dst => preheader.isSome && plan.entersHeader (place pc) dst)
++    (fun pc dst => edge (place pc) (plan.target (place pc) dst))
++  let originals ← draw plan.original
++  let copies ← draw (· - 1)
++  let code := (List.range graph.size).map fun pc =>
++    let old := plan.source pc
++    if plan.copied pc then copies[old]! else originals[old]!
++  return (emit graph.toList code kept preheader).toOption
+ 
+ end Vive.RustControl
+diff --git a/core/Vive/Values/Check/Arguments.lean b/core/Vive/Values/Check/Arguments.lean
+index 2c9b272ea..cfbebc9e5 100644
+--- a/core/Vive/Values/Check/Arguments.lean
++++ b/core/Vive/Values/Check/Arguments.lean
+@@ -288,13 +288,15 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec :
+     | some actuals => pure actuals
+     | none => readActuals ()
+   let indices := actuals.map Prod.fst
+-  let windows := actuals.filterMap Prod.snd
+-  if windows.isEmpty then
++  let windows ← if actuals.all (fun a => a.2.isNone) then do
+     checkCallArgs d indices (callArguments indices callee.args bindings)
+-  else
+-    checkWindowArgs d (actuals.zipWith (fun (i, w) (f : Slot) =>
+-      ⟨i, f.ty.subst bindings, w⟩) callee.args)
++    pure []
++  else do
++    let typed := actuals.zipWith (fun (i,w) (f : Slot) => (⟨i,f.ty.subst bindings,w⟩ : WindowActual)) callee.args
++    checkWindowArgs d typed
++    let windows := checkedWindows typed
+     checkPositionWindows callee windows
++    pure windows
+   if callee.floatFamily then
+     let [Ty.fp precision] := types | throw s!"'{name}' requires one concrete f32 or f64 argument"
+     return .call (callee.floatInstanceName precision) [] indices windows
+diff --git a/core/Vive/Values/Check/CallAccess.lean b/core/Vive/Values/Check/CallAccess.lean
+index a226c516e..5b3cdf90f 100644
+--- a/core/Vive/Values/Check/CallAccess.lean
++++ b/core/Vive/Values/Check/CallAccess.lean
+@@ -56,10 +56,32 @@ structure WindowActual where
+   formal : Ty
+   window : Option CallWindow
+ 
++/-- Independent positions can be checked at the call. Two nonempty windows
++    with the same start can never be disjoint. Known literal overlaps stay errors. -/
++def runtimeWindows : Option CallWindow → Option CallWindow → Bool
++  | some a, some b =>
++    a.start != b.start && ([a.start,a.count,b.start,b.count].any fun | .reg _ => true | _ => false)
++  | _, _ => false
++
+ /-- Repeated byte views must share read access or have disjoint half-open ranges.
+     The body check separately certifies repeated scalar inputs. -/
+ def WindowActual.compatible (a b : WindowActual) : Bool :=
+   a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isByteView && b.formal.isByteView &&
+-    ((a.formal == .bytes && b.formal == .bytes) || windowsApart a.window b.window))
++    ((a.formal == .bytes && b.formal == .bytes) || windowsApart a.window b.window || runtimeWindows a.window b.window))
++
++def WindowActual.guardAgainst (a b : WindowActual) : Option (Arg × Arg) := do
++  let v ← b.window
++  guard (a.slot == b.slot && (a.formal == .mutbytes || b.formal == .mutbytes) &&
++    !windowsApart a.window b.window && runtimeWindows a.window b.window)
++  return (v.start,v.count)
++
++/-- Attach each obligation to its first actual. A pair appears exactly once. -/
++def checkedWindows : List WindowActual → List CallWindow
++  | [] => []
++  | a :: rest =>
++    let later := checkedWindows rest
++    match a.window with
++    | none => later
++    | some w => { w with separatedFrom := rest.filterMap (a.guardAgainst ·) } :: later
+ 
+ end Vive.Values
+diff --git a/core/Vive/Values/IR.lean b/core/Vive/Values/IR.lean
+index 34ed30c9f..6174913e4 100644
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -183,12 +183,14 @@ structure Slot extends Field where
+   otherOrigins : List String := []
+   /-- The exact second view of a paired scoped position. -/
+   secondView : Option String := none
++  /-- Read-only scalar actual materialized at entry by the call checker. -/
++  wordLiteral : Option UInt64 := none
+   byteLiteral : Option ByteLiteral := none
+   deriving Repr, Inhabited
+ 
+ /-- Width of a scalar operation or of a table element. -/
+ inductive WordWidth where | u8 | u16 | u32 | u64
+-  deriving BEq, Repr, Inhabited
++  deriving BEq, DecidableEq, Repr, Inhabited
+ 
+ def WordWidth.bits : WordWidth → Nat
+   | .u8 => 8 | .u16 => 16 | .u32 => 32 | .u64 => 64
+@@ -349,12 +351,14 @@ structure CallWindow where
+   position : Nat
+   start : Arg
+   count : Arg
++  /-- Other ranges of this parent that must be disjoint before entering the call. -/
++  separatedFrom : List (Arg × Arg) := []
+   deriving Repr, Inhabited
+ 
+ inductive Bin where | add | sub | mul | mulHi | xor | shl | shr | band | bor | order | ashr (width : WordWidth)
+-  deriving Repr, Inhabited
++  deriving DecidableEq, Repr, Inhabited
+ inductive Cmp where | eq | lt | le
+-  deriving Repr, Inhabited
++  deriving DecidableEq, Repr, Inhabited
+ 
+ def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
+   | .add => a + b | .sub => a - b | .mul => a * b
+diff --git a/core/Vive/Values/Optimize/ByteExtrema.lean b/core/Vive/Values/Optimize/ByteExtrema.lean
+new file mode 100644
+index 000000000..004f745e7
+--- /dev/null
++++ b/core/Vive/Values/Optimize/ByteExtrema.lean
+@@ -0,0 +1,182 @@
++import Vive.Values.Optimize.BytePredicates
++
++/-! First and last marked positions in a checked byte loop. A successful fast
++    prefix only crosses the original skip and record paths. -/
++namespace Vive.Values.ByteExtrema
++open BytePredicates
++
++structure Slots where
++  first : Nat
++  last : Nat
++  deriving BEq
++
++inductive Action where
++  | skip
++  | record (slots : Slots)
++  | other
++  deriving BEq
++
++/-- Each comparison either takes a known action or tests the same loaded byte
++    again. An unrecognized edge always returns to the original machine. -/
++inductive Decisions where
++  | leaf (action : Action)
++  | branch (test : Test) (hit : Action) (rest : Decisions)
++
++def Decisions.eval (read : Arg → UInt64) (b : UInt8) : Decisions → Action
++  | .leaf a => a
++  | .branch t hit rest => if t.accepts (read t.bound) b then hit else rest.eval read b
++
++inductive Filter where
++  | constant (value : Bool)
++  | predicate (p : Predicate)
++
++def Filter.accepts (read : Arg → UInt64) (b : UInt8) : Filter → Bool
++  | .constant v => v
++  | .predicate p => p.accepts read b
++
++def Filter.select (t : Test) (hit : Bool) : Filter → Filter
++  | .constant miss =>
++    if hit == miss then .constant hit else .predicate (.atom (if hit then t else t.flip))
++  | .predicate p =>
++    .predicate (if hit then .either t p else .both t.flip p)
++
++private theorem Filter.select_correct (t : Test) (hit : Bool) (rest : Filter)
++    (read : Arg → UInt64) (b : UInt8) :
++    (rest.select t hit).accepts read b =
++      if t.accepts (read t.bound) b then hit else rest.accepts read b := by
++  cases rest with
++  | constant miss =>
++    cases hit <;> cases miss <;> cases h : t.accepts (read t.bound) b <;>
++      simp [select,accepts,Predicate.accepts,Test.accepts_flip,h]
++  | predicate p =>
++    cases hit <;> cases h : t.accepts (read t.bound) b <;>
++      simp [select,accepts,Predicate.accepts,Test.accepts_flip,h]
++
++/-- An ignored action is a don't-care for this projection. The caller only
++    reads the projected mark after all bytes have a known action. -/
++def Decisions.project (outcome : Action → Option Bool) : Decisions → Option Filter
++  | .leaf a => (outcome a).map Filter.constant
++  | .branch t a rest =>
++    match outcome a, rest.project outcome with
++    | none, tail => tail
++    | some hit, none => some (.constant hit)
++    | some hit, some tail => some (tail.select t hit)
++
++theorem Decisions.project_correct (chain : Decisions) (outcome : Action → Option Bool)
++    (read : Arg → UInt64) (b : UInt8) (known : outcome (chain.eval read b) = some value) :
++    ∃ filter, chain.project outcome = some filter ∧ filter.accepts read b = value := by
++  induction chain with
++  | leaf a =>
++    simp only [eval] at known
++    exact ⟨.constant value,by simp [project,known],rfl⟩
++  | branch t a rest ih =>
++    cases test : t.accepts (read t.bound) b
++    · have tailKnown : outcome (rest.eval read b) = some value := by simpa [eval,test] using known
++      obtain ⟨tail,projected,accepts⟩ := ih tailKnown
++      cases h : outcome a with
++      | none => exact ⟨tail,by simp [project,h,projected],accepts⟩
++      | some v =>
++        exact ⟨tail.select t v,by simp [project,h,projected],by rw [Filter.select_correct]; simp [test,accepts]⟩
++    · have hit : outcome a = some value := by simpa [eval,test] using known
++      cases h : rest.project outcome with
++      | none => exact ⟨.constant value,by simp [project,hit,h],rfl⟩
++      | some tail =>
++        exact ⟨tail.select t value,by simp [project,hit,h],by rw [Filter.select_correct]; simp [test]⟩
++
++private def Decisions.records : Decisions → List Slots
++  | .leaf (.record s) => [s]
++  | .leaf _ => []
++  | .branch _ (.record s) rest => s :: rest.records
++  | .branch _ _ rest => rest.records
++
++private def Decisions.bounds : Decisions → List Arg
++  | .leaf _ => []
++  | .branch t _ rest => t.bound :: rest.bounds
++
++def Filter.bounds : Filter → List Arg
++  | .constant _ => []
++  | .predicate p => p.bounds
++
++private def recordAt? (p : CheckedProc) (head : Nat) (s : Plan) (pc : Nat) : Option Slots := do
++  let .step (.cmp .eq a b) save mark ← p.code[pc]? | none
++  let .step (.set first (.reg pos)) next _ ← p.code[save]? | none
++  guard (pos == s.cursor && next == mark &&
++    ((a == .reg first && b == s.limit) || (b == .reg first && a == s.limit)))
++  let .step (.bin .add last (.reg src) (.lit 1)) advance _ ← p.code[mark]? | none
++  guard (src == s.cursor && BytePredicates.advances p advance s.cursor head)
++  return ⟨first,last⟩
++
++private def actionAt? (p : CheckedProc) (head : Nat) (s : Plan) (pc : Nat) : Option Action :=
++  if BytePredicates.advances p pc s.cursor head then some .skip
++  else if let some slots := recordAt? p head s pc then some (.record slots)
++  else if (BytePredicates.testAt? p pc s.value).isSome then none
++  else some .other
++
++private def decisions (p : CheckedProc) (head : Nat) (s : Plan) (pc : Nat) : Nat → Option Decisions
++  | 0 => none
++  | fuel+1 => do
++    let (test,yes,no) ← BytePredicates.testAt? p pc s.value
++    match actionAt? p head s yes,actionAt? p head s no with
++    | some hit,some miss => return .branch test hit (.leaf miss)
++    | some hit,none =>
++      guard (pc < no)
++      return .branch test hit (← decisions p head s no fuel)
++    | none,some miss =>
++      guard (pc < yes)
++      return .branch test.flip miss (← decisions p head s yes fuel)
++    | none,none => none
++
++structure Run where
++  slots : Slots
++  other : Filter
++  marked : Filter
++
++def Action.isOther : Action → Bool
++  | .other => true
++  | _ => false
++
++def Action.marked : Action → Option Bool
++  | .record _ => some true
++  | .skip => some false
++  | .other => none
++
++def Decisions.filters? (chain : Decisions) : Option (Filter × Filter) := do
++  return (← chain.project (some ∘ Action.isOther),← chain.project Action.marked)
++
++private theorem Decisions.selected (chain : Decisions) (f : Action → Option Bool)
++    (h : chain.project f = some filter) (read : Arg → UInt64) (b : UInt8)
++    (known : f (chain.eval read b) = some v) : filter.accepts read b = v := by
++  obtain ⟨actual,ha,equal⟩ := chain.project_correct f read b known
++  rw [h] at ha
++  cases Option.some.inj ha
++  exact equal
++
++/-- The emitted projections identify exactly the opaque edges and, on each
++    remaining byte, the original record action. -/
++theorem Decisions.filters_correct (chain : Decisions) (h : chain.filters? = some (bad,hit))
++    (read : Arg → UInt64) (b : UInt8) :
++    bad.accepts read b = (chain.eval read b).isOther ∧
++    (∀ v, (chain.eval read b).marked = some v → hit.accepts read b = v) := by
++  cases hb : chain.project (some ∘ Action.isOther) <;> cases hm : chain.project Action.marked <;>
++    simp [filters?,hb,hm] at h
++  obtain ⟨rfl,rfl⟩ := h
++  exact ⟨chain.selected _ hb read b rfl, fun _ known => chain.selected _ hm read b known⟩
++
++/-- Reuse an already recognized byte loop. Its accepted paths may skip a
++    byte or set the first cursor if still at the limit and the last cursor
++    to one past this mark. Any other edge stays scalar. -/
++def find? (p : CheckedProc) (head : Nat) (s : Plan) : Option Run := do
++  if let .one pc := s.rejections then
++    guard ((recordAt? p head s pc).isSome)
++  let .step _ read _ ← p.code[head]? | none
++  let .step _ test _ ← p.code[read]? | none
++  let chain ← decisions p head s test p.code.size
++  let first :: more := chain.records | none
++  guard (more.all (· == first))
++  let written := [s.cursor,s.value,first.first,first.last]
++  guard ((s.view :: written).Nodup && !(s.limit :: chain.bounds).any fun a =>
++    written.any fun i => a == .reg i)
++  let (bad,hit) ← chain.filters?
++  return ⟨first,bad,hit⟩
++
++end Vive.Values.ByteExtrema
+diff --git a/core/Vive/Values/Optimize/ByteIntervals.lean b/core/Vive/Values/Optimize/ByteIntervals.lean
+new file mode 100644
+index 000000000..d0aa26c64
+--- /dev/null
++++ b/core/Vive/Values/Optimize/ByteIntervals.lean
+@@ -0,0 +1,169 @@
++import Vive.Values.Optimize.BytePredicates
++
++namespace Vive.Values.BytePredicates
++
++/-- A half-open byte range has 257 possible cuts, including the one past 255. -/
++inductive Cut where
++  | start
++  | stop
++  | value (operand : Arg) (after : Bool)
++
++def Cut.position (read : Arg → UInt64) : Cut → Nat
++  | .start => 0
++  | .stop => 256
++  | .value a false => min (read a).toNat 256
++  | .value a true => min (read a).toNat 255 + 1
++
++theorem Cut.position_le (c : Cut) (read : Arg → UInt64) : c.position read ≤ 256 := by
++  cases c with
++  | start => simp [position]
++  | stop => simp [position]
++  | value a after => cases after <;> simp [position] <;> omega
++
++def Cut.dynamic : Cut → Bool
++  | .value (.reg _) _ => true
++  | _ => false
++
++inductive Side where
++  | lower (cut : Cut)
++  | upper (cut : Cut)
++
++def Side.accepts (read : Arg → UInt64) (b : UInt8) : Side → Bool
++  | .lower c => decide (c.position read ≤ b.toNat)
++  | .upper c => decide (b.toNat < c.position read)
++
++/-- Canonicalize either operand order and either branch of an ordered comparison. -/
++def Test.side? (t : Test) : Option Side :=
++  if t.cmp == .eq then none else
++    let cut := Cut.value t.bound ((t.cmp == .le) == t.byteOnLeft)
++    some (if t.byteOnLeft == t.onTrue then .upper cut else .lower cut)
++
++theorem Test.side_accepts (t : Test) (h : t.side? = some side) (read : Arg → UInt64) (b : UInt8) :
++    side.accepts read b = t.accepts (read t.bound) b := by
++  have small := b.toNat_lt
++  change b.toNat < 256 at small
++  have lt_ne_le : (Cmp.lt == Cmp.le) = false := by decide
++  rcases t with ⟨cmp,key,left,polarity⟩
++  cases cmp <;> cases left <;> cases polarity <;> simp [side?] at h <;> subst side <;>
++    apply Bool.eq_iff_iff.mpr <;>
++    simp [Side.accepts,Test.accepts,Cut.position,Cmp.eval,lt_ne_le,
++      UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,Nat.min_def] <;>
++    first | omega | (split <;> omega)
++
++structure Interval where
++  lower : Cut
++  upper : Cut
++  inside : Bool
++
++def Interval.accepts (s : Interval) (read : Arg → UInt64) (b : UInt8) : Bool :=
++  (decide (s.lower.position read ≤ b.toNat ∧ b.toNat < s.upper.position read)) == s.inside
++
++def Side.interval : Side → Interval
++  | .lower lo => ⟨lo,.stop,true⟩
++  | .upper hi => ⟨.start,hi,true⟩
++
++private def pair? (a b : Side) (inside : Bool) : Option Interval :=
++  match a,b with
++  | .lower lo,.upper hi | .upper hi,.lower lo => some ⟨lo,hi,inside⟩
++  | _,_ => none
++
++/-- Opposing cuts bound an interval. An OR of opposite cuts selects its complement. -/
++def Predicate.interval? : Predicate → Option Interval
++  | .atom t => t.side?.map Side.interval
++  | .both a (.atom b) => do pair? (← a.side?) (← b.side?) true
++  | .either a (.atom b) => do pair? (← a.flip.side?) (← b.flip.side?) false
++  | _ => none
++
++private theorem Side.interval_accepts (s : Side) (read : Arg → UInt64) (b : UInt8) :
++    s.interval.accepts read b = s.accepts read b := by
++  have small := b.toNat_lt
++  change b.toNat < 256 at small
++  cases s <;> simp [interval,Interval.accepts,accepts,Cut.position,small]
++
++private theorem pair_accepts (a b : Side) (h : pair? a b inside = some s) (read : Arg → UInt64) (x : UInt8) :
++    s.accepts read x = ((a.accepts read x && b.accepts read x) == inside) := by
++  cases a <;> cases b <;> simp [pair?] at h <;> subst s <;>
++    simp [Interval.accepts,Side.accepts,Bool.and_comm]
++
++theorem Predicate.interval_accepts (p : Predicate) (h : p.interval? = some s) (read : Arg → UInt64) (b : UInt8) :
++    s.accepts read b = p.accepts read b := by
++  cases p with
++  | atom t =>
++    cases hside : t.side? with
++    | none => simp [interval?,hside] at h
++    | some a =>
++      simp [interval?,hside] at h
++      subst s
++      exact (a.interval_accepts read b).trans (t.side_accepts hside read b)
++  | both a rest =>
++    cases rest with
++    | atom o =>
++      cases ha : a.side? <;> cases hb : o.side? <;> simp [interval?,ha,hb] at h
++      rw [pair_accepts _ _ h,Test.side_accepts a ha,Test.side_accepts o hb]
++      simp [accepts]
++    | either _ _ => simp [interval?] at h
++    | both _ _ => simp [interval?] at h
++  | either a rest =>
++    cases rest with
++    | atom o =>
++      cases ha : a.flip.side? <;> cases hb : o.flip.side? <;> simp [interval?,ha,hb] at h
++      rw [pair_accepts _ _ h,Test.side_accepts a.flip ha,Test.side_accepts o.flip hb]
++      simp [accepts,Test.accepts_flip,Bool.not_and]
++    | either _ _ => simp [interval?] at h
++    | both _ _ => simp [interval?] at h
++
++/-- Wrapping subtraction expresses membership in a clipped half-open byte interval. -/
++theorem shifted_inside (b : UInt8) (lo hi : Nat) (low : lo ≤ 256) (high : hi ≤ 256) :
++    ((hi-lo == 256) || decide (b - lo.toUInt8 < (hi-lo).toUInt8)) =
++      decide (lo ≤ b.toNat ∧ b.toNat < hi) := by
++  have small := b.toNat_lt
++  change b.toNat < 256 at small
++  simp only [UInt8.lt_iff_toNat_lt,UInt8.toNat_sub,Nat.toUInt8,UInt8.toNat_ofNat']
++  change ((hi-lo == 256) || decide (((256 - lo%256) + b.toNat)%256 < (hi-lo)%256)) = _
++  by_cases full : hi-lo = 256
++  · have low0 : lo = 0 := by omega
++    have high256 : hi = 256 := by omega
++    simp [low0,high256,small]
++  · have width : hi-lo < 256 := by omega
++    simp only [full,beq_iff_eq,false_or,Nat.mod_eq_of_lt width]
++    by_cases outside : lo = 256
++    · subst lo
++      simp [Nat.sub_eq_zero_of_le high,show ¬256 ≤ b.toNat by omega]
++    · have lower : lo < 256 := by omega
++      rw [Nat.mod_eq_of_lt lower]
++      by_cases ordered : lo ≤ b.toNat
++      · have delta : (256-lo) + b.toNat = (b.toNat-lo)+256 := by omega
++        rw [delta,Nat.add_mod_right,Nat.mod_eq_of_lt (show b.toNat-lo<256 by omega)]
++        apply Bool.eq_iff_iff.mpr
++        simp
++        omega
++      · rw [Nat.mod_eq_of_lt (show (256-lo)+b.toNat<256 by omega)]
++        simp [full,ordered,show ¬(256-lo)+b.toNat<hi-lo by omega]
++
++private theorem shifted_le (b : UInt8) (lo width : Nat) (bounded : width ≤ 256) :
++    ((width == 256) || ((width != 0) && decide (b - lo.toUInt8 ≤ (width-1).toUInt8))) =
++    ((width == 256) || decide (b - lo.toUInt8 < width.toUInt8)) := by
++  by_cases full : width = 256
++  · simp [full]
++  by_cases empty : width = 0
++  · simp [empty]
++  have fits : width < 256 := by omega
++  have lastFits : width-1 < 256 := by omega
++  apply Bool.eq_iff_iff.mpr
++  simp [full,empty,UInt8.le_iff_toNat_le,UInt8.lt_iff_toNat_lt,Nat.toUInt8,
++    UInt8.toNat_ofNat',Nat.mod_eq_of_lt fits,Nat.mod_eq_of_lt lastFits]
++  omega
++
++/-- The byte subtraction in a selected interval has the same result as the
++    original word comparisons for every register value and both polarities. -/
++theorem Predicate.shifted_accepts (p : Predicate) (selected : p.interval? = some s)
++    (read : Arg → UInt64) (b : UInt8) :
++    let lo := s.lower.position read
++    let width := s.upper.position read - lo
++    (((width == 256) || ((width != 0) && decide (b - lo.toUInt8 ≤ (width-1).toUInt8))) == s.inside) = p.accepts read b := by
++  dsimp only
++  rw [shifted_le b _ _ (Nat.le_trans (Nat.sub_le _ _) (s.upper.position_le read)),
++      shifted_inside b _ _ (s.lower.position_le read) (s.upper.position_le read)]
++  exact p.interval_accepts selected read b
++
++end Vive.Values.BytePredicates
+diff --git a/core/Vive/Values/Optimize/BytePredicates.lean b/core/Vive/Values/Optimize/BytePredicates.lean
+new file mode 100644
+index 000000000..c882cd322
+--- /dev/null
++++ b/core/Vive/Values/Optimize/BytePredicates.lean
+@@ -0,0 +1,251 @@
++import Vive.Values.IR
++
++namespace Vive.Values.BytePredicates
++
++/-- One comparison between a byte and a loop-invariant word. -/
++structure Test where
++  cmp : Cmp
++  bound : Arg
++  byteOnLeft : Bool
++  onTrue : Bool
++
++def Test.accepts (t : Test) (bound : UInt64) (byte : UInt8) : Bool :=
++  let b := byte.toUInt64
++  (if t.byteOnLeft then t.cmp.eval b bound else t.cmp.eval bound b) == t.onTrue
++
++/-- The outcome of a comparison against a word greater than every byte. -/
++def Test.aboveByte (t : Test) : Bool := (match t.cmp with | .eq => false | .lt | .le => t.byteOnLeft) == t.onTrue
++
++def Test.isAscii (t : Test) := t.cmp == .lt && t.byteOnLeft && t.onTrue && t.bound == .lit 128
++
++theorem Test.ascii_accepts (t : Test) (ascii : t.isAscii = true) :
++    t.accepts 128 byte = decide (byte.toUInt64 < 128) := by
++  simp only [isAscii,Bool.and_eq_true,beq_iff_eq] at ascii
++  rcases ascii with ⟨⟨⟨cmp,left⟩,yes⟩,_⟩
++  simp [accepts,cmp,left,yes,Cmp.eval]
++
++def Test.flip (t : Test) : Test := {t with onTrue := !t.onTrue}
++
++@[simp] theorem Test.flip_bound (t : Test) : t.flip.bound = t.bound := rfl
++
++theorem Test.accepts_flip (t : Test) (key : UInt64) (byte : UInt8) :
++    t.flip.accepts key byte = !t.accepts key byte := by
++  let result := if t.byteOnLeft then t.cmp.eval byte.toUInt64 key else t.cmp.eval key byte.toUInt64
++  change (result == !t.onTrue) = !(result == t.onTrue)
++  cases result <;> cases t.onTrue <;> decide
++
++/-- A chain of short-circuit checks on the same byte. -/
++inductive Predicate where
++  | atom (test : Test)
++  | either (test : Test) (rest : Predicate)
++  | both (test : Test) (rest : Predicate)
++
++def Predicate.accepts (read : Arg → UInt64) (byte : UInt8) : Predicate → Bool
++  | .atom t => t.accepts (read t.bound) byte
++  | .either t rest => t.accepts (read t.bound) byte || rest.accepts read byte
++  | .both t rest => t.accepts (read t.bound) byte && rest.accepts read byte
++
++/-- The block reduction looks for any byte rejected by the original tests. -/
++def Predicate.negate : Predicate → Predicate
++  | .atom t => .atom t.flip
++  | .either t rest => .both t.flip rest.negate
++  | .both t rest => .either t.flip rest.negate
++
++theorem Predicate.accepts_negate (p : Predicate) (read : Arg → UInt64) (byte : UInt8) :
++    p.negate.accepts read byte = !p.accepts read byte := by
++  induction p <;> simp_all [negate,accepts,Test.accepts_flip,Bool.not_or,Bool.not_and]
++
++/-- A block's combined rejection bits are clear exactly when every byte passes. -/
++theorem Predicate.fold_rejections (p : Predicate) (read : Arg → UInt64) (bytes : List UInt8) (seed : Bool) :
++    bytes.foldl (fun mask b => mask || p.negate.accepts read b) seed =
++      (seed || !(bytes.all (p.accepts read))) := by
++  induction bytes generalizing seed with
++  | nil => simp
++  | cons b rest ih =>
++    simp only [List.foldl_cons,List.all_cons]
++    rw [ih]
++    simp [accepts_negate,Bool.not_and,Bool.or_assoc]
++
++def Predicate.bounds : Predicate → List Arg
++  | .atom t => [t.bound]
++  | .either t rest | .both t rest => t.bound :: rest.bounds
++
++def Predicate.isAscii : Predicate → Bool
++  | .atom t => t.isAscii
++  | _ => false
++
++/-- A uniform rejecting edge may be taken directly. With multiple targets,
++    the scalar comparison at the first differing byte selects the actual edge. -/
++inductive Rejections where
++  | one (pc : Nat)
++  | distinct
++  deriving DecidableEq
++
++def Rejections.add (exits : Rejections) (pc : Nat) : Rejections :=
++  match exits with
++  | .one first => if first == pc then exits else .distinct
++  | .distinct => .distinct
++
++theorem Rejections.add_one (exits : Rejections) (uniform : exits.add pc = .one dst) :
++    exits = .one dst ∧ pc = dst := by
++  cases exits with
++  | distinct => simp [add] at uniform
++  | one first =>
++    by_cases same : first = pc <;> simp_all [add]
++
++structure Plan where
++  view : Nat
++  cursor : Nat
++  value : Nat
++  limit : Arg
++  predicate : Predicate
++  finish : Nat
++  short : Nat
++  rejections : Rejections
++  unchanged : (limit :: predicate.bounds).all (fun a => a != .reg cursor && a != .reg value) = true
++
++theorem Plan.keeps_operand (s : Plan) (operand : a ∈ s.limit :: s.predicate.bounds)
++    (written : i = s.cursor ∨ i = s.value) : a ≠ .reg i := by
++  have keeps := List.all_eq_true.mp s.unchanged a operand
++  simp only [Bool.and_eq_true] at keeps
++  rcases written with rfl | rfl
++  · simpa using keeps.1
++  · simpa using keeps.2
++
++/-- The loop backedge adds one to the cursor without another write. -/
++def advances (p : CheckedProc) (pc cursor head : Nat) : Bool := Id.run do
++  let some (.step (.bin .add dst (.reg src) (.lit 1)) back _) := p.code[pc]? | return false
++  return dst == cursor && src == cursor &&
++    (back == head || (p.code[back]?).any (fun | .jump target => target == head | _ => false))
++
++/-- A branch testing the byte most recently loaded into the value slot. -/
++def testAt? (p : CheckedProc) (pc value : Nat) : Option (Test × Nat × Nat) := do
++  let .step (.cmp cmp left right) yes no ← p.code[pc]? | none
++  if left == .reg value then return (⟨cmp,right,true,true⟩,yes,no)
++  if right == .reg value then return (⟨cmp,left,false,true⟩,yes,no)
++  none
++
++private inductive Edge where
++  | advance
++  | compare (pc : Nat)
++  | exit (pc : Nat)
++
++private def edge (p : CheckedProc) (cursor value head pc : Nat) : Edge :=
++  if advances p pc cursor head then .advance
++  else if (testAt? p pc value).isSome then .compare pc
++  else .exit pc
++
++/-- One decision can accept or reject immediately and delegate its other
++    outcome to the next comparison. -/
++private def combine (test : Test) (yes no : Edge) (following : Nat → Option (Predicate × Rejections)) :
++    Option (Predicate × Rejections) := do
++  match yes,no with
++  | .advance,.exit miss => return (.atom test,.one miss)
++  | .advance,.compare next =>
++    let (rest,miss) ← following next
++    return (.either test rest,miss)
++  | .exit finish,.compare next =>
++    let (rest,miss) ← following next
++    return (.both test.flip rest,miss.add finish)
++  | _,_ => none
++
++private def chain (p : CheckedProc) (cursor value head pc : Nat) : Nat → Option (Predicate × Rejections)
++  | 0 => none
++  | fuel+1 => do
++    let (test,yes,no) ← testAt? p pc value
++    let left := edge p cursor value head yes
++    let right := edge p cursor value head no
++    let following := fun next => if pc < next then chain p cursor value head next fuel else none
++    combine test left right following <|> combine test.flip right left following
++
++/-- Follow the original read, comparisons, and unit advance from the loop head.
++    A read failure and a comparison failure can have different successors. -/
++def find? (p : CheckedProc) (head : Nat) : Option Plan := do
++  let .step (.cmp .lt (.reg cursor) limit) read finish ← p.code[head]? | none
++  let .step (.byteLoad value view (.reg index) .u8) compare short ← p.code[read]? | none
++  guard (index == cursor && value != cursor && (p.decl.slots[view]?).any (·.ty == .bytes))
++  let (predicate,rejections) ← chain p cursor value head compare p.code.size
++  if fixed : (limit :: predicate.bounds).all (fun a => a != .reg cursor && a != .reg value) = true then
++    return ⟨view,cursor,value,limit,predicate,finish,short,rejections,fixed⟩
++  else none
++
++/-- Each candidate is inspected once, even when the exporter tries more than
++    one structured layout. An existing packed search keeps its loop. -/
++def plans (p : CheckedProc) (taken : Nat → Bool) : Std.HashMap Nat Plan :=
++  if !p.decl.slots.any (·.ty == .bytes) then {} else
++    Std.HashMap.ofList <| p.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
++      | .step (.cmp .lt (.reg _) _) .. => if taken pc then none else (find? p pc).map (pc,·)
++      | _ => none
++
++/-- When both failures return immediately and neither changed slot is visible,
++    a slice predicate can refuse directly on a mismatch or a short view. -/
++def Plan.terminal (s : Plan) (p : CheckedProc) (observed : List Nat) (reject : Nat) :=
++  !observed.contains s.cursor && !observed.contains s.value &&
++    [s.short,reject].all (fun dst => (p.code[dst]?).any (fun | .ret false => true | _ => false))
++
++theorem Plan.terminal_preserves (s : Plan) (terminal : s.terminal p observed reject = true) (read : i ∈ observed) :
++    i ≠ s.cursor ∧ i ≠ s.value := by
++  simp only [Plan.terminal,Bool.and_eq_true,Bool.not_eq_true'] at terminal
++  have live : observed.contains i = true := List.contains_iff_mem.mpr read
++  constructor <;> intro same <;> subst i
++  · exact Bool.false_ne_true (terminal.1.1.symm.trans live)
++  · exact Bool.false_ne_true (terminal.1.2.symm.trans live)
++
++inductive Result where
++  | complete (cursor : Nat) (last : UInt64)
++  | mismatch (cursor : Nat) (value : UInt8)
++  deriving DecidableEq
++
++/-- The source updates the loaded word before testing it, and advances only
++    after acceptance. A short input can therefore expose the last match. -/
++def walk (predicate : Predicate) (read : Arg → UInt64) (start : Nat) (previous : UInt64) : List UInt8 → Result
++  | [] => .complete start previous
++  | byte :: rest => if predicate.accepts read byte then walk predicate read (start+1) byte.toUInt64 rest else .mismatch start byte
++
++theorem matched (predicate : Predicate) (read : Arg → UInt64) (bytes : List UInt8) (all : bytes.all (predicate.accepts read) = true) :
++    walk predicate read start previous bytes =
++      .complete (start+bytes.length) ((bytes.getLast?.map UInt8.toUInt64).getD previous) := by
++  induction bytes generalizing start previous with
++  | nil => simp [walk]
++  | cons b rest ih =>
++    simp only [List.all_cons, Bool.and_eq_true] at all
++    rw [walk,if_pos all.1,ih all.2]
++    cases rest <;> simp [List.getLast?_cons,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
++
++theorem first_mismatch (predicate : Predicate) (read : Arg → UInt64) (earlier : List UInt8)
++    (all : earlier.all (predicate.accepts read) = true) (miss : predicate.accepts read byte = false) :
++    walk predicate read start previous (earlier ++ byte :: tail) = .mismatch (start+earlier.length) byte := by
++  induction earlier generalizing start previous with
++  | nil => simp [walk,miss]
++  | cons b rest ih =>
++    simp only [List.all_cons, Bool.and_eq_true] at all
++    simp [walk,all.1,ih all.2,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
++
++/-- After skipping a fitted accepted prefix the scalar continuation receives
++    the same cursor and loaded word, regardless of how it routes a mismatch. -/
++theorem resume (predicate : Predicate) (read : Arg → UInt64) (earlier : List UInt8)
++    (all : earlier.all (predicate.accepts read) = true) :
++    walk predicate read start previous (earlier ++ rest) =
++      walk predicate read (start + earlier.length) ((earlier.getLast?.map UInt8.toUInt64).getD previous) rest := by
++  induction earlier generalizing start previous with
++  | nil => simp
++  | cons b tail ih =>
++    simp only [List.all_cons,Bool.and_eq_true] at all
++    simp only [List.cons_append,walk,if_pos all.1,ih all.2]
++    cases tail <;> simp [List.getLast?_cons,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
++
++/-- Whole matching blocks and the matching part of the next block contribute
++    exactly their lengths to the original first-mismatch position. -/
++theorem grouped_mismatch (predicate : Predicate) (read : Arg → UInt64) (blocks : List (List UInt8)) (part : List UInt8)
++    (good : ∀ xs ∈ blocks, xs.all (predicate.accepts read) = true) (last : part.all (predicate.accepts read) = true) (miss : predicate.accepts read byte = false) :
++    walk predicate read start previous (blocks.flatten ++ part ++ byte :: tail) =
++      .mismatch (start + blocks.flatten.length + part.length) byte := by
++  have flat : blocks.flatten.all (predicate.accepts read) = true := by
++    apply List.all_eq_true.mpr
++    intro b present
++    obtain ⟨xs,member,inside⟩ := List.mem_flatten.mp present
++    exact List.all_eq_true.mp (good xs member) b inside
++  have all : (blocks.flatten ++ part).all (predicate.accepts read) = true := by simp [List.all_append,flat,last]
++  simpa [Nat.add_assoc] using first_mismatch predicate read (blocks.flatten ++ part) all miss (start := start) (previous := previous) (tail := tail)
++
++end Vive.Values.BytePredicates
+diff --git a/core/Vive/Values/Optimize/ByteSearch.lean b/core/Vive/Values/Optimize/ByteSearch.lean
+new file mode 100644
+index 000000000..146f146cf
+--- /dev/null
++++ b/core/Vive/Values/Optimize/ByteSearch.lean
+@@ -0,0 +1,105 @@
++import Vive.Values.Optimize.EqualitySearch
++
++/-! Contiguous groups in a checked equality search. The first element at the
++    landing point is still read by the original machine. -/
++namespace Vive.Values.ByteSearch
++
++abbrev Plan := EqualitySearch.Loop ByteLayout
++
++private def atAdvance? (p : CheckedProc) (pc : Nat) : Option Plan :=
++  EqualitySearch.atAdvance? p pc .bytes ByteLayout.bytes fun
++    | .byteLoad value view (.reg cursor) layout => some (value,view,cursor,layout)
++    | _ => none
++
++/-- Dynamic strides use the contiguous specialization. A fixed record stride
++    can include padding between elements. -/
++def Plan.rowBytes (plan : Plan) : Nat := match plan.stride with
++  | .lit n => n.toNat
++  | .reg _ => plan.field.bytes
++
++/-- Is this temporary still the difference between the limit and induction
++    variable on every path to the comparison? Writes to any operand kill it. -/
++private def isDistanceAt (p : CheckedProc) (plan : Plan) (room pc : Nat) : Bool := Id.run do
++  let index := plan.index.getD plan.cursor
++  if room == index || plan.limit == .reg room then return false
++  let transfer atPC known := p.code[atPC]!.mapEdges known fun ok op =>
++    let kept := known && (Range.writtenSlots ok op).any fun written =>
++      !written.any fun slot => slot == room || slot == index || plan.limit == .reg slot
++    match op with
++    | .bin .sub dst high low => kept || (dst == room && high == plan.limit && low == .reg index)
++    | _ => kept
++  let some facts := Vive.Optimize.forward p.code.size false (· && ·) transfer | return false
++  return facts[pc]?.join == some true
++
++/-- Keep a shared scalar tail compact when an incoming branch explicitly sends
++    it fewer than sixteen records. Other entries retain the same loop body. -/
++private def shortEntry (p : CheckedProc) (plan : Plan) : Bool :=
++  let threshold := if plan.index.isSome then 16 else 16 * plan.rowBytes
++  let shortLiteral := match plan.limit with | .lit n => n.toNat < threshold | _ => false
++  shortLiteral || p.code.toList.zipIdx.any fun (ins,pc) => match ins with
++    | .step (.cmp .lt (.reg room) (.lit n)) yes no =>
++      yes != no && yes == plan.head && n.toNat ≤ threshold &&
++        (plan.limit == .reg room || isDistanceAt p plan room pc)
++    | _ => false
++
++def plans (p : CheckedProc) : List Plan :=
++  p.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
++    | .step (.bin .add ..) .. => (atAdvance? p pc).filter fun plan => !shortEntry p plan
++    | _ => none
++
++/-- Advance past whole groups only while every scalar comparison misses. -/
++def missed (key : UInt64) : List (List UInt64) → List UInt64
++  | [] => []
++  | group :: rest => if key ∈ group then [] else group ++ missed key rest
++
++theorem missed_free (key : UInt64) (groups : List (List UInt64)) : key ∉ missed key groups := by
++  induction groups with
++  | nil => simp [missed]
++  | cons group rest ih => by_cases h : key ∈ group <;> simp [missed,h,ih]
++
++theorem missed_prefix (key : UInt64) (groups : List (List UInt64)) :
++    ∃ rest, groups.flatten = missed key groups ++ rest := by
++  induction groups with
++  | nil => exact ⟨[],rfl⟩
++  | cons group tail ih =>
++    by_cases h : key ∈ group
++    · exact ⟨group ++ tail.flatten, by simp [missed,h]⟩
++    · obtain ⟨rest,eq⟩ := ih
++      exact ⟨rest, by simp [missed,h,eq,List.append_assoc]⟩
++
++/-- Re-entering the scalar search after these groups preserves its first match,
++    including the end position when the remaining elements do not match. -/
++theorem resume_search (key : UInt64) (groups : List (List UInt64)) (suffix : List UInt64) :
++    let earlier := missed key groups
++    (earlier ++ suffix).findIdx (· == key) = earlier.length + suffix.findIdx (· == key) := by
++  dsimp only
++  have empty := List.findIdx_eq_length.mpr (show ∀ x ∈ missed key groups, (x == key) = false by
++    intro x hx
++    exact beq_eq_false_iff_ne.mpr (fun eq => missed_free key groups (eq ▸ hx)))
++  simp [List.findIdx_append, empty, Nat.add_comm]
++
++/-- The generated block bound reserves one fitted element for the ordinary
++    checked load. That load overwrites its destination before any later exit. -/
++theorem landing_fits (fits : Nat) (present : 0 < fits)
++    (skipped : Nat) (bound : skipped ≤ (fits - 1) / 8 * 8) : skipped < fits := by
++  have := Nat.div_mul_le_self (fits - 1) 8
++  omega
++
++/-- Every field read in the fitted records lies in the visible tail, including
++    when its row contains padding the source never reads. -/
++theorem field_fits {width row bytes j : Nat} (field : width ≤ row) (inside : j < bytes / row) :
++    j * row + width ≤ bytes := by
++  calc
++    j * row + width ≤ (j+1)*row := by simpa [Nat.add_mul] using Nat.add_le_add_left field (j*row)
++    _ ≤ (bytes / row)*row := Nat.mul_le_mul_right row inside
++    _ ≤ bytes := Nat.div_mul_le_self bytes row
++
++/-- With an exclusive byte limit a final field may begin before that limit
++    even when its row extends beyond it. Its field width is checked separately. -/
++theorem before_byte_limit {pos stop row j : Nat} (ordered : pos < stop) (positive : 0 < row)
++    (inside : j < (stop - pos + (row - 1)) / row) : pos + j * row < stop := by
++  have bound := (Nat.le_div_iff_mul_le positive).mp (show j+1 ≤ _ from inside)
++  rw [Nat.add_mul, Nat.one_mul] at bound
++  omega
++
++end Vive.Values.ByteSearch
+diff --git a/core/Vive/Values/Optimize/EqualitySearch.lean b/core/Vive/Values/Optimize/EqualitySearch.lean
+new file mode 100644
+index 000000000..b814351c4
+--- /dev/null
++++ b/core/Vive/Values/Optimize/EqualitySearch.lean
+@@ -0,0 +1,72 @@
++import Vive.Values.RangeFacts
++
++/-! Equality searches with one cursor or a separate unit counter. -/
++namespace Vive.Values.EqualitySearch
++
++structure Loop (α : Type) where
++  head : Nat
++  back : Nat
++  hit : Nat
++  test : Nat
++  advance : Nat
++  finish : Nat
++  short : Nat
++  value : Nat
++  index : Option Nat
++  cursor : Nat
++  view : Nat
++  field : α
++  limit : Arg
++  stride : Arg
++  needle : Arg
++  distinct : (value :: cursor :: index.toList).Nodup
++  stable : ([limit,stride,needle].any fun a =>
++    (value :: cursor :: index.toList).any fun i => a == .reg i) = false
++
++/-- Reading another lane cannot change its bound, stride or search key. -/
++theorem Loop.keeps_operand (plan : Loop α) {a : Arg} {i : Nat}
++    (operand : a ∈ [plan.limit,plan.stride,plan.needle])
++    (written : i ∈ plan.value :: plan.cursor :: plan.index.toList) : a ≠ .reg i := by
++  intro equal
++  have found : ([plan.limit,plan.stride,plan.needle].any fun x =>
++      (plan.value :: plan.cursor :: plan.index.toList).any fun j => x == .reg j) = true :=
++    List.any_eq_true.mpr ⟨a,operand,List.any_eq_true.mpr ⟨i,written,by simp [equal]⟩⟩
++  rw [plan.stable] at found
++  contradiction
++
++private def advance? (p : CheckedProc) (pc : Nat) : Option (Nat × Arg × Nat) := do
++  let .step (.bin .add dst a b) next _ ← p.code[pc]? | none
++  if a == .reg dst then return (dst,b,next)
++  guard (b == .reg dst)
++  return (dst,a,next)
++
++/-- A counted loop advances its address and counter separately. A cursor loop
++    uses its address as the upper-bound operand and advances just that slot. -/
++def atAdvance? (p : CheckedProc) (pc : Nat) (viewTy : Ty) (width : α → Nat)
++    (field? : Op → Option (Nat × Nat × Nat × α)) : Option (Loop α) := do
++  let (one,step₁,next) ← advance? p pc
++  let (later,back) ← match p.code[next]? with
++    | some (.jump _) => pure (none,next)
++    | _ => do let (two,step₂,back) ← advance? p next; pure (some (two,step₂),back)
++  let .jump head ← p.code[back]? | none
++  let .step (.cmp .lt (.reg boundSlot) limit) read finish ← p.code[head]? | none
++  let .step load test short ← p.code[read]? | none
++  let (value,view,cursor,field) ← field? load
++  let .step (.cmp .eq a b) hit miss ← p.code[test]? | none
++  guard (miss == pc && (p.decl.slots[view]?).any (·.ty == viewTy))
++  let needle ← if a == .reg value then some b else if b == .reg value then some a else none
++  let (index,stride) ← match later with
++    | none => do guard (boundSlot == cursor && one == cursor); pure (none,step₁)
++    | some (two,step₂) => do
++      let stride ← if one == boundSlot && step₁ == .lit 1 && two == cursor then some step₂
++        else if two == boundSlot && step₂ == .lit 1 && one == cursor then some step₁ else none
++      pure (some boundSlot,stride)
++  if let .lit n := stride then guard (width field ≤ n.toNat ∧ 16 * n.toNat ≤ 2^63-1)
++  let written := value :: cursor :: index.toList
++  if hd : written.Nodup then
++    if hs : ([limit,stride,needle].any fun x => written.any fun i => x == .reg i) = false then
++      return ⟨head,back,hit,test,pc,finish,short,value,index,cursor,view,field,limit,stride,needle,hd,hs⟩
++    else none
++  else none
++
++end Vive.Values.EqualitySearch
+diff --git a/core/Vive/Values/Optimize/GuardedStrides.lean b/core/Vive/Values/Optimize/GuardedStrides.lean
+new file mode 100644
+index 000000000..e112f2237
+--- /dev/null
++++ b/core/Vive/Values/Optimize/GuardedStrides.lean
+@@ -0,0 +1,87 @@
++import Vive.Values.IR
++
++namespace Vive.Values.GuardedStrides
++
++/-- At the advance instruction, the next lap can change only these three words. -/
++structure Plan where
++  head : Nat
++  cursor : Nat
++  endpoint : Nat
++  remaining : Nat
++  stride : Arg
++  width : Arg
++  bound : Arg
++  headStrict : Bool
++  endStrict : Bool
++  stable : [stride, width, bound].all
++    (fun a => a != .reg cursor && a != .reg endpoint && a != .reg remaining) = true
++
++private structure Guard where
++  bound : Arg
++  strict : Bool
++  taken : Nat
++
++/-- Choose the edge on which this slot is below (or equal to) the other
++    operand. Reversing a failing comparison changes its strictness. -/
++private def below? (p : CheckedProc) (pc slot : Nat) : Option Guard := do
++  let .step (.cmp cmp a b) yes no ← p.code[pc]? | none
++  guard (cmp != .eq)
++  if a == .reg slot then return ⟨b, cmp == .lt, yes⟩
++  guard (b == .reg slot)
++  return ⟨a, cmp == .le, no⟩
++
++private def other? (slot : Nat) (a b : Arg) : Option Arg :=
++  if a == .reg slot then some b else if b == .reg slot then some a else none
++
++/-- Follow one complete scalar lap from an advance back to itself. Both
++    comparisons and the decrement must succeed before the next advance. -/
++def at? (p : CheckedProc) (pc : Nat) : Option Plan := do
++  let .step (.bin .add cursor a b) next _ ← p.code[pc]? | none
++  let stride ← other? cursor a b
++  guard (stride != .lit 0)
++  let head := match p.code[next]? with | some (.jump target) => target | _ => next
++  let first ← below? p head cursor
++  let .step (.bin .add endpoint x y) check _ ← p.code[first.taken]? | none
++  let width ← other? cursor x y
++  let second ← below? p check endpoint
++  guard (second.bound == first.bound)
++  let .step (.bin .sub remaining (.reg fromSlot) (.lit one)) test _ ← p.code[second.taken]? | none
++  guard (fromSlot == remaining && one == 1)
++  let .step (.cmp .eq a b) _ again ← p.code[test]? | none
++  guard (other? remaining a b == some (.lit 0) && again == pc)
++  guard (cursor != endpoint && cursor != remaining && endpoint != remaining)
++  if stable : [stride, width, first.bound].all
++      (fun a => a != .reg cursor && a != .reg endpoint && a != .reg remaining) = true then
++    return ⟨head, cursor, endpoint, remaining, stride, width, first.bound, first.strict, second.strict, stable⟩
++  else none
++
++/-- Two guarded runs can alternate at one header. A divide on every short
++    run hurts that case. Enable it only when all callers pass zero for the
++    other run’s stride. Standalone counted loops have no such restriction. -/
++private def zeroActual (program : Checked) (p : CheckedProc) (entry : Bool) : Arg → Bool
++  | .lit n => n == 0
++  | .reg i => Id.run do
++    if entry || i >= p.decl.args.length then return false
++    let mut called := false
++    for caller in program.procs do
++      for ins in caller.code do
++        if let .step (.call name _ args _) .. := ins then
++          if name == p.decl.name then
++            let some slot := args[i]? >>= (caller.decl.slots[·]?) | return false
++            if slot.wordLiteral != some 0 then return false
++            called := true
++    return called
++
++def plans (program : Checked) (p : CheckedProc) (entry : Bool) : Std.HashMap Nat Plan := Id.run do
++  let mut candidates := []
++  for pc in [:p.code.size] do
++    if let some plan := at? p pc then candidates := (pc,plan) :: candidates
++  let mut found := {}
++  for (pc,plan) in candidates do
++    let peer := candidates.find? fun (_,other) =>
++      other.head == plan.head && plan.bound == .reg other.cursor && other.bound == .reg plan.cursor
++    if peer.all (fun (_,other) => zeroActual program p entry other.stride) then
++      found := found.insert pc plan
++  return found
++
++end Vive.Values.GuardedStrides
+diff --git a/core/Vive/Values/Optimize/RecordReplay.lean b/core/Vive/Values/Optimize/RecordReplay.lean
+new file mode 100644
+index 000000000..540f26293
+--- /dev/null
++++ b/core/Vive/Values/Optimize/RecordReplay.lean
+@@ -0,0 +1,55 @@
++import Vive.Values.IR
++
++/-! Entry words that determine the state after one successful record. -/
++namespace Vive.Values.RecordReplay
++
++structure Write where
++  pc : Nat
++  dst : Nat
++  reads : List Nat
++
++def registers (args : List Arg) : List Nat :=
++  args.filterMap fun | .reg i => some i | .lit _ => none
++
++/-- Word inputs needed when a demanded destination is overwritten. -/
++def beforeWrite (dst : Nat) (reads live : List Nat) :=
++  reads.foldr List.insert (live.filter (· != dst))
++
++theorem mem_beforeWrite {i dst : Nat} {reads live : List Nat} :
++    i ∈ beforeWrite dst reads live ↔ i ∈ reads ∨ i ∈ live ∧ i ≠ dst := by
++  induction reads with
++  | nil => simp [beforeWrite]
++  | cons a rest ih => simpa [beforeWrite,or_assoc] using
++      (show i = a ∨ i ∈ beforeWrite dst rest live ↔
++        i = a ∨ i ∈ rest ∨ i ∈ live ∧ i ≠ dst by rw [ih])
++
++/-- The list is in reverse program order. An item's inputs are needed
++    only if a later observation needs its output. -/
++def selectWrites (dst : α → Nat) (reads : α → List Nat) (live : List Nat) : List α → List α
++  | [] => []
++  | op :: rest =>
++    if dst op ∈ live then op :: selectWrites dst reads (beforeWrite (dst op) (reads op) live) rest
++    else selectWrites dst reads live rest
++
++theorem selectWrites_sublist (dst : α → Nat) (reads : α → List Nat) (live : List Nat) (ops : List α) :
++    (selectWrites dst reads live ops).Sublist ops := by
++  induction ops generalizing live with
++  | nil => exact .slnil
++  | cons op rest ih =>
++    by_cases keep : dst op ∈ live
++    · simpa [selectWrites,keep] using List.Sublist.cons₂ op (ih (beforeWrite (dst op) (reads op) live))
++    · simpa [selectWrites,keep] using List.Sublist.cons op (ih live)
++
++def Write.before (w : Write) (live : List Nat) : List Nat :=
++  if w.dst ∈ live then beforeWrite w.dst w.reads live else live
++
++/-- The last assignment is first in `writes`, so this follows uses back to
++    the start of the row. Pure calculations with dead results do not add uses. -/
++def inputs (writes : List Write) (live : List Nat) : List Nat :=
++  writes.foldl (fun need w => w.before need) live
++
++def replayable (writes : List Write) (cursor : Nat) : Bool :=
++  let changed := writes.map Write.dst
++  (inputs writes changed).all fun i => i == cursor || !changed.contains i
++
++end Vive.Values.RecordReplay
+diff --git a/core/Vive/Values/Optimize/RecordValidation.lean b/core/Vive/Values/Optimize/RecordValidation.lean
+new file mode 100644
+index 000000000..274d9ce84
+--- /dev/null
++++ b/core/Vive/Values/Optimize/RecordValidation.lean
+@@ -0,0 +1,188 @@
++import Vive.Values.Optimize.TerminalWords
++import Vive.Values.Optimize.RecordReplay
++
++/-! Validate fixed record reads and find which final rows must execute to
++    reproduce the source's word state. The source needs no record declaration. -/
++namespace Vive.Values.RecordValidation
++
++inductive RowOp where
++  | copy (dst : Nat) (value : Arg)
++  | binary (fn : Bin) (dst : Nat) (left right : Arg)
++  | read (dst index offset : Nat) (layout : ByteLayout) (failure : Nat)
++
++def RowOp.destination : RowOp → Nat
++  | .copy dst _ | .binary _ dst .. | .read dst .. => dst
++
++def RowOp.fixedInputs : RowOp → List Nat
++  | .copy _ a => RecordReplay.registers [a]
++  | .binary _ _ a b => RecordReplay.registers [a,b]
++  | .read .. => []
++
++private def RowOp.inputs (op : RowOp) : List Nat :=
++  match op with
++  | .read _ i .. => [i]
++  | _ => op.fixedInputs
++
++def RowOp.field? : RowOp → Option (Nat × Nat)
++  | .read _ _ offset layout failure => some (offset + layout.bytes,failure)
++  | _ => none
++
++abbrev Offsets := Std.HashMap Nat Nat
++
++def RowOp.resultOffset (facts : Offsets) : RowOp → Option Nat
++  | .copy _ (.reg i) => facts[i]?
++  | .binary .add _ (.reg i) (.lit n) | .binary .add _ (.lit n) (.reg i) =>
++    (facts[i]?).map (· + n.toNat)
++  | _ => none
++
++def RowOp.updateOffsets (op : RowOp) (facts : Offsets) : Offsets :=
++  match op.resultOffset facts with
++  | some n => facts.insert op.destination n
++  | none => facts.erase op.destination
++
++def RowOp.readKnown (facts : Offsets) : RowOp → Prop
++  | .read _ index offset .. => facts[index]? = some offset
++  | _ => True
++
++def initialOffsets (cursor : Nat) : Offsets := ({} : Offsets).insert cursor 0
++
++inductive AddressTrace (cursor : Nat) : List RowOp → Offsets → Prop where
++  | start : AddressTrace cursor [] (initialOffsets cursor)
++  | step (prior : AddressTrace cursor ops facts) (known : op.readKnown facts) :
++    AddressTrace cursor (op :: ops) (op.updateOffsets facts)
++
++private structure Step where
++  pc : Nat
++  op : RowOp
++
++private def Step.write (s : Step) : RecordReplay.Write :=
++  ⟨s.pc,s.op.destination,s.op.inputs⟩
++
++private structure Body (cursor : Nat) where
++  offsets : Offsets
++  steps : List Step
++  trace : AddressTrace cursor (steps.map Step.op) offsets
++
++def extent (ends : List Nat) : Nat := ends.foldr max 0
++
++/-- The largest recorded field end fits exactly when every field end fits. -/
++theorem extent_le {ends : List Nat} {room : Nat} :
++    extent ends ≤ room ↔ ∀ n ∈ ends, n ≤ room := by
++  induction ends with
++  | nil => simp [extent]
++  | cons e rest ih =>
++    change max e (extent rest) ≤ room ↔ _
++    simp [Nat.max_le,ih]
++
++/-- Every field emitted in a fitted copy lies inside the checked extent. -/
++structure FittedRow (cursor last : Nat) where
++  ops : List RowOp
++  traced : ∃ facts, AddressTrace cursor ops.reverse facts
++  within : ∀ op ∈ ops, ∀ n failure, op.field? = some (n,failure) → n ≤ last
++
++/-- Only words used by a continuation need to be restored after a fitted row. -/
++def FittedRow.forWords (row : FittedRow cursor last) (live : List Nat) : List RowOp :=
++  (RecordReplay.selectWrites RowOp.destination RowOp.fixedInputs live row.ops.reverse).reverse
++
++/-- The scalar continuation of a partial record can observe the full state. -/
++def FittedRow.liveOps (row : FittedRow cursor last) : List RowOp :=
++  row.forWords (row.ops.map RowOp.destination)
++
++private def fitted (ops : List RowOp) (trace : AddressTrace cursor ops.reverse facts) :
++    FittedRow cursor (extent ((ops.filterMap RowOp.field?).map Prod.fst)) :=
++  ⟨ops, ⟨facts,trace⟩, fun op present n failure field => by
++    apply (extent_le.mp (Nat.le_refl _)) n
++    exact List.mem_map.mpr ⟨(n,failure),List.mem_filterMap.mpr ⟨op,present,field⟩,rfl⟩⟩
++
++private def Body.assign (body : Body cursor) (pc : Nat) (op : RowOp) (known : op.readKnown body.offsets) : Body cursor :=
++  ⟨op.updateOffsets body.offsets, ⟨pc,op⟩ :: body.steps, .step body.trace known⟩
++
++/-- Copies and constant additions can form field addresses in scratch words.
++    Other pure calculations kill the corresponding address fact. -/
++private def lap (p : CheckedProc) (head view pc : Nat) (body : Body cursor) : Nat → Option (Body cursor × Nat)
++  | 0 => none
++  | fuel+1 => do
++    match ← p.code[pc]? with
++    | .jump next => if next == head then return (body,pc) else lap p head view next body fuel
++    | .step (.set dst a) next _ =>
++      lap p head view next (body.assign pc (.copy dst a) trivial) fuel
++    | .step (.bin fn dst a b) next _ =>
++      lap p head view next (body.assign pc (.binary fn dst a b) trivial) fuel
++    | .step (.byteLoad word source (.reg pos) field) next failure =>
++      guard (source == view)
++      match known : body.offsets[pos]? with
++      | none => none
++      | some offset => lap p head view next (body.assign pc (.read word pos offset field failure) known) fuel
++    | _ => none
++
++/-- A completion can use unchanged words, words produced by the last row,
++    or arbitrary scalar control flow. -/
++inductive Completion where
++  | stable (exit : TerminalWords.Exit)
++  | afterRow (exit : TerminalWords.Exit)
++  | scalar
++
++def Completion.stable? : Completion → Option TerminalWords.Exit
++  | .stable exit => some exit
++  | _ => none
++
++inductive Action (cursor last : Nat) where
++  | validate (complete : TerminalWords.Exit) (short : Option TerminalWords.Exit)
++  | replay (complete : Completion) (short : Option TerminalWords.Exit) (row : FittedRow cursor last)
++
++def Action.total : Action cursor last → Bool
++  | .validate _ (some _) => true
++  | _ => false
++
++structure Plan where
++  back : Nat
++  cursor : Nat
++  view : Nat
++  limit : Arg
++  stride : Nat
++  extent : Nat
++  action : Action cursor extent
++  bounded : 0 < stride ∧ stride < 2^63 ∧ extent < 2^63
++
++/-- Summarize stable terminal edges. Otherwise a replayable lap can begin
++    at the last fitted or visited row and leave the remaining edges intact. -/
++def find? (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) : Option Plan := do
++  let .step (.cmp .lt (.reg cursor) limit) read finish ← p.code[pc]? | none
++  let .step (.byteLoad word view (.reg pos) field) next failure ← p.code[read]? | none
++  guard (pos == cursor && word != cursor && (p.decl.slots[view]?).any (·.ty == .bytes))
++  let initial : Body cursor := ⟨initialOffsets cursor,[],.start⟩
++  let first := initial.assign read (.read word cursor 0 field failure) (by
++    simp [RowOp.readKnown,initial,initialOffsets,Std.HashMap.getElem?_insert_self])
++  let (body,back) ← lap p pc view next first p.code.size
++  let stride ← body.offsets[cursor]?
++  let row := body.steps.reverse.map Step.op
++  let fields := row.filterMap RowOp.field?
++  let last := extent (fields.map Prod.fst)
++  let writes := body.steps.map Step.write
++  let written := (writes.map RecordReplay.Write.dst).eraseDups
++  guard (!written.any fun i => limit == .reg i)
++  let result := TerminalWords.summarize p observed written
++  let complete : Completion := match TerminalWords.describe p observed finish with
++    | some exit => if exit.independent written then .stable exit else .afterRow exit
++    | none => .scalar
++  let short := do
++    let (exit :: rest) ← (fields.map Prod.snd).eraseDups.mapM result | none
++    guard (rest.all (· == exit))
++    return exit
++  let action : Action cursor last ← match complete.stable?,short with
++    | some hit,some miss => some (.validate hit (some miss))
++    | _,_ =>
++      if RecordReplay.replayable writes cursor then
++        some (.replay complete short (fitted row (by simpa [row] using body.trace)))
++      else complete.stable?.map fun hit => .validate hit short
++  if bounded : 0 < stride ∧ stride < 2^63 ∧ last < 2^63 then
++    return ⟨back,cursor,view,limit,stride,last,action,bounded⟩
++  else none
++
++def plans (p : CheckedProc) (observed : Bool → List Nat) : Std.HashMap Nat Plan :=
++  if !p.decl.slots.any (·.ty == .bytes) then {} else
++    Std.HashMap.ofList (p.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
++      | .step (.cmp .lt (.reg _) _) .. => (find? p observed pc).map fun plan => (pc,plan)
++      | _ => none)
++
++end Vive.Values.RecordValidation
+diff --git a/core/Vive/Values/Optimize/ShiftRuns.lean b/core/Vive/Values/Optimize/ShiftRuns.lean
+index 194b69352..46251cbdd 100644
+--- a/core/Vive/Values/Optimize/ShiftRuns.lean
++++ b/core/Vive/Values/Optimize/ShiftRuns.lean
+@@ -1,7 +1,7 @@
+ import Vive.Values.ReferenceHistory
+ import Vive.BitCount
+ 
+-/-! Lower an unsigned shift-to-zero counting loop to the bit length of its
++/-! Lower an unsigned shift-to-zero counting loop to the number of bit groups in its
+     incoming word. Each omitted iteration writes only the word and a distinct
+     accumulator. Entry through a retained interior label still executes normally. -/
+ namespace Vive.Values.ShiftRuns
+@@ -17,6 +17,32 @@ private theorem width_step (n : Nat) (pos : n ≠ 0) : width n = width (n / 2) +
+     subst n
+     simp [width, Nat.log2]
+ 
++private theorem width_shift (n k : Nat) : width (n >>> k) = width n - k := by
++  induction k with
++  | zero => simp
++  | succ k ih =>
++    rw [Nat.shiftRight_succ]
++    by_cases z : n >>> k = 0
++    · simp [z,width] at ih ⊢
++      omega
++    · have h := width_step (n >>> k) z
++      omega
++
++private def groups (n k : Nat) := (width n + (k-1))/k
++
++private theorem groups_step {n k : Nat} (nz : n ≠ 0) (pos : 0 < k) :
++    groups n k = groups (n >>> k) k + 1 := by
++  unfold groups
++  rw [width_shift]
++  have live : 0 < width n := by simp [width,nz]
++  by_cases small : width n ≤ k
++  · have shape : width n + (k-1) = (width n - 1) + k := by omega
++    rw [shape, Nat.add_div_right _ pos, Nat.div_eq_of_lt (show width n - 1 < k by omega),
++      Nat.sub_eq_zero_of_le small]
++    simp [Nat.div_eq_of_lt (show k-1 < k by omega)]
++  · have shape : width n + (k-1) = (width n-k+(k-1))+k := by omega
++    rw [shape, Nat.add_div_right _ pos]
++
+ private theorem nat_count (x : UInt64) : 64 - (BitEnd.count .high x).toNat = width x.toNat := by
+   by_cases z : x = 0
+   · subst x; decide
+@@ -26,45 +52,63 @@ private theorem nat_count (x : UInt64) : 64 - (BitEnd.count .high x).toNat = wid
+     simp [BitEnd.count, z, width, nz, Nat.mod_eq_of_lt fit]
+     omega
+ 
+-private def half (x : UInt64) := Bin.shr.eval x 1
++def stride (k : UInt64) := k.toNat % 64
++private def groupCount (x k : UInt64) :=
++  ((64 - BitEnd.high.count x) + (stride k - 1).toUInt64) / (stride k).toUInt64
+ 
+-private theorem half_nat (x : UInt64) : (half x).toNat = x.toNat / 2 := by
+-  simp [half, Bin.eval, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
++private theorem count_groups (x k : UInt64) :
++    (groupCount x k).toNat = groups x.toNat (stride k) := by
++  have kd : stride k < 64 := Nat.mod_lt _ (by decide)
++  have bound := BitEnd.count_le .high x
++  have diff := UInt64.toNat_sub_of_le (64 : UInt64) (BitEnd.high.count x)
++    (UInt64.le_iff_toNat_le.mpr bound)
++  have small₁ : stride k < 2^64 := by omega
++  have small₂ : stride k - 1 < 2^64 := by omega
++  have small₃ : 64 - (BitEnd.high.count x).toNat + (stride k - 1) < 2^64 := by omega
++  change ((64 - BitEnd.high.count x + UInt64.ofNat (stride k - 1)) / UInt64.ofNat (stride k)).toNat = _
++  rw [UInt64.toNat_div, UInt64.toNat_add, diff, UInt64.toNat_ofNat', UInt64.toNat_ofNat']
++  change ((64 - (BitEnd.high.count x).toNat + (stride k-1)%2^64) %2^64) / ((stride k)%2^64) = _
++  rw [Nat.mod_eq_of_lt small₂, Nat.mod_eq_of_lt small₃, Nat.mod_eq_of_lt small₁, nat_count]
++  rfl
+ 
+-/-- The scalar recurrence of the two checked operations, including unsigned
+-    accumulator wrap. Its only terminal word is zero. -/
+-inductive Counted (increment : UInt64) : UInt64 → UInt64 → UInt64 → Prop where
+-  | zero (a) : Counted increment 0 a a
+-  | step (nonzero : x ≠ 0) (tail : Counted increment (half x) (a + increment) out) :
+-      Counted increment x a out
++private def advance (x k : UInt64) := Bin.shr.eval x k
++private theorem advance_nat (x k : UInt64) : (advance x k).toNat = x.toNat >>> stride k := by
++  simp [advance, Bin.eval, UInt64.toNat_shiftRight, stride]
+ 
+-def total (x a increment : UInt64) := a + (64 - (BitEnd.high.count x)) * increment
++/-- Each original shift consumes up to one group of bits. The accumulator
++    still uses word arithmetic, including wraparound. -/
++inductive Counted (amount increment : UInt64) : UInt64 → UInt64 → UInt64 → Prop where
++  | zero (a) : Counted amount increment 0 a a
++  | step (nonzero : x ≠ 0) (tail : Counted amount increment (advance x amount) (a + increment) out) :
++      Counted amount increment x a out
+ 
+-private theorem total_width (x a d : UInt64) :
+-    total x a d = a + (width x.toNat).toUInt64 * d := by
+-  have bound := BitEnd.count_le .high x
+-  have bits := nat_count x
+-  have diff : (64 : UInt64) - BitEnd.high.count x = (width x.toNat).toUInt64 := by
+-    apply UInt64.toNat_inj.mp
+-    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr bound)]
+-    change 64 - (BitEnd.high.count x).toNat = width x.toNat % 2^64
+-    rw [Nat.mod_eq_of_lt (by omega : width x.toNat < 2^64)]
+-    exact bits
+-  simp only [total, diff]
+-
+-theorem counted_total (x a increment : UInt64) : Counted increment x a (total x a increment) := by
++def total (x a increment amount : UInt64) := a + groupCount x amount * increment
++
++private theorem total_groups (x a d amount : UInt64) :
++    total x a d amount = a + (groups x.toNat (stride amount)).toUInt64 * d := by
++  rw [← count_groups, total]
++  simp [Nat.toUInt64]
++
++theorem counted_total (x a increment amount : UInt64) (positive : 0 < stride amount) :
++    Counted amount increment x a (total x a increment amount) := by
+   generalize n_eq : x.toNat = n
+   induction n using Nat.strongRecOn generalizing x a with
+   | ind n ih =>
+     by_cases z : x = 0
+-    · subst x; simpa [total, BitEnd.count] using (Counted.zero (increment := increment) a)
++    · subst x
++      have empty : groups 0 (stride amount) = 0 := by
++        simp [groups, width, Nat.div_eq_of_lt (show stride amount - 1 < stride amount by omega)]
++      rw [total_groups, UInt64.toNat_zero, empty]
++      simpa using Counted.zero (amount := amount) (increment := increment) a
+     · have pos : n ≠ 0 := fun hz => z (UInt64.toNat_inj.mp (n_eq.trans hz))
+-      have hs := width_step n pos
+-      have less : n / 2 < n := Nat.div_lt_self (by omega) (by decide)
+-      have hn : (half x).toNat = n / 2 := by rw [half_nat,n_eq]
+-      have more := Counted.step z (ih (n/2) less (half x) (a + increment) hn)
+-      rw [total_width, hn] at more
+-      rw [total_width, n_eq, hs]
++      have hs := groups_step pos positive
++      have less : n >>> stride amount < n := by
++        rw [Nat.shiftRight_eq_div_pow]
++        exact Nat.div_lt_self (by omega) (Nat.one_lt_two_pow (Nat.ne_of_gt positive))
++      have hn : (advance x amount).toNat = n >>> stride amount := by rw [advance_nat,n_eq]
++      have more := Counted.step z (ih _ less (advance x amount) (a + increment) hn)
++      rw [total_groups, hn] at more
++      rw [total_groups, n_eq, hs]
+       have commute (i j k : UInt64) : i + (j + k) = j + (i + k) := by
+         rw [← UInt64.add_assoc, UInt64.add_comm i j, UInt64.add_assoc]
+       simpa [UInt64.ofNat_add, UInt64.add_mul, UInt64.add_assoc, UInt64.add_comm, commute] using more
+@@ -104,6 +148,8 @@ structure Loop (p : CheckedProc) (head : Nat) where
+   word : Nat
+   accumulator : Nat
+   increment : UInt64
++  amount : UInt64
++  positive : 0 < stride amount
+   finish : Nat
+   first : Nat
+   shiftPC : Nat
+@@ -114,7 +160,7 @@ structure Loop (p : CheckedProc) (head : Nat) where
+   bumpNo : Nat
+   distinct : word ≠ accumulator
+   test : p.code[head]? = some (.step (.cmp .eq (.reg word) (.lit 0)) finish first)
+-  shift : p.code[shiftPC]? = some (.step (.bin .shr word (.reg word) (.lit 1)) afterShift shiftNo)
++  shift : p.code[shiftPC]? = some (.step (.bin .shr word (.reg word) (.lit amount)) afterShift shiftNo)
+   bump : p.code[bumpPC]? = some (.step (.bin .add accumulator (.reg accumulator) (.lit increment)) afterBump bumpNo)
+   path : Path p head first shiftPC bumpPC afterShift afterBump
+ 
+@@ -124,6 +170,16 @@ private def pair? (p : CheckedProc) (first : Nat) : Option (Nat × Nat) :=
+   | some (.step (.bin .add ..) yes _) => some (next p yes, first)
+   | _ => none
+ 
++/-- A power-of-two group count needs only a shift. For other sizes, keep
++    the short scalar tail when the initial path must already consume one group. -/
++private def usefulCount (q : Loop p head) : Bool := Id.run do
++  let k := stride q.amount
++  if k &&& (k - 1) == 0 || head == 0 then return true
++  for pc in [:p.code.size] do
++    if pc != q.shiftPC && pc != q.bumpPC && pc != q.afterShift && pc != q.afterBump &&
++        (p.code[pc]!.mapEdges () fun _ _ => ()).any (·.1 == head) then return true
++  return false
++
+ def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) :=
+   match t : p.code[head]? with
+   | some (.step (.cmp .eq (.reg x) (.lit z)) finish first) =>
+@@ -131,15 +187,19 @@ def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) :=
+       let (shiftPC,bumpPC) ← pair? p first
+       match shift : p.code[shiftPC]? with
+       | some (.step (.bin .shr dst (.reg src) (.lit k)) afterShift shiftNo) =>
+-        if hw : dst = x ∧ src = x ∧ k = 1 then
++        if hw : dst = x ∧ src = x ∧ 0 < stride k then
+           match bump : p.code[bumpPC]? with
+           | some (.step (.bin .add a (.reg fromSlot) (.lit d)) afterBump bumpNo) =>
+             if ha : fromSlot = a ∧ x ≠ a then do
+               let path ← path? p head first shiftPC bumpPC afterShift afterBump
+-              return { word := x, accumulator := a, increment := d, finish, first, shiftPC, bumpPC, afterShift, afterBump,
+-                       shiftNo, bumpNo, distinct := ha.2, test := by simpa [hz] using t,
+-                       shift := by simpa [hw.1, hw.2.1, hw.2.2] using shift,
+-                       bump := by simpa [ha.1] using bump, path := path.down }
++              let loop : Loop p head :=
++                { word := x, accumulator := a, increment := d, amount := k, positive := hw.2.2,
++                  finish, first, shiftPC, bumpPC, afterShift, afterBump, shiftNo, bumpNo,
++                  distinct := ha.2, test := by simpa [hz] using t,
++                  shift := by simpa [hw.1, hw.2.1] using shift,
++                  bump := by simpa [ha.1] using bump, path := path.down }
++              guard (usefulCount loop)
++              return loop
+             else none
+           | _ => none
+         else none
+@@ -192,8 +252,8 @@ theorem history_zero (q : Loop p head) (mem : Memory) (read : readArg s (.reg q.
+ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
+     (hx : q.word < base.size) (ha : q.accumulator < base.size) (x a : UInt64)
+     (start : History prog policy p initial head (frame q base x a)) :
+-    History prog policy p initial q.finish (frame q base 0 (total x a q.increment)) := by
+-  have follow {w seed out} (n : Counted q.increment w seed out) :
++    History prog policy p initial q.finish (frame q base 0 (total x a q.increment q.amount)) := by
++  have follow {w seed out} (n : Counted q.amount q.increment w seed out) :
+       History prog policy p initial head (frame q base w seed) →
+       History prog policy p initial q.finish (frame q base 0 out) := by
+     induction n with
+@@ -211,10 +271,10 @@ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
+         rw [runOp, read_word q base hx]
+         simp [readArg,Cmp.eval,nz,pure,Except.pure,bind,Except.bind]
+       have shift (v b : UInt64) (atShift : History prog policy p initial q.shiftPC (frame q base v b)) :
+-          History prog policy p initial q.afterShift (frame q base (half v) b) := by
+-        apply History.op atShift q.shift (m := mem) (out := ⟨true,frame q base (half v) b,mem⟩)
++          History prog policy p initial q.afterShift (frame q base (advance v q.amount) b) := by
++        apply History.op atShift q.shift (m := mem) (out := ⟨true,frame q base (advance v q.amount) b,mem⟩)
+         rw [runOp, read_word q base hx]
+-        simp [readArg,half,pure,Except.pure,bind,Except.bind]
++        simp [readArg,advance,pure,Except.pure,bind,Except.bind]
+         exact write_word q base v b _
+       have bump (v b : UInt64) (atBump : History prog policy p initial q.bumpPC (frame q base v b)) :
+           History prog policy p initial q.afterBump (frame q base v (b + q.increment)) := by
+@@ -229,6 +289,6 @@ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
+         exact follow_edge back (bump _ _ (follow_edge between (shift _ _ first)))
+       · rw [fst] at first
+         exact follow_edge back (shift _ _ (follow_edge between (bump _ _ first)))
+-  exact follow (counted_total x a q.increment) start
++  exact follow (counted_total x a q.increment q.amount q.positive) start
+ 
+ end Vive.Values.ShiftRuns
+diff --git a/core/Vive/Values/Optimize/TerminalWords.lean b/core/Vive/Values/Optimize/TerminalWords.lean
+new file mode 100644
+index 000000000..f150bc78e
+--- /dev/null
++++ b/core/Vive/Values/Optimize/TerminalWords.lean
+@@ -0,0 +1,105 @@
++import Vive.Values.IR
++
++/-! Observable scalar results of checked, straight-line return edges. -/
++namespace Vive.Values.TerminalWords
++
++/-- A terminal path can read stable words, copy them, and return more than one
++    result. Substitute through assignments to recover each result at entry. -/
++structure Exit where
++  ok : Bool
++  words : List Arg
++  deriving BEq
++
++def replace (dst : Nat) (value operand : Arg) : Arg :=
++  if operand == .reg dst then value else operand
++
++private def read (slots : Nat → UInt64) : Arg → UInt64
++  | .lit n => n
++  | .reg i => slots i
++
++/-- Substituting one return operand through a copy has exactly the effect
++    of executing that copy before reading the operand. -/
++theorem replace_correct (slots : Nat → UInt64) (dst : Nat) (value operand : Arg) :
++    read slots (replace dst value operand) =
++      read (fun i => if i = dst then read slots value else slots i) operand := by
++  cases operand with
++  | lit n => rfl
++  | reg i => by_cases h : i = dst <;> simp [replace,read,h]
++
++
++/-- Scalar semantics of the return tails accepted by this pass. An assignment
++    updates its word before executing the continuation at its checked edge. -/
++inductive Returns (p : CheckedProc) (observed : Bool → List Nat) :
++    Nat → (Nat → UInt64) → Bool → List UInt64 → Prop where
++  | ret (edge : p.code[pc]? = some (.ret ok)) :
++    Returns p observed pc slots ok ((observed ok).map slots)
++  | jump (edge : p.code[pc]? = some (.jump next))
++      (rest : Returns p observed next slots ok words) : Returns p observed pc slots ok words
++  | copy (edge : p.code[pc]? = some (.step (.set dst value) next no))
++      (rest : Returns p observed next (fun i => if i = dst then read slots value else slots i) ok words) :
++    Returns p observed pc slots ok words
++
++def Exit.Sound (exit : Exit) (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) : Prop :=
++  ∀ slots, Returns p observed pc slots exit.ok (exit.words.map (read slots))
++
++private def exitAt (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) :
++    Nat → Option {e : Exit // e.Sound p observed pc}
++  | 0 => none
++  | fuel+1 =>
++    match edge : p.code[pc]? with
++    | some (.ret ok) =>
++      some ⟨⟨ok,(observed ok).map Arg.reg⟩,fun slots => by
++        simpa [List.map_map,Function.comp_def,read] using (Returns.ret (slots := slots) (observed := observed) edge)⟩
++    | some (.jump next) => do
++      let ⟨rest,sound⟩ ← exitAt p observed next fuel
++      return ⟨rest,fun slots => .jump edge (sound slots)⟩
++    | some (.step (.set dst value) next _) => do
++      let ⟨rest,sound⟩ ← exitAt p observed next fuel
++      return ⟨{rest with words := rest.words.map (replace dst value)},fun slots => by
++        apply Returns.copy edge
++        simpa only [List.map_map,Function.comp_def,replace_correct] using
++          sound (fun i => if i = dst then read slots value else slots i)⟩
++    | _ => none
++
++/-- Describe a return edge in terms of the words at that edge. -/
++def describe (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) : Option Exit :=
++  (exitAt p observed pc p.code.size).map Subtype.val
++
++theorem describe_returns {p : CheckedProc} {observed pc exit}
++    (found : describe p observed pc = some exit) (slots : Nat → UInt64) :
++    Returns p observed pc slots exit.ok (exit.words.map (read slots)) := by
++  cases checked : exitAt p observed pc p.code.size with
++  | none => simp [describe,checked] at found
++  | some e =>
++    have same : e.val = exit := by simpa [describe,checked] using found
++    subst exit
++    exact e.property slots
++
++def Exit.independent (e : Exit) (written : List Nat) : Bool :=
++  e.words.all fun a => !written.any fun i => a == .reg i
++
++def summarize (p : CheckedProc) (observed : Bool → List Nat) (written : List Nat)
++    (pc : Nat) : Option Exit :=
++  (describe p observed pc).filter (·.independent written)
++
++/-- Whenever the compiler summarizes a terminal edge, every machine state
++    agreeing outside the skipped writes returns exactly those same words. -/
++theorem terminal_returns {p : CheckedProc} {observed written pc exit}
++    (selected : summarize p observed written pc = some exit) (before after : Nat → UInt64)
++    (agree : ∀ i, i ∉ written → before i = after i) :
++    Returns p observed pc after exit.ok (exit.words.map (read before)) := by
++  cases checked : exitAt p observed pc p.code.size with
++  | none => simp [summarize,describe,checked,Exit.independent] at selected
++  | some e =>
++    simp [summarize,describe,checked,Exit.independent] at selected
++    obtain ⟨rfl,stable⟩ := selected
++    have same : e.val.words.map (read before) = e.val.words.map (read after) := by
++      apply List.map_congr_left
++      intro a member
++      cases a with
++      | lit _ => rfl
++      | reg i => exact agree i (fun written => stable (.reg i) member i written rfl)
++    rw [same]
++    exact e.property after
++
++end Vive.Values.TerminalWords
+diff --git a/core/Vive/Values/Optimize/WordMembership.lean b/core/Vive/Values/Optimize/WordMembership.lean
+new file mode 100644
+index 000000000..7e1c0ce82
+--- /dev/null
++++ b/core/Vive/Values/Optimize/WordMembership.lean
+@@ -0,0 +1,51 @@
++import Vive.Values.Optimize.EqualitySearch
++import Vive.Values.Optimize.TerminalWords
++
++namespace Vive.Values.WordMembership
++
++structure Plan where
++  loop : EqualitySearch.Loop Unit
++  hit : TerminalWords.Exit
++  miss : TerminalWords.Exit
++  short : Option TerminalWords.Exit
++
++/-- A unit-stride search with three summarized exits can always return from
++    the head, even when the source would run out of input before its limit. -/
++def Plan.total (p : Plan) : Bool := p.loop.stride == .lit 1 && p.short.isSome
++
++private def atAdvance? (p : CheckedProc) (pc : Nat) (observed : Bool → List Nat) : Option Plan := do
++  let loop ← EqualitySearch.atAdvance? p pc .span (fun _ : Unit => 1) fun
++    | .load value view (.reg cursor) => some (value,view,cursor,())
++    | _ => none
++  if let .lit n := loop.stride then guard (n == 1)
++  let written := loop.value :: loop.cursor :: loop.index.toList
++  let result := TerminalWords.summarize p observed written
++  let hit ← result loop.hit
++  let miss ← result loop.finish
++  return ⟨loop,hit,miss,result loop.short⟩
++
++def plans (p : CheckedProc) (observed : Bool → List Nat) : Std.HashMap Nat Plan :=
++  if !p.decl.args.any (·.ty == .span) then {} else
++    Std.HashMap.ofList (p.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
++      | .step (.bin .add ..) .. =>
++        (atAdvance? p pc observed).map fun plan => (plan.loop.head,plan)
++      | _ => none)
++
++/-- On a fitted slice, the short-circuit scalar search and membership select
++    the same exit, including when several elements equal the key. -/
++theorem scan_eq_contains (xs : List UInt64) (key : UInt64) :
++    xs.any (· == key) = xs.contains key := by
++  induction xs with
++  | nil => rfl
++  | cons x xs ih =>
++    by_cases same : x = key
++    · simp [same]
++    · simp [List.any_cons,List.contains_cons,ih,Ne.symm same,beq_eq_false_iff_ne.mpr same]
++
++/-- A wider fixed record may return on its first word before reducing all
++    lanes. Repeating that first comparison in the reduction is harmless. -/
++theorem peel_first (first key : UInt64) (rest : List UInt64) :
++    ((first == key) || (first :: rest).any (· == key)) = (first :: rest).any (· == key) := by
++  cases h : (first == key) <;> simp [List.any_cons,h]
++
++end Vive.Values.WordMembership
+diff --git a/core/Vive/Values/Parallel.lean b/core/Vive/Values/Parallel.lean
+index b6d5085a2..d45cc0fd6 100644
+--- a/core/Vive/Values/Parallel.lean
++++ b/core/Vive/Values/Parallel.lean
+@@ -140,6 +140,9 @@ private def node (p : Checked) (excluded : List String) (q : CheckedProc) : Resu
+       (checkWorker p excluded arm).mapError fun message => s!"{location}: {message}"
+       for i in arm.slots do
+         let some a := q.decl.slots[i]? | throw "parallel slot outside caller frame"
++        -- An incoming byte loan stays in this frame until both workers join.
++        -- Borrowed views cannot be stored or used as generic type arguments.
++        if i < q.decl.args.length && a.live && a.ty.isByteView then continue
+         direct := direct ++ (← needs p.records s!"{location}: parallel slot '{a.name}' of type" a.ty)
+   let mut calls := []
+   for (ins,pc) in ← q.reachable do
+diff --git a/core/Vive/Values/Reference/Operations.lean b/core/Vive/Values/Reference/Operations.lean
+index 154e907c6..4880c409b 100644
+--- a/core/Vive/Values/Reference/Operations.lean
++++ b/core/Vive/Values/Reference/Operations.lean
+@@ -46,10 +46,41 @@ private def gatherArgsDirect : Slots → List Nat → Slots := CallSlots.gather
+   funext slots args
+   exact CallSlots.gather_eq slots args
+ 
++def Reference.rangesApart (a n b m : UInt64) : Bool :=
++  decide (n = 0 ∨ m = 0 ∨ a.toNat + n.toNat ≤ b.toNat ∨ b.toNat + m.toNat ≤ a.toNat)
++
++def Reference.separationPasses (s : Slots) (w : CallWindow) (other : Arg × Arg) : Bool :=
++  match readArg s w.start, readArg s w.count, readArg s other.1, readArg s other.2 with
++  | .ok a, .ok n, .ok b, .ok m => rangesApart a n b m
++  | _, _, _, _ => false
++
+ /-- Evaluate windows against the untouched caller and retain every parent
+     descriptor for restoration on either ordinary callee return. -/
+-def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :=
+-  prepareWindows slots args windows (gatherArgs slots args) []
++def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :
++    Result (Option (Slots × List (Nat × ByteView))) :=
++  match prepareWindows slots args windows (gatherArgs slots args) [] with
++  | .ok (some frame) =>
++    .ok (if windows.all (fun w => w.separatedFrom.all (separationPasses slots w)) then some frame else none)
++  | other => other
++
++private theorem prepared_checks (h : prepareCall s args ws = .ok (some frame)) :
++    prepareWindows s args ws (gatherArgs s args) [] = .ok (some frame) ∧
++    ws.all (fun w => w.separatedFrom.all (separationPasses s w)) = true := by
++  unfold prepareCall at h
++  cases projected : prepareWindows s args ws (gatherArgs s args) [] with
++  | error _ => simp [projected] at h
++  | ok result =>
++    cases result with
++    | none => simp [projected] at h
++    | some ready =>
++      simp only [projected,Except.ok.injEq] at h
++      split at h
++      · rename_i passed; cases h; exact ⟨rfl,passed⟩
++      · contradiction
++
++theorem Reference.prepare_separated (h : prepareCall s args ws = .ok (some frame))
++    (member : w ∈ ws) (guarded : peer ∈ w.separatedFrom) : separationPasses s w peer = true :=
++  List.all_eq_true.mp (List.all_eq_true.mp (prepared_checks h).2 w member) peer guarded
+ 
+ theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
+     prepareCall s args [] = .ok (some ((args.map (fun i => s[i]!)).toArray,[])) := rfl
+@@ -143,21 +174,21 @@ private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List
+         exact window_source initial w.position child j v whole (origins j v whole live)
+ 
+ theorem Reference.prepare_size (done : prepareCall s args windows = .ok (some (actual,kept))) :
+-    actual.size = args.length := by simpa [gatherArgs] using (prepared_frame windows done).1
++    actual.size = args.length := by simpa [gatherArgs] using (prepared_frame windows (prepared_checks done).1).1
+ 
+ /-- A plain actual keeps its complete value on entry and has no window
+     parent to restore at its formal position. -/
+ theorem Reference.prepare_plain (done : prepareCall s args windows = .ok (some (actual,kept)))
+     (plain : ∀ w ∈ windows, w.position ≠ j) :
+     actual[j]? = (args.map (fun i => s[i]!)).toArray[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j :=
+-  (prepared_frame windows done).2.1 j plain (by simp)
++  (prepared_frame windows (prepared_checks done).1).2.1 j plain (by simp)
+ 
+ /-- A whole value found among prepared arguments always comes from the indicated
+     caller slot. Window projection cannot introduce another such value. -/
+ theorem Reference.prepare_whole_source {v : Value} {j : Nat} (done : prepareCall s args windows = .ok (some (actual, parents)))
+     (whole : ∀ view, v ≠ .byteView view) (live : actual[j]? = some (some v)) :
+     ∃ i, args[j]? = some i ∧ s[i]! = some v := by
+-  have original := (prepared_frame windows done).2.2 j v whole live
++  have original := (prepared_frame windows (prepared_checks done).1).2.2 j v whole live
+   cases index : args[j]? with
+   | none => simp [gatherArgs, List.getElem?_toArray, List.getElem?_map, index] at original
+   | some i => exact ⟨i, rfl, by simpa [gatherArgs, List.getElem?_toArray, List.getElem?_map, index] using original⟩
+@@ -218,7 +249,7 @@ theorem Reference.prepare_projection (done : prepareCall s args windows = .ok (s
+     (pair : (i,j) ∈ args.zipIdx) :
+     (actual[j]? = some s[i]! ∨ ∃ v, (j,v) ∈ parents) ∧ ∀ v, (j,v) ∈ parents → some (.byteView v) = s[i]! := by
+   have atArg := List.mem_zipIdx_iff_getElem?.mp pair
+-  apply projected_actual atArg windows done _ (by simp)
++  apply projected_actual atArg windows (prepared_checks done).1 _ (by simp)
+   left; simp [gatherArgs,List.getElem?_toArray,List.getElem?_map, atArg]
+ 
+ theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
+diff --git a/core/Vive/Values/Rust.lean b/core/Vive/Values/Rust.lean
+index f33593886..ac3c88263 100644
+--- a/core/Vive/Values/Rust.lean
++++ b/core/Vive/Values/Rust.lean
+@@ -1,10 +1,18 @@
+ import Vive.RustControl
++import Vive.Values.WorkerInputs
+ import Vive.Values.Tabulate
+ import Vive.Values.Optimize.LoadRunPlan
+ import Vive.Values.Optimize.EqualFields
+ import Vive.Values.Optimize.ReadWindows
+ import Vive.Values.Optimize.TableScans
+ import Vive.Values.Optimize.CounterCycles
++import Vive.Values.Optimize.ShiftRuns
++import Vive.Values.Optimize.GuardedStrides
++import Vive.Values.Optimize.ByteSearch
++import Vive.Values.Optimize.ByteIntervals
++import Vive.Values.Optimize.ByteExtrema
++import Vive.Values.Optimize.WordMembership
++import Vive.Values.Optimize.RecordValidation
+ 
+ /-! Safe Rust exports of checked, read-only word and byte procedures. -/
+ namespace Vive.Values.Rust
+@@ -13,9 +21,11 @@ private def arg : Arg → String
+   | .lit n => s!"{n}u64"
+   | .reg i => s!"v{i}"
+ 
+-private def pred (f : Cmp) (a b : Arg) : String :=
++private def comparison (f : Cmp) (a b : String) : String :=
+   let sign := match f with | .eq => "==" | .lt => "<" | .le => "<="
+-  s!"{arg a} {sign} {arg b}"
++  s!"{a} {sign} {b}"
++
++private def pred (f : Cmp) (a b : Arg) : String := comparison f (arg a) (arg b)
+ 
+ private def binary (f : Bin) (a b : Arg) : String :=
+   let x := arg a; let y := arg b
+@@ -43,6 +53,68 @@ private def staticTable (name : String) (table : WordTable) : String :=
+   let rows := String.intercalate ", " (table.words.toList.map toString)
+   s!"static {name}: [u{table.width.bits}; {table.words.size}] = [{rows}];"
+ 
++private def searchName (layout : ByteLayout) (row : Nat) : String :=
++  s!"vive_search_{layout.bytes}_{row}" ++ (if layout.bigEndian then "be" else "le")
++
++/-- Reserve a fitted record for the original scalar load. A group tests only
++    the element bytes, leaving any padding in a fixed-stride row untouched. -/
++private def searchHelper (layout : ByteLayout) (row : Nat) : String :=
++  let width := layout.bytes
++  let bulk := 8 * row
++  let packed := width == row
++  let tests := (List.range 8).map fun i =>
++    let bytes := if packed then s!"&rows[{i}]" else
++      s!"block[{i*row}..{i*row+width}].try_into().unwrap()"
++    s!"(decode({bytes}) == key)"
++  let blocks := if packed then s!".as_chunks::<{bulk}>().0" else s!".chunks_exact({bulk})"
++  String.intercalate "\n" ([
++    "#[inline(always)]",
++    s!"fn {searchName layout row}(view: &[u8], pos: u64, remaining: u64, key: u64) -> u64" ++ " {",
++    "let Some(tail) = view.get(pos as usize..) else { return 0; };",
++    s!"let fitted = remaining.min((tail.len() / {row}) as u64) as usize;",
++    s!"let bulk = fitted.saturating_sub(1) / 8 * {bulk};",
++    s!"let decode = |b: &[u8; {width}]| " ++ decoded layout ++ ";",
++    s!"if bulk == 0 || decode(tail.first_chunk::<{width}>().unwrap()) == key" ++ " { return 0; }",
++    "let mut skipped = 0u64;",
++    "for block in tail[..bulk]" ++ blocks ++ " {"] ++
++    (if packed then [s!"let rows = block.as_chunks::<{width}>().0;"] else []) ++ [
++    "if " ++ String.intercalate " | " tests ++ " { break; }",
++    "skipped += 8;", "}", "skipped", "}"])
++
++private def searchGroups (plan : ByteSearch.Plan) (pendingAdvance : Bool := false) : String :=
++  let row := plan.rowBytes
++  let ix := s!"v{plan.index.getD plan.cursor}"
++  let pos := s!"v{plan.cursor}"
++  let first := if pendingAdvance then s!"{pos}.wrapping_add({arg plan.stride})" else pos
++  let start := if pendingAdvance && plan.index.isSome then s!"{ix}.wrapping_add(1)"
++    else if pendingAdvance then first else ix
++  let distance := s!"{arg plan.limit}.saturating_sub({start})"
++  let remaining := if plan.index.isSome then distance else s!"{distance}.div_ceil({row})"
++  let large := if plan.index.isSome then s!"{distance} >= 16" else s!"{distance} > {15*row}"
++  let contiguous := match plan.stride with | .lit _ => "" | stride => s!" && {arg stride} == {row}"
++  let bump := if plan.index.isSome then s!" {ix} = {ix}.wrapping_add(skipped);" else ""
++  String.intercalate "\n" [
++    s!"if {large}{contiguous}" ++ " {",
++    s!"let skipped = {searchName plan.field row}(v{plan.view}, {first}, {remaining}, {arg plan.needle});",
++    s!"{pos} = {pos}.wrapping_add(skipped * {row});" ++ bump,
++    "}", ""]
++
++/-- Peel the first checked read at loop entry. A first-element match reaches
++    its original successor before group selection. The backedge stays scalar. -/
++private def searchEntry (plan : ByteSearch.Plan) (hit finish next : String) : String :=
++  let ix := s!"v{plan.index.getD plan.cursor}"
++  let pos := s!"v{plan.cursor}"
++  let value := s!"v{plan.value}"
++  let bump := if plan.index.isSome then s!" {ix} = {ix}.wrapping_add(1);" else ""
++  String.intercalate "\n" [
++    s!"if {ix} < {arg plan.limit}" ++ " {",
++    s!"if let Some(b) = v{plan.view}.get({pos} as usize..).and_then(|tail| tail.first_chunk::<{plan.field.bytes}>())" ++ " {",
++    s!"{value} = {decoded plan.field};",
++    s!"if {value} == {arg plan.needle} " ++ "{ " ++ hit ++ " }",
++    s!"{pos} = {pos}.wrapping_add({arg plan.stride});" ++ bump,
++    s!"if {ix} >= {arg plan.limit} " ++ "{ " ++ finish ++ " }",
++    searchGroups plan, "}", "}", next]
++
+ private def lookup (table : WordTable) (index : String) (hit miss : String) (shared : Option String := none) : String :=
+   let name := shared.getD "TABLE"
+   "{\n" ++ (if shared.isSome then "" else staticTable name table ++ "\n") ++
+@@ -179,6 +251,259 @@ private structure Block where
+   targets : List Nat
+   uses : List Reference := []
+ 
++private def byteTestAt (t : BytePredicates.Test) (b bound : String) : String :=
++  let result := if t.byteOnLeft then comparison t.cmp b bound else comparison t.cmp bound b
++  if t.onTrue then result else "!(" ++ result ++ ")"
++
++private def byteTest (t : BytePredicates.Test) : String :=
++  byteTestAt t "u64::from(b)" (arg t.bound)
++
++/-- The outcome outside the byte domain is invariant across the group.
++    Within it, both operands are bytes, so packed comparisons stay narrow. -/
++private def byteLaneTest (grouped : Bool) (t : BytePredicates.Test) : String :=
++  match t.bound with
++  | .lit _ => byteTest t
++  | .reg i =>
++    let bound := s!"v{i}"
++    let lane := byteTestAt t "b" ("(" ++ bound ++ " as u8)")
++    let test := if t.aboveByte then bound ++ " > 255 || " ++ lane else bound ++ " <= 255 && " ++ lane
++    if grouped then "(" ++ test ++ ")" else test
++
++private def renderBytePredicate (test : BytePredicates.Test → String) : BytePredicates.Predicate → String
++  | .atom t => test t
++  | .either t rest => test t ++ " || " ++ renderBytePredicate test rest
++  | .both t rest => test t ++ " && (" ++ renderBytePredicate test rest ++ ")"
++
++private abbrev bytePredicate := renderBytePredicate byteTest
++
++/-- Emit independent zero/one lane results. Consecutive ORs extend the block
++    accumulator so the backend can combine vector masks before reducing them. -/
++private def byteMask (p : BytePredicates.Predicate) : String :=
++  let lane := fun (t : BytePredicates.Test) => "u8::from(" ++ byteLaneTest false t ++ ")"
++  match p with
++  | .atom t => lane t
++  | .either t rest => lane t ++ " | " ++ byteMask rest
++  | .both t rest => lane t ++ " & (" ++ byteMask rest ++ ")"
++
++private structure PredicateGroup where
++  helper : String
++  call : String
++  partialCall : Option String
++
++private def byteCut : BytePredicates.Cut → String
++  | .start => "0u64"
++  | .stop => "256u64"
++  | .value a false => "(" ++ arg a ++ ").min(256)"
++  | .value a true => "(" ++ arg a ++ ").min(255) + 1"
++
++/-- Reduce each full block to one rejection bit. A runtime interval hoists
++    its clipped bounds and compares byte lanes with one wrapping subtraction. -/
++private def predicateGroup? (pc : Nat) (p : BytePredicates.Predicate) : Option PredicateGroup := do
++  let interval := p.interval?.filter fun s => s.lower.dynamic || s.upper.dynamic
++  let (setup,matchesByte,badLane) ← match interval with
++    | some s =>
++      let full := if s.inside then "bytes.len()" else "0"
++      let empty := if s.inside then "0" else "bytes.len()"
++      let good := if s.inside then "<=" else ">"
++      let bad := if s.inside then ">" else "<="
++      pure ([s!"let lo = {byteCut s.lower};",s!"let hi = {byteCut s.upper};",
++        "let width = hi.saturating_sub(lo);",
++        "if width == 0 { return " ++ empty ++ "; }",
++        "if width == 256 { return " ++ full ++ "; }",
++        "let base = lo as u8; let last = (width - 1) as u8;"],
++        s!"b.wrapping_sub(base) {good} last",s!"u8::from(b.wrapping_sub(base) {bad} last)")
++    | none =>
++      match p with
++      | .atom _ => none
++      | _ => pure ([],renderBytePredicate (byteLaneTest true) p,byteMask p.negate)
++  let name := s!"vive_prefix_{pc}"
++  let bounds := p.bounds.eraseDups.filterMap fun a => match a with
++    | .reg i => some s!"v{i}"
++    | .lit _ => none
++  let params := String.intercalate ", " ("bytes: &[u8]" :: bounds.map (· ++ ": u64"))
++  let invoke := fun (fn view : String) => fn ++ "(" ++ String.intercalate ", " (view :: bounds) ++ ")"
++  let bits := fun (block : String) => block ++ ".iter().enumerate().fold(0u32, |word, (lane, &b)| word | (u32::from(" ++ badLane ++ ") << lane))"
++  let scalarTail := s!"tail.iter().position(|&b| !({matchesByte})).unwrap_or(tail.len())"
++  let shortName := name ++ "_partial"
++  let tailEnd := "blocks.len() * 32 + " ++ scalarTail
++  let (partialHelper,partialCall,tail) := match interval with
++    | none => ("",none,tailEnd)
++    | some _ =>
++      -- Each caller supplies 16..31 bytes. Two full in-bounds windows cover
++      -- the suffix, and their overlap was already accepted by the first.
++      let body := String.intercalate "\n" <| ["#[inline(never)]",
++        s!"fn {shortName}({params}) -> usize" ++ " {"] ++ setup ++ [
++        "let lanes = |part: &[u8; 16]| " ++ bits "part" ++ ";",
++        "if let Some(front) = bytes.first_chunk::<16>() {",
++        "let mask = lanes(front); if mask != 0 { return mask.trailing_zeros() as usize; }",
++        "if bytes.len() > 16 { if let Some(back) = bytes.last_chunk::<16>() {",
++        "let mask = lanes(back); if mask != 0 { return bytes.len()-16 + mask.trailing_zeros() as usize; }",
++        "} }", "}", "bytes.len()", "}", ""]
++      let remainder := String.intercalate "\n" [
++        "if tail.len() >= 16 { return blocks.len() * 32 + " ++ invoke shortName "tail" ++ "; }",
++        "if tail.len() >= 8 { if let Some(last) = bytes.last_chunk::<16>() { return bytes.len()-16 + " ++
++          invoke shortName "last" ++ "; } }", tailEnd]
++      (body,some (invoke shortName "bytes"),remainder)
++  let helper := String.intercalate "\n" <| ["#[inline(never)]", s!"fn {name}({params}) -> usize" ++ " {"] ++ setup ++ [
++    "let (blocks, tail) = bytes.as_chunks::<32>();",
++    "if let Some((index, block)) = blocks.iter().enumerate().find(|(_,block)| block.iter().fold(0u8, |mask, &b| mask | " ++ badLane ++ ") != 0) {",
++    "let lanes = " ++ bits "block" ++ ";",
++    "return index * 32 + lanes.trailing_zeros() as usize;", "}",
++    tail, "}"]
++  return ⟨partialHelper ++ helper,invoke name "bytes",partialCall⟩
++
++/-- Uniform exits can use the exact count. Runtime intervals also group
++    short inputs, leaving only views shorter than 16 bytes scalar. -/
++private def PredicateGroup.count (group : PredicateGroup) (test : String) : String :=
++  let (limit,partialCase) := match group.partialCall with
++    | none => (32,[])
++    | some call => (16,["else if bytes.len() < 32 { if bytes.first().is_some_and(|&b| !(" ++ test ++
++        ")) { 0 } else { " ++ call ++ " } }"])
++  String.intercalate " " <| [s!"if bytes.len() < {limit}" ++ " {",
++    s!"bytes.iter().position(|&b| !({test})).unwrap_or(bytes.len())", "}"] ++ partialCase ++ [
++    s!"else if let Some(i) = bytes.first_chunk::<4>().and_then(|part| part.iter().position(|&b| !({test})))",
++    "{ i } else {", group.call, "}"]
++
++/-- With distinct exits the scalar comparison still selects the actual edge.
++    Bypass the helper when the current byte already differs. -/
++private def predicatePrefix (s : BytePredicates.Plan) (group : PredicateGroup) : String :=
++  let pos := s!"v{s.cursor}"
++  let view := s!"v{s.view}"
++  let limit := arg s.limit
++  let test := bytePredicate s.predicate
++  String.intercalate "\n" [s!"if {pos} < {limit}" ++ " {",
++    s!"let end = ({limit} as usize).min({view}.len());",
++    s!"if let Some(bytes) = {view}.get({pos} as usize..end)" ++ " {",
++    s!"if bytes.len() >= 32 && bytes.first().is_some_and(|&b| {test})" ++ " {", s!"let count = {group.call};",
++    "if let Some(&last) = bytes.get(..count).and_then(|run| run.last()) { " ++
++      s!"v{s.value} = u64::from(last); {pos} += count as u64;" ++ " }",
++    "}", "}", "}", ""]
++
++private def filterTest (test : BytePredicates.Test → String) : ByteExtrema.Filter → String
++  | .constant pass => toString pass
++  | .predicate p => renderBytePredicate test p
++
++private def filterLane : ByteExtrema.Filter → String
++  | .constant pass => if pass then "1u8" else "0u8"
++  | .predicate p => byteMask p
++
++private structure MarkedPrefix where
++  helper : String
++  entry : String
++
++/-- Find the prefix on which every action is known. Commit its first and last
++    positions together, leaving the original loop at the first opaque edge. -/
++private def markedPrefix (pc : Nat) (s : BytePredicates.Plan) (run : ByteExtrema.Run)
++    (group : Option PredicateGroup) : MarkedPrefix :=
++  let name := s!"vive_last_{pc}"
++  let words := (run.other.bounds ++ run.marked.bounds).eraseDups.filterMap fun a => match a with
++    | .reg i => some s!"v{i}"
++    | .lit _ => none
++  let params := String.intercalate ", " ("bytes: &[u8]" :: words.map (· ++ ": u64"))
++  let args := String.intercalate ", " ("rest" :: words)
++  let invalid := filterTest (byteLaneTest true) run.other
++  let marked := filterTest (byteLaneTest true) run.marked
++  let invalidLane := filterLane run.other
++  let markedLane := filterLane run.marked
++  let helper := String.intercalate "\n" ["#[inline(never)]",s!"fn {name}({params}) -> (usize, usize)" ++ " {",
++    "let (blocks, tail) = bytes.as_chunks::<32>();",
++    "let bad = blocks.iter().position(|part| part.iter().fold(0u8, |bad, &b| bad | " ++ invalidLane ++ ") != 0);",
++    "let (start, part) = bad.map_or((blocks.len()*32, tail), |i| (i*32, &blocks[i][..]));",
++    s!"let count = start + part.iter().position(|&b| {invalid}).unwrap_or(part.len());",
++    "let prefix = &bytes[..count];",
++    s!"if prefix.last().is_some_and(|&b| {marked})" ++ " { return (count,count); }",
++    "let (blocks, tail) = prefix.as_chunks::<32>();",
++    s!"if let Some(i) = tail.iter().rposition(|&b| {marked})" ++ " { return (count,blocks.len()*32 + i+1); }",
++    "if let Some((i, last)) = blocks.iter().enumerate().rfind(|(_, part)| part.iter().fold(0u8, |hits, &b| hits | " ++
++      markedLane ++ ") != 0) {",
++    s!"return (count,i*32 + last.iter().rposition(|&b| {marked}).map_or(0, |j| j+1));", "}", "(count,0)", "}"]
++  let pos := s!"v{s.cursor}"
++  let value := s!"v{s.value}"
++  let view := s!"v{s.view}"
++  let limit := arg s.limit
++  let first := s!"v{run.slots.first}"
++  let last := s!"v{run.slots.last}"
++  let skip := bytePredicate s.predicate
++  let firstMark := filterTest byteTest run.marked
++  let skipCount := match group with
++    | some g => g.call
++    | none => s!"bytes.iter().position(|&b| !({skip})).unwrap_or(bytes.len())"
++  let entry := String.intercalate "\n" [s!"if {pos} < {limit}" ++ " {",
++    s!"let end = ({limit} as usize).min({view}.len());",
++    s!"if let Some(bytes) = {view}.get({pos} as usize..end)" ++ " {",
++    "if bytes.len() >= 32 {",
++    s!"let count = if bytes.first().is_some_and(|&b| {skip})" ++ " { " ++ skipCount ++ " } else { 0 };",
++    "if let Some(&b) = bytes.get(..count).and_then(|part| part.last()) { " ++ value ++ " = u64::from(b); " ++
++      pos ++ " += count as u64; }",
++    "if let Some(rest) = bytes.get(count..) {",
++    s!"if rest.len() >= 32 && rest.first().is_some_and(|&b| {firstMark})" ++ " {",
++    s!"let (used,stop) = {name}({args});",
++    "if let Some(&b) = rest.get(..used).and_then(|accepted| accepted.last()) {",
++    s!"if {first} == {limit}" ++ " { " ++ s!"{first} = {pos};" ++ " }",
++    s!"{last} = {pos} + stop as u64; {value} = u64::from(b); {pos} += used as u64;",
++    "}", "}", "}", "}", "}", "}", ""]
++  ⟨helper,entry⟩
++
++/-- Find the first failing block before scanning its bytes. Checking the
++    first byte separately keeps a mismatch at the current cursor cheap. -/
++private def firstNonAscii (value pos reject : String) : String :=
++  String.intercalate "\n" [
++    "if let Some(&first) = bytes.first() { if !first.is_ascii() { " ++
++      s!"{value} = u64::from(first); " ++ reject ++ " } }",
++    "if !bytes.is_ascii() {", "let (blocks, tail) = bytes.as_chunks::<32>();",
++    "let bad = blocks.iter().position(|block| !block.is_ascii());",
++    "let start = bad.unwrap_or(blocks.len()) * 32;",
++    "let group = bad.map_or(tail, |i| &blocks[i][..]);",
++    "if let Some(i) = group.iter().position(|b| !b.is_ascii()) {",
++    s!"{value} = u64::from(group[i]); {pos} += (start + i) as u64; " ++ reject,"}","}"]
++
++/-- Reduce a checked byte predicate over a slice. A visible failure restores
++    the exact cursor and loaded byte at the first mismatch or short read. -/
++private def predicateScan (s : BytePredicates.Plan) (group : Option PredicateGroup)
++    (reject : Nat) (terminal : Bool) (edge : Nat → String) : Block := Id.run do
++  let pos := s!"v{s.cursor}"
++  let test := bytePredicate s.predicate
++  let ascii := s.predicate.isAscii
++  let allPass := match group with
++    | some g => "(" ++ g.count test ++ ") == bytes.len()"
++    | none => if ascii then "bytes.is_ascii()" else s!"bytes.iter().all(|&b| {test})"
++  let start := s!"let start = {pos} as usize; let end = {arg s.limit} as usize;"
++  let empty := "if start >= end { " ++ edge s.finish ++ " }"
++  let view := s!"v{s.view}"
++  let value := s!"v{s.value}"
++  if terminal then
++    let matchAll := s!"if {allPass}" ++ " { " ++
++      s!"{value} = u64::from(bytes[bytes.len()-1]); {pos} = end as u64; " ++ edge s.finish ++ " }"
++    return ⟨String.intercalate "\n" [start,empty,s!"if let Some(bytes) = {view}.get(start..end)" ++ " {",
++      matchAll,"}",edge s.short],[s.finish,s.short],[]⟩
++  let find := s!"if let Some(offset) = bytes.iter().position(|&b| !({test}))" ++ " { " ++
++    s!"{value} = u64::from(bytes[offset]); {pos} += offset as u64; " ++ edge reject ++ " }"
++  let miss := match group with
++    | some g => "let offset = " ++ g.count test ++ ";\nif let Some(&byte) = bytes.get(offset) { " ++
++      s!"{value} = u64::from(byte); {pos} += offset as u64; " ++ edge reject ++ " }"
++    | none => if ascii then firstNonAscii value pos (edge reject) else find
++  return ⟨String.intercalate "\n" [start,empty,s!"let stop = end.min({view}.len());",
++    s!"if let Some(bytes) = {view}.get(start..stop)" ++ " {",miss,
++    "if let Some(&last) = bytes.last() { " ++ s!"{value} = u64::from(last); {pos} = stop as u64;" ++ " }","}",
++    s!"if {pos} == end as u64" ++ " { " ++ edge s.finish ++ " } " ++ edge s.short],
++    [s.finish,reject,s.short],[]⟩
++
++/-- Skip complete counted laps while both comparisons admit the next row.
++    The endpoint may be stale on a side entry into the advance instruction. -/
++private def guardedStride (p : GuardedStrides.Plan) : String :=
++  let cursor := s!"v{p.cursor}"; let count := s!"v{p.remaining}"; let stride := arg p.stride
++  let lower (value : String) (strict : Bool) := if strict then value ++ ".saturating_add(1)" else value
++  let start := lower cursor p.headStrict
++  let finish := lower "base_end" p.endStrict
++  String.intercalate "\n" [
++    s!"if {count} > 8 && {stride} != 0" ++ " {",
++    s!"let base_end = {cursor}.wrapping_add({arg p.width});",
++    s!"let gap = {arg p.bound}.saturating_sub({start}.max({finish}));",
++    s!"if gap >= {stride}" ++ " {",
++    s!"let extra = (gap / {stride}).min({count} - 1); let delta = extra * {stride};",
++    s!"{count} -= extra; v{p.endpoint} = base_end + delta; {cursor} += delta;",
++    "}", "}", ""]
++
+ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
+     (cycles : CounterCycles.Analysis p)
+     (windows : Array (Option ReadWindows.Plan)) (scans : Array (Option (TableScans.Plan × String)))
+@@ -197,6 +522,13 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
+         return ⟨s!"v{cycle.index} = v{cycle.index}.max({arg cycle.limit}); " ++ edge pc cycle.finish,
+           [cycle.finish],[]⟩
+       | .jump target => return ⟨edge pc target,[target],[]⟩
++    if let .cmp .eq (.reg _) (.lit 0) := op then
++      if let some loop := ShiftRuns.find? p pc then
++        let width := s!"(64u32 - v{loop.word}.leading_zeros())"
++        let groups := s!"u64::from({width}.div_ceil({ShiftRuns.stride loop.amount}))"
++        let delta := s!"{groups}.wrapping_mul({arg (.lit loop.increment)})"
++        return ⟨s!"v{loop.accumulator} = v{loop.accumulator}.wrapping_add({delta}); v{loop.word} = 0; " ++
++          edge pc loop.finish, [loop.finish], []⟩
+     let scalar ← opCode op (edge pc yes) (edge pc no) shared
+     if let some (scan,table) := scans[pc]! then
+       let terminal := scan.terminal p observed
+@@ -228,6 +560,141 @@ private inductive Function where
+   | entry (outputs : List (Slot × Nat))
+   | worker (callee : Worker)
+ 
++private def Function.observed : Function → Bool → List Nat
++  | .entry outputs, ok => if ok then outputs.map Prod.snd else []
++  | .worker callee, _ => callee.writebacks
++
++private def Function.returnValue : Function → Bool → List String → String
++  | .entry _, true, words => "Some(" ++ tuple words ++ ")"
++  | .entry _, false, _ => "None"
++  | .worker _, ok, words => tuple (toString ok :: words)
++
++private def Function.returnExit (fn : Function) (exit : TerminalWords.Exit) : String :=
++  "return " ++ fn.returnValue exit.ok (exit.words.map arg) ++ ";"
++
++/-- On an exact fit compare at most four groups of word lanes. Wider x86
++    targets can fold larger records. Peel the first key for early exits. -/
++private def membershipTest (limit needle : Arg) : String := Id.run do
++  let key := arg needle
++  let general := s!"fields.contains(&{key})"
++  let .lit n := limit | return general
++  let width := n.toNat
++  if width == 0 || width > 32 then return general
++  let target := if width ≤ 8 then "" else if width ≤ 16 then
++    " if cfg!(target_feature = \"avx2\")" else " if cfg!(target_feature = \"avx512f\")"
++  let early := if width ≤ 8 then "" else s!"group[0] == {key} || "
++  return s!"match <&[u64; {width}]>::try_from(fields)" ++
++    " { Ok(group)" ++ target ++ " => " ++ early ++ s!"group.iter().fold(false, |hit, &word| hit | (word == {key}))" ++
++    ", _ => " ++ general ++ " }"
++
++/-- Inspect only the fitted prefix. A short read may publish intermediate
++    state in a worker. Keep its checked scalar path when that state is live. -/
++private def membership (plan : WordMembership.Plan) (fn : Function) : String :=
++  let loop := plan.loop
++  let pos := s!"v{loop.cursor}"
++  let ix := s!"v{loop.index.getD loop.cursor}"
++  let count := s!"{arg loop.limit}.saturating_sub({ix}) as usize"
++  let tail := s!"v{loop.view}.get({pos} as usize..)"
++  let result := fn.returnExit
++  let search := "if " ++ membershipTest loop.limit loop.needle ++ " { " ++ result plan.hit ++ " }"
++  let body := match plan.short with
++    | some short => String.intercalate "\n" [
++      s!"let tail = {tail}.unwrap_or(&[]);", s!"let remaining = {count};",
++      "let fitted = remaining.min(tail.len());", "let fields = &tail[..fitted];", search,
++      "if fitted == remaining { " ++ result plan.miss ++ " }", result short, ""]
++    | none => String.intercalate "\n" [
++      s!"if let Some(fields) = {tail}.and_then(|tail| tail.get(..{count}))" ++ " {",
++      search, result plan.miss, "}", ""]
++  match loop.stride with
++  | .lit _ => body
++  | stride => s!"if {arg stride} == 1" ++ " {\n" ++ body ++ "}\n"
++
++/-- A record can contain padding, overlap its successor, or end at the last
++    field before its padding. The bound and the slice length are independent. -/
++private def validateExtent (plan : RecordValidation.Plan) (fn : Function)
++    (complete : TerminalWords.Exit) (short : Option TerminalWords.Exit) : String :=
++  let pos := s!"v{plan.cursor}"
++  let limit := arg plan.limit
++  let yes := fn.returnExit complete
++  let general := String.intercalate "\n" [
++    s!"let tail = bytes.saturating_sub({pos});",
++    s!"let fitted = if tail < {plan.extent}" ++ " { 0 } else { " ++
++      s!"1 + (tail - {plan.extent}) / {plan.stride}" ++ " };",
++    s!"distance.div_ceil({plan.stride}) <= fitted"]
++  let test := if plan.extent ≤ plan.stride then
++    let last := if plan.extent == plan.stride then "last == 0" else s!"last == 0 || last >= {plan.extent}"
++    s!"if {limit} == bytes" ++ " {\n" ++ s!"let last = distance % {plan.stride};\n{last}" ++
++      "\n} else {\n" ++ general ++ "\n}"
++    else "{\n" ++ general ++ "\n}"
++  String.intercalate "\n" [
++    s!"if {pos} >= {limit}" ++ " { " ++ yes ++ " }", s!"let distance = {limit} - {pos};",
++    s!"let bytes = v{plan.view}.len() as u64;", "let complete = " ++ test ++ ";",
++    "if complete { " ++ yes ++ " }", (short.map fn.returnExit).getD ""]
++
++private def recordOp : RecordValidation.RowOp → String
++  | .copy dst a => s!"v{dst} = {arg a};"
++  | .binary fn dst a b => s!"v{dst} = {binary fn a b};"
++  | .read dst _ offset layout _ =>
++    let b := s!"let b: &[u8; {layout.bytes}] = row[{offset}..{offset+layout.bytes}].try_into().unwrap();"
++    "{ " ++ b ++ s!" v{dst} = {decoded layout};" ++ " }"
++
++private def finishRow (plan : RecordValidation.Plan) (row : RecordValidation.FittedRow plan.cursor plan.extent)
++    (fn : Function) (exit : TerminalWords.Exit) : String :=
++  let ops := row.forWords (RecordReplay.registers exit.words)
++  let borrow := if ops.any (fun | .read .. => true | _ => false) then
++    [s!"let row = &v{plan.view}[start..start + {plan.extent}];"] else []
++  String.intercalate "\n" ([s!"let start = (v{plan.cursor} + skip) as usize;"] ++ borrow ++
++    [s!"v{plan.cursor} = start as u64;"] ++ ops.map recordOp ++ [fn.returnExit exit])
++
++/-- If the last visited row fits, return its live operands directly. A short
++    view enters the original row code with all its observable scratch words. -/
++private def returnLastRow (plan : RecordValidation.Plan) (row : RecordValidation.FittedRow plan.cursor plan.extent)
++    (fn : Function) (finish : TerminalWords.Exit) (short : Option TerminalWords.Exit) : String :=
++  let pos := s!"v{plan.cursor}"
++  let limit := arg plan.limit
++  let minimum := if short.isNone then plan.extent + plan.stride else plan.extent
++  let room := s!"(tail - {plan.extent})"
++  let refuse := short.map fn.returnExit
++  let fallback := refuse.getD s!"{pos} += {room} / {plan.stride} * {plan.stride};"
++  String.intercalate "\n" [
++    s!"if {pos} < {limit}" ++ " {",s!"let tail = (v{plan.view}.len() as u64).saturating_sub({pos});",
++    s!"if tail >= {minimum}" ++ " {",
++    s!"let skip = ({limit} - 1 - {pos}) / {plan.stride} * {plan.stride};",
++    s!"if skip <= {room}" ++ " {",finishRow plan row fn finish,"}",fallback,
++    refuse.elim "}" (fun exit => "} else { " ++ exit ++ " }"),
++    "} else { " ++ fn.returnExit finish ++ " }",""]
++
++/-- When the state after one full row depends only on its cursor and
++    unchanged words, replay the last fitted row to reconstruct that state.
++    A partial row then takes its original checked edge. -/
++private def recordValidation (plan : RecordValidation.Plan) (fn : Function) : String :=
++  match plan.action with
++  | .validate complete short => validateExtent plan fn complete short
++  | .replay (.afterRow exit) short row => returnLastRow plan row fn exit short
++  | .replay completion short _ =>
++    let complete := completion.stable?
++    let pos := s!"v{plan.cursor}"
++    let limit := arg plan.limit
++    let finish := complete.map fn.returnExit
++    let refuse := short.map fn.returnExit
++    -- With two observable exits, skipping pays only once two fitted rows exist.
++    let minimum := if complete.isNone && short.isNone then plan.extent + plan.stride else plan.extent
++    let visit := s!"({limit} - 1 - {pos})"
++    let room := s!"(tail - {plan.extent})"
++    let round (n : String) := s!"{n} / {plan.stride} * {plan.stride}"
++    let advance := s!"{pos} += skip;"
++    let skip := match finish,refuse with
++      | some done,_ => [s!"let skip = {round room};",
++          s!"if {limit} - {pos} <= skip + {plan.stride}" ++ " { " ++ done ++ " }",refuse.getD advance]
++      | none,some fail => [s!"let skip = {round visit};",
++          s!"if skip > {room}" ++ " { " ++ fail ++ " }",advance]
++      | none,none => [s!"let last = {visit}.min(tail - {plan.extent});",s!"let skip = {round "last"};",advance]
++    String.intercalate "\n" ([s!"if {pos} < {limit}" ++ " {",
++      s!"let tail = (v{plan.view}.len() as u64).saturating_sub({pos});",
++      s!"if tail >= {minimum}" ++ " {"] ++ skip ++
++      [refuse.elim "}" (fun exit => "} else { " ++ exit ++ " }"),
++       finish.elim "}" (fun exit => "} else { " ++ exit ++ " }"),""])
++
+ private structure Source where
+   code : String
+   uses : List Reference
+@@ -246,13 +713,10 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
+     else if let some literal := s.byteLiteral then
+       some (s!"let mut v{i}: &[u8] = &[" ++ String.intercalate ", " (literal.data.toList.map toString) ++ "];")
+     else some s!"let mut v{i}: u64 = 0;"
+-  let (name,ty,result) : String × String × (Bool → String) := match fn with
+-    | .entry outputs =>
+-      ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">",
+-       fun ok => if ok then "Some(" ++ tuple (outputs.map fun (_,i) => s!"v{i}") ++ ")" else "None")
+-    | .worker callee =>
+-      ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!),
+-       fun ok => tuple (toString ok :: callee.writebacks.map fun i => s!"v{i}"))
++  let (name,ty) : String × String := match fn with
++    | .entry outputs => ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">")
++    | .worker callee => ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!))
++  let result (ok : Bool) := fn.returnValue ok ((fn.observed ok).map fun i => s!"v{i}")
+   let observed := match fn with | .entry _ => [] | .worker callee => callee.writebacks
+   let shared := match fn with | .entry _ => none | .worker callee => callee.octets
+   let scans := proc.code.mapIdx fun i _ => do
+@@ -262,29 +726,109 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
+     return (plan,table)
+   let windows := ReadWindows.select proc observed
+   let cycles := CounterCycles.analyze proc
+-  let blocks plans ranges edge := proc.code.toList.zipIdx.mapM fun (ins,i) =>
+-    block edge proc workers cycles plans ranges shared observed result i ins
+-  let structured plans ranges : Result (Option Source) := do
+-    let labelled ← blocks plans ranges RustControl.edge
++  let strides := GuardedStrides.plans program proc (match fn with | .entry _ => true | .worker _ => false)
++  let membershipByHead := WordMembership.plans proc fn.observed
++  let validation := RecordValidation.plans proc fn.observed
++  let searches := ByteSearch.plans proc
++  let byHead := Std.HashMap.ofList (searches.map fun plan => (plan.head,plan))
++  let predicates := BytePredicates.plans proc byHead.contains
++  let groups := Std.HashMap.ofList <| predicates.toList.filterMap fun (pc,plan) =>
++    (predicateGroup? pc plan.predicate).map (pc,·)
++  let marked := Std.HashMap.ofList <| predicates.toList.filterMap fun (pc,plan) => do
++    let run ← ByteExtrema.find? proc pc plan
++    return (pc,markedPrefix pc plan run groups[pc]?)
++  let prefixes := Std.HashMap.ofList <| predicates.toList.filterMap fun (pc,plan) => do
++    if let some run := marked[pc]? then return (pc,run.entry)
++    guard (plan.rejections == .distinct)
++    let group ← groups[pc]?
++    return (pc,predicatePrefix plan group)
++  let byAdvance := Std.HashMap.ofList (searches.map fun plan => (plan.advance,plan))
++  let rootSearch := byHead[0]?
++  let shift := if rootSearch.isSome then 1 else 0
++  let blocks (peel : Bool) plans ranges (sharedEntry : Nat → Nat → Bool) (render : Nat → Nat → String) := do
++    let edge := fun src dst => render (src+shift) (dst+shift)
++    let lookup := fun src dst => (byHead[dst]?).filter fun plan => plan.back != src
++    let searchEdge := if searches.isEmpty then edge else fun src dst =>
++      match lookup src dst with
++      | some plan => if peel then searchEntry plan (edge src plan.hit) (edge src plan.finish) (edge src dst)
++        else searchGroups plan ++ edge src dst
++      | none => match byAdvance[dst]? with
++        | some plan => if src != plan.test then searchGroups plan true ++ edge src dst else edge src dst
++        | none => edge src dst
++    -- Try a distinct-exit scan on forward entries. The scalar backedge stays
++    -- cheap even when a rejecting path updates state and rejoins the loop.
++    let prefixEdge := if prefixes.isEmpty then searchEdge else fun src dst =>
++      match (if src < dst then prefixes[dst]? else none) with
++      | some code => code ++ searchEdge src dst
++      | none => searchEdge src dst
++    -- A short record with observable intermediate state must run the scalar
++    -- loop. Check the extent on entry, once, so that its backedge stays cheap.
++    let enter := if validation.isEmpty then prefixEdge else fun src dst =>
++      match validation[dst]? with
++      | some plan => if !plan.action.total && src != plan.back && !sharedEntry (src+shift) (dst+shift) then
++          recordValidation plan fn ++ prefixEdge src dst else prefixEdge src dst
++      | none => prefixEdge src dst
++    let ordinary ← proc.code.toList.zipIdx.mapM fun (ins,i) => do
++      let emit := fun _ : Unit => block enter proc workers cycles plans ranges shared observed result i ins
++      let b ← match predicates[i]? with
++        | some scan => match scan.rejections with
++          | .one reject => pure (predicateScan scan groups[i]? reject (scan.terminal proc observed reject) (enter i))
++          | .distinct => emit ()
++        | none => emit ()
++      let b := match validation[i]?, membershipByHead[i]? with
++        | some plan,_ => if plan.action.total then ⟨recordValidation plan fn,[],[]⟩ else b
++        | _,some plan => if plan.total then ⟨membership plan fn,[],[]⟩
++          else {b with code := membership plan fn ++ b.code}
++        | _,_ => b
++      let b := match strides[i]? with
++        | some stride => {b with code := guardedStride stride ++ b.code}
++        | none => b
++      if searches.isEmpty then return b
++      let extra := if peel then b.targets.flatMap (fun dst => (lookup i dst).toList.flatMap (fun p => [p.hit,p.finish])) else []
++      return {b with targets := (b.targets ++ extra).map (· + shift)}
++    match rootSearch with
++    | none => return ordinary
++    | some plan =>
++      let hit := plan.hit + shift
++      let finish := plan.finish + shift
++      let start : Block := if peel then ⟨searchEntry plan (render 0 hit) (render 0 finish) (render 0 shift), [hit,finish,shift], []⟩
++        else ⟨searchGroups plan ++ render 0 shift,[shift],[]⟩
++      return start :: ordinary
++  let structured peel plans ranges : Result (Option Source) := do
++    let labelled ← blocks peel plans ranges (fun _ _ => false) RustControl.edge
+     let targets := labelled.map (·.targets)
+     let live ← RustControl.reachable targets
+     return (RustControl.emit targets (labelled.map (·.code)) live).toOption.map
+       fun code => ⟨code,liveUses labelled live⟩
+-  let mut direct ← structured windows scans
++  let mut peel := true
++  let mut direct ← structured peel windows scans
++  -- An early hit can lead back into a loop. Keep the scalar control graph
++  -- when adding that edge would turn an ordinary loop into dispatch.
++  if direct.isNone && !searches.isEmpty then
++    peel := false
++    direct ← structured peel windows scans
+   -- A fast window can introduce a jump into the middle of a source loop.
+   -- Keep a structured scalar function when that jump would require dispatch.
+   if direct.isNone && (windows.any Option.isSome || scans.any Option.isSome) then
+-    direct ← structured (Array.replicate proc.code.size none) (Array.replicate proc.code.size none)
++    direct ← structured peel (Array.replicate proc.code.size none) (Array.replicate proc.code.size none)
+   let body ← match direct with
+     | some body => pure body
+     | none => do
+       -- Retry in graph order before falling back to dispatch for irreducible control.
+-      let states ← blocks windows scans fun _ dst => s!"pc = {dst}; continue;"
++      let states ← blocks peel windows scans (fun _ _ => false) fun _ dst => s!"pc = {dst}; continue;"
+       let targets := states.map (·.targets)
+       let live ← RustControl.reachable targets
+-      let reordered ← RustControl.emitReordered targets.toArray fun edge => do
+-        pure ((← blocks windows scans edge).map (·.code)).toArray
+-      let body := match reordered with
++      let onEntry (pc : Nat) := do
++        let plan ← validation[pc-shift]?
++        guard (!plan.action.total)
++        return recordValidation plan fn
++      let render (sharedEntry : Nat → Nat → Bool) (edge : Nat → Nat → String) : Result (Array String) := do
++        return ((← blocks peel windows scans sharedEntry edge).map (·.code)).toArray
++      let reordered ← RustControl.emitReordered targets.toArray (render fun _ _ => false)
++      let structured ← match reordered with
++        | some _ => pure reordered
++        | none => RustControl.emitSplit targets.toArray live onEntry render
++      let body := match structured with
+         | some text => text
+         | none =>
+           let arms := states.zipIdx.filterMap fun (b,i) =>
+@@ -299,9 +843,13 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
+   let cached ← decl.tabulate.toList.mapM fun spec => do
+     let rows ← tabulateWords program decl.name spec.count spec.width.bits
+     return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ result true ++ ";") ""
++  let rootValidation := (validation[0]?).filter (!·.action.total)
+   return ⟨String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
+     name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ cached ++
+-    [body.code,"}"]),body.uses⟩
++    (searches.map (fun plan => (plan.field,plan.rowBytes))).eraseDups.map (fun (layout,row) => searchHelper layout row) ++
++    groups.toList.map (fun (_,g) => g.helper) ++ marked.toList.map (fun (_,r) => r.helper) ++
++    rootValidation.toList.map (recordValidation · fn) ++
++    (prefixes[0]?).toList ++ [body.code,"}"]),body.uses⟩
+ 
+ def emit (program : Checked) (name : String) : Result String := do
+   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
+@@ -311,6 +859,7 @@ def emit (program : Checked) (name : String) : Result String := do
+     return header ++ "\n" ++ (← definition program [] (.entry outputs) root).code
+   let _ ← argumentTypes root.decl
+   let program ← lowerKeys program name
++  let inputPlan := WorkerInputs.build program
+   let scannedTables := program.procs.flatMap fun p =>
+     p.code.toList.zipIdx.filterMap fun (_,pc) => (TableScans.find? p pc).map (·.accessor)
+   let mut pending := program.procs
+@@ -325,8 +874,9 @@ def emit (program : Checked) (name : String) : Result String := do
+       if proc.decl.name == name then
+         sections := (.worker name,← definition program workers (.entry outputs) proc) :: sections
+       else
++        let kept := (inputPlan[proc.decl.name]?).getD []
+         let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
+-          if ScalarInputs.retainsFormal program proc i then none else some i
++          if WorkerInputs.retains kept proc i then none else some i
+         let octets := if scannedTables.contains proc.decl.name && writebacks == [0] then
+           (TableScans.accessor? proc).map fun t => (s!"VIVE_OCTETS_{workers.length}",t.table)
+           else none
+diff --git a/core/Vive/Values/ScalarInputs.lean b/core/Vive/Values/ScalarInputs.lean
+index eaae7a724..98ab8b71d 100644
+--- a/core/Vive/Values/ScalarInputs.lean
++++ b/core/Vive/Values/ScalarInputs.lean
+@@ -40,7 +40,7 @@ def expandLiterals (d : Proc) : Result Proc := do
+     | _ => body := body.push line
+   if values.isEmpty && byteSlots.isEmpty then return d
+   let slots : List Slot := values.toList.map fun value =>
+-    { name := literalSlot value, ty := .word, location := some d.location }
++    { name := literalSlot value, ty := .word, wordLiteral := some value, location := some d.location }
+   if d.slots.any (fun slot => isLiteralSlot slot.name) || d.body.any (fun line => line.words.any isLiteralSlot) then
+     throw "reserved call literal name in procedure"
+   let initializers : Array Line := values.map fun value =>
+diff --git a/core/Vive/Values/ScalarInputs/Preservation.lean b/core/Vive/Values/ScalarInputs/Preservation.lean
+index c3270a17a..1934d4d65 100644
+--- a/core/Vive/Values/ScalarInputs/Preservation.lean
++++ b/core/Vive/Values/ScalarInputs/Preservation.lean
+@@ -68,8 +68,4 @@ def preserves (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
+     let formals := forwardingPlan p key
+     return formals.contains key && formals.all (validates p formals)
+ 
+-/-- A call can keep this actual in its caller. Local footprints also cover shared descriptors. -/
+-def retainsFormal (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
+-  callee.code.all (keeps i) || (eligible callee i && preserves p callee i)
+-
+ end Vive.Values.ScalarInputs
+diff --git a/core/Vive/Values/WorkerInputs.lean b/core/Vive/Values/WorkerInputs.lean
+new file mode 100644
+index 000000000..246c21f9a
+--- /dev/null
++++ b/core/Vive/Values/WorkerInputs.lean
+@@ -0,0 +1,62 @@
++import Vive.Values.ByteInputs
++import Vive.Values.ScalarInputs.Plan
++
++namespace Vive.Values.WorkerInputs
++
++abbrev Plan := FormalPlan.Index
++
++private def addWords (plan : Plan) : String × List Nat → Plan
++  | (_, []) => plan
++  | (name, w :: ws) => plan.insert name ((w :: ws) ++ (plan[name]?).getD [])
++
++/-- Private workers can keep certified words and byte descriptors in their
++    caller. Keeping a descriptor does not imply its storage is unchanged. -/
++def build (p : Checked) : Plan :=
++  (ScalarInputs.buildPlan p).foldl addWords (ByteInputs.index (ByteInputs.build p))
++
++def retains (formals : List Nat) (proc : CheckedProc) (i : Nat) :=
++  formals.contains i || proc.code.all (ScalarInputs.keeps i)
++
++private theorem addWords_member {plan : Plan} {group : String × List Nat}
++    (member : i ∈ ((addWords plan group)[name]?).getD []) :
++    i ∈ (plan[name]?).getD [] ∨ (group.1 = name ∧ i ∈ group.2) := by
++  obtain ⟨key,words⟩ := group
++  cases words with
++  | nil => exact Or.inl member
++  | cons w ws =>
++    by_cases same : key = name
++    · subst key
++      have picked : i ∈ (w :: ws) ++ (plan[name]?).getD [] := by
++        simpa [addWords] using member
++      rcases List.mem_append.mp picked with word | prior
++      · exact Or.inr ⟨rfl,word⟩
++      · exact Or.inl prior
++    · have forward : (key == name) = false := by simpa using same
++      have backward : (name == key) = false := by simpa using Ne.symm same
++      exact Or.inl (by simpa [addWords,Std.HashMap.getElem?_insert,forward,backward] using member)
++
++private theorem fold_member (groups : FormalPlan.Plan) (start : Plan)
++    (picked : i ∈ ((groups.foldl addWords start)[name]?).getD []) :
++    i ∈ (start[name]?).getD [] ∨ (name,i) ∈ ScalarInputs.planFormals groups := by
++  induction groups generalizing start with
++  | nil => exact Or.inl picked
++  | cons group groups ih =>
++    obtain ⟨key,slots⟩ := group
++    rcases ih (addWords start (key,slots)) picked with prior | later
++    · rcases addWords_member prior with original | ⟨rfl,slot⟩
++      · exact Or.inl original
++      · exact Or.inr (List.mem_append_left _ (List.mem_map.mpr ⟨i,slot,rfl⟩))
++    · exact Or.inr (List.mem_append_right _ later)
++
++theorem selected (p : Checked) (member : i ∈ ((build p)[name]?).getD []) :
++    ByteInputs.contains (ByteInputs.build p) name i = true ∨
++      (name,i) ∈ ScalarInputs.planFormals (ScalarInputs.buildPlan p) := by
++  rcases fold_member (ScalarInputs.buildPlan p) _ member with descriptor | word
++  · left
++    rw [FormalPlan.index_lookup] at descriptor
++    cases found : (ByteInputs.build p).lookup name with
++    | none => simp [found] at descriptor
++    | some _ => simpa [ByteInputs.contains,found,List.contains_iff_mem] using descriptor
++  · exact Or.inr word
++
++end Vive.Values.WorkerInputs
