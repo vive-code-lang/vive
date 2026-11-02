@@ -1,0 +1,54 @@
+[
+  {
+    "id": "hash-policy-historical-elapsed",
+    "source": "3df39c644:core/bench/hash-bound/README.md",
+    "title": "Earlier and dense policy map/set elapsed histories",
+    "metrics": [
+      "elapsed-time"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policy_elapsed/README.md",
+      "benchmarks/studies/stdlib/hash_policy_elapsed/original.json.gz",
+      "benchmarks/studies/stdlib/hash_policy_elapsed/qualification.json.gz",
+      "3b650738:core/std/hash_policy.vive",
+      "e69aebe3:core/std/hash_policy.vive",
+      "5f1f3995:core/bench/hash-bound/stock.cpp"
+    ],
+    "cases": [],
+    "scope": "Use the recovered CLOCK_MONOTONIC_RAW operator over 48 complete lifecycles after four warm calls per process. The quick receiver runs one balanced order cycle on a 4,096-key dispersed map and 256-key colliding set. --full selects all eight original inputs and 12 blocks. Historical uses earlier/dense/GNU/Boost. Frozen uses historical/before/after/Rust/GNU/Boost. The marked collision investigations track chain order and checked traversal separately. [#240](https://github.com/vive-code-lang/vive/issues/240) [#241](https://github.com/vive-code-lang/vive/issues/241)",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policy_elapsed/run.py",
+        "historical"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-frozen-elapsed",
+    "source": "3df39c644:core/bench/hash-bound/README.md",
+    "title": "Dense policy map/set elapsed time before and after unification",
+    "metrics": [
+      "elapsed-time"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policy_elapsed/README.md",
+      "benchmarks/studies/stdlib/hash_policy_elapsed/original.json.gz",
+      "benchmarks/studies/stdlib/hash_policy_elapsed/qualification.json.gz",
+      "3b650738:core/std/hash_policy.vive",
+      "e69aebe3:core/std/hash_policy.vive",
+      "5f1f3995:core/bench/hash-bound/stock.cpp"
+    ],
+    "cases": [],
+    "scope": "Use the recovered CLOCK_MONOTONIC_RAW operator over 48 complete lifecycles after four warm calls per process. The quick receiver runs one balanced order cycle on a 4,096-key dispersed map and 256-key colliding set. --full selects all eight original inputs and 12 blocks. Historical uses earlier/dense/GNU/Boost. Frozen uses historical/before/after/Rust/GNU/Boost. The marked collision investigations track chain order and checked traversal separately. [#240](https://github.com/vive-code-lang/vive/issues/240) [#241](https://github.com/vive-code-lang/vive/issues/241)",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policy_elapsed/run.py",
+        "frozen"
+      ]
+    }
+  }
+]

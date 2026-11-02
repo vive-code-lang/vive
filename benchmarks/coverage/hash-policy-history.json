@@ -87,7 +87,7 @@
       "5f1f3995:core/bench/hash-bound/stock.cpp"
     ],
     "cases": [],
-    "scope": "Reissue the exact 3b650738 and e69aebe3 libraries with the common 3b8caf05 Core compiler. Measure both checked tables and both Clang C++ controls over the eight original lazy/reserved histories. The independently retained 384-process elapsed table is exposed by --history.",
+    "scope": "Reissue the exact 3b650738 and e69aebe3 libraries with the common 3b8caf05 Core compiler. Measure both checked tables and both Clang C++ controls over the eight original lazy/reserved histories. The independently retained 384-process elapsed table is exposed by --history. Collision-chain order and checked traversal have separate follow-ups. [#240](https://github.com/vive-code-lang/vive/issues/240) [#241](https://github.com/vive-code-lang/vive/issues/241)",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -111,7 +111,7 @@
       "benchmarks/studies/stdlib/hash_policies/qualification.json.gz"
     ],
     "cases": [],
-    "scope": "Callgrind brackets the complete owned-salt map or set, including both insert offers, reserve, lookup, extraction, destruction and the final digest. Default grades two original profiles. --full selects the original finite grid. The unification comparison holds the dense library source fixed.",
+    "scope": "Callgrind brackets the complete owned-salt map or set, including both insert offers, reserve, lookup, extraction, destruction and the final digest. Default grades two original profiles. --full selects the original finite grid. The unification comparison holds the dense library source fixed. Collision-chain order and checked traversal have separate follow-ups. [#240](https://github.com/vive-code-lang/vive/issues/240) [#241](https://github.com/vive-code-lang/vive/issues/241)",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -136,7 +136,7 @@
       "benchmarks/studies/stdlib/hash_policies/qualification.json.gz"
     ],
     "cases": [],
-    "scope": "Compare tail/head insertion and order-preserving/reversing rehash, and measure two valid-input controls that remove only the directory bound and live-slot check in policy_find. Count key comparisons by phase. Separate uninstrumented programs report whole-history guest instructions. The default runs the original reserved 256-key collision set.",
+    "scope": "Compare tail/head insertion and order-preserving/reversing rehash, and measure two valid-input controls that remove only the directory bound and live-slot check in policy_find. Count key comparisons by phase. Separate uninstrumented programs report whole-history guest instructions. The default runs the original reserved 256-key collision set. Collision-chain order and checked traversal have separate follow-ups. [#240](https://github.com/vive-code-lang/vive/issues/240) [#241](https://github.com/vive-code-lang/vive/issues/241)",
     "replay": {
       "cwd": ".",
       "argv": [
