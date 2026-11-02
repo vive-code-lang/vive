@@ -24,7 +24,11 @@
       "stdlib-utf8-owned-ascii",
       "stdlib-utf8-owned-mixed"
     ],
-    "scope": "The original ICU and Rust controls process 256 bytes per call. Cases preserve aligned and shifted input, ASCII, two-byte and mixed scalars, and invalid first, invalid last and truncated sequences. The owned result includes allocation, boundary lookup and the output copy. The retained tables contain the longer inputs and guest instructions. The bounded replay collects Callgrind guest instructions for ASCII and mixed 256-byte inputs in all three original implementations. Use --check-only to verify the controls without Callgrind.",
+    "scope": "The 256-byte native cases cover aligned and shifted ASCII, two-byte and mixed scalars plus invalid first, invalid last and truncated inputs. Owned construction includes allocation, a boundary query and the output copy. The existing quick receiver collects guest instructions for 256-byte ASCII and mixed inputs in all three controls. The linked scalar instruction studies replay the distinct original 4,096- and 65,536-byte scan and copy grid.",
+    "studies": [
+      "stdlib-utf8-scalar-instructions",
+      "stdlib-utf8-scalar-original-instructions"
+    ],
     "replay": {
       "cwd": ".",
       "argv": [
@@ -292,7 +296,9 @@
   },
   {
     "id": "primitive-frame-scanner",
-    "studies": ["core-specialized-frame-scanner"],
+    "studies": [
+      "core-specialized-frame-scanner"
+    ],
     "source": "core/bench/scanner/Rendering.lean",
     "title": "Length-prefixed frame scanner",
     "metrics": [

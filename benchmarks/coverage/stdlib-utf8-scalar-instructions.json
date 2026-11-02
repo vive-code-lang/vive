@@ -1,0 +1,50 @@
+[
+  {
+    "id": "stdlib-utf8-scalar-instructions",
+    "source": "benchmarks/studies/stdlib/utf8_scalar_instructions/run.py",
+    "title": "Scalar UTF-8 scan and owned-copy guest instructions",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "b60d77bb0:core/bench/utf8/cost.py",
+      "b60d77bb0:core/bench/utf8/cost-driver.c",
+      "784233243:core/bench/utf8/results/instructions.tsv",
+      "e3f86d773:core/bench/utf8/results/instructions.tsv",
+      "benchmarks/studies/stdlib/utf8_scalar_instructions/original.json.gz"
+    ],
+    "cases": [],
+    "scope": "Reissue the measured scan and owned string construction with c6a2bfdc. Measure the marked public call using Vive, Rust 1.88 and Clang++ with ICU 74.2. The default uses a mixed 4,096-byte scan and a refused, shifted 65,536-byte owned copy. --full restores all 144 marks and 432 Unicode controls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_scalar_instructions/run.py"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-scalar-original-instructions",
+    "source": "784233243:core/bench/utf8/results/instructions.tsv",
+    "title": "Original scalar UTF-8 Callgrind profiles and Unicode controls",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/utf8_scalar_instructions/original.json.gz",
+      "784233243:core/bench/utf8/results/instructions.tsv",
+      "e3f86d773:core/bench/utf8/results/instructions.tsv",
+      "b60d77bb0:core/bench/owned-vector/scoped_ir.py"
+    ],
+    "cases": [],
+    "scope": "Reread every original Callgrind Ir total and PID, compare all 144 measurements with the published 48-by-three table and reproduce all 432 original UTF-8 output digests with Python's Unicode decoder.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_scalar_instructions/run.py",
+        "--recorded"
+      ]
+    }
+  }
+]
