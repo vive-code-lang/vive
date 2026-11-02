@@ -32,18 +32,29 @@ def source_patches(directory,record):
     return [directory/name for name in names]
 
 
+def stage_named_source(repo, target, manifest, *, with_ffmpeg):
+    record = json.loads(manifest.read_text())
+    with issuer_lock(target):
+        return stage_snapshot(repo, target.parent, target.name, record['base'], record,
+                              with_ffmpeg=with_ffmpeg, patches=source_patches(manifest.parent, record))
+
+
+def stage_issuer(repo: Path, target: Path, name: str) -> Path:
+    return stage_named_source(repo, target, HERE/'issuers'/(name+'.json'), with_ffmpeg=False)
+
+
 def stage(study, repo, sources):
     for role, snapshot in study.manifest.get('sources',{}).items():
         target=study.source(sources,role)
         if 'issuer' in snapshot:
-            name=snapshot['issuer']
-            record=json.loads((HERE/'issuers'/f'{name}.json').read_text())
-            with issuer_lock(target):
-                stage_snapshot(repo,target.parent,target.name,record['base'],record,with_ffmpeg=False,
-                               patches=source_patches(HERE/'issuers',record))
+            stage_issuer(repo, target, snapshot['issuer'])
+            continue
+        if 'shared' in snapshot:
+            stage_named_source(repo, target, HERE/'sources'/(snapshot['shared']+'.json'), with_ffmpeg=True)
             continue
         patches=source_patches(study.directory,snapshot)
-        if 'directory' not in snapshot:
+        mapped_files = snapshot.get('source_files', {})
+        if 'directory' not in snapshot and not mapped_files:
             stage_snapshot(repo,target.parent,role,snapshot['base'],snapshot,patches=patches)
             continue
         if (target/'revision').is_file() and (target/'revision').read_text().strip()==snapshot['revision']:
@@ -51,13 +62,28 @@ def stage(study, repo, sources):
         target.parent.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=target.parent) as temp:
             tree=stage_snapshot(repo,Path(temp),role,snapshot['base'],snapshot,patches=patches)
-            shutil.copytree(study.directory/snapshot['directory'],tree,dirs_exist_ok=True)
+            if 'directory' in snapshot:
+                shutil.copytree(study.directory/snapshot['directory'],tree,dirs_exist_ok=True)
+            for destination, source in mapped_files.items():
+                path = tree/destination
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(study.directory/source, path)
             (tree/'revision').write_text(snapshot['revision']+'\n')
             tree.rename(target)
 
 
 def named_paths(values):
     return {key:Path(path).expanduser().resolve() for key,path in (value.split('=',1) for value in values)}
+
+
+def source_exporter(study, args, role):
+    target = study.source(args.sources, role)
+    core = target/'core'
+    binary = core/'.lake/build/bin/nativeC'
+    with issuer_lock(target):
+        if not binary.is_file():
+            subprocess.run([args.tools.get('lake', 'lake'), 'build', 'nativeC'], cwd=core, check=True)
+    return binary
 
 
 def main():
@@ -95,9 +121,7 @@ def main():
             target=study.source(args.sources,default)
             args.core=target/'core'
             if args.native_c is None:
-                with issuer_lock(target):
-                    if not (args.core/'.lake/build/bin/nativeC').is_file():
-                        subprocess.run([args.tools.get('lake','lake'),'build','nativeC'],cwd=args.core,check=True)
+                args.native_c=source_exporter(study,args,default)
         args.core=(args.core or args.repo/'core').resolve()
         args.native_c=(args.native_c or args.core/'.lake/build/bin/nativeC').resolve()
         study.output(args.cache).mkdir(parents=True,exist_ok=True)
