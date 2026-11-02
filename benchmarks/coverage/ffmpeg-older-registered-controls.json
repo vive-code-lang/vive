@@ -120,5 +120,67 @@
         "port-cyuv-stride-paired"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-loco-predictors",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/loco-predictors/study.json",
+    "title": "Registered LOCO Rice-window, adaptive order and median-predictor controls",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "operation_ns",
+      "Ir",
+      "Bc",
+      "Bcm",
+      "Bi",
+      "Bim",
+      "exclusive registered function costs and branch instruction addresses"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/loco-predictors/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/loco-predictors.json.gz"
+    ],
+    "cases": [
+      "rice-window-rgb-resident",
+      "rice-window-rgb-file",
+      "rice-window-rgb-stdin",
+      "rice-window-rgb-guest-ir",
+      "adaptive-order-rgb-resident",
+      "adaptive-order-rgb-file",
+      "adaptive-order-rgb-stdin",
+      "adaptive-order-rgb-guest-branches",
+      "median-predictor-rgb-resident",
+      "median-predictor-rgb-file",
+      "median-predictor-rgb-stdin",
+      "median-predictor-rgb-guest-branches",
+      "rice-window-yuv-resident",
+      "rice-window-yuv-file",
+      "rice-window-yuv-stdin",
+      "rice-window-yuv-guest-ir",
+      "adaptive-order-yuv-resident",
+      "adaptive-order-yuv-file",
+      "adaptive-order-yuv-stdin",
+      "adaptive-order-yuv-guest-branches",
+      "median-predictor-yuv-resident",
+      "median-predictor-yuv-file",
+      "median-predictor-yuv-stdin",
+      "median-predictor-yuv-guest-branches"
+    ],
+    "scope": "Compare the original source programs for each of three LOCO changes on both real FATE movies. Time registered decode and complete file/stdin commands and count the original marked send/receive region with exclusive guest function costs.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build loco-predictors --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-loco-predictors"
+      ]
+    }
   }
 ]
