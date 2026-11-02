@@ -42,14 +42,14 @@ def placements():
     return first, second
 
 
-def measure(builder, executable, driver, *, cohorts, full, calls):
+def measure(builder, executable, driver, *, cohorts, full, calls, warmups):
     first, second = placements()
     rows = []
     for cohort in cohorts:
         raw = builder.out / f"handoff-{cohort}.jsonl"
         with tempfile.TemporaryDirectory(dir=builder.out) as scratch:
             fresh = Path(scratch) / "samples.jsonl"
-            builder.run([sys.executable, driver, executable, fresh, "--cpus", f"{first},{second}",
+            builder.run([sys.executable, "-I", "-S", "-B", driver, executable, fresh, "--cpus", f"{first},{second}",
                          "--calls", calls, "--arms", cohort, *([] if full else ["--quick"])])
             fresh.replace(raw)
         for line in raw.read_text().splitlines():
@@ -58,7 +58,7 @@ def measure(builder, executable, driver, *, cohorts, full, calls):
                              cpus=[first] if row["placement"] == "one" else [first, second],
                              placement=row["placement"], block=row["block"], position=row["position"],
                              seed=row["seed"], digest=row["digest"], handoffs=row["calls"],
-                             excluded_warmups=12, wall_ns=row["wall_ns"], process_cpu_ns=row["cpu_ns"],
+                             excluded_warmups=warmups, wall_ns=row["wall_ns"], process_cpu_ns=row["cpu_ns"],
                              voluntary_switches=row["voluntary"], involuntary_switches=row["involuntary"]))
     return rows
 

@@ -44,6 +44,10 @@ static uint64_t calls(entry run, uint64_t salt, size_t count) {
     return sum;
 }
 
+#ifndef HANDOFF_WARMUPS
+#define HANDOFF_WARMUPS 12
+#endif
+
 int main(int argc, char **argv) {
     if (argc != 4) return 2;
     entry run = !strcmp(argv[1],"vive") ? vive_delegate : !strcmp(argv[1],"rust") ? rust_delegate :
@@ -54,7 +58,7 @@ int main(int argc, char **argv) {
     if (!run) return 2;
     size_t count = strtoull(argv[2], NULL, 10);
     uint64_t salt = strtoull(argv[3], NULL, 10);
-    calls(run, salt ^ UINT64_MAX, 12);
+    calls(run, salt ^ UINT64_MAX, HANDOFF_WARMUPS);
     struct rusage a, b;
     getrusage(RUSAGE_SELF, &a);
     uint64_t wall = now(CLOCK_MONOTONIC_RAW), cpu = now(CLOCK_PROCESS_CPUTIME_ID);

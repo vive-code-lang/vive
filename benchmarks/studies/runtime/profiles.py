@@ -1,6 +1,5 @@
 """Count marked conversion instructions and profile complete Linux thread handoffs."""
 import os
-from pathlib import Path
 
 from common import HISTORY, ROOT, history
 
@@ -68,8 +67,9 @@ def handoff(b):
     hand = b.object(cost / "provider_control.c", "hand")
     cpp = b.object(cost / "control.cpp", "cpp", cpp=True)
     rust = b.rust_library(cost / "control.rs", "rust")
-    host = b.object(cost / "host.c", "host", flags=["-DMATCH_PROVIDER"])
+    warmups = 12 if b.args.full_handoff else 2
+    host = b.object(cost / "host.c", "host", flags=["-DMATCH_PROVIDER", f"-DHANDOFF_WARMUPS={warmups}"])
     exe = b.link("handoff", [host, core, provider, hand, cpp, rust], cpp=True)
     cohorts = COHORTS if b.args.handoff_cohort == "every" else (b.args.handoff_cohort,)
-    calls = b.args.handoff_calls or (128 if b.args.full_handoff else 16)
-    return measure(b, exe, cost / "bench.py", cohorts=cohorts, full=b.args.full_handoff, calls=calls)
+    calls = b.args.handoff_calls or (128 if b.args.full_handoff else 4)
+    return measure(b, exe, cost / "bench.py", cohorts=cohorts, full=b.args.full_handoff, calls=calls, warmups=warmups)

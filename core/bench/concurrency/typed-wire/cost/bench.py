@@ -27,7 +27,7 @@ def main():
     p.add_argument("--cpus", required=True, help="Two logical CPUs on distinct cores")
     p.add_argument("--calls", default=128, type=int)
     p.add_argument("--arms", choices=["languages", "provider", "all"], default="all")
-    p.add_argument("--quick", action="store_true", help="one balanced rotation per arm and placement")
+    p.add_argument("--quick", action="store_true", help="one forward and one reverse order per placement")
     args = p.parse_args()
     cpu, other = args.cpus.split(",")
     placements = {"one": cpu, "two": cpu + "," + other}
@@ -38,7 +38,7 @@ def main():
     rng = random.Random(random_seed)
     orders = []
     if args.quick:
-        orders = [arms[offset:] + arms[:offset] for offset in range(len(arms))]
+        orders = [arms, tuple(reversed(arms))]
     else:
         for _ in range(repetitions):
             group = list(itertools.permutations(arms))
