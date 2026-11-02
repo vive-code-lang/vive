@@ -1,0 +1,298 @@
+{
+  "study": "core-concrete-instance-traversal",
+  "host": "Linux x86-64, Intel Xeon Platinum 8573C",
+  "toolchains": {
+    "historical": "Lean 4.19.0 and system Clang 18.1.3",
+    "shipping": "Lean 4.19.0 and its bundled Clang 15.0.1",
+    "hosts": "GCC 13.3.0 ASan/UBSan and Clang 18.1.3 LTO with GNU gold",
+    "counter": "Valgrind Callgrind 3.22.0"
+  },
+  "profiles": {
+    "original": {
+      "study_seconds": 153.4383610766381,
+      "issuer_count": 4,
+      "marked": 60,
+      "whole": 16,
+      "reference_outcomes": 48,
+      "refused_exports": 12,
+      "host_elfs": 8,
+      "checked_host_calls": 96,
+      "additional_drive0_calls": 96,
+      "ordered_graph_evaluations": 81920,
+      "archived_ir_comparisons": {
+        "marked": {
+          "rows": 30,
+          "exact_ir": 12,
+          "min_fresh_over_original": 0.9992662844099024,
+          "max_fresh_over_original": 1.001147154419731
+        },
+        "whole": {
+          "rows": 8,
+          "exact_ir": 0,
+          "min_fresh_over_original": 0.9834377429676506,
+          "max_fresh_over_original": 0.9984789833527089
+        }
+      }
+    },
+    "bounded": {
+      "study_seconds": 20.72938146069646,
+      "issuer_count": 4,
+      "marked": 4,
+      "whole": 4,
+      "reference_outcomes": 48,
+      "refused_exports": 12,
+      "host_elfs": 8,
+      "checked_host_calls": 96,
+      "additional_drive0_calls": 24,
+      "ordered_graph_evaluations": 81920,
+      "archived_ir_comparisons": {
+        "marked": {
+          "rows": 2,
+          "exact_ir": 0,
+          "min_fresh_over_original": 0.9994440326167532,
+          "max_fresh_over_original": 1.0017207316295966
+        },
+        "whole": {
+          "rows": 2,
+          "exact_ir": 0,
+          "min_fresh_over_original": 0.9905008111139636,
+          "max_fresh_over_original": 0.990688535701908
+        }
+      }
+    }
+  },
+  "shipping_whole": {
+    "original": [
+      {
+        "mode": "export",
+        "size": 1,
+        "before": 7617874,
+        "after": 8065594,
+        "after_over_before": 1.0587723031386447
+      },
+      {
+        "mode": "export",
+        "size": 16,
+        "before": 13002544,
+        "after": 14816260,
+        "after_over_before": 1.1394893183979997
+      },
+      {
+        "mode": "export",
+        "size": 64,
+        "before": 33193065,
+        "after": 39425413,
+        "after_over_before": 1.1877605457646048
+      },
+      {
+        "mode": "export",
+        "size": 128,
+        "before": 65119988,
+        "after": 77393871,
+        "after_over_before": 1.1884810390321325
+      }
+    ],
+    "bounded": [
+      {
+        "mode": "export",
+        "size": 16,
+        "before": 12998683,
+        "after": 14816011,
+        "after_over_before": 1.139808625227648
+      }
+    ]
+  },
+  "shipping_marked": [
+    {
+      "mode": "chain",
+      "size": 0,
+      "before": 340,
+      "after": 340,
+      "after_over_before": 1.0
+    },
+    {
+      "mode": "chain",
+      "size": 1,
+      "before": 818,
+      "after": 818,
+      "after_over_before": 1.0
+    },
+    {
+      "mode": "chain",
+      "size": 16,
+      "before": 17596,
+      "after": 17590,
+      "after_over_before": 0.9996590134121391
+    },
+    {
+      "mode": "chain",
+      "size": 64,
+      "before": 166888,
+      "after": 166961,
+      "after_over_before": 1.0004374191074252
+    },
+    {
+      "mode": "chain",
+      "size": 256,
+      "before": 1803093,
+      "after": 1801108,
+      "after_over_before": 0.9988991139114843
+    },
+    {
+      "mode": "ring",
+      "size": 16,
+      "before": 18386,
+      "after": 18404,
+      "after_over_before": 1.0009790057652561
+    },
+    {
+      "mode": "ring",
+      "size": 64,
+      "before": 169136,
+      "after": 169209,
+      "after_over_before": 1.0004316053353515
+    },
+    {
+      "mode": "ring",
+      "size": 256,
+      "before": 1810849,
+      "after": 1809116,
+      "after_over_before": 0.9990429903321592
+    },
+    {
+      "mode": "fan",
+      "size": 16,
+      "before": 35436,
+      "after": 36350,
+      "after_over_before": 1.0257929788915228
+    },
+    {
+      "mode": "fan",
+      "size": 64,
+      "before": 421608,
+      "after": 421465,
+      "after_over_before": 0.999660822375287
+    },
+    {
+      "mode": "fan",
+      "size": 256,
+      "before": 5033230,
+      "after": 5028617,
+      "after_over_before": 0.9990834911180295
+    },
+    {
+      "mode": "fault",
+      "size": 1,
+      "before": 689,
+      "after": 689,
+      "after_over_before": 1.0
+    },
+    {
+      "mode": "fault",
+      "size": 16,
+      "before": 9427,
+      "after": 9409,
+      "after_over_before": 0.9980905908560518
+    },
+    {
+      "mode": "fault",
+      "size": 64,
+      "before": 58103,
+      "after": 58235,
+      "after_over_before": 1.0022718276164742
+    },
+    {
+      "mode": "fault",
+      "size": 256,
+      "before": 542942,
+      "after": 543073,
+      "after_over_before": 1.0002412780739012
+    }
+  ],
+  "historical_physical": {
+    "worklist-parent": {
+      "role": "names-erased",
+      "compiler_elf_original": 39857808,
+      "compiler_elf_fresh": 39857808,
+      "host_elf": [
+        {
+          "profile": "gcc-asan-ubsan",
+          "original": 36104,
+          "fresh": 36216
+        },
+        {
+          "profile": "clang18-lto",
+          "original": 7896,
+          "fresh": 7896
+        }
+      ],
+      "traversal_products": {
+        "Instantiation.c": {
+          "original": 109779,
+          "fresh": 109779
+        },
+        "Instantiation.c.o.export": {
+          "original": 87552,
+          "fresh": 87552
+        },
+        "nativeC": {
+          "original": 39857808,
+          "fresh": 39857808
+        }
+      }
+    },
+    "worklist-candidate": {
+      "role": "traversal",
+      "compiler_elf_original": 39854040,
+      "compiler_elf_fresh": 39854040,
+      "host_elf": [
+        {
+          "profile": "gcc-asan-ubsan",
+          "original": 36104,
+          "fresh": 36208
+        },
+        {
+          "profile": "clang18-lto",
+          "original": 7896,
+          "fresh": 7896
+        }
+      ],
+      "traversal_products": {
+        "Instantiation.c": {
+          "original": 108077,
+          "fresh": 108077
+        },
+        "Instantiation.c.o.export": {
+          "original": 85248,
+          "fresh": 85248
+        },
+        "nativeC": {
+          "original": 39854040,
+          "fresh": 39854040
+        }
+      }
+    }
+  },
+  "issuer_footprints": {
+    "names-erased": {
+      "nativeC": 39857808,
+      "Instantiation.c": 109779,
+      "Instantiation.c.o.export": 87552
+    },
+    "traversal": {
+      "nativeC": 39854040,
+      "Instantiation.c": 108077,
+      "Instantiation.c.o.export": 85248
+    },
+    "before": {
+      "nativeC": 40636128,
+      "Instantiation.c": 25754,
+      "Instantiation.c.o.export": 22512
+    },
+    "after": {
+      "nativeC": 43077616,
+      "Instantiation.c": 25772,
+      "Instantiation.c.o.export": 23032
+    }
+  }
+}
