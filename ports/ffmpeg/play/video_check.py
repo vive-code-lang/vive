@@ -24,7 +24,7 @@ def y4m(w,h,fn,fd,frames,full=False,tagged=False,siting='jpeg'):
     return bytes(wire),planes,pts
 
 
-def video_checks(args,work,extended=False):
+def video_checks(args,work,extended=False,*,only=()):
     rows=[]
     cases=[
         ('color',16,12,10,1,6,False,False,'jpeg',[],0,6),
@@ -44,6 +44,8 @@ def video_checks(args,work,extended=False):
                   ('wide-plane',8193,2,24,1,3,False,False,'jpeg',[],0,3),
                   ('tall-plane',2,8193,24,1,3,True,False,'mpeg2',[],0,3)]
     for name,w,h,fn,fd,count,full,tagged,siting,opt,lo,hi in cases:
+        if only and name not in only:
+            continue
         wire,planes,pts=y4m(w,h,fn,fd,count,full,tagged,siting)
         if name=='wide-aspect':wire=wire.replace(b' A1:1 ',b' A2:1 ',1)
         if name=='explicit-limited':wire=wire.replace(b'C420mpeg2\n',b'C420mpeg2 XCOLORRANGE=LIMITED\n',1)

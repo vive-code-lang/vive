@@ -142,7 +142,7 @@ def bsf(products,work,mode):
 def play(products,work):
     from play.check import shim_env
     base=products.cache/'ffplay-workload'
-    stock=products.exe('stock','ffplay-workload/stock/ffplay');checked=products.exe('checked','ffplay-workload/release/vive-ffplay')
+    stock=products.exe('stock','ffplay-workload/stock/ffplay');checked=products.exe('checked','ffplay-workload/pipe-release/vive-ffplay')
     gate=json.loads((base/'selected.json').read_text())
     assert any(r['name']=='rational-rate' and r['exact_display_RGBA_bytes'] for r in gate['video'])
     env=shim_env(base/'sdl')

@@ -241,10 +241,12 @@
     ],
     "evidence": [
       "ports/ffmpeg/play/measure.py",
-      "ports/ffmpeg/play/check.py"
+      "ports/ffmpeg/play/check.py",
+      "ports/ffmpeg/play/results/timing.json",
+      "benchmarks/studies/ffmpeg/diagnostics/playback-telemetry.md"
     ],
     "cases": [],
-    "scope": "Qualified 1,024-sample audio selection and eight rational-rate Y4M pictures with real SDL dummy output and complete clock delays.",
+    "scope": "The 1,024- and 4,096-sample WAVE selections and eight rational-rate Y4M pictures use the original qualified stock and pipe-release players. Child wall time includes SDL setup, real-time playback, EOF drain and teardown. The separate presentation telemetry grades pixels, audio and timing behavior.",
     "replay": {
       "cwd": ".",
       "argv": [
