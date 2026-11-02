@@ -1,0 +1,117 @@
+diff --git a/core/Vive/Values/ByteRanges/EntryLength.lean b/core/Vive/Values/ByteRanges/EntryLength.lean
+new file mode 100644
+index 000000000..7f083a857
+--- /dev/null
++++ b/core/Vive/Values/ByteRanges/EntryLength.lean
+@@ -0,0 +1,39 @@
++import Vive.Values.IR
++
++namespace Vive.Values.ByteRanges
++
++/-- On a length mismatch this entry touches only a local word before returning failure. -/
++structure EntryLength (proc : CheckedProc) where
++  view : Nat
++  width : UInt64
++  word : Nat
++  input : (proc.decl.args[view]?).any (fun arg => arg.live && arg.ty.isByteView) = true
++  path : ∃ next other yes no a b,
++    proc.code[0]? = some (.step (.len word view) next other) ∧
++    proc.code[next]? = some (.step (.cmp .eq a b) yes no) ∧
++    proc.code[no]? = some (.ret false) ∧
++    ((a = .reg word ∧ b = .lit width) ∨ (a = .lit width ∧ b = .reg word))
++
++private def literalWidth? (dst : Nat) (a b : Arg) :
++    Option {n : UInt64 // (a = .reg dst ∧ b = .lit n) ∨ (a = .lit n ∧ b = .reg dst)} :=
++  match a, b with
++  | .reg r, .lit n => if h : r = dst then some ⟨n, .inl ⟨by rw [h], rfl⟩⟩ else none
++  | .lit n, .reg r => if h : r = dst then some ⟨n, .inr ⟨rfl, by rw [h]⟩⟩ else none
++  | _, _ => none
++
++def entryLength? (proc : CheckedProc) : Option (EntryLength proc) := do
++  match load : (proc.code[0]? : Option Instr) with
++  | some (.step (.len dst view) next other) =>
++    if input : (proc.decl.args[view]?).any (fun arg => arg.live && arg.ty.isByteView) then
++      match test : (proc.code[next]? : Option Instr) with
++      | some (.step (.cmp .eq a b) yes no) =>
++        let ⟨width, operands⟩ ← literalWidth? dst a b
++        match refused : (proc.code[no]? : Option Instr) with
++        | some (.ret false) =>
++          return ⟨view, width, dst, input, ⟨next, other, yes, no, a, b, load, test, refused, operands⟩⟩
++        | _ => none
++      | _ => none
++    else none
++  | _ => none
++
++end Vive.Values.ByteRanges
+diff --git a/core/Vive/Values/ByteRanges/EntryLengthBounds.lean b/core/Vive/Values/ByteRanges/EntryLengthBounds.lean
+new file mode 100644
+index 000000000..005f7d667
+--- /dev/null
++++ b/core/Vive/Values/ByteRanges/EntryLengthBounds.lean
+@@ -0,0 +1,23 @@
++import Vive.Values.ByteRanges.EntryLength
++import Vive.Values.Reference.Machine
++
++namespace Vive.Values.ByteRanges
++open Reference Reference.Machine
++
++/-- On a checked frame the two original instructions reach the refusing return
++    with the same memory. Only the procedure's local length word changes. -/
++theorem EntryLength.reaches_refusal (guard : EntryLength proc)
++    (inside : guard.word < slots.size) (seen : readLength slots mem guard.view = .ok n)
++    (different : n.toUInt64 ≠ guard.width) :
++    ∃ next no, let after := slots.set! guard.word (some (.word n.toUInt64))
++      advance p policy ⟨proc,0,slots⟩ stack mem = .ok (.next ⟨proc,next,after⟩ stack mem) ∧
++      advance p policy ⟨proc,next,after⟩ stack mem = .ok (.next ⟨proc,no,after⟩ stack mem) ∧
++      proc.code[no]? = some (.ret false) := by
++  obtain ⟨next, other, yes, no, a, b, load, test, refused, operands⟩ := guard.path
++  refine ⟨next,no,?_,?_,refused⟩
++  · simp [advance,load,runOp,seen,bind,Except.bind,pure,Except.pure]
++  · rcases operands with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;>
++      simp [advance,test,runOp,readArg,liveAt,Array.set!_eq_setIfInBounds,inside,
++        Cmp.eval,different,Ne.symm different,bind,Except.bind,pure,Except.pure]
++
++end Vive.Values.ByteRanges
+diff --git a/core/Vive/Values/Native/HostABI.lean b/core/Vive/Values/Native/HostABI.lean
+index 7a9ef0894..dcb6b8e71 100644
+--- a/core/Vive/Values/Native/HostABI.lean
++++ b/core/Vive/Values/Native/HostABI.lean
+@@ -1,5 +1,6 @@
+ import Vive.Values.ByteLayout
+ import Vive.Values.ByteRanges.Guards
++import Vive.Values.ByteRanges.EntryLength
+ import Vive.Values.CLayout
+ import Vive.Values.Native.CSignatures
+ import Vive.Values.Native.Target
+@@ -98,6 +99,10 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
+   let args := entry.args.zipIdx
+   let inputs := args.flatMap fun (s,i) => hostParam s i
+   let views := args.filter fun (s,_) => s.ty.isHostView
++  -- A protected call crosses the cancellation boundary even when its worker refuses.
++  let lengthCheck := if protectCancellation then [] else
++    (ByteRanges.entryLength? proc).toList.map fun entry =>
++      s!"  if (n{entry.view} != UINT64_C({entry.width})) return false;"
+   let descriptors := views.map fun (s,i) =>
+     let n := toString i
+     "  " ++ layout.ctype s.ty ++
+@@ -113,7 +118,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
+       ["  }", "  if (pthread_setcancelstate(prior, NULL)) abort();", "  return ok;", "}"])
+     else "  if (" ++ failed ++ ") return false;\n" ++ String.intercalate "\n" stores ++ "\n  return true;\n}"
+   return "bool " ++ symbol ++ "(" ++ cParameters (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
+-    String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
++    String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ lengthCheck ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
+     finish
+ 
+ end HostABI
+diff --git a/core/Vive/Values/Proofs.lean b/core/Vive/Values/Proofs.lean
+index 2fd5fb519..064df783d 100644
+--- a/core/Vive/Values/Proofs.lean
++++ b/core/Vive/Values/Proofs.lean
+@@ -33,6 +33,7 @@ import Vive.Values.CursorClose
+ import Vive.Values.CursorVacancy
+ import Vive.Values.ResultRanges
+ import Vive.Values.ByteRanges.NativeWordBounds
++import Vive.Values.ByteRanges.EntryLengthBounds
+ 
+ import Vive.Values.FloatFamilyProof
+ import Vive.Values.Optimize.MaskedRotateProof

@@ -1,0 +1,2623 @@
+{
+  "units": [
+    {
+      "emission": "identity/text-forwarded.c",
+      "retained": "identity/text-forwarded.c",
+      "emitted_bytes": 3518,
+      "retained_bytes": 3518,
+      "byte_identical": true
+    },
+    {
+      "emission": "identity/text-periodic.c",
+      "retained": "identity/text-periodic.c",
+      "emitted_bytes": 14414,
+      "retained_bytes": 14414,
+      "byte_identical": true
+    },
+    {
+      "emission": "identity/text-registered.c",
+      "retained": "identity/text-registered.c",
+      "emitted_bytes": 3479,
+      "retained_bytes": 3479,
+      "byte_identical": true
+    },
+    {
+      "emission": "identity/uuid-333a.c",
+      "retained": "identity/uuid-333a.c",
+      "emitted_bytes": 24708,
+      "retained_bytes": 24708,
+      "byte_identical": true
+    },
+    {
+      "emission": "identity/uuid-49f2.c",
+      "retained": "identity/uuid-49f2.c",
+      "emitted_bytes": 24694,
+      "retained_bytes": 24694,
+      "byte_identical": true
+    },
+    {
+      "emission": "identity/uuid-8d72.c",
+      "retained": "identity/uuid-8d72.c",
+      "emitted_bytes": 24223,
+      "retained_bytes": 24223,
+      "byte_identical": true
+    },
+    {
+      "emission": "selector/0839/vive_rank_select.c",
+      "retained": "selector/0839/vive_rank_select.c",
+      "emitted_bytes": 13658,
+      "retained_bytes": 13658,
+      "byte_identical": true
+    },
+    {
+      "emission": "selector/6236/vive_rank_select.c",
+      "retained": "selector/6236/vive_rank_select.c",
+      "emitted_bytes": 11285,
+      "retained_bytes": 11285,
+      "byte_identical": true
+    },
+    {
+      "emission": "selector/703/vive_rank_finish.c",
+      "retained": "selector/703/vive_rank_finish.c",
+      "emitted_bytes": 2064,
+      "retained_bytes": 2064,
+      "byte_identical": true
+    },
+    {
+      "emission": "selector/703/vive_rank_step.c",
+      "retained": "selector/703/vive_rank_step.c",
+      "emitted_bytes": 6371,
+      "retained_bytes": 6371,
+      "byte_identical": true
+    },
+    {
+      "emission": "selector/bb92/vive_rank_equal.c",
+      "retained": "selector/cc86/vive_rank_equal.c",
+      "emitted_bytes": 3028,
+      "retained_bytes": 3028,
+      "byte_identical": true
+    },
+    {
+      "emission": "selector/bb92/vive_rank_select.c",
+      "retained": "selector/6236/vive_rank_select.c",
+      "emitted_bytes": 11285,
+      "retained_bytes": 11285,
+      "byte_identical": true
+    },
+    {
+      "emission": "selector/cc86/vive_rank_equal.c",
+      "retained": "selector/cc86/vive_rank_equal.c",
+      "emitted_bytes": 3028,
+      "retained_bytes": 3028,
+      "byte_identical": true
+    },
+    {
+      "emission": "selector/cc86/vive_rank_select.c",
+      "retained": "selector/6236/vive_rank_select.c",
+      "emitted_bytes": 11285,
+      "retained_bytes": 11285,
+      "byte_identical": true
+    }
+  ],
+  "source_host": "vive-integrations-history-nov02-0",
+  "date_utc": "2026-11-02",
+  "lean": "Lean 4.19.0",
+  "build_cpus": [
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39
+  ],
+  "clock_cpu": 84,
+  "issuers": {
+    "rank": "0839b9e46711bdc8f53a4bda8e4ebcfc3cce2b74",
+    "fixed_sha1_held": "8d72c9b1658e93fd65fd6f6dc99a36518b500380",
+    "fixed_sha1_new": "49f2cb83a63e67119260d2809f1989b4fa24b9ed",
+    "checked_entry": "333a9882050293cbd089935feb3619172e9f93f1",
+    "forwarded_entry": "0415b302f864c7f0c849f14fcf4be5a4aaa5e02a",
+    "periodic_text": "9dba91d27b304a0de27a594c7802772c2a9976ff"
+  },
+  "normal_public_cli": {
+    "defradb-cidtext-constructor": {
+      "denominator": "One verified memory-resident scan of 59 original 36-byte CIDs or their 59-byte names.",
+      "children": 54
+    },
+    "defradb-docid-sha1-providers": {
+      "denominator": "One verified memory-resident scan of 59 original 36-byte CIDs or their 59-byte names.",
+      "children": 54
+    },
+    "defradb-index-selector-allocations": {
+      "denominator": "40 inputs \u00d7 64 selector calls per input. Counters start after input construction and an untimed oracle call.",
+      "children": 6,
+      "allocations": [
+        {
+          "arm": "703",
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          },
+          "rows": [
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 2,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 3,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 62,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 63,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            }
+          ]
+        },
+        {
+          "arm": "0839",
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 15360,
+            "reallocations": 8064,
+            "requested_bytes": 7349248
+          },
+          "rows": [
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 128,
+              "requested_bytes": 64960
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 576,
+              "reallocations": 128,
+              "requested_bytes": 92992
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 384,
+              "reallocations": 128,
+              "requested_bytes": 65280
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 448,
+              "reallocations": 128,
+              "requested_bytes": 65984
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 640,
+              "reallocations": 128,
+              "requested_bytes": 94016
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 448,
+              "reallocations": 128,
+              "requested_bytes": 66304
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 512,
+              "reallocations": 320,
+              "requested_bytes": 134080
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 704,
+              "reallocations": 320,
+              "requested_bytes": 162112
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 512,
+              "reallocations": 320,
+              "requested_bytes": 134400
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 2,
+              "allocations": 576,
+              "reallocations": 320,
+              "requested_bytes": 139200
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 3,
+              "allocations": 768,
+              "reallocations": 320,
+              "requested_bytes": 167232
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 576,
+              "reallocations": 320,
+              "requested_bytes": 139520
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 576,
+              "reallocations": 384,
+              "requested_bytes": 219072
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 768,
+              "reallocations": 384,
+              "requested_bytes": 247104
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 576,
+              "reallocations": 384,
+              "requested_bytes": 219392
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 640,
+              "reallocations": 384,
+              "requested_bytes": 235456
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 832,
+              "reallocations": 384,
+              "requested_bytes": 263488
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 640,
+              "reallocations": 384,
+              "requested_bytes": 235776
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 704,
+              "reallocations": 512,
+              "requested_bytes": 724928
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 896,
+              "reallocations": 512,
+              "requested_bytes": 752960
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 704,
+              "reallocations": 512,
+              "requested_bytes": 725248
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 62,
+              "allocations": 768,
+              "reallocations": 512,
+              "requested_bytes": 790464
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 63,
+              "allocations": 960,
+              "reallocations": 512,
+              "requested_bytes": 818496
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 768,
+              "reallocations": 512,
+              "requested_bytes": 790784
+            }
+          ]
+        },
+        {
+          "arm": "6236",
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          },
+          "rows": [
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 2,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 3,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 62,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 63,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            }
+          ]
+        },
+        {
+          "arm": "cc86",
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          },
+          "rows": [
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 2,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 3,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 62,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 63,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            }
+          ]
+        },
+        {
+          "arm": "bb92",
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          },
+          "rows": [
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 2,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 3,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 62,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53312
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 63,
+              "allocations": 384,
+              "reallocations": 0,
+              "requested_bytes": 80064
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            }
+          ]
+        },
+        {
+          "arm": "upstream",
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 221952,
+            "reallocations": 0,
+            "requested_bytes": 49529216
+          },
+          "rows": [
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 0,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 448,
+              "reallocations": 0,
+              "requested_bytes": 108672
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 832,
+              "reallocations": 0,
+              "requested_bytes": 162176
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 1,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 1,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 448,
+              "reallocations": 0,
+              "requested_bytes": 108672
+            },
+            {
+              "indexes": 1,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 832,
+              "reallocations": 0,
+              "requested_bytes": 162176
+            },
+            {
+              "indexes": 1,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 192,
+              "reallocations": 0,
+              "requested_bytes": 53632
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 1728,
+              "reallocations": 0,
+              "requested_bytes": 432640
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 3712,
+              "reallocations": 0,
+              "requested_bytes": 728768
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 960,
+              "reallocations": 0,
+              "requested_bytes": 268160
+            },
+            {
+              "indexes": 5,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 5,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 2,
+              "allocations": 1728,
+              "reallocations": 0,
+              "requested_bytes": 432640
+            },
+            {
+              "indexes": 5,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 3,
+              "allocations": 3712,
+              "reallocations": 0,
+              "requested_bytes": 728768
+            },
+            {
+              "indexes": 5,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 960,
+              "reallocations": 0,
+              "requested_bytes": 268160
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 5632,
+              "reallocations": 0,
+              "requested_bytes": 1406592
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 11968,
+              "reallocations": 0,
+              "requested_bytes": 2348480
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 3072,
+              "reallocations": 0,
+              "requested_bytes": 858112
+            },
+            {
+              "indexes": 16,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 16,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 5632,
+              "reallocations": 0,
+              "requested_bytes": 1406592
+            },
+            {
+              "indexes": 16,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 15,
+              "allocations": 11968,
+              "reallocations": 0,
+              "requested_bytes": 2348480
+            },
+            {
+              "indexes": 16,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 3072,
+              "reallocations": 0,
+              "requested_bytes": 858112
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 0,
+              "allocations": 22272,
+              "reallocations": 0,
+              "requested_bytes": 5571008
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": 1,
+              "allocations": 47872,
+              "reallocations": 0,
+              "requested_bytes": 9393920
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "missing",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 12288,
+              "reallocations": 0,
+              "requested_bytes": 3432448
+            },
+            {
+              "indexes": 64,
+              "filter": "empty",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 0,
+              "reallocations": 0,
+              "requested_bytes": 0
+            },
+            {
+              "indexes": 64,
+              "filter": "equality",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 62,
+              "allocations": 22272,
+              "reallocations": 0,
+              "requested_bytes": 5571008
+            },
+            {
+              "indexes": 64,
+              "filter": "compound",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": 63,
+              "allocations": 47872,
+              "reallocations": 0,
+              "requested_bytes": 9393920
+            },
+            {
+              "indexes": 64,
+              "filter": "unmatched",
+              "estimates": "complete",
+              "repeats": 64,
+              "ordinal": -1,
+              "allocations": 12288,
+              "reallocations": 0,
+              "requested_bytes": 3432448
+            }
+          ]
+        }
+      ]
+    },
+    "defradb-index-selector-orders": {
+      "denominator": "One production selector call after one oracle and 32 warmups. Each case uses all six three-arm orders.",
+      "children": 378
+    }
+  },
+  "archive": {
+    "logical_path": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/defradb-identity-index-issuers-linux",
+    "file_count": 124,
+    "total_bytes": 353495025,
+    "compressed_bytes": 99878052,
+    "verification_level": "upload-acknowledged"
+  }
+}

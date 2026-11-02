@@ -1,0 +1,119 @@
+[
+  {
+    "id": "defradb-docid-sha1-providers",
+    "title": "Whole DefraDB DocID and SHA-1 seed providers",
+    "source": "benchmarks/studies/defradb/identity_index/source/identity/uuid-constructor.rs",
+    "metrics": [
+      "cpu_ns_per_59_rows",
+      "wall_ns_per_59_rows",
+      "verified_uuid_and_retained_cid_bytes"
+    ],
+    "scope": "Run default UUID v5, RustCrypto hardware, two checked SHA-1 issuers and separate OpenSSL EVP and stack seed controls on the 59 authentic stored CIDs.",
+    "cases": [
+      "db-docid-v5-stored-journal"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/identity_index/history.json",
+      "benchmarks/studies/defradb/identity_index/README.md",
+      "benchmarks/studies/defradb/identity_index/provenance.json",
+      "benchmarks/studies/defradb/identity_index/qualification.json",
+      "benchmarks/studies/defradb/identity_index/issuer-qualification.json"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/identity_index/run.py",
+        "docid-sha1"
+      ]
+    }
+  },
+  {
+    "id": "defradb-cidtext-constructor",
+    "title": "DefraDB CidText and full document construction",
+    "source": "benchmarks/studies/defradb/identity_index/source/identity/cid-constructor.rs",
+    "metrics": [
+      "cpu_ns_per_59_rows",
+      "wall_ns_per_59_rows",
+      "verified_text_bytes",
+      "verified_docid_bytes"
+    ],
+    "scope": "Run original Rust display, inline CidText, matched RustCrypto, registered checked text, forwarded/periodic Core and grouped C++ text in the six original text/whole cells.",
+    "cases": [
+      "db-cid-text-stored-journal"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/identity_index/history.json",
+      "benchmarks/studies/defradb/identity_index/README.md",
+      "benchmarks/studies/defradb/identity_index/provenance.json",
+      "benchmarks/studies/defradb/identity_index/qualification.json",
+      "benchmarks/studies/defradb/identity_index/issuer-qualification.json"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/identity_index/run.py",
+        "cidtext"
+      ]
+    }
+  },
+  {
+    "id": "defradb-index-selector-allocations",
+    "title": "Production index-selector allocation calls and requested bytes",
+    "source": "benchmarks/studies/defradb/identity_index/source/selector/alloc_probe.rs",
+    "metrics": [
+      "allocations",
+      "reallocations",
+      "requested_bytes",
+      "winning_ordinal",
+      "calls"
+    ],
+    "scope": "Exercise the original System allocation observer on 40 inputs and 2,560 calls per historical program. Inputs, estimate maps and the oracle call precede the counter.",
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/defradb/identity_index/history.json",
+      "benchmarks/studies/defradb/identity_index/README.md",
+      "benchmarks/studies/defradb/identity_index/provenance.json",
+      "benchmarks/studies/defradb/identity_index/qualification.json",
+      "benchmarks/studies/defradb/identity_index/issuer-qualification.json"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/identity_index/run.py",
+        "selector-allocations"
+      ]
+    }
+  },
+  {
+    "id": "defradb-index-selector-orders",
+    "title": "Production index selection in six MiMalloc process orders",
+    "source": "benchmarks/studies/defradb/identity_index/source/selector/clock_probe.rs",
+    "metrics": [
+      "wall_ns",
+      "thread_ns",
+      "thread_ns_per_call",
+      "winning_ordinal",
+      "matched_calls"
+    ],
+    "scope": "Replay the 703/0839/6236, 703/6236/cc86 and 6236/cc86/bb92 cohorts separately across their seven original inputs and all six three-program orders.",
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/defradb/identity_index/history.json",
+      "benchmarks/studies/defradb/identity_index/README.md",
+      "benchmarks/studies/defradb/identity_index/provenance.json",
+      "benchmarks/studies/defradb/identity_index/qualification.json",
+      "benchmarks/studies/defradb/identity_index/issuer-qualification.json"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/identity_index/run.py",
+        "selector-orders"
+      ]
+    }
+  }
+]

@@ -1,0 +1,129 @@
+{
+  "upstream": {
+    "repository": "https://github.com/sourcenetwork/defradb.rs",
+    "revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "source": [
+      "crates/document/src/doc_id.rs",
+      "crates/defra-core/src/cid_encoding.rs",
+      "crates/query/src/planner/index_selection/conditions.rs"
+    ],
+    "upstream_notices": "docs/third-party/defradb-rust-76e33a06"
+  },
+  "archive_inputs": {
+    "vive-checked-entry-333": {
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/checked-entry-333/vive-checked-entry-333.tar.zst",
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "inner_members": [
+        "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/checked-entry-333/vive-checked-entry-333.tar.zst"
+      ]
+    },
+    "vive-defra-cid-text": {
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/defra-cid-text/vive-defra-cid-text.tar.zst",
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "inner_members": [
+        "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/defra-cid-text/vive-defra-cid-text.tar.zst"
+      ]
+    },
+    "vive-fixed-word-sha1": {
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/fixed-word-sha1/vive-fixed-word-sha1.tar.zst",
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "inner_members": [
+        "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/fixed-word-sha1/vive-fixed-word-sha1.tar.zst"
+      ]
+    },
+    "vive-uuid-isa-controls": {
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/uuid-isa-controls/vive-uuid-isa-controls.tar.zst",
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "inner_members": [
+        "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/uuid-isa-controls/vive-uuid-isa-controls.tar.zst"
+      ]
+    },
+    "2026-10-29-defra-ranked-selector-service": {
+      "logical_path": "work/2026-10-26/technicaldirector-vive-technicaldirector/payloads/2026-10-29-defra-ranked-selector-service",
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "inner_members": [
+        "work/2026-10-26/technicaldirector-vive-technicaldirector/payloads/2026-10-29-defra-ranked-selector-service/selector-service.tar.zst"
+      ]
+    },
+    "observer-6236": {
+      "logical_path": "work/2026-10-29/porter-defradb-rust-index-allocation-receiver/payloads/observer-6236",
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "inner_members": [
+        "work/2026-10-29/porter-defradb-rust-index-allocation-receiver/payloads/observer-6236/allocation-observer-6236.tar.gz",
+        "work/2026-10-29/porter-defradb-rust-index-allocation-receiver/payloads/observer-6236/extracted-replay.tar.gz"
+      ]
+    },
+    "clock-bb92": {
+      "logical_path": "work/2026-10-29/porter-defradb-rust-index-inline-lookup/payloads/clock-bb92",
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "inner_members": [
+        "work/2026-10-29/porter-defradb-rust-index-inline-lookup/payloads/clock-bb92/successor-clock-bb92.tar.gz",
+        "work/2026-10-29/porter-defradb-rust-index-inline-lookup/payloads/clock-bb92/successor-replay-bb92.tar.gz"
+      ]
+    },
+    "clock-cc86": {
+      "logical_path": "work/2026-10-29/porter-defradb-rust-index-cheap-path-clock/payloads/clock-cc86",
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "inner_members": [
+        "work/2026-10-29/porter-defradb-rust-index-cheap-path-clock/payloads/clock-cc86/selector-clock-cc86.tar.gz",
+        "work/2026-10-29/porter-defradb-rust-index-cheap-path-clock/payloads/clock-cc86/selector-replay-cc86.tar.gz"
+      ]
+    }
+  },
+  "source": {
+    "uuid-8d72.c": {
+      "issuer": "8d72c9b1658e93fd65fd6f6dc99a36518b500380",
+      "original": "vive-fixed-word-sha1/rust/held.c"
+    },
+    "uuid-49f2.c": {
+      "issuer": "49f2cb83a63e67119260d2809f1989b4fa24b9ed",
+      "original": "vive-fixed-word-sha1/rust/candidate.c"
+    },
+    "uuid-333a.c": {
+      "issuer": "333a9882050293cbd089935feb3619172e9f93f1",
+      "original": "vive-checked-entry-333/entry/selected/product/candidate.c"
+    },
+    "text-registered.c": {
+      "issuer": "333a9882050293cbd089935feb3619172e9f93f1",
+      "original": "vive-defra-cid-text/cid-text/providers/held-registered/text.c"
+    },
+    "text-forwarded.c": {
+      "issuer": "0415b302f864c7f0c849f14fcf4be5a4aaa5e02a",
+      "original": "vive-defra-cid-text/cid-text/providers/forwarded/text.c"
+    },
+    "text-periodic.c": {
+      "issuer": "9dba91d27b304a0de27a594c7802772c2a9976ff",
+      "original": "vive-defra-cid-text/cid-text/providers/periodic/text.c"
+    },
+    "index_sources": {
+      "703": "703ba1ba599220442ddc3536bcf590dee8576019",
+      "0839": "0839b9e46711bdc8f53a4bda8e4ebcfc3cce2b74",
+      "6236": "6236deb36640e02e734afed63adac6acb5c2d852",
+      "cc86": "cc86cac55ae84abfc8449b8a86ecb99b31130ee4",
+      "bb92": "bb92d32d206b3acdb08fc854ba8cdb4fa10d4ccf"
+    },
+    "public_vive_port": "88de1b37b458de2a187369d6408ecef02823075b",
+    "clients": {
+      "seed-whole": "vive-fixed-word-sha1/rust",
+      "text": "vive-defra-cid-text/cid-text",
+      "hardware": "vive-uuid-isa-controls/controls",
+      "allocation": "observer-6236/reference/alloc_probe.rs",
+      "orders": "clock-cc86/subject/clock_probe.rs"
+    },
+    "index_native_inputs": "All five historical selector product installers used nativeC 0839b9e46711bdc8f53a4bda8e4ebcfc3cce2b74. It emits eight exports from four distinct rank sources. cc86 and bb92 share the checked rank graph and have distinct production Rust bindings.",
+    "nonpublic_material": "Three scoped Git patches restore the original 333a, 0415 and 9dba nativeC packages from public 57226074. The cc86 rank-source patch and cc86/bb92 production Rust patches restore their historical source differences. Issued C is generated under the build directory.",
+    "identity_checked_graph": {
+      "source_revision": "88de1b37b458de2a187369d6408ecef02823075b",
+      "source": [
+        "ports/defradb/docid_v5/uuid.vive",
+        "ports/defradb/sha1/sha1.vive",
+        "ports/defradb/cid_text/encode.vive",
+        "ports/defradb/cid_text/text.vive"
+      ],
+      "entrypoints": {
+        "docid_v5": "vive_docid_v5",
+        "encode": "vive_cid_text"
+      }
+    }
+  }
+}

@@ -1,0 +1,529 @@
+{
+  "classification": "Fresh Linux normal CLI over both original linked products and public-source rebuilt products",
+  "toolchain": {
+    "linux": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+    "cpu": 84,
+    "unused_sibling": 85,
+    "source_build_cpus": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ],
+    "cpu_model": "Model name:                         INTEL(R) XEON(R) PLATINUM 8573C",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "openssl": "OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)"
+  },
+  "archive": {
+    "logical_path": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/defradb-identity-index-linux",
+    "file_count": 175,
+    "logical_bytes": 251658639,
+    "compressed_bytes": 61983901,
+    "verification_level": "upload-acknowledged"
+  },
+  "results": {
+    "defradb-index-selector-allocations": {
+      "retained_original": {
+        "703": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        },
+        "0839": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 15360,
+            "reallocations": 8064,
+            "requested_bytes": 7349248
+          }
+        },
+        "6236": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        },
+        "6236-porter": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        },
+        "cc86": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        },
+        "bb92": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        }
+      },
+      "public_build": {
+        "703": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        },
+        "0839": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 15360,
+            "reallocations": 8064,
+            "requested_bytes": 7349248
+          }
+        },
+        "6236": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        },
+        "cc86": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        },
+        "bb92": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 6144,
+            "reallocations": 0,
+            "requested_bytes": 1496064
+          }
+        },
+        "upstream": {
+          "inputs": 40,
+          "measured_calls": 2560,
+          "totals": {
+            "allocations": 221952,
+            "reallocations": 0,
+            "requested_bytes": 49529216
+          }
+        }
+      }
+    },
+    "defradb-cidtext-constructor": {
+      "retained_original": {
+        "observed_processes": 54,
+        "scans_per_process": 64,
+        "median_wall_ns_per_59_rows": {
+          "text-inline": {
+            "inline-rust": 7462.515625,
+            "forwarded": 7878.125,
+            "periodic": 6434.8125
+          },
+          "whole-rustcrypto": {
+            "matched-rust": 14647.328125,
+            "forwarded": 14728.734375,
+            "periodic": 13468.21875
+          },
+          "text-cpp": {
+            "cpp": 4206.359375,
+            "forwarded": 7802.25,
+            "periodic": 6437.96875
+          },
+          "whole-cpp": {
+            "cpp": 10912.4375,
+            "forwarded": 15058.484375,
+            "periodic": 13636.546875
+          },
+          "text-callsite": {
+            "registered": 7773.125,
+            "display": 10683.375,
+            "inline-rust": 7520.21875
+          },
+          "whole-callsite": {
+            "uuid-default": 21628.453125,
+            "display": 17122.1875,
+            "inline-rust": 14365.96875
+          }
+        }
+      },
+      "public_build": {
+        "observed_processes": 54,
+        "scans_per_process": 64,
+        "median_wall_ns_per_59_rows": {
+          "text-inline": {
+            "inline-rust": 7433.65625,
+            "forwarded": 7789.015625,
+            "periodic": 6446.96875
+          },
+          "whole-rustcrypto": {
+            "matched-rust": 14773.71875,
+            "forwarded": 14872.984375,
+            "periodic": 13378.96875
+          },
+          "text-cpp": {
+            "cpp": 4199.65625,
+            "forwarded": 7806.828125,
+            "periodic": 6438.671875
+          },
+          "whole-cpp": {
+            "cpp": 11120.734375,
+            "forwarded": 14853.75,
+            "periodic": 13410.8125
+          },
+          "text-callsite": {
+            "registered": 7770.71875,
+            "display": 10683.28125,
+            "inline-rust": 7510.796875
+          },
+          "whole-callsite": {
+            "uuid-default": 21536.0,
+            "display": 19016.25,
+            "inline-rust": 14674.546875
+          }
+        }
+      }
+    },
+    "defradb-docid-sha1-providers": {
+      "retained_original": {
+        "observed_processes": 54,
+        "scans_per_process": 64,
+        "median_wall_ns_per_59_rows": {
+          "default-seed": {
+            "uuid-default": 11046.125,
+            "core-8d72": 21734.921875,
+            "core-49f2": 6352.84375
+          },
+          "default-whole": {
+            "uuid-default": 21528.890625,
+            "core-8d72": 33151.578125,
+            "core-49f2": 17104.953125
+          },
+          "evp-seed": {
+            "openssl-evp": 24098.65625,
+            "core-8d72": 21551.625,
+            "core-49f2": 6347.359375
+          },
+          "hardware-seed": {
+            "rustcrypto": 5680.65625,
+            "uuid-default": 11022.96875,
+            "core-49f2": 6389.390625
+          },
+          "hardware-whole": {
+            "rustcrypto": 16184.359375,
+            "uuid-default": 21526.71875,
+            "core-49f2": 17146.9375
+          },
+          "stack-seed": {
+            "openssl-stack": 7938.734375,
+            "openssl-evp": 24162.359375,
+            "core-49f2": 7620.75
+          }
+        }
+      },
+      "public_build": {
+        "observed_processes": 54,
+        "scans_per_process": 64,
+        "median_wall_ns_per_59_rows": {
+          "default-seed": {
+            "uuid-default": 11106.359375,
+            "core-8d72": 21122.828125,
+            "core-49f2": 6341.1875
+          },
+          "default-whole": {
+            "uuid-default": 21889.875,
+            "core-8d72": 32643.078125,
+            "core-49f2": 16993.109375
+          },
+          "evp-seed": {
+            "openssl-evp": 26415.75,
+            "core-8d72": 23585.875,
+            "core-49f2": 6531.703125
+          },
+          "hardware-seed": {
+            "rustcrypto": 5692.46875,
+            "uuid-default": 11048.265625,
+            "core-49f2": 6335.625
+          },
+          "hardware-whole": {
+            "rustcrypto": 16306.296875,
+            "uuid-default": 21523.265625,
+            "core-49f2": 17015.6875
+          },
+          "stack-seed": {
+            "openssl-stack": 6596.3125,
+            "openssl-evp": 23955.421875,
+            "core-49f2": 6354.78125
+          }
+        }
+      }
+    },
+    "defradb-index-selector-orders": {
+      "retained_original": {
+        "matched_processes": 378,
+        "calls_per_process": 4096,
+        "median_thread_ns_per_call": {
+          "packed": {
+            "1/equality/complete": {
+              "703": 112.21923828125,
+              "0839": 282.2265625,
+              "6236": 125.86669921875
+            },
+            "5/equality/complete": {
+              "703": 203.64990234375,
+              "0839": 1021.58203125,
+              "6236": 233.544921875
+            },
+            "5/compound/missing": {
+              "703": 394.7021484375,
+              "0839": 1032.373046875,
+              "6236": 335.5224609375
+            },
+            "5/compound/complete": {
+              "703": 408.935546875,
+              "0839": 1202.978515625,
+              "6236": 353.2958984375
+            },
+            "5/unmatched/missing": {
+              "703": 123.71826171875,
+              "0839": 861.9384765625,
+              "6236": 183.75244140625
+            },
+            "16/compound/complete": {
+              "703": 964.8681640625,
+              "0839": 2733.97216796875,
+              "6236": 705.9326171875
+            },
+            "64/compound/complete": {
+              "703": 3402.587890625,
+              "0839": 10871.71630859375,
+              "6236": 2280.16357421875
+            }
+          },
+          "cheap": {
+            "1/equality/complete": {
+              "703": 112.97607421875,
+              "6236": 125.5615234375,
+              "cc86": 99.20654296875
+            },
+            "5/equality/complete": {
+              "703": 203.40576171875,
+              "6236": 229.736328125,
+              "cc86": 151.57470703125
+            },
+            "5/compound/missing": {
+              "703": 400.13427734375,
+              "6236": 341.3818359375,
+              "cc86": 357.09228515625
+            },
+            "5/compound/complete": {
+              "703": 412.353515625,
+              "6236": 354.60205078125,
+              "cc86": 381.591796875
+            },
+            "5/unmatched/missing": {
+              "703": 123.7548828125,
+              "6236": 180.419921875,
+              "cc86": 92.37060546875
+            },
+            "16/compound/complete": {
+              "703": 961.474609375,
+              "6236": 715.478515625,
+              "cc86": 758.9111328125
+            },
+            "64/compound/complete": {
+              "703": 3448.291015625,
+              "6236": 2272.27783203125,
+              "cc86": 2571.47216796875
+            }
+          },
+          "inline": {
+            "1/equality/complete": {
+              "6236": 124.0478515625,
+              "cc86": 100.0732421875,
+              "bb92": 102.4658203125
+            },
+            "5/equality/complete": {
+              "6236": 229.39453125,
+              "cc86": 151.25732421875,
+              "bb92": 150.28076171875
+            },
+            "5/compound/missing": {
+              "6236": 337.26806640625,
+              "cc86": 361.083984375,
+              "bb92": 352.79541015625
+            },
+            "5/compound/complete": {
+              "6236": 363.18359375,
+              "cc86": 380.3955078125,
+              "bb92": 367.24853515625
+            },
+            "5/unmatched/missing": {
+              "6236": 182.2021484375,
+              "cc86": 92.41943359375,
+              "bb92": 93.76220703125
+            },
+            "16/compound/complete": {
+              "6236": 710.75439453125,
+              "cc86": 760.25390625,
+              "bb92": 742.59033203125
+            },
+            "64/compound/complete": {
+              "6236": 2278.91845703125,
+              "cc86": 2478.33251953125,
+              "bb92": 2388.12255859375
+            }
+          }
+        }
+      },
+      "public_build": {
+        "matched_processes": 378,
+        "calls_per_process": 4096,
+        "median_thread_ns_per_call": {
+          "packed": {
+            "1/equality/complete": {
+              "703": 107.31201171875,
+              "0839": 288.427734375,
+              "6236": 124.98779296875
+            },
+            "5/equality/complete": {
+              "703": 207.8125,
+              "0839": 1001.5625,
+              "6236": 236.97509765625
+            },
+            "5/compound/missing": {
+              "703": 391.58935546875,
+              "0839": 984.3994140625,
+              "6236": 348.046875
+            },
+            "5/compound/complete": {
+              "703": 408.06884765625,
+              "0839": 1152.64892578125,
+              "6236": 365.78369140625
+            },
+            "5/unmatched/missing": {
+              "703": 126.0498046875,
+              "0839": 802.25830078125,
+              "6236": 186.4990234375
+            },
+            "16/compound/complete": {
+              "703": 970.654296875,
+              "0839": 2753.67431640625,
+              "6236": 745.30029296875
+            },
+            "64/compound/complete": {
+              "703": 3409.4970703125,
+              "0839": 10816.2109375,
+              "6236": 2406.9580078125
+            }
+          },
+          "cheap": {
+            "1/equality/complete": {
+              "703": 108.740234375,
+              "6236": 128.16162109375,
+              "cc86": 96.61865234375
+            },
+            "5/equality/complete": {
+              "703": 203.0517578125,
+              "6236": 238.07373046875,
+              "cc86": 142.05322265625
+            },
+            "5/compound/missing": {
+              "703": 396.2890625,
+              "6236": 347.607421875,
+              "cc86": 346.8994140625
+            },
+            "5/compound/complete": {
+              "703": 408.447265625,
+              "6236": 367.2119140625,
+              "cc86": 366.93115234375
+            },
+            "5/unmatched/missing": {
+              "703": 123.52294921875,
+              "6236": 187.5732421875,
+              "cc86": 92.1630859375
+            },
+            "16/compound/complete": {
+              "703": 963.330078125,
+              "6236": 740.36865234375,
+              "cc86": 738.12255859375
+            },
+            "64/compound/complete": {
+              "703": 3436.3525390625,
+              "6236": 2412.9150390625,
+              "cc86": 2381.4208984375
+            }
+          },
+          "inline": {
+            "1/equality/complete": {
+              "6236": 126.513671875,
+              "cc86": 94.47021484375,
+              "bb92": 98.88916015625
+            },
+            "5/equality/complete": {
+              "6236": 239.0869140625,
+              "cc86": 141.97998046875,
+              "bb92": 144.59228515625
+            },
+            "5/compound/missing": {
+              "6236": 346.35009765625,
+              "cc86": 346.78955078125,
+              "bb92": 351.98974609375
+            },
+            "5/compound/complete": {
+              "6236": 364.4775390625,
+              "cc86": 364.697265625,
+              "bb92": 372.802734375
+            },
+            "5/unmatched/missing": {
+              "6236": 189.75830078125,
+              "cc86": 89.19677734375,
+              "bb92": 90.88134765625
+            },
+            "16/compound/complete": {
+              "6236": 744.5068359375,
+              "cc86": 740.68603515625,
+              "bb92": 743.83544921875
+            },
+            "64/compound/complete": {
+              "6236": 2415.4296875,
+              "cc86": 2382.99560546875,
+              "bb92": 2393.42041015625
+            }
+          }
+        }
+      }
+    }
+  }
+}

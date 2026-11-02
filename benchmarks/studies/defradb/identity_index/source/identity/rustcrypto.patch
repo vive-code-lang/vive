@@ -1,0 +1,51 @@
+--- a/crates/document/src/doc_id.rs
++++ b/crates/document/src/doc_id.rs
+@@ -33,12 +33,18 @@
+     cid: Option<Cid>,
+ }
+ 
++fn namespaced_uuid(name: &[u8]) -> Uuid {
++    use sha1::{Digest, Sha1};
++    let digest = Sha1::new().chain_update(SDN_NAMESPACE_V0.as_bytes()).chain_update(name).finalize();
++    uuid::Builder::from_sha1_bytes(digest[..16].try_into().unwrap()).into_uuid()
++}
++
+ impl DocID {
+     /// Create a new DocID v0 from a content CID.
+     ///
+     /// The UUID is generated using UUID v5 with the SDN namespace and the CID string.
+     pub fn new_v0(data_cid: Cid) -> Self {
+-        let uuid = Uuid::new_v5(&SDN_NAMESPACE_V0, data_cid.to_string().as_bytes());
++        let uuid = namespaced_uuid(data_cid.to_string().as_bytes());
+         Self {
+             version: DOC_ID_V0,
+             uuid,
+@@ -51,7 +57,7 @@
+     /// This is useful for system-managed documents that need a stable identity
+     /// across updates without deriving the ID from the document content itself.
+     pub fn new_v0_from_seed(seed: &str) -> Self {
+-        let uuid = Uuid::new_v5(&SDN_NAMESPACE_V0, seed.as_bytes());
++        let uuid = namespaced_uuid(seed.as_bytes());
+         Self {
+             version: DOC_ID_V0,
+             uuid,
+--- a/crates/document/Cargo.toml
++++ b/crates/document/Cargo.toml
+@@ -26,6 +26,7 @@
+ 
+ # UUID for DocID
+ uuid = { workspace = true, features = ["v5", "serde"] }
++sha1 = "=0.11.0"
+ 
+ # Multibase for DocID string encoding
+ multibase = "0.9"
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -4393,6 +4393,7 @@
+  "multihash",
+  "rapidhash",
+  "schema",
++ "sha1 0.11.0",
+  "serde",
+  "serde_json",
+  "sha2 0.10.9",

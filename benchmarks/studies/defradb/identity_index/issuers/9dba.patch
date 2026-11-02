@@ -1,0 +1,279 @@
+diff --git a/core/Vive/Values/Native/PeriodicLoops.lean b/core/Vive/Values/Native/PeriodicLoops.lean
+new file mode 100644
+index 000000000..3500e0380
+--- /dev/null
++++ b/core/Vive/Values/Native/PeriodicLoops.lean
+@@ -0,0 +1,38 @@
++import Vive.Values.Optimize.PeriodicLoops
++import Vive.Values.Native.Instructions
++
++namespace Vive.Values.Native
++open Instructions
++
++private def periodicLabel (head lane pc : Nat) := s!"{label pc}_period_{head}_{lane}"
++
++def Emitter.periodicGate (e : Emitter) (loop : PeriodicLoops.Loop e.proc) (original : Statement) : Statement :=
++  let cursor := e.place loop.control
++  let bound := e.arg loop.bound
++  let checks := [s!"{cursor} <= {bound}", s!"{bound} - {cursor} >= UINT64_C({loop.lanes*loop.lap.stride})",
++    s!"!({cursor} & UINT64_C({loop.width.mask}))"]
++  Statement.whenTarget Target.clangX86Speed ("if (" ++ String.intercalate " && " checks ++ ") " ++
++    Statement.jump (periodicLabel loop.head 0 (loop.head+1))) ++ "\n" ++ original
++
++def Emitter.periodicBody (e : Emitter) (p : Checked) (plans : List (List Nat))
++    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
++    (loop : PeriodicLoops.Loop e.proc) : Result Statement := do
++  let mut body := #[]
++  for lane in [:loop.lanes] do
++    let target := fun dst =>
++      if dst == loop.head then
++        if lane+1 < loop.lanes then periodicLabel loop.head (lane+1) (loop.head+1) else label loop.head
++      else if loop.head < dst && dst < loop.finish then periodicLabel loop.head lane dst
++      else label dst
++    for pc in loop.body do
++      let step ← match e.proc.code[pc]! with
++        | .jump dst => pure (Statement.jump (target dst))
++        | .step op yes no => do
++          let op := (loop.constant? lane pc op).elim op fun c => .set c.dst (.lit c.value)
++          let stmt ← emitOp p e plans pc op yes no window ranges hot
++          pure ((stmt.retarget (label yes) (target yes)).retarget (label no) (target no))
++        | _ => throw "unexpected terminal in a periodic loop"
++      body := body.push (Statement.mark (periodicLabel loop.head lane pc) ++ " " ++ step)
++  return Statement.whenTarget Target.clangX86Speed (Statement.join "\n" body.toList)
++
++end Vive.Values.Native
+diff --git a/core/Vive/Values/Native/WorkerRenderer.lean b/core/Vive/Values/Native/WorkerRenderer.lean
+index d6c526086..262731370 100644
+--- a/core/Vive/Values/Native/WorkerRenderer.lean
++++ b/core/Vive/Values/Native/WorkerRenderer.lean
+@@ -2,6 +2,7 @@ import Vive.Values.Native.Sha256
+ import Vive.Values.CLayout
+ import Vive.Values.Native.Workers
+ import Vive.Values.Native.Instructions
++import Vive.Values.Native.PeriodicLoops
+ import Vive.Values.Native.LinearByteFold
+ import Vive.Values.Native.WorkerPrototype
+ import Vive.Values.Native.Target
+@@ -375,6 +376,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
+       !e.byteFits field.pc field.view field.index field.layout.bytes &&
+       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
+   let joined ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
++  let periodic := if joined.isEmpty then PeriodicLoops.select e.proc else []
+   let structured := e.structuredLoops.filter fun loop =>
+     !counted.any (·.head == loop.head) && !e.strips.any (·.header == loop.head)
+   let mut body := #[]
+@@ -475,6 +477,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
+       if row.head == i then e.finiteLoop row text
+       else if row.back == i then text.retarget (label row.head) (label row.head ++ "_scalar")
+       else text) else text
++    let text := (periodic.find? (·.head == i)).elim text fun loop => e.periodicGate loop text
+     body := body.push (Statement.mark (label i) ++ " " ++ text)
+   let exits ← plans.zipIdx.mapM fun (plan,i) => do
+     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
+@@ -488,7 +491,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
+       else some ordinary
+   let prelude := ((← e.tabulation tableWords) ++ locals).map Statement.text
+   let countedBodies ← counted.mapM (e.countedBody p plans window ranges hot)
+-  let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ exits
++  let periodicBodies ← periodic.mapM (e.periodicBody p plans window ranges hot)
++  let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ periodicBodies ++ exits
+   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
+ 
+ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
+diff --git a/core/Vive/Values/Optimize/PeriodicLoops.lean b/core/Vive/Values/Optimize/PeriodicLoops.lean
+new file mode 100644
+index 000000000..c7c8c9742
+--- /dev/null
++++ b/core/Vive/Values/Optimize/PeriodicLoops.lean
+@@ -0,0 +1,104 @@
++import Vive.Values.Optimize.CountedAccess
++
++namespace Vive.Values.PeriodicLoops
++
++/-- Small powers of two bound the size of a specialized period. -/
++inductive Width where | one | two | three deriving BEq, DecidableEq
++
++def Width.bits : Width → Nat | .one => 1 | .two => 2 | .three => 3
++def Width.mask (w : Width) := UInt64.ofNat (2^w.bits-1)
++
++private def width? (mask : UInt64) : Option Width :=
++  if mask = 1 then some .one else if mask = 3 then some .two else if mask = 7 then some .three else none
++
++inductive Masked : Op → Nat → Nat → UInt64 → Prop where
++  | right {control dst : Nat} {mask : UInt64} : Masked (.bin .band dst (.reg control) (.lit mask)) control dst mask
++  | left {control dst : Nat} {mask : UInt64} : Masked (.bin .band dst (.lit mask) (.reg control)) control dst mask
++
++structure Use (op : Op) (control : Nat) where
++  dst : Nat
++  mask : UInt64
++  source : Masked op control dst mask
++
++def use? (op : Op) (control : Nat) : Option (Use op control) :=
++  match op with
++  | .bin .band dst (.reg i) (.lit n) =>
++    if h : i = control then some ⟨dst,n,h ▸ Masked.right⟩ else none
++  | .bin .band dst (.lit n) (.reg i) =>
++    if h : i = control then some ⟨dst,n,h ▸ Masked.left⟩ else none
++  | _ => none
++
++structure Loop (p : CheckedProc) where
++  head : Nat
++  finish : Nat
++  control : Nat
++  bound : Arg
++  edge : p.code[head]? = some (.step (.cmp .lt (.reg control) bound) (head+1) finish)
++  boundStable : CountedAccess.stableArg p head finish bound = true
++  lap : FixedGroups.Lap p head finish control
++  width : Width
++
++def Loop.lanes (loop : Loop p) :=
++  let period := 2^loop.width.bits
++  period / Nat.gcd period loop.lap.stride
++
++def Loop.body (loop : Loop p) := List.range' (loop.head+1) (loop.finish-(loop.head+1))
++
++/-- Copy only ordinary scalar and byte operations. Every exit retains its original target. -/
++private def copyable : Instr → Bool
++  | .jump _ | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) ..
++  | .step (.byteLoad ..) .. | .step (.byteStore ..) .. => true
++  | _ => false
++
++private def at? (p : CheckedProc) (head : Nat) : Option (Loop p) := do
++  match edge : p.code[head]? with
++  | some (.step (.cmp .lt (.reg control) bound) first finish) =>
++    guard (head+2 < finish && finish ≤ p.code.size && finish-head ≤ 64)
++    let .jump back ← p.code[finish-1]? | none
++    guard (back == head)
++    let body := List.range' (head+1) (finish-(head+1))
++    let mut widest := none
++    for pc in body do
++      let ins := p.code[pc]!
++      guard (copyable ins)
++      if let .step op .. := ins then
++        if let some use := use? op control then
++          if let some width := width? use.mask then
++            if widest.all (·.bits < width.bits) then widest := some width
++    let width ← widest
++    let lap ← FixedGroups.readLap? p head finish control
++    if h : first = head+1 ∧ CountedAccess.stableArg p head finish bound = true then
++      let loop : Loop p := ⟨head,finish,control,bound,by simpa [h.1] using edge,h.2,lap,width⟩
++      guard (loop.lanes > 1 && loop.lanes * body.length ≤ 192 &&
++        0 < lap.stride && lap.stride * loop.lanes < UInt64.size)
++      return loop
++    else none
++  | _ => none
++
++private def smallMask : Instr → Bool
++  | .step (.bin .band _ (.reg _) (.lit n)) .. | .step (.bin .band _ (.lit n) (.reg _)) .. =>
++    (width? n).isSome
++  | _ => false
++
++def select (p : CheckedProc) :=
++  if p.code.any smallMask then (List.range p.code.size).filterMap (at? p) else []
++
++structure Constant (loop : Loop p) (lane pc : Nat) (op : Op) where
++  dst : Nat
++  phase : Nat
++  atPC : (loop.lap.phases[pc]?).join = some phase
++  source : Masked op loop.control dst loop.width.mask
++
++def Constant.value (c : Constant loop lane pc op) : UInt64 :=
++  UInt64.ofNat (lane*loop.lap.stride+c.phase) &&& loop.width.mask
++
++/-- At a known phase the cursor's low bits are a literal in this copy of the body. -/
++def Loop.constant? (loop : Loop p) (lane pc : Nat) (op : Op) : Option (Constant loop lane pc op) := do
++  let use ← use? op loop.control
++  if h : use.mask = loop.width.mask then
++    match phaseAt : (loop.lap.phases[pc]?).join with
++    | some phase => return ⟨use.dst,phase,phaseAt,h ▸ use.source⟩
++    | none => none
++  else none
++
++end Vive.Values.PeriodicLoops
+diff --git a/core/Vive/Values/PeriodicLoopBounds.lean b/core/Vive/Values/PeriodicLoopBounds.lean
+new file mode 100644
+index 000000000..0501150cc
+--- /dev/null
++++ b/core/Vive/Values/PeriodicLoopBounds.lean
+@@ -0,0 +1,69 @@
++import Vive.Values.Optimize.PeriodicLoops
++import Vive.Values.FixedGroupBounds
++
++namespace Vive.Values.PeriodicLoops
++open Reference
++
++private theorem Width.low_nat (w : Width) (v : UInt64) :
++    (v &&& w.mask).toNat = v.toNat % (2^w.bits) := by
++  rw [UInt64.toNat_and,show w.mask.toNat = 2^w.bits-1 by cases w <;> rfl,Nat.and_two_pow_sub_one_eq_mod]
++
++/-- Low bits of an aligned start contribute zero even when word arithmetic wraps. -/
++theorem Width.aligned_mask (w : Width) (base delta : UInt64) (aligned : base &&& w.mask = 0) :
++    (base+delta) &&& w.mask = delta &&& w.mask := by
++  have zero := congrArg UInt64.toNat aligned
++  rw [w.low_nat] at zero
++  have divides : 2^w.bits ∣ 2^64 := Nat.pow_dvd_pow 2 (by cases w <;> decide)
++  apply UInt64.toNat_inj.mp
++  rw [w.low_nat,w.low_nat,UInt64.toNat_add,Nat.mod_mod_of_dvd _ divides,Nat.add_mod,zero]
++  simp
++
++/-- The specialized word assignment has the same result, slots and memory as the original mask. -/
++private theorem Masked.same_step {w : Width} (matched : Masked op cursor dst w.mask)
++    (seen : readArg slots (.reg cursor) = .ok (base+delta)) (aligned : base &&& w.mask = 0) :
++    runOp policy slots mem op = runOp policy slots mem (.set dst (.lit (delta &&& w.mask))) := by
++  have low := w.aligned_mask base delta aligned
++  have literal (n : UInt64) : readArg slots (.lit n) = .ok n := rfl
++  cases matched <;>
++    simp only [runOp,seen,literal,Bin.eval,bind,Except.bind,pure,Except.pure] <;>
++    first | rw [low] | rw [UInt64.and_comm w.mask,low]
++
++theorem Constant.same_step (c : Constant loop lane pc op)
++    (seen : readArg slots (.reg loop.control) = .ok (start + UInt64.ofNat (lane*loop.lap.stride+c.phase)))
++    (aligned : start &&& loop.width.mask = 0) :
++    runOp policy slots mem op = runOp policy slots mem (.set c.dst (.lit c.value)) :=
++  c.source.same_step seen aligned
++
++/-- The complete-group preflight covers each header removed between two copies, in the unsigned
++    source comparison. The stable limit and cursor offsets are preserved by the checked lap. -/
++theorem Loop.header_live (loop : Loop p) (start limit : UInt64)
++    (active : start.toNat ≤ limit.toNat)
++    (room : loop.lanes*loop.lap.stride ≤ limit.toNat-start.toNat)
++    (positive : 0 < loop.lap.stride) (lane : j < loop.lanes) :
++    UInt64.ofNat (start.toNat+j*loop.lap.stride) < limit := by
++  have smaller := Nat.mul_lt_mul_of_pos_right lane positive
++  have within : start.toNat+j*loop.lap.stride < limit.toNat := by omega
++  have bounded := limit.toNat_lt
++  rw [UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' (by omega : start.toNat+j*loop.lap.stride < 2^64)]
++  exact within
++
++/-- Any original edge continuing inside a copied group preserves its limit and
++    the cursor phase. Exiting edges use the original scalar target. -/
++theorem Loop.continuing_step (loop : Loop p)
++    (after : loop.head < pc) (before : pc < loop.finish)
++    (phaseAt : (loop.lap.phases[pc]?).join = some phase)
++    (cursor : readArg s (.reg loop.control) = .ok (UInt64.ofNat (start+j*loop.lap.stride+phase)))
++    (raw : Range.RawStep p policy pc s dst t)
++    (continues : dst = loop.head ∨ loop.head < dst ∧ dst < loop.finish) :
++    readArg t loop.bound = readArg s loop.bound ∧
++    ∃ next, readArg t (.reg loop.control) = .ok (UInt64.ofNat (start+j*loop.lap.stride+next)) ∧
++      (if dst = loop.head then next = loop.lap.stride else (loop.lap.phases[dst]?).join = some next) := by
++  refine ⟨?_, loop.lap.body_step after before phaseAt cursor raw continues⟩
++  cases bound : loop.bound with
++  | lit n => rfl
++  | reg i =>
++    have stable : FixedGroups.stable p loop.head loop.finish i = true := by
++      simpa [CountedAccess.stableArg,bound] using loop.boundStable
++    simp [readArg,liveAt,FixedGroups.stable_step stable after before raw continues]
++
++end Vive.Values.PeriodicLoops
+diff --git a/core/Vive/Values/Proofs.lean b/core/Vive/Values/Proofs.lean
+index cbeb89d7f..9af652306 100644
+--- a/core/Vive/Values/Proofs.lean
++++ b/core/Vive/Values/Proofs.lean
+@@ -34,6 +34,7 @@ import Vive.Values.CursorVacancy
+ import Vive.Values.ResultRanges
+ import Vive.Values.ByteRanges.NativeWordBounds
+ import Vive.Values.ByteRanges.EntryPathBounds
++import Vive.Values.PeriodicLoopBounds
+ 
+ import Vive.Values.FloatFamilyProof
+ import Vive.Values.Optimize.MaskedRotateProof

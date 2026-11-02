@@ -1,0 +1,55 @@
+diff --git a/ports/defradb/index_ranker/rank.vive b/ports/defradb/index_ranker/rank.vive
+index 0585d13a884c44282c1fe8ea4a57e84e76e6b88c..358b465be2674ab8778b707f4d4cdd44e6e2d1a7 100644
+--- a/ports/defradb/index_ranker/rank.vive
++++ b/ports/defradb/index_ranker/rank.vive
+@@ -162,3 +162,50 @@ shape_winner: set selected shape_ordinal
+   return ok
+ refused: return err
+ end
++
++# With one unwrapped equality and no repeated first field, usable scalar
++# indexes cover exactly one position. Only their raw unique bonus can differ.
++proc rank_equal in matching:word vectors:word unique:word counted:word counts:bytes selected?:word ok = selected err =
++  locals scalar:word usable:word previous:word remaining:word full:word candidates:word at:word offset:word count:word bit:word quality:word best:word least:word best_quality:word
++  xor scalar vectors 0xffffffffffffffff
++  and usable matching scalar
++  eq usable 0 -> none single
++none: set selected 0
++  return ok
++single: sub previous usable 1
++  and remaining usable previous
++  eq remaining 0 -> first covered
++covered: and full counted usable
++  eq full usable -> by_count by_shape
++by_shape: and candidates usable unique
++  eq candidates 0 -> first preferred
++preferred: ctz at candidates
++  add selected at 1
++  return ok
++first: ctz at usable
++  add selected at 1
++  return ok
++by_count: set remaining usable
++  set best 0
++  set least 0
++  set best_quality 0
++loop: eq remaining 0 -> done item
++item: ctz at remaining
++  mul offset at 8
++  bytes.read count counts offset u64le ?
++  shl bit 1 at
++  and quality bit unique
++  select.eq quality quality 0 0 1
++  eq best 0 -> take lower
++lower: lt count least -> take tie
++tie: eq count least else next
++  lt best_quality quality -> take next
++take: add best at 1
++  set least count
++  set best_quality quality
++next: sub previous remaining 1
++  and remaining remaining previous
++  jump loop
++done: set selected best
++  return ok
++end
