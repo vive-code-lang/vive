@@ -27,8 +27,25 @@ class Study:
     def output(self, cache):
         return Path(cache)/'historical/reservation-products'/self.id
 
+    def product_directory(self, sources, directory):
+        """Find the historical actor's retained or reissued source and executables."""
+        if 'registered' in self.manifest:
+            from reservation_products.filters.registered import product_directory
+        elif 'codec_objects' in self.manifest:
+            from reservation_products.video.build import product_directory
+        elif 'filter_object' in self.manifest:
+            from reservation_products.video.filter_build import product_directory
+        elif self.id == 'ffplay-callbacks':
+            product_directory = self.driver().product_directory
+        elif self.id in ('color-filters', 'silencedetect', 'volumedetect'):
+            from reservation_products.filters.build import product_directory
+        else:
+            return directory
+        return product_directory(self, sources, directory)
+
     def exe(self, products, arm):
         path = self.output(products.cache)/self.manifest['arms'][arm]
+        path = self.product_directory(products.sources, path.parent)/path.name
         return products.exe(arm,path.relative_to(products.cache))
 
     def input(self, products, name):

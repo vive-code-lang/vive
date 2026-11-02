@@ -10,6 +10,7 @@ import tempfile
 import time
 
 import registered
+from benchmarks.source_patches import source_cache
 
 
 OPTIONS = [
@@ -159,7 +160,14 @@ def elf(image):
 
 class Products:
     def __init__(self, args, upstream, build, directory, cores, revisions):
-        self.args, self.upstream, self.build, self.directory = args, upstream, build, directory
+        probes = (probe for revision in revisions.values() for group, packages in UNITS.items()
+                  for folder in (directory / revision).glob(group + "-*")
+                  if (folder / "registration.json").is_file()
+                  for probe in registered.member_patches(folder, packages))
+        self.directory = source_cache(directory, "avutil-commands", probes)
+        self.args, self.upstream, self.build = args, upstream, build
+        for revision in revisions.values():
+            (self.directory / revision).mkdir(parents=True, exist_ok=True)
         self.cores, self.revisions, self.template = cores, revisions, link_template(build)
         self.stock = Product("stock", build / "ffmpeg_g")
         self.units, self.images, self.evidence = {}, {}, {}

@@ -23,6 +23,7 @@ PIN = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
 SUBJECTS = HERE / "subjects"
 sys.path.insert(0, str(ROOT))
 from benchmarks.measure import host
+from benchmarks.source_patches import apply_patch
 
 sys.path.insert(0, str(ROOT / "ports/ffmpeg"))
 from avutil.local_exports import archive_exports, embed_exports
@@ -120,6 +121,13 @@ PROFILES = {"frame": ["frame"], "pool": ["pool"], "combined": ["buffer", "pool",
             "buffer": ["buffer"], "channels": ["channels"], "fifo": ["fifo", "audio_fifo"], "samplefmt": ["samplefmt"]}
 
 
+def member_patches(work, packages):
+    for name in sorted(packages, key=lambda item: item != "pool"):
+        unit = PACKAGES[name][0]
+        patch = SUBJECTS / ORIGINAL.get(name, name) / "ffmpeg.patch"
+        yield work, patch, "--unidiff-zero", "--include=libavutil/" + unit + ".c"
+
+
 def public_roots(src, header):
     declared = set(re.findall(r"\bbool\s+vive_(\w+)\s*\(", header.read_text()))
     return [name for name in re.findall(r"^proc (\w+) ", src.read_text(), re.M) if name in declared]
@@ -132,10 +140,8 @@ def registration(args, upstream, stock_build, work, package, linkage, core, *, p
     units = sorted({PACKAGES[name][0] for name in selected})
     for unit in units:
         shutil.copyfile(upstream / "libavutil" / (unit + ".c"), patched / (unit + ".c"))
-    for name in sorted(selected, key=lambda item: item != "pool"):
-        unit = PACKAGES[name][0]
-        patch = SUBJECTS / ORIGINAL.get(name, name) / "ffmpeg.patch"
-        run(["git", "apply", "--unidiff-zero", "--include=libavutil/" + unit + ".c", patch], cwd=work)
+    for directory, patch, *flags in member_patches(work, selected):
+        apply_patch(directory, patch, *flags)
 
     native, runtime = native_tool or core / ".lake/build/bin/nativeC", core / "runtime"
     storage = not (runtime / "vive_core.h").is_file()

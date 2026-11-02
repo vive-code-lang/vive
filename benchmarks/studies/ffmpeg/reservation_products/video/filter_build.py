@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 
+from benchmarks.source_patches import apply_patch, source_cache
 from .build import call, compile_unit, recipe, toolchain
 
 HERE=Path(__file__).resolve().parent
@@ -41,6 +42,16 @@ def link(build,argv,out,driver,member=None,provider=None):
     call(cmd,build)
 
 
+def product_directory(study, sources, dest):
+    if dest.name == 'stock':
+        return dest
+    role = study.manifest.get('arm_sources', {}).get(dest.name, 'port')
+    patch = study.source(sources, role)/'ports/ffmpeg'/study.manifest['package']/'ffmpeg.patch'
+    flag = '--include=libavfilter/' + study.manifest['filter_object'] + '.c'
+    probes = [(dest/'source', patch, flag)] if patch.is_file() else []
+    return source_cache(dest, 'registered', probes)
+
+
 def build(study,args):
     source,compiled=base(args)
     argv=recipe(compiled,'ffmpeg_g','libavfilter/libavfilter.a')
@@ -50,7 +61,7 @@ def build(study,args):
     verify=root/'verify.o'
     call([args.cc,'-O2','-DVIVE_GRAPH_VERIFY=1','-I',compiled,'-I',source,'-c',study.directory/'registered.c','-o',verify])
     for arm in args.arm or study.manifest['arms']:
-        out=root/arm;out.mkdir(exist_ok=True)
+        out=product_directory(study, args.sources, root/arm);out.mkdir(parents=True,exist_ok=True)
         role=study.manifest.get('arm_sources',{}).get(arm,'port')
         snapshot=study.source(args.sources,role)
         member=library=None
@@ -64,7 +75,7 @@ def build(study,args):
             overlay=out/'source';(overlay/'libavfilter').mkdir(parents=True,exist_ok=True)
             shutil.copyfile(source/original,overlay/original)
             patch=snapshot/'ports/ffmpeg'/study.manifest['package']/'ffmpeg.patch'
-            call(['git','apply','--include='+original,patch],overlay)
+            apply_patch(overlay, patch, '--include=' + original)
             member=out/(obj+'.o')
             compile_unit(compiled,source,obj,overlay/original,member,[provider/key,provider/key/'include'],
                          [study.manifest['macro']],'libavfilter')

@@ -7,17 +7,20 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from benchmarks.studies.ffmpeg.bsf_receivers.build import actor_directory
 CASE=ROOT/"benchmarks/cases/stdlib/primitives/std_byte_trim_end"
 COHORTS={"chomp":("word","quick","selected"),"imx-local":("local","inline-budget"),"imx-linker":("linker",), "imx-providers":("direct","composed")}
 
 
 def execute(cache,row,check_only):
     arm="-".join(row[k] for k in ("filter","provider","layout"))
-    target=cache/"products"/row["origin"]/arm
+    target=actor_directory(cache,row["origin"],row["filter"],row["provider"],row["layout"])
     packet=CASE/(row["packet"]+".packet")
     command=[target/"cost",packet]
     expected=f"{packet.stat().st_size} bytes, 32 measured calls"

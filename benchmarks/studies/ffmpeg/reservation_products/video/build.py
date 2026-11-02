@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+from benchmarks.source_patches import apply_patch, source_cache
 from .provider import module_name
 
 HERE = Path(__file__).resolve().parent
@@ -94,9 +95,33 @@ def link(build,base_argv,objects,libraries,output,client=None):
     call(argv,build)
 
 
-def apply(overlay,patch,targets,headers=(),format_targets=()):
-    if patch.is_file() and patch.stat().st_size:
-        call(['git','apply',*['--include=libavcodec/'+f for f in [*[n+'.c' for n in targets],*headers]],*['--include=libavformat/'+f+'.c' for f in format_targets],patch],overlay)
+def member_patches(study, sources, arm):
+    spec = study.manifest
+    source = study.source(sources, spec.get('arm_sources', {}).get(arm, 'port'))
+    targets = ['--include=libavcodec/' + name + '.c' for name in spec['codec_objects']]
+    headers = ['--include=libavcodec/' + name for name in spec.get('codec_headers', [])]
+    flags = [*targets, *headers, *['--include=libavformat/' + name + '.c' for name in spec.get('format_objects', [])]]
+    checked = spec.get('arm_issuers', {}).get(arm, arm) in REVISIONS
+    if study.id == 'h264-deblock':
+        yield study.directory/'consumer.patch', targets
+    if arm != 'stock':
+        for name in spec.get('upstream_repairs', []):
+            yield source/name, flags
+    for name in spec.get('arm_packages', {}).get(arm, spec['packages']):
+        package = source/'ports/ffmpeg'/module_name(name).replace('.', '/')
+        if arm != 'stock':
+            for patch in sorted(package.glob('native*.patch')):
+                yield patch, flags
+        if checked:
+            yield package/'ffmpeg.patch', flags
+    if arm == 'repaired':
+        yield study.directory/spec.get('repaired_patch','consumer-repaired.patch'), [*targets, *headers]
+
+
+def product_directory(study, sources, dest):
+    probes = ((dest/'source', patch, *flags) for patch, flags in member_patches(study, sources, dest.name)
+              if patch.is_file() and patch.stat().st_size)
+    return source_cache(dest, 'registered', probes)
 
 
 def build(study,args):
@@ -107,7 +132,7 @@ def build(study,args):
         enabled = spec.get('arm_packages', {}).get(arm, spec['packages'])
         packages = {name: spec['packages'][name] for name in enabled}
         source_role=spec.get('arm_sources',{}).get(arm,'port');issuer_role=spec.get('arm_issuers',{}).get(arm,arm);source=study.source(args.sources,source_role)
-        dest=out/arm;dest.mkdir(parents=True,exist_ok=True)
+        dest=product_directory(study, args.sources, out/arm);dest.mkdir(parents=True,exist_ok=True)
         overlay=dest/'source';(overlay/'libavcodec').mkdir(parents=True,exist_ok=True)
         for name in targets:shutil.copyfile(upstream/'libavcodec'/(name+'.c'),overlay/'libavcodec'/(name+'.c'))
         headers=spec.get('codec_headers',[]);
@@ -117,17 +142,12 @@ def build(study,args):
             (overlay/'libavformat').mkdir(exist_ok=True)
             for f in formats:shutil.copyfile(upstream/'libavformat'/(f+'.c'),overlay/'libavformat'/(f+'.c'))
         checked=issuer_role in REVISIONS;includes=[overlay/'libavcodec',study.directory,HERE/'prores-family'];libraries=[];defines=[]
-        if study.id=='h264-deblock':apply(overlay,study.directory/'consumer.patch',targets)
-        if arm!='stock':
-            for correction in spec.get('upstream_repairs',()):apply(overlay,source/correction,targets,headers,formats)
-        for name,macro in packages.items():
-            location=source/'ports/ffmpeg'/module_name(name).replace('.', '/')
-            if arm!='stock':
-                for p in sorted(location.glob('native*.patch')):apply(overlay,p,targets,headers,formats)
-            if checked:
-                apply(overlay,location/'ffmpeg.patch',targets,headers,formats);defines.append(macro)
+        for patch, flags in member_patches(study, args.sources, arm):
+            if patch.is_file() and patch.stat().st_size:
+                apply_patch(overlay, patch, *flags)
+        if checked:
+            defines.extend(packages.values())
         if arm=='repaired':
-            apply(overlay,study.directory/spec.get('repaired_patch','consumer-repaired.patch'),targets,headers)
             if study.id=='prores-family' or spec.get('matched_alpha'):
                 # The normal safety-matched control uses the original zero intervention mask.
                 defines.append('R54_ALPHA_CONTROL=0')

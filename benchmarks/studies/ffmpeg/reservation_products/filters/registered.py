@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 
+from benchmarks.source_patches import apply_patch, source_cache
 from reservation_products.filters.build import command, make_recipe, sdk, source_tree
 
 
@@ -30,7 +31,7 @@ def compile_provider(study, args, spec, actor, dest):
     if actor.get('compiler_runtime'):
         shutil.copytree(core/'runtime', project/'core/runtime', dirs_exist_ok=True)
     for patch in actor.get('project_patches',[]):
-        command(['git','apply','--whitespace=nowarn',study.directory/patch],cwd=project)
+        apply_patch(project, study.directory / patch, '--whitespace=nowarn')
     package = project/'ports/ffmpeg'/spec['package']
     if not actor.get('provider'):
         return project, package, None
@@ -46,13 +47,29 @@ def compile_provider(study, args, spec, actor, dest):
     return project, package, out
 
 
-def patched_members(spec, actor, source, package, project, dest):
+def member_paths(spec, patches):
     files = {p+'.c' for p in spec['members']}
     files.update(p+'.asm' for p in spec.get('asm_members', []))
-    patches = [package/p for p in actor['patches']]
     for patch in patches:
         files.update(line[6:].split('\t')[0] for line in patch.read_text().splitlines()
                      if line.startswith('+++ b/') and line[6:].endswith(('.c','.h','.inc','.asm')))
+    return sorted(files)
+
+
+def product_directory(study, sources, dest):
+    spec = study.manifest['registered']
+    actor = spec['actors'].get(dest.name)
+    if actor is None:
+        return dest
+    package = dest/'project/ports/ffmpeg'/spec['package']
+    patches = [package/name for name in actor['patches'] if (package/name).is_file()]
+    flags = ['--include=' + name for name in member_paths(spec, patches)]
+    return source_cache(dest, 'registered', [(dest/'upstream', patch, *flags) for patch in patches])
+
+
+def patched_members(spec, actor, source, package, project, dest):
+    patches = [package/p for p in actor['patches']]
+    files = member_paths(spec, patches)
     for path in files:
         if (source/path).is_file():
             (dest/path).parent.mkdir(parents=True,exist_ok=True)
@@ -60,12 +77,12 @@ def patched_members(spec, actor, source, package, project, dest):
         elif (dest/path).is_file():
             (dest/path).unlink()
     for patch in patches:
-        command(['git','apply','--whitespace=nowarn',*['--include='+p for p in sorted(files)],patch],cwd=dest)
+        apply_patch(dest, patch, '--whitespace=nowarn', *['--include=' + p for p in files])
 
 
 def build_actor(study, args, root, origin, name, actor):
     spec = study.manifest['registered']
-    dest = study.output(args.cache)/origin/name
+    dest = product_directory(study, args.sources, study.output(args.cache)/origin/name)
     dest.mkdir(parents=True,exist_ok=True)
     project, package, provider = compile_provider(study,args,spec,actor,dest)
     source = source_tree(root)
@@ -73,7 +90,7 @@ def build_actor(study, args, root, origin, name, actor):
     overlay.mkdir(exist_ok=True)
     patched_members(spec,actor,source,package,project,overlay)
     for patch in actor.get('member_patches',[]):
-        command(['git','apply','--whitespace=nowarn',study.directory/patch],cwd=overlay)
+        apply_patch(overlay, study.directory / patch, '--whitespace=nowarn')
     objects, recipes = [], {}
     for member in spec['members']:
         path = member+'.c'

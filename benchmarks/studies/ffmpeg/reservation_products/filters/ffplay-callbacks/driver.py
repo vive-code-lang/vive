@@ -5,6 +5,7 @@ import re
 import shutil
 import sys
 
+from benchmarks.source_patches import apply_patch, source_cache
 from reservation_products.filters import common
 from reservation_products.filters.build import command, make_recipe, sdk, source_tree
 from reservation_products.filters.registered import compile_provider
@@ -35,8 +36,25 @@ def local_module(study, name):
     return module
 
 
+def member_patches(study, package, role):
+    if 'native_patch' in role:
+        yield study.directory/role['native_patch']
+    yield package/'ffmpeg.patch'
+
+
+def product_directory(study, sources, dest):
+    role = study.manifest['frontends'].get(dest.name)
+    if role is None:
+        return dest
+    project = dest/'project' if role['provider'] else study.source(sources, role['source'])
+    package = project/'ports/ffmpeg/play'/role['component']
+    probes = [(dest/'source', patch, '--unidiff-zero', '--include=fftools/ffplay.c')
+              for patch in member_patches(study, package, role) if patch.is_file()]
+    return source_cache(dest, 'registered', probes)
+
+
 def build_actor(study,args,root,origin,name,role):
-    dest = study.output(args.cache)/origin/name
+    dest = product_directory(study, args.sources, study.output(args.cache)/origin/name)
     dest.mkdir(parents=True,exist_ok=True)
     source = source_tree(root)
     target = dest/'source/fftools/ffplay.c'
@@ -49,11 +67,8 @@ def build_actor(study,args,root,origin,name,role):
     else:
         package = study.source(args.sources,role['source'])/'ports/ffmpeg/play'/component
         provider = None
-    patches=[package/'ffmpeg.patch']
-    if 'native_patch' in role:patches.insert(0,study.directory/role['native_patch'])
-    for patch in patches:
-        command(['git','apply','--unidiff-zero','--include=fftools/ffplay.c','--whitespace=nowarn',patch],
-                cwd=target.parents[1])
+    for patch in member_patches(study, package, role):
+        apply_patch(target.parents[1], patch, '--unidiff-zero', '--include=fftools/ffplay.c', '--whitespace=nowarn')
     feature = 'CONFIG_LIBVIVE_FFPLAY_'+role['feature']
     features = dict.fromkeys(re.findall(r'\bCONFIG_LIBVIVE_\w+',target.read_text()),0)
     features[feature] = int(role['provider'])

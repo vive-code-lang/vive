@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from types import SimpleNamespace
 
+from benchmarks.source_patches import apply_patch, source_cache
 from reservation_products.images.linked_client import link
 from reservation_products.images.registered_avi.receiver import whole_decode
 from reservation_products.images.vcr1_rows.build import build
@@ -29,7 +30,9 @@ def arguments(description):
 
 
 def marker_products(study,args,body,arms,patch):
-    sources = args.artifacts/'marker-sources'
+    legacy = study.source(args.artifacts/'marker-sources', body)
+    artifacts = source_cache(args.artifacts, 'vcr1-marker', [(legacy, patch)])
+    sources = artifacts/'marker-sources'
     root = sources/'reservation-products'
     root.mkdir(parents=True,exist_ok=True)
     issuers = root/'issuers'
@@ -45,10 +48,10 @@ def marker_products(study,args,body,arms,patch):
         original = study.source(args.sources,role)
         if role==body:
             shutil.copytree(original,target)
-            subprocess.run(['git','apply','--whitespace=nowarn',patch],cwd=target,check=True)
+            apply_patch(target, patch, '--whitespace=nowarn')
         else:
             target.symlink_to(original,target_is_directory=True)
-    cache = args.artifacts/'marker-products'
+    cache = artifacts/'marker-products'
     sdk = cache/'historical/registered-avi-products/vcr1'
     sdk.parent.mkdir(parents=True,exist_ok=True)
     if not sdk.exists():

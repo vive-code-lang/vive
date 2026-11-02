@@ -13,6 +13,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
 sys.path.insert(0,str(ROOT))
+from benchmarks.source_patches import apply_patch, source_cache
 sys.path.insert(0,str(ROOT/"benchmarks/studies/ffmpeg"))
 from benchmarks.studies.stdlib.byte_suffix.run import ISSUER, checkout, issuer
 from reservation_products.filters.build import sdk, source_tree, make_recipe
@@ -73,22 +74,33 @@ def compile_member(cc, source, obj, flags, mode):
     run([cc,*flags,*options,"-c",source,"-o",obj])
 
 
+def actor_members(kind):
+    callback = "chomp" if kind == "chomp" else "imx_dump_header"
+    return ["libavcodec/bsf.c", f"libavcodec/bsf/{callback}.c"]
+
+
+def actor_directory(cache, origin, kind, arm, mode):
+    dest = cache/"products"/origin/f"{kind}-{arm}-{mode}"
+    patch = cache/"sources"/arm/"ports/ffmpeg/bsf/ffmpeg.patch"
+    flags = ["--include=" + name for name in actor_members(kind)]
+    probes = [(dest/"overlay", patch, *flags)] if arm != "stock" and patch.is_file() else []
+    return source_cache(dest, "registered", probes)
+
+
 def build_actor(job):
     origin,kind,arm,mode,root,cache,providers=job
     source=source_tree(root)
     checked=arm!="stock"
     package,provider,core=providers[arm if checked else "prior"]
-    callback="chomp" if kind=="chomp" else "imx_dump_header"
-    members=["libavcodec/bsf.c",f"libavcodec/bsf/{callback}.c"]
+    members=actor_members(kind)
     name=f"{kind}-{arm}-{mode}"
-    dest=cache/"products"/origin/name
+    dest=actor_directory(cache,origin,kind,arm,mode)
     overlay=dest/"overlay"
     for member in members:
         target=overlay/member;target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source/member,target)
     if checked:
-        run(["git", "apply", *["--include=" + member for member in members],
-             package / "ffmpeg.patch"], cwd=overlay)
+        apply_patch(overlay, package / "ffmpeg.patch", *["--include=" + member for member in members])
     hostflags=["-std=c17","-O3","-fPIC","-DHAVE_AV_CONFIG_H","-D_ISOC11_SOURCE","-D_FILE_OFFSET_BITS=64",
                "-D_LARGEFILE_SOURCE","-DCONFIG_LIBVIVE_BSF="+str(int(checked)),"-I",package,"-I",root,"-I",source,
                "-I",source/"libavcodec","-I",source/"compat/stdbit","-I",source/"compat/dispatch_semaphore"]

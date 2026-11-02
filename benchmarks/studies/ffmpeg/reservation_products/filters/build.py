@@ -8,6 +8,7 @@ import subprocess
 import sys
 import urllib.request
 
+from benchmarks.source_patches import apply_patch, source_cache
 from model import ROOT
 
 FATE = 'https://fate-suite.ffmpeg.org/audio-reference/luckynight_2ch_44kHz_s16.wav'
@@ -118,8 +119,25 @@ def source_tree(root):
     return root/'src' if (root/'src/libavfilter').is_dir() else root
 
 
+def member_patches(study, project, package, role, dest):
+    if study.id in ('silencedetect', 'volumedetect') and not (dest/'libavutil/audio_frame_range.h').is_file():
+        yield project/'ports/ffmpeg/avfilter/adelay/native.patch', ['--include=libavutil/audio_frame_range.h']
+    flags = ['--include=libavfilter/' + name + '.c' for name in MEMBERS[study.id]]
+    yield package/'native.patch', flags
+    if role != 'stock':
+        yield package/'ffmpeg.patch', flags
+
+
+def product_directory(study, sources, dest):
+    project = dest/'project'
+    package = project/'ports/ffmpeg/avfilter'/PACKAGES[study.id]
+    probes = ((dest, patch, *flags) for patch, flags in member_patches(study, project, package, dest.name, dest)
+              if patch.is_file())
+    return source_cache(dest, 'registered', probes)
+
+
 def build_actor(study, args, root, origin, role):
-    dest = study.output(args.cache)/origin/role
+    dest = product_directory(study, args.sources, study.output(args.cache)/origin/role)
     dest.mkdir(parents=True, exist_ok=True)
     project, package = actor_source(study, args, role, dest)
     selected = role != 'stock'
@@ -130,16 +148,9 @@ def build_actor(study, args, root, origin, role):
     names = MEMBERS[study.id]
     for name in names:
         shutil.copyfile(source/'libavfilter'/f'{name}.c', member_dir/f'{name}.c')
-    if study.id in ('silencedetect', 'volumedetect') and not (dest/'libavutil/audio_frame_range.h').is_file():
-        command(['git', 'apply', '--include=libavutil/audio_frame_range.h',
-                 project/'ports/ffmpeg/avfilter/adelay/native.patch'], cwd=dest)
-    patch = package/'ffmpeg.patch'
-    patches = [package/'native.patch']
-    if selected:
-        patches.append(patch)
-    for edit in patches:
-        if edit.is_file():
-            command(['git', 'apply', *['--include=libavfilter/'+n+'.c' for n in names], edit], cwd=dest)
+    for patch, flags in member_patches(study, project, package, role, dest):
+        if patch.is_file():
+            apply_patch(dest, patch, *flags)
     objects = []
     recipes = {}
     macro = 'CONFIG_LIBVIVE_'+PACKAGES[study.id].upper()
