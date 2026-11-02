@@ -1,0 +1,10 @@
+type DocQueue doc_queue_new q
+type DocValue doc_consume item
+method DocQueue new doc_queue_new -
+method DocQueue empty doc_queue_empty -
+method DocQueue push_back doc_queue_push_back q
+method DocQueue pop_front doc_queue_pop_front q
+method DocQueue len doc_queue_len q
+method DocQueue front doc_queue_front q
+method DocQueue back doc_queue_back q
+method DocQueue clear doc_queue_clear q

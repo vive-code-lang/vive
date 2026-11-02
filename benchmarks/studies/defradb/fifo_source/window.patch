@@ -1,0 +1,30 @@
+--- a/crates/query/src/native_doc_queue_adapter.rs
++++ b/crates/query/src/native_doc_queue_adapter.rs
+@@ -15,6 +15,13 @@
+ 
+     pub(crate) fn push_back(&mut self, doc: Doc) {
+         match self.0.push_back(doc) {
++            Call::Success(()) => (),
++            Call::Refused(_) | Call::NoTransfer(_) => std::process::abort(),
++        }
++    }
++
++    pub(crate) fn push_back_window(&mut self, doc: Doc, width: usize) {
++        match self.0.push_back_window(doc, width as u64) {
+             Call::Success(()) => (),
+             Call::Refused(_) | Call::NoTransfer(_) => std::process::abort(),
+         }
+--- a/crates/query/src/plan/cursor.rs
++++ b/crates/query/src/plan/cursor.rs
+@@ -334,6 +334,11 @@
+                 }
+             }
+             let doc = value.deep_clone();
++            #[cfg(feature = "vive-owned-doc-queue")]
++            if let Some(width) = window_size {
++                self.buffer.push_back_window(doc, width);
++                continue;
++            }
+             self.buffer.push_back(doc);
+             if window_size.is_some_and(|w| self.buffer.len() > w) {
+                 self.buffer.pop_front();

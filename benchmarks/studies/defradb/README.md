@@ -24,8 +24,8 @@ that the measurement works and are too short to compare implementations.
 | `node-policy` | Inspect 12 saved five-arm summaries. A supplied `--node-manifest binaries.json` runs the original, scalar and native Rust node lifecycles and audit processes on Linux. |
 | `public-graphql` | Compares every original valid-probe HTTP status and response body through the saved stock CLI, including the wide-index error and post-error query. |
 | `natural-rest` | Runs configured and available batch fixtures on a supplied native port build or builds the original Linux journal adapter. Add `--go ELF` for the stock Go client directory/reopen fixture and `--rest-revision SHA` for a historical build. On other hosts the default reads the committed natural-ID corpus. |
-| `doc-fifo-query` | Recreates 2,051 `SlowRows` and 2,051 indexed `FastRows` and executes all 12 original stored backward queries. The unindexed path deep-clones real Rust documents. Fresh servers use closed-store copies, three warm requests and an HTTP send-to-body-read clock. The default is the stock Rust product. Supply `--fifo-raw`, `--fifo-typed`, or `--fifo-window` for the corresponding saved release. |
-| `doc-fifo-component` | Builds the original Rust and C++ FIFO controls with the actual pinned Rust `Doc` and serde_json 1.0.149. Deep-clone, bounded append, overflow discard, draining and final-value observation are inside the scan clock. A saved `--fifo-component PATH` additionally runs the historical composed and fused Vive arms. |
+| `doc-fifo-query` | Recreates 2,051 `SlowRows` and 2,051 indexed `FastRows` and executes all 12 original stored backward queries. The unindexed path deep-clones real Rust documents. Fresh servers use closed-store copies, three warm requests and an HTTP send-to-body-read clock. The stock Rust product runs alone by default. Supply the rebuilt `--fifo-products DIR` to run all four matched releases and compute paired request-time ratios. |
+| `doc-fifo-component` | Builds the original Rust and C++ FIFO controls with the actual pinned Rust `Doc` and serde_json 1.0.149. Deep-clone, bounded append, overflow discard, draining and final-value observation are inside the scan clock. The rebuilt `--fifo-products DIR` adds the historical composed and fused Vive arms. Linux `--callgrind` counts scan instructions at width 65. |
 | `stored-reopen` | Run the original physical two-byte-prefix Regolith test on fresh public CLI processes, including update, stale-index removal, insertion and reopen. Supply a source-matched `--candidate PATH` for both cross-binary directions. |
 | `stored-requests` | First and warm public HTTP requests over 65 persisted documents measure an offset/limit and a backward query with no page token. Returned IDs and cursor flags are checked. |
 | `index-materialization` | Build the rank index on the 65 persisted documents. Compare the returned row and positive/zero `indexFetches` before and after creation and on a reopened process. Record request wall time, server CPU and closed store bytes. |
@@ -54,3 +54,20 @@ measurements. Upstream embedded database open times differ from fresh
 server launch to TCP acceptance. A physical index or stored request has a
 different boundary from an isolated checked host or planner helper.
 Matched complete Vive and DefraDB deployments remain unmeasured.
+
+## Rebuild the four cloned-document arms
+
+Use a Linux x86-64 build host with Lean 4.19.0, Clang 18, Rust and Cargo 1.99.1 for the application, Rust and Cargo 1.88.0 for the standalone scan, the usual Rust76 system dependencies, and a checkout of the pinned upstream database. The emitter reads two revisions from the public Vive Git history. The release build uses upstream's locked default profile with LTO, one codegen unit and stripping. Native application queue methods use Clang `-O2`. The separate component uses the original `-O3 -march=x86-64-v3` native objects and Rust target CPU.
+
+```sh
+export DEFRA_RUST_REPO=/path/to/defradb.rs
+export DEFRA_COMPONENT_TOOLCHAIN=/path/to/rust-1.88.0/bin
+export VIVE_FIFO_WORK=/tmp/vive-defradb-fifo
+python3 benchmarks/studies/defradb/fifo_build.py fetch --work "$VIVE_FIFO_WORK"
+python3 benchmarks/studies/defradb/fifo_build.py all --work "$VIVE_FIFO_WORK" --jobs 16
+export DEFRA_FIFO_PRODUCTS="$VIVE_FIFO_WORK/products"
+python3 benchmarks/studies/defradb/run.py doc-fifo-query --samples 4 --calls 3
+python3 benchmarks/studies/defradb/run.py doc-fifo-component --samples 4 --calls 8 --callgrind
+```
+
+The fetch step primes the application and component lockfiles. A host with both Cargo caches can start at `all`. Use `--lean`, `--cc`, `--cxx`, `--rustc`, `--cargo` or `--cargo-home` for tools installed outside the current environment. Emission can run separately on a developer host using `fifo_build.py emit`. On the Linux build host, pass the resulting `native-source` directory to `all --native-source DIR`. To repeat the original Linux CPU placement, launch the client with `taskset -c CLIENT_CPU` and pass `--fifo-server-cpu SERVER_CPU` on a different physical core. Each application has a build receipt and each bounded replay accepts `--artifacts DIR` for server logs, verified row counts, per-request clocks and instruction profiles. The HTTP replay rotates the twelve cells and uses the original four balanced arm orders. For the original scan calibration and twelve-block schedule, run `python3 benchmarks/studies/defradb/fifo_source/component/measure.py --exe "$DEFRA_FIFO_PRODUCTS/cursor-window-component" --out /tmp/defra-fifo-scan --cpu 32` on Linux. The four-arm HTTP and scan studies use separate timing boundaries. [Retained sources and provenance](fifo_source/README.md)

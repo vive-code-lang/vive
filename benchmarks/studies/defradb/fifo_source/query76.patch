@@ -1,0 +1,493 @@
+--- a/crates/query/Cargo.toml
++++ b/crates/query/Cargo.toml
+@@ -82,3 +82,6 @@
+ 
+ [lints]
+ workspace = true
++
++[features]
++vive-owned-doc-queue = []
+--- /dev/null
++++ b/crates/query/build.rs
+@@ -0,0 +1,16 @@
++use std::env;
++use std::path::PathBuf;
++
++fn main() {
++    println!("cargo:rerun-if-env-changed=VIVE_DOC_QUEUE_NATIVE");
++    if env::var_os("CARGO_FEATURE_VIVE_OWNED_DOC_QUEUE").is_none() {
++        return;
++    }
++    let directory = PathBuf::from(
++        env::var_os("VIVE_DOC_QUEUE_NATIVE").expect("VIVE_DOC_QUEUE_NATIVE is required for vive-owned-doc-queue"),
++    ).canonicalize().expect("native DocQueue directory");
++    let archive = directory.join("libvive_doc_queue.a");
++    println!("cargo:rerun-if-changed={}", archive.display());
++    println!("cargo:rustc-link-search=native={}", directory.display());
++    println!("cargo:rustc-link-lib=static=vive_doc_queue");
++}
+--- /dev/null
++++ b/crates/query/examples/vive_doc_geometry.rs
+@@ -0,0 +1,16 @@
++// Build as a query example with the queue feature disabled. Never run it.
++// query::Doc re-exports the actual query crate's private doc::Doc.
++const _: () = {
++    fn admitted<T: Sized + Unpin + Send + 'static>() {}
++    let _ = admitted::<query::Doc>;
++};
++
++#[used]
++#[unsafe(no_mangle)]
++#[unsafe(link_section = ".vive_host_doc_geometry")]
++pub static VIVE_HOST_DOC_GEOMETRY: [u64; 2] = [
++    std::mem::size_of::<query::Doc>() as u64,
++    std::mem::align_of::<query::Doc>() as u64,
++];
++
++fn main() {}
+--- a/crates/query/src/lib.rs
++++ b/crates/query/src/lib.rs
+@@ -87,3 +87,11 @@
+ pub mod prepared;
+ 
+ pub mod owners;
++
++#[cfg(feature = "vive-owned-doc-queue")]
++mod native_doc_queue;
++#[cfg(feature = "vive-owned-doc-queue")]
++mod native_doc_queue_adapter;
++
++#[cfg(feature = "vive-owned-doc-queue")]
++mod native_doc_queue_provider;
+--- /dev/null
++++ b/crates/query/src/native_doc_queue_adapter.rs
+@@ -0,0 +1,60 @@
++use crate::doc::Doc;
++use crate::native_doc_queue::{Call, DocQueue};
++
++// Preserve the application's infallible allocation policy. The reusable
++// generated API returns its input on refusal; this facade never retries it.
++pub(crate) struct CursorBuffer(DocQueue);
++
++impl CursorBuffer {
++    pub(crate) fn new() -> Self {
++        match DocQueue::empty() {
++            Call::Success((queue,)) => Self(queue),
++            Call::Refused(()) | Call::NoTransfer(()) => std::process::abort(),
++        }
++    }
++
++    pub(crate) fn push_back(&mut self, doc: Doc) {
++        match self.0.push_back(doc) {
++            Call::Success(()) => (),
++            Call::Refused(_) | Call::NoTransfer(_) => std::process::abort(),
++        }
++    }
++
++    pub(crate) fn pop_front(&mut self) -> Option<Doc> {
++        match self.0.pop_front() {
++            Call::Success((doc,)) => Some(doc),
++            Call::Refused(()) => None,
++            Call::NoTransfer(()) => std::process::abort(),
++        }
++    }
++
++    pub(crate) fn len(&self) -> usize {
++        match self.0.len() {
++            Call::Success((len,)) => len as usize,
++            Call::Refused(()) | Call::NoTransfer(()) => std::process::abort(),
++        }
++    }
++
++    pub(crate) fn front(&self) -> Option<&Doc> {
++        match self.0.front() {
++            Call::Success((doc,)) => Some(doc),
++            Call::Refused(()) => None,
++            Call::NoTransfer(()) => std::process::abort(),
++        }
++    }
++
++    pub(crate) fn back(&self) -> Option<&Doc> {
++        match self.0.back() {
++            Call::Success((doc,)) => Some(doc),
++            Call::Refused(()) => None,
++            Call::NoTransfer(()) => std::process::abort(),
++        }
++    }
++
++    pub(crate) fn clear(&mut self) {
++        match self.0.clear() {
++            Call::Success(()) => (),
++            Call::Refused(()) | Call::NoTransfer(()) => std::process::abort(),
++        }
++    }
++}
+--- /dev/null
++++ b/crates/query/src/native_doc_queue_provider.rs
+@@ -0,0 +1,39 @@
++// Same-crate provider for generated DocQueue. The feature gate is in lib.rs.
++use crate::doc::Doc;
++use std::alloc::{alloc, dealloc, Layout};
++use std::ffi::c_void;
++
++const _: () = {
++    fn admitted<T: Sized + Unpin + Send + 'static>() {}
++    let _ = admitted::<Doc>;
++};
++
++#[used]
++#[unsafe(no_mangle)]
++#[unsafe(link_section = ".vive_host_doc_geometry")]
++pub static VIVE_HOST_DOC_GEOMETRY: [u64; 2] = [
++    std::mem::size_of::<Doc>() as u64,
++    std::mem::align_of::<Doc>() as u64,
++];
++
++// Generated C supplies one exact nonzero Layout and reuses it for release.
++// std's global allocator permits allocation and release on different threads.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn vive_host_allocate(bytes: usize, alignment: usize) -> *mut c_void {
++    let Ok(layout) = Layout::from_size_align(bytes, alignment) else {
++        return std::ptr::null_mut();
++    };
++    unsafe { alloc(layout).cast() }
++}
++
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn vive_host_deallocate(data: *mut c_void, bytes: usize, alignment: usize) {
++    let layout = unsafe { Layout::from_size_align_unchecked(bytes, alignment) };
++    unsafe { dealloc(data.cast(), layout) };
++}
++
++// A destructor panic cannot unwind across this extern-C boundary.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn vive_rust_drop_doc(data: *mut c_void) {
++    unsafe { std::ptr::drop_in_place(data.cast::<Doc>()) };
++}
+--- a/crates/query/src/plan/cursor.rs
++++ b/crates/query/src/plan/cursor.rs
+@@ -10,7 +10,12 @@
+ use crate::mapper::{CursorPageInfoFields, OrderCondition};
+ use async_trait::async_trait;
+ use cursor::Cursor;
+-use std::collections::{BTreeMap, VecDeque};
++use std::collections::BTreeMap;
++
++#[cfg(feature = "vive-owned-doc-queue")]
++use crate::native_doc_queue_adapter::CursorBuffer;
++#[cfg(not(feature = "vive-owned-doc-queue"))]
++type CursorBuffer = std::collections::VecDeque<Doc>;
+ 
+ use crate::planner::{ExecInfo, PlanNode};
+ 
+@@ -58,7 +63,7 @@
+     /// True once `populate_backward_buffer` has run for the backward path.
+     buffer_populated: bool,
+     /// Buffer used by the backward path: populated on the first `next()` call.
+-    buffer: VecDeque<Doc>,
++    buffer: CursorBuffer,
+     current_doc: Doc,
+     first_snapshot: Option<CursorSnapshot>,
+     last_snapshot: Option<CursorSnapshot>,
+@@ -107,7 +112,7 @@
+             order_fields,
+             state: initial_state,
+             buffer_populated: false,
+-            buffer: VecDeque::new(),
++            buffer: CursorBuffer::new(),
+             current_doc: Doc::default(),
+             first_snapshot: None,
+             last_snapshot: None,
+@@ -825,3 +830,7 @@
+         .unwrap()
+     }
+ }
++
++#[cfg(test)]
++#[path = "cursor_owned_actual_tests.rs"]
++mod cursor_owned_actual_tests;
+--- /dev/null
++++ b/crates/query/src/plan/cursor_owned_actual_tests.rs
+@@ -0,0 +1,282 @@
++//! Real CursorNode/Doc async qualification, source-only until cached Cargo run.
++//! Child rows are fixtures, not storage or performance measurements. No Doc
++//! clone/drop hooks exist here; opaque-owner qualification remains separate.
++use super::*;
++use crate::error::QueryError;
++use crate::mapper::OrderDirection;
++use serde_json::{json, Value};
++use std::future::{poll_fn, Future};
++use std::sync::{Arc, Mutex};
++use std::task::{Context, Poll, Waker};
++
++#[derive(Default)]
++struct Gate { open: bool, waker: Option<Waker> }
++#[derive(Clone, Default)]
++struct Handle {
++    events: Arc<Mutex<Vec<String>>>,
++    gate: Arc<Mutex<Gate>>,
++    replacement: Arc<Mutex<Option<Vec<Doc>>>>,
++}
++impl Handle {
++    fn event(&self, event: impl Into<String>) { self.events.lock().unwrap().push(event.into()); }
++    fn events(&self) -> Vec<String> { self.events.lock().unwrap().clone() }
++    fn open(&self) {
++        let waker = { let mut gate = self.gate.lock().unwrap(); gate.open = true; gate.waker.take() };
++        if let Some(waker) = waker { waker.wake(); }
++    }
++    fn close_gate(&self) { self.gate.lock().unwrap().open = false; }
++    fn replace(&self, ids: &[&str]) { *self.replacement.lock().unwrap() = Some(rows(ids)); }
++}
++
++struct TracedPlan {
++    rows: Vec<Doc>, position: usize, current: Doc, mapping: DocumentMapping,
++    once_error: Option<usize>, pending_at: Option<usize>, close_error: bool, handle: Handle,
++}
++#[cfg_attr(not(target_arch = "wasm32"), async_trait)]
++#[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
++impl PlanNode for TracedPlan {
++    async fn init(&mut self) -> Result<()> {
++        self.handle.event("init");
++        if let Some(rows) = self.handle.replacement.lock().unwrap().take() { self.rows = rows; }
++        self.position = 0;
++        Ok(())
++    }
++    async fn start(&mut self) -> Result<()> { self.handle.event("start"); Ok(()) }
++    async fn next(&mut self) -> Result<bool> {
++        self.handle.event(format!("pull:{}", self.position));
++        if self.once_error == Some(self.position) {
++            self.once_error = None;
++            self.handle.event("child-error");
++            return Err(QueryError::Internal("fixture-next".into()));
++        }
++        if self.pending_at == Some(self.position) {
++            let gate = self.handle.gate.clone();
++            let handle = self.handle.clone();
++            let mut recorded = false;
++            poll_fn(move |cx| {
++                let mut gate = gate.lock().unwrap();
++                if gate.open { Poll::Ready(()) } else {
++                    gate.waker = Some(cx.waker().clone());
++                    if !recorded { handle.event("pending"); recorded = true; }
++                    Poll::Pending
++                }
++            }).await;
++        }
++        let Some(row) = self.rows.get(self.position) else {
++            self.handle.event("eof"); return Ok(false);
++        };
++        self.current = row.deep_clone();
++        self.position += 1;
++        self.handle.event(format!("yield:{}", self.current.doc_id().unwrap()));
++        Ok(true)
++    }
++    fn value(&self) -> &Doc {
++        self.handle.event(format!("value:{}", self.current.doc_id().unwrap_or("")));
++        &self.current
++    }
++    async fn close(&mut self) -> Result<()> {
++        self.handle.event("close");
++        if self.close_error { Err(QueryError::Internal("fixture-close".into())) } else { Ok(()) }
++    }
++    fn source(&self) -> Option<&dyn PlanNode> { None }
++    fn document_map(&self) -> &DocumentMapping { &self.mapping }
++    fn kind(&self) -> &'static str { "nativeWindowAsyncFixture" }
++}
++
++fn rich_doc(id: &str, rank: usize) -> Doc {
++    let mut doc = Doc::new(3);
++    doc.set_doc_id(id);
++    doc.set(1, json!(rank));
++    doc.set(2, json!({"text": id.repeat(129), "nested": [null, rank, {"id": id}]}));
++    doc.hidden = rank % 2 == 1;
++    if rank % 3 == 2 { doc.mark_deleted(); }
++    doc.schema_version_id = Some(format!("schema-{rank}"));
++    doc.stored_field_count = 3;
++    doc
++}
++fn rows(ids: &[&str]) -> Vec<Doc> { ids.iter().enumerate().map(|(i, id)| rich_doc(id, i)).collect() }
++fn doc_view(doc: &Doc) -> Value {
++    json!({"fields": doc.fields(), "hidden": doc.hidden, "deleted": doc.is_deleted(),
++        "schema": doc.schema_version_id, "stored": doc.stored_field_count})
++}
++type Page = (bool, bool, Option<String>, Option<String>, CursorPageInfoFields);
++fn page(node: &CursorNode) -> Page {
++    let info = node.page_info_data();
++    (info.has_next, info.has_prev, info.start_cursor, info.end_cursor, info.fields)
++}
++fn complete<F: Future>(future: F) -> F::Output { workers::block_on(future).unwrap() }
++fn node(last: u64, ids: &[&str], before: Option<&str>,
++        error: Option<usize>, pending: Option<usize>, close_error: bool) -> (CursorNode, Handle) {
++    let handle = Handle::default();
++    let mut mapping = DocumentMapping::new();
++    mapping.add(0, "_docID"); mapping.add(1, "rank"); mapping.add(2, "payload");
++    let inner = TracedPlan { rows: rows(ids), position: 0, current: Doc::default(), mapping,
++        once_error: error, pending_at: pending, close_error, handle: handle.clone() };
++    let mut node = CursorNode::new(Box::new(inner), CursorDirection::Backward, Some(last), None,
++        before.map(Cursor::from_doc_id), CursorPageInfoFields {
++            has_next: Some("nextAlias".into()), has_prev: Some("prevAlias".into()),
++            start_cursor: Some("startAlias".into()), end_cursor: Some("endAlias".into()),
++        }, vec![OrderCondition::new("rank", OrderDirection::Asc)], false);
++    // Backend comes only from the query crate compile-time feature.
++    complete(node.init()).unwrap();
++    complete(node.start()).unwrap();
++    (node, handle)
++}
++fn assert_unpopulated(node: &CursorNode) {
++    assert!(!node.buffer_populated);
++    assert_eq!(node.state, CursorState::Collecting);
++    assert!(node.first_snapshot.is_none() && node.last_snapshot.is_none());
++    let info = page(node);
++    assert!(!info.0 && !info.1 && info.2.is_none() && info.3.is_none());
++}
++fn cancel_pending_next(node: &mut CursorNode) {
++    let mut next = node.next();
++    let mut context = Context::from_waker(Waker::noop());
++    assert!(next.as_mut().poll(&mut context).is_pending());
++    drop(next); // cancel the actual CursorNode::next future after partial fill
++}
++fn drain(node: &mut CursorNode, handle: &Handle) -> Vec<Value> {
++    let mut output = Vec::new();
++    while complete(node.next()).unwrap() { output.push(doc_view(node.value())); }
++    assert_eq!(node.state, CursorState::Drained);
++    let trace = handle.events();
++    for _ in 0..3 { assert!(!complete(node.next()).unwrap()); }
++    assert_eq!(handle.events(), trace, "Drained must not poll its source again");
++    output
++}
++fn token(id: &str, rank: usize) -> String {
++    Cursor { doc_id: id.into(), keys: BTreeMap::from([("rank".into(), json!(rank))]),
++        direction: String::new() }.encode()
++}
++#[derive(Debug, PartialEq)]
++struct Report { documents: Vec<Value>, page: Page, events: Vec<String> }
++fn report(node: &CursorNode, handle: &Handle, documents: Vec<Value>) -> Report {
++    Report { documents, page: page(node), events: handle.events() }
++}
++
++
++// Every field of the previous cross-arm Report is serialized explicitly. The
++// mapper's CursorPageInfoFields has no Serialize implementation in Rust76.
++fn emit_report(case: &str, report: &Report) {
++    let (has_next, has_prev, start, end, fields) = &report.page;
++    let value = json!({
++        "case": case,
++        "report": {
++            "documents": report.documents,
++            "page": {
++                "has_next": has_next, "has_prev": has_prev,
++                "start_cursor": start, "end_cursor": end,
++                "fields": {
++                    "has_next": fields.has_next, "has_prev": fields.has_prev,
++                    "start_cursor": fields.start_cursor, "end_cursor": fields.end_cursor,
++                },
++            },
++            "events": report.events,
++        },
++    });
++    println!("CURSOR_ACTUAL_REPORT {}", value);
++}
++
++#[test]
++fn cursor_native_actual_before_zero_missing_and_drained() {
++    for (last, before, end, selected) in [
++        (2, "d", 4, vec![("b", 1), ("c", 2)]),
++        (0, "d", 4, vec![]),
++        (2, "missing", 5, vec![("d", 3), ("e", 4)]),
++        (7, "d", 4, vec![("a", 0), ("b", 1), ("c", 2)]),
++    ] {
++        let (mut node, handle) = node(last, &["a", "b", "c", "d", "e"], Some(before), None, None, false);
++        let docs = drain(&mut node, &handle);
++        let expected: Vec<_> = selected.iter().map(|(id, rank)| doc_view(&rich_doc(id, *rank))).collect();
++        assert_eq!(docs, expected);
++        let info = page(&node);
++        assert!(info.0);
++        assert_eq!(info.1, last < if before == "missing" { 5 } else { 3 });
++        assert_eq!(info.2, selected.first().map(|(id, rank)| token(id, *rank)));
++        assert_eq!(info.3, selected.last().map(|(id, rank)| token(id, *rank)));
++        let yielded: Vec<_> = handle.events().into_iter().filter(|e| e.starts_with("yield:")).collect();
++        assert_eq!(yielded, ["a", "b", "c", "d", "e"][..end]
++            .iter().map(|id| format!("yield:{id}")).collect::<Vec<_>>());
++        complete(node.close()).unwrap();
++        let actual = report(&node, &handle, docs);
++        emit_report(&format!("before_zero_missing_and_drained:last={last}:before={before}"), &actual);
++    }
++}
++
++#[test]
++fn cursor_native_actual_child_error_retry_retains_partial_and_page_state() {
++    let (mut node, handle) = node(2, &["a", "b", "c", "d"], Some("c"), Some(2), None, false);
++    let current = doc_view(node.value());
++    assert!(matches!(complete(node.next()), Err(QueryError::Internal(message)) if message == "fixture-next"));
++    assert_unpopulated(&node);
++    assert_eq!(doc_view(node.value()), current);
++    assert_eq!(handle.events().iter().filter(|e| e.starts_with("yield:")).count(), 2);
++    let docs = drain(&mut node, &handle);
++    assert_eq!(docs, vec![doc_view(&rich_doc("a", 0)), doc_view(&rich_doc("b", 1))]);
++    let info = page(&node);
++    assert!(info.0 && !info.1);
++    assert_eq!(info.2, Some(token("a", 0)));
++    assert_eq!(info.3, Some(token("b", 1)));
++    assert_eq!(handle.events().iter().filter(|e| e.as_str() == "child-error").count(), 1);
++    complete(node.close()).unwrap();
++    let actual = report(&node, &handle, docs);
++    emit_report("child_error_retry_retains_partial_and_page_state", &actual);
++}
++
++#[test]
++fn cursor_native_actual_cancel_close_error_then_retry_retains_partial() {
++    let (mut node, handle) = node(2, &["a", "b", "c", "d"], Some("c"), None, Some(2), true);
++    let current = doc_view(node.value());
++    cancel_pending_next(&mut node);
++    assert_unpopulated(&node);
++    assert_eq!(doc_view(node.value()), current);
++    assert_eq!(handle.events().last().map(String::as_str), Some("pending"));
++    assert!(matches!(complete(node.close()), Err(QueryError::Internal(message)) if message == "fixture-close"));
++    assert_unpopulated(&node);
++    assert_eq!(doc_view(node.value()), current);
++    handle.open();
++    let docs = drain(&mut node, &handle);
++    assert_eq!(docs, vec![doc_view(&rich_doc("a", 0)), doc_view(&rich_doc("b", 1))]);
++    assert_eq!(handle.events().iter().filter(|e| e.starts_with("yield:")).count(), 3);
++    let actual = report(&node, &handle, docs);
++    emit_report("cancel_close_error_then_retry_retains_partial", &actual);
++}
++
++#[test]
++fn cursor_native_actual_init_after_cancel_clears_partial_keeps_current() {
++    let (mut node, handle) = node(2, &["u", "v"], None, None, Some(2), false);
++    handle.open();
++    let first = drain(&mut node, &handle);
++    assert_eq!(first, vec![doc_view(&rich_doc("u", 0)), doc_view(&rich_doc("v", 1))]);
++    let retained = doc_view(node.value());
++    assert_eq!(retained, doc_view(&rich_doc("v", 1)));
++    assert!(node.first_snapshot.is_some() && node.last_snapshot.is_some());
++    handle.replace(&["a", "b", "c", "d"]);
++    handle.close_gate();
++    complete(node.init()).unwrap();
++    assert_unpopulated(&node);
++    assert_eq!(doc_view(node.value()), retained);
++    complete(node.start()).unwrap();
++    cancel_pending_next(&mut node);
++    assert_unpopulated(&node);
++    let partial_trace = handle.events();
++    complete(node.close()).unwrap();
++    assert_eq!(doc_view(node.value()), retained);
++    let mut expected_trace = partial_trace;
++    expected_trace.push("close".into());
++    assert_eq!(handle.events(), expected_trace);
++    handle.replace(&["x"]);
++    complete(node.init()).unwrap();
++    assert_unpopulated(&node);
++    assert_eq!(doc_view(node.value()), retained);
++    handle.open();
++    complete(node.start()).unwrap();
++    let docs = drain(&mut node, &handle);
++    assert_eq!(docs, vec![doc_view(&rich_doc("x", 0))], "old partial a/b must have been cleared");
++    assert!(!page(&node).0 && !page(&node).1);
++    assert_eq!(page(&node).2, Some(token("x", 0)));
++    assert_eq!(page(&node).3, Some(token("x", 0)));
++    complete(node.close()).unwrap();
++    let actual = report(&node, &handle, docs);
++    emit_report("init_after_cancel_clears_partial_keeps_current", &actual);
++}

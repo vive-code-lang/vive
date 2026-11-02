@@ -792,7 +792,8 @@
       "891a340f1:core/bench/heap-topk/README.md",
       "891a340f1:core/bench/heap-topk/results/ratios.tsv",
       "891a340f1:core/bench/heap-topk/results/timing.jsonl.gz",
-      "891a340f1:core/bench/heap-topk/results/flat.patch"
+      "891a340f1:core/bench/heap-topk/results/flat.patch",
+      "benchmarks/studies/defradb_flat/timing.jsonl.gz"
     ],
     "cases": [
       "flat-rank-8d-k8-fused",
@@ -1704,23 +1705,44 @@
     "metrics": [
       "HTTP send through full response-body read ns",
       "ordered full response rows",
-      "hasNext/hasPrev and start/end cursor values"
+      "hasNext/hasPrev and start/end cursor values",
+      "six paired raw, typed, fused-window and pristine Rust release contrasts"
     ],
     "evidence": [
-      "9fce11ce46:core/bench/deque-window/results/application/RESULTS.md",
-      "9fce11ce46:core/bench/deque-window/results/application/summary.json",
-      "9fce11ce46:core/bench/deque-window/defradb.patch",
-      "benchmarks/studies/defradb/fifo.py"
+      "benchmarks/studies/defradb/fifo.py",
+      "benchmarks/studies/defradb/fifo_build.py",
+      "benchmarks/studies/defradb/fifo_source/README.md",
+      "benchmarks/studies/defradb/fifo_source/query76.patch",
+      "benchmarks/studies/defradb/fifo_source/window.patch",
+      "benchmarks/studies/defradb/fifo_source/application-oracles.json.gz"
     ],
     "cases": [],
-    "scope": "Executes the source-matched stock Rust application over the original 2,051 SlowRows and 2,051 indexed FastRows. The unindexed bounded backward path deep-clones real Rust Docs. All 12 original request shapes use fresh closed-store copies, the four independently saved cursor anchors and complete expected payloads. Additional raw/typed/window release arms need their own matching saved binaries. The archived 576-process four-arm matrix retains its own provenance.",
+    "scope": "Runs all 12 original queries on the rebuilt stock, checked raw-frame, typed and fused-window Rust76 releases when DEFRA_FIFO_PRODUCTS names their directory. Each arm receives a fresh copy of the same closed 2,051 SlowRows and 2,051 indexed FastRows store. The unindexed path deep-clones real Rust Docs. The requests use their original byte payloads. Every row, flag and cursor is checked against the independently saved full HTTP body after the clock. The stock official release runs by itself when the directory is omitted. The original 576-process archive and the live bounded replay are separate observations.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
         "benchmarks/studies/defradb/run.py",
         "doc-fifo-query",
-        "--fetch-products"
+        "--fetch-products",
+        "--samples",
+        "1",
+        "--calls",
+        "1"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "doc-fifo-query",
+        "--fifo-products",
+        "BUILD/products",
+        "--samples",
+        "4",
+        "--calls",
+        "3"
       ]
     }
   },
@@ -1730,22 +1752,44 @@
     "title": "Cloned Rust Doc FIFO window and drain",
     "metrics": [
       "ns per cloned-Doc scan",
-      "complete retained-Doc digest"
+      "complete retained-Doc digest",
+      "Callgrind guest instructions in one width-65 deep-clone and queue scan"
     ],
     "evidence": [
-      "9fce11ce46:core/bench/deque-window/component/main.rs",
-      "9fce11ce46:core/bench/deque-window/component/control.cpp",
-      "9fce11ce46:core/bench/deque-window/component/measure.py",
-      "benchmarks/studies/defradb/fifo.py"
+      "benchmarks/studies/defradb/fifo.py",
+      "benchmarks/studies/defradb/fifo_build.py",
+      "benchmarks/studies/defradb/fifo_source/component/main.rs",
+      "benchmarks/studies/defradb/fifo_source/component/control.cpp",
+      "benchmarks/studies/defradb/fifo_source/component/measure.py",
+      "benchmarks/studies/defradb/fifo_source/component/profile.py"
     ],
     "cases": [],
-    "scope": "Builds the two original Rust and C++ controls with the genuine 64-byte pinned Rust Doc and serde_json 1.0.149. Each scan deep-clones 4,096 rows and verifies the independent digest after bounded append, overflow discard and draining. A supplied complete historical binary also runs composed and fused Vive. HTTP query time has a separate study.",
+    "scope": "Runs the original Rust VecDeque, C++ deque, composed Vive owned calls and fused Vive window on the 64-byte pinned Rust Doc and serde_json 1.0.149 when DEFRA_FIFO_PRODUCTS names the rebuilt directory. Each scan deep-clones 4,096 rows and verifies the independent retained-value digest at widths 1, 2, 65 and 1,025. Linux Callgrind collects inside the width-65 scan. Without the product directory the study builds the two native controls. HTTP request timing has its own registered study.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
         "benchmarks/studies/defradb/run.py",
-        "doc-fifo-component"
+        "doc-fifo-component",
+        "--samples",
+        "1",
+        "--calls",
+        "1"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "doc-fifo-component",
+        "--fifo-products",
+        "BUILD/products",
+        "--samples",
+        "4",
+        "--calls",
+        "8",
+        "--callgrind"
       ]
     }
   }

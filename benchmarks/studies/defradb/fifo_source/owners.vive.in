@@ -1,0 +1,83 @@
+import @CORE_DEQUE@
+opaque DocOwned
+proc doc_queue_new in q?:Deque<DocOwned> cap:word ok q cap err cap
+  call deque_init<DocOwned> q cap else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_empty in q?:Deque<DocOwned> ok q err -
+  locals cap:word
+  set cap 0
+  call deque_init<DocOwned> q cap else refused
+  drop cap
+  return ok
+refused:
+  drop cap
+  return err
+end
+proc doc_queue_push_back in q:Deque<DocOwned> item:DocOwned ok q err q item
+  call deque_push_back<DocOwned> q item else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_push_front in q:Deque<DocOwned> item:DocOwned ok q err q item
+  call deque_push_front<DocOwned> q item else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_pop_front in q:Deque<DocOwned> item?:DocOwned ok q item err q
+  call deque_pop_front<DocOwned> q item else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_pop_back in q:Deque<DocOwned> item?:DocOwned ok q item err q
+  call deque_pop_back<DocOwned> q item else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_len in q:ref<Deque<DocOwned>> size?:word ok q size err q
+  call deque_len_ref<DocOwned> q size else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_get in q:ref<Deque<DocOwned>> index:word item?:ref<DocOwned>@q ok q index item err q index
+  call deque_get<DocOwned> q index item else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_front in q:ref<Deque<DocOwned>> item?:ref<DocOwned>@q ok q item err q
+  call deque_front<DocOwned> q item else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_back in q:ref<Deque<DocOwned>> item?:ref<DocOwned>@q ok q item err q
+  call deque_back<DocOwned> q item else refused
+  return ok
+refused:
+  return err
+end
+proc doc_queue_clear in q:Deque<DocOwned> ok q err q
+  locals item:DocOwned
+again:
+  call deque_pop_front<DocOwned> q item else done
+  drop item
+  jump again
+done:
+  return ok
+end
+proc doc_consume in item:DocOwned reject:word ok reject err reject
+  drop item
+  eq reject 0 -> accepted refused
+accepted:
+  return ok
+refused:
+  return err
+end
