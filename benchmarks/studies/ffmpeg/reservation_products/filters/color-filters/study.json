@@ -1,0 +1,101 @@
+{
+  "id": "color-filters",
+  "title": "Registered FFmpeg color keys and holds",
+  "scope": "The source-matched original graph times the registered filter slice and whole graph; the separate FFmpeg command emits 12 frame CRCs from the original generated H.264 film.",
+  "default_jobs": [
+    "git-colorkey-rgba-slice",
+    "git-colorkey-rgba-cli"
+  ],
+  "arms": {
+    "git-stock": "git/stock/bench",
+    "git-stock-cli": "git/stock/ffmpeg",
+    "git-prior": "git/prior/bench",
+    "git-prior-cli": "git/prior/ffmpeg",
+    "git-selected": "git/selected/bench",
+    "git-selected-cli": "git/selected/ffmpeg",
+    "official-stock": "official/stock/bench",
+    "official-stock-cli": "official/stock/ffmpeg",
+    "official-prior": "official/prior/bench",
+    "official-prior-cli": "official/prior/ffmpeg",
+    "official-selected": "official/selected/bench",
+    "official-selected-cli": "official/selected/ffmpeg"
+  },
+  "sources": {
+    "support": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "6eecdd97d819af6a8e81a66d52240ae57c73bf21",
+      "files": [
+        "core/runtime/README.md",
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/ambient_f64.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patch": "../sources/color-support.patch"
+    },
+    "prior": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "6eecdd97d819af6a8e81a66d52240ae57c73bf21",
+      "files": [
+        "ports/ffmpeg/avfilter/color_keys/build.py",
+        "ports/ffmpeg/avfilter/color_keys/chroma_adapter.h",
+        "ports/ffmpeg/avfilter/color_keys/color_keys_adapter.h",
+        "ports/ffmpeg/avfilter/color_keys/color_keys_vive.h",
+        "ports/ffmpeg/avfilter/color_keys/distance.vive",
+        "ports/ffmpeg/avfilter/color_keys/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/color_keys/hold.vive",
+        "ports/ffmpeg/avfilter/color_keys/key.vive",
+        "ports/ffmpeg/avfilter/color_keys/pixels.vive",
+        "ports/ffmpeg/avfilter/color_keys/rgb.vive",
+        "ports/ffmpeg/avfilter/color_keys/rgb_adapter.h"
+      ],
+      "patch": "../sources/color-prior.patch"
+    },
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "5232b67d5dcd7e9bba2f40159cf9e625c4c089b8",
+      "files": [
+        "ports/ffmpeg/avfilter/color_keys/build.py",
+        "ports/ffmpeg/avfilter/color_keys/distance.vive",
+        "ports/ffmpeg/avfilter/color_keys/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/color_keys/rgb.vive",
+        "ports/ffmpeg/avfilter/color_keys/rgb_adapter.h",
+        "ports/ffmpeg/avfilter/flow/video.py"
+      ],
+      "patch": "../sources/color-selected.patch"
+    },
+    "issuer": {
+      "issuer": "8ea18a74"
+    }
+  },
+  "compiler": "issuer"
+}

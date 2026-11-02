@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ffmpeg-port-color-filters",
+    "source": "work/2026-10-30/color-kernel-f89-color-filter-perf",
+    "title": "Registered FFmpeg color keys and holds",
+    "metrics": [
+      "registered_slice_ns",
+      "registered_graph_group_ns",
+      "process_wall_ns",
+      "child_cpu_ns",
+      "complete_framecrc"
+    ],
+    "evidence": [
+      "5232b67d5dcd7e9bba2f40159cf9e625c4c089b8:ports/ffmpeg/avfilter/color_keys/ffmpeg.patch",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/color-filters/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/color-filters/bench.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The source-matched original graph times the registered filter slice and whole graph; the separate FFmpeg command emits 12 frame CRCs from the original generated H.264 film.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-color-filters"
+      ]
+    }
+  }
+]
