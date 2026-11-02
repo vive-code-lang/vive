@@ -1,0 +1,121 @@
+{
+  "id": "subtitle-sami",
+  "title": "SAMI decoder and selected subtitle stream",
+  "scope": "The original registered sAMI decoder and selected subtitle stream. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls.",
+  "arms": {
+    "current": "current/resident",
+    "fixed": "fixed/resident",
+    "previous": "previous/resident",
+    "pristine": "pristine/resident"
+  },
+  "default_jobs": [
+    "capability"
+  ],
+  "compiler": "compiler",
+  "sources": {
+    "compiler": {
+      "issuer": "9b503186"
+    },
+    "sami": {
+      "shared": "subtitles/sami-sami",
+      "port": "sami"
+    },
+    "r38-original": {
+      "shared": "subtitles/r38-original-sami",
+      "port": "sami"
+    }
+  },
+  "original_clients": {
+    "official": {
+      "pristine": {
+        "resident": "official/pristine/resident"
+      },
+      "fixed": {
+        "resident": "official/fixed/resident"
+      },
+      "previous": {
+        "resident": "official/previous/resident"
+      },
+      "current": {
+        "resident": "official/current/resident"
+      }
+    },
+    "git": {
+      "pristine": {
+        "resident": "git/pristine/resident"
+      },
+      "fixed": {
+        "resident": "git/fixed/resident"
+      },
+      "previous": {
+        "resident": "git/previous/resident"
+      },
+      "current": {
+        "resident": "git/current/resident"
+      }
+    }
+  },
+  "registration": {
+    "clients": {
+      "resident": {
+        "file": "sami.c"
+      }
+    },
+    "profiles": {
+      "current": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/samidec"
+            ],
+            "patches": [
+              "../bindings/sami-samidec.patch"
+            ],
+            "providers": [
+              "sami"
+            ]
+          }
+        ]
+      },
+      "fixed": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/samidec"
+            ],
+            "patches": [
+              "../bindings/sami-native-samidec.patch"
+            ]
+          }
+        ]
+      },
+      "previous": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/samidec"
+            ],
+            "patches": [
+              "../bindings/r38-original-samidec.patch"
+            ],
+            "providers": [
+              "r38-original"
+            ]
+          }
+        ]
+      },
+      "pristine": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/samidec"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "default_counters": [
+    "capability"
+  ]
+}
