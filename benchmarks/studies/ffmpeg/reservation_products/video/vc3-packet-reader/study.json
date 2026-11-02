@@ -1,0 +1,64 @@
+{
+  "id": "vc3-packet-reader",
+  "title": "VC-3 AVFormat packet reading with seekable and fragmented inputs",
+  "sources": {
+    "port": {
+      "base": "7e1b99acb138512d10d965b995dfedeabc2ca9a5",
+      "revision": "afd6e4d687d6485930378bb0db745c7cfedc9f5c",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/dnxhd/build.py",
+        "ports/ffmpeg/dnxhd/dnxhd_adapter.h",
+        "ports/ffmpeg/dnxhd/dnxhd_vive.h",
+        "ports/ffmpeg/dnxhd/ffmpeg.patch",
+        "ports/ffmpeg/dnxhd/header.vive",
+        "ports/ffmpeg/dnxhd/parser.vive",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/parser_combine/build.py",
+        "ports/ffmpeg/parser_combine/combine.vive",
+        "ports/ffmpeg/parser_combine/ffmpeg.patch",
+        "ports/ffmpeg/parser_combine/parser_combine_adapter.h",
+        "ports/ffmpeg/parser_combine/parser_combine_vive.h"
+      ],
+      "directory": "source"
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "initial": "initial/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "packages": {
+    "dnxhd": "CONFIG_LIBVIVE_DNXHD",
+    "parser_combine": "CONFIG_LIBVIVE_PARSER_COMBINE"
+  },
+  "codec_objects": [
+    "dnxhd_parser",
+    "parser"
+  ],
+  "clients": {
+    "registered": "registered.c"
+  },
+  "expanded_upstream": true,
+  "inputs": {},
+  "scope": "VC-3 AVFormat packet reading with seekable and fragmented inputs in the registered FFmpeg 8.1.1 caller.",
+  "arm_issuers": {
+    "initial": "after"
+  },
+  "arm_packages": {
+    "initial": [
+      "dnxhd"
+    ]
+  },
+  "codec_headers": [
+    "dnxhddata.h"
+  ],
+  "format_objects": [
+    "dnxhddec"
+  ]
+}

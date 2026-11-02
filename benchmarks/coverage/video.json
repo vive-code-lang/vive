@@ -2022,5 +2022,29 @@
         "benchmarks/studies/ffmpeg/reservation_products/video/vp6/headers.py"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vc3-packet-reader",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/vc3-packet-reader/study.json",
+    "title": "VC-3 seekable and fragmented AVFormat packet recognition",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-packet-reader/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-packet-reader/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-packet-reader.json.gz"
+    ],
+    "cases": [],
+    "scope": "VC-3 AVFormat packet reading with seekable and fragmented inputs in the registered FFmpeg 8.1.1 caller.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vc3-packet-reader"
+      ]
+    }
   }
 ]
