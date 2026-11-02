@@ -1,0 +1,221 @@
+[
+  {
+    "id": "stdlib-vector-splice-original-marks",
+    "source": "fba438d2d:core/bench/vector-splice/profile.py",
+    "title": "Original checked vector splice on prepared word vectors",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "Callgrind guest instructions per prepared splice",
+      "full removed-word and final-vector fold witness"
+    ],
+    "evidence": [
+      "core/bench/vector-splice/README.md",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/history.json.gz",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/issued.json.gz",
+      "benchmarks/cases/stdlib/vectors/std_vector_splice/case.toml",
+      "benchmarks/studies/stdlib/prepared_vec_splice/qualification-linux.json",
+      "benchmarks/studies/stdlib/prepared_vec_splice/samples-linux.json.gz"
+    ],
+    "cases": [
+      "vector-splice-middle-one",
+      "vector-splice-grow",
+      "vector-splice-remove"
+    ],
+    "scope": "Eighteen prebuilt range/donor geometries at 4,096 and 65,536 words, each with the original checked and Rust 1.88 role. The region covers splice open, the ordered fold over removed residents and finish. The reversed fold over the entire resulting vector is verified after the stop marker. The linked native timing cases include constructing both vectors, the operation, the final fold and disposal.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_vec_splice/run.py",
+        "baseline"
+      ]
+    },
+    "studies": [
+      "stdlib-vector-splice-prepared-controls"
+    ]
+  },
+  {
+    "id": "stdlib-vector-splice-exchange-marks",
+    "source": "2e235bf64:core/bench/vector-splice/profile.py",
+    "title": "Exchange overlapping splice residents in place on prepared word vectors",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "Callgrind guest instructions per prepared splice",
+      "full removed-word and final-vector fold witness"
+    ],
+    "evidence": [
+      "core/bench/vector-splice/README.md",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/history.json.gz",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/issued.json.gz",
+      "benchmarks/cases/stdlib/vectors/std_vector_splice/case.toml",
+      "benchmarks/studies/stdlib/prepared_vec_splice/qualification-linux.json",
+      "benchmarks/studies/stdlib/prepared_vec_splice/samples-linux.json.gz"
+    ],
+    "cases": [
+      "vector-splice-middle-one",
+      "vector-splice-grow",
+      "vector-splice-remove"
+    ],
+    "scope": "Eighteen prebuilt range/donor geometries at 4,096 and 65,536 words, each with the original checked and Rust 1.88 role. The region covers splice open, the ordered fold over removed residents and finish. The reversed fold over the entire resulting vector is verified after the stop marker. The linked native timing cases include constructing both vectors, the operation, the final fold and disposal.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_vec_splice/run.py",
+        "exchange"
+      ]
+    },
+    "studies": [
+      "stdlib-vector-splice-prepared-controls"
+    ]
+  },
+  {
+    "id": "stdlib-vector-splice-single-drain-marks",
+    "source": "6cf62fbd8:core/bench/vector-splice/profile.py",
+    "title": "Single drained owner during checked vector splice on prepared word vectors",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "Callgrind guest instructions per prepared splice",
+      "full removed-word and final-vector fold witness"
+    ],
+    "evidence": [
+      "core/bench/vector-splice/README.md",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/history.json.gz",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/issued.json.gz",
+      "benchmarks/cases/stdlib/vectors/std_vector_splice/case.toml",
+      "benchmarks/studies/stdlib/prepared_vec_splice/qualification-linux.json",
+      "benchmarks/studies/stdlib/prepared_vec_splice/samples-linux.json.gz"
+    ],
+    "cases": [
+      "vector-splice-middle-one",
+      "vector-splice-grow",
+      "vector-splice-remove"
+    ],
+    "scope": "Eighteen prebuilt range/donor geometries at 4,096 and 65,536 words, each with the original checked and Rust 1.88 role. The region covers splice open, the ordered fold over removed residents and finish. The reversed fold over the entire resulting vector is verified after the stop marker. The linked native timing cases include constructing both vectors, the operation, the final fold and disposal.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_vec_splice/run.py",
+        "single-drain"
+      ]
+    },
+    "studies": [
+      "stdlib-vector-splice-prepared-controls"
+    ]
+  },
+  {
+    "id": "stdlib-vector-splice-f8-marks",
+    "source": "4d71a4516:core/bench/vector-splice/profile.py",
+    "title": "F8 compiler and checked splice source on prepared word vectors",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "Callgrind guest instructions per prepared splice",
+      "full removed-word and final-vector fold witness"
+    ],
+    "evidence": [
+      "core/bench/vector-splice/README.md",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/history.json.gz",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/issued.json.gz",
+      "benchmarks/cases/stdlib/vectors/std_vector_splice/case.toml",
+      "benchmarks/studies/stdlib/prepared_vec_splice/qualification-linux.json",
+      "benchmarks/studies/stdlib/prepared_vec_splice/samples-linux.json.gz"
+    ],
+    "cases": [
+      "vector-splice-middle-one",
+      "vector-splice-grow",
+      "vector-splice-remove"
+    ],
+    "scope": "Eighteen prebuilt range/donor geometries at 4,096 and 65,536 words, each with the original checked and Rust 1.88 role. The region covers splice open, the ordered fold over removed residents and finish. The reversed fold over the entire resulting vector is verified after the stop marker. The linked native timing cases include constructing both vectors, the operation, the final fold and disposal.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_vec_splice/run.py",
+        "f8"
+      ]
+    },
+    "studies": [
+      "stdlib-vector-splice-prepared-controls"
+    ]
+  },
+  {
+    "id": "stdlib-vector-splice-3b8-marks",
+    "source": "3553966cb:core/bench/vector-splice/profile.py",
+    "title": "3B8 compiler and checked splice source on prepared word vectors",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "Callgrind guest instructions per prepared splice",
+      "full removed-word and final-vector fold witness"
+    ],
+    "evidence": [
+      "core/bench/vector-splice/README.md",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/history.json.gz",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/issued.json.gz",
+      "benchmarks/cases/stdlib/vectors/std_vector_splice/case.toml",
+      "benchmarks/studies/stdlib/prepared_vec_splice/qualification-linux.json",
+      "benchmarks/studies/stdlib/prepared_vec_splice/samples-linux.json.gz"
+    ],
+    "cases": [
+      "vector-splice-middle-one",
+      "vector-splice-grow",
+      "vector-splice-remove"
+    ],
+    "scope": "Eighteen prebuilt range/donor geometries at 4,096 and 65,536 words, each with the original checked and Rust 1.88 role. The region covers splice open, the ordered fold over removed residents and finish. The reversed fold over the entire resulting vector is verified after the stop marker. The linked native timing cases include constructing both vectors, the operation, the final fold and disposal.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_vec_splice/run.py",
+        "3b8"
+      ]
+    },
+    "studies": [
+      "stdlib-vector-splice-prepared-controls"
+    ]
+  },
+  {
+    "id": "stdlib-vector-splice-prepared-controls",
+    "source": "core/bench/vector-splice/measure.vive",
+    "title": "Shipping splice and native controls at the original marks on prepared word vectors",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "Callgrind guest instructions per prepared splice",
+      "full removed-word and final-vector fold witness"
+    ],
+    "evidence": [
+      "core/bench/vector-splice/README.md",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/history.json.gz",
+      "benchmarks/studies/stdlib/prepared_vec_splice/inputs/issued.json.gz",
+      "benchmarks/cases/stdlib/vectors/std_vector_splice/case.toml",
+      "benchmarks/studies/stdlib/prepared_vec_splice/qualification-linux.json",
+      "benchmarks/studies/stdlib/prepared_vec_splice/samples-linux.json.gz"
+    ],
+    "cases": [
+      "vector-splice-middle-one",
+      "vector-splice-grow",
+      "vector-splice-remove"
+    ],
+    "scope": "Eighteen original prebuilt geometries under the frozen before/after issuers, Rust 1.88 Vec::splice and the native suite\u2019s Clang++ erase/insert implementation. The Clang++ donor is released inside the same marked operation. The linked native timing cases include constructing both vectors, the operation, the final fold and disposal.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_vec_splice/run.py",
+        "controls"
+      ]
+    }
+  }
+]
