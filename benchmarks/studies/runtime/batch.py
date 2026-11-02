@@ -31,7 +31,13 @@ def binaries(b, kind):
 def batch(b, kind):
     sys.path.insert(0, str(HISTORY / "pipeline"))
     original = history("batch_pipeline", "pipeline/run.py")
-    programs = binaries(b, kind)
+    if b.args.batch_products:
+        names = ["vive-index", "cpp-index", "rust-index", "cpp-app", "rust-app"]
+        if kind == "host":
+            names.append("vive-host")
+        programs = {name: b.args.batch_products.resolve() / name for name in names}
+    else:
+        programs = binaries(b, kind)
     with redirect_stdout(sys.stderr):
         expected, jobs, entries = original.corpus(b.out, job_count=32, widths=(1, 7, 23, 79, 251))
     src, dst = b.out / "input.batch", b.out / "output.index"

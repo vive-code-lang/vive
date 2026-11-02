@@ -40,3 +40,16 @@ LD_BIND_NOW=1 python3 benchmarks/studies/stdlib/ordered/replay.py iteration --in
 ```
 
 The dynamic linker can resolve `memcpy` during the first cursor clone. With eager binding it resolves that symbol before the worker starts. Compare the 9-key and 127-key controls across both compiler revisions.
+
+
+### Reuse the native batch programs
+
+Keep the first host or pipeline build with `--out`. Give the matching issuer and saved directory to `--batch-products` for subsequent runs. Both modes create a new 32-job input, check every index byte, record stage and whole-process time, and measure the real executable and named kernel sizes.
+
+```sh
+./benchmarks/bench study runtime-host -- --core "$core" --out "$work/host"
+./benchmarks/bench study runtime-host -- --core "$core" --batch-products "$work/host" \
+  --out "$work/host-observed"
+```
+
+The five-program pipeline ran in 0.352–0.353 s with its saved products. The host adds the checked generated POSIX host and ran in 0.371–0.393 s. All 15 and 18 process observations retained their original job counts, index lengths, executable sections and named symbol extents. The matching source-build commands took 14.156 s and 22.094 s. [Source and prepared batch measurements](../../results/2026-11-02-history/evidence/core/prepared-batch-products.json.gz).

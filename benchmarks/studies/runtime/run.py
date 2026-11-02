@@ -63,6 +63,9 @@ def main():
     cli.add_argument("--rustc", default=os.getenv("RUSTC", "rustc"))
     cli.add_argument("--lean", default=os.getenv("LEAN", "lean"))
     cli.add_argument("--out", type=Path, help="keep generated source, binaries, commands and JSON here")
+    if sys.argv[1:2] in (["host"], ["pipeline"]):
+        cli.add_argument("--batch-products", type=Path, default=os.getenv("VIVE_BATCH_PRODUCTS"),
+                         help="rerun the complete index and physical sizes from a matched host or pipeline build")
     if sys.argv[1:2] == ["handoff"]:
         cli.add_argument("--handoff-cohort", choices=("languages", "provider", "all", "every"), default="all")
         cli.add_argument("--swap-handoff-branches", action="store_true",
