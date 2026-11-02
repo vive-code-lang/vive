@@ -1,0 +1,90 @@
+[
+  {
+    "id": "stdlib-deque-truncate-fixed-clock",
+    "source": "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/measure.py",
+    "title": "Deque truncate and clear with fixed two-word Rust owners",
+    "metrics": [
+      "native ns per complete word or owner lifecycle",
+      "paired elapsed ratio quartiles by native link order",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation, release and refusal histories"
+    ],
+    "cases": [],
+    "evidence": [
+      "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/README.md",
+      "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/results/source-pins.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/sources.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/qualification.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/original/fixed/suffix-samples.jsonl.gz"
+    ],
+    "scope": "The checked 4134 source and Rust fixed-array owners run eight balanced pairs in each of 64 original cells. The default clocks wrapped half truncation for 4,096 owners in both native link orders.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_truncate_clock/replay.py",
+        "fixed"
+      ]
+    },
+    "requires": "Linux x86-64, Clang and Clang++ 18, Rust 1.88, Lean 4.19 and one CPU with an idle SMT sibling"
+  },
+  {
+    "id": "stdlib-deque-truncate-layout-clock",
+    "source": "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/compare_layouts.py",
+    "title": "Deque truncate and clear across fixed and boxed-slice owner layouts",
+    "metrics": [
+      "native ns per complete word or owner lifecycle",
+      "paired elapsed ratio quartiles by native link order",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation, release and refusal histories",
+      "marked guest instructions for word fill and clear"
+    ],
+    "cases": [],
+    "evidence": [
+      "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/README.md",
+      "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/results/source-pins.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/sources.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/qualification.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/original/layout/strategies-samples.jsonl.gz"
+    ],
+    "scope": "The fixed-array Rust, selected checked and boxed-slice Rust programs run all six orders in each of 64 original cells. The default clocks a 4,096-owner clear and refill in both links. The optional word diagnostic separates dense fill and bulk clear at the same native ABI.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_truncate_clock/replay.py",
+        "layout"
+      ]
+    },
+    "requires": "Linux x86-64, Clang and Clang++ 18, Rust 1.88, Lean 4.19 and one CPU with an idle SMT sibling"
+  },
+  {
+    "id": "stdlib-deque-truncate-runs-clock",
+    "source": "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/measure.py",
+    "title": "Deque suffix disposal by masked indices and two forward runs",
+    "metrics": [
+      "native ns per complete word or owner lifecycle",
+      "paired elapsed ratio quartiles by native link order",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation, release and refusal histories"
+    ],
+    "cases": [],
+    "evidence": [
+      "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/README.md",
+      "7dcd4b3bca7b242b7cbf4f680b03ffcb6c0cf16e:core/bench/deque-truncate/results/source-pins.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/sources.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/qualification.json",
+      "benchmarks/studies/stdlib/deque_truncate_clock/original/runs/strategies-samples.jsonl.gz"
+    ],
+    "scope": "The masked checked, two-forward-run checked and boxed-slice Rust programs run all six orders in each of 64 original cells. The default clocks a 4,096-word clear and wrapped 4,096-owner half truncation in both links. The two-run body and seam proof reproduce the original private Git commit.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_truncate_clock/replay.py",
+        "runs"
+      ]
+    },
+    "requires": "Linux x86-64, Clang and Clang++ 18, Rust 1.88, Lean 4.19 and one CPU with an idle SMT sibling"
+  }
+]
