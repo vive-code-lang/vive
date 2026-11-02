@@ -12,10 +12,12 @@ from .catalog import MODULE, ROOT
 GROUPS = {
     "stdlib": {"vectors", "ordered", "hash", "queues", "slices", "primitives", "read-span", "utf16-octets", "stdlib-*"},
     "ffmpeg": {"formats", "video", "audio", "audio-dispatch", "swscale", "avutil", "webp-history", "ffmpeg-*"},
-    "core": {"optimizer", "runtime", "core-footprints"},
-    "compiler": {"optimizer", "runtime", "research", "surface", "core-footprints"},
+    "core": {"optimizer", "runtime", "core-*"},
+    "surface": {"surface", "surface-*"},
+    "defradb": {"defradb", "defradb-*"},
 }
-GROUPS["ports"] = GROUPS["ffmpeg"] | {"defradb"}
+GROUPS["compiler"] = GROUPS["core"] | GROUPS["surface"] | {"research"}
+GROUPS["ports"] = GROUPS["ffmpeg"] | GROUPS["defradb"]
 
 
 def records(areas=()):
