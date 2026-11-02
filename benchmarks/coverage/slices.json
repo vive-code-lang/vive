@@ -502,7 +502,8 @@
     "evidence": [
       "core/bench/slice-edit/README.md",
       "core/bench/slice-edit/profile.py",
-      "core/bench/slice-edit/measure.rs"
+      "core/bench/slice-edit/measure.rs",
+      "benchmarks/coverage/stdlib-slice-edit-visits.json"
     ],
     "cases": [
       "std-slice-edit-words-forward",
@@ -511,7 +512,7 @@
       "std-slice-edit-owners-forward",
       "std-slice-edit-owners-permuted"
     ],
-    "scope": "The fast elapsed clock covers the same mutation region as the original guest-instruction profile. Historical instruction counts remain a separate metric."
+    "scope": "The native cases time directional and indexed mutations of word and owned residents. The original marked instruction studies are stdlib-slice-edit-marked-visits (288 ordinary source-role observations) and stdlib-slice-edit-private-handler (20 private-handler observations)."
   },
   {
     "source": "core/bench/slice-chunks/mutable/measure.vive",
@@ -576,14 +577,16 @@
     "evidence": [
       "core/bench/slice-disjoint/README.md",
       "core/bench/slice-disjoint/profile.py",
-      "core/bench/slice-disjoint/measure.rs"
+      "core/bench/slice-disjoint/measure.rs",
+      "benchmarks/coverage/stdlib-disjoint-range-clock.json",
+      "benchmarks/coverage/stdlib-borrowed-ranges.json"
     ],
     "cases": [
       "std-slice-disjoint-gapped",
       "std-slice-disjoint-nested-reversed",
       "std-slice-disjoint-overlap-refused"
     ],
-    "scope": "The fast elapsed clock covers the same mutation region as the original guest-instruction profile. Historical instruction counts remain a separate metric."
+    "scope": "The native cases time whole, nested and refused interval mutations. The stdlib-gapped-disjoint-ranges study counts marked instructions, and stdlib-disjoint-range-reversal-clock replays the separate eight-cell elapsed crossing for two reversals."
   },
   {
     "source": "core/bench/typed-slice-loans/lexical/profile_rotation.py",
