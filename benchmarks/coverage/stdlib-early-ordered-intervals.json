@@ -1,0 +1,119 @@
+[
+  {
+    "id": "stdlib-ordered-split-packed-clock",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "Packed ordered split against Rust and Clang++",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/EARLY-CLOCKS.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/early-qualification-linux.json",
+      "benchmarks/studies/stdlib/ordered_intervals/early-measurements-linux.json.gz"
+    ],
+    "cases": [
+      "btree-split-midpoint"
+    ],
+    "scope": "56 original cells, 1158 child clocks, and 448 admitted pairs. Split one ordered map or set at a borrowed key, leaving both independent trees. Setup and complete ordered readback are outside the clock.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "partition-packed-original"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-split-rank-clock",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "Ranked ordered split against packed, Rust and Clang++",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/EARLY-CLOCKS.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/early-qualification-linux.json",
+      "benchmarks/studies/stdlib/ordered_intervals/early-measurements-linux.json.gz"
+    ],
+    "cases": [
+      "btree-split-midpoint"
+    ],
+    "scope": "84 original cells, 1740 child clocks, and 672 admitted pairs. Split one ordered map or set at a borrowed key, leaving both independent trees. Setup and complete ordered readback are outside the clock.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "partition-rank-original"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-split-one-walk-clock",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "One-walk ordered split against ranked, Rust and Clang++",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/EARLY-CLOCKS.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/early-qualification-linux.json",
+      "benchmarks/studies/stdlib/ordered_intervals/early-measurements-linux.json.gz"
+    ],
+    "cases": [
+      "btree-split-midpoint"
+    ],
+    "scope": "84 original cells, 1722 child clocks, and 672 admitted pairs. Split one ordered map or set at a borrowed key, leaving both independent trees. Setup and complete ordered readback are outside the clock.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "partition-linear-original"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-child-reversal-original-clock",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "Initial child reversal against prior, Rust and Clang++",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/EARLY-CLOCKS.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/early-qualification-linux.json",
+      "benchmarks/studies/stdlib/ordered_intervals/early-measurements-linux.json.gz"
+    ],
+    "cases": [
+      "std-slice-reverse-words-prefix",
+      "std-slice-reverse-words-siblings"
+    ],
+    "scope": "60 original cells, 1424 child clocks, and 480 admitted pairs. Split one initialized vector and reverse one or both exclusive child slices. Fill and full owner/destination readback are outside the interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "reverse-words-original"
+      ]
+    }
+  }
+]

@@ -1,0 +1,916 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64",
+  "historical_products": [
+    {
+      "family": "partition-linear-original",
+      "role": "candidate",
+      "layout": "clock-first",
+      "original_bytes": 41896,
+      "reissued_bytes": 41896,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-linear-original",
+      "role": "candidate",
+      "layout": "clock-padded",
+      "original_bytes": 41896,
+      "reissued_bytes": 41896,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-linear-original",
+      "role": "previous",
+      "layout": "clock-first",
+      "original_bytes": 37792,
+      "reissued_bytes": 37792,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-linear-original",
+      "role": "previous",
+      "layout": "clock-padded",
+      "original_bytes": 37792,
+      "reissued_bytes": 37792,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-linear-original",
+      "role": "rust",
+      "layout": "clock-first",
+      "original_bytes": 4591136,
+      "reissued_bytes": 4591136,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-linear-original",
+      "role": "rust",
+      "layout": "clock-padded",
+      "original_bytes": 4591136,
+      "reissued_bytes": 4591136,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-linear-original",
+      "role": "cpp",
+      "layout": "clock-first",
+      "original_bytes": 22472,
+      "reissued_bytes": 22472,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-linear-original",
+      "role": "cpp",
+      "layout": "clock-padded",
+      "original_bytes": 22472,
+      "reissued_bytes": 22472,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-packed-original",
+      "role": "candidate",
+      "layout": "clock-first",
+      "original_bytes": 37928,
+      "reissued_bytes": 37928,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-packed-original",
+      "role": "candidate",
+      "layout": "clock-padded",
+      "original_bytes": 37928,
+      "reissued_bytes": 37928,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-packed-original",
+      "role": "rust",
+      "layout": "clock-first",
+      "original_bytes": 4591136,
+      "reissued_bytes": 4591136,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-packed-original",
+      "role": "rust",
+      "layout": "clock-padded",
+      "original_bytes": 4591136,
+      "reissued_bytes": 4591136,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-packed-original",
+      "role": "cpp",
+      "layout": "clock-first",
+      "original_bytes": 22472,
+      "reissued_bytes": 22472,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-packed-original",
+      "role": "cpp",
+      "layout": "clock-padded",
+      "original_bytes": 22472,
+      "reissued_bytes": 22472,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-rank-original",
+      "role": "candidate",
+      "layout": "clock-first",
+      "original_bytes": 37792,
+      "reissued_bytes": 37792,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-rank-original",
+      "role": "candidate",
+      "layout": "clock-padded",
+      "original_bytes": 37792,
+      "reissued_bytes": 37792,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-rank-original",
+      "role": "previous",
+      "layout": "clock-first",
+      "original_bytes": 37920,
+      "reissued_bytes": 37920,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-rank-original",
+      "role": "previous",
+      "layout": "clock-padded",
+      "original_bytes": 42016,
+      "reissued_bytes": 42016,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-rank-original",
+      "role": "rust",
+      "layout": "clock-first",
+      "original_bytes": 4591136,
+      "reissued_bytes": 4591136,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-rank-original",
+      "role": "rust",
+      "layout": "clock-padded",
+      "original_bytes": 4591136,
+      "reissued_bytes": 4591136,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-rank-original",
+      "role": "cpp",
+      "layout": "clock-first",
+      "original_bytes": 22472,
+      "reissued_bytes": 22472,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "partition-rank-original",
+      "role": "cpp",
+      "layout": "clock-padded",
+      "original_bytes": 22472,
+      "reissued_bytes": 22472,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "reverse-words-original",
+      "role": "candidate",
+      "layout": "clock-first",
+      "original_bytes": 16576,
+      "reissued_bytes": 16576,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "reverse-words-original",
+      "role": "candidate",
+      "layout": "clock-padded",
+      "original_bytes": 16576,
+      "reissued_bytes": 16576,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "reverse-words-original",
+      "role": "previous",
+      "layout": "clock-first",
+      "original_bytes": 16576,
+      "reissued_bytes": 16576,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "reverse-words-original",
+      "role": "previous",
+      "layout": "clock-padded",
+      "original_bytes": 16576,
+      "reissued_bytes": 16576,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "reverse-words-original",
+      "role": "rust",
+      "layout": "clock-first",
+      "original_bytes": 4563720,
+      "reissued_bytes": 4563720,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "reverse-words-original",
+      "role": "rust",
+      "layout": "clock-padded",
+      "original_bytes": 4563720,
+      "reissued_bytes": 4563720,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "reverse-words-original",
+      "role": "cpp",
+      "layout": "clock-first",
+      "original_bytes": 17104,
+      "reissued_bytes": 17104,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    },
+    {
+      "family": "reverse-words-original",
+      "role": "cpp",
+      "layout": "clock-padded",
+      "original_bytes": 17104,
+      "reissued_bytes": 17104,
+      "original_text_bytes": 0,
+      "reissued_text_bytes": 0,
+      "identical_text": true,
+      "identical_elf": false
+    }
+  ],
+  "selections": {
+    "partition-linear-original/normal": {
+      "id": "stdlib-ordered-split-one-walk-clock",
+      "original_source": "bc0495007919a128f59d99880a0d35ab11761186",
+      "edition": "historical",
+      "input_selection": [
+        "map-small-middle"
+      ],
+      "accepted_pairs": 24,
+      "offered_pairs": 24,
+      "physical_children": 48,
+      "comparison_cells": 6,
+      "wall_seconds": 0.31453765369951725,
+      "sample_order": "normal",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-linear-original/held": {
+      "id": "stdlib-ordered-split-one-walk-clock",
+      "original_source": "bc0495007919a128f59d99880a0d35ab11761186",
+      "edition": "historical",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 168,
+      "offered_pairs": 168,
+      "physical_children": 336,
+      "comparison_cells": 84,
+      "wall_seconds": 1.3034298568964005,
+      "sample_order": "held",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-linear-original/original": {
+      "id": "stdlib-ordered-split-one-walk-clock",
+      "original_source": "bc0495007919a128f59d99880a0d35ab11761186",
+      "edition": "historical",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 672,
+      "offered_pairs": 693,
+      "physical_children": 1386,
+      "comparison_cells": 84,
+      "wall_seconds": 335.7532968223095,
+      "sample_order": "original",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-linear-original/frozen-a": {
+      "id": "stdlib-ordered-split-one-walk-clock",
+      "original_source": "bc0495007919a128f59d99880a0d35ab11761186",
+      "edition": "unification",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 672,
+      "offered_pairs": 673,
+      "physical_children": 1346,
+      "comparison_cells": 84,
+      "wall_seconds": 22.25639160629362,
+      "sample_order": "frozen-a",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-linear-original/frozen-b": {
+      "id": "stdlib-ordered-split-one-walk-clock",
+      "original_source": "bc0495007919a128f59d99880a0d35ab11761186",
+      "edition": "unification",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 672,
+      "offered_pairs": 674,
+      "physical_children": 1348,
+      "comparison_cells": 84,
+      "wall_seconds": 22.2661562981084,
+      "sample_order": "frozen-b",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-packed-original/normal": {
+      "id": "stdlib-ordered-split-packed-clock",
+      "original_source": "367978209a2c69058931debdbb980113931a03b1",
+      "edition": "historical",
+      "input_selection": [
+        "map-small-middle"
+      ],
+      "accepted_pairs": 16,
+      "offered_pairs": 16,
+      "physical_children": 32,
+      "comparison_cells": 4,
+      "wall_seconds": 0.27978021930903196,
+      "sample_order": "normal",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-packed-original/held": {
+      "id": "stdlib-ordered-split-packed-clock",
+      "original_source": "367978209a2c69058931debdbb980113931a03b1",
+      "edition": "historical",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 112,
+      "offered_pairs": 112,
+      "physical_children": 224,
+      "comparison_cells": 56,
+      "wall_seconds": 0.9319657851010561,
+      "sample_order": "held",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-packed-original/original": {
+      "id": "stdlib-ordered-split-packed-clock",
+      "original_source": "367978209a2c69058931debdbb980113931a03b1",
+      "edition": "historical",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 448,
+      "offered_pairs": 467,
+      "physical_children": 934,
+      "comparison_cells": 56,
+      "wall_seconds": 251.04413189552724,
+      "sample_order": "original",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-packed-original/frozen-a": {
+      "id": "stdlib-ordered-split-packed-clock",
+      "original_source": "367978209a2c69058931debdbb980113931a03b1",
+      "edition": "unification",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 672,
+      "offered_pairs": 675,
+      "physical_children": 1350,
+      "comparison_cells": 84,
+      "wall_seconds": 25.340456193313003,
+      "sample_order": "frozen-a",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-packed-original/frozen-b": {
+      "id": "stdlib-ordered-split-packed-clock",
+      "original_source": "367978209a2c69058931debdbb980113931a03b1",
+      "edition": "unification",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 672,
+      "offered_pairs": 673,
+      "physical_children": 1346,
+      "comparison_cells": 84,
+      "wall_seconds": 24.538531525991857,
+      "sample_order": "frozen-b",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-rank-original/normal": {
+      "id": "stdlib-ordered-split-rank-clock",
+      "original_source": "d081923bf891282486dd805e623f442c2314c101",
+      "edition": "historical",
+      "input_selection": [
+        "map-small-middle"
+      ],
+      "accepted_pairs": 24,
+      "offered_pairs": 24,
+      "physical_children": 48,
+      "comparison_cells": 6,
+      "wall_seconds": 0.3155340664088726,
+      "sample_order": "normal",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-rank-original/held": {
+      "id": "stdlib-ordered-split-rank-clock",
+      "original_source": "d081923bf891282486dd805e623f442c2314c101",
+      "edition": "historical",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 168,
+      "offered_pairs": 168,
+      "physical_children": 336,
+      "comparison_cells": 84,
+      "wall_seconds": 1.3417536541819572,
+      "sample_order": "held",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-rank-original/original": {
+      "id": "stdlib-ordered-split-rank-clock",
+      "original_source": "d081923bf891282486dd805e623f442c2314c101",
+      "edition": "historical",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 672,
+      "offered_pairs": 701,
+      "physical_children": 1402,
+      "comparison_cells": 84,
+      "wall_seconds": 342.4267129646614,
+      "sample_order": "original",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-rank-original/frozen-a": {
+      "id": "stdlib-ordered-split-rank-clock",
+      "original_source": "d081923bf891282486dd805e623f442c2314c101",
+      "edition": "unification",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 672,
+      "offered_pairs": 673,
+      "physical_children": 1346,
+      "comparison_cells": 84,
+      "wall_seconds": 22.309225471690297,
+      "sample_order": "frozen-a",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "partition-rank-original/frozen-b": {
+      "id": "stdlib-ordered-split-rank-clock",
+      "original_source": "d081923bf891282486dd805e623f442c2314c101",
+      "edition": "unification",
+      "input_selection": [
+        "map-all-lower",
+        "map-all-upper",
+        "map-empty",
+        "map-half-mixed",
+        "map-one-lower",
+        "map-quarter-large",
+        "map-small-middle",
+        "set-all-lower",
+        "set-all-upper",
+        "set-empty",
+        "set-half-mixed",
+        "set-one-lower",
+        "set-quarter-large",
+        "set-small-middle"
+      ],
+      "accepted_pairs": 672,
+      "offered_pairs": 672,
+      "physical_children": 1344,
+      "comparison_cells": 84,
+      "wall_seconds": 21.79993465449661,
+      "sample_order": "frozen-b",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "reverse-words-original/normal": {
+      "id": "stdlib-child-reversal-original-clock",
+      "original_source": "58edececa3650cf39d620757daece9a79fb8a30f",
+      "edition": "historical",
+      "input_selection": [
+        "word-left"
+      ],
+      "accepted_pairs": 24,
+      "offered_pairs": 24,
+      "physical_children": 48,
+      "comparison_cells": 6,
+      "wall_seconds": 0.2934366213157773,
+      "sample_order": "normal",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "reverse-words-original/held": {
+      "id": "stdlib-child-reversal-original-clock",
+      "original_source": "58edececa3650cf39d620757daece9a79fb8a30f",
+      "edition": "historical",
+      "input_selection": [
+        "box-both",
+        "box-empty",
+        "box-left",
+        "box-short",
+        "box-whole",
+        "word-both",
+        "word-empty",
+        "word-left",
+        "word-short",
+        "word-whole"
+      ],
+      "accepted_pairs": 120,
+      "offered_pairs": 120,
+      "physical_children": 240,
+      "comparison_cells": 60,
+      "wall_seconds": 0.6221247557550669,
+      "sample_order": "held",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "reverse-words-original/original": {
+      "id": "stdlib-child-reversal-original-clock",
+      "original_source": "58edececa3650cf39d620757daece9a79fb8a30f",
+      "edition": "historical",
+      "input_selection": [
+        "box-both",
+        "box-empty",
+        "box-left",
+        "box-short",
+        "box-whole",
+        "word-both",
+        "word-empty",
+        "word-left",
+        "word-short",
+        "word-whole"
+      ],
+      "accepted_pairs": 480,
+      "offered_pairs": 494,
+      "physical_children": 988,
+      "comparison_cells": 60,
+      "wall_seconds": 200.141842732206,
+      "sample_order": "original",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "reverse-words-original/frozen-a": {
+      "id": "stdlib-child-reversal-original-clock",
+      "original_source": "58edececa3650cf39d620757daece9a79fb8a30f",
+      "edition": "unification",
+      "input_selection": [
+        "box-both",
+        "box-empty",
+        "box-left",
+        "box-short",
+        "box-whole",
+        "word-both",
+        "word-empty",
+        "word-left",
+        "word-short",
+        "word-whole"
+      ],
+      "accepted_pairs": 480,
+      "offered_pairs": 481,
+      "physical_children": 962,
+      "comparison_cells": 60,
+      "wall_seconds": 13.376835725270212,
+      "sample_order": "frozen-a",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    },
+    "reverse-words-original/frozen-b": {
+      "id": "stdlib-child-reversal-original-clock",
+      "original_source": "58edececa3650cf39d620757daece9a79fb8a30f",
+      "edition": "unification",
+      "input_selection": [
+        "box-both",
+        "box-empty",
+        "box-left",
+        "box-short",
+        "box-whole",
+        "word-both",
+        "word-empty",
+        "word-left",
+        "word-short",
+        "word-whole"
+      ],
+      "accepted_pairs": 480,
+      "offered_pairs": 481,
+      "physical_children": 962,
+      "comparison_cells": 60,
+      "wall_seconds": 13.259026603773236,
+      "sample_order": "frozen-b",
+      "qualified": true,
+      "layouts": [
+        "clock-first",
+        "clock-padded"
+      ]
+    }
+  },
+  "original": {
+    "cells": 284,
+    "physical_children": 6044,
+    "accepted_pairs": 2272,
+    "source_issued_text_sections_identical": 30,
+    "complete_elf_files_identical": 0
+  }
+}

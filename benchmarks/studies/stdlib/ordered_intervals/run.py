@@ -24,6 +24,13 @@ def products(args, role, layout):
 
 def frozen(original):
     config = original["config"]
+    if config["baselines"] == ["rust", "cpp"]:
+        # The earliest packed split had no previous checked actor. For the compiler
+        # comparison, give the checked pair the same input and batch as the Rust pair.
+        pairs = [(["previous", *key[1:]], *rest) for key, *rest in original["pairs"] if key[0] == "rust"]
+        table = [row | {"other": "previous"} for row in original["table"] if row["other"] == "rust"]
+        return original | {"pairs": original["pairs"] + pairs, "table": original["table"] + table,
+                           "config": config | {"baselines": ["previous", "rust", "cpp"]}}
     if "rank" not in config["baselines"]:
         return original
     # The historical partition comparison used three checked algorithms and Rust.
@@ -38,4 +45,6 @@ if __name__ == "__main__":
     cohorts = read("originals")
     defaults = {"reverse-words": "word-left", "reverse-width": "descriptor-left", "reverse-owners": "descriptor-left",
                 "partition-dedicated": "map-4096-sorted-4of8", "partition-selected": "map-65536-sorted-4of8"}
+    defaults.update({"partition-packed-original": "map-small-middle", "partition-rank-original": "map-small-middle",
+                     "partition-linear-original": "map-small-middle", "reverse-words-original": "word-left"})
     run(tuple(cohorts), defaults, grade, products, "VIVE_ORDERED_INTERVAL_CACHE", "ordered-intervals", frozen)

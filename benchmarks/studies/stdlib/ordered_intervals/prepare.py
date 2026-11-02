@@ -30,7 +30,7 @@ def specification(family, role):
     checked = "vive" if role in ("candidate", "before", "after") else role
     graph = read("source-graphs")["roles"][family + "/" + checked]
     revision = {"before": BEFORE, "after": AFTER}.get(role, graph["issuer"])
-    operation = "partition" if family.startswith("partition-") else "word" if family == "reverse-words" else "descriptor"
+    operation = "partition" if family.startswith("partition-") else "word" if family.startswith("reverse-words") else "descriptor"
     return graph, revision, operation
 
 

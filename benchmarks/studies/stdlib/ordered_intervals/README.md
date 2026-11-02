@@ -52,3 +52,5 @@ python3 benchmarks/studies/stdlib/ordered_intervals/shipping_split.py \
 ```
 
 The shipping library transfers or repacks residents around interior pivots. The issue tracks subtree or page transfer with independent readback and allocation-refusal checks. [Interior split investigation #247](https://github.com/vive-code-lang/vive/issues/247)
+
+The [earlier ordered source clocks](EARLY-CLOCKS.md) measure the packed, ranked and one-walk splits and the initial word/owner child reversal under their own original source and placements.
