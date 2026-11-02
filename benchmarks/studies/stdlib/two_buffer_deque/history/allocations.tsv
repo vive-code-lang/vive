@@ -1,0 +1,1009 @@
+kind	n	mode	arm	allocations	frees	resizes	requested_bytes	peak_live_bytes	initial_caps	peak_caps	close_caps	live_at_close	zero_alloc_pop_attempts
+words	0	0	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	0	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	0	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	1
+words	0	1	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	1	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	1	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	1
+words	0	2	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	2	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	2	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	1
+words	0	3	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	0
+words	0	3	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	0
+words	0	3	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	0
+words	0	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	0
+words	0	4	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	4	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	4	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	1
+words	0	5	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	5	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	5	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+words	0	5	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	1
+words	1	0	two	2	2	0	16	16	[1, 1]	[1, 1]	[1, 1]	0	2
+words	1	0	ring	1	1	0	9	9	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	0	rust	1	1	0	8	8	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	2
+words	1	1	two	2	2	0	16	16	[1, 1]	[1, 1]	[1, 1]	0	2
+words	1	1	ring	1	1	0	9	9	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	1	rust	1	1	0	8	8	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	2
+words	1	2	two	2	2	0	16	16	[1, 1]	[1, 1]	[1, 1]	0	2
+words	1	2	ring	1	1	0	9	9	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	2	rust	1	1	0	8	8	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	2
+words	1	3	two	2	2	0	16	16	[1, 1]	[1, 1]	[1, 1]	1	0
+words	1	3	ring	1	1	0	9	9	[1, 0]	[1, 0]	[1, 0]	1	0
+words	1	3	rust	1	1	0	8	8	[1, 0]	[1, 0]	[1, 0]	1	0
+words	1	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	1	0
+words	1	4	two	2	2	0	16	16	[1, 1]	[1, 1]	[1, 1]	0	2
+words	1	4	ring	1	1	0	9	9	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	4	rust	1	1	0	8	8	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	2
+words	1	5	two	2	2	0	16	16	[1, 1]	[1, 1]	[1, 1]	0	2
+words	1	5	ring	1	1	0	9	9	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	5	rust	1	1	0	8	8	[1, 0]	[1, 0]	[1, 0]	0	2
+words	1	5	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	2
+words	2	0	two	2	2	0	32	32	[2, 2]	[2, 2]	[2, 2]	0	3
+words	2	0	ring	1	1	0	18	18	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	0	rust	1	1	0	16	16	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	3
+words	2	1	two	2	2	0	32	32	[2, 2]	[2, 2]	[2, 2]	0	3
+words	2	1	ring	1	1	0	18	18	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	1	rust	1	1	0	16	16	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	3
+words	2	2	two	2	2	0	32	32	[2, 2]	[2, 2]	[2, 2]	0	3
+words	2	2	ring	1	1	0	18	18	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	2	rust	1	1	0	16	16	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	3
+words	2	3	two	2	2	0	32	32	[2, 2]	[2, 2]	[2, 2]	2	0
+words	2	3	ring	1	1	0	18	18	[2, 0]	[2, 0]	[2, 0]	2	0
+words	2	3	rust	1	1	0	16	16	[2, 0]	[2, 0]	[2, 0]	2	0
+words	2	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	2	0
+words	2	4	two	2	2	0	32	32	[2, 2]	[2, 2]	[2, 2]	0	3
+words	2	4	ring	1	1	0	18	18	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	4	rust	1	1	0	16	16	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	3
+words	2	5	two	2	2	0	32	32	[2, 2]	[2, 2]	[2, 2]	0	3
+words	2	5	ring	1	1	0	18	18	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	5	rust	1	1	0	16	16	[2, 0]	[2, 0]	[2, 0]	0	3
+words	2	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	3
+words	3	0	two	2	2	0	48	48	[3, 3]	[3, 3]	[3, 3]	0	4
+words	3	0	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	4
+words	3	0	rust	1	1	0	24	24	[3, 0]	[3, 0]	[3, 0]	0	4
+words	3	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	4
+words	3	1	two	2	2	0	48	48	[3, 3]	[3, 3]	[3, 3]	0	4
+words	3	1	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	4
+words	3	1	rust	1	1	0	24	24	[3, 0]	[3, 0]	[3, 0]	0	4
+words	3	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	4
+words	3	2	two	2	2	0	48	48	[3, 3]	[3, 3]	[3, 3]	0	4
+words	3	2	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	4
+words	3	2	rust	1	1	0	24	24	[3, 0]	[3, 0]	[3, 0]	0	4
+words	3	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	4
+words	3	3	two	2	2	0	48	48	[3, 3]	[3, 3]	[3, 3]	3	0
+words	3	3	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	3	0
+words	3	3	rust	1	1	0	24	24	[3, 0]	[3, 0]	[3, 0]	3	0
+words	3	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	3	0
+words	3	4	two	2	2	0	48	48	[3, 3]	[3, 3]	[3, 3]	0	4
+words	3	4	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	4
+words	3	4	rust	1	1	0	24	24	[3, 0]	[3, 0]	[3, 0]	0	4
+words	3	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	4
+words	3	5	two	2	2	0	48	48	[3, 3]	[3, 3]	[3, 3]	0	4
+words	3	5	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	4
+words	3	5	rust	1	1	0	24	24	[3, 0]	[3, 0]	[3, 0]	0	4
+words	3	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	4
+words	4	0	two	2	2	0	64	64	[4, 4]	[4, 4]	[4, 4]	0	5
+words	4	0	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	0	rust	1	1	0	32	32	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	5
+words	4	1	two	2	2	0	64	64	[4, 4]	[4, 4]	[4, 4]	0	5
+words	4	1	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	1	rust	1	1	0	32	32	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	5
+words	4	2	two	2	2	0	64	64	[4, 4]	[4, 4]	[4, 4]	0	5
+words	4	2	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	2	rust	1	1	0	32	32	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	5
+words	4	3	two	2	2	0	64	64	[4, 4]	[4, 4]	[4, 4]	3	1
+words	4	3	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	3	1
+words	4	3	rust	1	1	0	32	32	[4, 0]	[4, 0]	[4, 0]	3	1
+words	4	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	3	1
+words	4	4	two	2	2	0	64	64	[4, 4]	[4, 4]	[4, 4]	0	5
+words	4	4	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	4	rust	1	1	0	32	32	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	5
+words	4	5	two	2	2	0	64	64	[4, 4]	[4, 4]	[4, 4]	0	5
+words	4	5	ring	1	1	0	36	36	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	5	rust	1	1	0	32	32	[4, 0]	[4, 0]	[4, 0]	0	5
+words	4	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	5
+words	5	0	two	2	2	0	80	80	[5, 5]	[5, 5]	[5, 5]	0	6
+words	5	0	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	6
+words	5	0	rust	1	1	0	40	40	[5, 0]	[5, 0]	[5, 0]	0	6
+words	5	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	6
+words	5	1	two	2	2	0	80	80	[5, 5]	[5, 5]	[5, 5]	0	6
+words	5	1	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	6
+words	5	1	rust	1	1	0	40	40	[5, 0]	[5, 0]	[5, 0]	0	6
+words	5	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	6
+words	5	2	two	2	2	0	80	80	[5, 5]	[5, 5]	[5, 5]	0	6
+words	5	2	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	6
+words	5	2	rust	1	1	0	40	40	[5, 0]	[5, 0]	[5, 0]	0	6
+words	5	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	6
+words	5	3	two	2	2	0	80	80	[5, 5]	[5, 5]	[5, 5]	4	1
+words	5	3	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	4	1
+words	5	3	rust	1	1	0	40	40	[5, 0]	[5, 0]	[5, 0]	4	1
+words	5	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	4	1
+words	5	4	two	2	2	0	80	80	[5, 5]	[5, 5]	[5, 5]	0	6
+words	5	4	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	6
+words	5	4	rust	1	1	0	40	40	[5, 0]	[5, 0]	[5, 0]	0	6
+words	5	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	6
+words	5	5	two	2	2	0	80	80	[5, 5]	[5, 5]	[5, 5]	0	6
+words	5	5	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	6
+words	5	5	rust	1	1	0	40	40	[5, 0]	[5, 0]	[5, 0]	0	6
+words	5	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	6
+words	6	0	two	2	2	0	96	96	[6, 6]	[6, 6]	[6, 6]	0	7
+words	6	0	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	7
+words	6	0	rust	1	1	0	48	48	[6, 0]	[6, 0]	[6, 0]	0	7
+words	6	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	7
+words	6	1	two	2	2	0	96	96	[6, 6]	[6, 6]	[6, 6]	0	7
+words	6	1	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	7
+words	6	1	rust	1	1	0	48	48	[6, 0]	[6, 0]	[6, 0]	0	7
+words	6	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	7
+words	6	2	two	2	2	0	96	96	[6, 6]	[6, 6]	[6, 6]	0	7
+words	6	2	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	7
+words	6	2	rust	1	1	0	48	48	[6, 0]	[6, 0]	[6, 0]	0	7
+words	6	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	7
+words	6	3	two	2	2	0	96	96	[6, 6]	[6, 6]	[6, 6]	5	1
+words	6	3	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	5	1
+words	6	3	rust	1	1	0	48	48	[6, 0]	[6, 0]	[6, 0]	5	1
+words	6	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	5	1
+words	6	4	two	2	2	0	96	96	[6, 6]	[6, 6]	[6, 6]	0	7
+words	6	4	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	7
+words	6	4	rust	1	1	0	48	48	[6, 0]	[6, 0]	[6, 0]	0	7
+words	6	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	7
+words	6	5	two	2	2	0	96	96	[6, 6]	[6, 6]	[6, 6]	0	7
+words	6	5	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	7
+words	6	5	rust	1	1	0	48	48	[6, 0]	[6, 0]	[6, 0]	0	7
+words	6	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	7
+words	7	0	two	2	2	0	112	112	[7, 7]	[7, 7]	[7, 7]	0	8
+words	7	0	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	8
+words	7	0	rust	1	1	0	56	56	[7, 0]	[7, 0]	[7, 0]	0	8
+words	7	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	8
+words	7	1	two	2	2	0	112	112	[7, 7]	[7, 7]	[7, 7]	0	8
+words	7	1	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	8
+words	7	1	rust	1	1	0	56	56	[7, 0]	[7, 0]	[7, 0]	0	8
+words	7	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	8
+words	7	2	two	2	2	0	112	112	[7, 7]	[7, 7]	[7, 7]	0	8
+words	7	2	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	8
+words	7	2	rust	1	1	0	56	56	[7, 0]	[7, 0]	[7, 0]	0	8
+words	7	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	8
+words	7	3	two	2	2	0	112	112	[7, 7]	[7, 7]	[7, 7]	6	1
+words	7	3	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	6	1
+words	7	3	rust	1	1	0	56	56	[7, 0]	[7, 0]	[7, 0]	6	1
+words	7	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	6	1
+words	7	4	two	2	2	0	112	112	[7, 7]	[7, 7]	[7, 7]	0	8
+words	7	4	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	8
+words	7	4	rust	1	1	0	56	56	[7, 0]	[7, 0]	[7, 0]	0	8
+words	7	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	8
+words	7	5	two	2	2	0	112	112	[7, 7]	[7, 7]	[7, 7]	0	8
+words	7	5	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	8
+words	7	5	rust	1	1	0	56	56	[7, 0]	[7, 0]	[7, 0]	0	8
+words	7	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	8
+words	8	0	two	2	2	0	128	128	[8, 8]	[8, 8]	[8, 8]	0	9
+words	8	0	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	0	rust	1	1	0	64	64	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	9
+words	8	1	two	2	2	0	128	128	[8, 8]	[8, 8]	[8, 8]	0	9
+words	8	1	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	1	rust	1	1	0	64	64	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	9
+words	8	2	two	2	2	0	128	128	[8, 8]	[8, 8]	[8, 8]	0	9
+words	8	2	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	2	rust	1	1	0	64	64	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	9
+words	8	3	two	2	2	0	128	128	[8, 8]	[8, 8]	[8, 8]	6	2
+words	8	3	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	6	2
+words	8	3	rust	1	1	0	64	64	[8, 0]	[8, 0]	[8, 0]	6	2
+words	8	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	6	2
+words	8	4	two	2	2	0	128	128	[8, 8]	[8, 8]	[8, 8]	0	9
+words	8	4	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	4	rust	1	1	0	64	64	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	9
+words	8	5	two	2	2	0	128	128	[8, 8]	[8, 8]	[8, 8]	0	9
+words	8	5	ring	1	1	0	72	72	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	5	rust	1	1	0	64	64	[8, 0]	[8, 0]	[8, 0]	0	9
+words	8	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	9
+words	9	0	two	2	2	0	144	144	[9, 9]	[9, 9]	[9, 9]	0	10
+words	9	0	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	10
+words	9	0	rust	1	1	0	72	72	[9, 0]	[9, 0]	[9, 0]	0	10
+words	9	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	10
+words	9	1	two	2	2	0	144	144	[9, 9]	[9, 9]	[9, 9]	0	10
+words	9	1	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	10
+words	9	1	rust	1	1	0	72	72	[9, 0]	[9, 0]	[9, 0]	0	10
+words	9	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	10
+words	9	2	two	2	2	0	144	144	[9, 9]	[9, 9]	[9, 9]	0	10
+words	9	2	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	10
+words	9	2	rust	1	1	0	72	72	[9, 0]	[9, 0]	[9, 0]	0	10
+words	9	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	10
+words	9	3	two	2	2	0	144	144	[9, 9]	[9, 9]	[9, 9]	7	2
+words	9	3	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	7	2
+words	9	3	rust	1	1	0	72	72	[9, 0]	[9, 0]	[9, 0]	7	2
+words	9	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	7	2
+words	9	4	two	2	2	0	144	144	[9, 9]	[9, 9]	[9, 9]	0	10
+words	9	4	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	10
+words	9	4	rust	1	1	0	72	72	[9, 0]	[9, 0]	[9, 0]	0	10
+words	9	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	10
+words	9	5	two	2	2	0	144	144	[9, 9]	[9, 9]	[9, 9]	0	10
+words	9	5	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	10
+words	9	5	rust	1	1	0	72	72	[9, 0]	[9, 0]	[9, 0]	0	10
+words	9	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	10
+words	15	0	two	2	2	0	240	240	[15, 15]	[15, 15]	[15, 15]	0	16
+words	15	0	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	16
+words	15	0	rust	1	1	0	120	120	[15, 0]	[15, 0]	[15, 0]	0	16
+words	15	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	16
+words	15	1	two	2	2	0	240	240	[15, 15]	[15, 15]	[15, 15]	0	16
+words	15	1	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	16
+words	15	1	rust	1	1	0	120	120	[15, 0]	[15, 0]	[15, 0]	0	16
+words	15	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	16
+words	15	2	two	2	2	0	240	240	[15, 15]	[15, 15]	[15, 15]	0	16
+words	15	2	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	16
+words	15	2	rust	1	1	0	120	120	[15, 0]	[15, 0]	[15, 0]	0	16
+words	15	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	16
+words	15	3	two	2	2	0	240	240	[15, 15]	[15, 15]	[15, 15]	12	3
+words	15	3	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	12	3
+words	15	3	rust	1	1	0	120	120	[15, 0]	[15, 0]	[15, 0]	12	3
+words	15	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	12	3
+words	15	4	two	2	2	0	240	240	[15, 15]	[15, 15]	[15, 15]	0	16
+words	15	4	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	16
+words	15	4	rust	1	1	0	120	120	[15, 0]	[15, 0]	[15, 0]	0	16
+words	15	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	16
+words	15	5	two	2	2	0	240	240	[15, 15]	[15, 15]	[15, 15]	0	16
+words	15	5	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	16
+words	15	5	rust	1	1	0	120	120	[15, 0]	[15, 0]	[15, 0]	0	16
+words	15	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	16
+words	16	0	two	2	2	0	256	256	[16, 16]	[16, 16]	[16, 16]	0	17
+words	16	0	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	0	rust	1	1	0	128	128	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	17
+words	16	1	two	2	2	0	256	256	[16, 16]	[16, 16]	[16, 16]	0	17
+words	16	1	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	1	rust	1	1	0	128	128	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	17
+words	16	2	two	2	2	0	256	256	[16, 16]	[16, 16]	[16, 16]	0	17
+words	16	2	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	2	rust	1	1	0	128	128	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	17
+words	16	3	two	2	2	0	256	256	[16, 16]	[16, 16]	[16, 16]	12	4
+words	16	3	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	12	4
+words	16	3	rust	1	1	0	128	128	[16, 0]	[16, 0]	[16, 0]	12	4
+words	16	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	12	4
+words	16	4	two	2	2	0	256	256	[16, 16]	[16, 16]	[16, 16]	0	17
+words	16	4	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	4	rust	1	1	0	128	128	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	17
+words	16	5	two	2	2	0	256	256	[16, 16]	[16, 16]	[16, 16]	0	17
+words	16	5	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	5	rust	1	1	0	128	128	[16, 0]	[16, 0]	[16, 0]	0	17
+words	16	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	17
+words	17	0	two	2	2	1	512	384	[16, 16]	[16, 32]	[16, 32]	0	18
+words	17	0	ring	1	1	1	432	288	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	0	rust	1	1	1	384	256	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	0	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	18
+words	17	1	two	2	2	1	512	384	[16, 16]	[16, 32]	[16, 32]	0	18
+words	17	1	ring	1	1	1	432	288	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	1	rust	1	1	1	384	256	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	1	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	18
+words	17	2	two	2	2	1	512	384	[16, 16]	[16, 32]	[16, 32]	0	18
+words	17	2	ring	1	1	1	432	288	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	2	rust	1	1	1	384	256	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	2	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	18
+words	17	3	two	2	2	0	256	256	[16, 16]	[16, 16]	[16, 16]	13	4
+words	17	3	ring	1	1	0	144	144	[16, 0]	[16, 0]	[16, 0]	13	4
+words	17	3	rust	1	1	0	128	128	[16, 0]	[16, 0]	[16, 0]	13	4
+words	17	3	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	13	4
+words	17	4	two	2	2	1	512	384	[16, 16]	[16, 32]	[16, 32]	0	18
+words	17	4	ring	1	1	1	432	288	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	4	rust	1	1	1	384	256	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	4	cpp	2	2	0	576	576	unavailable	unavailable	unavailable	0	18
+words	17	5	two	2	2	0	256	256	[16, 16]	[16, 16]	[16, 16]	0	18
+words	17	5	ring	1	1	1	432	288	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	5	rust	1	1	1	384	256	[16, 0]	[32, 0]	[32, 0]	0	18
+words	17	5	cpp	3	3	0	1088	1088	unavailable	unavailable	unavailable	0	18
+words	255	0	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	256
+words	255	0	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	0	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	0	cpp	5	5	0	2112	2112	unavailable	unavailable	unavailable	0	256
+words	255	1	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	256
+words	255	1	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	1	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	1	cpp	5	5	0	2112	2112	unavailable	unavailable	unavailable	0	256
+words	255	2	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	256
+words	255	2	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	2	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	2	cpp	5	5	0	2112	2112	unavailable	unavailable	unavailable	0	256
+words	255	3	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	192	63
+words	255	3	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	192	63
+words	255	3	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	192	63
+words	255	3	cpp	5	5	0	2112	2112	unavailable	unavailable	unavailable	192	63
+words	255	4	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	256
+words	255	4	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	4	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	4	cpp	5	5	0	2112	2112	unavailable	unavailable	unavailable	0	256
+words	255	5	two	2	2	6	3840	2048	[16, 16]	[128, 128]	[128, 128]	0	256
+words	255	5	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	5	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	256
+words	255	5	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	256
+words	256	0	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	257
+words	256	0	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	0	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	0	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	257
+words	256	1	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	257
+words	256	1	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	1	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	1	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	257
+words	256	2	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	257
+words	256	2	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	2	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	2	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	257
+words	256	3	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	192	64
+words	256	3	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	192	64
+words	256	3	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	192	64
+words	256	3	cpp	6	6	0	2624	2112	unavailable	unavailable	unavailable	192	64
+words	256	4	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	257
+words	256	4	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	4	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	4	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	257
+words	256	5	two	2	2	6	3840	2048	[16, 16]	[128, 128]	[128, 128]	0	257
+words	256	5	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	5	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	257
+words	256	5	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	257
+words	257	0	two	2	2	9	12032	6144	[16, 16]	[256, 512]	[256, 512]	0	258
+words	257	0	ring	1	1	5	9072	4608	[16, 0]	[512, 0]	[512, 0]	0	258
+words	257	0	rust	1	1	5	8064	4096	[16, 0]	[512, 0]	[512, 0]	0	258
+words	257	0	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	258
+words	257	1	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	258
+words	257	1	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	258
+words	257	1	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	258
+words	257	1	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	258
+words	257	2	two	2	2	9	12032	6144	[16, 16]	[256, 512]	[256, 512]	0	258
+words	257	2	ring	1	1	5	9072	4608	[16, 0]	[512, 0]	[512, 0]	0	258
+words	257	2	rust	1	1	5	8064	4096	[16, 0]	[512, 0]	[512, 0]	0	258
+words	257	2	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	258
+words	257	3	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	193	64
+words	257	3	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	193	64
+words	257	3	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	193	64
+words	257	3	cpp	6	6	0	2624	2112	unavailable	unavailable	unavailable	193	64
+words	257	4	two	2	2	9	12032	6144	[16, 16]	[256, 512]	[256, 512]	0	258
+words	257	4	ring	1	1	5	9072	4608	[16, 0]	[512, 0]	[512, 0]	0	258
+words	257	4	rust	1	1	5	8064	4096	[16, 0]	[512, 0]	[512, 0]	0	258
+words	257	4	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	258
+words	257	5	two	2	2	8	7936	4096	[16, 16]	[256, 256]	[256, 256]	0	258
+words	257	5	ring	1	1	5	9072	4608	[16, 0]	[512, 0]	[512, 0]	0	258
+words	257	5	rust	1	1	5	8064	4096	[16, 0]	[512, 0]	[512, 0]	0	258
+words	257	5	cpp	6	6	0	2624	2624	unavailable	unavailable	unavailable	0	258
+words	1023	0	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	0	1024
+words	1023	0	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+words	1023	0	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+words	1023	0	cpp	19	19	0	8704	8496	unavailable	unavailable	unavailable	0	1024
+words	1023	1	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	1024
+words	1023	1	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	1024
+words	1023	1	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	1024
+words	1023	1	cpp	17	17	0	8256	2624	unavailable	unavailable	unavailable	0	1024
+words	1023	2	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	0	1024
+words	1023	2	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+words	1023	2	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+words	1023	2	cpp	19	19	0	8704	8496	unavailable	unavailable	unavailable	0	1024
+words	1023	3	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	768	255
+words	1023	3	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	768	255
+words	1023	3	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	768	255
+words	1023	3	cpp	19	19	0	8704	6960	unavailable	unavailable	unavailable	768	255
+words	1023	4	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	0	1024
+words	1023	4	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+words	1023	4	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+words	1023	4	cpp	19	19	0	8704	8496	unavailable	unavailable	unavailable	0	1024
+words	1023	5	two	2	2	10	16128	8192	[16, 16]	[512, 512]	[512, 512]	0	1024
+words	1023	5	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+words	1023	5	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+words	1023	5	cpp	19	19	0	8912	8848	unavailable	unavailable	unavailable	0	1024
+words	1024	0	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	0	1025
+words	1024	0	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+words	1024	0	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+words	1024	0	cpp	20	20	0	9216	9008	unavailable	unavailable	unavailable	0	1025
+words	1024	1	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	1025
+words	1024	1	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	1025
+words	1024	1	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	1025
+words	1024	1	cpp	18	18	0	8768	2624	unavailable	unavailable	unavailable	0	1025
+words	1024	2	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	0	1025
+words	1024	2	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+words	1024	2	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+words	1024	2	cpp	20	20	0	9216	9008	unavailable	unavailable	unavailable	0	1025
+words	1024	3	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	768	256
+words	1024	3	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	768	256
+words	1024	3	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	768	256
+words	1024	3	cpp	20	20	0	9216	6960	unavailable	unavailable	unavailable	768	256
+words	1024	4	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	0	1025
+words	1024	4	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+words	1024	4	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+words	1024	4	cpp	20	20	0	9216	9008	unavailable	unavailable	unavailable	0	1025
+words	1024	5	two	2	2	10	16128	8192	[16, 16]	[512, 512]	[512, 512]	0	1025
+words	1024	5	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+words	1024	5	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+words	1024	5	cpp	19	19	0	8912	8848	unavailable	unavailable	unavailable	0	1025
+words	1025	0	two	2	2	13	48896	24576	[16, 16]	[1024, 2048]	[1024, 2048]	0	1026
+words	1025	0	ring	1	1	7	36720	18432	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+words	1025	0	rust	1	1	7	32640	16384	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+words	1025	0	cpp	20	20	0	9216	9008	unavailable	unavailable	unavailable	0	1026
+words	1025	1	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	1026
+words	1025	1	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	1026
+words	1025	1	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	1026
+words	1025	1	cpp	18	18	0	8768	2624	unavailable	unavailable	unavailable	0	1026
+words	1025	2	two	2	2	13	48896	24576	[16, 16]	[1024, 2048]	[1024, 2048]	0	1026
+words	1025	2	ring	1	1	7	36720	18432	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+words	1025	2	rust	1	1	7	32640	16384	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+words	1025	2	cpp	20	20	0	9216	9008	unavailable	unavailable	unavailable	0	1026
+words	1025	3	two	2	2	11	24320	12288	[16, 16]	[512, 1024]	[512, 1024]	769	256
+words	1025	3	ring	1	1	6	18288	9216	[16, 0]	[1024, 0]	[1024, 0]	769	256
+words	1025	3	rust	1	1	6	16256	8192	[16, 0]	[1024, 0]	[1024, 0]	769	256
+words	1025	3	cpp	20	20	0	9216	6960	unavailable	unavailable	unavailable	769	256
+words	1025	4	two	2	2	13	48896	24576	[16, 16]	[1024, 2048]	[1024, 2048]	0	1026
+words	1025	4	ring	1	1	7	36720	18432	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+words	1025	4	rust	1	1	7	32640	16384	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+words	1025	4	cpp	20	20	0	9216	9008	unavailable	unavailable	unavailable	0	1026
+words	1025	5	two	2	2	12	32512	16384	[16, 16]	[1024, 1024]	[1024, 1024]	0	1026
+words	1025	5	ring	1	1	7	36720	18432	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+words	1025	5	rust	1	1	7	32640	16384	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+words	1025	5	cpp	19	19	0	8912	8848	unavailable	unavailable	unavailable	0	1026
+words	4096	0	two	2	2	15	98048	49152	[16, 16]	[2048, 4096]	[2048, 4096]	0	4097
+words	4096	0	ring	1	1	8	73584	36864	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+words	4096	0	rust	1	1	8	65408	32768	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+words	4096	0	cpp	70	70	0	35680	34544	unavailable	unavailable	unavailable	0	4097
+words	4096	1	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	4097
+words	4096	1	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	4097
+words	4096	1	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	4097
+words	4096	1	cpp	66	66	0	33344	2624	unavailable	unavailable	unavailable	0	4097
+words	4096	2	two	2	2	13	48896	24576	[16, 16]	[1024, 2048]	[1024, 2048]	0	4097
+words	4096	2	ring	1	1	7	36720	18432	[16, 0]	[2048, 0]	[2048, 0]	0	4097
+words	4096	2	rust	1	1	7	32640	16384	[16, 0]	[2048, 0]	[2048, 0]	0	4097
+words	4096	2	cpp	68	68	0	33792	9520	unavailable	unavailable	unavailable	0	4097
+words	4096	3	two	2	2	15	98048	49152	[16, 16]	[2048, 4096]	[2048, 4096]	3072	1024
+words	4096	3	ring	1	1	8	73584	36864	[16, 0]	[4096, 0]	[4096, 0]	3072	1024
+words	4096	3	rust	1	1	8	65408	32768	[16, 0]	[4096, 0]	[4096, 0]	3072	1024
+words	4096	3	cpp	69	69	0	34416	25712	unavailable	unavailable	unavailable	3072	1024
+words	4096	4	two	2	2	15	98048	49152	[16, 16]	[2048, 4096]	[2048, 4096]	0	4097
+words	4096	4	ring	1	1	8	73584	36864	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+words	4096	4	rust	1	1	8	65408	32768	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+words	4096	4	cpp	70	70	0	35680	34544	unavailable	unavailable	unavailable	0	4097
+words	4096	5	two	2	2	14	65280	32768	[16, 16]	[2048, 2048]	[2048, 2048]	0	4097
+words	4096	5	ring	1	1	8	73584	36864	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+words	4096	5	rust	1	1	8	65408	32768	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+words	4096	5	cpp	69	69	0	34416	33904	unavailable	unavailable	unavailable	0	4097
+words	65536	0	two	2	2	23	1572608	786432	[16, 16]	[32768, 65536]	[32768, 65536]	0	65537
+words	65536	0	ring	1	1	12	1179504	589824	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+words	65536	0	rust	1	1	12	1048448	524288	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+words	65536	0	cpp	1034	1034	0	565536	545264	unavailable	unavailable	unavailable	0	65537
+words	65536	1	two	2	2	7	5888	3072	[16, 16]	[128, 256]	[128, 256]	0	65537
+words	65536	1	ring	1	1	4	4464	2304	[16, 0]	[256, 0]	[256, 0]	0	65537
+words	65536	1	rust	1	1	4	3968	2048	[16, 0]	[256, 0]	[256, 0]	0	65537
+words	65536	1	cpp	1026	1026	0	524864	2624	unavailable	unavailable	unavailable	0	65537
+words	65536	2	two	2	2	13	48896	24576	[16, 16]	[1024, 2048]	[1024, 2048]	0	65537
+words	65536	2	ring	1	1	7	36720	18432	[16, 0]	[2048, 0]	[2048, 0]	0	65537
+words	65536	2	rust	1	1	7	32640	16384	[16, 0]	[2048, 0]	[2048, 0]	0	65537
+words	65536	2	cpp	1028	1028	0	525312	9520	unavailable	unavailable	unavailable	0	65537
+words	65536	3	two	2	2	23	1572608	786432	[16, 16]	[32768, 65536]	[32768, 65536]	49152	16384
+words	65536	3	ring	1	1	12	1179504	589824	[16, 0]	[65536, 0]	[65536, 0]	49152	16384
+words	65536	3	rust	1	1	12	1048448	524288	[16, 0]	[65536, 0]	[65536, 0]	49152	16384
+words	65536	3	cpp	1033	1033	0	545072	403952	unavailable	unavailable	unavailable	49152	16384
+words	65536	4	two	2	2	23	1572608	786432	[16, 16]	[32768, 65536]	[32768, 65536]	0	65537
+words	65536	4	ring	1	1	12	1179504	589824	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+words	65536	4	rust	1	1	12	1048448	524288	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+words	65536	4	cpp	1034	1034	0	565536	545264	unavailable	unavailable	unavailable	0	65537
+words	65536	5	two	2	2	22	1048320	524288	[16, 16]	[32768, 32768]	[32768, 32768]	0	65537
+words	65536	5	ring	1	1	12	1179504	589824	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+words	65536	5	rust	1	1	12	1048448	524288	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+words	65536	5	cpp	1033	1033	0	545072	535024	unavailable	unavailable	unavailable	0	65537
+owners	0	0	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	0	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	0	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	0	cpp	2	2	0	568	568	unavailable	unavailable	unavailable	0	1
+owners	0	1	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	1	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	1	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	1	cpp	2	2	0	568	568	unavailable	unavailable	unavailable	0	1
+owners	0	2	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	2	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	2	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	2	cpp	2	2	0	568	568	unavailable	unavailable	unavailable	0	1
+owners	0	3	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	0
+owners	0	3	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	0
+owners	0	3	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	0
+owners	0	3	cpp	2	2	0	568	568	unavailable	unavailable	unavailable	0	0
+owners	0	4	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	4	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	4	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	4	cpp	2	2	0	568	568	unavailable	unavailable	unavailable	0	1
+owners	0	5	two	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	5	ring	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	5	rust	0	0	0	0	0	[0, 0]	[0, 0]	[0, 0]	0	1
+owners	0	5	cpp	2	2	0	568	568	unavailable	unavailable	unavailable	0	1
+owners	1	0	two	3	3	0	48	48	[1, 1]	[1, 1]	[1, 1]	0	2
+owners	1	0	ring	2	2	0	33	33	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	0	rust	2	2	0	32	32	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	0	cpp	3	3	0	584	584	unavailable	unavailable	unavailable	0	2
+owners	1	1	two	3	3	0	48	48	[1, 1]	[1, 1]	[1, 1]	0	2
+owners	1	1	ring	2	2	0	33	33	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	1	rust	2	2	0	32	32	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	1	cpp	3	3	0	584	584	unavailable	unavailable	unavailable	0	2
+owners	1	2	two	3	3	0	48	48	[1, 1]	[1, 1]	[1, 1]	0	2
+owners	1	2	ring	2	2	0	33	33	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	2	rust	2	2	0	32	32	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	2	cpp	3	3	0	584	584	unavailable	unavailable	unavailable	0	2
+owners	1	3	two	3	3	0	48	48	[1, 1]	[1, 1]	[1, 1]	1	0
+owners	1	3	ring	2	2	0	33	33	[1, 0]	[1, 0]	[1, 0]	1	0
+owners	1	3	rust	2	2	0	32	32	[1, 0]	[1, 0]	[1, 0]	1	0
+owners	1	3	cpp	3	3	0	584	584	unavailable	unavailable	unavailable	1	0
+owners	1	4	two	3	3	0	48	48	[1, 1]	[1, 1]	[1, 1]	0	2
+owners	1	4	ring	2	2	0	33	33	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	4	rust	2	2	0	32	32	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	4	cpp	3	3	0	584	584	unavailable	unavailable	unavailable	0	2
+owners	1	5	two	3	3	0	48	48	[1, 1]	[1, 1]	[1, 1]	0	2
+owners	1	5	ring	2	2	0	33	33	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	5	rust	2	2	0	32	32	[1, 0]	[1, 0]	[1, 0]	0	2
+owners	1	5	cpp	3	3	0	584	584	unavailable	unavailable	unavailable	0	2
+owners	2	0	two	4	4	0	96	96	[2, 2]	[2, 2]	[2, 2]	0	3
+owners	2	0	ring	3	3	0	66	66	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	0	rust	3	3	0	64	64	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	0	cpp	4	4	0	600	600	unavailable	unavailable	unavailable	0	3
+owners	2	1	two	4	4	0	96	96	[2, 2]	[2, 2]	[2, 2]	0	3
+owners	2	1	ring	3	3	0	66	66	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	1	rust	3	3	0	64	64	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	1	cpp	4	4	0	600	600	unavailable	unavailable	unavailable	0	3
+owners	2	2	two	4	4	0	96	96	[2, 2]	[2, 2]	[2, 2]	0	3
+owners	2	2	ring	3	3	0	66	66	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	2	rust	3	3	0	64	64	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	2	cpp	4	4	0	600	600	unavailable	unavailable	unavailable	0	3
+owners	2	3	two	4	4	0	96	96	[2, 2]	[2, 2]	[2, 2]	2	0
+owners	2	3	ring	3	3	0	66	66	[2, 0]	[2, 0]	[2, 0]	2	0
+owners	2	3	rust	3	3	0	64	64	[2, 0]	[2, 0]	[2, 0]	2	0
+owners	2	3	cpp	4	4	0	600	600	unavailable	unavailable	unavailable	2	0
+owners	2	4	two	4	4	0	96	96	[2, 2]	[2, 2]	[2, 2]	0	3
+owners	2	4	ring	3	3	0	66	66	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	4	rust	3	3	0	64	64	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	4	cpp	4	4	0	600	600	unavailable	unavailable	unavailable	0	3
+owners	2	5	two	4	4	0	96	96	[2, 2]	[2, 2]	[2, 2]	0	3
+owners	2	5	ring	3	3	0	66	66	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	5	rust	3	3	0	64	64	[2, 0]	[2, 0]	[2, 0]	0	3
+owners	2	5	cpp	5	5	0	1104	1104	unavailable	unavailable	unavailable	0	3
+owners	3	0	two	5	5	0	144	144	[3, 3]	[3, 3]	[3, 3]	0	4
+owners	3	0	ring	4	4	0	116	116	[4, 0]	[4, 0]	[4, 0]	0	4
+owners	3	0	rust	4	4	0	96	96	[3, 0]	[3, 0]	[3, 0]	0	4
+owners	3	0	cpp	5	5	0	616	616	unavailable	unavailable	unavailable	0	4
+owners	3	1	two	5	5	0	144	144	[3, 3]	[3, 3]	[3, 3]	0	4
+owners	3	1	ring	4	4	0	116	116	[4, 0]	[4, 0]	[4, 0]	0	4
+owners	3	1	rust	4	4	0	96	96	[3, 0]	[3, 0]	[3, 0]	0	4
+owners	3	1	cpp	5	5	0	616	616	unavailable	unavailable	unavailable	0	4
+owners	3	2	two	5	5	0	144	144	[3, 3]	[3, 3]	[3, 3]	0	4
+owners	3	2	ring	4	4	0	116	116	[4, 0]	[4, 0]	[4, 0]	0	4
+owners	3	2	rust	4	4	0	96	96	[3, 0]	[3, 0]	[3, 0]	0	4
+owners	3	2	cpp	5	5	0	616	616	unavailable	unavailable	unavailable	0	4
+owners	3	3	two	5	5	0	144	144	[3, 3]	[3, 3]	[3, 3]	3	0
+owners	3	3	ring	4	4	0	116	116	[4, 0]	[4, 0]	[4, 0]	3	0
+owners	3	3	rust	4	4	0	96	96	[3, 0]	[3, 0]	[3, 0]	3	0
+owners	3	3	cpp	5	5	0	616	616	unavailable	unavailable	unavailable	3	0
+owners	3	4	two	5	5	0	144	144	[3, 3]	[3, 3]	[3, 3]	0	4
+owners	3	4	ring	4	4	0	116	116	[4, 0]	[4, 0]	[4, 0]	0	4
+owners	3	4	rust	4	4	0	96	96	[3, 0]	[3, 0]	[3, 0]	0	4
+owners	3	4	cpp	5	5	0	616	616	unavailable	unavailable	unavailable	0	4
+owners	3	5	two	5	5	0	144	144	[3, 3]	[3, 3]	[3, 3]	0	4
+owners	3	5	ring	4	4	0	116	116	[4, 0]	[4, 0]	[4, 0]	0	4
+owners	3	5	rust	4	4	0	96	96	[3, 0]	[3, 0]	[3, 0]	0	4
+owners	3	5	cpp	6	6	0	1120	1120	unavailable	unavailable	unavailable	0	4
+owners	4	0	two	6	6	0	192	192	[4, 4]	[4, 4]	[4, 4]	0	5
+owners	4	0	ring	5	5	0	132	132	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	0	rust	5	5	0	128	128	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	0	cpp	6	6	0	632	632	unavailable	unavailable	unavailable	0	5
+owners	4	1	two	6	6	0	192	192	[4, 4]	[4, 4]	[4, 4]	0	5
+owners	4	1	ring	5	5	0	132	132	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	1	rust	5	5	0	128	128	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	1	cpp	6	6	0	632	632	unavailable	unavailable	unavailable	0	5
+owners	4	2	two	6	6	0	192	192	[4, 4]	[4, 4]	[4, 4]	0	5
+owners	4	2	ring	5	5	0	132	132	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	2	rust	5	5	0	128	128	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	2	cpp	6	6	0	632	632	unavailable	unavailable	unavailable	0	5
+owners	4	3	two	6	6	0	192	176	[4, 4]	[4, 4]	[4, 4]	3	1
+owners	4	3	ring	5	5	0	132	116	[4, 0]	[4, 0]	[4, 0]	3	1
+owners	4	3	rust	5	5	0	128	112	[4, 0]	[4, 0]	[4, 0]	3	1
+owners	4	3	cpp	6	6	0	632	616	unavailable	unavailable	unavailable	3	1
+owners	4	4	two	6	6	0	192	192	[4, 4]	[4, 4]	[4, 4]	0	5
+owners	4	4	ring	5	5	0	132	132	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	4	rust	5	5	0	128	128	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	4	cpp	6	6	0	632	632	unavailable	unavailable	unavailable	0	5
+owners	4	5	two	6	6	0	192	192	[4, 4]	[4, 4]	[4, 4]	0	5
+owners	4	5	ring	5	5	0	132	132	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	5	rust	5	5	0	128	128	[4, 0]	[4, 0]	[4, 0]	0	5
+owners	4	5	cpp	7	7	0	1136	1136	unavailable	unavailable	unavailable	0	5
+owners	5	0	two	7	7	0	240	240	[5, 5]	[5, 5]	[5, 5]	0	6
+owners	5	0	ring	6	6	0	216	216	[8, 0]	[8, 0]	[8, 0]	0	6
+owners	5	0	rust	6	6	0	160	160	[5, 0]	[5, 0]	[5, 0]	0	6
+owners	5	0	cpp	7	7	0	648	648	unavailable	unavailable	unavailable	0	6
+owners	5	1	two	7	7	0	240	240	[5, 5]	[5, 5]	[5, 5]	0	6
+owners	5	1	ring	6	6	0	216	216	[8, 0]	[8, 0]	[8, 0]	0	6
+owners	5	1	rust	6	6	0	160	160	[5, 0]	[5, 0]	[5, 0]	0	6
+owners	5	1	cpp	7	7	0	648	648	unavailable	unavailable	unavailable	0	6
+owners	5	2	two	7	7	0	240	240	[5, 5]	[5, 5]	[5, 5]	0	6
+owners	5	2	ring	6	6	0	216	216	[8, 0]	[8, 0]	[8, 0]	0	6
+owners	5	2	rust	6	6	0	160	160	[5, 0]	[5, 0]	[5, 0]	0	6
+owners	5	2	cpp	7	7	0	648	648	unavailable	unavailable	unavailable	0	6
+owners	5	3	two	7	7	0	240	224	[5, 5]	[5, 5]	[5, 5]	4	1
+owners	5	3	ring	6	6	0	216	200	[8, 0]	[8, 0]	[8, 0]	4	1
+owners	5	3	rust	6	6	0	160	144	[5, 0]	[5, 0]	[5, 0]	4	1
+owners	5	3	cpp	7	7	0	648	632	unavailable	unavailable	unavailable	4	1
+owners	5	4	two	7	7	0	240	240	[5, 5]	[5, 5]	[5, 5]	0	6
+owners	5	4	ring	6	6	0	216	216	[8, 0]	[8, 0]	[8, 0]	0	6
+owners	5	4	rust	6	6	0	160	160	[5, 0]	[5, 0]	[5, 0]	0	6
+owners	5	4	cpp	7	7	0	648	648	unavailable	unavailable	unavailable	0	6
+owners	5	5	two	7	7	0	240	240	[5, 5]	[5, 5]	[5, 5]	0	6
+owners	5	5	ring	6	6	0	216	216	[8, 0]	[8, 0]	[8, 0]	0	6
+owners	5	5	rust	6	6	0	160	160	[5, 0]	[5, 0]	[5, 0]	0	6
+owners	5	5	cpp	8	8	0	1152	1152	unavailable	unavailable	unavailable	0	6
+owners	6	0	two	8	8	0	288	288	[6, 6]	[6, 6]	[6, 6]	0	7
+owners	6	0	ring	7	7	0	232	232	[8, 0]	[8, 0]	[8, 0]	0	7
+owners	6	0	rust	7	7	0	192	192	[6, 0]	[6, 0]	[6, 0]	0	7
+owners	6	0	cpp	8	8	0	664	664	unavailable	unavailable	unavailable	0	7
+owners	6	1	two	8	8	0	288	288	[6, 6]	[6, 6]	[6, 6]	0	7
+owners	6	1	ring	7	7	0	232	232	[8, 0]	[8, 0]	[8, 0]	0	7
+owners	6	1	rust	7	7	0	192	192	[6, 0]	[6, 0]	[6, 0]	0	7
+owners	6	1	cpp	8	8	0	664	664	unavailable	unavailable	unavailable	0	7
+owners	6	2	two	8	8	0	288	288	[6, 6]	[6, 6]	[6, 6]	0	7
+owners	6	2	ring	7	7	0	232	232	[8, 0]	[8, 0]	[8, 0]	0	7
+owners	6	2	rust	7	7	0	192	192	[6, 0]	[6, 0]	[6, 0]	0	7
+owners	6	2	cpp	8	8	0	664	664	unavailable	unavailable	unavailable	0	7
+owners	6	3	two	8	8	0	288	272	[6, 6]	[6, 6]	[6, 6]	5	1
+owners	6	3	ring	7	7	0	232	216	[8, 0]	[8, 0]	[8, 0]	5	1
+owners	6	3	rust	7	7	0	192	176	[6, 0]	[6, 0]	[6, 0]	5	1
+owners	6	3	cpp	8	8	0	664	648	unavailable	unavailable	unavailable	5	1
+owners	6	4	two	8	8	0	288	288	[6, 6]	[6, 6]	[6, 6]	0	7
+owners	6	4	ring	7	7	0	232	232	[8, 0]	[8, 0]	[8, 0]	0	7
+owners	6	4	rust	7	7	0	192	192	[6, 0]	[6, 0]	[6, 0]	0	7
+owners	6	4	cpp	8	8	0	664	664	unavailable	unavailable	unavailable	0	7
+owners	6	5	two	8	8	0	288	288	[6, 6]	[6, 6]	[6, 6]	0	7
+owners	6	5	ring	7	7	0	232	232	[8, 0]	[8, 0]	[8, 0]	0	7
+owners	6	5	rust	7	7	0	192	192	[6, 0]	[6, 0]	[6, 0]	0	7
+owners	6	5	cpp	9	9	0	1168	1168	unavailable	unavailable	unavailable	0	7
+owners	7	0	two	9	9	0	336	336	[7, 7]	[7, 7]	[7, 7]	0	8
+owners	7	0	ring	8	8	0	248	248	[8, 0]	[8, 0]	[8, 0]	0	8
+owners	7	0	rust	8	8	0	224	224	[7, 0]	[7, 0]	[7, 0]	0	8
+owners	7	0	cpp	9	9	0	680	680	unavailable	unavailable	unavailable	0	8
+owners	7	1	two	9	9	0	336	336	[7, 7]	[7, 7]	[7, 7]	0	8
+owners	7	1	ring	8	8	0	248	248	[8, 0]	[8, 0]	[8, 0]	0	8
+owners	7	1	rust	8	8	0	224	224	[7, 0]	[7, 0]	[7, 0]	0	8
+owners	7	1	cpp	9	9	0	680	680	unavailable	unavailable	unavailable	0	8
+owners	7	2	two	9	9	0	336	336	[7, 7]	[7, 7]	[7, 7]	0	8
+owners	7	2	ring	8	8	0	248	248	[8, 0]	[8, 0]	[8, 0]	0	8
+owners	7	2	rust	8	8	0	224	224	[7, 0]	[7, 0]	[7, 0]	0	8
+owners	7	2	cpp	9	9	0	680	680	unavailable	unavailable	unavailable	0	8
+owners	7	3	two	9	9	0	336	320	[7, 7]	[7, 7]	[7, 7]	6	1
+owners	7	3	ring	8	8	0	248	232	[8, 0]	[8, 0]	[8, 0]	6	1
+owners	7	3	rust	8	8	0	224	208	[7, 0]	[7, 0]	[7, 0]	6	1
+owners	7	3	cpp	9	9	0	680	664	unavailable	unavailable	unavailable	6	1
+owners	7	4	two	9	9	0	336	336	[7, 7]	[7, 7]	[7, 7]	0	8
+owners	7	4	ring	8	8	0	248	248	[8, 0]	[8, 0]	[8, 0]	0	8
+owners	7	4	rust	8	8	0	224	224	[7, 0]	[7, 0]	[7, 0]	0	8
+owners	7	4	cpp	9	9	0	680	680	unavailable	unavailable	unavailable	0	8
+owners	7	5	two	9	9	0	336	336	[7, 7]	[7, 7]	[7, 7]	0	8
+owners	7	5	ring	8	8	0	248	248	[8, 0]	[8, 0]	[8, 0]	0	8
+owners	7	5	rust	8	8	0	224	224	[7, 0]	[7, 0]	[7, 0]	0	8
+owners	7	5	cpp	10	10	0	1184	1184	unavailable	unavailable	unavailable	0	8
+owners	8	0	two	10	10	0	384	384	[8, 8]	[8, 8]	[8, 8]	0	9
+owners	8	0	ring	9	9	0	264	264	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	0	rust	9	9	0	256	256	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	0	cpp	10	10	0	696	696	unavailable	unavailable	unavailable	0	9
+owners	8	1	two	10	10	0	384	384	[8, 8]	[8, 8]	[8, 8]	0	9
+owners	8	1	ring	9	9	0	264	264	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	1	rust	9	9	0	256	256	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	1	cpp	10	10	0	696	696	unavailable	unavailable	unavailable	0	9
+owners	8	2	two	10	10	0	384	384	[8, 8]	[8, 8]	[8, 8]	0	9
+owners	8	2	ring	9	9	0	264	264	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	2	rust	9	9	0	256	256	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	2	cpp	10	10	0	696	696	unavailable	unavailable	unavailable	0	9
+owners	8	3	two	10	10	0	384	352	[8, 8]	[8, 8]	[8, 8]	6	2
+owners	8	3	ring	9	9	0	264	232	[8, 0]	[8, 0]	[8, 0]	6	2
+owners	8	3	rust	9	9	0	256	224	[8, 0]	[8, 0]	[8, 0]	6	2
+owners	8	3	cpp	10	10	0	696	664	unavailable	unavailable	unavailable	6	2
+owners	8	4	two	10	10	0	384	384	[8, 8]	[8, 8]	[8, 8]	0	9
+owners	8	4	ring	9	9	0	264	264	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	4	rust	9	9	0	256	256	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	4	cpp	10	10	0	696	696	unavailable	unavailable	unavailable	0	9
+owners	8	5	two	10	10	0	384	384	[8, 8]	[8, 8]	[8, 8]	0	9
+owners	8	5	ring	9	9	0	264	264	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	5	rust	9	9	0	256	256	[8, 0]	[8, 0]	[8, 0]	0	9
+owners	8	5	cpp	11	11	0	1200	1200	unavailable	unavailable	unavailable	0	9
+owners	9	0	two	11	11	0	432	432	[9, 9]	[9, 9]	[9, 9]	0	10
+owners	9	0	ring	10	10	0	416	416	[16, 0]	[16, 0]	[16, 0]	0	10
+owners	9	0	rust	10	10	0	288	288	[9, 0]	[9, 0]	[9, 0]	0	10
+owners	9	0	cpp	11	11	0	712	712	unavailable	unavailable	unavailable	0	10
+owners	9	1	two	11	11	0	432	432	[9, 9]	[9, 9]	[9, 9]	0	10
+owners	9	1	ring	10	10	0	416	416	[16, 0]	[16, 0]	[16, 0]	0	10
+owners	9	1	rust	10	10	0	288	288	[9, 0]	[9, 0]	[9, 0]	0	10
+owners	9	1	cpp	11	11	0	712	712	unavailable	unavailable	unavailable	0	10
+owners	9	2	two	11	11	0	432	432	[9, 9]	[9, 9]	[9, 9]	0	10
+owners	9	2	ring	10	10	0	416	416	[16, 0]	[16, 0]	[16, 0]	0	10
+owners	9	2	rust	10	10	0	288	288	[9, 0]	[9, 0]	[9, 0]	0	10
+owners	9	2	cpp	11	11	0	712	712	unavailable	unavailable	unavailable	0	10
+owners	9	3	two	11	11	0	432	400	[9, 9]	[9, 9]	[9, 9]	7	2
+owners	9	3	ring	10	10	0	416	384	[16, 0]	[16, 0]	[16, 0]	7	2
+owners	9	3	rust	10	10	0	288	256	[9, 0]	[9, 0]	[9, 0]	7	2
+owners	9	3	cpp	11	11	0	712	680	unavailable	unavailable	unavailable	7	2
+owners	9	4	two	11	11	0	432	432	[9, 9]	[9, 9]	[9, 9]	0	10
+owners	9	4	ring	10	10	0	416	416	[16, 0]	[16, 0]	[16, 0]	0	10
+owners	9	4	rust	10	10	0	288	288	[9, 0]	[9, 0]	[9, 0]	0	10
+owners	9	4	cpp	11	11	0	712	712	unavailable	unavailable	unavailable	0	10
+owners	9	5	two	11	11	0	432	432	[9, 9]	[9, 9]	[9, 9]	0	10
+owners	9	5	ring	10	10	0	416	416	[16, 0]	[16, 0]	[16, 0]	0	10
+owners	9	5	rust	10	10	0	288	288	[9, 0]	[9, 0]	[9, 0]	0	10
+owners	9	5	cpp	12	12	0	1216	1216	unavailable	unavailable	unavailable	0	10
+owners	15	0	two	17	17	0	720	720	[15, 15]	[15, 15]	[15, 15]	0	16
+owners	15	0	ring	16	16	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	16
+owners	15	0	rust	16	16	0	480	480	[15, 0]	[15, 0]	[15, 0]	0	16
+owners	15	0	cpp	17	17	0	808	808	unavailable	unavailable	unavailable	0	16
+owners	15	1	two	17	17	0	720	720	[15, 15]	[15, 15]	[15, 15]	0	16
+owners	15	1	ring	16	16	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	16
+owners	15	1	rust	16	16	0	480	480	[15, 0]	[15, 0]	[15, 0]	0	16
+owners	15	1	cpp	17	17	0	808	808	unavailable	unavailable	unavailable	0	16
+owners	15	2	two	17	17	0	720	720	[15, 15]	[15, 15]	[15, 15]	0	16
+owners	15	2	ring	16	16	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	16
+owners	15	2	rust	16	16	0	480	480	[15, 0]	[15, 0]	[15, 0]	0	16
+owners	15	2	cpp	17	17	0	808	808	unavailable	unavailable	unavailable	0	16
+owners	15	3	two	17	17	0	720	672	[15, 15]	[15, 15]	[15, 15]	12	3
+owners	15	3	ring	16	16	0	512	464	[16, 0]	[16, 0]	[16, 0]	12	3
+owners	15	3	rust	16	16	0	480	432	[15, 0]	[15, 0]	[15, 0]	12	3
+owners	15	3	cpp	17	17	0	808	760	unavailable	unavailable	unavailable	12	3
+owners	15	4	two	17	17	0	720	720	[15, 15]	[15, 15]	[15, 15]	0	16
+owners	15	4	ring	16	16	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	16
+owners	15	4	rust	16	16	0	480	480	[15, 0]	[15, 0]	[15, 0]	0	16
+owners	15	4	cpp	17	17	0	808	808	unavailable	unavailable	unavailable	0	16
+owners	15	5	two	17	17	0	720	720	[15, 15]	[15, 15]	[15, 15]	0	16
+owners	15	5	ring	16	16	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	16
+owners	15	5	rust	16	16	0	480	480	[15, 0]	[15, 0]	[15, 0]	0	16
+owners	15	5	cpp	18	18	0	1312	1312	unavailable	unavailable	unavailable	0	16
+owners	16	0	two	18	18	0	768	768	[16, 16]	[16, 16]	[16, 16]	0	17
+owners	16	0	ring	17	17	0	528	528	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	0	rust	17	17	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	0	cpp	18	18	0	824	824	unavailable	unavailable	unavailable	0	17
+owners	16	1	two	18	18	0	768	768	[16, 16]	[16, 16]	[16, 16]	0	17
+owners	16	1	ring	17	17	0	528	528	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	1	rust	17	17	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	1	cpp	18	18	0	824	824	unavailable	unavailable	unavailable	0	17
+owners	16	2	two	18	18	0	768	768	[16, 16]	[16, 16]	[16, 16]	0	17
+owners	16	2	ring	17	17	0	528	528	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	2	rust	17	17	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	2	cpp	18	18	0	824	824	unavailable	unavailable	unavailable	0	17
+owners	16	3	two	18	18	0	768	704	[16, 16]	[16, 16]	[16, 16]	12	4
+owners	16	3	ring	17	17	0	528	464	[16, 0]	[16, 0]	[16, 0]	12	4
+owners	16	3	rust	17	17	0	512	448	[16, 0]	[16, 0]	[16, 0]	12	4
+owners	16	3	cpp	18	18	0	824	760	unavailable	unavailable	unavailable	12	4
+owners	16	4	two	18	18	0	768	768	[16, 16]	[16, 16]	[16, 16]	0	17
+owners	16	4	ring	17	17	0	528	528	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	4	rust	17	17	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	4	cpp	18	18	0	824	824	unavailable	unavailable	unavailable	0	17
+owners	16	5	two	18	18	0	768	768	[16, 16]	[16, 16]	[16, 16]	0	17
+owners	16	5	ring	17	17	0	528	528	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	5	rust	17	17	0	512	512	[16, 0]	[16, 0]	[16, 0]	0	17
+owners	16	5	cpp	19	19	0	1328	1328	unavailable	unavailable	unavailable	0	17
+owners	17	0	two	19	19	1	1296	1040	[16, 16]	[16, 32]	[16, 32]	0	18
+owners	17	0	ring	18	18	1	1088	816	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	0	rust	18	18	1	1040	784	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	0	cpp	19	19	0	840	840	unavailable	unavailable	unavailable	0	18
+owners	17	1	two	19	19	1	1296	1040	[16, 16]	[16, 32]	[16, 32]	0	18
+owners	17	1	ring	18	18	1	1088	816	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	1	rust	18	18	1	1040	784	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	1	cpp	19	19	0	840	840	unavailable	unavailable	unavailable	0	18
+owners	17	2	two	19	19	1	1296	1040	[16, 16]	[16, 32]	[16, 32]	0	18
+owners	17	2	ring	18	18	1	1088	816	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	2	rust	18	18	1	1040	784	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	2	cpp	19	19	0	840	840	unavailable	unavailable	unavailable	0	18
+owners	17	3	two	19	19	0	784	720	[16, 16]	[16, 16]	[16, 16]	13	4
+owners	17	3	ring	18	18	0	544	480	[16, 0]	[16, 0]	[16, 0]	13	4
+owners	17	3	rust	18	18	0	528	464	[16, 0]	[16, 0]	[16, 0]	13	4
+owners	17	3	cpp	19	19	0	840	776	unavailable	unavailable	unavailable	13	4
+owners	17	4	two	19	19	1	1296	1040	[16, 16]	[16, 32]	[16, 32]	0	18
+owners	17	4	ring	18	18	1	1088	816	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	4	rust	18	18	1	1040	784	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	4	cpp	19	19	0	840	840	unavailable	unavailable	unavailable	0	18
+owners	17	5	two	19	19	0	784	784	[16, 16]	[16, 16]	[16, 16]	0	18
+owners	17	5	ring	18	18	1	1088	816	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	5	rust	18	18	1	1040	784	[16, 0]	[32, 0]	[32, 0]	0	18
+owners	17	5	cpp	20	20	0	1344	1344	unavailable	unavailable	unavailable	0	18
+owners	255	0	two	257	257	7	15856	10224	[16, 16]	[128, 256]	[128, 256]	0	256
+owners	255	0	ring	256	256	4	12512	8432	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	0	rust	256	256	4	12016	8176	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	0	cpp	271	271	0	11144	10936	unavailable	unavailable	unavailable	0	256
+owners	255	1	two	257	257	7	15856	10224	[16, 16]	[128, 256]	[128, 256]	0	256
+owners	255	1	ring	256	256	4	12512	8432	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	1	rust	256	256	4	12016	8176	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	1	cpp	271	271	0	11144	10936	unavailable	unavailable	unavailable	0	256
+owners	255	2	two	257	257	7	15856	10224	[16, 16]	[128, 256]	[128, 256]	0	256
+owners	255	2	ring	256	256	4	12512	8432	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	2	rust	256	256	4	12016	8176	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	2	cpp	271	271	0	11144	10936	unavailable	unavailable	unavailable	0	256
+owners	255	3	two	257	257	7	15856	9216	[16, 16]	[128, 256]	[128, 256]	192	63
+owners	255	3	ring	256	256	4	12512	7424	[16, 0]	[256, 0]	[256, 0]	192	63
+owners	255	3	rust	256	256	4	12016	7168	[16, 0]	[256, 0]	[256, 0]	192	63
+owners	255	3	cpp	271	271	0	11144	8416	unavailable	unavailable	unavailable	192	63
+owners	255	4	two	257	257	7	15856	10224	[16, 16]	[128, 256]	[128, 256]	0	256
+owners	255	4	ring	256	256	4	12512	8432	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	4	rust	256	256	4	12016	8176	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	4	cpp	271	271	0	11144	10936	unavailable	unavailable	unavailable	0	256
+owners	255	5	two	257	257	6	11760	8176	[16, 16]	[128, 128]	[128, 128]	0	256
+owners	255	5	ring	256	256	4	12512	8432	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	5	rust	256	256	4	12016	8176	[16, 0]	[256, 0]	[256, 0]	0	256
+owners	255	5	cpp	271	271	0	11344	11280	unavailable	unavailable	unavailable	0	256
+owners	256	0	two	258	258	7	15872	10240	[16, 16]	[128, 256]	[128, 256]	0	257
+owners	256	0	ring	257	257	4	12528	8448	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	0	rust	257	257	4	12032	8192	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	0	cpp	272	272	0	11160	10952	unavailable	unavailable	unavailable	0	257
+owners	256	1	two	258	258	7	15872	10240	[16, 16]	[128, 256]	[128, 256]	0	257
+owners	256	1	ring	257	257	4	12528	8448	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	1	rust	257	257	4	12032	8192	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	1	cpp	272	272	0	11160	10952	unavailable	unavailable	unavailable	0	257
+owners	256	2	two	258	258	7	15872	10240	[16, 16]	[128, 256]	[128, 256]	0	257
+owners	256	2	ring	257	257	4	12528	8448	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	2	rust	257	257	4	12032	8192	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	2	cpp	272	272	0	11160	10952	unavailable	unavailable	unavailable	0	257
+owners	256	3	two	258	258	7	15872	9216	[16, 16]	[128, 256]	[128, 256]	192	64
+owners	256	3	ring	257	257	4	12528	7424	[16, 0]	[256, 0]	[256, 0]	192	64
+owners	256	3	rust	257	257	4	12032	7168	[16, 0]	[256, 0]	[256, 0]	192	64
+owners	256	3	cpp	272	272	0	11160	8416	unavailable	unavailable	unavailable	192	64
+owners	256	4	two	258	258	7	15872	10240	[16, 16]	[128, 256]	[128, 256]	0	257
+owners	256	4	ring	257	257	4	12528	8448	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	4	rust	257	257	4	12032	8192	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	4	cpp	272	272	0	11160	10952	unavailable	unavailable	unavailable	0	257
+owners	256	5	two	258	258	6	11776	8192	[16, 16]	[128, 128]	[128, 128]	0	257
+owners	256	5	ring	257	257	4	12528	8448	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	5	rust	257	257	4	12032	8192	[16, 0]	[256, 0]	[256, 0]	0	257
+owners	256	5	cpp	272	272	0	11360	11296	unavailable	unavailable	unavailable	0	257
+owners	257	0	two	259	259	9	28176	16400	[16, 16]	[256, 512]	[256, 512]	0	258
+owners	257	0	ring	258	258	5	21248	12816	[16, 0]	[512, 0]	[512, 0]	0	258
+owners	257	0	rust	258	258	5	20240	12304	[16, 0]	[512, 0]	[512, 0]	0	258
+owners	257	0	cpp	273	273	0	11176	10968	unavailable	unavailable	unavailable	0	258
+owners	257	1	two	259	259	7	15888	10240	[16, 16]	[128, 256]	[128, 256]	0	258
+owners	257	1	ring	258	258	4	12544	8448	[16, 0]	[256, 0]	[256, 0]	0	258
+owners	257	1	rust	258	258	4	12048	8192	[16, 0]	[256, 0]	[256, 0]	0	258
+owners	257	1	cpp	273	273	0	11176	10952	unavailable	unavailable	unavailable	0	258
+owners	257	2	two	259	259	9	28176	16400	[16, 16]	[256, 512]	[256, 512]	0	258
+owners	257	2	ring	258	258	5	21248	12816	[16, 0]	[512, 0]	[512, 0]	0	258
+owners	257	2	rust	258	258	5	20240	12304	[16, 0]	[512, 0]	[512, 0]	0	258
+owners	257	2	cpp	273	273	0	11176	10968	unavailable	unavailable	unavailable	0	258
+owners	257	3	two	259	259	7	15888	9232	[16, 16]	[128, 256]	[128, 256]	193	64
+owners	257	3	ring	258	258	4	12544	7440	[16, 0]	[256, 0]	[256, 0]	193	64
+owners	257	3	rust	258	258	4	12048	7184	[16, 0]	[256, 0]	[256, 0]	193	64
+owners	257	3	cpp	273	273	0	11176	8432	unavailable	unavailable	unavailable	193	64
+owners	257	4	two	259	259	9	28176	16400	[16, 16]	[256, 512]	[256, 512]	0	258
+owners	257	4	ring	258	258	5	21248	12816	[16, 0]	[512, 0]	[512, 0]	0	258
+owners	257	4	rust	258	258	5	20240	12304	[16, 0]	[512, 0]	[512, 0]	0	258
+owners	257	4	cpp	273	273	0	11176	10968	unavailable	unavailable	unavailable	0	258
+owners	257	5	two	259	259	8	19984	12304	[16, 16]	[256, 256]	[256, 256]	0	258
+owners	257	5	ring	258	258	5	21248	12816	[16, 0]	[512, 0]	[512, 0]	0	258
+owners	257	5	rust	258	258	5	20240	12304	[16, 0]	[512, 0]	[512, 0]	0	258
+owners	257	5	cpp	273	273	0	11376	11312	unavailable	unavailable	unavailable	0	258
+owners	1023	0	two	1025	1025	11	65008	40944	[16, 16]	[512, 1024]	[512, 1024]	0	1024
+owners	1023	0	ring	1024	1024	6	50912	33776	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+owners	1023	0	rust	1024	1024	6	48880	32752	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+owners	1023	0	cpp	1076	1076	0	42200	41688	unavailable	unavailable	unavailable	0	1024
+owners	1023	1	two	1025	1025	7	28144	10240	[16, 16]	[128, 256]	[128, 256]	0	1024
+owners	1023	1	ring	1024	1024	4	24800	8448	[16, 0]	[256, 0]	[256, 0]	0	1024
+owners	1023	1	rust	1024	1024	4	24304	8192	[16, 0]	[256, 0]	[256, 0]	0	1024
+owners	1023	1	cpp	1075	1075	0	41576	10952	unavailable	unavailable	unavailable	0	1024
+owners	1023	2	two	1025	1025	11	65008	40944	[16, 16]	[512, 1024]	[512, 1024]	0	1024
+owners	1023	2	ring	1024	1024	6	50912	33776	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+owners	1023	2	rust	1024	1024	6	48880	32752	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+owners	1023	2	cpp	1076	1076	0	42200	41688	unavailable	unavailable	unavailable	0	1024
+owners	1023	3	two	1025	1025	11	65008	36864	[16, 16]	[512, 1024]	[512, 1024]	768	255
+owners	1023	3	ring	1024	1024	6	50912	29696	[16, 0]	[1024, 0]	[1024, 0]	768	255
+owners	1023	3	rust	1024	1024	6	48880	28672	[16, 0]	[1024, 0]	[1024, 0]	768	255
+owners	1023	3	cpp	1076	1076	0	42200	31560	unavailable	unavailable	unavailable	768	255
+owners	1023	4	two	1025	1025	11	65008	40944	[16, 16]	[512, 1024]	[512, 1024]	0	1024
+owners	1023	4	ring	1024	1024	6	50912	33776	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+owners	1023	4	rust	1024	1024	6	48880	32752	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+owners	1023	4	cpp	1076	1076	0	42200	41688	unavailable	unavailable	unavailable	0	1024
+owners	1023	5	two	1025	1025	10	48624	32752	[16, 16]	[512, 512]	[512, 512]	0	1024
+owners	1023	5	ring	1024	1024	6	50912	33776	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+owners	1023	5	rust	1024	1024	6	48880	32752	[16, 0]	[1024, 0]	[1024, 0]	0	1024
+owners	1023	5	cpp	1077	1077	0	42704	42192	unavailable	unavailable	unavailable	0	1024
+owners	1024	0	two	1026	1026	11	65024	40960	[16, 16]	[512, 1024]	[512, 1024]	0	1025
+owners	1024	0	ring	1025	1025	6	50928	33792	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+owners	1024	0	rust	1025	1025	6	48896	32768	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+owners	1024	0	cpp	1077	1077	0	42216	41704	unavailable	unavailable	unavailable	0	1025
+owners	1024	1	two	1026	1026	7	28160	10240	[16, 16]	[128, 256]	[128, 256]	0	1025
+owners	1024	1	ring	1025	1025	4	24816	8448	[16, 0]	[256, 0]	[256, 0]	0	1025
+owners	1024	1	rust	1025	1025	4	24320	8192	[16, 0]	[256, 0]	[256, 0]	0	1025
+owners	1024	1	cpp	1076	1076	0	41592	10952	unavailable	unavailable	unavailable	0	1025
+owners	1024	2	two	1026	1026	11	65024	40960	[16, 16]	[512, 1024]	[512, 1024]	0	1025
+owners	1024	2	ring	1025	1025	6	50928	33792	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+owners	1024	2	rust	1025	1025	6	48896	32768	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+owners	1024	2	cpp	1077	1077	0	42216	41704	unavailable	unavailable	unavailable	0	1025
+owners	1024	3	two	1026	1026	11	65024	36864	[16, 16]	[512, 1024]	[512, 1024]	768	256
+owners	1024	3	ring	1025	1025	6	50928	29696	[16, 0]	[1024, 0]	[1024, 0]	768	256
+owners	1024	3	rust	1025	1025	6	48896	28672	[16, 0]	[1024, 0]	[1024, 0]	768	256
+owners	1024	3	cpp	1077	1077	0	42216	31560	unavailable	unavailable	unavailable	768	256
+owners	1024	4	two	1026	1026	11	65024	40960	[16, 16]	[512, 1024]	[512, 1024]	0	1025
+owners	1024	4	ring	1025	1025	6	50928	33792	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+owners	1024	4	rust	1025	1025	6	48896	32768	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+owners	1024	4	cpp	1077	1077	0	42216	41704	unavailable	unavailable	unavailable	0	1025
+owners	1024	5	two	1026	1026	10	48640	32768	[16, 16]	[512, 512]	[512, 512]	0	1025
+owners	1024	5	ring	1025	1025	6	50928	33792	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+owners	1024	5	rust	1025	1025	6	48896	32768	[16, 0]	[1024, 0]	[1024, 0]	0	1025
+owners	1024	5	cpp	1078	1078	0	42720	42208	unavailable	unavailable	unavailable	0	1025
+owners	1025	0	two	1027	1027	13	114192	65552	[16, 16]	[1024, 2048]	[1024, 2048]	0	1026
+owners	1025	0	ring	1026	1026	7	85760	51216	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+owners	1025	0	rust	1026	1026	7	81680	49168	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+owners	1025	0	cpp	1078	1078	0	42232	41720	unavailable	unavailable	unavailable	0	1026
+owners	1025	1	two	1027	1027	7	28176	10240	[16, 16]	[128, 256]	[128, 256]	0	1026
+owners	1025	1	ring	1026	1026	4	24832	8448	[16, 0]	[256, 0]	[256, 0]	0	1026
+owners	1025	1	rust	1026	1026	4	24336	8192	[16, 0]	[256, 0]	[256, 0]	0	1026
+owners	1025	1	cpp	1077	1077	0	41608	10952	unavailable	unavailable	unavailable	0	1026
+owners	1025	2	two	1027	1027	13	114192	65552	[16, 16]	[1024, 2048]	[1024, 2048]	0	1026
+owners	1025	2	ring	1026	1026	7	85760	51216	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+owners	1025	2	rust	1026	1026	7	81680	49168	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+owners	1025	2	cpp	1078	1078	0	42232	41720	unavailable	unavailable	unavailable	0	1026
+owners	1025	3	two	1027	1027	11	65040	36880	[16, 16]	[512, 1024]	[512, 1024]	769	256
+owners	1025	3	ring	1026	1026	6	50944	29712	[16, 0]	[1024, 0]	[1024, 0]	769	256
+owners	1025	3	rust	1026	1026	6	48912	28688	[16, 0]	[1024, 0]	[1024, 0]	769	256
+owners	1025	3	cpp	1078	1078	0	42232	31576	unavailable	unavailable	unavailable	769	256
+owners	1025	4	two	1027	1027	13	114192	65552	[16, 16]	[1024, 2048]	[1024, 2048]	0	1026
+owners	1025	4	ring	1026	1026	7	85760	51216	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+owners	1025	4	rust	1026	1026	7	81680	49168	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+owners	1025	4	cpp	1078	1078	0	42232	41720	unavailable	unavailable	unavailable	0	1026
+owners	1025	5	two	1027	1027	12	81424	49168	[16, 16]	[1024, 1024]	[1024, 1024]	0	1026
+owners	1025	5	ring	1026	1026	7	85760	51216	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+owners	1025	5	rust	1026	1026	7	81680	49168	[16, 0]	[2048, 0]	[2048, 0]	0	1026
+owners	1025	5	cpp	1079	1079	0	42736	42224	unavailable	unavailable	unavailable	0	1026
+owners	4096	0	two	4098	4098	15	261632	163840	[16, 16]	[2048, 4096]	[2048, 4096]	0	4097
+owners	4096	0	ring	4097	4097	8	204528	135168	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+owners	4096	0	rust	4097	4097	8	196352	131072	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+owners	4096	0	cpp	4298	4298	0	169264	166864	unavailable	unavailable	unavailable	0	4097
+owners	4096	1	two	4098	4098	7	77312	10240	[16, 16]	[128, 256]	[128, 256]	0	4097
+owners	4096	1	ring	4097	4097	4	73968	8448	[16, 0]	[256, 0]	[256, 0]	0	4097
+owners	4096	1	rust	4097	4097	4	73472	8192	[16, 0]	[256, 0]	[256, 0]	0	4097
+owners	4096	1	cpp	4295	4295	0	164832	11456	unavailable	unavailable	unavailable	0	4097
+owners	4096	2	two	4098	4098	13	163328	65552	[16, 16]	[1024, 2048]	[1024, 2048]	0	4097
+owners	4096	2	ring	4097	4097	7	134896	51216	[16, 0]	[2048, 0]	[2048, 0]	0	4097
+owners	4096	2	rust	4097	4097	7	130816	49168	[16, 0]	[2048, 0]	[2048, 0]	0	4097
+owners	4096	2	cpp	4297	4297	0	166720	42984	unavailable	unavailable	unavailable	0	4097
+owners	4096	3	two	4098	4098	15	261632	147456	[16, 16]	[2048, 4096]	[2048, 4096]	3072	1024
+owners	4096	3	ring	4097	4097	8	204528	118784	[16, 0]	[4096, 0]	[4096, 0]	3072	1024
+owners	4096	3	rust	4097	4097	8	196352	114688	[16, 0]	[4096, 0]	[4096, 0]	3072	1024
+owners	4096	3	cpp	4298	4298	0	169264	126288	unavailable	unavailable	unavailable	3072	1024
+owners	4096	4	two	4098	4098	15	261632	163840	[16, 16]	[2048, 4096]	[2048, 4096]	0	4097
+owners	4096	4	ring	4097	4097	8	204528	135168	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+owners	4096	4	rust	4097	4097	8	196352	131072	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+owners	4096	4	cpp	4298	4298	0	169264	166864	unavailable	unavailable	unavailable	0	4097
+owners	4096	5	two	4098	4098	14	196096	131072	[16, 16]	[2048, 2048]	[2048, 2048]	0	4097
+owners	4096	5	ring	4097	4097	8	204528	135168	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+owners	4096	5	rust	4097	4097	8	196352	131072	[16, 0]	[4096, 0]	[4096, 0]	0	4097
+owners	4096	5	cpp	4298	4298	0	169264	166864	unavailable	unavailable	unavailable	0	4097
+owners	65536	0	two	65538	65538	23	4193792	2621440	[16, 16]	[32768, 65536]	[32768, 65536]	0	65537
+owners	65536	0	ring	65537	65537	12	3276528	2162688	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+owners	65536	0	rust	65537	65537	12	3145472	2097152	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+owners	65536	0	cpp	68667	68667	0	2703240	2662504	unavailable	unavailable	unavailable	0	65537
+owners	65536	1	two	65538	65538	7	1060352	10240	[16, 16]	[128, 256]	[128, 256]	0	65537
+owners	65536	1	ring	65537	65537	4	1057008	8448	[16, 0]	[256, 0]	[256, 0]	0	65537
+owners	65536	1	rust	65537	65537	4	1056512	8192	[16, 0]	[256, 0]	[256, 0]	0	65537
+owners	65536	1	cpp	68660	68660	0	2622072	11456	unavailable	unavailable	unavailable	0	65537
+owners	65536	2	two	65538	65538	13	1146368	65552	[16, 16]	[1024, 2048]	[1024, 2048]	0	65537
+owners	65536	2	ring	65537	65537	7	1117936	51216	[16, 0]	[2048, 0]	[2048, 0]	0	65537
+owners	65536	2	rust	65537	65537	7	1113856	49168	[16, 0]	[2048, 0]	[2048, 0]	0	65537
+owners	65536	2	cpp	68662	68662	0	2623960	42984	unavailable	unavailable	unavailable	0	65537
+owners	65536	3	two	65538	65538	23	4193792	2359296	[16, 16]	[32768, 65536]	[32768, 65536]	49152	16384
+owners	65536	3	ring	65537	65537	12	3276528	1900544	[16, 0]	[65536, 0]	[65536, 0]	49152	16384
+owners	65536	3	rust	65537	65537	12	3145472	1835008	[16, 0]	[65536, 0]	[65536, 0]	49152	16384
+owners	65536	3	cpp	68667	68667	0	2703240	2007240	unavailable	unavailable	unavailable	49152	16384
+owners	65536	4	two	65538	65538	23	4193792	2621440	[16, 16]	[32768, 65536]	[32768, 65536]	0	65537
+owners	65536	4	ring	65537	65537	12	3276528	2162688	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+owners	65536	4	rust	65537	65537	12	3145472	2097152	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+owners	65536	4	cpp	68667	68667	0	2703240	2662504	unavailable	unavailable	unavailable	0	65537
+owners	65536	5	two	65538	65538	22	3145216	2097152	[16, 16]	[32768, 32768]	[32768, 32768]	0	65537
+owners	65536	5	ring	65537	65537	12	3276528	2162688	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+owners	65536	5	rust	65537	65537	12	3145472	2097152	[16, 0]	[65536, 0]	[65536, 0]	0	65537
+owners	65536	5	cpp	68668	68668	0	2703744	2663008	unavailable	unavailable	unavailable	0	65537

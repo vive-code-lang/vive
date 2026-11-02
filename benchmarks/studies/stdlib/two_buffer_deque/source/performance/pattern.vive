@@ -1,0 +1,20 @@
+# Common c464 modes 0–3 are unchanged. Modes 4/5 pop only during final drain.
+proc after_push in mode:word pushed:word half:word quarter:word pops:word ok = err =
+  locals mask:word
+  set pops 0
+  eq mode 0 -> done batch
+batch:
+  eq mode 1 else alternating
+  and mask pushed 255
+  select.eq pops mask 0 256 0
+  return ok
+alternating:
+  eq mode 2 else early
+  select.lt pops 1024 pushed 1 0
+  return ok
+early:
+  eq mode 3 else done
+  select.eq pops pushed half quarter 0
+done:
+  return ok
+end

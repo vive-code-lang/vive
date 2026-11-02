@@ -1,0 +1,13 @@
+[
+  {
+    "id": "stdlib-two-buffer-deque-heap",
+    "title": "Both-end deque allocation, capacity and ownership",
+    "source": "benchmarks/studies/stdlib/two_buffer_deque/history/allocations.tsv",
+    "metrics": ["allocation and free calls", "resize calls", "requested and peak live bytes", "initial, peak and close capacities", "live elements at close", "allocation-free pop attempts", "ordered owner release and output digest"],
+    "cases": [],
+    "evidence": ["benchmarks/studies/stdlib/two_buffer_deque/README.md", "benchmarks/studies/stdlib/two_buffer_deque/history/allocations.tsv", "benchmarks/studies/stdlib/two_buffer_deque/history/observations.json.gz", "benchmarks/studies/stdlib/two_buffer_deque/results/linux.json.gz", "941042fba85e33f7236c38ab817157e5b30e6892:core/std/owned_deque.vive"],
+    "scope": "The original two-buffer checked candidate, checked ring, Rust VecDeque and C++ std::deque execute word and owning lifecycles under their allocation observers. The default runs empty construction and all six schedules at 1,025 entries. --full runs all 21 original sizes and compares all 1,008 rows with the retained observations.",
+    "requires": ["Linux, the public 941042fba Core issuer, Lean 4.19.0, Clang/Clang++ 18 and Rust 1.95.0"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/two_buffer_deque/run.py"]}
+  }
+]

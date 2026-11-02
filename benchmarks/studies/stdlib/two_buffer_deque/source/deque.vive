@@ -1,0 +1,252 @@
+import ../proof-only-main/core/std/owned_vector.vive
+import ../proof-only-main/core/std/compaction.vive
+
+# Unadmitted source draft. Logical order is reverse(front) ++ back.
+# Both capacities are at least ceil(size/2); pop never allocates.
+private record TwoDeque<T> front:Vector<T> back:Vector<T> size:word
+
+private proc room_for<T> in vec:Vector<T> required:word ok = err =
+  locals cap:word next:word
+  buffer.capacity cap vec
+  le required cap -> done grow
+grow:
+  eq cap 0 -> first existing
+first:
+  set next 4
+  jump choose
+existing:
+  set next cap
+choose:
+  le required next -> reserve double
+double:
+  le next 9223372036854775807 -> twice exact
+twice:
+  add next next next
+  jump choose
+exact:
+  set next required
+reserve:
+  buffer.reserve vec next else refused
+done:
+  return ok
+refused:
+  return err
+end
+
+proc two_deque_init<T> in queue?:TwoDeque<T> capacity:word ok queue capacity err capacity
+  locals front:Vector<T> back:Vector<T> size:word
+  buffer.init front capacity else refused
+  buffer.init back capacity else release_front
+  set size 0
+  pack queue front back size
+  return ok
+release_front:
+  buffer.release_empty front -> refused release_front
+refused:
+  return err
+end
+
+# Both reservations precede item movement. Failure of the second may leave
+# active's capacity larger, but every resident and the incoming item remain.
+private proc push_side<T> in active:Vector<T> other:Vector<T> size:word item:T ok active other size err active other size item
+  locals next:word half:word odd:word own:word required:word
+  eq size 18446744073709551615 -> refused prepare
+prepare:
+  add next size 1
+  shr half next 1
+  and odd next 1
+  add half half odd
+  buffer.len own active
+  add own own 1
+  select.lt required own half half own
+  call room_for<T> active required else refused
+  call room_for<T> other half else refused
+put:
+  buffer.put active item -> placed put
+placed:
+  set size next
+  return ok
+refused:
+  return err
+end
+
+proc two_deque_push_front<T> in queue:TwoDeque<T> item:T ok queue err queue item
+  locals front:Vector<T> back:Vector<T> size:word
+  unpack queue front back size
+  call push_side<T> front back size item -> done refused
+done:
+  pack queue front back size
+  return ok
+refused:
+  pack queue front back size
+  return err
+end
+
+proc two_deque_push_back<T> in queue:TwoDeque<T> item:T ok queue err queue item
+  locals front:Vector<T> back:Vector<T> size:word
+  unpack queue front back size
+  call push_side<T> back front size item -> done refused
+done:
+  pack queue front back size
+  return ok
+refused:
+  pack queue front back size
+  return err
+end
+
+# Move the physical prefix to the empty side, reverse that destination, and
+# retain the source suffix. No allocation or disposal occurs in this helper.
+# Every possible ordinary refusal is checked before movement or retries the
+# exact operation while retaining its held element.
+private proc half_to_empty<T> in target:Vector<T> source:Vector<T> ok = err =
+  locals size:word half:word odd:word cap:word moved:word left:word right:word item:T cur:compact<T>
+  buffer.len size target
+  eq size 0 else refused
+  buffer.len size source
+  eq size 0 -> refused measure
+measure:
+  shr half size 1
+  and odd size 1
+  add half half odd
+  buffer.capacity cap target
+  le half cap else refused
+  compact.open cur source
+  set moved 0
+prefix:
+  lt moved half else finish
+read:
+  compact.next cur item -> put read
+put:
+  buffer.put target item -> advance put
+advance:
+  add moved moved 1
+  jump prefix
+finish:
+  call compact_finish<T> cur source -> reverse reverse
+reverse:
+  set left 0
+  set right half
+reverse_next:
+  lt left right else done
+  sub right right 1
+  lt left right else done
+swap:
+  buffer.swap target left right -> swapped swap
+swapped:
+  add left left 1
+  jump reverse_next
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc pop_side<T> in active:Vector<T> other:Vector<T> size:word item?:T ok active other size item err active other size
+  locals own:word
+  buffer.len own active
+  eq own 0 -> empty_side take
+empty_side:
+  eq size 0 -> refused balance
+balance:
+  call half_to_empty<T> active other else refused
+take:
+  buffer.take active item -> found take
+found:
+  sub size size 1
+  return ok
+refused:
+  return err
+end
+
+proc two_deque_pop_front<T> in queue:TwoDeque<T> item?:T ok queue item err queue
+  locals front:Vector<T> back:Vector<T> size:word
+  unpack queue front back size
+  call pop_side<T> front back size item -> done empty
+done:
+  pack queue front back size
+  return ok
+empty:
+  pack queue front back size
+  return err
+end
+
+proc two_deque_pop_back<T> in queue:TwoDeque<T> item?:T ok queue item err queue
+  locals front:Vector<T> back:Vector<T> size:word
+  unpack queue front back size
+  call pop_side<T> back front size item -> done empty
+done:
+  pack queue front back size
+  return ok
+empty:
+  pack queue front back size
+  return err
+end
+
+proc two_deque_len<T> in queue:TwoDeque<T> length?:word ok queue length err queue
+  locals front:Vector<T> back:Vector<T> size:word
+  unpack queue front back size
+  set length size
+  pack queue front back size
+  return ok
+end
+
+proc two_deque_empty<T> in queue:TwoDeque<T> empty?:word ok queue empty err queue
+  locals front:Vector<T> back:Vector<T> size:word
+  unpack queue front back size
+  select.eq empty size 0 1 0
+  pack queue front back size
+  return ok
+end
+
+proc two_deque_release_empty<T> in queue:TwoDeque<T> ok - err queue
+  locals front:Vector<T> back:Vector<T> size:word length:word
+  unpack queue front back size
+  buffer.len length front
+  eq length 0 else occupied
+  buffer.len length back
+  eq length 0 else occupied
+release_front:
+  buffer.release_empty front -> release_back release_front
+release_back:
+  buffer.release_empty back -> done release_back
+done:
+  return ok
+occupied:
+  pack queue front back size
+  return err
+end
+
+# This explicit policy is logical front-to-back, not old ring physical order.
+# Implicit drop queue still follows ordinary reverse field/index disposal.
+proc two_deque_drop_forward<T> in queue:TwoDeque<T> ok - err -
+  locals front:Vector<T> back:Vector<T> size:word item:T left:word right:word
+  unpack queue front back size
+front_next:
+  buffer.take front item -> front_one release_front
+front_one:
+  drop item
+  jump front_next
+release_front:
+  buffer.release_empty front -> reverse release_front
+reverse:
+  set left 0
+  buffer.len right back
+reverse_next:
+  lt left right else back_next
+  sub right right 1
+  lt left right else back_next
+swap:
+  buffer.swap back left right -> swapped swap
+swapped:
+  add left left 1
+  jump reverse_next
+back_next:
+  buffer.take back item -> back_one release_back
+back_one:
+  drop item
+  jump back_next
+release_back:
+  buffer.release_empty back -> done release_back
+done:
+  return ok
+end
