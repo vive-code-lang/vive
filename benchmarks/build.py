@@ -56,7 +56,7 @@ def compiler_module_prerequisites(core):
     return [name for name in target.get("needs", []) if name.startswith("+") and name.endswith(":olean")]
 
 
-def build_compiler(core, lake):
+def build_compiler(core, lake, *, immutable=False):
     compiler = core / ".lake/build/bin/nativeC"
     env = os.environ.copy()
     if os.path.dirname(lake):
@@ -72,6 +72,10 @@ def build_compiler(core, lake):
                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             if cached.returncode < 0 and b"__DATA_CONST segment missing SG_READ_ONLY flag" in cached.stderr:
                 compiler.unlink()
+        if immutable and compiler.is_file():
+            modules = core / ".lake/build/lib/lean"
+            if all((modules / (name[1:-6].replace(".", "/") + ".olean")).is_file() for name in prerequisites):
+                return compiler
         if prerequisites:
             # Lake 4.19 can schedule the same module writer from the explicit facet and executable.
             command([lake, "build", *prerequisites], cwd=core, env=env)

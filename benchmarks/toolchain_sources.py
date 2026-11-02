@@ -122,3 +122,12 @@ def prepare_core(repo: Path, cache: Path, revision: str, *, base: str | None = N
                 (source / 'revision').write_text(resolved + '\n')
                 source.rename(target)
     return target / 'core'
+
+def build_issuer(repo, cache, pin, lake, *, base=None, patch=None):
+    """Materialize and compile one pinned nativeC source tree in the shared cache."""
+    from .build import build_compiler
+
+    core = prepare_core(repo, cache, pin, base=base, patch=patch)
+    with issuer_lock(core.parent):
+        build_compiler(core, lake, immutable=True)
+    return core

@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
-from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
+from benchmarks.toolchain_sources import archive, build_issuer, issuer_lock
 
 
 @dataclass(frozen=True)
@@ -59,33 +59,6 @@ def source_snapshot(repo, cache, pin, recipe, paths, resources):
                                    env=os.environ | {"GIT_CEILING_DIRECTORIES": str(tree.parent)}, check=True)
                 tree.rename(target)
     return target / "core"
-
-
-def build_issuer(repo, cache, pin, lake, *, base=None, patch=None):
-    core = prepare_core(repo, cache, pin, base=base, patch=patch)
-    with issuer_lock(core.parent):
-        if (core / ".lake/build/bin/nativeC").is_file():
-            return core
-        for module in {source.parent.relative_to(core) for source in (core / "Vive").rglob("*.lean")}:
-            (core / ".lake/build/lib/lean" / module).mkdir(parents=True, exist_ok=True)
-
-        # A fresh parallel Lean 4.19 build can fail writing an .olean even when its directory exists.
-        # Lake keeps successful modules, so a second invocation can finish the failed writers.
-        command = [lake, "build", "nativeC"]
-        missing_output = False
-        with subprocess.Popen(command, cwd=core, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              text=True) as build:
-            for line in build.stdout:
-                print(line, end="", flush=True)
-                if "failed to write '" in line and ".olean': 2 No such file or directory" in line:
-                    missing_output = True
-            status = build.wait()
-        if status and missing_output:
-            print("Retrying the unfinished Lean modules after an .olean write failed.", flush=True)
-            subprocess.run(command, cwd=core, check=True)
-        elif status:
-            raise subprocess.CalledProcessError(status, command)
-    return core
 
 
 def direct_programs(root, calls):
