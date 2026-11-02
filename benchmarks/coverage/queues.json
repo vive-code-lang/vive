@@ -1090,7 +1090,9 @@
       "891a340f1:core/bench/heap-append/placement/allocator/allocations.tsv",
       "891a340f1:core/bench/heap-append/placement/variants.py",
       "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/timings.tsv.gz",
-      "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/allocator/allocations.tsv.gz"
+      "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/allocator/allocations.tsv.gz",
+      "benchmarks/studies/stdlib/heap_append_placement/inputs/backing-dispatch.jsonl.gz",
+      "benchmarks/studies/stdlib/heap_append_placement/inputs/backing-ratios.tsv.gz"
     ],
     "cases": [
       "append-words-equal-halves",
@@ -1126,15 +1128,18 @@
       "heap-placement-combined-owners-small-receiver",
       "heap-placement-combined-owners-reserved-small-receiver"
     ],
-    "scope": "Run all four input geometries on the ordinary checked library and on the archived geometric-reserve, backing-adoption and combined policies applied to the suite’s common heap source. Each policy uses the same 512 original inputs and stock controls. The bounded replay compares 1,536 saved intervals and reports allocation request sizes, relocation and in-place resize counts.",
+    "scope": "Run four original checked policies for heap backing placement and geometric reserve. The normal clock measures a small word donor and a pre-reserved small owner receiver at 65,536 entries. The original schedule covers both element kinds, four layouts, two sizes, all 1,536 full intervals and 128 pilots. The 96 realloc records use the separate original allocation observer.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py",
-        "heap-placement"
+        "benchmarks/studies/stdlib/heap_append_placement/run.py",
+        "backing"
       ]
-    }
+    },
+    "studies": [
+      "stdlib-heap-append-realloc-observations"
+    ]
   },
   {
     "source": "891a340f1:core/bench/heap-append/placement/trim/ratios.tsv",
@@ -1148,21 +1153,26 @@
       "891a340f1:core/bench/heap-append/placement/trim/timings.tsv",
       "891a340f1:core/bench/heap-append/placement/trim/ratios.tsv",
       "891a340f1:core/bench/heap-append/placement/trim/run.py",
-      "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/trim/timings.tsv.gz"
+      "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/trim/timings.tsv.gz",
+      "benchmarks/studies/stdlib/heap_append_placement/inputs/trim-dispatch.jsonl.gz",
+      "benchmarks/studies/stdlib/heap_append_placement/inputs/trim-ratios.tsv.gz"
     ],
     "cases": [
       "append-words-small-donor",
       "append-words-small-receiver"
     ],
-    "scope": "Compare default and high glibc trim thresholds on the original word-heap geometries with and without geometric reserve. The 192 saved observations establish allocator effects that are platform-specific.",
+    "scope": "Run the same two original checked word-heap programs with glibc trim thresholds of 128 KiB and 8 MiB, holding the mmap threshold and top padding fixed. The normal source clock selects the 65,536-word small-donor case. The complete original schedule also measures the small receiver, all 192 intervals and 16 calibration children. The syscall observer separately measures the same allocator controls.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py",
-        "heap-trim"
+        "benchmarks/studies/stdlib/heap_append_placement/run.py",
+        "trim"
       ]
-    }
+    },
+    "studies": [
+      "stdlib-heap-append-allocator-syscalls"
+    ]
   },
   {
     "source": "891a340f1:core/bench/heap-append/priority-results/RESULTS.md",
