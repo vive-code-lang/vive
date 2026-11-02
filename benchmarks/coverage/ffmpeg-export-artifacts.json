@@ -1,0 +1,108 @@
+[
+  {
+    "id": "ffmpeg-exports-disc-literals",
+    "source": "64e5a9889:ports/ffmpeg/pcm/disc/owned/linux-9c37e3b8.json",
+    "title": "Disc PCM literal forwarding code generation",
+    "metrics": [
+      "source_c_bytes",
+      "object_bytes",
+      "machine_text_bytes",
+      "historical_matches"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/pcm/disc/owned/linux-9c37e3b8.json",
+      "benchmarks/studies/ffmpeg/export_artifacts/disc/history.json",
+      "benchmarks/studies/ffmpeg/export_artifacts/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Four adopted and exploratory disc source forms. Compare generated C bytes and physical lines, ELF .text size and identity, and relocations for each of the four DVD/Blu-ray encoder and decoder entries in normal and ASan/UBSan builds.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/export_artifacts/run.py",
+        "literal"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-exports-disc-forwarding",
+    "source": "64e5a9889:ports/ffmpeg/pcm/disc/owned/linux-5bf37c13.json",
+    "title": "Disc PCM ownership variants under scalar forwarding",
+    "metrics": [
+      "source_c_bytes",
+      "object_bytes",
+      "machine_text_bytes",
+      "historical_matches"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/pcm/disc/owned/linux-5bf37c13.json",
+      "benchmarks/studies/ffmpeg/export_artifacts/disc/history.json",
+      "benchmarks/studies/ffmpeg/export_artifacts/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Four accepted owned output forms in the 5bf37c13 compiler. Keep the refused no-shadow forms separate from code-generation results. Each entry is exported independently and compiled under the two historical GCC profiles.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/export_artifacts/run.py",
+        "forward"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-exports-transcode-ergonomics",
+    "source": "92adcb674:ports/ffmpeg/results/transcode/ergonomics/summary.json",
+    "title": "Transcode source ergonomics and normal or instrumented objects",
+    "metrics": [
+      "source_c_bytes",
+      "object_bytes",
+      "generated_c_identical",
+      "object_equal",
+      "historical_matches"
+    ],
+    "evidence": [
+      "92adcb674:ports/ffmpeg/results/transcode/ergonomics/summary.json",
+      "benchmarks/studies/ffmpeg/export_artifacts/transcode.json",
+      "benchmarks/studies/ffmpeg/export_artifacts/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Compile all eleven historical source forms at the original Core issuer. The three proposed forms run their original source expansion before export. Report complete object bytes and byte equality separately from source/token measurements or complete FFmpeg process time.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/export_artifacts/run.py",
+        "transcode"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-exports-resource-forms",
+    "source": "9f6f6f588:ports/ffmpeg/authoring/resource-forms/replay-tools/study.py",
+    "title": "Remux, transcode and encoder resource-form exports",
+    "metrics": [
+      "generated_c_bytes",
+      "ordinary_object_bytes",
+      "sanitized_object_bytes",
+      "generated_c_equality",
+      "object_equality"
+    ],
+    "evidence": [
+      "9f6f6f588:ports/ffmpeg/authoring/resource-forms/results.json",
+      "ff30a219e:ports/ffmpeg/authoring/resource-forms/encode/results.json",
+      "ff30a219e:ports/ffmpeg/authoring/resource-forms/encode/replay.py",
+      "benchmarks/studies/ffmpeg/export_artifacts/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Six original source forms per transcode and per remux generation, plus the original encoder baseline and expanded form. Counts emitted C and compiled objects from each pinned issuer. The source sketches lower through the original experimental expander. The default runs the six transcode forms. --all runs all nineteen C-size observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/export_artifacts/resource_forms.py"
+      ]
+    }
+  }
+]

@@ -1,0 +1,89 @@
+--- a/owner.vive
++++ b/owner.vive
+@@ -22,15 +22,16 @@
+ end
+ 
+ private proc close_output in item:DiscOutput publish:word ok publish err publish
+-  locals job:word
++  locals job:word intent:word
+   unpack item job
+-  call finish job publish -> done done
++  set intent publish
++  call finish job intent -> done done
+ done: return ok
+ end
+ 
+ # Blu-ray decode and both encoders convert one whole span after allocation.
+ private proc whole in job:word size:word count:word layout:word result:word status?:word ok = status err =
+-  locals item:DiscOutput handle:word code?:word src:word offset:word first:word flag:word
++  locals item:DiscOutput handle:word code?:word src:word offset:word first:word
+   call alloc job size code ?
+   eq code 0 -> take failed
+ take:
+@@ -43,20 +44,17 @@
+   call use_output item src offset count first layout code else discard
+   eq code 0 -> publish refuse
+ publish:
+-  set flag 1
+-  call close_output item flag -> done done
++  call close_output item 1 -> done done
+ done:
+   set status result
+   return ok
+ refuse:
+-  set flag 0
+-  call close_output item flag -> failed failed
++  call close_output item 0 -> failed failed
+ failed:
+   set status code
+   return ok
+ discard:
+-  set flag 0
+-  call close_output item flag -> error error
++  call close_output item 0 -> error error
+ error:
+   return err
+ end
+@@ -87,7 +85,7 @@
+ # consume the old carry after its conversion succeeds. Preserve the new tail
+ # after the direct run, and return the last committed pending-byte count.
+ proc disc_dvd_decode in job:word src:bytes pending:mutbytes carry:word block:word spb:word status?:word left?:word ok = status left err =
+-  locals n:word packet:word src_tag:word front:word source_offset:word base_layout:word flag:word samples?:word prefix?:word joined?:word direct?:word at?:word tail?:word item:DiscOutput handle:word code?:word saved_prefix?:word saved_tail?:word first:word
++  locals n:word packet:word src_tag:word front:word source_offset:word base_layout:word samples?:word prefix?:word joined?:word direct?:word at?:word tail?:word item:DiscOutput handle:word code?:word saved_prefix?:word saved_tail?:word first:word
+   bytes.len n src
+   add packet n 3
+   call dvd_receive n carry block spb samples prefix joined direct at tail ?
+@@ -104,8 +102,7 @@
+   eq joined 0 -> waiting joined_block
+ waiting:
+   set left saved_prefix
+-  set flag 0
+-  call close_output item flag -> complete complete
++  call close_output item 0 -> complete complete
+ joined_block:
+   drop code
+   set src_tag 1
+@@ -133,20 +130,17 @@
+   call dvd_preserve src[at,tail] pending source_offset saved_tail else discard
+   set left saved_tail
+ publish:
+-  set flag 1
+-  call close_output item flag -> complete complete
++  call close_output item 1 -> complete complete
+ complete:
+   set status packet
+   return ok
+ refuse:
+-  set flag 0
+-  call close_output item flag -> failed failed
++  call close_output item 0 -> failed failed
+ failed:
+   set status code
+   return ok
+ discard:
+-  set flag 0
+-  call close_output item flag -> error error
++  call close_output item 0 -> error error
+ error:
+   drop left
+   return err

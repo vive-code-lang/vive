@@ -1,0 +1,227 @@
+{
+  "source": "73f88470bd5d2c50b5ba9bceca22060922732b5d",
+  "compiler": "a1b0682235cc38ab818062cecc247e7ddc0b7e1c",
+  "evidence": "92adcb674d2d3e2ded49af897c6c1d0cfd3dc5c3",
+  "variants": {
+    "base": {
+      "patch": null,
+      "source_form": "current Core",
+      "expected": {
+        "generated_c_bytes": 22921,
+        "generated_c_identical": true,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7584,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "simple": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/media-forwarding.patch",
+      "source_form": "current Core",
+      "expected": {
+        "generated_c_bytes": 22921,
+        "generated_c_identical": true,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7584,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "ref": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/direct-handle-references.patch",
+      "source_form": "current Core",
+      "expected": {
+        "generated_c_bytes": 23400,
+        "generated_c_identical": false,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7400,
+          "object_equal": false,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "inline": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/eight-early-restores.patch",
+      "source_form": "current Core",
+      "expected": {
+        "generated_c_bytes": 22993,
+        "generated_c_identical": false,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7384,
+          "object_equal": false,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "propagate": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/error-forwarding-only.patch",
+      "source_form": "current Core",
+      "expected": {
+        "generated_c_bytes": 22921,
+        "generated_c_identical": true,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7584,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "selective": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/four-early-restores.patch",
+      "source_form": "current Core",
+      "expected": {
+        "generated_c_bytes": 22957,
+        "generated_c_identical": false,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7600,
+          "object_equal": false,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "helper": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/private-handle-copy.patch",
+      "source_form": "current Core",
+      "expected": {
+        "generated_c_bytes": 23231,
+        "generated_c_identical": false,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7384,
+          "object_equal": false,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "ref-helper": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/private-handle-references.patch",
+      "source_form": "current Core",
+      "expected": {
+        "generated_c_bytes": 23425,
+        "generated_c_identical": false,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7400,
+          "object_equal": false,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "bindings-design": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/proposed-acquire-consume.patch",
+      "source_form": "unimplemented source syntax, validated via checked expansion",
+      "expected": {
+        "generated_c_bytes": 22921,
+        "generated_c_identical": true,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7584,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "combined-design": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/proposed-combined.patch",
+      "source_form": "unimplemented source syntax, validated via checked expansion",
+      "expected": {
+        "generated_c_bytes": 23484,
+        "generated_c_identical": false,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7416,
+          "object_equal": false,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    },
+    "projection-design": {
+      "patch": "ports/ffmpeg/results/transcode/ergonomics/research/proposed-field-word.patch",
+      "source_form": "unimplemented source syntax, validated via checked expansion",
+      "expected": {
+        "generated_c_bytes": 23484,
+        "generated_c_identical": false,
+        "ordinary_object": {
+          "bytes": 2376,
+          "object_equal": true,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        },
+        "sanitizer_object": {
+          "bytes": 7416,
+          "object_equal": false,
+          "native_foreign_imports": 19,
+          "allocator_imports": []
+        }
+      }
+    }
+  }
+}

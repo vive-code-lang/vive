@@ -1,0 +1,744 @@
+{
+  "original_revision": "fb2d9180ec5ec6ff065a5e751091ddd28f07d7f3",
+  "selected_revision": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5",
+  "literal": {
+    "issuer": "7b7425126cd553bde4d997d5e8caa68df04d7000",
+    "variants": {
+      "original": "literal-original.patch",
+      "result": null,
+      "minimal": "literal-minimal.patch",
+      "product": "literal-product.patch"
+    },
+    "expected": {
+      "normal": {
+        "disc_dvd_decode": {
+          "result": {
+            "source_c_bytes": [
+              9158,
+              9158
+            ],
+            "source_c_lines": [
+              215,
+              215
+            ],
+            "machine_text_bytes": [
+              1077,
+              1077
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "minimal": {
+            "source_c_bytes": [
+              9158,
+              9143
+            ],
+            "source_c_lines": [
+              215,
+              216
+            ],
+            "machine_text_bytes": [
+              1077,
+              1077
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "product": {
+            "source_c_bytes": [
+              9158,
+              9190
+            ],
+            "source_c_lines": [
+              215,
+              217
+            ],
+            "machine_text_bytes": [
+              1077,
+              1077
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          }
+        },
+        "disc_dvd_encode": {
+          "result": {
+            "source_c_bytes": [
+              5623,
+              5623
+            ],
+            "source_c_lines": [
+              137,
+              137
+            ],
+            "machine_text_bytes": [
+              257,
+              257
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "minimal": {
+            "source_c_bytes": [
+              5623,
+              5642
+            ],
+            "source_c_lines": [
+              137,
+              139
+            ],
+            "machine_text_bytes": [
+              257,
+              257
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "product": {
+            "source_c_bytes": [
+              5623,
+              5731
+            ],
+            "source_c_lines": [
+              137,
+              143
+            ],
+            "machine_text_bytes": [
+              257,
+              257
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          }
+        },
+        "disc_bd_decode": {
+          "result": {
+            "source_c_bytes": [
+              4993,
+              4993
+            ],
+            "source_c_lines": [
+              119,
+              119
+            ],
+            "machine_text_bytes": [
+              274,
+              274
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "minimal": {
+            "source_c_bytes": [
+              4993,
+              5012
+            ],
+            "source_c_lines": [
+              119,
+              121
+            ],
+            "machine_text_bytes": [
+              274,
+              274
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "product": {
+            "source_c_bytes": [
+              4993,
+              5101
+            ],
+            "source_c_lines": [
+              119,
+              125
+            ],
+            "machine_text_bytes": [
+              274,
+              274
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          }
+        },
+        "disc_bd_encode": {
+          "result": {
+            "source_c_bytes": [
+              7878,
+              7878
+            ],
+            "source_c_lines": [
+              212,
+              212
+            ],
+            "machine_text_bytes": [
+              423,
+              423
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "minimal": {
+            "source_c_bytes": [
+              7878,
+              7897
+            ],
+            "source_c_lines": [
+              212,
+              214
+            ],
+            "machine_text_bytes": [
+              423,
+              423
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "product": {
+            "source_c_bytes": [
+              7878,
+              7986
+            ],
+            "source_c_lines": [
+              212,
+              218
+            ],
+            "machine_text_bytes": [
+              423,
+              423
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          }
+        }
+      },
+      "san": {
+        "disc_dvd_decode": {
+          "result": {
+            "source_c_bytes": [
+              9158,
+              9158
+            ],
+            "source_c_lines": [
+              215,
+              215
+            ],
+            "machine_text_bytes": [
+              16787,
+              16787
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "minimal": {
+            "source_c_bytes": [
+              9158,
+              9143
+            ],
+            "source_c_lines": [
+              215,
+              216
+            ],
+            "machine_text_bytes": [
+              16787,
+              17462
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          },
+          "product": {
+            "source_c_bytes": [
+              9158,
+              9190
+            ],
+            "source_c_lines": [
+              215,
+              217
+            ],
+            "machine_text_bytes": [
+              16787,
+              17618
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          }
+        },
+        "disc_dvd_encode": {
+          "result": {
+            "source_c_bytes": [
+              5623,
+              5623
+            ],
+            "source_c_lines": [
+              137,
+              137
+            ],
+            "machine_text_bytes": [
+              4123,
+              4128
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          },
+          "minimal": {
+            "source_c_bytes": [
+              5623,
+              5642
+            ],
+            "source_c_lines": [
+              137,
+              139
+            ],
+            "machine_text_bytes": [
+              4123,
+              5016
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          },
+          "product": {
+            "source_c_bytes": [
+              5623,
+              5731
+            ],
+            "source_c_lines": [
+              137,
+              143
+            ],
+            "machine_text_bytes": [
+              4123,
+              5354
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          }
+        },
+        "disc_bd_decode": {
+          "result": {
+            "source_c_bytes": [
+              4993,
+              4993
+            ],
+            "source_c_lines": [
+              119,
+              119
+            ],
+            "machine_text_bytes": [
+              3994,
+              3994
+            ],
+            "machine_text_equal": true,
+            "relocations_equal": true
+          },
+          "minimal": {
+            "source_c_bytes": [
+              4993,
+              5012
+            ],
+            "source_c_lines": [
+              119,
+              121
+            ],
+            "machine_text_bytes": [
+              3994,
+              4504
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          },
+          "product": {
+            "source_c_bytes": [
+              4993,
+              5101
+            ],
+            "source_c_lines": [
+              119,
+              125
+            ],
+            "machine_text_bytes": [
+              3994,
+              5256
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          }
+        },
+        "disc_bd_encode": {
+          "result": {
+            "source_c_bytes": [
+              7878,
+              7878
+            ],
+            "source_c_lines": [
+              212,
+              212
+            ],
+            "machine_text_bytes": [
+              5492,
+              5682
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          },
+          "minimal": {
+            "source_c_bytes": [
+              7878,
+              7897
+            ],
+            "source_c_lines": [
+              212,
+              214
+            ],
+            "machine_text_bytes": [
+              5492,
+              6502
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          },
+          "product": {
+            "source_c_bytes": [
+              7878,
+              7986
+            ],
+            "source_c_lines": [
+              212,
+              218
+            ],
+            "machine_text_bytes": [
+              5492,
+              6900
+            ],
+            "machine_text_equal": false,
+            "relocations_equal": false
+          }
+        }
+      }
+    },
+    "source_cost": {
+      "original": {
+        "utf8_bytes": 5006,
+        "lines": 155,
+        "whitespace_tokens": 722,
+        "o200k_base": 1295,
+        "cl100k_base": 1294
+      },
+      "result": {
+        "utf8_bytes": 4942,
+        "lines": 153,
+        "whitespace_tokens": 714,
+        "o200k_base": 1279,
+        "cl100k_base": 1278
+      },
+      "minimal": {
+        "utf8_bytes": 4842,
+        "lines": 147,
+        "whitespace_tokens": 695,
+        "o200k_base": 1246,
+        "cl100k_base": 1245
+      },
+      "product": {
+        "utf8_bytes": 4690,
+        "lines": 143,
+        "whitespace_tokens": 682,
+        "o200k_base": 1212,
+        "cl100k_base": 1211
+      }
+    }
+  },
+  "forward": {
+    "issuer": "5bf37c13462763f6e47645be5f3c8f6888e1cbee",
+    "variants": {
+      "baseline": null,
+      "minimal_shadow": "literal-minimal.patch",
+      "product_shadow": "literal-product.patch",
+      "product_nested_tag": "forward-product_nested_tag.patch",
+      "minimal_no_shadow": "forward-minimal_no_shadow.patch",
+      "product_no_shadow": "forward-product_no_shadow.patch"
+    },
+    "expected": {
+      "normal": {
+        "baseline": {
+          "disc_dvd_decode": {
+            "machine_bytes": 1077,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 215,
+            "generated_bytes": 9158
+          },
+          "disc_dvd_encode": {
+            "machine_bytes": 257,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 137,
+            "generated_bytes": 5623
+          },
+          "disc_bd_decode": {
+            "machine_bytes": 274,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 119,
+            "generated_bytes": 4993
+          },
+          "disc_bd_encode": {
+            "machine_bytes": 423,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 212,
+            "generated_bytes": 7878
+          }
+        },
+        "minimal_shadow": {
+          "disc_dvd_decode": {
+            "machine_bytes": 1077,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 216,
+            "generated_bytes": 9143
+          },
+          "disc_dvd_encode": {
+            "machine_bytes": 257,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 139,
+            "generated_bytes": 5642
+          },
+          "disc_bd_decode": {
+            "machine_bytes": 274,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 121,
+            "generated_bytes": 5012
+          },
+          "disc_bd_encode": {
+            "machine_bytes": 423,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 214,
+            "generated_bytes": 7897
+          }
+        },
+        "product_shadow": {
+          "disc_dvd_decode": {
+            "machine_bytes": 1077,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 217,
+            "generated_bytes": 9190
+          },
+          "disc_dvd_encode": {
+            "machine_bytes": 257,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 143,
+            "generated_bytes": 5731
+          },
+          "disc_bd_decode": {
+            "machine_bytes": 274,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 125,
+            "generated_bytes": 5101
+          },
+          "disc_bd_encode": {
+            "machine_bytes": 423,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 218,
+            "generated_bytes": 7986
+          }
+        },
+        "product_nested_tag": {
+          "disc_dvd_decode": {
+            "machine_bytes": 1077,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 217,
+            "generated_bytes": 9190
+          },
+          "disc_dvd_encode": {
+            "machine_bytes": 257,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 141,
+            "generated_bytes": 5713
+          },
+          "disc_bd_decode": {
+            "machine_bytes": 274,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 125,
+            "generated_bytes": 5101
+          },
+          "disc_bd_encode": {
+            "machine_bytes": 423,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 218,
+            "generated_bytes": 7986
+          }
+        }
+      },
+      "san": {
+        "baseline": {
+          "disc_dvd_decode": {
+            "machine_bytes": 16787,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 215,
+            "generated_bytes": 9158
+          },
+          "disc_dvd_encode": {
+            "machine_bytes": 4128,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 137,
+            "generated_bytes": 5623
+          },
+          "disc_bd_decode": {
+            "machine_bytes": 3994,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 119,
+            "generated_bytes": 4993
+          },
+          "disc_bd_encode": {
+            "machine_bytes": 5682,
+            "machine_equal": true,
+            "relocations_equal": true,
+            "generated_lines": 212,
+            "generated_bytes": 7878
+          }
+        },
+        "minimal_shadow": {
+          "disc_dvd_decode": {
+            "machine_bytes": 17462,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 216,
+            "generated_bytes": 9143
+          },
+          "disc_dvd_encode": {
+            "machine_bytes": 5016,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 139,
+            "generated_bytes": 5642
+          },
+          "disc_bd_decode": {
+            "machine_bytes": 4504,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 121,
+            "generated_bytes": 5012
+          },
+          "disc_bd_encode": {
+            "machine_bytes": 6502,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 214,
+            "generated_bytes": 7897
+          }
+        },
+        "product_shadow": {
+          "disc_dvd_decode": {
+            "machine_bytes": 17618,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 217,
+            "generated_bytes": 9190
+          },
+          "disc_dvd_encode": {
+            "machine_bytes": 5354,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 143,
+            "generated_bytes": 5731
+          },
+          "disc_bd_decode": {
+            "machine_bytes": 5256,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 125,
+            "generated_bytes": 5101
+          },
+          "disc_bd_encode": {
+            "machine_bytes": 6900,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 218,
+            "generated_bytes": 7986
+          }
+        },
+        "product_nested_tag": {
+          "disc_dvd_decode": {
+            "machine_bytes": 17618,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 217,
+            "generated_bytes": 9190
+          },
+          "disc_dvd_encode": {
+            "machine_bytes": 5205,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 141,
+            "generated_bytes": 5713
+          },
+          "disc_bd_decode": {
+            "machine_bytes": 5256,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 125,
+            "generated_bytes": 5101
+          },
+          "disc_bd_encode": {
+            "machine_bytes": 6900,
+            "machine_equal": false,
+            "relocations_equal": false,
+            "generated_lines": 218,
+            "generated_bytes": 7986
+          }
+        }
+      }
+    },
+    "source_cost": {
+      "baseline": {
+        "lines": 153,
+        "bytes": 4942,
+        "o200k_base": 1279,
+        "cl100k_base": 1278
+      },
+      "minimal_shadow": {
+        "lines": 147,
+        "bytes": 4842,
+        "o200k_base": 1246,
+        "cl100k_base": 1245
+      },
+      "product_shadow": {
+        "lines": 143,
+        "bytes": 4690,
+        "o200k_base": 1212,
+        "cl100k_base": 1211
+      },
+      "minimal_no_shadow": {
+        "lines": 146,
+        "bytes": 4810,
+        "o200k_base": 1238,
+        "cl100k_base": 1237
+      },
+      "product_no_shadow": {
+        "lines": 137,
+        "bytes": 4525,
+        "o200k_base": 1164,
+        "cl100k_base": 1163
+      },
+      "product_nested_tag": {
+        "lines": 142,
+        "bytes": 4667,
+        "o200k_base": 1204,
+        "cl100k_base": 1203
+      }
+    }
+  }
+}

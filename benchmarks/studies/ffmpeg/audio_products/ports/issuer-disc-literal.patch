@@ -1,0 +1,492 @@
+diff --git a/core/NativeMain.lean b/core/NativeMain.lean
+index 960d397ef..9a6f7d2ec 100644
+--- a/core/NativeMain.lean
++++ b/core/NativeMain.lean
+@@ -1,7 +1,7 @@
+ import Vive.SourceFiles
+ import Vive.Native
+ import Vive.LowLevelRun
+-import Vive.Values.CLI.LocalExports
++import Vive.Values.CLI
+ 
+ open Vive
+ 
+@@ -28,9 +28,14 @@ private def withExports (path : String) (flags : List String)
+     return 0
+   catch e => IO.eprintln (toString e); return 1
+ 
++private def exportPairs : List String → Frontend.Result (List (String × String))
++  | [] => pure []
++  | proc :: symbol :: rest => return (proc, symbol) :: (← exportPairs rest)
++  | _ => throw "expected a procedure and a C symbol for each export"
++
+ private def exportMany (path : String) (out : System.FilePath) (args : List String) : IO UInt32 := do
+   let (entries, flags) := args.span (!·.startsWith "--")
+-  let .ok pairs := Values.CLI.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
++  let .ok pairs := exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
+   if pairs.isEmpty then IO.eprintln "expected at least one export"; return 2
+   let filenames := pairs.map fun (_, symbol) => symbol.toLower
+   unless filenames.eraseDups.length == filenames.length do
+@@ -44,7 +49,6 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
+     for (file, code) in units do IO.FS.writeFile file (code ++ "\n")
+ 
+ def main : List String → IO UInt32
+-  | "export-local" :: args => Values.CLI.exportLocal args
+   | [path] => do
+     if ← Values.CLI.usesFile path then return ← Values.CLI.native path
+     process path fun p => do Native.emit p (← LowLevel.checkExecutable p)
+@@ -54,4 +58,4 @@ def main : List String → IO UInt32
+   | "export" :: path :: proc :: symbol :: flags => do
+     withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
+   | "export-many" :: path :: out :: args => exportMany path out args
+-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
++  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]"; return 2
+diff --git a/core/Vive/Values/CLI.lean b/core/Vive/Values/CLI.lean
+index 43391376a..9054df089 100644
+--- a/core/Vive/Values/CLI.lean
++++ b/core/Vive/Values/CLI.lean
+@@ -70,7 +70,7 @@ def front (cmd path : String) (flags : List String) : IO UInt32 :=
+ 
+ def native (path : String) : IO UInt32 := process path standalone
+ 
+-def trustedModulePaths : List String → IO (List String)
++private def trustedModulePaths : List String → IO (List String)
+   | [] => pure []
+   | "--trust-foreign-module" :: path :: rest => do
+     let canonical ← IO.FS.realPath path
+diff --git a/core/Vive/Values/CLayout.lean b/core/Vive/Values/CLayout.lean
+index 00c9b073e..cc1e9017f 100644
+--- a/core/Vive/Values/CLayout.lean
++++ b/core/Vive/Values/CLayout.lean
+@@ -20,10 +20,9 @@ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (
+ 
+ structure Layout where
+   types : List Ty
+-  namePrefix : String := "vv_"
+ 
+ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
+-  return { types := ← roots.foldlM (visitType p) [] }
++  return ⟨← roots.foldlM (visitType p) []⟩
+ 
+ def Layout.ctype (l : Layout) : Ty → String
+   | .fp .binary32 => "uint32_t"
+@@ -36,8 +35,8 @@ def Layout.ctype (l : Layout) : Ty → String
+   | .buf _ => "vv_buffer"
+   | .compact _ => "vv_compact"
+   | .slots _ => "vv_slots"
+-  | t@(.ref _) => l.namePrefix ++ "ref_" ++ toString (l.types.idxOf t)
+-  | t => l.namePrefix ++ "type_" ++ toString (l.types.idxOf t)
++  | t@(.ref _) => "vv_ref_" ++ toString (l.types.idxOf t)
++  | t => "vv_type_" ++ toString (l.types.idxOf t)
+ 
+ def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
+   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
+@@ -68,7 +67,7 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
+   | _ =>
+     return scalar (l.ctype t) left right
+ 
+-private def dropName (l : Layout) (t : Ty) := l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
++private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.idxOf t)
+ 
+ /-- A vacant source is never subsequently read, so moving only transfers the
+     descriptor. Only a checked explicit drop calls one of these functions. -/
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index c4178bea1..f0db287c6 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -42,7 +42,7 @@ private structure Emitter where
+   cursors : CursorBounds.Plan proc := []
+   vacancies : CursorVacancy.Plan proc := []
+ 
+-private def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
++private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
+ 
+ private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
+   let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
+@@ -71,21 +71,21 @@ private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Optio
+     let width := toString layout.bytes
+     some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
+ 
+-private def signedName (namePrefix : String) (width : WordWidth) := namePrefix ++ "ashr" ++ toString width.bits
++private def signedName (width : WordWidth) := "vv_ashr" ++ toString width.bits
+ 
+-private def binExpr (namePrefix : String) (op : Bin) (x y : String) := match op with
++private def binExpr (op : Bin) (x y : String) := match op with
+   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
+   | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y | .bor => x ++ " | " ++ y
+   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
+   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
+-  | .ashr width => s!"{signedName namePrefix width}({x}, {y})"
++  | .ashr width => s!"{signedName width}({x}, {y})"
+ 
+ /-- GCC and Clang implement arithmetic right shift for negative signed integers.
+     Other targets use the unsigned identity (bits xor sign) / 2^k - sign / 2^k. -/
+-private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
++private def signedHelper (width : WordWidth) : String :=
+   let bits := width.bits
+   String.intercalate "\n" [
+-    "static inline uint64_t " ++ signedName namePrefix width ++ "(uint64_t raw, uint64_t amount) {",
++    "static inline uint64_t " ++ signedName width ++ "(uint64_t raw, uint64_t amount) {",
+     s!"  const unsigned k = (unsigned)(amount & {bits - 1});",
+     s!"  const uint{bits}_t bits = (uint{bits}_t)raw;",
+     "#if !defined(VV_SIGNED_PORTABLE) && (defined(__clang__) || defined(__GNUC__)) && ((-2 >> 1) == -1)",
+@@ -181,7 +181,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
+           | .zero => "UINT64_C(0)"
+         return success (r i ++ " = " ++ expr ++ ";")
+-    return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
++    return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
+   | .divmod q rem x y =>
+     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+       guarded "d != 0" (r q ++ " = n / d; " ++ r rem ++ " = n % d;") ++ " }"
+@@ -357,7 +357,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
+       else actuals := actuals.push ("&" ++ parent)
+     let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+-    let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
++    let target := procName e.names name ++ (if e.direct.contains pc then "_full" else "")
+     let invocation := target ++ "(" ++ String.intercalate ", " actuals.toList ++ ")"
+     unless e.faulty.contains name do return check ++ cond invocation yes no
+     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
+@@ -369,7 +369,7 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined :
+     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
+       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
+   let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
+-  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
++  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ suffix ++ "(" ++
+     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+ 
+ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
+@@ -378,18 +378,10 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
+   return ["  " ++ tableDeclaration words spec.width,
+     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
+ 
+-def exportHeader (ieee : Bool) : String :=
+-  "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
+-
+-private def foreignParams (byValue : List Bool) : String :=
+-  let args := byValue.map fun input => if input then "uint64_t" else "uint64_t *"
+-  if args.isEmpty then "void" else String.intercalate ", " args
+-
+-def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
+-  s!"extern bool {symbol}({foreignParams byValue});"
+-
+-def foreignTypeCheck (symbol : String) (byValue : List Bool) : String :=
+-  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams byValue}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
++private def foreignPrototype (d : Proc) (symbol : String) : String :=
++  let args := d.args.map fun s => if s.live then "uint64_t" else "uint64_t *"
++  "extern bool " ++ symbol ++ "(" ++
++    (if args.isEmpty then "void" else String.intercalate ", " args) ++ ");"
+ 
+ /-- Definition locals cannot capture the external function being called. -/
+ private def foreignLocalPrefix (symbol : String) : String := Id.run do
+@@ -405,7 +397,7 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
+   let out := fun (i : Nat) => stem ++ "out" ++ toString i
+   let status := stem ++ "status"
+   let params := args.map fun (_, i) => "uint64_t *restrict " ++ arg i
+-  let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
++  let signature := "static inline bool " ++ procName e.names e.proc.decl.name ++ "(" ++
+     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+   let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
+   let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
+@@ -429,9 +421,9 @@ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) :
+ /-- Check names after reachable specialization has fixed the generated symbols.
+     Reused foreign symbols may vary their ordinary occupancy summary, but their
+     C argument shapes must agree. -/
+-private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
+-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Bool)) := do
+-  let generated := workers.zip (names.map (procName namePrefix names))
++private def checkForeignSymbols (p : Checked) (names : List String) (widths : List WordWidth)
++    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result Unit := do
++  let generated := workers.zip (names.map (procName names))
+   let mut shapes : List (String × List Bool) := []
+   for proc in p.procs do
+     if let some symbol := proc.decl.foreignSymbol then
+@@ -440,7 +432,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
+       if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
+       if ["vv_clz64","vv_ctz64"].contains symbol ||
+-          widths.any (fun width => signedName namePrefix width == symbol) ||
++          widths.any (fun width => signedName width == symbol) ||
+           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+       let shape := proc.decl.args.map (·.live)
+@@ -449,7 +441,6 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
+           throw s!"foreign C symbol '{symbol}' has incompatible word/pointer ABI declarations"
+       else
+         shapes := (symbol, shape) :: shapes
+-  return shapes.reverse
+ 
+ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
+     (fallback : String) : Result String := do
+@@ -581,7 +572,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+   let call := fun (suffix : String) (values : List Nat) =>
+     let args := (List.range e.proc.decl.args.length).map fun i =>
+       (if values.contains i then "*a" else "a") ++ toString i
+-    procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
++    procName e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
+   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
+   if !Range.outlinesFallback guards then
+     let body ← ordinary.emitBody p code byteLoop plans window plan false e.prototype [dispatch]
+@@ -683,33 +674,19 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
+ 
+ end Native
+ 
+-/-- C definition and reachable provider declarations from a single checked entry. -/
+-structure RenderedExport where
+-  symbol : String
+-  code : String
+-  providers : List (String × List Bool)
+-  fpEnvironment : Bool
+-
+-/-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
+-def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
+-
+-/-- Render one checked root with its own foreign grants. Embedded roots give their
+-    wrapper internal linkage and qualify all file-scope private identifiers. -/
+-def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
+-    (embedded : Bool) : Result RenderedExport := do
++/-- Emit a checked FFI entry. All scalar results are written only on success;
++    stores to borrowed buffers take effect as the source executes them. -/
++def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
+   let p ← lowerKeys p proc
+   checkForeignOrigins p trustedModules
+   let decl ← Native.lookupProc p proc
+   let names := p.procs.map (·.decl.name)
+   let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
+   let workers := CallBounds.plan p
+-  let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
+-  let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment
++  Native.checkForeignSymbols p names widths symbol workers fpEnvironment
+   let faulty ← p.faultingProcs
+   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+-  let layout := { layout with namePrefix }
+-  let wrapper ← Native.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
+-    (faulty.contains proc) fixedReads fpEnvironment
++  let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads fpEnvironment
+   let direct := CallBounds.directCalls workers
+   let emitters := workers.map fun w =>
+     let arity := Reference.incomingArity p w.proc
+@@ -723,48 +700,30 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+   let declarations := emitters.flatMap fun e =>
+     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+   let definitions ← emitters.mapM (·.emit p)
+-  let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+-  let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
+-  let wrapper := (if embedded then "static inline " else "") ++ wrapper
+-  let code := String.intercalate "\n\n"
+-    (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
++  let foreigns := (p.procs.filterMap fun f =>
++    f.decl.foreignSymbol.map (Native.foreignPrototype f.decl)).eraseDups
++  return String.intercalate "\n\n"
++    (["#include \"values.h\"\n#include <string.h>" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else ""), types] ++ widths.map Native.signedHelper ++
+      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
+      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
+-  return { symbol, code, providers, fpEnvironment }
+-
+-def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
+-  return (← renderExport p proc symbol trustedModules false).code
+ 
+ /-- Successful native export authorizes every foreign leaf in the reachable
+     specialization by the leaf's own module identity. The host supplies the
+     module identities for programmatic inputs and the foreign ABI itself. -/
+-theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {embedded : Bool} {unit : RenderedExport}
++theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
+     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : renderExport p proc symbol trusted embedded = .ok unit) {leaf : CheckedProc}
++    (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
+     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+     leaf.decl.origin ∈ trusted := by
+   cases grant : checkForeignOrigins specialized trusted with
+   | error message =>
+-    unfold renderExport at emitted
++    unfold emitExport at emitted
+     rw [lowered] at emitted
+-    change (checkForeignOrigins specialized trusted >>= _) = .ok unit at emitted
++    change (checkForeignOrigins specialized trusted >>= _) = .ok code at emitted
+     rw [grant] at emitted
+     cases emitted
+   | ok value =>
+     cases value
+     exact (checkForeignOrigins_iff specialized trusted).mp grant leaf reachable name binding
+ 
+-theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
+-    {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
+-    (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+-    leaf.decl.origin ∈ trusted := by
+-  cases h : renderExport p proc symbol trusted false with
+-  | error message =>
+-    unfold emitExport at emitted
+-    rw [h] at emitted
+-    change (Except.error message : Result String) = .ok code at emitted
+-    cases emitted
+-  | ok unit => exact renderExport_foreign_origin lowered h reachable binding
+-
+ end Vive.Values
+diff --git a/core/Vive/Values/Run.lean b/core/Vive/Values/Run.lean
+index 01163294a..f512267c9 100644
+--- a/core/Vive/Values/Run.lean
++++ b/core/Vive/Values/Run.lean
+@@ -550,10 +550,9 @@ theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.s
+ 
+ private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List CallWindow) :
+     ∀ {initial parents actual kept}, prepareWindows slots args windows initial parents = .ok (some (actual,kept)) →
+-    actual.size = initial.size ∧ ∀ j, (∀ w ∈ windows, w.position ≠ j) → (∀ pair ∈ parents, pair.1 ≠ j) →
+-      actual[j]? = initial[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j := by
++    actual.size = initial.size := by
+   induction windows with
+-  | nil => intro _ _ _ _ done; cases done; exact ⟨rfl,fun _ _ outside => ⟨rfl,outside⟩⟩
++  | nil => intro _ _ _ _ done; cases done; rfl
+   | cons w ws ih =>
+     intro initial parents actual kept done
+     obtain ⟨parent,_,next⟩ := bind_ok done
+@@ -564,26 +563,10 @@ private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List
+     | some child =>
+       have step : prepareWindows slots args ws (initial.set! w.position (some (.byteView child)))
+           ((w.position,parent)::parents) = .ok (some (actual,kept)) := by simpa [narrowed] using next
+-      obtain ⟨size,stable⟩ := ih step
+-      refine ⟨by simpa [Array.set!_eq_setIfInBounds] using size,?_⟩
+-      intro j plain outside
+-      have different := plain w (by simp)
+-      have unchanged := stable j (fun v h => plain v (List.mem_cons_of_mem _ h)) (by
+-        intro pair member
+-        rcases List.mem_cons.mp member with rfl | h
+-        · exact different
+-        · exact outside pair h)
+-      simpa [Array.set!_eq_setIfInBounds,different] using unchanged
++      simpa [Array.set!_eq_setIfInBounds] using ih step
+ 
+ theorem Reference.prepare_size (done : prepareCall s args windows = .ok (some (actual,kept))) :
+-    actual.size = args.length := by simpa using (prepared_frame windows done).1
+-
+-/-- A plain actual keeps its complete value on entry and has no window
+-    parent to restore at its formal position. -/
+-theorem Reference.prepare_plain (done : prepareCall s args windows = .ok (some (actual,kept)))
+-    (plain : ∀ w ∈ windows, w.position ≠ j) :
+-    actual[j]? = (args.map (fun i => s[i]!)).toArray[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j :=
+-  (prepared_frame windows done).2 j plain (by simp)
++    actual.size = args.length := by simpa using prepared_frame windows done
+ 
+ theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
+   clear_size args s
+diff --git a/core/Vive/Values/ScalarInputs.lean b/core/Vive/Values/ScalarInputs.lean
+index 0ceea8b55..409af257e 100644
+--- a/core/Vive/Values/ScalarInputs.lean
++++ b/core/Vive/Values/ScalarInputs.lean
+@@ -12,48 +12,10 @@ def keeps (i : Nat) : Instr → Bool
+   | .step op .. => untouched i op
+   | _ => true
+ 
+-def eligible (callee : CheckedProc) (i : Nat) : Bool :=
+-  callee.decl.foreignSymbol.isNone &&
+-    (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
+-
+ def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
+-  eligible callee i && callee.code.all (keeps i)
+-
+-abbrev Formal := String × Nat
+-
+-def permits (formals : List Formal) (i : Nat) : Instr → Bool
+-  | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
+-      a != i || (formals.contains (name,j) && !windows.any (·.position == j))
+-  | instr => keeps i instr
+-
+-def validates (p : Checked) (formals : List Formal) (key : Formal) : Bool :=
+-  (p.procs.find? (·.decl.name == key.1)).any fun proc =>
+-    eligible proc key.2 && proc.code.all (permits formals key.2)
+-
+-/-- Only visit parameters reached by forwarding this actual. Every queued
+-    parameter is distinct. The program's formal count bounds the search
+-    even for mutually recursive procedures. -/
+-private def collect (p : Checked) : Nat → List Formal → List Formal → List Formal
+-  | 0, _, seen | _ + 1, [], seen => seen
+-  | fuel + 1, key :: todo, seen =>
+-    let seen := key :: seen
+-    let pending := (p.procs.find? (·.decl.name == key.1)).elim todo fun proc =>
+-      proc.code.foldl (init := todo) fun todo instr => match instr with
+-        | .step (.call name _ args _) .. =>
+-          args.zipIdx.foldl (init := todo) fun todo (a,j) =>
+-            if a == key.2 && !seen.contains (name,j) && !todo.contains (name,j)
+-            then (name,j) :: todo else todo
+-        | _ => todo
+-    collect p fuel pending seen
+-
+-def forwardingPlan (p : Checked) (key : Formal) :=
+-  collect p (p.procs.foldl (fun n proc => n + proc.decl.args.length) 0) [key] []
+-
+-def preserves (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
+-  readOnly callee i || Id.run do
+-    let key := (callee.decl.name,i)
+-    let formals := forwardingPlan p key
+-    return formals.contains key && formals.all (validates p formals)
++  callee.decl.foreignSymbol.isNone &&
++    (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar) &&
++    callee.code.all (keeps i)
+ 
+ private def literalSlot (value : UInt64) := s!"(call word {value})"
+ 
+@@ -92,8 +54,8 @@ def expandLiterals (d : Proc) : Result Proc := do
+     body := initializers ++ body
+     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
+ 
+-private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
+-  if preserves p target position then .ok ()
++private def requireReadOnly (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
++  if readOnly target position then .ok ()
+   else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back"
+ 
+ /-- Repeated positions and literals have no separate caller places available
+@@ -109,6 +71,6 @@ def checkCalls (program : Checked) (caller : CheckedProc) (firstLiteral : Nat) :
+     let some target := program.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
+     for (slot, position) in selected do
+       let what := if slot ≥ firstLiteral then "a word literal" else s!"repeated '{slots[slot]!.name}'"
+-      problemAt caller.decl.body[pc]!.location (requireReadOnly program target position what)
++      problemAt caller.decl.body[pc]!.location (requireReadOnly target position what)
+ 
+ end Vive.Values.ScalarInputs
+diff --git a/core/Vive/Values/WordInputs.lean b/core/Vive/Values/WordInputs.lean
+index 31b704767..6707a5858 100644
+--- a/core/Vive/Values/WordInputs.lean
++++ b/core/Vive/Values/WordInputs.lean
+@@ -22,7 +22,7 @@ private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
+   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
+   simpa [same,keeps] using (Array.all_eq_true.mp all) pc bound
+ 
+-theorem untouched_on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok : Bool) :
++private theorem on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok : Bool) :
+     ∃ changed, Range.writtenSlots ok op = some changed ∧ i ∉ changed := by
+   cases op <;> cases ok <;> simp_all [untouched,Range.writtenSlots,List.contains_iff_mem]
+ 
+@@ -38,7 +38,7 @@ private theorem reference_kept (all : proc.code.all (keeps i) = true)
+     cases edge with
+     | jump | windowRefused => rfl
+     | op atPC raw =>
+-      obtain ⟨changed,known,outside⟩ := untouched_on_edge (kept_at all atPC) _
++      obtain ⟨changed,known,outside⟩ := on_edge (kept_at all atPC) _
+       exact Range.reference_writes raw known i outside
+     | call atPC _ returned =>
+       apply Range.call_other
+@@ -48,8 +48,8 @@ theorem reference_slot (selected : i ∈ select proc)
+     (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
+   reference_kept (selected_keeps selected) trace
+ 
+-/-- An input kept by local instructions preserves the complete caller-supplied
+-    scalar at every visit in the callee, on either edge. -/
++/-- The predicate used to admit a literal or repeated call input preserves the
++    complete caller-supplied scalar at every visit in the callee, on either edge. -/
+ theorem readOnly_reference_slot (certified : readOnly proc i = true)
+     (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
+   reference_kept (Bool.and_eq_true_iff.mp certified).2 trace
+diff --git a/core/lakefile.toml b/core/lakefile.toml
+index ecc327d87..44a8b2721 100644
+--- a/core/lakefile.toml
++++ b/core/lakefile.toml
+@@ -9,7 +9,6 @@ text = true
+ 
+ [[lean_lib]]
+ name = "Vive"
+-roots = ["Vive", "Vive.Values.ScalarForwarding"]
+ needs = ["structuralKeys"]
+ 
+ [[lean_exe]]

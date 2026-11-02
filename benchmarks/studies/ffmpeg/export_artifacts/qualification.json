@@ -1,0 +1,912 @@
+{
+  "disc_linux": {
+    "literal": {
+      "machine": "Intel Xeon Platinum 8573C, Linux x86-64",
+      "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "objects": 32,
+      "matched_fields": 144,
+      "total_fields": 144,
+      "elapsed_ns": 2281441008,
+      "entries": [
+        "disc_bd_decode",
+        "disc_bd_encode",
+        "disc_dvd_decode",
+        "disc_dvd_encode"
+      ],
+      "forms": [
+        "minimal",
+        "original",
+        "product",
+        "result"
+      ]
+    },
+    "forward": {
+      "machine": "Intel Xeon Platinum 8573C, Linux x86-64",
+      "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "objects": 32,
+      "matched_fields": 160,
+      "total_fields": 160,
+      "elapsed_ns": 2426616348,
+      "entries": [
+        "disc_bd_decode",
+        "disc_bd_encode",
+        "disc_dvd_decode",
+        "disc_dvd_encode"
+      ],
+      "forms": [
+        "baseline",
+        "minimal_shadow",
+        "product_nested_tag",
+        "product_shadow"
+      ]
+    }
+  },
+  "transcode": {
+    "m5": {
+      "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "matched_fields": 77,
+      "total_fields": 88,
+      "elapsed_ns": 2606186750,
+      "rows": [
+        {
+          "variant": "base",
+          "profile": "normal",
+          "source_c_bytes": 22921,
+          "object_bytes": 2376,
+          "generated_c_identical": true,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "base",
+          "profile": "san",
+          "source_c_bytes": 22921,
+          "object_bytes": 7536,
+          "generated_c_identical": true,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "simple",
+          "profile": "normal",
+          "source_c_bytes": 22921,
+          "object_bytes": 2376,
+          "generated_c_identical": true,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "simple",
+          "profile": "san",
+          "source_c_bytes": 22921,
+          "object_bytes": 7536,
+          "generated_c_identical": true,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "ref",
+          "profile": "normal",
+          "source_c_bytes": 23400,
+          "object_bytes": 2376,
+          "generated_c_identical": false,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "ref",
+          "profile": "san",
+          "source_c_bytes": 23400,
+          "object_bytes": 7336,
+          "generated_c_identical": false,
+          "object_equal": false,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "inline",
+          "profile": "normal",
+          "source_c_bytes": 22993,
+          "object_bytes": 2376,
+          "generated_c_identical": false,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "inline",
+          "profile": "san",
+          "source_c_bytes": 22993,
+          "object_bytes": 7320,
+          "generated_c_identical": false,
+          "object_equal": false,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "propagate",
+          "profile": "normal",
+          "source_c_bytes": 22921,
+          "object_bytes": 2376,
+          "generated_c_identical": true,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "propagate",
+          "profile": "san",
+          "source_c_bytes": 22921,
+          "object_bytes": 7536,
+          "generated_c_identical": true,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "selective",
+          "profile": "normal",
+          "source_c_bytes": 22957,
+          "object_bytes": 2376,
+          "generated_c_identical": false,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "selective",
+          "profile": "san",
+          "source_c_bytes": 22957,
+          "object_bytes": 7536,
+          "generated_c_identical": false,
+          "object_equal": false,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "helper",
+          "profile": "normal",
+          "source_c_bytes": 23231,
+          "object_bytes": 2376,
+          "generated_c_identical": false,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "helper",
+          "profile": "san",
+          "source_c_bytes": 23231,
+          "object_bytes": 7320,
+          "generated_c_identical": false,
+          "object_equal": false,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "ref-helper",
+          "profile": "normal",
+          "source_c_bytes": 23425,
+          "object_bytes": 2376,
+          "generated_c_identical": false,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "ref-helper",
+          "profile": "san",
+          "source_c_bytes": 23425,
+          "object_bytes": 7336,
+          "generated_c_identical": false,
+          "object_equal": false,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "bindings-design",
+          "profile": "normal",
+          "source_c_bytes": 22921,
+          "object_bytes": 2376,
+          "generated_c_identical": true,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "bindings-design",
+          "profile": "san",
+          "source_c_bytes": 22921,
+          "object_bytes": 7536,
+          "generated_c_identical": true,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "combined-design",
+          "profile": "normal",
+          "source_c_bytes": 23484,
+          "object_bytes": 2376,
+          "generated_c_identical": false,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "combined-design",
+          "profile": "san",
+          "source_c_bytes": 23484,
+          "object_bytes": 7352,
+          "generated_c_identical": false,
+          "object_equal": false,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "projection-design",
+          "profile": "normal",
+          "source_c_bytes": 23484,
+          "object_bytes": 2376,
+          "generated_c_identical": false,
+          "object_equal": true,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": true,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        },
+        {
+          "variant": "projection-design",
+          "profile": "san",
+          "source_c_bytes": 23484,
+          "object_bytes": 7352,
+          "generated_c_identical": false,
+          "object_equal": false,
+          "historical_matches": {
+            "source_c_bytes": true,
+            "object_bytes": false,
+            "generated_c_identical": true,
+            "object_equal": true
+          }
+        }
+      ]
+    }
+  },
+  "resource_forms": {
+    "machine": "Apple M5 Max, arm64 Mach-O",
+    "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "full_elapsed_ns": 15773084959,
+    "default_elapsed_ns": 2808447875,
+    "source_measurements": 19,
+    "rows": [
+      {
+        "workload": "transcode",
+        "variant": "base",
+        "values": {
+          "C_bytes": 22921,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7552,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 22921,
+          "C_eq": true,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7584,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "transcode",
+        "variant": "ordinary",
+        "values": {
+          "C_bytes": 22921,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7552,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 22921,
+          "C_eq": true,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7584,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "transcode",
+        "variant": "inline",
+        "values": {
+          "C_bytes": 22957,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7552,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 22957,
+          "C_eq": false,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7584,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "transcode",
+        "variant": "bindings",
+        "values": {
+          "C_bytes": 22921,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7552,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 22921,
+          "C_eq": true,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7584,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "transcode",
+        "variant": "projection",
+        "values": {
+          "C_bytes": 23484,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7368,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 23484,
+          "C_eq": false,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7400,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "transcode",
+        "variant": "both",
+        "values": {
+          "C_bytes": 23484,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7368,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 23484,
+          "C_eq": false,
+          "normal_object_bytes": 2376,
+          "sanitized_object_bytes": 7400,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_initial",
+        "variant": "base",
+        "values": {
+          "C_bytes": 19136,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10856,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 19136,
+          "C_eq": true,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10872,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_initial",
+        "variant": "ordinary",
+        "values": {
+          "C_bytes": 19136,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10856,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 19136,
+          "C_eq": true,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10872,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_initial",
+        "variant": "inline",
+        "values": {
+          "C_bytes": 19157,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10824,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 19157,
+          "C_eq": false,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10840,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_initial",
+        "variant": "bindings",
+        "values": {
+          "C_bytes": 19136,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10856,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 19136,
+          "C_eq": true,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10872,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_initial",
+        "variant": "projection",
+        "values": {
+          "C_bytes": 19452,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10824,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 19452,
+          "C_eq": false,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10840,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_initial",
+        "variant": "both",
+        "values": {
+          "C_bytes": 19452,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10824,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 19452,
+          "C_eq": false,
+          "normal_object_bytes": 2368,
+          "sanitized_object_bytes": 10840,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_clock",
+        "variant": "base",
+        "values": {
+          "C_bytes": 26632,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15688,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 26632,
+          "C_eq": true,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15720,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_clock",
+        "variant": "ordinary",
+        "values": {
+          "C_bytes": 26632,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15688,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 26632,
+          "C_eq": true,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15720,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_clock",
+        "variant": "inline",
+        "values": {
+          "C_bytes": 26653,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15672,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 26653,
+          "C_eq": false,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15688,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_clock",
+        "variant": "bindings",
+        "values": {
+          "C_bytes": 26632,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15688,
+          "C_eq": true,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "original": {
+          "C_bytes": 26632,
+          "C_eq": true,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15720,
+          "normal_eq": true,
+          "sanitized_eq": true
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_clock",
+        "variant": "projection",
+        "values": {
+          "C_bytes": 26948,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15688,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 26948,
+          "C_eq": false,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15704,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "remux_clock",
+        "variant": "both",
+        "values": {
+          "C_bytes": 26948,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15688,
+          "C_eq": false,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "original": {
+          "C_bytes": 26948,
+          "C_eq": false,
+          "normal_object_bytes": 3216,
+          "sanitized_object_bytes": 15704,
+          "normal_eq": true,
+          "sanitized_eq": false
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": false,
+          "normal_eq": true,
+          "sanitized_eq": true
+        }
+      },
+      {
+        "workload": "encode",
+        "variant": "baseline-and-expanded",
+        "values": {
+          "C_bytes": 24451,
+          "C_eq": true,
+          "normal_object_bytes": 2176,
+          "sanitized_object_bytes": 5888
+        },
+        "original": {
+          "C_bytes": 24451,
+          "C_eq": true,
+          "normal_object_bytes": 2176,
+          "sanitized_object_bytes": 5888
+        },
+        "matches": {
+          "C_bytes": true,
+          "C_eq": true,
+          "normal_object_bytes": true,
+          "sanitized_object_bytes": true
+        }
+      }
+    ]
+  },
+  "sanitizer_source_path_control": {
+    "machine": "Apple M5 Max",
+    "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "source": "same baseline transcode driver C, flags and headers",
+    "short_path": {
+      "ordinary_object_bytes": 2376,
+      "sanitized_object_bytes": 7536
+    },
+    "long_path": {
+      "ordinary_object_bytes": 2376,
+      "sanitized_object_bytes": 7632
+    },
+    "ordinary_objects_byte_identical": true,
+    "source_path_visible_in_sanitizer_object": true
+  }
+}

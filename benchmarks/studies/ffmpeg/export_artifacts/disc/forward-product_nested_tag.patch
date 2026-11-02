@@ -1,0 +1,144 @@
+--- a/owner.vive
++++ b/owner.vive
+@@ -9,9 +9,14 @@
+ private foreign trusted nounwind proc finish c ff_vive_disc_finish in job:word publish:word ok = err =
+ 
+ private proc use_output in item:DiscOutput buffered:word at:word count:word first_sample:word layout:word code?:word ok item buffered at count first_sample layout code err item buffered at count first_sample layout
+-  locals job:word result?:word
++  locals job:word source:word offset:word n:word first:word tag:word result?:word
+   unpack item job
+-  call fill job buffered at count first_sample layout result -> filled failed
++  set source buffered
++  set offset at
++  set n count
++  set first first_sample
++  set tag layout
++  call fill job source offset n first tag result -> filled failed
+ filled:
+   pack item job
+   set code result
+@@ -22,41 +27,36 @@
+ end
+ 
+ private proc close_output in item:DiscOutput publish:word ok publish err publish
+-  locals job:word
++  locals job:word intent:word
+   unpack item job
+-  call finish job publish -> done done
++  set intent publish
++  call finish job intent -> done done
+ done: return ok
+ end
+ 
+ # Blu-ray decode and both encoders convert one whole span after allocation.
+ private proc whole in job:word size:word count:word layout:word result:word status?:word ok = status err =
+-  locals item:DiscOutput handle:word code?:word src:word offset:word first:word flag:word
++  locals item:DiscOutput handle:word code?:word
+   call alloc job size code ?
+   eq code 0 -> take failed
+ take:
+   set handle job
+   pack item handle
+   drop code
+-  set src 0
+-  set offset 0
+-  set first 0
+-  call use_output item src offset count first layout code else discard
++  call use_output item 0 0 count 0 layout code else discard
+   eq code 0 -> publish refuse
+ publish:
+-  set flag 1
+-  call close_output item flag -> done done
++  call close_output item 1 -> done done
+ done:
+   set status result
+   return ok
+ refuse:
+-  set flag 0
+-  call close_output item flag -> failed failed
++  call close_output item 0 -> failed failed
+ failed:
+   set status code
+   return ok
+ discard:
+-  set flag 0
+-  call close_output item flag -> error error
++  call close_output item 0 -> error error
+ error:
+   return err
+ end
+@@ -76,10 +76,9 @@
+ end
+ 
+ proc disc_dvd_encode in job:word samples:word spb:word block:word status?:word ok = status err =
+-  locals count?:word size?:word tag:word
++  locals count?:word size?:word
+   call dvd_send samples spb block count size ?
+-  set tag 0
+-  call whole job size count tag 0 status ?
++  call whole job size count 0 0 status ?
+   return ok
+ end
+ 
+@@ -87,7 +86,7 @@
+ # consume the old carry after its conversion succeeds. Preserve the new tail
+ # after the direct run, and return the last committed pending-byte count.
+ proc disc_dvd_decode in job:word src:bytes pending:mutbytes carry:word block:word spb:word status?:word left?:word ok = status left err =
+-  locals n:word packet:word src_tag:word front:word source_offset:word base_layout:word flag:word samples?:word prefix?:word joined?:word direct?:word at?:word tail?:word item:DiscOutput handle:word code?:word saved_prefix?:word saved_tail?:word first:word
++  locals n:word packet:word source_offset:word samples?:word prefix?:word joined?:word direct?:word at?:word tail?:word item:DiscOutput handle:word code?:word saved_prefix?:word saved_tail?:word first:word
+   bytes.len n src
+   add packet n 3
+   call dvd_receive n carry block spb samples prefix joined direct at tail ?
+@@ -104,15 +103,10 @@
+   eq joined 0 -> waiting joined_block
+ waiting:
+   set left saved_prefix
+-  set flag 0
+-  call close_output item flag -> complete complete
++  call close_output item 0 -> complete complete
+ joined_block:
+   drop code
+-  set src_tag 1
+-  set source_offset 0
+-  set front 1
+-  set base_layout 0
+-  call use_output item src_tag source_offset front first base_layout code else discard
++  call use_output item 1 0 1 0 0 code else discard
+   eq code 0 -> consumed_carry refuse
+ consumed_carry:
+   set left 0
+@@ -122,9 +116,7 @@
+   eq direct 0 -> tail_run convert
+ convert:
+   drop code
+-  set src_tag 0
+-  set base_layout 0
+-  call use_output item src_tag prefix direct first base_layout code else discard
++  call use_output item 0 prefix direct first 0 code else discard
+   eq code 0 -> tail_run refuse
+ tail_run:
+   eq tail 0 -> publish save
+@@ -133,20 +125,17 @@
+   call dvd_preserve src[at,tail] pending source_offset saved_tail else discard
+   set left saved_tail
+ publish:
+-  set flag 1
+-  call close_output item flag -> complete complete
++  call close_output item 1 -> complete complete
+ complete:
+   set status packet
+   return ok
+ refuse:
+-  set flag 0
+-  call close_output item flag -> failed failed
++  call close_output item 0 -> failed failed
+ failed:
+   set status code
+   return ok
+ discard:
+-  set flag 0
+-  call close_output item flag -> error error
++  call close_output item 0 -> error error
+ error:
+   drop left
+   return err

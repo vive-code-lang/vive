@@ -1,0 +1,26 @@
+--- a/owner.vive
++++ b/owner.vive
+@@ -69,17 +69,19 @@
+ end
+ 
+ proc disc_bd_encode in job:word header:mutbytes tag:word samples:word status?:word ok = status err =
+-  locals size?:word layout?:word
++  locals size?:word layout?:word result:word
+   call bd_send header tag samples size layout ?
+-  call whole job size samples layout 0 status ?
++  set result 0
++  call whole job size samples layout result status ?
+   return ok
+ end
+ 
+ proc disc_dvd_encode in job:word samples:word spb:word block:word status?:word ok = status err =
+-  locals count?:word size?:word tag:word
++  locals count?:word size?:word tag:word result:word
+   call dvd_send samples spb block count size ?
+   set tag 0
+-  call whole job size count tag 0 status ?
++  set result 0
++  call whole job size count tag result status ?
+   return ok
+ end
+ 

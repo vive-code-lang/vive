@@ -6,5 +6,9 @@
   "issuer-s302m": {
     "revision": "5bf37c13462763f6e47645be5f3c8f6888e1cbee",
     "base_profile": "issuer-f88"
+  },
+  "issuer-disc-literal": {
+    "revision": "7b7425126cd553bde4d997d5e8caa68df04d7000",
+    "base_profile": "issuer-s302m"
   }
 }

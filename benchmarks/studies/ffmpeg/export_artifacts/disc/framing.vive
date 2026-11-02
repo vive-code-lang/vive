@@ -1,0 +1,359 @@
+import storage
+
+private table dvd_rate u32
+  48000 96000 44100 32000
+end
+
+# Each 20/24-bit group holds four lanes; mono still uses four samples per
+# decode block, with two independently packed pairs in its payload.
+private proc dvd_geometry in bits:word channels:word block?:word spb?:word ok = block spb err =
+  locals samples:word tail:word
+  eq bits 16 -> simple wide
+simple:
+  shl block channels 1
+  set spb 1
+  return ok
+wide:
+  eq channels 1 -> four_lanes two
+two:
+  eq channels 2 -> four_lanes four
+four:
+  eq channels 4 -> four_lanes eight
+four_lanes:
+  set samples 4
+  jump count
+eight:
+  eq channels 8 -> eight_lanes general
+eight_lanes:
+  set samples 8
+  jump count
+general:
+  shl samples channels 2
+count:
+  divmod spb tail samples channels ?
+  mul block samples bits
+  shr block block 3
+  return ok
+end
+
+# state: 0 = same cached header, 1 = unsupported depth, 2 = new valid header.
+proc dvd_header in src:bytes last:word state?:word key?:word bits?:word rate?:word channels?:word bitrate?:word block?:word spb?:word ok = state key bits rate channels bitrate block spb err =
+  locals tag:word d:word r:word ch:word br:word b:word s:word kind:word
+  bytes.read tag src 0 u24le ?
+  and tag tag 0xffffe0
+  set d 0
+  set r 0
+  set ch 0
+  set br 0
+  set kind 0
+  eq tag last -> empty changed
+changed:
+  shr d tag 14
+  and d d 3
+  shl d d 2
+  add d d 16
+  set kind 1
+  eq d 28 -> empty valid
+valid:
+  shr r tag 12
+  and r r 3
+  call dvd_rate r ?
+  shr ch tag 8
+  and ch ch 7
+  add ch ch 1
+  mul br d ch
+  mul br br r
+  call dvd_geometry d ch b s ?
+  set kind 2
+  jump done
+empty:
+  set b 0
+  set s 0
+done:
+  set state kind
+  set key tag
+  set bits d
+  set rate r
+  set channels ch
+  set bitrate br
+  set block b
+  set spb s
+  return ok
+end
+
+# init returns the bitrate and block alignment even when the bitrate is refused.
+proc dvd_config in header:mutbytes bits:word channels:word rate:word requested:word allowed?:word align?:word bitrate?:word block?:word spb?:word frame?:word ok = allowed align bitrate block spb frame err =
+  locals cap:word bytes:word br:word b:word s:word f:word tail:word tag:word quant:word freq:word limit:word pad:word
+  bytes.len cap header
+  le 3 cap ?
+  le 1 channels ?
+  le channels 8 ?
+  eq bits 16 -> s16 wide
+s16:
+  set quant 0
+  jump frequency
+wide:
+  eq bits 24 ?
+  set quant 128
+frequency:
+  eq rate 48000 -> low high
+low:
+  set freq 0
+  jump layout
+high:
+  eq rate 96000 ?
+  set freq 16
+layout:
+  mul bytes channels bits
+  shr bytes bytes 3
+  mul br bytes rate
+  shl br br 3
+  le br 9800000 -> admit refuse
+admit:
+  call dvd_geometry bits channels b s ?
+  divmod f tail 2008 b ?
+  sub pad s 1
+  add f f pad
+  divmod f tail f s ?
+  mul f f s
+  select.eq f requested 0 f requested
+  sub tag channels 1
+  add tag tag quant
+  add tag tag freq
+  bytes.store header 0 12 ?
+  bytes.store header 1 tag ?
+  bytes.store header 2 128 ?
+  set limit 1
+  jump done
+refuse:
+  set b 0
+  set s 0
+  set f 0
+  set limit 0
+done:
+  set allowed limit
+  set align bytes
+  set bitrate br
+  set block b
+  set spb s
+  set frame f
+  return ok
+end
+
+proc dvd_send in samples:word spb:word block:word blocks?:word packet?:word ok = blocks packet err =
+  locals count:word tail:word
+  divmod count tail samples spb ?
+  mul packet count block
+  add packet packet 3
+  set blocks count
+  return ok
+end
+
+# Split this packet after its three-byte header into completion of the prior
+# block, whole direct blocks, and the new tail. When no block is complete,
+# FFmpeg's frame allocation fails before changing the private carry storage.
+proc dvd_receive in bytes:word carry:word block:word spb:word samples?:word prefix?:word joined?:word direct?:word tail_at?:word tail_size?:word ok = samples prefix joined direct tail_at tail_size err =
+  locals total:word count:word rem:word want:word head:word assembled:word whole:word at:word
+  lt carry block ?
+  add total bytes carry
+  divmod count rem total block ?
+  sub want block carry
+  select.lt head bytes want bytes want
+  select.eq head carry 0 0 head
+  select.eq assembled head want 1 0
+  sub whole count assembled
+  mul at whole block
+  add at at head
+  mul samples count spb
+  set prefix head
+  set joined assembled
+  set direct whole
+  set tail_at at
+  sub tail_size bytes at
+  return ok
+end
+
+# FFmpeg native channel masks in Blu-ray channel-assignment order. Zero codes
+# are reserved. The same table is used to encode the inverse mapping.
+private table bd_mask u16
+  0 0x4 0 0x3 0x7 0x103 0x107 0x603
+  0x607 0x60f 0x637 0x63f 0 0 0 0
+end
+private table bd_channels u8
+  0 1 0 2 3 3 4 4 5 6 7 8 0 0 0 0
+end
+private table bd_rate u32
+  0 48000 0 0 96000 192000 0 0 0 0 0 0 0 0 0 0
+end
+private table bd_bits u8
+  0 16 20 24
+end
+
+# stage counts the public context updates reached by the decoder: depth, rate,
+# layout, then bitrate. A malformed header preserves earlier stages' mutations.
+# The two-byte declared payload length does not govern stock decoding.
+proc bd_header in src:bytes big:word stage?:word bits?:word rate?:word mask?:word bitrate?:word assignment?:word samples?:word payload?:word consumed?:word ok = stage bits rate mask bitrate assignment samples payload consumed err =
+  locals h:word n:word d:word r:word m:word ch:word br:word layout:word width:word frames:word body:word used:word eaten:word level:word tail:word
+  bytes.read h src 0 u32be ?
+  bytes.len n src
+  sub body n 4
+  shr d h 6
+  and d d 3
+  call bd_bits d ?
+  shr layout h 12
+  and layout layout 15
+  set r 0
+  set m 0
+  set br 0
+  set frames 0
+  set used 0
+  set eaten 0
+  set level 0
+  eq d 16 -> frequency depth
+depth:
+  eq d 24 -> frequency done
+frequency:
+  shr r h 8
+  and r r 15
+  call bd_rate r ?
+  set level 1
+  eq r 0 -> done channel
+channel:
+  set m layout
+  call bd_mask m ?
+  set level 2
+  eq m 0 -> done geometry
+geometry:
+  set ch layout
+  call bd_channels ch ?
+  and tail ch 1
+  add ch ch tail
+  mul width ch d
+  mul br width r
+  shr width width 3
+  divmod frames tail body width ?
+  mul used frames width
+  set eaten used
+  set level 3
+  eq frames 0 -> done endian
+endian:
+  eq big 0 -> done format
+format:
+  eq d 16 -> straight done
+straight:
+  eq layout 3 -> all four
+four:
+  eq layout 6 -> all last
+last:
+  eq layout 7 -> all done
+all:
+  set eaten body
+done:
+  set stage level
+  set bits d
+  set rate r
+  set mask m
+  set bitrate br
+  set assignment layout
+  set samples frames
+  set payload used
+  set consumed eaten
+  return ok
+end
+
+proc bd_config in bits:word rate:word mask:word tag?:word frame?:word ok = tag frame err =
+  locals freq:word quant:word samples:word layout:word seen:word x:word
+  eq bits 16 -> s16 wide
+s16:
+  set quant 64
+  set samples 240
+  jump frequency
+wide:
+  eq bits 24 ?
+  set quant 192
+  set samples 360
+frequency:
+  eq rate 48000 -> low mid
+low:
+  set freq 1
+  jump first
+mid:
+  eq rate 96000 -> med high
+med:
+  set freq 4
+  jump first
+high:
+  eq rate 192000 ?
+  set freq 5
+first:
+  set layout 1
+scan:
+  le layout 11 ?
+  set seen layout
+  call bd_mask seen ?
+  eq seen 0 -> advance match
+match:
+  eq seen mask -> found advance
+advance:
+  add layout layout 1
+  jump scan
+found:
+  shl x layout 4
+  add x x freq
+  shl x x 8
+  add tag x quant
+  set frame samples
+  return ok
+end
+
+proc bd_send in header:mutbytes tag:word samples:word packet?:word assignment?:word ok = packet assignment err =
+  locals cap:word layout:word channels:word bits:word stride:word body:word physical:word tail:word declared:word
+  bytes.len cap header
+  le 4 cap ?
+  shr layout tag 12
+  set channels layout
+  call bd_channels channels ?
+  lt 0 channels ?
+  shr bits tag 6
+  and bits bits 3
+  call bd_bits bits ?
+  eq bits 16 -> admitted wide
+wide:
+  eq bits 24 ?
+admitted:
+  and tail channels 1
+  add physical channels tail
+  mul stride physical bits
+  shr stride stride 3
+  mul body stride samples
+  and declared body 0xffff
+  bytes.write header 0 u16be declared ?
+  bytes.write header 2 u16be tag ?
+  add packet body 4
+  set assignment layout
+  return ok
+end
+
+# Retain the planned prefix or tail in the decoder's private pending block.
+# An insufficient view is refused before any retained bytes change.
+proc dvd_preserve in src:bytes pending:mutbytes offset:word saved?:word ok = saved err =
+  locals size:word cap:word room:word i:word at:word x:word
+  bytes.len size src
+  bytes.len cap pending
+  le offset cap ?
+  sub room cap offset
+  le size room ?
+  set i 0
+  set at offset
+next:
+  eq i size -> done copy
+copy:
+  bytes.load x src i ?
+  bytes.store pending at x ?
+  add i i 1
+  add at at 1
+  jump next
+done:
+  set saved at
+  return ok
+end
