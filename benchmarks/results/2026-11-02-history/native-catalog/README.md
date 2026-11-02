@@ -54,6 +54,8 @@ The table counts pre/post slowdowns that met the two-seed threshold on the named
 | `surface` | 1 | 1 | 0 | 0 |
 | **Total** | **477** | **2,113** | **19** | **70** |
 
+The seven stdlib modules own 275 kernels and 1,558 inputs. Against pre-unification Vive, 8 stdlib inputs were reproducibly slower on M5 and 39 on Xeon. Against Clang C++, the respective slower counts were 284 and 522. Against Rust, they were 482 and 699. The machine-readable table gives faster, slower, mixed and unresolved counts for every module, host and comparator. It groups the paired ledger by the owning case manifest and gives every input shape equal weight. [All 102 module comparisons](native-module-comparisons.tsv)
+
 ## DAUD Rust control
 
 The corrected safe Rust DAUD encoder shares a binary with six other PCM inputs. Both hosts reissued all four arms and ran two complete seeds for all seven inputs. The standing ledger replaces their 14 case/host rows and 42 comparisons. All 12,546 comparisons outside that cohort retain their original values and routes. The original 1,633-case stock table is retained separately.
