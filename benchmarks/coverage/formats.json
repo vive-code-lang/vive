@@ -1146,5 +1146,131 @@
       "realtext-window-probe"
     ],
     "scope": "The two original linked FFmpeg distributions counted 5,004 probe calls per reader. The fast probes use the FATE file lengths and active signatures, plus the registered BOM, case, truncation and timestamp paths. The published Git evidence contains the checked policy and its callers."
+  },
+  {
+    "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_laces/blocks.vive",
+    "title": "Registered Matroska block lacing and public packet drains",
+    "metrics": [
+      "drain_thread_cpu_ns",
+      "drain_wall_ns",
+      "process_wall_ns",
+      "process_child_cpu_ns",
+      "packets",
+      "payload_bytes",
+      "queue_peak",
+      "early_close_releases",
+      "output equality"
+    ],
+    "evidence": [
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/matroska/blocks/timing.json",
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/matroska/blocks/timing-samples.tsv",
+      "benchmarks/studies/ffmpeg/matroska_delivery/qualification-linux-x86_64.json.gz"
+    ],
+    "cases": [
+      "mkv-block-laces-xiph",
+      "mkv-block-laces-fixed",
+      "mkv-block-laces-ebml",
+      "mkv-block-laces-max256"
+    ],
+    "scope": "Five stock and checked libavformat drains retain ordinary, Xiph, fixed, EBML and 256-frame Blocks. Packet dumps, repeated EOF, queue occupancy and early close use regular files and OS pipes. Native thread CPU and monotonic clocks time warm av_read_frame drains with input open and close outside the timer.",
+    "id": "ffmpeg-matroska-blocks",
+    "requires": [
+      "Linux",
+      "prepared FFmpeg 8.1.1 Matroska clients"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/matroska_delivery/run.py",
+        "laces"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_fifo/queue.vive",
+    "title": "Registered Matroska FIFO delivery, descriptor copying and empty polling",
+    "metrics": [
+      "drain_thread_cpu_ns",
+      "drain_wall_ns",
+      "process_wall_ns",
+      "process_child_cpu_ns",
+      "packets",
+      "payload_bytes",
+      "queue_peak",
+      "early_close_releases",
+      "output equality"
+    ],
+    "evidence": [
+      "99965a595a6314276ab6f36feb25e65d23e443c3:ports/ffmpeg/matroska/delivery/timing.json",
+      "99965a595a6314276ab6f36feb25e65d23e443c3:ports/ffmpeg/matroska/delivery/timing-samples.tsv",
+      "4756f796abbe321450298ee69317993814044aa2:ports/ffmpeg/matroska/frames/fifo_trials.py",
+      "4756f796abbe321450298ee69317993814044aa2:ports/ffmpeg/matroska/frames/fifo-confirmation.json",
+      "benchmarks/studies/ffmpeg/matroska_delivery/qualification-linux-x86_64.json.gz"
+    ],
+    "cases": [
+      "mkv-packet-fifo"
+    ],
+    "scope": "Bounded FFV1/FLAC/SubRip/WebVTT regular and pipe muxes and an EBML-laced PCM/FLAC input preserve delivery order, side data, retained packets, peak queue occupancy and early cleanup. The registered FIFO, descriptor-copy, empty-poll and combined products each run the same uninstrumented public packet drain.",
+    "id": "ffmpeg-matroska-fifo",
+    "requires": [
+      "Linux",
+      "prepared FFmpeg 8.1.1 Matroska clients"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/matroska_delivery/run.py",
+        "fifo"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_frame/acquire.vive",
+    "title": "Registered Matroska frame acquisition, packet delivery and decode",
+    "metrics": [
+      "drain_thread_cpu_ns",
+      "drain_wall_ns",
+      "process_wall_ns",
+      "process_child_cpu_ns",
+      "packets",
+      "payload_bytes",
+      "queue_peak",
+      "early_close_releases",
+      "output equality",
+      "shared_buffers",
+      "padded_adoptions",
+      "decoded_frames",
+      "decoded_samples",
+      "decoded_bytes"
+    ],
+    "evidence": [
+      "4756f796abbe321450298ee69317993814044aa2:ports/ffmpeg/matroska/frames/fifo-timing.json",
+      "4756f796abbe321450298ee69317993814044aa2:ports/ffmpeg/matroska/frames/fifo-confirmation.json",
+      "4756f796abbe321450298ee69317993814044aa2:ports/ffmpeg/matroska/frames/frame-timing.json",
+      "benchmarks/studies/ffmpeg/matroska_delivery/qualification-linux-x86_64.json.gz"
+    ],
+    "cases": [
+      "mkv-frame-share",
+      "mkv-frame-adopt"
+    ],
+    "scope": "Time registered frame acquisition plus FIFO through av_read_frame on mixed tracks, shared laces, restored FLAC headers and reconstructed WavPack. A matched FIFO-only arm separates frame acquisition cost. Separate FFprobe/FFmpeg checks compare per-frame timestamps, sample counts, every authored audio sample and video pixel, padded buffer spans and retained packets. The linked FIFO study runs the original reset/poll factorial.",
+    "id": "ffmpeg-matroska-frames",
+    "requires": [
+      "Linux",
+      "prepared FFmpeg 8.1.1 Matroska clients"
+    ],
+    "studies": [
+      "ffmpeg-matroska-fifo"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/matroska_delivery/run.py",
+        "frames"
+      ]
+    }
   }
 ]

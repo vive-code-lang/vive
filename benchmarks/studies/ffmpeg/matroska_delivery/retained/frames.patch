@@ -1,0 +1,38 @@
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -3984,4 +3984,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKVFRAME
++#include "mkv_frame_adapter.h"
++#endif
++
+ static int matroska_parse_frame(MatroskaDemuxContext *matroska,
+                                 MatroskaTrack *track, AVStream *st,
+@@ -4035,4 +4039,9 @@
+     }
+ 
++#if CONFIG_LIBVIVE_MKVFRAME
++    res = matroska_frame_buffer(buf, pkt_data, pkt_size, &pkt->buf);
++    if (res < 0)
++        return res;
++#else
+     if (!buf)
+         pkt->buf = av_buffer_create(pkt_data, pkt_size + AV_INPUT_BUFFER_PADDING_SIZE,
+@@ -4045,4 +4054,5 @@
+         goto fail;
+     }
++#endif
+ 
+     pkt->data         = pkt_data;
+@@ -4100,6 +4110,10 @@
+ no_output:
+ fail:
++#if CONFIG_LIBVIVE_MKVFRAME
++    matroska_frame_buffer(buf, pkt_data, pkt_size, NULL);
++#else
+     if (!buf)
+         av_free(pkt_data);
++#endif
+     return res;
+ }
