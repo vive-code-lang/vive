@@ -14,12 +14,12 @@ Each job compares five products. The reference uses the matching native FFmpeg p
 
 The post-unification frontend makes typed storage available directly. Preparation removes the old `import storage` directive from its private source copy. The two unification issuers also omit the older aptX exporter's unsupported private inline hint. Both keep its original list of procedures, root symbols and trusted foreign modules. Preparation records the applied changes in `issuer-comparison.json` under the study's cache directory.
 
-| Study | Selected historical provider | Example job |
-| --- | --- | --- |
-| aptX | Residual codec policy | `official-aptx-hd-decode-file-issuers` |
-| G.722 | Complete predictor and trellis | `official-encode-320-4-d1-dsp1-issuers` |
-| G.726 | Stock-compatible provider | `official-sequence-g726-decode-resident-issuers` |
-| Nintendo 64 VADPCM | R40 decoder | `official-author-whole-instructions-issuers` |
-| Game ADPCM | Shared index decoder | `official-hvqm4-1-record-64-issuers` |
+| Study | Selected historical provider | Example job | Performance issue |
+| --- | --- | --- | --- |
+| aptX | Residual codec policy | `official-aptx-hd-decode-file-issuers` | [aptX and aptX HD decode time (#221)](https://github.com/vive-code-lang/vive/issues/221) |
+| G.722 | Complete predictor and trellis | `official-encode-320-4-d1-dsp1-issuers` | [Encoder predictor and trellis costs (#222)](https://github.com/vive-code-lang/vive/issues/222) |
+| G.726 | Stock-compatible provider | `official-sequence-g726-decode-resident-issuers` | [Predictor cost against native FFmpeg (#223)](https://github.com/vive-code-lang/vive/issues/223) |
+| Nintendo 64 VADPCM | R40 decoder | `official-author-whole-instructions-issuers` | [Vector reconstruction cost (#225)](https://github.com/vive-code-lang/vive/issues/225) |
+| Game ADPCM | Shared index decoder | `official-hvqm4-1-record-64-issuers` | [HVQM4 decode time (#224)](https://github.com/vive-code-lang/vive/issues/224) |
 
 The `official` and `git` jobs use independently configured upstream source distributions. Marked instruction jobs exclude process startup. Resident jobs report the C client's in-process clock. aptX file jobs include the complete FFmpeg command. Each study's `results/issuer-pair.json` and compressed observations preserve those boundaries.
