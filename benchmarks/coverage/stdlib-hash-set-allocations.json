@@ -24,5 +24,30 @@
         "benchmarks/studies/stdlib/hash_set_allocations/run.py"
       ]
     }
+  },
+  {
+    "id": "hash-default-set-rust-allocations",
+    "source": "benchmarks/studies/stdlib/hash_set_allocations/operators/rust.rs",
+    "title": "Rust HashSet allocation for single inserts and a length-known iterator",
+    "metrics": [
+      "successful allocation attempts",
+      "requested bytes",
+      "releases",
+      "complete returned digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_set_allocations/README.md",
+      "benchmarks/studies/stdlib/hash_set_allocations/rust-qualification.json",
+      "benchmarks/studies/stdlib/hash_set_allocations/rust-measurements.json.gz"
+    ],
+    "scope": "Fourteen set sizes from zero to 64, two salts and seven reservation counts cross the original public and selected Vive storage with the independent Clang++ unordered_set. Allocator observations use the original separately instrumented executables.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_set_allocations/rust.py"
+      ]
+    }
   }
 ]
