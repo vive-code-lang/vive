@@ -1,0 +1,35 @@
+[
+  {
+    "id": "stdlib-deque-resident-swap-instructions",
+    "source": "1f1e0543faf541e1c8333bfe9d525ae3fde8ed68:core/bench/deque-swap/results/resident-swap/clang-cost.tsv",
+    "title": "Count one checked or Clang++ swap between resident deque elements",
+    "metrics": [
+      "isolated resident-swap guest instructions",
+      "single inclusive swap edge in the complete export",
+      "whole-export guest instructions",
+      "complete logical deque witness",
+      "small checked Core reference result"
+    ],
+    "evidence": [
+      "1f1e0543faf541e1c8333bfe9d525ae3fde8ed68:core/bench/deque-swap/results/resident-swap/clang-cost.tsv",
+      "b8ebb2c5b99bb149cf502edda25b98f052e82e2a:core/bench/deque-swap/resident_cost.vive.in",
+      "b8ebb2c5b99bb149cf502edda25b98f052e82e2a:core/bench/deque-swap/resident_cost.cpp",
+      "cea48e724c203c2e491000de69fe9cd63ecdcc62:core/bench/slice-match/query-only/Worker.lean",
+      "benchmarks/studies/stdlib/deque_resident_swap/README.md",
+      "benchmarks/studies/stdlib/deque_resident_swap/originals.json.gz",
+      "benchmarks/studies/stdlib/deque_resident_swap/prepare.py",
+      "benchmarks/studies/stdlib/deque_resident_swap/run.py",
+      "benchmarks/studies/stdlib/deque_resident_swap/cost-driver.c",
+      "benchmarks/studies/stdlib/deque_resident_swap/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "32 original word/owner geometries and 64 isolated checked or Clang++ swaps. Every isolated observation equals the single inclusive call edge read in a second complete-export Callgrind. Historical source-matched and shipping pre/post programs check the full logical result independently. The normal default exercises the word midpoint across the physical wrap at 4,096 residents.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_resident_swap/run.py"
+      ]
+    }
+  }
+]

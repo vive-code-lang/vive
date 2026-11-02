@@ -916,7 +916,10 @@
       "deque-resident-swap-owner-wrapped-spare-adjacent",
       "deque-resident-swap-owner-wrapped-spare-refused"
     ],
-    "scope": "Measure one swap across the ends, with itself or across the midpoint, or one invalid index, after constructing the full or spare wrapped ring. Check every survivor afterwards. The archived operation study used Clang++ and Vive; the microbenchmark adds a matched Rust VecDeque."
+    "studies": [
+      "stdlib-deque-resident-swap-instructions"
+    ],
+    "scope": "The 24 native elapsed cases time one prepared swap or refusal on full and spare rings, with Clang++ and Rust controls and complete survivor checks. The linked marked study reissues all 64 original Vive and Clang++ instruction counts across the 32 straight/wrapped word and owner geometries."
   },
   {
     "source": "9fce11ce46:core/bench/priority-algorithms/results/RESULTS.md",
