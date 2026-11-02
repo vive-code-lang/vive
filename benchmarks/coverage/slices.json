@@ -135,13 +135,14 @@
     ],
     "evidence": [
       "core/bench/slice-fill/results/native-fill.tsv",
-      "core/bench/slice-fill/model.py"
+      "core/bench/slice-fill/model.py",
+      "benchmarks/coverage/stdlib-slice-transform-instructions.json"
     ],
     "cases": [
       "std-slice-fill-words-interior",
       "std-slice-fill-words-full"
     ],
-    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers."
+    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers. stdlib-slice-fill-instructions replays the original whole-call and named-region instruction counts."
   },
   {
     "source": "core/bench/slice-fill/owners.vive",
@@ -153,13 +154,14 @@
     ],
     "evidence": [
       "core/bench/slice-fill/results/native-fill.tsv",
-      "core/bench/slice-fill/model.py"
+      "core/bench/slice-fill/model.py",
+      "benchmarks/coverage/stdlib-slice-transform-instructions.json"
     ],
     "cases": [
       "std-slice-fill-owners-generate",
       "std-slice-fill-owners-reuse"
     ],
-    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers."
+    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers. stdlib-slice-fill-instructions replays the original whole-call and named-region instruction counts."
   },
   {
     "source": "core/bench/slice-fill/item.vive",
@@ -171,12 +173,13 @@
     ],
     "evidence": [
       "core/bench/slice-fill/results/native-fill.tsv",
-      "core/bench/slice-fill/model.py"
+      "core/bench/slice-fill/model.py",
+      "benchmarks/coverage/stdlib-slice-transform-instructions.json"
     ],
     "cases": [
       "std-slice-fill-replace-replace"
     ],
-    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers."
+    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers. stdlib-slice-fill-instructions replays the original whole-call and named-region instruction counts."
   },
   {
     "source": "core/bench/slice-clone/words.vive",
@@ -188,13 +191,14 @@
     ],
     "evidence": [
       "core/bench/slice-clone/results/clang-clone.tsv",
-      "core/bench/slice-clone/measure.py"
+      "core/bench/slice-clone/measure.py",
+      "benchmarks/coverage/stdlib-slice-transform-instructions.json"
     ],
     "cases": [
       "std-slice-clone-words-copy",
       "std-slice-clone-words-repeat"
     ],
-    "scope": "The quick cases time the original word-repeat or owning clone worker. Complete output and disposal are observed outside the region; the retained profiles count instructions."
+    "scope": "The quick cases time the original word-repeat or owning clone worker. Complete output and disposal are observed outside the region; the retained profiles count instructions. stdlib-slice-clone-instructions replays the original whole-call and named-region instruction counts."
   },
   {
     "source": "core/bench/slice-clone/owners.vive",
@@ -206,14 +210,15 @@
     ],
     "evidence": [
       "core/bench/slice-clone/results/clang-clone.tsv",
-      "core/bench/slice-clone/measure.py"
+      "core/bench/slice-clone/measure.py",
+      "benchmarks/coverage/stdlib-slice-transform-instructions.json"
     ],
     "cases": [
       "std-slice-clone-owners-fresh",
       "std-slice-clone-owners-extend",
       "std-slice-clone-owners-partial"
     ],
-    "scope": "The quick cases time the original word-repeat or owning clone worker. Complete output and disposal are observed outside the region; the retained profiles count instructions."
+    "scope": "The quick cases time the original word-repeat or owning clone worker. Complete output and disposal are observed outside the region; the retained profiles count instructions. stdlib-slice-clone-instructions replays the original whole-call and named-region instruction counts."
   },
   {
     "source": "core/bench/slice-join/cost.vive.in",
@@ -265,7 +270,8 @@
       "core/bench/slice-range-transforms/results/clang-ranges.tsv",
       "core/bench/slice-range-transforms/model.py",
       "core/bench/slice-range-transforms/results/scalar-copy-elapsed.tsv",
-      "core/bench/slice-range-transforms/results/scalar-copy-ranges.tsv"
+      "core/bench/slice-range-transforms/results/scalar-copy-ranges.tsv",
+      "benchmarks/coverage/stdlib-slice-transform-instructions.json"
     ],
     "cases": [
       "std-slice-ranges-word-separate",
@@ -273,7 +279,7 @@
       "std-slice-ranges-word-overlap-left",
       "std-slice-ranges-word-overlap-right"
     ],
-    "scope": "Only the selected checked transfer is timed. Overlap, siblings and separate buffers are tested on complete guarded output images."
+    "scope": "Only the selected checked transfer is timed. Overlap, siblings and separate buffers are tested on complete guarded output images. stdlib-range-transform-scalar-instructions and stdlib-range-transform-checked-copy-instructions replay the original whole-call and named-region instruction counts."
   },
   {
     "source": "core/bench/slice-range-transforms/cost.cpp",
@@ -285,13 +291,14 @@
     ],
     "evidence": [
       "core/bench/slice-range-transforms/results/clang-ranges.tsv",
-      "core/bench/slice-range-transforms/model.py"
+      "core/bench/slice-range-transforms/model.py",
+      "benchmarks/coverage/stdlib-slice-transform-instructions.json"
     ],
     "cases": [
       "std-slice-ranges-owner-separate",
       "std-slice-ranges-owner-siblings"
     ],
-    "scope": "Only the selected checked transfer is timed. Overlap, siblings and separate buffers are tested on complete guarded output images."
+    "scope": "Only the selected checked transfer is timed. Overlap, siblings and separate buffers are tested on complete guarded output images. stdlib-range-transform-scalar-instructions and stdlib-range-transform-checked-copy-instructions replay the original whole-call and named-region instruction counts."
   },
   {
     "source": "core/bench/typed-slice-loans/lexical/reverse_cost.vive",

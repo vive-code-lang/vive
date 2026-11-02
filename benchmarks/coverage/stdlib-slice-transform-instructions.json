@@ -1,0 +1,116 @@
+[
+  {
+    "id": "stdlib-slice-clone-instructions",
+    "source": "1f8e5a510:core/bench/slice-clone/results/clang-clone.tsv",
+    "title": "Whole-call and operation-only slice cloning",
+    "metrics": [
+      "whole-call guest instructions",
+      "named operation guest instructions",
+      "inclusive callee edge instructions",
+      "complete result digest"
+    ],
+    "evidence": [
+      "1f8e5a510:core/bench/slice-clone/results/clang-clone.tsv",
+      "benchmarks/studies/stdlib/slice_transform_ir/README.md",
+      "benchmarks/studies/stdlib/slice_transform_ir/qualification-linux.json",
+      "benchmarks/studies/stdlib/slice_transform_ir/run.py"
+    ],
+    "cases": [
+      "std-slice-clone-words-copy",
+      "std-slice-clone-words-repeat"
+    ],
+    "scope": "Sixteen original 4,096- and 65,536-element geometries compare checked direct, repeated, empty, fresh-owning and extended clones with the original Clang++ control. Owning destination reservation precedes the marked clone region.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_transform_ir/run.py",
+        "clone"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-slice-fill-instructions",
+    "source": "676edd137:core/bench/slice-fill/results/native-fill.tsv",
+    "title": "Whole-call and operation-only word and owning slice fill",
+    "metrics": [
+      "whole-call guest instructions",
+      "named operation guest instructions",
+      "inclusive callee edge instructions",
+      "complete result digest"
+    ],
+    "evidence": [
+      "676edd137:core/bench/slice-fill/results/native-fill.tsv",
+      "benchmarks/studies/stdlib/slice_transform_ir/README.md",
+      "benchmarks/studies/stdlib/slice_transform_ir/qualification-linux.json",
+      "benchmarks/studies/stdlib/slice_transform_ir/run.py"
+    ],
+    "cases": [
+      "std-slice-fill-words-interior",
+      "std-slice-fill-owners-reuse"
+    ],
+    "scope": "Twenty-two geometries compare checked Vive, Clang++ and Rust 1.88 on full, interior, empty and refused word fills, fresh owner generation and reuse/replacement through the original clone callbacks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_transform_ir/run.py",
+        "fill"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-range-transform-scalar-instructions",
+    "source": "1f8e5a510:core/bench/slice-range-transforms/results/clang-ranges.tsv",
+    "title": "Whole-call and operation-only slice range transformations using the checked scalar overlap loop",
+    "metrics": [
+      "whole-call guest instructions",
+      "named operation guest instructions",
+      "inclusive callee edge instructions",
+      "complete result digest"
+    ],
+    "evidence": [
+      "1f8e5a510:core/bench/slice-range-transforms/results/clang-ranges.tsv",
+      "benchmarks/studies/stdlib/slice_transform_ir/README.md",
+      "benchmarks/studies/stdlib/slice_transform_ir/qualification-linux.json",
+      "benchmarks/studies/stdlib/slice_transform_ir/run.py"
+    ],
+    "cases": [],
+    "scope": "Thirty-six word and owning range geometries exercise separate buffers, disjoint sibling slices, invalid requests, and overlapping word copies in both directions. Vive and Clang++ report the whole call and the exact independently marked operation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_transform_ir/run.py",
+        "range-scalar"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-range-transform-checked-copy-instructions",
+    "source": "8217c55a6:core/bench/slice-range-transforms/results/scalar-copy-ranges.tsv",
+    "title": "Whole-call and operation-only slice range transformations using the checked word-copy lowering",
+    "metrics": [
+      "whole-call guest instructions",
+      "named operation guest instructions",
+      "inclusive callee edge instructions",
+      "complete result digest"
+    ],
+    "evidence": [
+      "8217c55a6:core/bench/slice-range-transforms/results/scalar-copy-ranges.tsv",
+      "benchmarks/studies/stdlib/slice_transform_ir/README.md",
+      "benchmarks/studies/stdlib/slice_transform_ir/qualification-linux.json",
+      "benchmarks/studies/stdlib/slice_transform_ir/run.py"
+    ],
+    "cases": [],
+    "scope": "Thirty-six word and owning range geometries exercise separate buffers, disjoint sibling slices, invalid requests, and overlapping word copies in both directions. Vive and Clang++ report the whole call and the exact independently marked operation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_transform_ir/run.py",
+        "range-checked-copy"
+      ]
+    }
+  }
+]
