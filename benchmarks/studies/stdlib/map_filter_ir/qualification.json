@@ -1,0 +1,740 @@
+{
+  "host": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "kernel": "Linux 6.2.0-1019-azure",
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "valgrind": "valgrind-3.22.0",
+  "published_table_revision": "df4284ccbae2e1695e5b3a41d9b2f42804980216",
+  "historical_dump_regrade": {
+    "profiles": 192,
+    "whole_edge_matches": 96
+  },
+  "source_qualifications": {
+    "normal": {
+      "source": "4a5ab8e661b9bea6f4f91d6aba737ee4ec625cfd",
+      "issuer": "943f4c94ac3f81b201289ef0a77371a2e84fe7ff",
+      "cells": 6,
+      "profiles": 24,
+      "edge_isolated_matches": 12,
+      "native_controls": 0,
+      "reference_controls": 0,
+      "original_fields_available": 24,
+      "original_fields_equal": 24
+    },
+    "original": {
+      "source": "4a5ab8e661b9bea6f4f91d6aba737ee4ec625cfd",
+      "issuer": "943f4c94ac3f81b201289ef0a77371a2e84fe7ff",
+      "cells": 48,
+      "profiles": 192,
+      "edge_isolated_matches": 96,
+      "native_controls": 432,
+      "reference_controls": 72,
+      "original_fields_equal": 192
+    },
+    "earlier-bounded": {
+      "source": "30a9c386ed484e6f184a3f67b67bf1cf8bfe8105",
+      "issuer": "cea48e724c203c2e491000de69fe9cd63ecdcc62",
+      "cells": 2,
+      "profiles": 8,
+      "edge_isolated_matches": 4,
+      "native_controls": 0,
+      "reference_controls": 0,
+      "original_fields_available": 4,
+      "original_fields_equal": 4
+    },
+    "earlier-full": {
+      "source": "30a9c386ed484e6f184a3f67b67bf1cf8bfe8105",
+      "issuer": "cea48e724c203c2e491000de69fe9cd63ecdcc62",
+      "cells": 48,
+      "profiles": 192,
+      "edge_isolated_matches": 96,
+      "native_controls": 432,
+      "reference_controls": 72,
+      "original_fields_available": 4,
+      "original_fields_equal": 4
+    }
+  },
+  "normal_command_seconds": 1.0129272174090147,
+  "original_products": [
+    {
+      "field": "authored-driver.c",
+      "original_bytes": 365,
+      "rebuilt_bytes": 365,
+      "equal": true
+    },
+    {
+      "field": "driver.o",
+      "original_bytes": 1552,
+      "rebuilt_bytes": 1552,
+      "equal": true
+    },
+    {
+      "field": "word/pristine.c",
+      "original_bytes": 20799,
+      "rebuilt_bytes": 20799,
+      "equal": true
+    },
+    {
+      "field": "word/outlined.c",
+      "original_bytes": 20868,
+      "rebuilt_bytes": 20868,
+      "equal": true
+    },
+    {
+      "field": "word/pristine.o",
+      "original_bytes": 3448,
+      "rebuilt_bytes": 3448,
+      "equal": true
+    },
+    {
+      "field": "word/vive.o",
+      "original_bytes": 3848,
+      "rebuilt_bytes": 3848,
+      "equal": true
+    },
+    {
+      "field": "word/clang.o",
+      "original_bytes": 10432,
+      "rebuilt_bytes": 10432,
+      "equal": true
+    },
+    {
+      "field": "word/pristine",
+      "original_bytes": 16288,
+      "rebuilt_bytes": 16288,
+      "equal": true
+    },
+    {
+      "field": "word/vive",
+      "original_bytes": 16336,
+      "rebuilt_bytes": 16336,
+      "equal": true
+    },
+    {
+      "field": "word/clang",
+      "original_bytes": 18520,
+      "rebuilt_bytes": 18520,
+      "equal": true
+    },
+    {
+      "field": "full-normal/word/pristine",
+      "original_bytes": 16288,
+      "rebuilt_bytes": 16288,
+      "equal": true
+    },
+    {
+      "field": "full-normal/word/vive",
+      "original_bytes": 16336,
+      "rebuilt_bytes": 16336,
+      "equal": true
+    },
+    {
+      "field": "full-normal/word/clang",
+      "original_bytes": 18520,
+      "rebuilt_bytes": 18520,
+      "equal": true
+    },
+    {
+      "field": "owner/pristine.c",
+      "original_bytes": 22667,
+      "rebuilt_bytes": 22667,
+      "equal": true
+    },
+    {
+      "field": "owner/outlined.c",
+      "original_bytes": 22736,
+      "rebuilt_bytes": 22736,
+      "equal": true
+    },
+    {
+      "field": "owner/pristine.o",
+      "original_bytes": 5016,
+      "rebuilt_bytes": 5016,
+      "equal": true
+    },
+    {
+      "field": "owner/vive.o",
+      "original_bytes": 5480,
+      "rebuilt_bytes": 5480,
+      "equal": true
+    },
+    {
+      "field": "owner/clang.o",
+      "original_bytes": 15464,
+      "rebuilt_bytes": 15464,
+      "equal": true
+    },
+    {
+      "field": "owner/pristine",
+      "original_bytes": 16288,
+      "rebuilt_bytes": 16288,
+      "equal": true
+    },
+    {
+      "field": "owner/vive",
+      "original_bytes": 16336,
+      "rebuilt_bytes": 16336,
+      "equal": true
+    },
+    {
+      "field": "owner/clang",
+      "original_bytes": 23328,
+      "rebuilt_bytes": 23328,
+      "equal": true
+    },
+    {
+      "field": "full-normal/owner/pristine",
+      "original_bytes": 16288,
+      "rebuilt_bytes": 16288,
+      "equal": true
+    },
+    {
+      "field": "full-normal/owner/vive",
+      "original_bytes": 16336,
+      "rebuilt_bytes": 16336,
+      "equal": true
+    },
+    {
+      "field": "full-normal/owner/clang",
+      "original_bytes": 23328,
+      "rebuilt_bytes": 23328,
+      "equal": true
+    }
+  ],
+  "earlier_original_compiler_exports": [
+    {
+      "kind": "word",
+      "original_bytes": 21303,
+      "rebuilt_bytes": 21303,
+      "equal": true
+    },
+    {
+      "kind": "owner",
+      "original_bytes": 23171,
+      "rebuilt_bytes": 23171,
+      "equal": true
+    }
+  ],
+  "earlier_recorded_fields": "R010 physical return 30786 and WORK_LOG line 352 give the dense 65,536-word keep and half-extract Vive/Clang++ fields. The other earlier cells are source-built observations.",
+  "current": {
+    "issuer_roles": {
+      "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+    },
+    "marked_and_whole_profiles": 64,
+    "fields_equal_historical": 64,
+    "whole_edge_matches": 32,
+    "clock_cpu": 90,
+    "sibling": 91,
+    "attempted_pairs": 64,
+    "admitted_pairs": 64,
+    "children": 128,
+    "minimum_admitted_cpu_wall": 0.9908339936041424,
+    "maximum_admitted_sibling_ticks": 0,
+    "clock_bindings": [
+      {
+        "kind": "word",
+        "role": "vive",
+        "object_bytes": 630,
+        "linked_bytes": 630,
+        "entry_mod64": 32,
+        "unchanged_object_code": true
+      },
+      {
+        "kind": "word",
+        "role": "clang",
+        "object_bytes": 288,
+        "linked_bytes": 288,
+        "entry_mod64": 48,
+        "unchanged_object_code": true
+      },
+      {
+        "kind": "owner",
+        "role": "vive",
+        "object_bytes": 822,
+        "linked_bytes": 822,
+        "entry_mod64": 32,
+        "unchanged_object_code": true
+      },
+      {
+        "kind": "owner",
+        "role": "clang",
+        "object_bytes": 940,
+        "linked_bytes": 940,
+        "entry_mod64": 32,
+        "unchanged_object_code": true
+      }
+    ],
+    "clock_paired": [
+      {
+        "seed": 82101,
+        "kind": "word",
+        "sparse": 0,
+        "pairs": 8,
+        "vive_ns": 578052.6875,
+        "clang_ns": 368134.8125,
+        "paired_ratio": 1.5701461888607278
+      },
+      {
+        "seed": 82101,
+        "kind": "word",
+        "sparse": 1,
+        "pairs": 8,
+        "vive_ns": 948872.78125,
+        "clang_ns": 160909.40625,
+        "paired_ratio": 5.877538797530584
+      },
+      {
+        "seed": 82101,
+        "kind": "owner",
+        "sparse": 0,
+        "pairs": 8,
+        "vive_ns": 629049.15625,
+        "clang_ns": 1042533.25,
+        "paired_ratio": 0.6033693613201548
+      },
+      {
+        "seed": 82101,
+        "kind": "owner",
+        "sparse": 1,
+        "pairs": 8,
+        "vive_ns": 1136215.46875,
+        "clang_ns": 571894.34375,
+        "paired_ratio": 1.9865471382561073
+      },
+      {
+        "seed": 38219,
+        "kind": "word",
+        "sparse": 0,
+        "pairs": 8,
+        "vive_ns": 575606.1875,
+        "clang_ns": 371990.5625,
+        "paired_ratio": 1.5476593913272514
+      },
+      {
+        "seed": 38219,
+        "kind": "word",
+        "sparse": 1,
+        "pairs": 8,
+        "vive_ns": 950601.34375,
+        "clang_ns": 162507.375,
+        "paired_ratio": 5.86112806211557
+      },
+      {
+        "seed": 38219,
+        "kind": "owner",
+        "sparse": 0,
+        "pairs": 8,
+        "vive_ns": 630136.84375,
+        "clang_ns": 1042406.0,
+        "paired_ratio": 0.6044534837613504
+      },
+      {
+        "seed": 38219,
+        "kind": "owner",
+        "sparse": 1,
+        "pairs": 8,
+        "vive_ns": 1132367.84375,
+        "clang_ns": 571950.40625,
+        "paired_ratio": 1.96962117549153
+      }
+    ]
+  },
+  "slot_pc_profiles": {
+    "historical": [
+      {
+        "kind": "word",
+        "dense_Ir": 1966134,
+        "sparse_Ir": 4718626,
+        "changes": [
+          {
+            "pc": "0x1275",
+            "assembly": "cmpb   $0x0,(%r12,%rbp,1)",
+            "dense": 131071,
+            "sparse": 524285,
+            "delta": 393214
+          },
+          {
+            "pc": "0x127a",
+            "assembly": "je     12d0 <xatu_map_filter_region+0x150>",
+            "dense": 131071,
+            "sparse": 524285,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12d0",
+            "assembly": "inc    %rbp",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12d3",
+            "assembly": "and    %r14,%rbp",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12d6",
+            "assembly": "cmp    %rbp,%rbx",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12d9",
+            "assembly": "jbe    12d0 <xatu_map_filter_region+0x150>",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12db",
+            "assembly": "jmp    1275 <xatu_map_filter_region+0xf5>",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x1250",
+            "assembly": "cmpb   $0x0,(%r12,%rbp,1)",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x1255",
+            "assembly": "je     12d0 <xatu_map_filter_region+0x150>",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x1257",
+            "assembly": "dec    %rbp",
+            "dense": 1,
+            "sparse": 0,
+            "delta": -1
+          },
+          {
+            "pc": "0x125a",
+            "assembly": "and    %r14,%rbp",
+            "dense": 1,
+            "sparse": 0,
+            "delta": -1
+          },
+          {
+            "pc": "0x125d",
+            "assembly": "cmp    %rbp,%rbx",
+            "dense": 1,
+            "sparse": 0,
+            "delta": -1
+          },
+          {
+            "pc": "0x1260",
+            "assembly": "ja     1250 <xatu_map_filter_region+0xd0>",
+            "dense": 1,
+            "sparse": 0,
+            "delta": -1
+          }
+        ]
+      },
+      {
+        "kind": "owner",
+        "dense_Ir": 2883652,
+        "sparse_Ir": 5636102,
+        "changes": [
+          {
+            "pc": "0x1259",
+            "assembly": "cmpb   $0x0,(%r12,%r13,1)",
+            "dense": 131071,
+            "sparse": 524279,
+            "delta": 393208
+          },
+          {
+            "pc": "0x125e",
+            "assembly": "je     1330 <xatu_map_filter_region+0x1b0>",
+            "dense": 131071,
+            "sparse": 524279,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1330",
+            "assembly": "inc    %r13",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1333",
+            "assembly": "and    %rbx,%r13",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1336",
+            "assembly": "cmp    %r13,%rbp",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1339",
+            "assembly": "jbe    1330 <xatu_map_filter_region+0x1b0>",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x133b",
+            "assembly": "jmp    1259 <xatu_map_filter_region+0xd9>",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1310",
+            "assembly": "cmpb   $0x0,(%r12,%r13,1)",
+            "dense": 3,
+            "sparse": 2,
+            "delta": -1
+          },
+          {
+            "pc": "0x1315",
+            "assembly": "je     1330 <xatu_map_filter_region+0x1b0>",
+            "dense": 3,
+            "sparse": 2,
+            "delta": -1
+          },
+          {
+            "pc": "0x1317",
+            "assembly": "dec    %r13",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x131a",
+            "assembly": "and    %rbx,%r13",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x131d",
+            "assembly": "cmp    %r13,%rbp",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x1320",
+            "assembly": "ja     1310 <xatu_map_filter_region+0x190>",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "kind": "word",
+        "dense_Ir": 1966134,
+        "sparse_Ir": 4718626,
+        "changes": [
+          {
+            "pc": "0x1275",
+            "assembly": "cmpb   $0x0,(%r12,%rbp,1)",
+            "dense": 131071,
+            "sparse": 524285,
+            "delta": 393214
+          },
+          {
+            "pc": "0x127a",
+            "assembly": "je     12d0 <xatu_map_filter_region+0x150>",
+            "dense": 131071,
+            "sparse": 524285,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12d0",
+            "assembly": "inc    %rbp",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12d3",
+            "assembly": "and    %r14,%rbp",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12d6",
+            "assembly": "cmp    %rbp,%rbx",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12d9",
+            "assembly": "jbe    12d0 <xatu_map_filter_region+0x150>",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x12db",
+            "assembly": "jmp    1275 <xatu_map_filter_region+0xf5>",
+            "dense": 65536,
+            "sparse": 458750,
+            "delta": 393214
+          },
+          {
+            "pc": "0x1250",
+            "assembly": "cmpb   $0x0,(%r12,%rbp,1)",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x1255",
+            "assembly": "je     12d0 <xatu_map_filter_region+0x150>",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x1257",
+            "assembly": "dec    %rbp",
+            "dense": 1,
+            "sparse": 0,
+            "delta": -1
+          },
+          {
+            "pc": "0x125a",
+            "assembly": "and    %r14,%rbp",
+            "dense": 1,
+            "sparse": 0,
+            "delta": -1
+          },
+          {
+            "pc": "0x125d",
+            "assembly": "cmp    %rbp,%rbx",
+            "dense": 1,
+            "sparse": 0,
+            "delta": -1
+          },
+          {
+            "pc": "0x1260",
+            "assembly": "ja     1250 <xatu_map_filter_region+0xd0>",
+            "dense": 1,
+            "sparse": 0,
+            "delta": -1
+          }
+        ]
+      },
+      {
+        "kind": "owner",
+        "dense_Ir": 2883652,
+        "sparse_Ir": 5636102,
+        "changes": [
+          {
+            "pc": "0x1259",
+            "assembly": "cmpb   $0x0,(%r12,%r13,1)",
+            "dense": 131071,
+            "sparse": 524279,
+            "delta": 393208
+          },
+          {
+            "pc": "0x125e",
+            "assembly": "je     1330 <xatu_map_filter_region+0x1b0>",
+            "dense": 131071,
+            "sparse": 524279,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1330",
+            "assembly": "inc    %r13",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1333",
+            "assembly": "and    %rbx,%r13",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1336",
+            "assembly": "cmp    %r13,%rbp",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1339",
+            "assembly": "jbe    1330 <xatu_map_filter_region+0x1b0>",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x133b",
+            "assembly": "jmp    1259 <xatu_map_filter_region+0xd9>",
+            "dense": 65536,
+            "sparse": 458744,
+            "delta": 393208
+          },
+          {
+            "pc": "0x1310",
+            "assembly": "cmpb   $0x0,(%r12,%r13,1)",
+            "dense": 3,
+            "sparse": 2,
+            "delta": -1
+          },
+          {
+            "pc": "0x1315",
+            "assembly": "je     1330 <xatu_map_filter_region+0x1b0>",
+            "dense": 3,
+            "sparse": 2,
+            "delta": -1
+          },
+          {
+            "pc": "0x1317",
+            "assembly": "dec    %r13",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x131a",
+            "assembly": "and    %rbx,%r13",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x131d",
+            "assembly": "cmp    %r13,%rbp",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          },
+          {
+            "pc": "0x1320",
+            "assembly": "ja     1310 <xatu_map_filter_region+0x190>",
+            "dense": 2,
+            "sparse": 1,
+            "delta": -1
+          }
+        ]
+      }
+    ]
+  }
+}

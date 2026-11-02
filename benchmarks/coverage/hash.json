@@ -632,14 +632,19 @@
     "source": "core/bench/map-filter/measure.py",
     "title": "Hash map retain, extract, mutate and early close",
     "metrics": [
-      "instructions",
-      "runtime"
+      "marked filter Ir",
+      "whole map lifecycle Ir",
+      "native elapsed",
+      "marked keep elapsed"
     ],
     "evidence": [
       "core/bench/map-filter/cost.vive.in",
       "core/bench/map-filter/cost.cpp",
       "core/bench/map-filter/items.hpp",
-      "core/bench/map-filter/results/clang-filter.tsv"
+      "core/bench/map-filter/results/clang-filter.tsv",
+      "benchmarks/studies/stdlib/map_filter_ir/README.md",
+      "benchmarks/studies/stdlib/map_filter_ir/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/map-filter-instructions.json.gz"
     ],
     "cases": [
       "hash-map-filter-word-dense-keep",
@@ -667,15 +672,56 @@
       "hash-map-filter-owner-sparse-edit-remove-half",
       "hash-map-filter-owner-sparse-close-unread"
     ],
-    "scope": "The native cases time complete dense and four-times-reserved lifetimes including setup and draining. All six original filter policies run for word and owning keys/values. Archived instruction counts separate the whole and isolated filter call.",
+    "scope": "The native cases time complete map lifetimes. The source-built historical replay separately counts the marked filter call and full exported lifecycle for word and owning key/value maps, with dense and four-times-reserved storage and all six original policies.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
-        "map-filter"
+        "benchmarks/studies/stdlib/map_filter_ir/run.py"
+      ]
+    },
+    "workloads": [
+      "xatu_map_filter_region",
+      "vive_map_cost",
+      "keep",
+      "remove-half",
+      "remove-all",
+      "take-first",
+      "edit-remove-half",
+      "close-unread"
+    ]
+  },
+  {
+    "id": "hash-owning-map-filter-earlier-instructions",
+    "source": "benchmarks/studies/stdlib/map_filter_ir/README.md",
+    "title": "Earlier checked owning HashMap filter instruction cohort",
+    "metrics": [
+      "marked filter Ir",
+      "whole map lifecycle Ir"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/map_filter_ir/README.md",
+      "benchmarks/studies/stdlib/map_filter_ir/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/map-filter-instructions.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "xatu_map_filter_region",
+      "vive_map_cost",
+      "keep",
+      "remove-half"
+    ],
+    "scope": "The 30a9c386 owning-map client issued by cea48e724. The bounded default measures the two published dense word outcomes, while --full reconstructs the complete 48-cell earlier source matrix.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/studies/stdlib/map_filter_ir/run.py",
+        "--early"
       ]
     }
   },
