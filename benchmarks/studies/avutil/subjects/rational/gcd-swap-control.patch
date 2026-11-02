@@ -1,0 +1,22 @@
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -52,13 +52,12 @@
+ compare:
+   eq x y -> done order
+ order:
+-  le x y -> subtract swap
+-swap:
+-  set temp x
+-  set x y
+-  set y temp
+-subtract:
+-  sub y y x
++  sub temp y x
++  sar sign temp 63 64
++  xor y temp sign
++  sub y y sign
++  and temp temp sign
++  add x x temp
+   ctz yZeros y
+   shr y y yZeros
+   jump compare

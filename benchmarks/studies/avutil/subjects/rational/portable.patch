@@ -1,0 +1,63 @@
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -22,9 +22,27 @@
+   return ok
+ end
+ 
++# The isolated low bit minus one has as many significant bits as x has
++# trailing zeroes. This spelling uses the word operations in timestamp clients.
++private proc rat_ctz in x:word out?:word ok = out err =
++  locals low:word
++  sub low 0 x
++  and low low x
++  sub low low 1
++  set out 0
++count:
++  eq low 0 -> done next
++next:
++  shr low low 1
++  add out out 1
++  jump count
++done:
++  return ok
++end
++
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+ private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
++  locals x:word y:word sign:word xZeros?:word yZeros?:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -41,14 +59,17 @@
+ small_y:
+   eq y 1 -> one reduce
+ reduce:
+-  ctz xZeros x
+-  ctz yZeros y
++  call rat_ctz x xZeros ?
++  call rat_ctz y yZeros ?
+   shr x x xZeros
+   shr y y yZeros
+   set common xZeros
+-  le xZeros yZeros -> compare from_y
++  le xZeros yZeros -> release from_y
+ from_y:
+   set common yZeros
++release:
++  drop xZeros
++  drop yZeros
+ compare:
+   eq x y -> done order
+ order:
+@@ -59,8 +80,9 @@
+   set y temp
+ subtract:
+   sub y y x
+-  ctz yZeros y
++  call rat_ctz y yZeros ?
+   shr y y yZeros
++  drop yZeros
+   jump compare
+ done:
+   shl g x common

@@ -1,0 +1,70 @@
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -35,12 +35,6 @@
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-  eq x y -> equal small_x
+-small_x:
+-  eq x 1 -> one small_y
+-small_y:
+-  eq y 1 -> one reduce
+-reduce:
+   ctz xZeros x
+   ctz yZeros y
+   shr x x xZeros
+@@ -65,12 +59,6 @@
+ done:
+   shl g x common
+   return ok
+-equal:
+-  set g x
+-  return ok
+-one:
+-  set g 1
+-  return ok
+ take_a:
+   set g a
+   return ok
+@@ -101,18 +89,7 @@
+ check_den:
+   lt d 0x8000000000000000 -> divide signed_divide
+ divide:
+-  eq n p -> unit_n quotient_n
+-unit_n:
+-  set n 1
+-  jump denominator
+-quotient_n:
+   divmod n rem n p ?
+-denominator:
+-  eq d p -> unit_d quotient_d
+-unit_d:
+-  set d 1
+-  jump bound_check
+-quotient_d:
+   divmod d rem d p ?
+   jump bound_check
+ signed_divide:
+@@ -215,21 +192,10 @@
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback common
+-common:
+-  eq g 1 -> coprime same
+-same:
+-  eq g ad -> divides quotient
+-coprime:
+-  mul lcm ad bd
+-  jump limited
+-divides:
+-  set lcm bd
+-  jump limited
++  eq g 0 -> fallback quotient
+ quotient:
+   call rat_divmod ad g q rem ?
+   mul lcm q bd
+-limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
