@@ -1,0 +1,371 @@
+{
+  "family": "bmp",
+  "measurement_host": {
+    "model": "Intel Xeon Platinum 8573C",
+    "kernel": "6.2.0-1019-azure",
+    "compiler": "Ubuntu Clang 18.1.3",
+    "logical_cpu": 68,
+    "hardware_sibling": 69,
+    "native_core_issuer": "918b011b5e1ef1bf6af0a68b384463524dcb675a"
+  },
+  "ffmpeg_sources": {
+    "git": "FFmpeg n8.1.1 Git 239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "official": "FFmpeg 8.1.1 release"
+  },
+  "historical": [
+    {
+      "source": "5295424cd6f7357c71f113ea60de594e47c68dad",
+      "observer": "35b2dc69:ports/ffmpeg/bmp/timing.c",
+      "clock": "a7124e69:ports/ffmpeg/bmp/timing-result.json",
+      "bounded_jobs_per_origin": 33,
+      "accepted_groups": 198,
+      "excluded_groups": 52,
+      "timed_children": 4953,
+      "original_resident_paired_elapsed_over_stock": {
+        "small/parse/resident": {
+          "external": 1.0406973168635405,
+          "local": 1.025381287926219
+        },
+        "small/decode/resident": {
+          "external": 1.0498758150095502,
+          "local": 1.064577380129831
+        },
+        "small/encode/resident": {
+          "external": 0.9415102847282506,
+          "local": 0.9961382771686289
+        },
+        "hd/parse/resident": {
+          "external": 0.9997221957490052,
+          "local": 0.9853622586337606
+        },
+        "hd/decode/resident": {
+          "external": 0.9956471800450222,
+          "local": 0.9866714018702039
+        },
+        "hd/encode/resident": {
+          "external": 0.9943906870503418,
+          "local": 0.9997919285869937
+        },
+        "rle4/decode/resident": {
+          "external": 0.4660633978594481,
+          "local": 0.46275685989055315
+        },
+        "rle4/encode/resident": {
+          "external": 2.271582974880354,
+          "local": 2.2279015357916263
+        },
+        "rle8/decode/resident": {
+          "external": 1.0128261275616357,
+          "local": 1.0627236667428375
+        },
+        "rle8/encode/resident": {
+          "external": 2.2507395095344345,
+          "local": 2.184588352478404
+        },
+        "numbers/parse/resident": {
+          "external": 1.1649109978633103,
+          "local": 1.0636563973866076
+        }
+      }
+    },
+    {
+      "source": "604c1ac797d8a9821d542510b55fac5a6c0a55c2",
+      "preregistration": "f1bdf6a5c341a807b71b786a945e8aa9955201da",
+      "clock": "22de62de:ports/ffmpeg/bmp/palette-four-clock.json",
+      "bounded_jobs_per_origin": 9,
+      "accepted_groups": 216,
+      "excluded_groups": 30,
+      "timed_children": 7564,
+      "calibration_children": 9,
+      "original_resident_paired_elapsed": {
+        "rle4/encode/resident": {
+          "baseline/stock": 1.9724177153217877,
+          "mapped/baseline": 0.6171698488040904,
+          "padded/mapped": 0.8822147569037848,
+          "padded/baseline": 0.5409217071470992,
+          "padded/stock": 1.0678351416395064
+        },
+        "rle8/encode/resident": {
+          "baseline/stock": 1.9737540097438906,
+          "mapped/baseline": 0.6095914480598329,
+          "padded/mapped": 0.8735034978336693,
+          "padded/baseline": 0.5374111717488779,
+          "padded/stock": 1.0578480528278367
+        },
+        "small/encode/resident": {
+          "baseline/stock": 0.9809989685777805,
+          "mapped/baseline": 0.9827497116973156,
+          "padded/mapped": 1.0376770634964814,
+          "padded/baseline": 1.0432515711294361,
+          "padded/stock": 1.04537678008864
+        }
+      },
+      "unrun_intervals": "The R24 preregistration and declined reservation windows contributed no elapsed samples."
+    }
+  ],
+  "public_source_reconstruction": {
+    "baseline": {
+      "public_base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "original_revision": "5295424cd6f7357c71f113ea60de594e47c68dad",
+      "byte_identical_project_inputs": 23
+    },
+    "mapped": {
+      "public_base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "original_revision": "56f68c0dc456a3f56fab6296d5bc18eaad496cdc",
+      "byte_identical_project_inputs": 23
+    },
+    "padded": {
+      "public_base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "original_revision": "604c1ac797d8a9821d542510b55fac5a6c0a55c2",
+      "byte_identical_project_inputs": 23
+    }
+  },
+  "fresh_and_retained_runs": {
+    "bmp-quick": {
+      "warm_wall_ns": 433012763,
+      "jobs": 3,
+      "physical_timed_children": 30,
+      "qualified_arms": 10
+    },
+    "bmp-all": {
+      "warm_wall_ns": 14489646315,
+      "jobs": 84,
+      "physical_timed_children": 810,
+      "qualified_arms": 270
+    },
+    "bmp-r23-original": {
+      "warm_wall_ns": 6578663198,
+      "jobs": 33,
+      "physical_timed_children": 297,
+      "qualified_arms": 99
+    },
+    "bmp-r24-original": {
+      "warm_wall_ns": 1441692170,
+      "jobs": 9,
+      "physical_timed_children": 108,
+      "qualified_arms": 36
+    },
+    "bmp-confirm-a": {
+      "warm_wall_ns": 3342979768,
+      "jobs": 12,
+      "physical_timed_children": 336,
+      "qualified_arms": 42
+    },
+    "bmp-confirm-b": {
+      "warm_wall_ns": 3646132490,
+      "jobs": 12,
+      "physical_timed_children": 336,
+      "qualified_arms": 42
+    }
+  },
+  "literal_output_comparisons": {
+    "original_arm_job_pairs": 135,
+    "sum_of_compared_output_bytes": 989106984
+  },
+  "per_job_paired_results": "measurements.tsv",
+  "focused_sdk_footprints": {
+    "git": {
+      "stock": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3373760,
+          "ffprobe": 3158584,
+          "resident": 667976
+        },
+        "provider_archive_bytes": 0,
+        "registered_translation_unit_object_bytes": {}
+      },
+      "external": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3395888,
+          "ffprobe": 3184808,
+          "resident": 694200
+        },
+        "provider_archive_bytes": 48318,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 1840,
+          "components/libavcodec/bmpenc.o": 5768,
+          "components/libavcodec/bmp.o": 9080
+        }
+      },
+      "baseline": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3390976,
+          "ffprobe": 3179896,
+          "resident": 689288
+        },
+        "provider_archive_bytes": 48318,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 3128,
+          "components/libavcodec/bmpenc.o": 16072,
+          "components/libavcodec/bmp.o": 24224
+        }
+      },
+      "mapped": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3390976,
+          "ffprobe": 3179896,
+          "resident": 689288
+        },
+        "provider_archive_bytes": 49686,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 3128,
+          "components/libavcodec/bmpenc.o": 17280,
+          "components/libavcodec/bmp.o": 24224
+        }
+      },
+      "padded": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3391032,
+          "ffprobe": 3179952,
+          "resident": 689352
+        },
+        "provider_archive_bytes": 50518,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 3128,
+          "components/libavcodec/bmpenc.o": 18456,
+          "components/libavcodec/bmp.o": 24224
+        }
+      },
+      "mapped-external": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3395904,
+          "ffprobe": 3184824,
+          "resident": 694216
+        },
+        "provider_archive_bytes": 49686,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 1840,
+          "components/libavcodec/bmpenc.o": 5768,
+          "components/libavcodec/bmp.o": 9080
+        }
+      },
+      "padded-external": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3395936,
+          "ffprobe": 3184856,
+          "resident": 694248
+        },
+        "provider_archive_bytes": 50518,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 1840,
+          "components/libavcodec/bmpenc.o": 5768,
+          "components/libavcodec/bmp.o": 9080
+        }
+      }
+    },
+    "official": {
+      "stock": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3373760,
+          "ffprobe": 3158584,
+          "resident": 667976
+        },
+        "provider_archive_bytes": 0,
+        "registered_translation_unit_object_bytes": {}
+      },
+      "external": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3395888,
+          "ffprobe": 3184808,
+          "resident": 694200
+        },
+        "provider_archive_bytes": 48318,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 1840,
+          "components/libavcodec/bmpenc.o": 5768,
+          "components/libavcodec/bmp.o": 9080
+        }
+      },
+      "baseline": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3390976,
+          "ffprobe": 3179896,
+          "resident": 689288
+        },
+        "provider_archive_bytes": 48318,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 3128,
+          "components/libavcodec/bmpenc.o": 16072,
+          "components/libavcodec/bmp.o": 24224
+        }
+      },
+      "mapped": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3390976,
+          "ffprobe": 3179896,
+          "resident": 689288
+        },
+        "provider_archive_bytes": 49686,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 3128,
+          "components/libavcodec/bmpenc.o": 17280,
+          "components/libavcodec/bmp.o": 24224
+        }
+      },
+      "padded": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3391032,
+          "ffprobe": 3179952,
+          "resident": 689352
+        },
+        "provider_archive_bytes": 50518,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 3128,
+          "components/libavcodec/bmpenc.o": 18456,
+          "components/libavcodec/bmp.o": 24224
+        }
+      },
+      "mapped-external": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3395904,
+          "ffprobe": 3184824,
+          "resident": 694216
+        },
+        "provider_archive_bytes": 49686,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 1840,
+          "components/libavcodec/bmpenc.o": 5768,
+          "components/libavcodec/bmp.o": 9080
+        }
+      },
+      "padded-external": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3395936,
+          "ffprobe": 3184856,
+          "resident": 694248
+        },
+        "provider_archive_bytes": 50518,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/bmp_parser.o": 1840,
+          "components/libavcodec/bmpenc.o": 5768,
+          "components/libavcodec/bmp.o": 9080
+        }
+      }
+    }
+  },
+  "source_host_payload": "ffmpeg-bmp-aura2-registered-linux",
+  "original_inputs": {
+    "byte_identical_files": {
+      "rle8-stream.raw": 2342912,
+      "rle4.bmp": 922,
+      "rle4-stream.bmp": 236032,
+      "hd.raw": 8294400,
+      "small-stream.bmp": 8335416,
+      "rle8.raw": 9152,
+      "hd-stream.bmp": 33177816,
+      "hd.bmp": 8294454,
+      "small.raw": 694203,
+      "rle8.bmp": 1820,
+      "small.bmp": 694618,
+      "rle4-stream.raw": 2342912,
+      "rle8-stream.bmp": 465920,
+      "rle4.raw": 9152,
+      "numbers.bmp": 14616,
+      "small-stream.raw": 8330436,
+      "numbers-stream.bmp": 3741696,
+      "hd-stream.raw": 33177600
+    },
+    "sum_of_compared_bytes": 110164077
+  },
+  "instruction_observer": "callback-qualification.json"
+}

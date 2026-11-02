@@ -1,0 +1,36 @@
+diff --git a/ports/ffmpeg/bmp/encode.vive b/ports/ffmpeg/bmp/encode.vive
+--- a/ports/ffmpeg/bmp/encode.vive
++++ b/ports/ffmpeg/bmp/encode.vive
+@@ -180,31 +180,10 @@
+   divmod rows rest cap stride ?
+   le height rows ?
+   sub pad stride row
+-  eq pad 0 -> no_padding check_padding
++  eq pad 0 -> no_padding init
+ no_padding: eq big16 0 else init
+   call byte_copy_rows prefix suffix dst first pitch row height suffix_at count ?
+   return ok
+-check_padding: eq big16 0 else init
+-  le 4 stride else init
+-  le pad 3 else init
+-  # BMP rows end on a four-byte boundary. Clear their last word before
+-  # copying the pixels. The active bytes overwrite its low-order prefix.
+-  sub end stride 4
+-  set y 0
+-  set pos 0
+-padded_line: lt y height else done
+-  bytes.write dst end u32le 0 ?
+-  lt first left -> padded_prefix padded_suffix
+-padded_prefix: call byte_copy_bulk prefix[first,row] dst[pos,row] count ?
+-  jump padded_next
+-padded_suffix: sub at first suffix_at
+-  call byte_copy_bulk suffix[at,row] dst[pos,row] count ?
+-padded_next: drop count
+-  add first first pitch
+-  add pos pos stride
+-  add end end stride
+-  add y y 1
+-  jump padded_line
+ init: set y 0
+   set pos 0
+ line: lt y height else done

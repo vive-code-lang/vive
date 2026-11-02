@@ -1,0 +1,439 @@
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -33,15 +33,6 @@
+   return err
+ end
+ 
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -59,24 +50,3 @@
+ network: bytes.write dst offset u32be value ?
+   return ok
+ end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,14 +1,4 @@
+ import byte_copy.vive
+-
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+ 
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+@@ -118,21 +108,3 @@
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+diff --git a/core/std/strided_copy.vive b/core/std/strided_copy.vive
+--- a/core/std/strided_copy.vive
++++ b/core/std/strided_copy.vive
+@@ -1,6 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import byte_copy.vive
+-import byte_ranges.vive
+ import strided_disjoint.vive
+ 
+ # A signed-pitch read can span two immutable regions separated by an
+@@ -36,18 +35,9 @@
+   set active_rows 1
+   set step 0
+ relation_check: sub gap suffix_at prefix_len
+-  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation -> classified check_row
+-classified: lt relation 2 ?
++  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation ?
++  lt relation 2 ?
+ done: return ok
+-# INT64_MIN has no positive signed pitch. The checked extent can contain at
+-# most two such rows. Compare their active bytes directly with the gap.
+-check_row: le suffix_at low -> next_row before_gap
+-before_gap: add distance low active_width
+-  le distance prefix_len ?
+-next_row: sub active_rows active_rows 1
+-  eq active_rows 0 -> done advance_row
+-advance_row: add low low step
+-  jump check_row
+ end
+ 
+ # Pack the active rows in display order. Validate both views before writing
+@@ -101,68 +91,3 @@
+ done: set copied pos
+   return ok
+ end
+-
+-# Copy a rectangle between independently pitched byte views. Validate both
+-# complete rectangles before writing; either first row can be the high row.
+-proc byte_blit_rows in src:bytes dst:mutbytes source:word sstride:word target:word dstride:word width:word rows:word ok = err =
+-  locals slen:word dlen:word fit?:word from:word to:word left:word total:word copied?:word
+-  eq width 0 -> done count
+-count: eq rows 0 -> done bounds
+-bounds: bytes.len slen src
+-  bytes.len dlen dst
+-  call byte_rows_within source slen width rows sstride fit ?
+-  eq fit 1 ?
+-  drop fit
+-  call byte_rows_within target dlen width rows dstride fit ?
+-  eq fit 1 ?
+-  set from source
+-  set to target
+-  eq rows 1 -> one stride
+-stride: eq sstride width -> next setup
+-next: eq dstride width else setup
+-  mul total width rows
+-  call byte_copy_bulk src[from,total] dst[to,total] copied ?
+-  return ok
+-one: call byte_copy_bulk src[from,width] dst[to,width] copied ?
+-  return ok
+-setup: set left rows
+-row: call byte_copy_bulk src[from,width] dst[to,width] copied ?
+-  sub left left 1
+-  eq left 0 -> done advance
+-advance: drop copied
+-  add from from sstride
+-  add to to dstride
+-  jump row
+-done: return ok
+-end
+-
+-# Fill the first row with a repeating byte pattern, then copy that row to the
+-# remaining disjoint rows. A zero-sized rectangle touches no byte.
+-proc byte_fill_rows in pattern:bytes dst:mutbytes start:word stride:word width:word rows:word ok = err =
+-  locals step:word size:word fits?:word pitch:word first:word written?:word pos:word left:word
+-  eq width 0 -> done height
+-height: eq rows 0 -> done bounds
+-bounds: bytes.len step pattern
+-  lt 0 step ?
+-  bytes.len size dst
+-  call byte_rows_within start size width rows stride fits ?
+-  eq fits 1 ?
+-  le rows 1 -> seed signed
+-signed: set pitch stride
+-  lt stride 0x8000000000000000 -> separate negative
+-negative: sub pitch 0 stride
+-separate: le width pitch ?
+-seed: set first step
+-  le step width -> write prefix
+-prefix: set first width
+-write: call byte_copy pattern[0,first] dst[start,first] written ?
+-  call byte_repeat_prefix dst[start,width] first ?
+-  set left rows
+-  set pos start
+-row: sub left left 1
+-  eq left 0 -> done copy
+-copy: add pos pos stride
+-  call byte_move dst start pos width ?
+-  jump row
+-done: return ok
+-end
+diff --git a/core/std/strided_range.vive b/core/std/strided_range.vive
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -29,77 +29,3 @@
+ invalid: set valid 0
+   return ok
+ end
+-
+-# Locate a single active row window. Stride and y are signed words.
+-# A zero-width window can designate the one-past position.
+-proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
+-  locals limit:word step:word rows:word negative:word travel:word start:word room:word q:word r:word available:word tail:word
+-  le origin capacity ?
+-  le width capacity ?
+-  sub limit capacity width
+-  xor negative stride y
+-  set step stride
+-  set rows y
+-  lt stride 0x8000000000000000 -> index flip_stride
+-flip_stride: sub step 0 stride
+-index: lt y 0x8000000000000000 -> grid flip_index
+-flip_index: sub rows 0 y
+-grid: eq step 0 -> zero nonzero
+-nonzero: le step 0xffffffff else wide
+-  le rows 0xffffffff else wide
+-  mul travel rows step
+-  lt negative 0x8000000000000000 -> forward backward
+-zero: set travel 0
+-forward: le origin limit ?
+-  sub room limit origin
+-  le x room ?
+-  sub room room x
+-  le travel room ?
+-  add start origin x
+-  add start start travel
+-  jump done
+-backward: le travel x -> gain loss
+-gain: sub travel x travel
+-  le origin limit ?
+-  sub room limit origin
+-  le travel room ?
+-  add start origin travel
+-  jump done
+-loss: sub travel travel x
+-  le travel origin ?
+-  sub start origin travel
+-  jump bounded
+-# The usual signed 32-bit coordinates fit one word of multiplication.
+-# For wider inputs, compare quotients before multiplying.
+-wide: lt negative 0x8000000000000000 -> wide_forward wide_backward
+-wide_forward: le origin limit ?
+-  sub room limit origin
+-  le x room ?
+-  sub room room x
+-  divmod q r room step ?
+-  le rows q ?
+-  mul travel rows step
+-  add start origin x
+-  add start start travel
+-  jump done
+-wide_backward: divmod q r x step ?
+-  le rows q -> within_x past_x
+-within_x: mul travel rows step
+-  jump gain
+-past_x: sub rows rows q
+-  divmod available tail origin step ?
+-  le rows available -> within_origin crossing
+-within_origin: mul travel rows step
+-  sub start origin travel
+-  add start start r
+-  jump bounded
+-# A final step can be covered jointly by the two remainders.
+-crossing: sub rows rows available
+-  eq rows 1 ?
+-  sub travel step tail
+-  le travel r ?
+-  sub start r travel
+-bounded: le start limit ?
+-done: set offset start
+-  return ok
+-end
+diff --git a/ports/ffmpeg/bmp/encode.vive b/ports/ffmpeg/bmp/encode.vive
+--- a/ports/ffmpeg/bmp/encode.vive
++++ b/ports/ffmpeg/bmp/encode.vive
+@@ -1,7 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import ../../../core/std/byte_ranges.vive
+ import ../../../core/std/strided_copy.vive
+-import ../../../core/std/byte_swap.vive
+ 
+ # Tags follow the declared FFmpeg BMP encoder formats, independent of the
+ # native enum values and the host endianness of RGB555, RGB565 and RGB444.
+@@ -120,19 +119,33 @@
+   return ok
+ end
+ 
++# Stored palette words are always little-endian BGR0, regardless of host order.
++private proc bmp_palette_color in element:word ok = err =
++  and element element 0xffffff
++  return ok
++end
++
++map bmp_palette_le u32le u32le bmp_palette_color
++map bmp_palette_be u32be u32le bmp_palette_color
++
+ # Caller palettes contain native uint32_t. Alpha is stripped from every entry.
+ # The mono palette and 16-bit masks are format data.
+ proc bmp_encode_palette in src:bytes dst:mutbytes fmt:word big:word ok = err =
+-  locals n:word i:word offset:word color:word at:word
+-  set n fmt
++  locals n:word i:word offset:word color:word count:word
++  eq fmt 10 -> native entries
++native: eq big 0 -> little other
++little: call bmp_palette_le src[0,1024] dst[54,1024] count ?
++  return ok
++other: call bmp_palette_be src[0,1024] dst[54,1024] count ?
++  return ok
++entries: set n fmt
+   call bmp_entries n ?
+   set i 0
+   set offset 54
+ loop: lt i n else done
+   eq fmt 2 -> rgb565 is444
+ is444: eq fmt 4 -> rgb444 ismono
+-ismono: eq fmt 11 -> mono from_palette
+-from_palette: eq fmt 10 -> native systematic
++ismono: eq fmt 11 -> mono systematic
+ systematic: call bmp_systematic fmt i color ?
+   jump store
+ rgb565: select.eq color i 0 0xf800 0x001f
+@@ -143,9 +156,6 @@
+   jump store
+ mono: select.eq color i 0 0 0xffffff
+   jump store
+-native: shl at i 2
+-  call read_u32_order src at big color ?
+-  and color color 0xffffff
+ store: bytes.write dst offset u32le color ?
+   drop color
+   add i i 1
+@@ -170,10 +180,31 @@
+   divmod rows rest cap stride ?
+   le height rows ?
+   sub pad stride row
+-  eq pad 0 -> no_padding init
++  eq pad 0 -> no_padding check_padding
+ no_padding: eq big16 0 else init
+   call byte_copy_rows prefix suffix dst first pitch row height suffix_at count ?
+   return ok
++check_padding: eq big16 0 else init
++  le 4 stride else init
++  le pad 3 else init
++  # BMP rows end on a four-byte boundary. Clear their last word before
++  # copying the pixels. The active bytes overwrite its low-order prefix.
++  sub end stride 4
++  set y 0
++  set pos 0
++padded_line: lt y height else done
++  bytes.write dst end u32le 0 ?
++  lt first left -> padded_prefix padded_suffix
++padded_prefix: call byte_copy_bulk prefix[first,row] dst[pos,row] count ?
++  jump padded_next
++padded_suffix: sub at first suffix_at
++  call byte_copy_bulk suffix[at,row] dst[pos,row] count ?
++padded_next: drop count
++  add first first pitch
++  add pos pos stride
++  add end end stride
++  add y y 1
++  jump padded_line
+ init: set y 0
+   set pos 0
+ line: lt y height else done
+diff --git a/ports/ffmpeg/bsf/annexb_build.py b/ports/ffmpeg/bsf/annexb_build.py
+--- a/ports/ffmpeg/bsf/annexb_build.py
++++ b/ports/ffmpeg/bsf/annexb_build.py
+@@ -13,13 +13,12 @@
+           "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le", "--enable-filter=scale,format,anull,null"]
+ 
+ 
+-def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, extra_headers=()):
++def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, component=None):
+     out.mkdir(exist_ok=True, parents=True)
+-    adapter = here.name + "_adapter.h"
++    component = component or here.name
++    adapter = component + "_adapter.h"
+     for name in (header, adapter):
+         shutil.copyfile(here/name, out/name)
+-    for dependency in extra_headers:
+-        shutil.copyfile(dependency, out/dependency.name)
+     if local:
+         from avutil.local_exports import embed_exports
+         entries = [(here/file, names, True) for file, names in groups.items()]
+@@ -35,7 +34,7 @@
+             subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", core/"runtime",
+                             "-include", here/header, "-c", unit, "-o", obj], check=True)
+             objects.append(obj)
+-    archive = out/("libvive_" + here.name + ".a")
++    archive = out/("libvive_" + component + ".a")
+     subprocess.run(["ar", "rcs", archive, *objects], check=True)
+     return archive
+ 
+@@ -51,7 +50,7 @@
+ 
+ 
+ def registered(a, here, components, build_library, *, unit=None, groups=None,
+-               programs=("ffprobe", "ffmpeg"), version3=True):
++               programs=("ffprobe", "ffmpeg"), component=None, prerequisites=(), version3=True):
+     out, core = a.out.resolve(), a.core.resolve()
+     out.mkdir(exist_ok=True, parents=True)
+     src, target = out/("src-" + a.mode), out/a.mode
+@@ -64,12 +63,16 @@
+     if a.mode == "vive":
+         link = out/"link"
+         build_library(link, core, a.native or core/".lake/build/bin/nativeC", a.cc, san, a.local_exports)
+-        patch = here/"ffmpeg.patch"
+-        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
+-            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        # The feature patch can change the lines used to recognize its prerequisites.
++        feature = here/"ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", feature], cwd=src, env=env, capture_output=True).returncode:
++            for patch in prerequisites:
++                if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++                    subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++            subprocess.run(["git", "apply", feature], cwd=src, env=env, check=True)
+         if version3:
+             flags.append("--enable-version3")
+-        flags.append("--enable-libvive-" + here.name.replace("_","-"))
++        flags.append("--enable-libvive-" + (component or here.name).replace("_","-"))
+         cflags += ["-I" + str(link)]
+         ldflags += ["-L" + str(link)]
+     if cflags:
+@@ -89,7 +92,7 @@
+     p.add_argument("--archive", type=Path, required=True)
+     p.add_argument("--core", type=Path, default=Path(__file__).resolve().parents[3]/"core")
+     p.add_argument("--native", type=Path)
+-    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
++    p.add_argument("--cc", default="cc")
+     p.add_argument("--sanitize", action="store_true")
+     p.add_argument("--local-exports", action="store_true",
+                    help="compile checked functions in the registered FFmpeg translation unit")

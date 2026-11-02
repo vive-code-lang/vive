@@ -1,0 +1,35 @@
+[
+  {
+    "id": "ffmpeg-port-bmp",
+    "title": "BMP parser, decoder and encoder registration",
+    "source": "35b2dc69:ports/ffmpeg/bmp/timing.c",
+    "metrics": [
+      "resident wall ns per image or parsed packet",
+      "resident CPU ns",
+      "process wall ns",
+      "process child CPU ns",
+      "max RSS bytes",
+      "complete BMP/raw/packet-list bytes"
+    ],
+    "evidence": [
+      "a7124e69:ports/ffmpeg/bmp/timing-result.json",
+      "22de62de:ports/ffmpeg/bmp/palette-four-clock.json",
+      "504f9d24:ports/ffmpeg/bmp/palette-four-clock.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/bmp/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/bmp/measurements.tsv"
+    ],
+    "cases": [
+      "bmp-pal8-256",
+      "bmp-bgr24-641x8"
+    ],
+    "scope": "Eleven R23 media operations across resident, file and kernel-pipe modes. R24 repeats three complete encoders with stock, baseline, mapped-palette and padded-row registrations. Whole-program inputs retain the original 4, 12 or 256 repetitions and all image dimensions. Resident jobs use a short batch of the original AVCodec or parser operations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-bmp"
+      ]
+    }
+  }
+]

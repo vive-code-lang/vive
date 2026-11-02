@@ -1,0 +1,1446 @@
+{
+  "studies": [
+    "ffmpeg-bmp-registered-callbacks",
+    "ffmpeg-bmp-encoder-helper-instructions"
+  ],
+  "host": "Intel Xeon Platinum 8573C",
+  "engine": "Valgrind Callgrind 3.22.0, guest Ir",
+  "upstream_ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "issuer": "918b011b5e1ef1bf6af0a68b384463524dcb675a",
+  "source_revisions": {
+    "baseline": "5295424cd6f7357c71f113ea60de594e47c68dad",
+    "mapped": "56f68c0dc456a3f56fab6296d5bc18eaad496cdc",
+    "padded": "604c1ac797d8a9821d542510b55fac5a6c0a55c2",
+    "r23_record": "854233a58776c868a15374e5f93c7a2a6b291466"
+  },
+  "original_records": [
+    "854233a58776c868a15374e5f93c7a2a6b291466:ports/ffmpeg/bmp/instruction-traces.tar.gz",
+    "56f68c0dc456a3f56fab6296d5bc18eaad496cdc:ports/ffmpeg/bmp/palette-map-traces.tar.gz",
+    "604c1ac797d8a9821d542510b55fac5a6c0a55c2:ports/ffmpeg/bmp/padded-rows-traces.tar.gz"
+  ],
+  "original_operator": "ports/ffmpeg/bmp/instructions.py and the file command in ports/ffmpeg/bmp/timing.py. Collection toggles at the named original FFmpeg symbol with system-time collection disabled. Self Ir excludes callee costs.",
+  "usage": {
+    "bounded_r23": "./benchmarks/bench study ffmpeg-bmp-registered-callbacks --cache /tmp/bmp",
+    "bounded_r24": "./benchmarks/bench study ffmpeg-bmp-encoder-helper-instructions --cache /tmp/bmp",
+    "full": "Pass --full for the 4-, 12- or 256-copy streams and --origin git or official. --case INPUT/ROLE selects one operation. --traces grades an original directory containing rows.json and its Callgrind profiles."
+  },
+  "qualifications": {
+    "original/r23-regraded": {
+      "positive_registered": 33,
+      "absent_zero": 3,
+      "original_complete_wires_checked": 0
+    },
+    "original/r24-regraded": {
+      "positive_registered": 15,
+      "absent_zero": 2,
+      "original_complete_wires_checked": 0
+    },
+    "retained/r23-full": {
+      "positive_registered": 33,
+      "absent_zero": 3,
+      "original_complete_wires_checked": 36
+    },
+    "retained/r24-full": {
+      "positive_registered": 12,
+      "absent_zero": 1,
+      "original_complete_wires_checked": 13
+    },
+    "fresh/git-r23-small": {
+      "positive_registered": 9,
+      "absent_zero": 3,
+      "original_complete_wires_checked": 12
+    },
+    "fresh/git-r24-small": {
+      "positive_registered": 6,
+      "absent_zero": 0,
+      "original_complete_wires_checked": 6
+    },
+    "fresh/git-r23-full": {
+      "positive_registered": 33,
+      "absent_zero": 3,
+      "original_complete_wires_checked": 36
+    },
+    "fresh/git-r24-full": {
+      "positive_registered": 18,
+      "absent_zero": 1,
+      "original_complete_wires_checked": 19
+    },
+    "fresh/official-r23-full": {
+      "positive_registered": 33,
+      "absent_zero": 3,
+      "original_complete_wires_checked": 36
+    },
+    "fresh/official-r24-full": {
+      "positive_registered": 18,
+      "absent_zero": 1,
+      "original_complete_wires_checked": 19
+    }
+  },
+  "media": {
+    "original_r23_single_images_and_repeated_tapes_equal": 18,
+    "original_r24_files_equal": 7,
+    "complete_outputs": "Every live profiled output matched both the independent retained original wire and the separately executed stock program."
+  },
+  "r23_registered_columns": [
+    "stock",
+    "external",
+    "local"
+  ],
+  "r23_registered_values": [
+    "callback_total_ir",
+    "observed_callback_entries"
+  ],
+  "r23_registered": {
+    "small/parse": {
+      "input_repetitions": 12,
+      "output_bytes": 84,
+      "registered": {
+        "historical": [
+          [
+            1304300,
+            2049
+          ],
+          [
+            1859537,
+            2049
+          ],
+          [
+            1705861,
+            2049
+          ]
+        ],
+        "retained": [
+          [
+            1304300,
+            2049
+          ],
+          [
+            1859537,
+            2049
+          ],
+          [
+            1705861,
+            2049
+          ]
+        ],
+        "git": [
+          [
+            1304302,
+            2049
+          ],
+          [
+            1859539,
+            2049
+          ],
+          [
+            1705863,
+            2049
+          ]
+        ],
+        "official": [
+          [
+            1304302,
+            2049
+          ],
+          [
+            1859539,
+            2049
+          ],
+          [
+            1705863,
+            2049
+          ]
+        ]
+      }
+    },
+    "small/decode": {
+      "input_repetitions": 12,
+      "output_bytes": 8330436,
+      "registered": {
+        "historical": [
+          [
+            5645132,
+            13
+          ],
+          [
+            6671801,
+            13
+          ],
+          [
+            6654533,
+            13
+          ]
+        ],
+        "retained": [
+          [
+            4117199,
+            13
+          ],
+          [
+            5143880,
+            13
+          ],
+          [
+            5126604,
+            13
+          ]
+        ],
+        "git": [
+          [
+            4117272,
+            13
+          ],
+          [
+            5143946,
+            13
+          ],
+          [
+            5126694,
+            13
+          ]
+        ],
+        "official": [
+          [
+            4881267,
+            13
+          ],
+          [
+            4379961,
+            13
+          ],
+          [
+            5126677,
+            13
+          ]
+        ]
+      }
+    },
+    "small/encode": {
+      "input_repetitions": 12,
+      "output_bytes": 8335416,
+      "registered": {
+        "historical": [
+          [
+            1074864,
+            12
+          ],
+          [
+            1349216,
+            12
+          ],
+          [
+            1292114,
+            12
+          ]
+        ],
+        "retained": [
+          [
+            1077629,
+            12
+          ],
+          [
+            1351985,
+            12
+          ],
+          [
+            1295153,
+            12
+          ]
+        ],
+        "git": [
+          [
+            1077629,
+            12
+          ],
+          [
+            1351985,
+            12
+          ],
+          [
+            1295153,
+            12
+          ]
+        ],
+        "official": [
+          [
+            1077629,
+            12
+          ],
+          [
+            1351985,
+            12
+          ],
+          [
+            1295153,
+            12
+          ]
+        ]
+      }
+    },
+    "hd/parse": {
+      "input_repetitions": 4,
+      "output_bytes": 32,
+      "registered": {
+        "historical": [
+          [
+            4530975,
+            8106
+          ],
+          [
+            6727627,
+            8106
+          ],
+          [
+            6119684,
+            8106
+          ]
+        ],
+        "retained": [
+          [
+            4530975,
+            8106
+          ],
+          [
+            6727627,
+            8106
+          ],
+          [
+            6119684,
+            8106
+          ]
+        ],
+        "git": [
+          [
+            4530975,
+            8106
+          ],
+          [
+            6727627,
+            8106
+          ],
+          [
+            6119684,
+            8106
+          ]
+        ],
+        "official": [
+          [
+            4530975,
+            8106
+          ],
+          [
+            6727627,
+            8106
+          ],
+          [
+            6119684,
+            8106
+          ]
+        ]
+      }
+    },
+    "hd/decode": {
+      "input_repetitions": 4,
+      "output_bytes": 33177600,
+      "registered": {
+        "historical": [
+          [
+            29005022,
+            5
+          ],
+          [
+            37593622,
+            5
+          ],
+          [
+            37579632,
+            5
+          ]
+        ],
+        "retained": [
+          [
+            37301519,
+            5
+          ],
+          [
+            37593089,
+            5
+          ],
+          [
+            29283682,
+            5
+          ]
+        ],
+        "git": [
+          [
+            29005635,
+            5
+          ],
+          [
+            29297745,
+            5
+          ],
+          [
+            37579712,
+            5
+          ]
+        ],
+        "official": [
+          [
+            37301052,
+            5
+          ],
+          [
+            37593162,
+            5
+          ],
+          [
+            29283755,
+            5
+          ]
+        ]
+      }
+    },
+    "hd/encode": {
+      "input_repetitions": 4,
+      "output_bytes": 33177816,
+      "registered": {
+        "historical": [
+          [
+            3387455,
+            4
+          ],
+          [
+            3410817,
+            4
+          ],
+          [
+            3410100,
+            4
+          ]
+        ],
+        "retained": [
+          [
+            3387394,
+            4
+          ],
+          [
+            3410812,
+            4
+          ],
+          [
+            3410640,
+            4
+          ]
+        ],
+        "git": [
+          [
+            3387394,
+            4
+          ],
+          [
+            3410812,
+            4
+          ],
+          [
+            3410650,
+            4
+          ]
+        ],
+        "official": [
+          [
+            3387394,
+            4
+          ],
+          [
+            3410812,
+            4
+          ],
+          [
+            3410640,
+            4
+          ]
+        ]
+      }
+    },
+    "rle4/decode": {
+      "input_repetitions": 256,
+      "output_bytes": 2342912,
+      "registered": {
+        "historical": [
+          [
+            38285759,
+            257
+          ],
+          [
+            14420976,
+            257
+          ],
+          [
+            14202542,
+            257
+          ]
+        ],
+        "retained": [
+          [
+            38236519,
+            257
+          ],
+          [
+            14361990,
+            257
+          ],
+          [
+            14203164,
+            257
+          ]
+        ],
+        "git": [
+          [
+            38236592,
+            257
+          ],
+          [
+            14362063,
+            257
+          ],
+          [
+            14203237,
+            257
+          ]
+        ],
+        "official": [
+          [
+            38236592,
+            257
+          ],
+          [
+            14362063,
+            257
+          ],
+          [
+            14203237,
+            257
+          ]
+        ]
+      }
+    },
+    "rle4/encode": {
+      "input_repetitions": 256,
+      "output_bytes": 2373120,
+      "registered": {
+        "historical": [
+          [
+            1294429,
+            256
+          ],
+          [
+            4394517,
+            256
+          ],
+          [
+            3909654,
+            256
+          ]
+        ],
+        "retained": [
+          [
+            1434649,
+            256
+          ],
+          [
+            4549415,
+            256
+          ],
+          [
+            4058923,
+            256
+          ]
+        ],
+        "git": [
+          [
+            1438590,
+            256
+          ],
+          [
+            4549415,
+            256
+          ],
+          [
+            4062800,
+            256
+          ]
+        ],
+        "official": [
+          [
+            1440830,
+            256
+          ],
+          [
+            4546444,
+            256
+          ],
+          [
+            4068014,
+            256
+          ]
+        ]
+      }
+    },
+    "rle8/decode": {
+      "input_repetitions": 256,
+      "output_bytes": 2342912,
+      "registered": {
+        "historical": [
+          [
+            8182923,
+            257
+          ],
+          [
+            9533458,
+            257
+          ],
+          [
+            9374686,
+            257
+          ]
+        ],
+        "retained": [
+          [
+            8183196,
+            257
+          ],
+          [
+            9533731,
+            257
+          ],
+          [
+            9375162,
+            257
+          ]
+        ],
+        "git": [
+          [
+            8183269,
+            257
+          ],
+          [
+            9533804,
+            257
+          ],
+          [
+            9375235,
+            257
+          ]
+        ],
+        "official": [
+          [
+            8183269,
+            257
+          ],
+          [
+            9533804,
+            257
+          ],
+          [
+            9375235,
+            257
+          ]
+        ]
+      }
+    },
+    "rle8/encode": {
+      "input_repetitions": 256,
+      "output_bytes": 2373120,
+      "registered": {
+        "historical": [
+          [
+            1289375,
+            256
+          ],
+          [
+            4354706,
+            256
+          ],
+          [
+            3917109,
+            256
+          ]
+        ],
+        "retained": [
+          [
+            1434649,
+            256
+          ],
+          [
+            4547197,
+            256
+          ],
+          [
+            4061836,
+            256
+          ]
+        ],
+        "git": [
+          [
+            1434649,
+            256
+          ],
+          [
+            4544565,
+            256
+          ],
+          [
+            4060733,
+            256
+          ]
+        ],
+        "official": [
+          [
+            1441577,
+            256
+          ],
+          [
+            4549415,
+            256
+          ],
+          [
+            4063764,
+            256
+          ]
+        ]
+      }
+    },
+    "numbers/parse": {
+      "input_repetitions": 256,
+      "output_bytes": 5120,
+      "registered": {
+        "historical": [
+          [
+            1314838,
+            1939
+          ],
+          [
+            1844295,
+            1939
+          ],
+          [
+            1697857,
+            1939
+          ]
+        ],
+        "retained": [
+          [
+            1314838,
+            1939
+          ],
+          [
+            1844295,
+            1939
+          ],
+          [
+            1697857,
+            1939
+          ]
+        ],
+        "git": [
+          [
+            1314838,
+            1939
+          ],
+          [
+            1844295,
+            1939
+          ],
+          [
+            1697857,
+            1939
+          ]
+        ],
+        "official": [
+          [
+            1314838,
+            1939
+          ],
+          [
+            1844295,
+            1939
+          ],
+          [
+            1697857,
+            1939
+          ]
+        ]
+      }
+    }
+  },
+  "r24_values": [
+    "bmp_encode_frame_total_ir",
+    "vive_bmp_encode_palette_self_ir",
+    "vive_bmp_encode_rows_self_ir"
+  ],
+  "r24_historical": {
+    "rle4": {
+      "baseline": {
+        "stock": [
+          1294429,
+          0,
+          0
+        ],
+        "external": [
+          4394517,
+          2040576,
+          1346304
+        ],
+        "local": [
+          3909654,
+          1779456,
+          1133056
+        ]
+      },
+      "mapped": {
+        "stock": [
+          1293323,
+          0,
+          0
+        ],
+        "external": [
+          2378133,
+          61952,
+          1346304
+        ],
+        "local": [
+          2200777,
+          60928,
+          1133056
+        ]
+      },
+      "padded": {
+        "stock": [
+          1292531,
+          0,
+          0
+        ],
+        "external": [
+          2014220,
+          61952,
+          609792
+        ],
+        "local": [
+          2001947,
+          60928,
+          609024
+        ]
+      }
+    },
+    "rle8": {
+      "baseline": {
+        "stock": [
+          1289375,
+          0,
+          0
+        ],
+        "external": [
+          4354706,
+          2040576,
+          1346304
+        ],
+        "local": [
+          3917109,
+          1779456,
+          1133056
+        ]
+      },
+      "mapped": {
+        "stock": [
+          1293935,
+          0,
+          0
+        ],
+        "external": [
+          2420001,
+          61952,
+          1346304
+        ],
+        "local": [
+          2198299,
+          60928,
+          1133056
+        ]
+      },
+      "padded": {
+        "stock": [
+          1292531,
+          0,
+          0
+        ],
+        "external": [
+          2010706,
+          61952,
+          609792
+        ],
+        "local": [
+          2001947,
+          60928,
+          609024
+        ]
+      }
+    },
+    "small": {
+      "baseline": {
+        "stock": [
+          1074864,
+          0,
+          0
+        ],
+        "external": [
+          1349216,
+          216,
+          348228
+        ],
+        "local": [
+          1292114,
+          216,
+          291900
+        ]
+      },
+      "padded": {
+        "stock": [
+          1074864,
+          0,
+          0
+        ],
+        "external": [
+          1240998,
+          252,
+          153324
+        ],
+        "local": [
+          1240448,
+          252,
+          153288
+        ]
+      }
+    }
+  },
+  "r24_live": {
+    "rle4": {
+      "retained": {
+        "stock": [
+          1433740,
+          0,
+          0
+        ],
+        "baseline": [
+          4058014,
+          1779456,
+          1133056
+        ],
+        "mapped": [
+          2343308,
+          60928,
+          1133056
+        ],
+        "padded": [
+          2151064,
+          60928,
+          609024
+        ]
+      },
+      "git": {
+        "stock": [
+          1432770,
+          0,
+          0
+        ],
+        "baseline": [
+          4059896,
+          1779456,
+          1133056
+        ],
+        "mapped": [
+          2342338,
+          60928,
+          1133056
+        ],
+        "padded": [
+          2147709,
+          60928,
+          609024
+        ],
+        "mapped-external": [
+          2566850,
+          61952,
+          1346304
+        ],
+        "padded-external": [
+          2158018,
+          61952,
+          609792
+        ]
+      },
+      "official": {
+        "stock": [
+          1432770,
+          0,
+          0
+        ],
+        "baseline": [
+          4059896,
+          1779456,
+          1133056
+        ],
+        "mapped": [
+          2345025,
+          60928,
+          1133056
+        ],
+        "padded": [
+          2145077,
+          60928,
+          609024
+        ],
+        "mapped-external": [
+          2566850,
+          61952,
+          1346304
+        ],
+        "padded-external": [
+          2157048,
+          61952,
+          609792
+        ]
+      }
+    },
+    "rle8": {
+      "retained": {
+        "stock": [
+          1434649,
+          0,
+          0
+        ],
+        "baseline": [
+          4059896,
+          1779456,
+          1133056
+        ],
+        "mapped": [
+          2344272,
+          60928,
+          1133056
+        ],
+        "padded": [
+          2155836,
+          60928,
+          609024
+        ]
+      },
+      "git": {
+        "stock": [
+          1433679,
+          0,
+          0
+        ],
+        "baseline": [
+          4063764,
+          1779456,
+          1133056
+        ],
+        "mapped": [
+          2342338,
+          60928,
+          1133056
+        ],
+        "padded": [
+          2145986,
+          60928,
+          609024
+        ],
+        "mapped-external": [
+          2566850,
+          61952,
+          1346304
+        ],
+        "padded-external": [
+          2158018,
+          61952,
+          609792
+        ]
+      },
+      "official": {
+        "stock": [
+          1433679,
+          0,
+          0
+        ],
+        "baseline": [
+          4058923,
+          1779456,
+          1133056
+        ],
+        "mapped": [
+          2342338,
+          60928,
+          1133056
+        ],
+        "padded": [
+          2145903,
+          60928,
+          609024
+        ],
+        "mapped-external": [
+          2566717,
+          61952,
+          1346304
+        ],
+        "padded-external": [
+          2157109,
+          61952,
+          609792
+        ]
+      }
+    },
+    "small": {
+      "retained": {
+        "stock": [
+          1077629,
+          0,
+          0
+        ],
+        "baseline": [
+          1295153,
+          216,
+          291900
+        ],
+        "mapped": [
+          1295189,
+          252,
+          291900
+        ],
+        "padded": [
+          1243217,
+          252,
+          153288
+        ]
+      },
+      "git": {
+        "stock": [
+          1077629,
+          0,
+          0
+        ],
+        "baseline": [
+          1295153,
+          216,
+          291900
+        ],
+        "mapped": [
+          1295189,
+          252,
+          291900
+        ],
+        "padded": [
+          1243217,
+          252,
+          153288
+        ],
+        "mapped-external": [
+          1352021,
+          252,
+          348228
+        ],
+        "padded-external": [
+          1243757,
+          252,
+          153324
+        ]
+      },
+      "official": {
+        "stock": [
+          1077629,
+          0,
+          0
+        ],
+        "baseline": [
+          1295153,
+          216,
+          291900
+        ],
+        "mapped": [
+          1295189,
+          252,
+          291900
+        ],
+        "padded": [
+          1243217,
+          252,
+          153288
+        ],
+        "mapped-external": [
+          1352021,
+          252,
+          348228
+        ],
+        "padded-external": [
+          1243757,
+          252,
+          153324
+        ]
+      }
+    }
+  },
+  "r23_retained_full_differences": {
+    "registered_profiles": 33,
+    "matching_complete_counts": 9,
+    "matching_main_executable_exclusive_counts": 21,
+    "matching_named_callback_self_counts": 28,
+    "differences_only_in_libc": 12,
+    "current_over_historical_total_range": [
+      0.7293361784985719,
+      1.2860365698050495
+    ],
+    "rle4_stock_example": {
+      "input": "rle4",
+      "role": "encode",
+      "arm": "stock",
+      "gate": "registered",
+      "recorded_ir": 1294429,
+      "current_ir": 1434649,
+      "recorded_by_object": {
+        "FFmpeg": 446208,
+        "libc": 848221
+      },
+      "current_by_object": {
+        "FFmpeg": 446208,
+        "libc": 988441
+      },
+      "original_callback_self": 400640,
+      "current_callback_self": 400640,
+      "object_differences": {
+        "libc": 140220
+      },
+      "calls": 256
+    },
+    "scope": "The full callback includes allocator and other callees. The archive retains per-object and callback-self counts for all 33 original/retained pairs."
+  },
+  "retained_stock_symbol_recovery": {
+    "ffprobe": {
+      "identical_machine_text": true,
+      "restripping_reproduces_complete_retained_elf": true,
+      "registered_extents": {
+        "bmp_parse": [
+          "0xec7160",
+          "0xec7381"
+        ],
+        "bmp_decode_frame": [
+          "0x6cfab0",
+          "0x6d0a65"
+        ],
+        "bmp_encode_frame": [
+          "0x6d0a70",
+          "0x6d0d95"
+        ]
+      }
+    },
+    "ffmpeg": {
+      "identical_machine_text": true,
+      "restripping_reproduces_complete_retained_elf": true,
+      "registered_extents": {
+        "bmp_parse": [
+          "0xeeb740",
+          "0xeeb961"
+        ],
+        "bmp_decode_frame": [
+          "0x6f4090",
+          "0x6f5045"
+        ],
+        "bmp_encode_frame": [
+          "0x6f5050",
+          "0x6f5375"
+        ]
+      }
+    }
+  },
+  "source_host_payload": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-bmp-registered-callbacks-linux",
+  "r23_selected_self_ir": {
+    "numbers/parse": {
+      "original": {
+        "stock": {
+          "bmp_parse": 810538,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        },
+        "external": {
+          "vv_p_0": 816103,
+          "vive_bmp_parse_frame": 385779,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "bmp_parse": 138113,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        },
+        "local": {
+          "vv_local_20_vive_bmp_parse_frame_p_0": 816103,
+          "bmp_parse": 377454,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        }
+      },
+      "git": {
+        "stock": {
+          "bmp_parse": 810538,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        },
+        "external": {
+          "vv_p_0": 816103,
+          "vive_bmp_parse_frame": 385779,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "bmp_parse": 138113,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        },
+        "local": {
+          "vv_local_20_vive_bmp_parse_frame_p_0": 816103,
+          "bmp_parse": 377454,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        }
+      },
+      "official": {
+        "stock": {
+          "bmp_parse": 810538,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        },
+        "external": {
+          "vv_p_0": 816103,
+          "vive_bmp_parse_frame": 385779,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "bmp_parse": 138113,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        },
+        "local": {
+          "vv_local_20_vive_bmp_parse_frame_p_0": 816103,
+          "bmp_parse": 377454,
+          "__memcpy_avx_unaligned_erms": 376657,
+          "ff_combine_frame": 117428,
+          "av_fast_realloc": 9210
+        }
+      }
+    },
+    "rle8/decode": {
+      "original": {
+        "stock": {
+          "ff_msrle_decode": 4469487,
+          "__memset_avx2_unaligned_erms": 2995271,
+          "bmp_decode_frame": 133897,
+          "__memcpy_avx_unaligned_erms": 24158
+        },
+        "external": {
+          "vv_p_1": 5380809,
+          "vv_p_0": 1536089,
+          "__memset_avx2_unaligned_erms": 1198070,
+          "vive_bmp_blank_rows": 464142,
+          "vive_bmp_decode_header": 156770,
+          "bmp_decode_frame": 86609,
+          "vive_bmp_decode_rle": 82497,
+          "vive_bmp_decode_palette": 16962
+        },
+        "local": {
+          "vv_local_19_vive_bmp_decode_rle_p_1": 5380809,
+          "__memset_avx2_unaligned_erms": 1198070,
+          "vv_local_23_vive_bmp_decode_palette_p_0": 804667,
+          "vv_local_19_vive_bmp_decode_rle_p_0": 697498,
+          "bmp_decode_frame": 660490,
+          "vv_local_22_vive_bmp_decode_header_p_0": 32125,
+          "__memcpy_avx_unaligned_erms": 8481,
+          "vive_bmp_decode_layout": 6425
+        }
+      },
+      "git": {
+        "stock": {
+          "ff_msrle_decode": 4469487,
+          "__memset_avx2_unaligned_erms": 2995271,
+          "bmp_decode_frame": 133897,
+          "__memcpy_avx_unaligned_erms": 24158
+        },
+        "external": {
+          "vv_p_1": 5380809,
+          "vv_p_0": 1536089,
+          "__memset_avx2_unaligned_erms": 1198070,
+          "vive_bmp_blank_rows": 464142,
+          "vive_bmp_decode_header": 156770,
+          "bmp_decode_frame": 86609,
+          "vive_bmp_decode_rle": 82497,
+          "vive_bmp_decode_palette": 16962
+        },
+        "local": {
+          "vv_local_19_vive_bmp_decode_rle_p_1": 5380809,
+          "__memset_avx2_unaligned_erms": 1198070,
+          "vv_local_23_vive_bmp_decode_palette_p_0": 804667,
+          "vv_local_19_vive_bmp_decode_rle_p_0": 697498,
+          "bmp_decode_frame": 660490,
+          "vv_local_22_vive_bmp_decode_header_p_0": 32125,
+          "__memcpy_avx_unaligned_erms": 8481,
+          "vive_bmp_decode_layout": 6425
+        }
+      },
+      "official": {
+        "stock": {
+          "ff_msrle_decode": 4469487,
+          "__memset_avx2_unaligned_erms": 2995271,
+          "bmp_decode_frame": 133897,
+          "__memcpy_avx_unaligned_erms": 24158
+        },
+        "external": {
+          "vv_p_1": 5380809,
+          "vv_p_0": 1536089,
+          "__memset_avx2_unaligned_erms": 1198070,
+          "vive_bmp_blank_rows": 464142,
+          "vive_bmp_decode_header": 156770,
+          "bmp_decode_frame": 86609,
+          "vive_bmp_decode_rle": 82497,
+          "vive_bmp_decode_palette": 16962
+        },
+        "local": {
+          "vv_local_19_vive_bmp_decode_rle_p_1": 5380809,
+          "__memset_avx2_unaligned_erms": 1198070,
+          "vv_local_23_vive_bmp_decode_palette_p_0": 804667,
+          "vv_local_19_vive_bmp_decode_rle_p_0": 697498,
+          "bmp_decode_frame": 660490,
+          "vv_local_22_vive_bmp_decode_header_p_0": 32125,
+          "__memcpy_avx_unaligned_erms": 8481,
+          "vive_bmp_decode_layout": 6425
+        }
+      }
+    }
+  },
+  "source_default_cold_stage": {
+    "bmp/baseline": {
+      "revision": "5295424cd6f7357c71f113ea60de594e47c68dad",
+      "source_and_notice_files": 28,
+      "original_commit_present_in_public_store": false
+    },
+    "bmp/mapped": {
+      "revision": "56f68c0dc456a3f56fab6296d5bc18eaad496cdc",
+      "source_and_notice_files": 28,
+      "original_commit_present_in_public_store": false
+    },
+    "bmp/padded": {
+      "revision": "604c1ac797d8a9821d542510b55fac5a6c0a55c2",
+      "source_and_notice_files": 28,
+      "original_commit_present_in_public_store": false
+    },
+    "issuers/918b011b": {
+      "revision": "918b011b5e1ef1bf6af0a68b384463524dcb675a",
+      "source_and_notice_files": 152,
+      "original_commit_present_in_public_store": false
+    }
+  }
+}

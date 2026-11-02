@@ -1,0 +1,135 @@
+{
+  "id": "bmp",
+  "title": "Registered BMP parser, decoder and encoder",
+  "scope": "The original FFprobe BMP parser, held AVCodec send/receive calls and complete FFmpeg file or kernel-pipe decode/encode commands. R23 compares stock, external and caller-local checked registrations. R24 compares the original caller-local, mapped-palette and padded-row encoders with stock.",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "default_jobs": [
+    "git-r23-numbers-parse-pipe",
+    "git-r23-rle4-decode-resident",
+    "git-r24-rle4-encode-resident"
+  ],
+  "sources": {
+    "baseline": {
+      "revision": "5295424cd6f7357c71f113ea60de594e47c68dad",
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/byte_swap.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bmp/bmp_adapter.h",
+        "ports/ffmpeg/bmp/bmp_vive.h",
+        "ports/ffmpeg/bmp/build.py",
+        "ports/ffmpeg/bmp/decode_adapter.h",
+        "ports/ffmpeg/bmp/decode_header.vive",
+        "ports/ffmpeg/bmp/encode.vive",
+        "ports/ffmpeg/bmp/encode_adapter.h",
+        "ports/ffmpeg/bmp/ffmpeg.patch",
+        "ports/ffmpeg/bmp/parser.vive",
+        "ports/ffmpeg/bmp/parser_adapter.h",
+        "ports/ffmpeg/bmp/rle.vive",
+        "ports/ffmpeg/bmp/rows.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../image-source.patch",
+        "padded-source.patch",
+        "mapped-source.patch",
+        "baseline-source.patch"
+      ]
+    },
+    "mapped": {
+      "revision": "56f68c0dc456a3f56fab6296d5bc18eaad496cdc",
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/byte_swap.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bmp/bmp_adapter.h",
+        "ports/ffmpeg/bmp/bmp_vive.h",
+        "ports/ffmpeg/bmp/build.py",
+        "ports/ffmpeg/bmp/decode_adapter.h",
+        "ports/ffmpeg/bmp/decode_header.vive",
+        "ports/ffmpeg/bmp/encode.vive",
+        "ports/ffmpeg/bmp/encode_adapter.h",
+        "ports/ffmpeg/bmp/ffmpeg.patch",
+        "ports/ffmpeg/bmp/parser.vive",
+        "ports/ffmpeg/bmp/parser_adapter.h",
+        "ports/ffmpeg/bmp/rle.vive",
+        "ports/ffmpeg/bmp/rows.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../image-source.patch",
+        "padded-source.patch",
+        "mapped-source.patch"
+      ]
+    },
+    "padded": {
+      "revision": "604c1ac797d8a9821d542510b55fac5a6c0a55c2",
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/byte_swap.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bmp/bmp_adapter.h",
+        "ports/ffmpeg/bmp/bmp_vive.h",
+        "ports/ffmpeg/bmp/build.py",
+        "ports/ffmpeg/bmp/decode_adapter.h",
+        "ports/ffmpeg/bmp/decode_header.vive",
+        "ports/ffmpeg/bmp/encode.vive",
+        "ports/ffmpeg/bmp/encode_adapter.h",
+        "ports/ffmpeg/bmp/ffmpeg.patch",
+        "ports/ffmpeg/bmp/parser.vive",
+        "ports/ffmpeg/bmp/parser_adapter.h",
+        "ports/ffmpeg/bmp/rle.vive",
+        "ports/ffmpeg/bmp/rows.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../image-source.patch",
+        "padded-source.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "918b011b"
+    }
+  },
+  "compiler": "issuer",
+  "arms": {
+    "git-stock": "git/stock/ffmpeg",
+    "git-external": "git/external/ffmpeg",
+    "git-baseline": "git/baseline/ffmpeg",
+    "git-mapped": "git/mapped/ffmpeg",
+    "git-padded": "git/padded/ffmpeg",
+    "official-stock": "official/stock/ffmpeg",
+    "official-external": "official/external/ffmpeg",
+    "official-baseline": "official/baseline/ffmpeg",
+    "official-mapped": "official/mapped/ffmpeg",
+    "official-padded": "official/padded/ffmpeg",
+    "git-mapped-external": "git/mapped-external/ffmpeg",
+    "git-padded-external": "git/padded-external/ffmpeg",
+    "official-mapped-external": "official/mapped-external/ffmpeg",
+    "official-padded-external": "official/padded-external/ffmpeg"
+  }
+}
