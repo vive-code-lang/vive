@@ -143,7 +143,9 @@
       "ports/ffmpeg/swscale/gray-horizontal/original-stages.json",
       "ports/ffmpeg/swscale/gray-horizontal/initial-timing.tsv",
       "ports/ffmpeg/swscale/gray-horizontal/final-timing.tsv",
-      "30384d5bf:ports/ffmpeg/swscale/gray_resize.vive"
+      "30384d5bf:ports/ffmpeg/swscale/gray_resize.vive",
+      "benchmarks/studies/ffmpeg/swscale_wire/GRAY.md",
+      "benchmarks/studies/ffmpeg/swscale_wire/grayscale-linux.json.gz"
     ],
     "cases": [
       "swscale-resize-bilinear-gray",
@@ -169,7 +171,9 @@
     "evidence": [
       "ports/ffmpeg/swscale/gray-horizontal/profile.py",
       "ports/ffmpeg/swscale/gray-horizontal/original-stages.json",
-      "3bf5b829:ports/ffmpeg/swscale/gray_resize.vive"
+      "3bf5b829:ports/ffmpeg/swscale/gray_resize.vive",
+      "benchmarks/studies/ffmpeg/swscale_wire/GRAY.md",
+      "benchmarks/studies/ffmpeg/swscale_wire/grayscale-linux.json.gz"
     ],
     "cases": [
       "swscale-resize-bilinear-gray",
