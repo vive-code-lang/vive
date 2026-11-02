@@ -1,0 +1,52 @@
+[
+  {
+    "id": "defradb-query-node-linker",
+    "source": "benchmarks/studies/defradb/query_node_linker/run.py",
+    "title": "Linked checked policies in complete Rust76 limit and cursor nodes",
+    "metrics": [
+      "wall_time",
+      "cpu_time",
+      "paired_or_derived_comparison",
+      "allocator_events",
+      "artifact_bytes"
+    ],
+    "evidence": [
+      "7300dcb2a:ports/defradb/bench/query_policy/link-results/README.md",
+      "6ca5741a5:ports/defradb/bench/query_policy/node.rs",
+      "benchmarks/studies/defradb/query_node_linker/original.json.gz"
+    ],
+    "cases": [],
+    "scope": "Build 20 actual Cargo products from Rust76 and the checked native/scalar issuer, grade the full result rows, digest, page metadata and allocation counters, and time the genuine fresh or prepared DefraDB node in a separate process. Default selects offset and exhausted pages with short batches. Original runs all 720 five-arm groups and regrade independently validates all 3,600 retained children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/query_node_linker/run.py"
+      ]
+    }
+  },
+  {
+    "id": "defradb-query-node-shipping",
+    "source": "benchmarks/studies/defradb/query_node_linker/frozen.py",
+    "title": "Rust76 query node with the two frozen policy issuers and its original Rust implementation",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "artifact_bytes"
+    ],
+    "evidence": [
+      "b5df8260c:ports/defradb/cursor/forward.vive",
+      "c6014b6e7:ports/defradb/cursor/forward.vive",
+      "6ca5741a5:ports/defradb/bench/query_policy/node.rs"
+    ],
+    "cases": [],
+    "scope": "Two normal registered applications by default. The full case set uses the same Rust76 node, inputs, traces, Clang18 and Cargo flags for both frozen checked C and generated Rust policies. The handwritten Rust query crate supplies the independent control.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/query_node_linker/frozen.py"
+      ]
+    }
+  }
+]
