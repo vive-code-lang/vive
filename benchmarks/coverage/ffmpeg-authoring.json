@@ -1,0 +1,426 @@
+[
+  {
+    "id": "ffmpeg-authoring-pcm24",
+    "source": "88f4d5bec7825ea1a3f4f18b4b84d7dade904a54:ports/ffmpeg/authoring/first.vive",
+    "title": "Independent PCM24 packet-conversion submissions",
+    "metrics": [
+      "first build and held-out outcomes",
+      "whole-file o200k_base and cl100k_base tokens"
+    ],
+    "evidence": [
+      "ports/ffmpeg/authoring/README.md",
+      "ports/ffmpeg/authoring/first.json",
+      "ports/ffmpeg/authoring/mapped.json",
+      "ports/ffmpeg/authoring/check.py"
+    ],
+    "cases": [],
+    "scope": "The frozen C and Core first attempts are built and graded on stock FFmpeg vectors, short outputs and partial inputs. The after-change mapped Core example was written with the results available and is reported separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "pcm24"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/authoring/check.py",
+        "--reference",
+        ".research-cache/ffmpeg/build/ffmpeg",
+        "--native-c",
+        ".research-cache/ffmpeg/authoring-pilot/toolchain/nativeC",
+        "--compiler-revision",
+        "a65bd5012ce64f9a95d4e6b28fc0cc4e143071fd",
+        "ports/ffmpeg/authoring/first.c",
+        "ports/ffmpeg/authoring/first.vive"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-paeth",
+    "source": "be57056dc222aae15ec3b792d60ec3f31a04b2ca:ports/ffmpeg/authoring/paeth/first.vive",
+    "title": "Independent PNG Paeth row submissions",
+    "metrics": [
+      "first build and held-out outcomes",
+      "exhaustive predictor triples",
+      "whole-file source tokens"
+    ],
+    "evidence": [
+      "ports/ffmpeg/authoring/paeth/README.md",
+      "ports/ffmpeg/authoring/paeth/first.json",
+      "ports/ffmpeg/authoring/paeth/grade.py",
+      "ports/ffmpeg/authoring/paeth/exhaustive.c"
+    ],
+    "cases": [],
+    "scope": "The frozen C and Core files each reconstruct stock PNG rows, pass independent modeled rows and refuse invalid views. The original exhaustive test covers all 16,777,216 predictor triples per source.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "paeth"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/authoring/paeth/grade.py",
+        "--reference",
+        "$STOCK_FFMPEG",
+        "--native-c",
+        "$NATIVEC",
+        "--compiler-revision",
+        "c44f8481aac509931a69aab98df56ec1dc0af9bd",
+        "ports/ffmpeg/authoring/paeth/first.c",
+        "ports/ffmpeg/authoring/paeth/first.vive"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-hflip-row",
+    "title": "Independent C horizontal pixel-reversal submission",
+    "source": "a6641913c825a7ade4c8180b6729bba1cdb4bcd6:ports/ffmpeg/authoring/hflip/first.c",
+    "metrics": [
+      "first build and repair count",
+      "direct reversals and untouched-output refusals",
+      "whole C and Core file tokens"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/transcode/hflip/bench-first-grade.json",
+      "ports/ffmpeg/results/transcode/hflip/bench.md",
+      "ports/ffmpeg/results/transcode/hflip/bench.json",
+      "abffd1d6fa7d217657169c0d8a30acccc1e43e0b:ports/ffmpeg/hflip/check.c"
+    ],
+    "cases": [],
+    "scope": "The independent first C source and existing checked row are retokenized in full and graded by the original direct guard-page oracle, ordinarily and with ASan/UBSan. The original public command observations and timings are retained separately. The five-file recoder hflip source delta has its own study.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "hflip-row"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/hflip/check.py",
+        "--native-c",
+        "$NATIVEC",
+        "--sanitize"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-encode",
+    "source": "a01d94d9d766c55cda64d548fb5f11acea07612d:ports/ffmpeg/authoring/encode/first.c",
+    "title": "Independent buffered encoder submission and grader repair",
+    "metrics": [
+      "first mismatch and repair submissions",
+      "stock packet and failure oracle",
+      "source tokens by scheduler and binding"
+    ],
+    "evidence": [
+      "ports/ffmpeg/authoring/encode/results.json",
+      "ports/ffmpeg/authoring/encode/evidence.tar.gz",
+      "ports/ffmpeg/authoring/encode/selected.json",
+      "ports/ffmpeg/authoring/encode/acquired/receipt.json",
+      "ports/ffmpeg/authoring/encode/grade.py"
+    ],
+    "cases": [],
+    "scope": "The original C accepted five frames before a hard read but wrote two packets. The replay uses the frozen stock oracle and original paired ordinary binaries to compare the first C, its single grader repair and the checked scheduler. The retained ordinary, sanitizer and later host results remain separate.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "encode"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/authoring/encode/grade.py",
+        "--source-revision",
+        "54d3812b765b03f4f54c2eaa7fcdb63dba4a4adf",
+        "--compiler-revision",
+        "4f0088599786dac617866c53603416c915ac46da",
+        "--checker-revision",
+        "bf2113a06df163da4a2c9dc5204a48cc91888dea",
+        "--checker-root",
+        "$ORACLE",
+        "--candidate-revision",
+        "a01d94d9d766c55cda64d548fb5f11acea07612d",
+        "--candidate-name",
+        "first.c",
+        "--stock-build",
+        "$MEDIA/stock",
+        "--library-receipt",
+        "$RECEIPT",
+        "--builds",
+        "$PAIRS",
+        "--out",
+        "$OUT"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-transcode",
+    "source": "c80b91a09650852d92d9aac95bd5a906b9712d7f:ports/ffmpeg/authoring/transcode/first.c",
+    "title": "Independent video transcode driver submission",
+    "metrics": [
+      "first build and repair count",
+      "stock success, refusal and lifetime observations",
+      "whole-file source tokens"
+    ],
+    "evidence": [
+      "ports/ffmpeg/authoring/transcode/results.json",
+      "ports/ffmpeg/authoring/transcode/first-grade.json",
+      "ports/ffmpeg/authoring/transcode/README.md",
+      "ports/ffmpeg/transcode/check.py"
+    ],
+    "cases": [],
+    "scope": "The first C driver was graded against an existing checked production driver. Replay uses the frozen checker and original paired ordinary clients for all 15 successes, 15 rejections and 21 injected refusals.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "transcode"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/transcode/check.py",
+        "--stock-build",
+        "$MEDIA/stock",
+        "--public",
+        "$C_FIRST/hybrid/vive-ffmpeg",
+        "--diagnostic",
+        "$C_FIRST/diagnostic/vive-ffmpeg",
+        "--source-revision",
+        "73f88470bd5d2c50b5ba9bceca22060922732b5d",
+        "--report",
+        "$OUT/first-grade.json"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-recode",
+    "source": "aa41065d2286886a18dad6f1613f15e9c8117f75:ports/ffmpeg/authoring/recode/serial.c",
+    "title": "Diagnostic serial MPEG-4 C and Core schedulers",
+    "metrics": [
+      "stock packet, clock and pixel agreement",
+      "reported process timing",
+      "retokenized serial scheduler sources"
+    ],
+    "evidence": [
+      "ports/ffmpeg/authoring/recode/results/qualification.json",
+      "ports/ffmpeg/authoring/recode/results/evidence.tar.gz",
+      "ports/ffmpeg/authoring/recode/results/timing.json",
+      "ports/ffmpeg/authoring/recode/results/timing.tsv",
+      "ports/ffmpeg/recode/check.py"
+    ],
+    "cases": [],
+    "scope": "The C control was written with the checked protocol and oracle available. The original command grader compares matched ordinary C and Core clients. The 144 process-timing observations and sanitizer/fault results are preserved historical evidence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "recode"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/recode/check.py",
+        "--stock-build",
+        "$MEDIA/stock",
+        "--public",
+        "$PAIR/public/$ARM/vive-ffmpeg",
+        "--diagnostic",
+        "$PAIR/diagnostic/$ARM/vive-ffmpeg",
+        "--public-sanitized",
+        "$PAIR/public-sanitized/$ARM/vive-ffmpeg",
+        "--diagnostic-sanitized",
+        "$PAIR/diagnostic-sanitized/$ARM/vive-ffmpeg",
+        "--source-revision",
+        "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+        "--work",
+        "$OUT/media",
+        "--report",
+        "$OUT/oracle.json"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-resource-forms",
+    "source": "9f6f6f58882aac311e2981fc0d569d793bb5f4f4:ports/ffmpeg/authoring/resource-forms/forms.py",
+    "title": "Library resource-form source accounting",
+    "metrics": [
+      "complete boundary and driver source tokens",
+      "encoder expansion equality"
+    ],
+    "evidence": [
+      "ports/ffmpeg/authoring/resource-forms/results.json",
+      "ports/ffmpeg/authoring/resource-forms/replay-tools/study.py",
+      "ports/ffmpeg/authoring/resource-forms/encode/results.json",
+      "ports/ffmpeg/authoring/resource-forms/encode/replay.py"
+    ],
+    "cases": [],
+    "scope": "Reapply six archived source variants to each of three remux/transcode workloads. Recompute the separate encoder boundary reduction and expand the two forms back to the exact codec module. Original custody, code generation and media qualification stay in the historical receipts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "resource-forms"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/authoring/resource-forms/replay.py",
+        "--repo",
+        ".",
+        "--work",
+        "$OUT",
+        "--native-c",
+        "$NATIVEC",
+        "--lean",
+        "$LEAN",
+        "--stock",
+        "$STOCK_FFMPEG"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-recode-source",
+    "source": "8bae6552e6a2bed6153c00a86b298e18e5e005f2:ports/ffmpeg/results/recode/authoring/count.py",
+    "title": "Scratch, first-gate and released recode source accounting",
+    "metrics": [
+      "complete and incremental checked tokens",
+      "prior binding reuse"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/recode/authoring/gate-review.json",
+      "ports/ffmpeg/results/recode/authoring/first-gate-source.tar.gz",
+      "ports/ffmpeg/results/recode/authoring/scratch.json",
+      "ports/ffmpeg/results/recode/authoring/scratch-source.tar.gz",
+      "ports/ffmpeg/results/recode/authoring/README.md",
+      "ports/ffmpeg/results/recode/authoring/production.json"
+    ],
+    "cases": [],
+    "scope": "Reconstruct the retained scratch and first-gate sources and the released input-origin repair. The frozen original counter measures all three, separating reused authority modules and incremental checked code from native host and resolver changes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "recode-source"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/results/recode/authoring/count.py",
+        "--app",
+        "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+        "--base",
+        "fc09155c15ee972453a04eae1f4735a66183d631",
+        "--host-base",
+        "fc09155c15ee972453a04eae1f4735a66183d631",
+        "--compiler",
+        "07ba3363cd5da14675a82a273c0977d19c17fa09",
+        "--resolver-change",
+        "fd81f5b02fef3a5db15748f1612365a416aa9b8a",
+        "--resolver-change",
+        "07ba3363cd5da14675a82a273c0977d19c17fa09",
+        "--out",
+        "$OUT/production.json"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-hflip-source",
+    "source": "8fd19af87cf2b28981c8335c24541c0b305b8dbc:ports/ffmpeg/results/recode/hflip/source-cost/count.py",
+    "title": "Incremental compressed-recode hflip source accounting",
+    "metrics": [
+      "complete before and after file tokens",
+      "changed-chunk tokens",
+      "production, test and documentation totals"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/recode/hflip/source-cost/README.md",
+      "ports/ffmpeg/results/recode/hflip/source-cost/result.json"
+    ],
+    "cases": [],
+    "scope": "Recompute the five production C and header deltas from the historical Git parent and child. The checked hflip row is reused and its complete size is separately reported.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "hflip-source"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/results/recode/hflip/source-cost/count.py",
+        "--out",
+        "$OUT/result.json"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-parallel-source",
+    "source": "20bed964a22e4a7bc1f84328e64a8a01d709b4d4:ports/ffmpeg/results/recode/parallel/count.py",
+    "title": "Incremental two-worker recode source accounting",
+    "metrics": [
+      "incremental checked tokens",
+      "complete checked modules",
+      "native host and build wiring"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/recode/parallel/source-cost.json",
+      "ports/ffmpeg/results/recode/parallel/authoring.md"
+    ],
+    "cases": [],
+    "scope": "Run the published before/after counter over the frozen parallel recoder. Keep worker scheduling, checked bindings and native host changes separate.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "parallel-source"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/results/recode/parallel/count.py",
+        "--before",
+        "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+        "--after",
+        "c2be66d2fd9df4b24655e6d41ffdbdf43d6b28b3",
+        "--out",
+        "$OUT/source-cost.json"
+      ]
+    }
+  }
+]
