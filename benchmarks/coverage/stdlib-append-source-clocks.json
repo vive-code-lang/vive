@@ -1,0 +1,77 @@
+[
+  {
+    "id": "stdlib-ordered-append-language-clock",
+    "title": "Ordered map and set append against Rust and Clang++",
+    "source": "b30c158c52570d17af87b229d6bde90e3c73c363:core/bench/btree-order/append_perf.py",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "resident operation nanoseconds per call",
+      "paired ratio and inclusive quartiles",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete output digest"
+    ],
+    "cases": [
+      "btree-append-interleaved",
+      "btree-append-equal"
+    ],
+    "scope": "Two link placements and nine prepared destination/source geometries for each word map and word set. The original 72 cells measure append between the tree clock hooks and grade both complete resulting collections.",
+    "evidence": [
+      "benchmarks/studies/stdlib/append_source_clocks/README.md",
+      "benchmarks/studies/stdlib/append_source_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/append_source_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/append_source_clocks/measurements.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/append_source_clocks/run.py",
+        "ordered"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scalar-self-extend-clock",
+    "title": "Scalar word vector self-extension against five original workers",
+    "source": "0f7f26db0b1c56b3fb7f7ee791620f3b52b472bb:core/bench/vector-extend-within/clock.py",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "resident operation nanoseconds per call",
+      "paired ratio and inclusive quartiles",
+      "child CPU/wall fraction",
+      "SMT sibling busy ticks",
+      "complete output digest"
+    ],
+    "cases": [
+      "vector-extend-word-spare",
+      "vector-extend-word-relocate",
+      "buffer-extend-word"
+    ],
+    "scope": "The original corrected CPU clock has 50 cells. Each times one self-extension on a freshly prepared 65,536-word vector, with two placements, five geometries and five comparator roles.",
+    "evidence": [
+      "benchmarks/studies/stdlib/append_source_clocks/README.md",
+      "benchmarks/studies/stdlib/append_source_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/append_source_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/append_source_clocks/measurements.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/append_source_clocks/run.py",
+        "scalar"
+      ]
+    }
+  }
+]
