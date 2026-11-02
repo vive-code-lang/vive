@@ -1,0 +1,96 @@
+import separators.vive
+import ../btree-order/keys.vive
+
+private foreign trusted nounwind proc begin c split_clock_begin in mark:word ok = err =
+private foreign trusted nounwind proc finish c split_clock_end in mark:word ok = err =
+
+private proc recursive_rank in n:word shape:word i:word rank?:word ok = rank err =
+  locals mask:word x:word t:word
+  eq shape 3 -> scattered original
+original:
+  call split_rank n shape i rank ?
+  return ok
+scattered:
+  sub mask n 1
+  and t n mask
+  eq t 0 else invalid
+  shr t i 5
+  xor x i t
+  mul x x 73244475
+  and x x mask
+  shr t x 7
+  xor x x t
+  mul x x 295559667
+  and x x mask
+  shr t x 3
+  xor x x t
+  mul rank x 2
+  add rank rank 1
+  return ok
+invalid:
+  return err
+end
+
+private proc online_word_tree in n:word shape:word tree?:SeparatorTree<word,word> ok = tree err =
+  locals i:word key:word value:word
+  call separator_init<word,word> tree ?
+  set i 0
+next:
+  lt i n else done
+  call recursive_rank n shape i key else failed
+  add value key 2000000
+  call separator_try_insert<word,word> tree key value else failed
+  add i i 1
+  jump next
+done:
+  return ok
+failed:
+  drop tree
+  return err
+end
+
+proc recursive_word_map in n:word q:word shape:word width:word mode:word result?:word ok = result err =
+  locals tree:SeparatorTree<word,word> high:SeparatorTree<word,word> query:ref<word> key:word value:word h:word
+  call online_word_tree n shape tree ?
+  ref.local query q
+  call begin shape -> partition partition
+partition:
+  call separator_split_off<word,word> tree query high else refused
+  call finish shape -> edit edit
+edit:
+  drop query
+  eq mode 0 -> drain refill
+refill:
+  mul key n 2
+  add key key 2
+  set value 76543
+  call separator_try_insert<word,word> tree key value else failed_high
+  set key 0
+  set value 12345
+  call separator_try_insert<word,word> high key value else failed_high
+  eq mode 2 -> duplicate drain
+duplicate:
+  set key 0
+  set value 111
+  call separator_try_insert<word,word> high key value -> unexpected drain
+drain:
+  set h 7
+  call separator_fold_words tree h -> boundary boundary
+boundary:
+  mul h h 33
+  add h h 0xfeed
+  call separator_fold_words high h -> done done
+done:
+  set result h
+  return ok
+failed_high:
+  drop high
+  drop tree
+  return err
+refused:
+  drop query
+  drop tree
+  return err
+unexpected:
+  fault
+end

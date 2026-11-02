@@ -1,0 +1,61 @@
+import pages.vive
+import ../btree-order/keys.vive
+import ../btree-order/bulk_drain.vive
+
+private foreign trusted nounwind proc page_begin c split_clock_begin in mark:word ok = err =
+private foreign trusted nounwind proc page_end c split_clock_end in mark:word ok = err =
+
+private proc page_drain in tree:PageLevel<BTreeMap<word,word>> h:word ok h err h
+  locals at:word leaf:BTreeMap<word,word>
+  set at 0
+next:
+  call page_take<word,word> tree at leaf else done
+  call bulk_drain_map leaf h -> advance advance
+advance:
+  add at at 1
+  jump next
+done:
+  drop tree
+  return ok
+end
+
+# Same input permutation, public split semantics, timer boundaries and
+# complete ordered digest as split_word_map. Packing precedes the clock.
+proc page_split_word_map in n:word q:word shape:word width:word result?:word ok = result err =
+  locals flat:BTreeMap<word,word> tree:PageLevel<BTreeMap<word,word>> upper:PageLevel<BTreeMap<word,word>> query:ref<word> i:word k:word v:word h:word
+  set h 7
+  set i 0
+  call btree_init<word,word> flat n ?
+fill:
+  lt i n else pivot
+  call split_rank n shape i k else failed
+  add v k 2000000
+  call btree_try_insert<word,word> flat k v else failed
+  add i i 1
+  jump fill
+pivot:
+  call page_pack<word,word> flat width tree else failed_exit
+  ref.local query q
+  call page_begin shape -> partition partition
+partition:
+  call page_split_off<word,word> tree query upper else refused
+  call page_end shape -> scanned scanned
+scanned:
+  drop query
+  call page_drain tree h -> boundary boundary
+boundary:
+  mul h h 33
+  add h h 0xfeed
+  call page_drain upper h -> done done
+done:
+  set result h
+  return ok
+refused:
+  drop query
+  drop tree
+  return err
+failed:
+  call btree_drop<word,word> flat -> failed_exit failed_exit
+failed_exit:
+  return err
+end

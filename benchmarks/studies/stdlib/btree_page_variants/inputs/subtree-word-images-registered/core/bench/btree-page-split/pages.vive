@@ -1,0 +1,189 @@
+import ../../std/btree.vive
+
+# Each occupied directory slot owns an independently allocated subtree.
+private record PageLevel<T> children:slots<T> count:word
+
+# First child whose last key is at least the pivot. A cut is needed only when
+# the first key of that child is also strictly below the pivot.
+private proc page_boundary<K:ord,V> in children:ref<slots<BTreeMap<K,V>>> n:word query:ref<K> at?:word cut?:word ok = at cut err =
+  locals leaf:ref<BTreeMap<K,V>> pair:ref<KeyValue<K,V>> key:ref<K> order:word lo:word hi:word mid:word half:word
+  set lo 0
+  set hi n
+search:
+  lt lo hi else located
+  sub half hi lo
+  shr half half 1
+  add mid lo half
+  slots.borrow leaf children mid else failed
+  call btree_last_key_value<K,V> leaf pair else bad_leaf
+  ref.field key pair key
+  ref.cmp order key query
+  drop key
+  drop pair
+  drop leaf
+  eq order 0 -> advance narrow
+advance:
+  add lo mid 1
+  jump search
+narrow:
+  set hi mid
+  jump search
+located:
+  eq lo n -> above first
+first:
+  slots.borrow leaf children lo else failed
+  call btree_first_key_value<K,V> leaf pair else bad_leaf
+  ref.field key pair key
+  ref.cmp order key query
+  drop key
+  drop pair
+  drop leaf
+  set at lo
+  select.eq cut order 0 1 0
+  return ok
+above:
+  set at n
+  set cut 0
+  return ok
+bad_leaf:
+  drop leaf
+failed:
+  return err
+end
+
+# The directory is dense and upper has all of its slots reserved. Each
+# transfer moves one subtree descriptor without visiting any resident.
+private proc page_move_suffix<T> in children:slots<T> upper:slots<T> at:word n:word next:word ok = err =
+  locals child:T
+loop:
+  lt at n else done
+take:
+  slots.take children at child else take
+put:
+  slots.put upper next child else put
+  add at at 1
+  add next next 1
+  jump loop
+done:
+  return ok
+end
+
+# Both outputs own their allocations independently. The only fallible
+# operation after reserving the upper directory is the existing split of
+# the one leaf that straddles the pivot. Restore that leaf on refusal.
+proc page_split_off<K:ord,V> in tree:PageLevel<BTreeMap<K,V>> query:ref<K> upper?:PageLevel<BTreeMap<K,V>> ok = upper err =
+  locals children:slots<BTreeMap<K,V>> dest:slots<BTreeMap<K,V>> view:ref<slots<BTreeMap<K,V>>> part:BTreeMap<K,V> hi:BTreeMap<K,V> n:word at:word cut:word width:word lower:word next:word
+  unpack tree children n
+  ref.local view children
+  call page_boundary<K,V> view n query at cut else bad_view
+  drop view
+  eq at 0 -> first prepare
+first:
+  eq cut 0 -> transfer prepare
+transfer:
+  slots.init dest 0 else declined
+  set lower 0
+  pack upper children n
+  pack tree dest lower
+  return ok
+prepare:
+  sub width n at
+  add lower at cut
+  slots.init dest width else declined
+  set next 0
+  eq cut 0 -> whole take
+take:
+  slots.take children at part else take
+  call btree_split_off<K,V> part query hi else restore
+put_lower:
+  slots.put children at part else put_lower
+put_upper:
+  slots.put dest 0 hi else put_upper
+  set next 1
+  add at at 1
+whole:
+  call page_move_suffix<BTreeMap<K,V>> children dest at n next -> ready whole
+ready:
+  pack tree children lower
+  pack upper dest width
+  return ok
+restore:
+  slots.put children at part else restore
+release:
+  slots.release_empty dest else release
+  jump declined
+bad_view:
+  drop view
+declined:
+  pack tree children n
+  return err
+end
+
+# Build the trial directory from the ordinary ordered map, outside the
+# timed operation. Its packed leaves preserve the actual input pairs.
+proc page_pack<K:ord,V> in tree:BTreeMap<K,V> width:word pages?:PageLevel<BTreeMap<K,V>> ok width pages err width
+  locals children:slots<BTreeMap<K,V>> iter:BTreeIntoIter<K,V> leaf:BTreeMap<K,V> item:KeyValue<K,V> key:K value:V n:word count:word left:word index:word used:word
+  eq width 0 -> bad_tree measure
+measure:
+  call btree_len<K,V> tree n else bad_tree
+  set count 0
+  set left n
+size:
+  eq left 0 -> allocate another
+another:
+  add count count 1
+  le left width -> allocate shrink
+shrink:
+  sub left left width
+  jump size
+allocate:
+  slots.init children count else bad_tree
+  call btree_into_iter<K,V> tree iter else bad_children
+  set index 0
+start:
+  lt index count else done
+  call btree_init<K,V> leaf width else bad_iter
+  set used 0
+next:
+  lt used width else save
+  call btree_into_next<K,V> iter item else save
+  unpack item key value
+  call btree_try_insert<K,V> leaf key value else bad_pair
+  add used used 1
+  jump next
+save:
+  slots.put children index leaf else save
+  add index index 1
+  jump start
+done:
+  call btree_into_release_empty<K,V> iter else bad_iter
+  pack pages children count
+  return ok
+bad_pair:
+  drop key
+  drop value
+  call btree_drop<K,V> leaf -> bad_iter bad_iter
+bad_iter:
+  call btree_into_drop<K,V> iter -> fail_children fail_children
+fail_children:
+  drop children
+  return err
+bad_children:
+  drop children
+bad_tree:
+  call btree_drop<K,V> tree -> fail fail
+fail:
+  return err
+end
+
+# Consume one original subtree at a time, retaining the remaining directory.
+proc page_take<K,V> in tree:PageLevel<BTreeMap<K,V>> at:word leaf?:BTreeMap<K,V> ok = leaf err =
+  locals children:slots<BTreeMap<K,V>> n:word
+  unpack tree children n
+  slots.take children at leaf else failed
+  pack tree children n
+  return ok
+failed:
+  pack tree children n
+  return err
+end

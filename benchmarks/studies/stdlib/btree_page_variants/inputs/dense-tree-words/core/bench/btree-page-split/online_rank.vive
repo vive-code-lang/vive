@@ -1,0 +1,28 @@
+import ../btree-order/keys.vive
+
+proc recursive_rank in n:word shape:word i:word rank?:word ok = rank err =
+  locals mask:word x:word t:word
+  eq shape 3 -> scattered original
+original:
+  call split_rank n shape i rank ?
+  return ok
+scattered:
+  sub mask n 1
+  and t n mask
+  eq t 0 else invalid
+  shr t i 5
+  xor x i t
+  mul x x 73244475
+  and x x mask
+  shr t x 7
+  xor x x t
+  mul x x 295559667
+  and x x mask
+  shr t x 3
+  xor x x t
+  mul rank x 2
+  add rank rank 1
+  return ok
+invalid:
+  return err
+end

@@ -1,0 +1,239 @@
+[
+  {
+    "id": "stdlib-btree-dense-nodes",
+    "source": "4504a590b:core/bench/btree-page-split/check_recursive_words.py",
+    "title": "Dense recursive B-tree node representation",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The 14 retained dense-node children measure checked recursive word maps through complete construction, split and drop, or the marked split alone. The original comparison table also reused results from earlier representations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "dense-tree-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-subtree-cache-branches",
+    "source": "405b95a8f:core/bench/btree-page-split/check_words.py",
+    "title": "Registered subtree split cache and branch events",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest",
+      "cache reads and writes",
+      "L1 and last-level cache misses",
+      "conditional and indirect branches and prediction misses"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The ten retained flat-map, paged-map and Rust children count guest instructions, data accesses, modeled cache misses and branch outcomes for marked split and complete lifetimes. The source table reuses two earlier observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "subtree-native-interval-instructions"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-online-page-intervals",
+    "source": "9a974f43e:core/bench/btree-page-split/check_online.py",
+    "title": "Complete online and packed word-map split intervals",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The 36 flat, packed-page, online-page and Rust children count complete map lifetimes and marked split intervals on the original monotone, scattered and right-edge inputs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "page-online-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-adaptive-page-search",
+    "source": "33b05a3f8:core/bench/btree-page-split/check_online.py",
+    "title": "Adaptive page insertion search",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The 36 checked children compare the original scattered page search with adaptive search at widths 127 and 256 across whole lifetimes and marked split intervals.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "adaptive-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-locality-page-search",
+    "source": "0efe1c1a1:core/bench/btree-page-split/check_online.py",
+    "title": "Page insertion with the previous-position hint",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The 36 checked children compare the original scattered page search with the locality-search candidate at widths 127 and 256 across whole lifetimes and marked splits.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "locality-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-scattered-page-search",
+    "source": "c6ba986ae:core/bench/btree-page-split/check_online.py",
+    "title": "Page insertion under scattered key order",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The 36 checked children compare the prior online search with the scattered-search candidate at widths 127 and 256 across complete lifetimes and marked splits.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "scattered-search-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-recursive-boundary",
+    "source": "3cbdb97b7:core/bench/btree-page-split/check_recursive_words.py",
+    "title": "Recursive split boundary routing",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The 14 physical children count the recursive word-map boundary candidate through complete lifetimes and marked split intervals. Earlier page and Rust comparisons in its source table reuse recorded children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "recursive-boundary-cost-v3"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-recursive-equality",
+    "source": "f6b618615:core/bench/btree-page-split/check_recursive_words.py",
+    "title": "Reuse separator equality in recursive insertion",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The 14 original instruction traces preserve the recursive equality-search source, stdin and complete digests. This receiver rebuilds its checked program from those sources.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "recursive-equality-cost"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-recursive-online",
+    "source": "7a48ad58e:core/bench/btree-page-split/check_recursive_words.py",
+    "title": "Recursive and paged complete build, split and drain",
+    "metrics": [
+      "marked guest instructions",
+      "complete ordered result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_page_variants/original.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/actors.json",
+      "benchmarks/studies/stdlib/btree_page_variants/observations.json.gz",
+      "benchmarks/studies/stdlib/btree_page_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_page_variants/README.md"
+    ],
+    "cases": [],
+    "scope": "The 56 physically recorded children cover the checked recursive map, the earlier adaptive page search and Rust, preserving each original input and whole-lifetime or marked split interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_page_variants/run.py",
+        "recursive-online-cost"
+      ]
+    }
+  }
+]
