@@ -6,14 +6,14 @@
     "cl100k_base"
   ],
   "indexed_values": 644,
-  "indexed_recounted": 591,
+  "indexed_recounted": 611,
   "indexed_remaining_by_kind": {
-    "archived source variant": 28,
+    "archived source variant": 8,
     "compiled object": 22,
     "media extent": 3
   },
-  "additional_original_fields": 55,
-  "recounted_fields": 646,
+  "additional_original_fields": 69,
+  "recounted_fields": 680,
   "records_with_recount": 39,
   "frozen_receipts": 40,
   "original_git_source_host": "Scoped original source objects from the original Linux repository, with exact public blob matches or retained inputs in the source inventory.",
@@ -198,25 +198,25 @@
       "path": "ports/ffmpeg/pcm/disc/owned/linux-452ca12e.json",
       "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
       "indexed": 12,
-      "recounted_indexed": 8,
+      "recounted_indexed": 12,
       "additional_recounted": 0,
-      "remaining": 4
+      "remaining": 0
     },
     {
       "path": "ports/ffmpeg/pcm/disc/owned/linux-5bf37c13.json",
       "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
       "indexed": 12,
-      "recounted_indexed": 2,
-      "additional_recounted": 2,
-      "remaining": 10
+      "recounted_indexed": 12,
+      "additional_recounted": 12,
+      "remaining": 0
     },
     {
       "path": "ports/ffmpeg/pcm/disc/owned/linux-9c37e3b8.json",
       "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
       "indexed": 12,
-      "recounted_indexed": 6,
-      "additional_recounted": 4,
-      "remaining": 6
+      "recounted_indexed": 12,
+      "additional_recounted": 8,
+      "remaining": 0
     },
     {
       "path": "ports/ffmpeg/pcm/layout-results.json",

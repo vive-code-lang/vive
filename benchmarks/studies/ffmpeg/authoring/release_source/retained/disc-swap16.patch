@@ -1,0 +1,87 @@
+--- a/disc.vive
++++ b/disc.vive
+@@ -1,4 +1,5 @@
+ import storage
++import ../../../../core/std/byte_swap.vive
+ 
+ # Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
+ private proc frame_load in src:bytes at:word bits:word big:word x?:word ok = x err =
+@@ -41,32 +42,16 @@
+   return ok
+ end
+ 
+-private proc dvd_s16 in src:bytes dst:mutbytes big:word encode:word size?:word ok = size err =
+-  locals room:word tail:word at:word sample:word bits:word n:word
+-  set bits 16
+-  bytes.len n src
+-  bytes.len room dst
+-  le n room ?
+-  and tail n 1
+-  eq tail 0 ?
+-  set at 0
+-next:
+-  eq at n -> done lane
+-lane:
+-  eq encode 1 -> write_packet read_packet
+-write_packet:
+-  call frame_load src at bits big sample ?
+-  bytes.write dst at u16be sample ?
+-  jump advance
+-read_packet:
+-  bytes.read sample src at u16be ?
+-  call frame_store dst at bits big sample ?
+-advance:
+-  drop sample
+-  add at at 2
+-  jump next
+-done:
+-  set size n
++# DVD 16-bit and unpadded Blu-ray 16-bit both store samples in big-endian order.
++private map disc_copy16 u16be u16be word_identity
++
++private proc disc_s16 in src:bytes dst:mutbytes big:word size?:word ok = size err =
++  eq big 0 -> little native
++little:
++  call byte_swap16 src dst size ?
++  return ok
++native:
++  call disc_copy16 src dst size ?
+   return ok
+ end
+ 
+@@ -92,8 +77,7 @@
+   locals n:word room:word lanes:word wire:word native:word groups:word slots:word tail:word from:word high:word low:word lane:word to:word sample:word extra:word
+   eq bits 16 -> small wide
+ small:
+-  set tail 0
+-  call dvd_s16 src dst big tail written ?
++  call disc_s16 src dst big written ?
+   return ok
+ wide:
+   eq bits 20 -> geometry full
+@@ -157,8 +141,7 @@
+   locals n:word room:word lanes:word wire:word native:word groups:word slots:word tail:word from:word pos:word high:word low:word lane:word sample:word x:word
+   eq bits 16 -> small wide
+ small:
+-  set tail 1
+-  call dvd_s16 src dst big tail written ?
++  call disc_s16 src dst big written ?
+   return ok
+ wide:
+   eq bits 24 ?
+@@ -257,6 +240,15 @@
+   eq tail 0 ?
+   divmod slots tail room dstStride ?
+   le frames slots ?
++  eq bits 16 -> straight16 other
++straight16:
++  eq physical channels -> channel_order other
++channel_order:
++  lt layout 9 -> straight other
++straight:
++  call disc_s16 src dst big written ?
++  return ok
++other:
+   set base 0
+   set wire 0
+ frame:

@@ -790,7 +790,7 @@
       "project": "Vive",
       "revision": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5",
       "path": "ports/ffmpeg/pcm/disc/owned/owner.vive",
-      "retained": "retained/9c37e3b88/ports/ffmpeg/pcm/disc/owned/owner.vive"
+      "retained": "../../export_artifacts/disc/owner.vive"
     },
     "aa4311e7cba84344cb201a844cf718b4f6486525:ports/ffmpeg/imagepipe/probe.vive": {
       "project": "Vive",
@@ -1371,6 +1371,80 @@
       "issuer": "e216a76f8f15e6d92c15d1946a3ca28f174631e1",
       "source_revision": "42975b20cfb55a0166f429222bed5bc6a9db6eaf",
       "source_path": "ports/ffmpeg/srt/mux.vive"
+    },
+    "disc-payload-sources.tar.gz:swap16.patch": {
+      "retained": "retained/disc-swap16.patch"
+    },
+    "disc-payload-sources.tar.gz:swap16/disc.vive": {
+      "base": "fb2d9180ec5ec6ff065a5e751091ddd28f07d7f3:ports/ffmpeg/pcm/disc/disc.vive",
+      "path": "disc.vive",
+      "patches": [
+        "disc-payload-sources.tar.gz:swap16.patch"
+      ]
+    },
+    "disc-source-patch/forward-minimal_no_shadow.patch": {
+      "retained": "../../export_artifacts/disc/forward-minimal_no_shadow.patch"
+    },
+    "disc-source/forward/minimal_no_shadow": {
+      "base": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5:ports/ffmpeg/pcm/disc/owned/owner.vive",
+      "path": "owner.vive",
+      "patches": [
+        "disc-source-patch/forward-minimal_no_shadow.patch"
+      ]
+    },
+    "disc-source-patch/literal-minimal.patch": {
+      "retained": "../../export_artifacts/disc/literal-minimal.patch"
+    },
+    "disc-source/forward/minimal_shadow": {
+      "base": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5:ports/ffmpeg/pcm/disc/owned/owner.vive",
+      "path": "owner.vive",
+      "patches": [
+        "disc-source-patch/literal-minimal.patch"
+      ]
+    },
+    "disc-source-patch/forward-product_nested_tag.patch": {
+      "retained": "../../export_artifacts/disc/forward-product_nested_tag.patch"
+    },
+    "disc-source/forward/product_nested_tag": {
+      "base": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5:ports/ffmpeg/pcm/disc/owned/owner.vive",
+      "path": "owner.vive",
+      "patches": [
+        "disc-source-patch/forward-product_nested_tag.patch"
+      ]
+    },
+    "disc-source-patch/forward-product_no_shadow.patch": {
+      "retained": "../../export_artifacts/disc/forward-product_no_shadow.patch"
+    },
+    "disc-source/forward/product_no_shadow": {
+      "base": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5:ports/ffmpeg/pcm/disc/owned/owner.vive",
+      "path": "owner.vive",
+      "patches": [
+        "disc-source-patch/forward-product_no_shadow.patch"
+      ]
+    },
+    "disc-source-patch/literal-product.patch": {
+      "retained": "../../export_artifacts/disc/literal-product.patch"
+    },
+    "disc-source/forward/product_shadow": {
+      "base": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5:ports/ffmpeg/pcm/disc/owned/owner.vive",
+      "path": "owner.vive",
+      "patches": [
+        "disc-source-patch/literal-product.patch"
+      ]
+    },
+    "disc-source/literal/minimal": {
+      "base": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5:ports/ffmpeg/pcm/disc/owned/owner.vive",
+      "path": "owner.vive",
+      "patches": [
+        "disc-source-patch/literal-minimal.patch"
+      ]
+    },
+    "disc-source/literal/product": {
+      "base": "9c37e3b88feb4400a5b1c70daee9f168ca7b04f5:ports/ffmpeg/pcm/disc/owned/owner.vive",
+      "path": "owner.vive",
+      "patches": [
+        "disc-source-patch/literal-product.patch"
+      ]
     }
   },
   "records": [
@@ -4027,32 +4101,37 @@
               2268
             ]
           }
+        },
+        {
+          "method": "Recovered complete alternative payload from the original disc-payload-sources archive.",
+          "parts": [
+            [
+              "disc-payload-sources.tar.gz:swap16/disc.vive"
+            ]
+          ],
+          "fields": {
+            "source_cost.swap16.lines": [
+              "lines",
+              330
+            ],
+            "source_cost.swap16.bytes": [
+              "bytes",
+              7905
+            ],
+            "source_cost.swap16.cl100k_base": [
+              "cl100k_base",
+              2332
+            ],
+            "source_cost.swap16.o200k_base": [
+              "o200k_base",
+              2341
+            ]
+          }
         }
       ],
       "indexed_values": 12,
       "additional_recounted": [],
-      "archived": {
-        "source_cost.swap16.lines": {
-          "value": 330,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "source_cost.swap16.bytes": {
-          "value": 7905,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "source_cost.swap16.cl100k_base": {
-          "value": 2332,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "source_cost.swap16.o200k_base": {
-          "value": 2341,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        }
-      }
+      "archived": {}
     },
     {
       "path": "ports/ffmpeg/pcm/disc/owned/linux-5bf37c13.json",
@@ -4083,65 +4162,154 @@
               1278
             ]
           }
+        },
+        {
+          "method": "Complete source from the original retained disc compiler experiment.",
+          "parts": [
+            [
+              "disc-source/forward/minimal_no_shadow"
+            ]
+          ],
+          "fields": {
+            "size.minimal_no_shadow.lines": [
+              "lines",
+              146
+            ],
+            "size.minimal_no_shadow.bytes": [
+              "bytes",
+              4810
+            ],
+            "size.minimal_no_shadow.o200k_base": [
+              "o200k_base",
+              1238
+            ],
+            "size.minimal_no_shadow.cl100k_base": [
+              "cl100k_base",
+              1237
+            ]
+          }
+        },
+        {
+          "method": "Complete source from the original retained disc compiler experiment.",
+          "parts": [
+            [
+              "disc-source/forward/minimal_shadow"
+            ]
+          ],
+          "fields": {
+            "size.minimal_shadow.lines": [
+              "lines",
+              147
+            ],
+            "size.minimal_shadow.bytes": [
+              "bytes",
+              4842
+            ],
+            "size.minimal_shadow.o200k_base": [
+              "o200k_base",
+              1246
+            ],
+            "size.minimal_shadow.cl100k_base": [
+              "cl100k_base",
+              1245
+            ]
+          }
+        },
+        {
+          "method": "Complete source from the original retained disc compiler experiment.",
+          "parts": [
+            [
+              "disc-source/forward/product_nested_tag"
+            ]
+          ],
+          "fields": {
+            "size.product_nested_tag.lines": [
+              "lines",
+              142
+            ],
+            "size.product_nested_tag.bytes": [
+              "bytes",
+              4667
+            ],
+            "size.product_nested_tag.o200k_base": [
+              "o200k_base",
+              1204
+            ],
+            "size.product_nested_tag.cl100k_base": [
+              "cl100k_base",
+              1203
+            ]
+          }
+        },
+        {
+          "method": "Complete source from the original retained disc compiler experiment.",
+          "parts": [
+            [
+              "disc-source/forward/product_no_shadow"
+            ]
+          ],
+          "fields": {
+            "size.product_no_shadow.lines": [
+              "lines",
+              137
+            ],
+            "size.product_no_shadow.bytes": [
+              "bytes",
+              4525
+            ],
+            "size.product_no_shadow.o200k_base": [
+              "o200k_base",
+              1164
+            ],
+            "size.product_no_shadow.cl100k_base": [
+              "cl100k_base",
+              1163
+            ]
+          }
+        },
+        {
+          "method": "Complete source from the original retained disc compiler experiment.",
+          "parts": [
+            [
+              "disc-source/forward/product_shadow"
+            ]
+          ],
+          "fields": {
+            "size.product_shadow.lines": [
+              "lines",
+              143
+            ],
+            "size.product_shadow.bytes": [
+              "bytes",
+              4690
+            ],
+            "size.product_shadow.o200k_base": [
+              "o200k_base",
+              1212
+            ],
+            "size.product_shadow.cl100k_base": [
+              "cl100k_base",
+              1211
+            ]
+          }
         }
       ],
       "indexed_values": 12,
       "additional_recounted": [
         "size.baseline.bytes",
-        "size.baseline.lines"
+        "size.baseline.lines",
+        "size.minimal_no_shadow.lines",
+        "size.minimal_no_shadow.bytes",
+        "size.minimal_shadow.lines",
+        "size.minimal_shadow.bytes",
+        "size.product_nested_tag.lines",
+        "size.product_nested_tag.bytes",
+        "size.product_no_shadow.lines",
+        "size.product_no_shadow.bytes",
+        "size.product_shadow.lines",
+        "size.product_shadow.bytes"
       ],
-      "archived": {
-        "size.minimal_shadow.o200k_base": {
-          "value": 1246,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.minimal_shadow.cl100k_base": {
-          "value": 1245,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.product_shadow.o200k_base": {
-          "value": 1212,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.product_shadow.cl100k_base": {
-          "value": 1211,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.minimal_no_shadow.o200k_base": {
-          "value": 1238,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.minimal_no_shadow.cl100k_base": {
-          "value": 1237,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.product_no_shadow.o200k_base": {
-          "value": 1164,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.product_no_shadow.cl100k_base": {
-          "value": 1163,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.product_nested_tag.o200k_base": {
-          "value": 1204,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "size.product_nested_tag.cl100k_base": {
-          "value": 1203,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        }
-      }
+      "archived": {}
     },
     {
       "path": "ports/ffmpeg/pcm/disc/owned/linux-9c37e3b8.json",
@@ -4206,6 +4374,66 @@
               1278
             ]
           }
+        },
+        {
+          "method": "Complete source from the original retained disc compiler experiment.",
+          "parts": [
+            [
+              "disc-source/literal/minimal"
+            ]
+          ],
+          "fields": {
+            "source_cost.rows.minimal.utf8_bytes": [
+              "bytes",
+              4842
+            ],
+            "source_cost.rows.minimal.lines": [
+              "lines",
+              147
+            ],
+            "source_cost.rows.minimal.whitespace_tokens": [
+              "words",
+              695
+            ],
+            "source_cost.rows.minimal.o200k_base": [
+              "o200k_base",
+              1246
+            ],
+            "source_cost.rows.minimal.cl100k_base": [
+              "cl100k_base",
+              1245
+            ]
+          }
+        },
+        {
+          "method": "Complete source from the original retained disc compiler experiment.",
+          "parts": [
+            [
+              "disc-source/literal/product"
+            ]
+          ],
+          "fields": {
+            "source_cost.rows.product.utf8_bytes": [
+              "bytes",
+              4690
+            ],
+            "source_cost.rows.product.lines": [
+              "lines",
+              143
+            ],
+            "source_cost.rows.product.whitespace_tokens": [
+              "words",
+              682
+            ],
+            "source_cost.rows.product.o200k_base": [
+              "o200k_base",
+              1212
+            ],
+            "source_cost.rows.product.cl100k_base": [
+              "cl100k_base",
+              1211
+            ]
+          }
         }
       ],
       "indexed_values": 12,
@@ -4213,40 +4441,13 @@
         "source_cost.rows.original.utf8_bytes",
         "source_cost.rows.original.whitespace_tokens",
         "source_cost.rows.result.utf8_bytes",
-        "source_cost.rows.result.whitespace_tokens"
+        "source_cost.rows.result.whitespace_tokens",
+        "source_cost.rows.minimal.utf8_bytes",
+        "source_cost.rows.minimal.whitespace_tokens",
+        "source_cost.rows.product.utf8_bytes",
+        "source_cost.rows.product.whitespace_tokens"
       ],
-      "archived": {
-        "source_cost.rows.minimal.lines": {
-          "value": 147,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "source_cost.rows.minimal.o200k_base": {
-          "value": 1246,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "source_cost.rows.minimal.cl100k_base": {
-          "value": 1245,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "source_cost.rows.product.lines": {
-          "value": 143,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "source_cost.rows.product.o200k_base": {
-          "value": 1212,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        },
-        "source_cost.rows.product.cl100k_base": {
-          "value": 1211,
-          "classification": "archived source variant",
-          "reason": "This experimental PCM form has recorded counts. Its exact input is absent from the retained provider tree."
-        }
-      }
+      "archived": {}
     },
     {
       "path": "ports/ffmpeg/pcm/layout-results.json",
