@@ -1,0 +1,51 @@
+[
+  {
+    "id": "stdlib-linked-extract-clocks",
+    "source": "core/bench/linked-extract/perf.py",
+    "title": "Prepared linked-list extraction in two placements",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "1883e4d53:core/bench/linked-extract/walk.vive.in",
+      "1edbd3ab4:core/std/linked_list.vive",
+      "9d66244a8:core/bench/linked-extract/results/elapsed.tsv",
+      "benchmarks/studies/stdlib/linked_extract/original.json.gz"
+    ],
+    "cases": [],
+    "scope": "Checks complete selected and survivor digests while timing predicate mutation, unlinking and the selected-item fold on prepared lists. Seven original geometries cross the checked worker against the prior cursor, Rust LinkedList::extract_if and Clang++ std::list in both physical placements. The default uses a 16-node mixed list. The original 930 children retain all 42 paired comparisons.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/linked_extract/run.py",
+        "clocks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-linked-extract-instructions",
+    "source": "core/bench/linked-extract/perf.py",
+    "title": "Prepared linked-list extraction guest instructions",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "1883e4d53:core/bench/linked-extract/walk.vive.in",
+      "1edbd3ab4:core/std/linked_list.vive",
+      "ac6341683:core/bench/linked-extract/results/instructions.tsv"
+    ],
+    "cases": [],
+    "scope": "Runs four original workers under Callgrind at the extract_work symbol. The seven geometries retain 28 original inclusive instruction counts and independent complete drain digests. The default measures one 16-node mixed list in all four roles.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/linked_extract/run.py",
+        "instructions"
+      ]
+    }
+  }
+]

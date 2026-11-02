@@ -7,11 +7,8 @@ import re
 import subprocess
 import sys
 
-here = Path(__file__).resolve().parent
-issuer, previous, out = map(Path, sys.argv[1:])
-out.mkdir()
-bins = issuer/".lake/build/bin"
-cc, cxx = "/usr/bin/clang-18", "/usr/bin/clang++-18"
+cc = os.environ.get("CC", "/usr/bin/clang-18")
+cxx = os.environ.get("CXX", "/usr/bin/clang++-18")
 flags = ["-O3", "-march=x86-64-v3"]
 forever = (1 << 64) - 1
 cases = {"empty":(0,85,forever), "short-mixed":(16,85,forever), "keep-all":(65536,0,forever),
@@ -42,7 +39,8 @@ def digest(n, mask, limit):
         result = ((result*33)^value) & forever
     return result
 
-def native(role, path):
+def native(role, path, here, issuer, previous):
+    bins = issuer / ".lake/build/bin"
     library = (here.parents[1] if role=="extract" else previous)/"std/linked_list.vive"
     worker = here/("walk.vive.in" if role=="extract" else "cursor.vive.in")
     src = path/"caller.vive"
@@ -79,65 +77,95 @@ def native(role, path):
     return {"source":str(library),"issuer":str(bins),"root":root,"worker":symbol,
             "arguments":args,"call_arguments":calls[0][1],"checked":checked}
 
-rustc = os.environ["RUSTC"]
-version = run([rustc,"--version"]).strip()
-assert version.startswith("rustc 1.88.0 ")
-run([cc,*flags,"-c",here/"cost.c","-o",out/"clock.o"])
-(out/"spacing.S").write_text(".text\n.p2align 4\n.fill 193,1,0x90\n.section .note.GNU-stack,\"\",@progbits\n")
-run([cc,"-c",out/"spacing.S","-o",out/"spacing.o"])
-subjects, bindings, controls = {}, {}, []
-for role in roles:
-    path = out/role
-    path.mkdir()
-    meta = {}
-    if role in ("extract","cursor"):
-        meta = native(role,path)
-    elif role == "cpp":
-        run([cxx,*flags,"-std=c++17","-c",here/"cost.cpp","-o",path/"body.o"])
-    else:
-        run([rustc,"--edition=2021","--crate-type=staticlib","-C","opt-level=3","-C","panic=abort",
-             "-C","target-cpu=x86-64-v3",here/"cost.rs","-o",path/"body.a"])
-    obj = path/("body.a" if role=="rust" else "body.o")
-    addresses = set()
-    for layout in layouts:
-        exe = path/layout
-        objects = [out/"clock.o"]
-        if layout=="clock-padded": objects.append(out/"spacing.o")
-        run([cxx,*flags,*objects,obj,"-lm","-ldl","-pthread","-o",exe])
-        [addr] = re.findall(r"^(\w+) T extract_work$",run(["nm","-n",exe]),re.M)
-        addresses.add(addr)
-        key = role+"/"+layout
-        subjects[key] = str(exe.resolve())
-        bindings[key] = meta | {"worker_address":addr,"body":str(obj),"clock":str(out/"clock.o")}
-        for name, args in cases.items():
-            gold = digest(*args)
-            actual, elapsed = map(int,run([exe,*map(str,args),"1"]).split())
-            assert actual==gold and elapsed>0,(key,name,actual,gold,elapsed)
-            controls.append((key,name,gold))
-    assert len(addresses)==2,role
 
-with (out/"instructions.tsv").open("w") as f:
-    w=csv.writer(f,delimiter="\t",lineterminator="\n")
-    w.writerow(("case","size","mask","limit","role","digest","region_Ir"))
-    for name,args in cases.items():
-        gold=digest(*args)
-        for role in roles:
-            raw=out/role/(name+".callgrind")
-            exe=subjects[role+"/clock-first"]
-            control=run(["valgrind","--tool=callgrind","--collect-atstart=no","--toggle-collect=extract_work",
-                         "--cache-sim=no","--branch-sim=no","--callgrind-out-file="+str(raw),exe,*map(str,args),"1"]).split()
-            assert int(control[0])==gold and int(control[1])>0,(name,role,control,gold)
-            count=int(re.search(r"^totals: (\d+)",raw.read_text(),re.M)[1])
-            assert count>0
-            w.writerow((name,*args,role,gold,count));f.flush()
-config={"candidate":"extract","baselines":["cursor","cpp","rust"],"layouts":layouts,"labels":list(cases),
-        "case_args":list(cases.values()),"case_sizes":[v[0] for v in cases.values()],"seed":99831,
-        "min_pilot_service_ns":30000000,"stage":"linked-extract-clock","samples":"linked-extract-samples",
-        "region":"Complete forward extraction including predicate mutation and selected-item fold; list preparation and survivor drain are outside."}
-for name,data in (("subjects",subjects),("bindings",bindings),("controls",controls),("clock-config",config),
-                  ("digests",{str(i):digest(*v) for i,v in enumerate(cases.values())}),
-                  ("profile",{"source":run(["git","-C",here,"rev-parse","HEAD"]).strip(),
-                              "issuer":run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
-                              "cursor_library":run(["git","-C",previous,"rev-parse","HEAD"]).strip(),"rust":version})):
-    (out/(name+".json")).write_text(json.dumps(data,indent=2)+"\n")
-print(f"{len(subjects)} linked workers, {len(controls)} whole-result controls",flush=True)
+def build(issuer, previous, out, *, source=None, revisions=None):
+    """Build both link placements and check each complete selected/survivor digest."""
+    here = source or Path(__file__).resolve().parent
+    out.mkdir()
+    golds = {name: digest(*args) for name, args in cases.items()}
+    rustc = os.environ["RUSTC"]
+    version = run([rustc,"--version"]).strip()
+    if not version.startswith("rustc 1.88.0 "):
+        raise ValueError(f"the archived LinkedList::extract_if control requires Rust 1.88.0, found {version}")
+    run([cc,*flags,"-c",here/"cost.c","-o",out/"clock.o"])
+    (out/"spacing.S").write_text(".text\n.p2align 4\n.fill 193,1,0x90\n.section .note.GNU-stack,\"\",@progbits\n")
+    run([cc,"-c",out/"spacing.S","-o",out/"spacing.o"])
+    subjects, bindings, controls = {}, {}, []
+    for role in roles:
+        path = out/role
+        path.mkdir()
+        meta = {}
+        if role in ("extract","cursor"):
+            meta = native(role,path,here,issuer,previous)
+        elif role == "cpp":
+            run([cxx,*flags,"-std=c++17","-c",here/"cost.cpp","-o",path/"body.o"])
+        else:
+            run([rustc,"--edition=2021","--crate-type=staticlib","-C","opt-level=3","-C","panic=abort",
+                 "-C","target-cpu=x86-64-v3",here/"cost.rs","-o",path/"body.a"])
+        obj = path/("body.a" if role=="rust" else "body.o")
+        addresses = set()
+        for layout in layouts:
+            exe = path/layout
+            objects = [out/"clock.o"]
+            if layout=="clock-padded": objects.append(out/"spacing.o")
+            run([cxx,*flags,*objects,obj,"-lm","-ldl","-pthread","-o",exe])
+            [addr] = re.findall(r"^(\w+) T extract_work$",run(["nm","-n",exe]),re.M)
+            addresses.add(addr)
+            key = role+"/"+layout
+            subjects[key] = str(exe.resolve())
+            bindings[key] = meta | {"worker_address":addr,"body":str(obj),"clock":str(out/"clock.o")}
+            for name, args in cases.items():
+                gold = golds[name]
+                actual, elapsed = map(int,run([exe,*map(str,args),"1"]).split())
+                assert actual==gold and elapsed>0,(key,name,actual,gold,elapsed)
+                controls.append((key,name,gold))
+        assert len(addresses)==2,role
+    pins = revisions or tuple(run(["git", "-C", p, "rev-parse", "HEAD"]).strip()
+                              for p in (here, issuer, previous))
+    config={"candidate":"extract","baselines":["cursor","cpp","rust"],"layouts":layouts,"labels":list(cases),
+            "case_args":list(cases.values()),"case_sizes":[v[0] for v in cases.values()],"seed":99831,
+            "min_pilot_service_ns":30000000,"stage":"linked-extract-clock","samples":"linked-extract-samples",
+            "region":"Complete forward extraction including predicate mutation and selected-item fold; list preparation and survivor drain are outside."}
+    for name,data in (("subjects",subjects),("bindings",bindings),("controls",controls),("clock-config",config),
+                      ("digests",{str(i):golds[name] for i,name in enumerate(cases)}),
+                      ("profile",{"source":pins[0], "issuer":pins[1], "cursor_library":pins[2], "rust":version})):
+        (out/(name+".json")).write_text(json.dumps(data,indent=2)+"\n")
+    print(f"{len(subjects)} linked workers, {len(controls)} whole-result controls", flush=True)
+
+
+def instructions(products, output, names):
+    """Count inclusive extract_work instructions in the same clock-first workers."""
+    output.mkdir(parents=True, exist_ok=True)
+    digests = json.loads((products / "digests.json").read_text())
+    rows = []
+    with (output / "instructions.tsv").open("w") as stream:
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+        fields = ("case", "size", "mask", "limit", "role", "digest", "region_Ir")
+        writer.writerow(fields)
+        for name in names:
+            args = cases[name]
+            gold = digests[str(list(cases).index(name))]
+            for role in roles:
+                directory = output / role
+                directory.mkdir(exist_ok=True)
+                raw = directory / (name + ".callgrind")
+                exe = products / role / "clock-first"
+                result = run(["valgrind", "--tool=callgrind", "--collect-atstart=no",
+                    "--toggle-collect=extract_work", "--cache-sim=no", "--branch-sim=no",
+                    "--callgrind-out-file=" + str(raw), exe, *map(str, args), "1"]).split()
+                if int(result[0]) != gold or int(result[1]) <= 0:
+                    raise ValueError(f"{role} changed the complete {name} digest")
+                count = int(re.search(r"^totals: (\d+)", raw.read_text(), re.M)[1])
+                if not 0 < count < 1 << 63:
+                    raise ValueError(f"invalid guest Ir for {role}/{name}: {count}")
+                row = (name, *args, role, gold, count)
+                writer.writerow(row)
+                stream.flush()
+                rows.append(dict(zip(fields, row, strict=True)))
+    return rows
+
+
+if __name__ == "__main__":
+    issuer, previous, out = map(Path, sys.argv[1:])
+    build(issuer, previous, out)
+    instructions(out, out, cases)
