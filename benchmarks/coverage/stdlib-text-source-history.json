@@ -1,0 +1,20 @@
+[
+  {
+    "id": "stdlib-text-source-history",
+    "source": "core/bench/utf8-mutate/profile_indexed.py",
+    "title": "Original ASCII, UTF-16, Unicode, text storage, indexed and borrowed range edits",
+    "metrics": ["guest instructions in the prepared operation", "guest instructions in the full export and its outlined operation", "complete output, capacity and poison witnesses"],
+    "evidence": [
+      "b80aac6f5:core/bench/utf16/cost.py",
+      "b80aac6f5:core/bench/utf8-ascii/cost.py",
+      "b80aac6f5:core/bench/utf8-ascii/mutate_cost.py",
+      "b80aac6f5:core/bench/utf8-mutate/profile_capacity.py",
+      "b80aac6f5:core/bench/utf8-mutate/profile_indexed.py",
+      "b80aac6f5:core/bench/utf8-mutate/profile_replace.py",
+      "benchmarks/studies/stdlib/text/history/profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Rebuilds and measures the original source and compiler treatments with their Rust or Clang++ controls. Whole and outlined region pairs include the independently counted call edge. Binary edit cases compare the full retained destination, capacity and unwritten bytes. The four-arm shipping text cases use the pre- and post-unification issuers.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/text/history/run.py"]}
+  }
+]

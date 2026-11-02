@@ -1,0 +1,43 @@
+import ../../std/utf8_ascii.vive
+
+private proc measured_ascii in left:ref<Utf8String> a:Utf8Str@left right:ref<Utf8String> b:Utf8Str@right mode:word result?:word ok = result err =
+  eq mode 0 -> classify compare
+classify:
+  call utf8_str_is_ascii left a result ?
+  return ok
+compare:
+  call utf8_str_eq_ignore_ascii_case left a right b result ?
+  return ok
+end
+
+proc ascii_work in left:bytes right:bytes mode:word result?:word ok = result err =
+  locals a:Utf8String b:Utf8String x:ref<Utf8String> y:ref<Utf8String> first:Utf8Str@x second:Utf8Str@y
+  call utf8_string_from_bytes left a ?
+  call utf8_string_from_bytes right b else held
+  ref.local x a
+  ref.local y b
+  call utf8_as_str x first else lost_first
+  call utf8_as_str y second else lost_second
+  call measured_ascii x first y second mode result -> done failed
+done:
+  drop second
+  drop first
+  drop y
+  drop x
+  drop b
+  drop a
+  return ok
+failed:
+  drop second
+  drop first
+  drop y
+  drop x
+  drop b
+held:
+  drop a
+  return err
+lost_first:
+  fault
+lost_second:
+  fault
+end

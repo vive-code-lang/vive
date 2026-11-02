@@ -1,0 +1,54 @@
+diff --git a/core/std/utf8_view.vive b/core/std/utf8_view.vive
+index 36e3375f9..886cb0324 100644
+--- a/core/std/utf8_view.vive
++++ b/core/std/utf8_view.vive
+@@ -590,6 +590,49 @@ failed:
+   return err
+ end
+ 
++# Decode just the selected scalar through the same cursor as chars(). Its
++# returned absolute front is the end of the interval to remove.
++proc utf8_string_remove in text:Utf8String val at:word scalar?:Utf8Scalar ok = scalar err =
++  locals held:ref<Utf8String> boundary:word stop:word first:word front:word chars:Utf8Chars@held index:word
++  ref.local held text
++  call utf8_string_is_char_boundary held at boundary else close
++  eq boundary 1 else close
++  call utf8_string_len held stop else close
++  set first at
++  set front at
++  pack chars first front stop
++  call utf8_char_indices_next held chars index scalar else empty
++  unpack chars first front stop
++  drop held
++  call utf8_string_delete_range text at front else unchanged
++  return ok
++unchanged:
++  drop scalar
++  return err
++empty:
++  drop chars
++close:
++  drop held
++  return err
++end
++
++proc utf8_string_replace_range in text:Utf8String val first:word val stop:word source:ref<Utf8String> replacement:Utf8Str@source ok = err =
++  locals from:word limit:word
++  unpack replacement from limit
++  call utf8_string_replace_from text first stop source from limit -> changed unchanged
++changed:
++  pack replacement from limit
++  return ok
++unchanged:
++  pack replacement from limit
++  return err
++end
++
++proc utf8_string_insert_str in text:Utf8String val at:word source:ref<Utf8String> replacement:Utf8Str@source ok = err =
++  call utf8_string_replace_range text at at source replacement ?
++  return ok
++end
++
+ proc utf8_string_push_str in text:Utf8String source:ref<Utf8String> view:Utf8Str@source ok = err =
+   locals first:word stop:word
+   unpack view first stop

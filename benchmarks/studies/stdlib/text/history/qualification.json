@@ -1,0 +1,1196 @@
+{
+  "study": "stdlib-text-source-history",
+  "canonical_suite_revision": "06f297f71f7d1efafab2e3823402d9341f3e313b",
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64",
+  "tools": {
+    "Lean": "4.19.0",
+    "Clang and Clang++": "18.1.3",
+    "Rust": "1.88.0",
+    "Valgrind": "3.22.0"
+  },
+  "original": {
+    "stage_directories": 48,
+    "source_snapshots": 38,
+    "original_compiler_labels": 19,
+    "original_trace_rows": 4211,
+    "original_program_and_input_overlap": {
+      "source_stage_program_copies": 71,
+      "distinct_original_ELFs": 50,
+      "marked_observations": 4211,
+      "distinct_original_ELF_argv_argv0_scope_toggle_and_complete_frame": 3975,
+      "duplicate_calls_with_different_original_Ir": 0,
+      "ascii_cursor_vs_prepared_strings": [
+        {
+          "directory": "ascii-cursor-match-cost",
+          "original_source": null,
+          "original_issuer": "bb4a59095369dc6db7ec940e81a1f0c1b2ba0499",
+          "identical_first_study_ELFs": [
+            "search-cad4421b4"
+          ],
+          "comparisons_by_arm": {
+            "cpp": {
+              "observations": 18,
+              "argv_and_complete_frame_in_first_study": 9,
+              "also_same_archived_Ir": 9,
+              "also_same_complete_ELF_and_Ir": 9,
+              "also_same_complete_ELF_argv0_and_Ir": 0,
+              "original_cpp_object_matches_first": 9
+            },
+            "rust": {
+              "observations": 18,
+              "argv_and_complete_frame_in_first_study": 9,
+              "also_same_archived_Ir": 9,
+              "also_same_complete_ELF_and_Ir": 9,
+              "also_same_complete_ELF_argv0_and_Ir": 0
+            },
+            "vive": {
+              "observations": 18,
+              "argv_and_complete_frame_in_first_study": 9,
+              "also_same_archived_Ir": 9,
+              "also_same_complete_ELF_and_Ir": 9,
+              "also_same_complete_ELF_argv0_and_Ir": 0
+            }
+          }
+        },
+        {
+          "directory": "ascii-cursor-split-cost",
+          "original_source": null,
+          "original_issuer": "bb4a59095369dc6db7ec940e81a1f0c1b2ba0499",
+          "identical_first_study_ELFs": [
+            "search-cad4421b4"
+          ],
+          "comparisons_by_arm": {
+            "cpp": {
+              "observations": 75,
+              "argv_and_complete_frame_in_first_study": 75,
+              "also_same_archived_Ir": 75,
+              "also_same_complete_ELF_and_Ir": 75,
+              "also_same_complete_ELF_argv0_and_Ir": 0,
+              "original_cpp_object_matches_first": 75
+            },
+            "rust": {
+              "observations": 75,
+              "argv_and_complete_frame_in_first_study": 75,
+              "also_same_archived_Ir": 75,
+              "also_same_complete_ELF_and_Ir": 75,
+              "also_same_complete_ELF_argv0_and_Ir": 0
+            },
+            "vive": {
+              "observations": 75,
+              "argv_and_complete_frame_in_first_study": 75,
+              "also_same_archived_Ir": 75,
+              "also_same_complete_ELF_and_Ir": 75,
+              "also_same_complete_ELF_argv0_and_Ir": 0
+            }
+          }
+        }
+      ]
+    },
+    "distinct_complete_outputs": 194,
+    "distinct_output_bytes": 3206391,
+    "whole_and_independent_operation_pairs": 1204,
+    "families": {
+      "ascii-case": {
+        "stages": 5,
+        "original_observations": 800
+      },
+      "ascii-cursor": {
+        "stages": 2,
+        "original_observations": 279
+      },
+      "ascii-query": {
+        "stages": 6,
+        "original_observations": 576
+      },
+      "ascii-whitespace": {
+        "stages": 6,
+        "original_observations": 432
+      },
+      "capacity": {
+        "stages": 5,
+        "original_observations": 360
+      },
+      "indexed": {
+        "stages": 3,
+        "original_observations": 216
+      },
+      "lines": {
+        "stages": 3,
+        "original_observations": 108
+      },
+      "range-edit": {
+        "stages": 3,
+        "original_observations": 234
+      },
+      "range-edit-cpp": {
+        "stages": 2,
+        "original_observations": 30
+      },
+      "unicode-whitespace": {
+        "stages": 6,
+        "original_observations": 504
+      },
+      "utf16": {
+        "stages": 7,
+        "original_observations": 672
+      }
+    }
+  },
+  "public_source_reconstruction": {
+    "original_source_files": 19,
+    "original_source_bytes": 34991,
+    "shared_existing_fixture_files": 3,
+    "source_diffs": 25,
+    "source_diff_bytes": 76731,
+    "compiler_diffs": 1,
+    "compiler_diff_bytes": 3765,
+    "materialized_provider_and_harness_files_compared_to_original_Git": 463,
+    "public_compiler_products": 14
+  },
+  "original_artifact_comparisons": {
+    "archive": {
+      "comparisons": 47,
+      "byte_identical": 46
+    },
+    "emitted_c": {
+      "comparisons": 70,
+      "byte_identical": 70
+    },
+    "executable": {
+      "comparisons": 71,
+      "byte_identical": 70
+    },
+    "object": {
+      "comparisons": 105,
+      "byte_identical": 105
+    }
+  },
+  "original_program_image_comparisons": {
+    "programs": 71,
+    "byte_identical": 70,
+    "identical_program_code_data_and_addresses": 71,
+    "section_scope": "All ELF SHF_ALLOC sections and their virtual addresses, excluding the GNU build ID note.",
+    "differences": [
+      {
+        "stage": "evidence/utf16-first-operation-costs",
+        "role": "rust",
+        "loaded_differences": [],
+        "other_differences": [
+          ".note.gnu.build-id",
+          ".strtab",
+          ".symtab"
+        ]
+      }
+    ],
+    "unloaded_Rust_symbol_labels": {
+      "original_only": 5,
+      "source_built_only": 5
+    }
+  },
+  "original_trace_regrade": {
+    "profiles": 4211,
+    "complete_outputs": 0,
+    "instruction_counts": 4211,
+    "matched_inner_edges": 1204,
+    "exact_original_Ir": 4211,
+    "seconds": 0.9695162707939744,
+    "command_wall_seconds": 1.197
+  },
+  "fresh_complete_check": {
+    "profiles": 4211,
+    "complete_outputs": 4211,
+    "instruction_counts": 0,
+    "matched_inner_edges": 0,
+    "exact_original_Ir": 0,
+    "seconds": 3.291616763919592,
+    "command_wall_seconds": 3.52
+  },
+  "representative_complete_check": {
+    "profiles": 1063,
+    "complete_outputs": 1063,
+    "instruction_counts": 0,
+    "matched_inner_edges": 0,
+    "exact_original_Ir": 0,
+    "seconds": 0.844206246547401,
+    "command_wall_seconds": 1.043
+  },
+  "representative_stages": 12,
+  "fresh_source_marks": {
+    "profiles": 4211,
+    "complete_outputs": 4211,
+    "instruction_counts": 4211,
+    "matched_inner_edges": 1204,
+    "exact_original_Ir": 4188,
+    "seconds": 182.05187506973743,
+    "command_wall_seconds": 182.275
+  },
+  "fresh_original_program_marks": {
+    "profiles": 4211,
+    "complete_outputs": 4211,
+    "instruction_counts": 4211,
+    "matched_inner_edges": 1204,
+    "exact_original_Ir": 4188,
+    "seconds": 169.80327074509114,
+    "command_wall_seconds": 170.016
+  },
+  "fresh_default": {
+    "profiles": 4,
+    "complete_outputs": 4,
+    "instruction_counts": 4,
+    "matched_inner_edges": 2,
+    "exact_original_Ir": 4,
+    "seconds": 0.9063266348093748,
+    "command_wall_seconds": 1.103
+  },
+  "default_marks": [
+    {
+      "case": "4096-0-0",
+      "arm": "rust",
+      "scope": "operation",
+      "original_Ir": 102648,
+      "fresh_Ir": 102648,
+      "output_bytes": 20
+    },
+    {
+      "case": "4096-0-0",
+      "arm": "rust",
+      "scope": "whole",
+      "original_Ir": 125158,
+      "fresh_Ir": 125158,
+      "output_bytes": 20
+    },
+    {
+      "case": "4096-0-0",
+      "arm": "vive",
+      "scope": "operation",
+      "original_Ir": 176361,
+      "fresh_Ir": 176361,
+      "output_bytes": 20
+    },
+    {
+      "case": "4096-0-0",
+      "arm": "vive",
+      "scope": "whole",
+      "original_Ir": 198857,
+      "fresh_Ir": 198857,
+      "output_bytes": 20
+    }
+  ],
+  "cold_normal_default_seconds": 230.92,
+  "cached_normal_default_seconds": 1.121,
+  "cold_scope": "The first call built its public Lean issuer and providers into an empty study cache, then collected the four default marks. The second used the same cache.",
+  "comparisons": {
+    "all": {
+      "profiles": 4211,
+      "source_and_original_program_complete_outputs": 4211,
+      "source_vs_original_program_Ir": 4211,
+      "source_vs_archived_Ir": 4188,
+      "original_program_vs_archived_Ir": 4188
+    },
+    "family": {
+      "ascii-case": {
+        "profiles": 800,
+        "source_and_original_program_complete_outputs": 800,
+        "source_vs_original_program_Ir": 800,
+        "source_vs_archived_Ir": 800,
+        "original_program_vs_archived_Ir": 800
+      },
+      "ascii-cursor": {
+        "profiles": 279,
+        "source_and_original_program_complete_outputs": 279,
+        "source_vs_original_program_Ir": 279,
+        "source_vs_archived_Ir": 256,
+        "original_program_vs_archived_Ir": 256
+      },
+      "ascii-query": {
+        "profiles": 576,
+        "source_and_original_program_complete_outputs": 576,
+        "source_vs_original_program_Ir": 576,
+        "source_vs_archived_Ir": 576,
+        "original_program_vs_archived_Ir": 576
+      },
+      "ascii-whitespace": {
+        "profiles": 432,
+        "source_and_original_program_complete_outputs": 432,
+        "source_vs_original_program_Ir": 432,
+        "source_vs_archived_Ir": 432,
+        "original_program_vs_archived_Ir": 432
+      },
+      "capacity": {
+        "profiles": 360,
+        "source_and_original_program_complete_outputs": 360,
+        "source_vs_original_program_Ir": 360,
+        "source_vs_archived_Ir": 360,
+        "original_program_vs_archived_Ir": 360
+      },
+      "indexed": {
+        "profiles": 216,
+        "source_and_original_program_complete_outputs": 216,
+        "source_vs_original_program_Ir": 216,
+        "source_vs_archived_Ir": 216,
+        "original_program_vs_archived_Ir": 216
+      },
+      "lines": {
+        "profiles": 108,
+        "source_and_original_program_complete_outputs": 108,
+        "source_vs_original_program_Ir": 108,
+        "source_vs_archived_Ir": 108,
+        "original_program_vs_archived_Ir": 108
+      },
+      "range-edit": {
+        "profiles": 234,
+        "source_and_original_program_complete_outputs": 234,
+        "source_vs_original_program_Ir": 234,
+        "source_vs_archived_Ir": 234,
+        "original_program_vs_archived_Ir": 234
+      },
+      "range-edit-cpp": {
+        "profiles": 30,
+        "source_and_original_program_complete_outputs": 30,
+        "source_vs_original_program_Ir": 30,
+        "source_vs_archived_Ir": 30,
+        "original_program_vs_archived_Ir": 30
+      },
+      "unicode-whitespace": {
+        "profiles": 504,
+        "source_and_original_program_complete_outputs": 504,
+        "source_vs_original_program_Ir": 504,
+        "source_vs_archived_Ir": 504,
+        "original_program_vs_archived_Ir": 504
+      },
+      "utf16": {
+        "profiles": 672,
+        "source_and_original_program_complete_outputs": 672,
+        "source_vs_original_program_Ir": 672,
+        "source_vs_archived_Ir": 672,
+        "original_program_vs_archived_Ir": 672
+      }
+    },
+    "arm": {
+      "cpp": {
+        "profiles": 93,
+        "source_and_original_program_complete_outputs": 93,
+        "source_vs_original_program_Ir": 93,
+        "source_vs_archived_Ir": 70,
+        "original_program_vs_archived_Ir": 70
+      },
+      "cpp-bytes": {
+        "profiles": 12,
+        "source_and_original_program_complete_outputs": 12,
+        "source_vs_original_program_Ir": 12,
+        "source_vs_archived_Ir": 12,
+        "original_program_vs_archived_Ir": 12
+      },
+      "cpp-utf8": {
+        "profiles": 12,
+        "source_and_original_program_complete_outputs": 12,
+        "source_vs_original_program_Ir": 12,
+        "source_vs_archived_Ir": 12,
+        "original_program_vs_archived_Ir": 12
+      },
+      "rust": {
+        "profiles": 2044,
+        "source_and_original_program_complete_outputs": 2044,
+        "source_vs_original_program_Ir": 2044,
+        "source_vs_archived_Ir": 2044,
+        "original_program_vs_archived_Ir": 2044
+      },
+      "vive": {
+        "profiles": 2050,
+        "source_and_original_program_complete_outputs": 2050,
+        "source_vs_original_program_Ir": 2050,
+        "source_vs_archived_Ir": 2050,
+        "original_program_vs_archived_Ir": 2050
+      }
+    },
+    "scope": {
+      "operation": {
+        "profiles": 1204,
+        "source_and_original_program_complete_outputs": 1204,
+        "source_vs_original_program_Ir": 1204,
+        "source_vs_archived_Ir": 1204,
+        "original_program_vs_archived_Ir": 1204
+      },
+      "prepared": {
+        "profiles": 1803,
+        "source_and_original_program_complete_outputs": 1803,
+        "source_vs_original_program_Ir": 1803,
+        "source_vs_archived_Ir": 1780,
+        "original_program_vs_archived_Ir": 1780
+      },
+      "whole": {
+        "profiles": 1204,
+        "source_and_original_program_complete_outputs": 1204,
+        "source_vs_original_program_Ir": 1204,
+        "source_vs_archived_Ir": 1204,
+        "original_program_vs_archived_Ir": 1204
+      }
+    }
+  },
+  "clang_range_replacement_overlap": {
+    "C81_original_observations": 12,
+    "matching_earlier_original_observations": 12,
+    "earlier_source_revision": "3f44c1ac9",
+    "scope": "Both C++ source controls, argv, entire output including reserved capacity, and all 12 original counts match. The earlier panel linked a separate Vive implementation. The later checked panel measures its own Vive provider and both C++ controls on all six edits.",
+    "later_checked_rows": [
+      {
+        "case": "410-0-1",
+        "arm": "cpp-bytes",
+        "scope": "prepared",
+        "original_Ir": 505,
+        "fresh_Ir": 505,
+        "output_bytes": 8263
+      },
+      {
+        "case": "410-0-1",
+        "arm": "cpp-utf8",
+        "scope": "prepared",
+        "original_Ir": 513,
+        "fresh_Ir": 513,
+        "output_bytes": 8263
+      },
+      {
+        "case": "410-0-1",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 645,
+        "fresh_Ir": 645,
+        "output_bytes": 8263
+      },
+      {
+        "case": "410-1-1",
+        "arm": "cpp-bytes",
+        "scope": "prepared",
+        "original_Ir": 311,
+        "fresh_Ir": 311,
+        "output_bytes": 8283
+      },
+      {
+        "case": "410-1-1",
+        "arm": "cpp-utf8",
+        "scope": "prepared",
+        "original_Ir": 319,
+        "fresh_Ir": 319,
+        "output_bytes": 8283
+      },
+      {
+        "case": "410-1-1",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 449,
+        "fresh_Ir": 449,
+        "output_bytes": 8283
+      },
+      {
+        "case": "410-3-0",
+        "arm": "cpp-bytes",
+        "scope": "prepared",
+        "original_Ir": 239,
+        "fresh_Ir": 239,
+        "output_bytes": 9603
+      },
+      {
+        "case": "410-3-0",
+        "arm": "cpp-utf8",
+        "scope": "prepared",
+        "original_Ir": 256,
+        "fresh_Ir": 256,
+        "output_bytes": 9603
+      },
+      {
+        "case": "410-3-0",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 303,
+        "fresh_Ir": 303,
+        "output_bytes": 9603
+      },
+      {
+        "case": "410-6-0",
+        "arm": "cpp-bytes",
+        "scope": "prepared",
+        "original_Ir": 1949,
+        "fresh_Ir": 1949,
+        "output_bytes": 12353
+      },
+      {
+        "case": "410-6-0",
+        "arm": "cpp-utf8",
+        "scope": "prepared",
+        "original_Ir": 1966,
+        "fresh_Ir": 1966,
+        "output_bytes": 12353
+      },
+      {
+        "case": "410-6-0",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 1354,
+        "fresh_Ir": 1354,
+        "output_bytes": 12353
+      },
+      {
+        "case": "6554-3-0",
+        "arm": "cpp-bytes",
+        "scope": "prepared",
+        "original_Ir": 21902,
+        "fresh_Ir": 21902,
+        "output_bytes": 152963
+      },
+      {
+        "case": "6554-3-0",
+        "arm": "cpp-utf8",
+        "scope": "prepared",
+        "original_Ir": 21919,
+        "fresh_Ir": 21919,
+        "output_bytes": 152963
+      },
+      {
+        "case": "6554-3-0",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 21966,
+        "fresh_Ir": 21966,
+        "output_bytes": 152963
+      },
+      {
+        "case": "6554-4-0",
+        "arm": "cpp-bytes",
+        "scope": "prepared",
+        "original_Ir": 21961,
+        "fresh_Ir": 21961,
+        "output_bytes": 109303
+      },
+      {
+        "case": "6554-4-0",
+        "arm": "cpp-utf8",
+        "scope": "prepared",
+        "original_Ir": 21978,
+        "fresh_Ir": 21978,
+        "output_bytes": 109303
+      },
+      {
+        "case": "6554-4-0",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 22026,
+        "fresh_Ir": 22026,
+        "output_bytes": 109303
+      }
+    ]
+  },
+  "selected_operation_examples": {
+    "ascii_case": [
+      {
+        "case": "4096-4-2",
+        "arm": "rust",
+        "scope": "operation",
+        "original_Ir": 1636,
+        "fresh_Ir": 1636,
+        "output_bytes": 21
+      },
+      {
+        "case": "4096-4-2",
+        "arm": "rust",
+        "scope": "whole",
+        "original_Ir": 64122,
+        "fresh_Ir": 64122,
+        "output_bytes": 21
+      },
+      {
+        "case": "4096-4-2",
+        "arm": "vive",
+        "scope": "operation",
+        "original_Ir": 1680,
+        "fresh_Ir": 1680,
+        "output_bytes": 21
+      },
+      {
+        "case": "4096-4-2",
+        "arm": "vive",
+        "scope": "whole",
+        "original_Ir": 64633,
+        "fresh_Ir": 64633,
+        "output_bytes": 21
+      },
+      {
+        "case": "65536-0-0",
+        "arm": "rust",
+        "scope": "operation",
+        "original_Ir": 15890,
+        "fresh_Ir": 15890,
+        "output_bytes": 20
+      },
+      {
+        "case": "65536-0-0",
+        "arm": "rust",
+        "scope": "whole",
+        "original_Ir": 405496,
+        "fresh_Ir": 405496,
+        "output_bytes": 20
+      },
+      {
+        "case": "65536-0-0",
+        "arm": "vive",
+        "scope": "operation",
+        "original_Ir": 15906,
+        "fresh_Ir": 15906,
+        "output_bytes": 20
+      },
+      {
+        "case": "65536-0-0",
+        "arm": "vive",
+        "scope": "whole",
+        "original_Ir": 381148,
+        "fresh_Ir": 381148,
+        "output_bytes": 20
+      }
+    ],
+    "ascii_query": [
+      {
+        "case": "65536-0-0",
+        "arm": "rust",
+        "scope": "operation",
+        "original_Ir": 22543,
+        "fresh_Ir": 22543,
+        "output_bytes": 2
+      },
+      {
+        "case": "65536-0-0",
+        "arm": "rust",
+        "scope": "whole",
+        "original_Ir": 80014,
+        "fresh_Ir": 80014,
+        "output_bytes": 2
+      },
+      {
+        "case": "65536-0-0",
+        "arm": "vive",
+        "scope": "operation",
+        "original_Ir": 47202,
+        "fresh_Ir": 47202,
+        "output_bytes": 2
+      },
+      {
+        "case": "65536-0-0",
+        "arm": "vive",
+        "scope": "whole",
+        "original_Ir": 1215836,
+        "fresh_Ir": 1215836,
+        "output_bytes": 2
+      },
+      {
+        "case": "65536-5-1",
+        "arm": "rust",
+        "scope": "operation",
+        "original_Ir": 28,
+        "fresh_Ir": 28,
+        "output_bytes": 2
+      },
+      {
+        "case": "65536-5-1",
+        "arm": "rust",
+        "scope": "whole",
+        "original_Ir": 57499,
+        "fresh_Ir": 57499,
+        "output_bytes": 2
+      },
+      {
+        "case": "65536-5-1",
+        "arm": "vive",
+        "scope": "operation",
+        "original_Ir": 99,
+        "fresh_Ir": 99,
+        "output_bytes": 2
+      },
+      {
+        "case": "65536-5-1",
+        "arm": "vive",
+        "scope": "whole",
+        "original_Ir": 1168733,
+        "fresh_Ir": 1168733,
+        "output_bytes": 2
+      }
+    ],
+    "indexed_edit": [
+      {
+        "case": "1-16-5-1-1114111",
+        "arm": "rust",
+        "scope": "prepared",
+        "original_Ir": 99,
+        "fresh_Ir": 99,
+        "output_bytes": 125
+      },
+      {
+        "case": "1-16-5-1-1114111",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 193,
+        "fresh_Ir": 193,
+        "output_bytes": 125
+      },
+      {
+        "case": "4096-16-5-2-1114111",
+        "arm": "rust",
+        "scope": "prepared",
+        "original_Ir": 96,
+        "fresh_Ir": 96,
+        "output_bytes": 82025
+      },
+      {
+        "case": "4096-16-5-2-1114111",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 120,
+        "fresh_Ir": 120,
+        "output_bytes": 82025
+      }
+    ],
+    "capacity": [
+      {
+        "case": "65536-append-full-grow",
+        "arm": "rust",
+        "scope": "operation",
+        "original_Ir": 131762,
+        "fresh_Ir": 131762,
+        "output_bytes": 21
+      },
+      {
+        "case": "65536-append-full-grow",
+        "arm": "rust",
+        "scope": "whole",
+        "original_Ir": 816190,
+        "fresh_Ir": 816190,
+        "output_bytes": 21
+      },
+      {
+        "case": "65536-append-full-grow",
+        "arm": "vive",
+        "scope": "operation",
+        "original_Ir": 131727,
+        "fresh_Ir": 131727,
+        "output_bytes": 21
+      },
+      {
+        "case": "65536-append-full-grow",
+        "arm": "vive",
+        "scope": "whole",
+        "original_Ir": 795893,
+        "fresh_Ir": 795893,
+        "output_bytes": 21
+      }
+    ]
+  },
+  "prepared_unicode_controls": {
+    "scalar": [
+      {
+        "case": "dense-10",
+        "arm": "rust",
+        "scope": "prepared",
+        "original_Ir": 368746,
+        "fresh_Ir": 368746,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-10",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 671833,
+        "fresh_Ir": 671833,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-11",
+        "arm": "rust",
+        "scope": "prepared",
+        "original_Ir": 366703,
+        "fresh_Ir": 366703,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-11",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 680051,
+        "fresh_Ir": 680051,
+        "output_bytes": 41
+      }
+    ],
+    "selected": [
+      {
+        "case": "dense-10",
+        "arm": "rust",
+        "scope": "prepared",
+        "original_Ir": 368746,
+        "fresh_Ir": 368746,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-10",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 671833,
+        "fresh_Ir": 671833,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-11",
+        "arm": "rust",
+        "scope": "prepared",
+        "original_Ir": 366703,
+        "fresh_Ir": 366703,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-11",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 680051,
+        "fresh_Ir": 680051,
+        "output_bytes": 41
+      }
+    ],
+    "single-guard": [
+      {
+        "case": "dense-10",
+        "arm": "rust",
+        "scope": "prepared",
+        "original_Ir": 368746,
+        "fresh_Ir": 368746,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-10",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 671833,
+        "fresh_Ir": 671833,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-11",
+        "arm": "rust",
+        "scope": "prepared",
+        "original_Ir": 366703,
+        "fresh_Ir": 366703,
+        "output_bytes": 41
+      },
+      {
+        "case": "dense-11",
+        "arm": "vive",
+        "scope": "prepared",
+        "original_Ir": 680051,
+        "fresh_Ir": 680051,
+        "output_bytes": 41
+      }
+    ]
+  },
+  "issues": [
+    100,
+    134,
+    135,
+    139,
+    177,
+    178,
+    179,
+    180
+  ],
+  "archive_logical_name": "vive-stdlib-text-historical-binding-2026-11-02",
+  "cold_default_products": {
+    "compared_to_full_source_build": 12,
+    "byte_identical": 12,
+    "different_products": []
+  },
+  "standalone_binding": {
+    "environment": {
+      "LD_BIND_NOW": "1"
+    },
+    "verified_original_operators": [
+      {
+        "directory": "evidence/ascii-mutation-baseline-cost",
+        "kind": "ascii-case",
+        "original_harness": "faf5ff6213771ca1aa6b5d09952676e5e9077b3e",
+        "path": "core/bench/utf8-ascii/mutate_cost.py",
+        "line": 8
+      },
+      {
+        "directory": "evidence/ascii-mutation-byte-map-cost",
+        "kind": "ascii-case",
+        "original_harness": "50b67726ec4deb02b892e9a5b69fe0f1aa50439f",
+        "path": "core/bench/utf8-ascii/mutate_cost.py",
+        "line": 8
+      },
+      {
+        "directory": "evidence/ascii-mutation-narrow-byte-cost",
+        "kind": "ascii-case",
+        "original_harness": "0303857906d0540c2a1531c9d3f0bf05d8960ca2",
+        "path": "core/bench/utf8-ascii/mutate_cost.py",
+        "line": 8
+      },
+      {
+        "directory": "evidence/c81-text-cost-ascii",
+        "kind": "ascii-query",
+        "original_harness": "ab872b3174543cbcec89c77b1224f13f64ef2ac9",
+        "path": "core/bench/utf8-ascii/cost.py",
+        "line": 9
+      },
+      {
+        "directory": "evidence/c81-text-cost-case",
+        "kind": "ascii-case",
+        "original_harness": "ab872b3174543cbcec89c77b1224f13f64ef2ac9",
+        "path": "core/bench/utf8-ascii/mutate_cost.py",
+        "line": 8
+      },
+      {
+        "directory": "evidence/c81-text-cost-utf16",
+        "kind": "utf16",
+        "original_harness": "ab872b3174543cbcec89c77b1224f13f64ef2ac9",
+        "path": "core/bench/utf16/cost.py",
+        "line": 11
+      },
+      {
+        "directory": "evidence/c81-eighteen-cost-ascii",
+        "kind": "ascii-query",
+        "original_harness": "b80aac6f5694e8c2d6a7753faad6614dc09e0207",
+        "path": "core/bench/utf8-ascii/cost.py",
+        "line": 9
+      },
+      {
+        "directory": "evidence/c81-eighteen-cost-case",
+        "kind": "ascii-case",
+        "original_harness": "b80aac6f5694e8c2d6a7753faad6614dc09e0207",
+        "path": "core/bench/utf8-ascii/mutate_cost.py",
+        "line": 8
+      },
+      {
+        "directory": "evidence/c81-eighteen-cost-storage",
+        "kind": "capacity",
+        "original_harness": "b80aac6f5694e8c2d6a7753faad6614dc09e0207",
+        "path": "core/bench/utf8-mutate/profile_capacity.py",
+        "line": 17
+      },
+      {
+        "directory": "evidence/c81-eighteen-cost-utf16",
+        "kind": "utf16",
+        "original_harness": "b80aac6f5694e8c2d6a7753faad6614dc09e0207",
+        "path": "core/bench/utf16/cost.py",
+        "line": 11
+      },
+      {
+        "directory": "evidence/c81-string-baseline-method-cost",
+        "kind": "capacity",
+        "original_harness": "6b24a161f287ef9c08552ee7811448d8db7eedde",
+        "path": "core/bench/utf8-mutate/profile_capacity.py",
+        "line": 17
+      },
+      {
+        "directory": "evidence/c81-string-fast-method-cost",
+        "kind": "capacity",
+        "original_harness": "39937d11663814834972ecb840a6dc017b80ed35",
+        "path": "core/bench/utf8-mutate/profile_capacity.py",
+        "line": 17
+      },
+      {
+        "directory": "evidence/c81-string-storage-borrowed-cost",
+        "kind": "capacity",
+        "original_harness": "78e359d7f235e29dcef09542914ad63310ce80a7",
+        "path": "core/bench/utf8-mutate/profile_capacity.py",
+        "line": 17
+      },
+      {
+        "directory": "evidence/c81-string-storage-first-cost",
+        "kind": "capacity",
+        "original_harness": "4a0280061e3a8b49c5c376d5313b3495bbebb157",
+        "path": "core/bench/utf8-mutate/profile_capacity.py",
+        "line": 17
+      },
+      {
+        "directory": "evidence/ascii-borrowed-operation-cost",
+        "kind": "ascii-query",
+        "original_harness": "2ee35be49a3530eb02c65fd614ef389ac509f801",
+        "path": "core/bench/utf8-ascii/cost.py",
+        "line": 9
+      },
+      {
+        "directory": "evidence/ascii-four-word-cost",
+        "kind": "ascii-query",
+        "original_harness": "14ff6a716441c4510522b0d40f41410058ffd17f",
+        "path": "core/bench/utf8-ascii/cost.py",
+        "line": 9
+      },
+      {
+        "directory": "evidence/ascii-leading-word-cost",
+        "kind": "ascii-query",
+        "original_harness": "61de067080dbca0350bd966c15f6c41fcda6ac4a",
+        "path": "core/bench/utf8-ascii/cost.py",
+        "line": 9
+      },
+      {
+        "directory": "evidence/checked-text-final-ascii-cost",
+        "kind": "ascii-query",
+        "original_harness": "4ff3a5e0743a91e04bd6c7a78292e2188b3d98bc",
+        "path": "core/bench/utf8-ascii/cost.py",
+        "line": 9
+      },
+      {
+        "directory": "evidence/checked-text-final-utf16-cost",
+        "kind": "utf16",
+        "original_harness": "4ff3a5e0743a91e04bd6c7a78292e2188b3d98bc",
+        "path": "core/bench/utf16/cost.py",
+        "line": 11
+      },
+      {
+        "directory": "evidence/utf16-direct-widths-cost",
+        "kind": "utf16",
+        "original_harness": "2f048173dfcb61cd30d3c81e466ffe022f1ed73e",
+        "path": "core/bench/utf16/cost.py",
+        "line": 11
+      },
+      {
+        "directory": "evidence/utf16-first-operation-costs",
+        "kind": "utf16",
+        "original_harness": "2f048173dfcb61cd30d3c81e466ffe022f1ed73e",
+        "path": "core/bench/utf16/cost.py",
+        "line": 11
+      },
+      {
+        "directory": "evidence/utf16-fixed-byte-append-cost",
+        "kind": "utf16",
+        "original_harness": "97e2685f573a16391604e5102023b2260f02a288",
+        "path": "core/bench/utf16/cost.py",
+        "line": 11
+      },
+      {
+        "directory": "evidence/utf16-room-first-cost",
+        "kind": "utf16",
+        "original_harness": "6488a3f1d66511963f4486361db468c3fd969c37",
+        "path": "core/bench/utf16/cost.py",
+        "line": 11
+      }
+    ],
+    "standalone_profiles": 2408,
+    "normal_loader_source_vs_archived_exact": 1582,
+    "original_binding_source_vs_archived_exact": 2408,
+    "original_binding_held_vs_archived_exact": 2408,
+    "changed_counts_with_natural_binding": {
+      "ascii-case": 300,
+      "ascii-query": 144,
+      "utf16": 252,
+      "capacity": 130
+    },
+    "original_counts_restored_by_binding": {
+      "ascii-case": 300,
+      "ascii-query": 144,
+      "utf16": 252,
+      "capacity": 130
+    },
+    "held_original_ELF_interventions": [
+      {
+        "stage": "evidence/ascii-mutation-baseline-cost",
+        "family": "ascii-case",
+        "case": "4096-0-2",
+        "scope": "whole",
+        "original_Ir": 41897,
+        "natural_Ir": 43548,
+        "eager_Ir": 41897,
+        "complete_output_checked": true,
+        "original_loader_functions": [],
+        "natural_loader_functions": [
+          "fn=(654) _dl_fixup",
+          "cfn=(270) _dl_lookup_symbol_x",
+          "cfn=(274) do_lookup_x"
+        ]
+      },
+      {
+        "stage": "evidence/c81-text-cost-ascii",
+        "family": "ascii-query",
+        "case": "4096-0-0",
+        "scope": "whole",
+        "original_Ir": 76905,
+        "natural_Ir": 77577,
+        "eager_Ir": 76905,
+        "complete_output_checked": true,
+        "original_loader_functions": [],
+        "natural_loader_functions": [
+          "cfn=(654) _dl_fixup",
+          "cfn=(270) _dl_lookup_symbol_x",
+          "cfn=(274) do_lookup_x"
+        ]
+      },
+      {
+        "stage": "evidence/c81-text-cost-utf16",
+        "family": "utf16",
+        "case": "4096-1-0",
+        "scope": "whole",
+        "original_Ir": 354849,
+        "natural_Ir": 357095,
+        "eager_Ir": 354849,
+        "complete_output_checked": true,
+        "original_loader_functions": [],
+        "natural_loader_functions": [
+          "cfn=(654) _dl_fixup",
+          "cfn=(270) _dl_lookup_symbol_x",
+          "cfn=(274) do_lookup_x"
+        ]
+      },
+      {
+        "stage": "evidence/c81-eighteen-cost-storage",
+        "family": "capacity",
+        "case": "4096-append-full-grow",
+        "scope": "whole",
+        "original_Ir": 42819,
+        "natural_Ir": 45162,
+        "eager_Ir": 42819,
+        "complete_output_checked": true,
+        "original_loader_functions": [],
+        "natural_loader_functions": [
+          "fn=(270) _dl_lookup_symbol_x",
+          "cfn=(274) do_lookup_x",
+          "cfn=(654) _dl_fixup"
+        ]
+      }
+    ],
+    "natural_loader_control": {
+      "profiles": 4211,
+      "source_and_original_program_complete_outputs": 4211,
+      "source_vs_original_program_Ir": 4191,
+      "source_vs_archived_Ir": 3362,
+      "original_program_vs_archived_Ir": 3362
+    }
+  },
+  "cold_build_recovery": {
+    "observed_first_build_seconds": 232.725,
+    "observed_errors": [
+      "failed to write '././.lake/build/lib/lean/Vive/Values/Syntax.olean': 2 No such file or directory",
+      "failed to write '././.lake/build/lib/lean/Vive/Values/Check/Effects.olean': 2 No such file or directory"
+    ],
+    "captured_failure_recovery": {
+      "profiles": 4,
+      "complete_outputs": 4,
+      "instruction_counts": 4,
+      "matched_inner_edges": 2,
+      "exact_original_Ir": 4,
+      "seconds": 18.226173310540617,
+      "command_wall_seconds": 18.411
+    },
+    "recovery_scope": "A test wrapper returned the two captured real write errors on its first call. The shared builder detected them and ran the real Lake executable on that failed compiler checkout. All four original default marks and both edges passed. The separate empty-cache normal run used the real Lake executable throughout.",
+    "empty_cache_normal_run_retried": false
+  },
+  "remaining_instruction_differences": {
+    "contrasts": {
+      "archived_vs_reissued": {
+        "only shared-library total changes": 23
+      }
+    },
+    "arms": [
+      "cpp"
+    ],
+    "families": [
+      "ascii-cursor"
+    ],
+    "functions": [
+      "libc.so.6 / __memcmp_avx2_movbe"
+    ]
+  },
+  "source_and_natural_loader_archive_logical_name": "vive-stdlib-text-source-history-2026-11-02"
+}

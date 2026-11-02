@@ -64,11 +64,27 @@ def source_snapshot(repo, cache, pin, recipe, paths, resources):
 def build_issuer(repo, cache, pin, lake, *, base=None, patch=None):
     core = prepare_core(repo, cache, pin, base=base, patch=patch)
     with issuer_lock(core.parent):
-        if not (core / ".lake/build/bin/nativeC").is_file():
-            # Parallel Lean 4.19 writers can open a nested .olean before its directory exists.
-            for module in {source.parent.relative_to(core) for source in (core / "Vive").rglob("*.lean")}:
-                (core / ".lake/build/lib/lean" / module).mkdir(parents=True, exist_ok=True)
-            subprocess.run([lake, "build", "nativeC"], cwd=core, check=True)
+        if (core / ".lake/build/bin/nativeC").is_file():
+            return core
+        for module in {source.parent.relative_to(core) for source in (core / "Vive").rglob("*.lean")}:
+            (core / ".lake/build/lib/lean" / module).mkdir(parents=True, exist_ok=True)
+
+        # A fresh parallel Lean 4.19 build can fail writing an .olean even when its directory exists.
+        # Lake keeps successful modules, so a second invocation can finish the failed writers.
+        command = [lake, "build", "nativeC"]
+        missing_output = False
+        with subprocess.Popen(command, cwd=core, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True) as build:
+            for line in build.stdout:
+                print(line, end="", flush=True)
+                if "failed to write '" in line and ".olean': 2 No such file or directory" in line:
+                    missing_output = True
+            status = build.wait()
+        if status and missing_output:
+            print("Retrying the unfinished Lean modules after an .olean write failed.", flush=True)
+            subprocess.run(command, cwd=core, check=True)
+        elif status:
+            raise subprocess.CalledProcessError(status, command)
     return core
 
 

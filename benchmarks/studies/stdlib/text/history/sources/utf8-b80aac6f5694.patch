@@ -1,0 +1,228 @@
+diff --git a/core/std/utf8.vive b/core/std/utf8.vive
+index 3e39a427f..17fa0633d 100644
+--- a/core/std/utf8.vive
++++ b/core/std/utf8.vive
+@@ -448,6 +448,36 @@ refused:
+   return err
+ end
+ 
++proc utf8_string_shrink_to in text:Utf8String val minimum:word ok = err =
++  locals view:ref<Utf8String> cap:word size:word encoded:ByteVector
++  ref.local view text
++  call utf8_string_capacity view cap else held
++  le cap minimum -> unchanged inspect
++inspect:
++  call utf8_string_len view size else held
++  lt size cap else unchanged
++  drop view
++  unpack text encoded
++  call byte_vector_shrink_to encoded minimum -> done refused
++done:
++  pack text encoded
++  return ok
++refused:
++  pack text encoded
++  return err
++unchanged:
++  drop view
++  return ok
++held:
++  drop view
++  return err
++end
++
++proc utf8_string_shrink_to_fit in text:Utf8String ok = err =
++  call utf8_string_shrink_to text 0 ?
++  return ok
++end
++
+ proc utf8_string_push in text:Utf8String scalar:Utf8Scalar ok = err =
+   locals wire:word width:word encoded:ByteVector
+   call utf8_scalar_encode scalar wire width ?
+@@ -461,14 +491,106 @@ refused:
+   return err
+ end
+ 
+-proc utf8_string_append_range in text:Utf8String source:ref<Utf8String> val first:word val stop:word ok = err =
+-  locals boundary:word input:ref<ByteVector> encoded:ByteVector count:word
+-  le first stop else invalid
+-  call utf8_string_is_char_boundary source first boundary ?
+-  eq boundary 1 else invalid
++proc utf8_string_insert in text:Utf8String val at:word scalar:Utf8Scalar ok = err =
++  locals view:ref<Utf8String> boundary:word wire:word width:word encoded:ByteVector
++  ref.local view text
++  call utf8_string_is_char_boundary view at boundary else held
++  drop view
++  eq boundary 1 else refused
++  call utf8_scalar_encode scalar wire width ?
++  unpack text encoded
++  call byte_vector_insert_word encoded at wire width -> done restore
++done:
++  pack text encoded
++  return ok
++restore:
++  pack text encoded
++  return err
++held:
++  drop view
++refused:
++  return err
++end
++
++private proc string_boundary_range in text:ref<Utf8String> val first:word val stop:word ok = err =
++  locals boundary:word
++  le first stop else refused
++  call utf8_string_is_char_boundary text first boundary ?
++  eq boundary 1 else refused
+   drop boundary
+-  call utf8_string_is_char_boundary source stop boundary ?
+-  eq boundary 1 else invalid
++  call utf8_string_is_char_boundary text stop boundary ?
++  eq boundary 1 else refused
++  return ok
++refused:
++  return err
++end
++
++proc utf8_string_delete_range in text:Utf8String val first:word val stop:word ok = err =
++  locals held:ref<Utf8String> encoded:ByteVector
++  ref.local held text
++  call string_boundary_range held first stop else close
++  drop held
++  unpack text encoded
++  call byte_vector_delete_range encoded first stop -> done restore
++done:
++  pack text encoded
++  return ok
++restore:
++  pack text encoded
++  return err
++close:
++  drop held
++  return err
++end
++
++proc utf8_string_replace_from in text:Utf8String val first:word val stop:word source:ref<Utf8String> val from:word val limit:word ok = err =
++  locals held:ref<Utf8String> input:ref<ByteVector> part:slice<u8> encoded:ByteVector width:word
++  ref.local held text
++  call string_boundary_range held first stop else invalid
++  drop held
++  call string_boundary_range source from limit ?
++  sub width limit from
++  ref.field input source encoded
++  call byte_vector_slice input from width part else source_held
++  unpack text encoded
++  call byte_vector_replace_range encoded first stop part -> changed unchanged
++changed:
++  pack text encoded
++  drop part
++  drop input
++  return ok
++unchanged:
++  pack text encoded
++  drop part
++source_held:
++  drop input
++  return err
++invalid:
++  drop held
++  return err
++end
++
++proc utf8_string_extend_from_within in text:Utf8String val first:word val stop:word ok = err =
++  locals source:ref<Utf8String> encoded:ByteVector
++  ref.local source text
++  call string_boundary_range source first stop else held
++  drop source
++  unpack text encoded
++  call byte_vector_extend_within encoded first stop -> done refused
++done:
++  pack text encoded
++  return ok
++refused:
++  pack text encoded
++  return err
++held:
++  drop source
++  return err
++end
++
++proc utf8_string_append_range in text:Utf8String source:ref<Utf8String> val first:word val stop:word ok = err =
++  locals input:ref<ByteVector> encoded:ByteVector count:word
++  call string_boundary_range source first stop ?
+   sub count stop first
+   ref.field input source encoded
+   unpack text encoded
+@@ -480,7 +602,6 @@ done:
+ refused:
+   pack text encoded
+   drop input
+-invalid:
+   return err
+ end
+ 
+@@ -557,3 +678,64 @@ proc utf8_string_as_bytes in text:ref<Utf8String> part?:slice<u8>@text ok = part
+   call utf8_string_bytes_range text 0 size part ?
+   return ok
+ end
++
++# A checked mutable range holds the original string exclusively until finish.
++resource Utf8StrMut text:Utf8String first:word stop:word
++
++proc utf8_string_get_mut in text:Utf8String val lo:word val hi:word view?:Utf8StrMut ok view err text
++  locals root:ref<Utf8String> first:word stop:word
++  ref.local root text
++  call string_boundary_range root lo hi else held
++  drop root
++  set first lo
++  set stop hi
++  pack view text first stop
++  return ok
++held:
++  drop root
++  return err
++end
++
++proc utf8_string_as_mut_str in text:Utf8String view?:Utf8StrMut ok view err text
++  locals root:ref<Utf8String> first:word stop:word
++  ref.local root text
++  call utf8_string_len root stop else held
++  drop root
++  set first 0
++  pack view text first stop
++  return ok
++held:
++  drop root
++  return err
++end
++
++proc utf8_mut_str_finish in view:Utf8StrMut text?:Utf8String ok text err -
++  locals first:word stop:word
++  unpack view text first stop
++  return ok
++end
++
++private proc edit_mut_str_ascii in view:Utf8StrMut val upper:word ok = err =
++  locals text:Utf8String first:word stop:word bytes:ByteVector
++  unpack view text first stop
++  unpack text bytes
++  call byte_vector_make_ascii_case_range bytes first stop upper -> done refused
++done:
++  pack text bytes
++  pack view text first stop
++  return ok
++refused:
++  pack text bytes
++  pack view text first stop
++  return err
++end
++
++proc utf8_mut_str_make_ascii_lowercase in view:Utf8StrMut ok = err =
++  call edit_mut_str_ascii view 0 ?
++  return ok
++end
++
++proc utf8_mut_str_make_ascii_uppercase in view:Utf8StrMut ok = err =
++  call edit_mut_str_ascii view 1 ?
++  return ok
++end

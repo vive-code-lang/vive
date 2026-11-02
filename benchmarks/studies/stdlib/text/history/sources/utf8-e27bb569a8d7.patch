@@ -1,0 +1,90 @@
+diff --git a/core/std/utf8.vive b/core/std/utf8.vive
+index 3e39a427f..6ee91bea1 100644
+--- a/core/std/utf8.vive
++++ b/core/std/utf8.vive
+@@ -461,6 +461,85 @@ refused:
+   return err
+ end
+ 
++proc utf8_string_insert in text:Utf8String val at:word scalar:Utf8Scalar ok = err =
++  locals view:ref<Utf8String> boundary:word wire:word width:word encoded:ByteVector
++  ref.local view text
++  call utf8_string_is_char_boundary view at boundary else held
++  drop view
++  eq boundary 1 else refused
++  call utf8_scalar_encode scalar wire width ?
++  unpack text encoded
++  call byte_vector_insert_word encoded at wire width -> done restore
++done:
++  pack text encoded
++  return ok
++restore:
++  pack text encoded
++  return err
++held:
++  drop view
++refused:
++  return err
++end
++
++private proc string_boundary_range in text:ref<Utf8String> val first:word val stop:word ok = err =
++  locals boundary:word
++  le first stop else refused
++  call utf8_string_is_char_boundary text first boundary ?
++  eq boundary 1 else refused
++  drop boundary
++  call utf8_string_is_char_boundary text stop boundary ?
++  eq boundary 1 else refused
++  return ok
++refused:
++  return err
++end
++
++proc utf8_string_delete_range in text:Utf8String val first:word val stop:word ok = err =
++  locals held:ref<Utf8String> encoded:ByteVector
++  ref.local held text
++  call string_boundary_range held first stop else close
++  drop held
++  unpack text encoded
++  call byte_vector_delete_range encoded first stop -> done restore
++done:
++  pack text encoded
++  return ok
++restore:
++  pack text encoded
++  return err
++close:
++  drop held
++  return err
++end
++
++proc utf8_string_replace_from in text:Utf8String val first:word val stop:word source:ref<Utf8String> val from:word val limit:word ok = err =
++  locals held:ref<Utf8String> input:ref<ByteVector> part:slice<u8> encoded:ByteVector width:word
++  ref.local held text
++  call string_boundary_range held first stop else invalid
++  drop held
++  call string_boundary_range source from limit ?
++  sub width limit from
++  ref.field input source encoded
++  call byte_vector_slice input from width part else source_held
++  unpack text encoded
++  call byte_vector_replace_range encoded first stop part -> changed unchanged
++changed:
++  pack text encoded
++  drop part
++  drop input
++  return ok
++unchanged:
++  pack text encoded
++  drop part
++source_held:
++  drop input
++  return err
++invalid:
++  drop held
++  return err
++end
++
+ proc utf8_string_append_range in text:Utf8String source:ref<Utf8String> val first:word val stop:word ok = err =
+   locals boundary:word input:ref<ByteVector> encoded:ByteVector count:word
+   le first stop else invalid

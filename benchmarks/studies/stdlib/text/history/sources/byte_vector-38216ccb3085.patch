@@ -1,0 +1,67 @@
+diff --git a/core/std/byte_vector.vive b/core/std/byte_vector.vive
+index 86d55ae20..9dcf7c1c9 100644
+--- a/core/std/byte_vector.vive
++++ b/core/std/byte_vector.vive
+@@ -429,6 +429,62 @@ refused:
+   return err
+ end
+ 
++# Insert up to one left-aligned wire word. Reserve and publish the new length
++# before moving the original suffix; all remaining writes are in that extent.
++proc byte_vector_insert_word in vec:ByteVector val at:word val wire:word val count:word ok = err =
++  locals view:ref<ByteVector> n:word data:buffer<u8> cap:word dest:word pos:word value:word raw:word byte:u8
++  ref.local view vec
++  call byte_vector_len view n else held
++  drop view
++  le at n else refused
++  call byte_vector_append_word vec wire count ?
++  eq at n -> done interior
++interior:
++  eq count 0 -> done shift
++shift:
++  unpack vec data cap
++  add dest at count
++  buffer.copy_within data at n dest else restore
++  set pos at
++  set value wire
++write:
++  shr raw value 56
++  u8.from_word byte raw else restore
++  buffer.exchange data pos byte else restore
++  drop byte
++  shl value value 8
++  add pos pos 1
++  lt pos dest -> write ready
++ready:
++  pack vec data cap
++done:
++  return ok
++restore:
++  pack vec data cap
++  return err
++held:
++  drop view
++refused:
++  return err
++end
++
++# Delete a checked half-open byte interval without shrinking the allocation.
++proc byte_vector_delete_range in vec:ByteVector val first:word val stop:word ok = err =
++  locals data:buffer<u8> cap:word n:word removed:word final:word
++  unpack vec data cap
++  buffer.len n data
++  le first stop else restore
++  buffer.copy_within data stop n first else restore
++  sub removed stop first
++  sub final n removed
++  call vector_truncate<u8> data final else restore
++  pack vec data cap
++  return ok
++restore:
++  pack vec data cap
++  return err
++end
++
+ proc byte_vector_push in vec:ByteVector byte:word ok = err =
+   locals wire:word
+   le byte 255 else refused

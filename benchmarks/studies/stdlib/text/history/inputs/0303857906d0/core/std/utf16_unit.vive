@@ -1,0 +1,42 @@
+import storage
+
+# A code unit is exactly two octets. Surrogates are valid code units.
+private record Utf16Unit low:u8 high:u8
+
+proc utf16_unit_from_word in val value:word unit?:Utf16Unit ok = unit err =
+  locals low:u8 high:u8 lo:word hi:word
+  shr hi value 8
+  u8.from_word high hi else out_of_range
+  and lo value 255
+  u8.from_word low lo else out_of_range
+  pack unit low high
+  return ok
+out_of_range:
+  return err
+end
+
+proc utf16_unit_value in unit:Utf16Unit value?:word ok = value err =
+  locals low:u8 high:u8 lo:word hi:word
+  unpack unit low high
+  u8.to_word lo low
+  u8.to_word hi high
+  shl value hi 8
+  or value value lo
+  pack unit low high
+  return ok
+end
+
+proc utf16_unit_read in unit:ref<Utf16Unit> value?:word ok = value err =
+  locals low:ref<u8> high:ref<u8> a:u8 b:u8 lo:word hi:word
+  ref.field low unit low
+  ref.field high unit high
+  ref.u8 a low
+  ref.u8 b high
+  drop high
+  drop low
+  u8.to_word lo a
+  u8.to_word hi b
+  shl value hi 8
+  or value value lo
+  return ok
+end

@@ -1,0 +1,97 @@
+diff --git a/core/std/utf8.vive b/core/std/utf8.vive
+index 3e39a427f..fc928693d 100644
+--- a/core/std/utf8.vive
++++ b/core/std/utf8.vive
+@@ -448,6 +448,36 @@ refused:
+   return err
+ end
+ 
++proc utf8_string_shrink_to in text:Utf8String val minimum:word ok = err =
++  locals view:ref<Utf8String> cap:word size:word encoded:ByteVector
++  ref.local view text
++  call utf8_string_capacity view cap else held
++  le cap minimum -> unchanged inspect
++inspect:
++  call utf8_string_len view size else held
++  lt size cap else unchanged
++  drop view
++  unpack text encoded
++  call byte_vector_shrink_to encoded minimum -> done refused
++done:
++  pack text encoded
++  return ok
++refused:
++  pack text encoded
++  return err
++unchanged:
++  drop view
++  return ok
++held:
++  drop view
++  return err
++end
++
++proc utf8_string_shrink_to_fit in text:Utf8String ok = err =
++  call utf8_string_shrink_to text 0 ?
++  return ok
++end
++
+ proc utf8_string_push in text:Utf8String scalar:Utf8Scalar ok = err =
+   locals wire:word width:word encoded:ByteVector
+   call utf8_scalar_encode scalar wire width ?
+@@ -461,14 +491,40 @@ refused:
+   return err
+ end
+ 
+-proc utf8_string_append_range in text:Utf8String source:ref<Utf8String> val first:word val stop:word ok = err =
+-  locals boundary:word input:ref<ByteVector> encoded:ByteVector count:word
+-  le first stop else invalid
+-  call utf8_string_is_char_boundary source first boundary ?
+-  eq boundary 1 else invalid
++private proc checked_string_range in text:ref<Utf8String> val first:word val stop:word ok = err =
++  locals boundary:word
++  le first stop else refused
++  call utf8_string_is_char_boundary text first boundary ?
++  eq boundary 1 else refused
+   drop boundary
+-  call utf8_string_is_char_boundary source stop boundary ?
+-  eq boundary 1 else invalid
++  call utf8_string_is_char_boundary text stop boundary ?
++  eq boundary 1 else refused
++  return ok
++refused:
++  return err
++end
++
++proc utf8_string_extend_from_within in text:Utf8String val first:word val stop:word ok = err =
++  locals source:ref<Utf8String> encoded:ByteVector
++  ref.local source text
++  call checked_string_range source first stop else held
++  drop source
++  unpack text encoded
++  call byte_vector_extend_within encoded first stop -> done refused
++done:
++  pack text encoded
++  return ok
++refused:
++  pack text encoded
++  return err
++held:
++  drop source
++  return err
++end
++
++proc utf8_string_append_range in text:Utf8String source:ref<Utf8String> val first:word val stop:word ok = err =
++  locals input:ref<ByteVector> encoded:ByteVector count:word
++  call checked_string_range source first stop ?
+   sub count stop first
+   ref.field input source encoded
+   unpack text encoded
+@@ -480,7 +536,6 @@ done:
+ refused:
+   pack text encoded
+   drop input
+-invalid:
+   return err
+ end
+ 

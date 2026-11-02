@@ -1,0 +1,56 @@
+diff --git a/core/std/utf8.vive b/core/std/utf8.vive
+index 3e39a427f..370a2631e 100644
+--- a/core/std/utf8.vive
++++ b/core/std/utf8.vive
+@@ -461,6 +461,51 @@ refused:
+   return err
+ end
+ 
++proc utf8_string_insert in text:Utf8String val at:word scalar:Utf8Scalar ok = err =
++  locals view:ref<Utf8String> boundary:word wire:word width:word encoded:ByteVector
++  ref.local view text
++  call utf8_string_is_char_boundary view at boundary else held
++  drop view
++  eq boundary 1 else refused
++  call utf8_scalar_encode scalar wire width ?
++  unpack text encoded
++  call byte_vector_insert_word encoded at wire width -> done restore
++done:
++  pack text encoded
++  return ok
++restore:
++  pack text encoded
++  return err
++held:
++  drop view
++refused:
++  return err
++end
++
++proc utf8_string_delete_range in text:Utf8String val first:word val stop:word ok = err =
++  locals held:ref<Utf8String> boundary:word encoded:ByteVector
++  le first stop else refused
++  ref.local held text
++  call utf8_string_is_char_boundary held first boundary else close
++  eq boundary 1 else close
++  drop boundary
++  call utf8_string_is_char_boundary held stop boundary else close
++  eq boundary 1 else close
++  drop held
++  unpack text encoded
++  call byte_vector_delete_range encoded first stop -> done restore
++done:
++  pack text encoded
++  return ok
++restore:
++  pack text encoded
++  return err
++close:
++  drop held
++refused:
++  return err
++end
++
+ proc utf8_string_append_range in text:Utf8String source:ref<Utf8String> val first:word val stop:word ok = err =
+   locals boundary:word input:ref<ByteVector> encoded:ByteVector count:word
+   le first stop else invalid
