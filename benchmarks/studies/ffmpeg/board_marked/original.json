@@ -1,0 +1,508 @@
+{
+  "decimal": {
+    "public-before": {
+      "64": 291,
+      "4096": 291
+    },
+    "private-donor": {
+      "64": 902,
+      "4096": 53318
+    },
+    "final-gcc": {
+      "64": 291,
+      "4096": 291
+    }
+  },
+  "sobel": [
+    {
+      "arm": "stock",
+      "repeat": 0,
+      "pid": 755701,
+      "instructions": 225560322,
+      "rows": 1078,
+      "pixels": 2067604,
+      "instructions_per_pixel": 109.09261251187365,
+      "full": "1078 rows, 2067604 exact original interior bytes"
+    },
+    {
+      "arm": "checked",
+      "repeat": 0,
+      "pid": 755902,
+      "instructions": 175994074,
+      "rows": 1078,
+      "pixels": 2067604,
+      "instructions_per_pixel": 85.11981694753928,
+      "full": "1078 rows, 2067604 exact original interior bytes"
+    },
+    {
+      "arm": "checked",
+      "repeat": 1,
+      "pid": 755928,
+      "instructions": 175994074,
+      "rows": 1078,
+      "pixels": 2067604,
+      "instructions_per_pixel": 85.11981694753928,
+      "full": "1078 rows, 2067604 exact original interior bytes"
+    },
+    {
+      "arm": "stock",
+      "repeat": 1,
+      "pid": 756078,
+      "instructions": 225560322,
+      "rows": 1078,
+      "pixels": 2067604,
+      "instructions_per_pixel": 109.09261251187365,
+      "full": "1078 rows, 2067604 exact original interior bytes"
+    }
+  ],
+  "lut": {
+    "1": {
+      "yuv420p": {
+        "stock": {
+          "Ir": 285588,
+          "root": "lut_planar_8bits",
+          "bytes": 73728,
+          "calls": {
+            "lut_planar_8bits": 4
+          }
+        },
+        "external": {
+          "Ir": 865704,
+          "root": "vive_lut_slice",
+          "bytes": 73728,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_inplace8": 768
+          }
+        },
+        "local": {
+          "Ir": 865704,
+          "root": "vive_lut_slice",
+          "bytes": 73728,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_inplace8": 768
+          }
+        }
+      },
+      "yuv420p10le": {
+        "stock": {
+          "Ir": 285936,
+          "root": "lut_planar_16bits",
+          "bytes": 147456,
+          "calls": {
+            "lut_planar_16bits": 4
+          }
+        },
+        "external": {
+          "Ir": 2290344,
+          "root": "vive_lut_slice",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_inplace16": 768
+          }
+        },
+        "local": {
+          "Ir": 2290344,
+          "root": "vive_lut_slice",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_inplace16": 768
+          }
+        }
+      },
+      "rgb24": {
+        "stock": {
+          "Ir": 522496,
+          "root": "lut_packed_8bits",
+          "bytes": 147456,
+          "calls": {
+            "lut_packed_8bits": 4
+          }
+        },
+        "external": {
+          "Ir": 2300876,
+          "root": "vive_lut_slice",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_rgb8_inplace": 384
+          }
+        },
+        "local": {
+          "Ir": 2203340,
+          "root": "vive_lut_slice",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_rgb8_inplace": 384
+          }
+        }
+      },
+      "rgba64le": {
+        "stock": {
+          "Ir": 670020,
+          "root": "lut_packed_16bits",
+          "bytes": 393216,
+          "calls": {
+            "lut_packed_16bits": 4
+          }
+        },
+        "external": {
+          "Ir": 5841740,
+          "root": "vive_lut_slice",
+          "bytes": 393216,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_rgba16_inplace": 384
+          }
+        },
+        "local": {
+          "Ir": 5596364,
+          "root": "vive_lut_slice",
+          "bytes": 393216,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_rgba16_inplace": 384
+          }
+        }
+      }
+    },
+    "2": {
+      "yuv420p": {
+        "stock": {
+          "Ir": 285588,
+          "root": "lut_planar_8bits",
+          "bytes": 73728,
+          "calls": {
+            "lut_planar_8bits": 4
+          }
+        },
+        "external": {
+          "Ir": 865704,
+          "root": "vive_lut_slice",
+          "bytes": 73728,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_inplace8": 768
+          }
+        },
+        "local": {
+          "Ir": 865704,
+          "root": "vive_lut_slice",
+          "bytes": 73728,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_inplace8": 768
+          }
+        }
+      },
+      "yuv420p10le": {
+        "stock": {
+          "Ir": 285936,
+          "root": "lut_planar_16bits",
+          "bytes": 147456,
+          "calls": {
+            "lut_planar_16bits": 4
+          }
+        },
+        "external": {
+          "Ir": 1620648,
+          "root": "vive_lut_slice",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_inplace16": 768
+          }
+        },
+        "local": {
+          "Ir": 1620648,
+          "root": "vive_lut_slice",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_inplace16": 768
+          }
+        }
+      },
+      "rgb24": {
+        "stock": {
+          "Ir": 522496,
+          "root": "lut_packed_8bits",
+          "bytes": 147456,
+          "calls": {
+            "lut_packed_8bits": 4
+          }
+        },
+        "external": {
+          "Ir": 1908044,
+          "root": "vive_lut_slice",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_rgb8_inplace": 384
+          }
+        },
+        "local": {
+          "Ir": 1808588,
+          "root": "vive_lut_slice",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_rgb8_inplace": 384,
+            "vive_lut_slice": 4
+          }
+        }
+      },
+      "rgba64le": {
+        "stock": {
+          "Ir": 670020,
+          "root": "lut_packed_16bits",
+          "bytes": 393216,
+          "calls": {
+            "lut_packed_16bits": 4
+          }
+        },
+        "external": {
+          "Ir": 2398412,
+          "root": "vive_lut_slice",
+          "bytes": 393216,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_rgba16_inplace": 384
+          }
+        },
+        "local": {
+          "Ir": 2299724,
+          "root": "vive_lut_slice",
+          "bytes": 393216,
+          "calls": {
+            "vive_lut_slice": 4,
+            "vive_lut_rgba16_inplace": 384
+          }
+        }
+      }
+    },
+    "3": {
+      "yuv420p": {
+        "stock": {
+          "Ir": 285588,
+          "root": "lut_planar_8bits",
+          "bytes": 73728,
+          "calls": {
+            "lut_planar_8bits": 4
+          }
+        },
+        "external": {
+          "Ir": 863192,
+          "root": "vive_lut_slice_planar8",
+          "bytes": 73728,
+          "calls": {
+            "vive_lut_inplace8": 768,
+            "vive_lut_slice_planar8": 4
+          }
+        },
+        "local": {
+          "Ir": 307532,
+          "root": "vive_lut_slice_planar8",
+          "bytes": 73728,
+          "calls": {
+            "vive_lut_slice_planar8": 4
+          }
+        }
+      },
+      "yuv420p10le": {
+        "stock": {
+          "Ir": 285936,
+          "root": "lut_planar_16bits",
+          "bytes": 147456,
+          "calls": {
+            "lut_planar_16bits": 4
+          }
+        },
+        "external": {
+          "Ir": 1618148,
+          "root": "vive_lut_slice_planar16",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_inplace16": 768,
+            "vive_lut_slice_planar16": 4
+          }
+        },
+        "local": {
+          "Ir": 616124,
+          "root": "vive_lut_slice_planar16",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice_planar16": 4
+          }
+        }
+      },
+      "rgb24": {
+        "stock": {
+          "Ir": 522496,
+          "root": "lut_packed_8bits",
+          "bytes": 147456,
+          "calls": {
+            "lut_packed_8bits": 4
+          }
+        },
+        "external": {
+          "Ir": 1906764,
+          "root": "vive_lut_slice_rgb8",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_rgb8_inplace": 384,
+            "vive_lut_slice_rgb8": 4
+          }
+        },
+        "local": {
+          "Ir": 753772,
+          "root": "vive_lut_slice_rgb8",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice_rgb8": 4
+          }
+        }
+      },
+      "rgba64le": {
+        "stock": {
+          "Ir": 670020,
+          "root": "lut_packed_16bits",
+          "bytes": 393216,
+          "calls": {
+            "lut_packed_16bits": 4
+          }
+        },
+        "external": {
+          "Ir": 2397132,
+          "root": "vive_lut_slice_rgba16",
+          "bytes": 393216,
+          "calls": {
+            "vive_lut_rgba16_inplace": 384,
+            "vive_lut_slice_rgba16": 4
+          }
+        },
+        "local": {
+          "Ir": 1237520,
+          "root": "vive_lut_slice_rgba16",
+          "bytes": 393216,
+          "calls": {
+            "vive_lut_slice_rgba16": 4
+          }
+        }
+      }
+    },
+    "7": {
+      "yuv420p": {
+        "stock": {
+          "Ir": 285588,
+          "root": "lut_planar_8bits",
+          "bytes": 73728,
+          "calls": {
+            "lut_planar_8bits": 4
+          }
+        },
+        "external": {
+          "Ir": 715736,
+          "root": "vive_lut_slice_planar8",
+          "bytes": 73728,
+          "calls": {
+            "vive_lut_slice_planar8": 4,
+            "vive_lut_inplace8": 768
+          }
+        },
+        "local": {
+          "Ir": 309080,
+          "root": "vive_lut_slice_planar8",
+          "bytes": 73728,
+          "calls": {
+            "vive_lut_slice_planar8": 4
+          }
+        }
+      },
+      "yuv420p10le": {
+        "stock": {
+          "Ir": 285936,
+          "root": "lut_planar_16bits",
+          "bytes": 147456,
+          "calls": {
+            "lut_planar_16bits": 4
+          }
+        },
+        "external": {
+          "Ir": 1323236,
+          "root": "vive_lut_slice_planar16",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_inplace16": 768,
+            "vive_lut_slice_planar16": 4
+          }
+        },
+        "local": {
+          "Ir": 309048,
+          "root": "vive_lut_slice_planar16",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice_planar16": 4
+          }
+        }
+      },
+      "rgb24": {
+        "stock": {
+          "Ir": 522496,
+          "root": "lut_packed_8bits",
+          "bytes": 147456,
+          "calls": {
+            "lut_packed_8bits": 4
+          }
+        },
+        "external": {
+          "Ir": 1609548,
+          "root": "vive_lut_slice_rgb8",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice_rgb8": 4,
+            "vive_lut_rgb8_inplace": 384
+          }
+        },
+        "local": {
+          "Ir": 655468,
+          "root": "vive_lut_slice_rgb8",
+          "bytes": 147456,
+          "calls": {
+            "vive_lut_slice_rgb8": 4
+          }
+        }
+      },
+      "rgba64le": {
+        "stock": {
+          "Ir": 670020,
+          "root": "lut_packed_16bits",
+          "bytes": 393216,
+          "calls": {
+            "lut_packed_16bits": 4
+          }
+        },
+        "external": {
+          "Ir": 2101068,
+          "root": "vive_lut_slice_rgba16",
+          "bytes": 393216,
+          "calls": {
+            "vive_lut_slice_rgba16": 4,
+            "vive_lut_rgba16_inplace": 384
+          }
+        },
+        "local": {
+          "Ir": 1092344,
+          "root": "vive_lut_slice_rgba16",
+          "bytes": 393216,
+          "calls": {
+            "vive_lut_slice_rgba16": 4
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,129 @@
+diff --git a/core/Vive/Values/ByteLayout.lean b/core/Vive/Values/ByteLayout.lean
+index d9ca80d7ec..613053c8c4 100644
+--- a/core/Vive/Values/ByteLayout.lean
++++ b/core/Vive/Values/ByteLayout.lean
+@@ -11,6 +11,10 @@ def ByteLayout.parse : String → Result ByteLayout
+   | "u64le" => .ok .u64le | "u64be" => .ok .u64be
+   | s => .error s!"unknown byte layout '{s}'"
+ 
++def ByteLayout.spelling (layout : ByteLayout) : String :=
++  if layout == .u8 then "u8"
++  else "u" ++ toString (8 * layout.bytes) ++ (if layout.bigEndian then "be" else "le")
++
+ def ByteLayout.shiftAt (layout : ByteLayout) (offset : Nat) :=
+   8 * (if layout.bigEndian then layout.bytes - 1 - offset else offset)
+ 
+diff --git a/core/Vive/Values/ByteMap.lean b/core/Vive/Values/ByteMap.lean
+index 79f3ead8b0..23786e0b3b 100644
+--- a/core/Vive/Values/ByteMap.lean
++++ b/core/Vive/Values/ByteMap.lean
+@@ -16,17 +16,6 @@ theorem reverseElementBounds {i count width len : Nat} (inside : i < count)
+     _ ≤ count * width := Nat.mul_le_mul_right width h
+     _ ≤ len := fits
+ 
+-private def loadElement (layout : ByteLayout) (view : String) : List String :=
+-  "set sample 0" :: (List.range layout.bytes).flatMap fun i =>
+-    [s!"bytes.load byte {view} read else refused", s!"shl byte byte {layout.shiftAt i}",
+-     "xor sample sample byte", "add read read 1"]
+-
+-private def storeElement (layout : ByteLayout) (view : String) : List String :=
+-  let fits := if layout.bytes == 8 then [] else [s!"le sample {2 ^ (8 * layout.bytes) - 1} else refused"]
+-  fits ++ (List.range layout.bytes).flatMap fun i =>
+-    [s!"shr byte sample {layout.shiftAt i}", "and byte byte 255",
+-     s!"bytes.store {view} written byte else refused", "add written written 1"]
+-
+ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+   let slot := fun (name : String) (ty : Ty) (live : Bool) =>
+     ({ name, ty, live, location := some location } : Slot)
+@@ -50,7 +39,10 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
+       "eq residue 0 else refused"] ++
+       capacity ++ ["set read 0", "set written 0"]),
+     ("loop", [more]),
+-    ("element", index ++ loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
++    ("element", index ++ [s!"bytes.read sample {src} read {spec.input.spelling} else refused",
++      s!"add read read {spec.input.bytes}"] ++ invoke ++
++      [s!"bytes.write {dst} written {spec.output.spelling} sample else refused",
++       s!"add written written {spec.output.bytes}", "jump loop"]),
+     ("done", ["set out written", "return ok"]),
+     ("refused", ["return err"])]
+   let mut labels := []
+@@ -61,7 +53,7 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
+       body := body.push { location, words := line.splitOn " " }
+   let inputs := views ++ spec.capture.toList.map (fun c => slot "context" c.ty true)
+   let names := inputs.map (·.name)
+-  let locals := ["length", "count", "residue", "read", "written", "sample", "byte"] ++
++  let locals := ["length", "count", "residue", "read", "written", "sample"] ++
+     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])
+   return {
+     name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
+diff --git a/core/Vive/Values/IdentityMap.lean b/core/Vive/Values/IdentityMap.lean
+index 085fc53c69..f30284673d 100644
+--- a/core/Vive/Values/IdentityMap.lean
++++ b/core/Vive/Values/IdentityMap.lean
+@@ -6,31 +6,19 @@ namespace Vive.Values.IdentityMap
+ open Reference Reference.Machine
+ 
+ private inductive Element where
+-  | zero (sample : Nat)
+-  | read (byte view index : Nat)
+-  | shl (byte : Nat) (bits : UInt64)
+-  | combine (sample byte : Nat)
+-  | bump (index : Nat)
++  | read (sample view index : Nat) (layout : ByteLayout)
++  | bump (index : Nat) (amount : UInt64)
+   | capture (arg context : Nat)
+   | call (name : String) (args : List Nat)
+-  | fits (sample : Nat) (limit : UInt64)
+-  | shr (byte sample : Nat) (bits : UInt64)
+-  | mask (byte : Nat)
+-  | store (view index byte : Nat)
+-  deriving DecidableEq
++  | store (view index sample : Nat) (layout : ByteLayout)
++  deriving BEq
+ 
+ private def element : Op → Option Element
+-  | .set s (.lit 0) => some (.zero s)
+-  | .byteLoad b s (.reg i) .u8 => some (.read b s i)
+-  | .bin .shl b (.reg x) (.lit k) => if x == b then some (.shl b k) else none
+-  | .bin .xor s (.reg x) (.reg b) => if x == s then some (.combine s b) else none
+-  | .bin .add d (.reg i) (.lit 1) => if d == i then some (.bump d) else none
++  | .byteLoad s v (.reg i) layout => some (.read s v i layout)
++  | .bin .add d (.reg i) (.lit n) => if d == i then some (.bump d n) else none
+   | .set a (.reg c) => some (.capture a c)
+   | .call f [] args [] => some (.call f args)
+-  | .cmp .le (.reg s) (.lit k) => some (.fits s k)
+-  | .bin .shr b (.reg s) (.lit k) => some (.shr b s k)
+-  | .bin .band b (.reg x) (.lit 255) => if x == b then some (.mask b) else none
+-  | .byteStore d (.reg i) (.reg b) .u8 => some (.store d i b)
++  | .byteStore d (.reg i) (.reg s) layout => some (.store d i s layout)
+   | _ => none
+ 
+ private def formAt (p : CheckedProc) (pc : Nat) : Option Element := do
+@@ -67,22 +55,19 @@ def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := d
+   let .step (.cmp .lt (.reg read) (.reg length)) body finish ← p.code[head]? | none
+   let .step (.set out (.reg written)) ret _ ← p.code[finish]? | none
+   let .ret true ← p.code[ret]? | none
+-  let .zero sample ← formAt p body | none
+-  let .read byte src index ← formAt p (body+1) | none
+-  guard (src == 0 && index == read)
+-  let before := Element.zero sample :: (List.range spec.input.bytes).flatMap fun j =>
+-    [.read byte src read, .shl byte (spec.input.shiftAt j).toUInt64, .combine sample byte, .bump read]
++  let .read sample src index layout ← formAt p body | none
++  guard (src == 0 && index == read && layout == spec.input)
++  let before := [Element.read sample src read spec.input, .bump read spec.input.bytes.toUInt64]
+   let dst := if spec.inPlace then 0 else 1
+   let context := dst+1
+-  let mut locals := [read,written,length,sample,byte]
++  let mut locals := [read,written,length,sample]
+   let invoke ← if spec.capture == some .word then do
+     let .capture arg ctx ← formAt p (body+before.length) | none
+     guard (ctx == context)
+     locals := arg :: locals
+     pure [.capture arg context,.call spec.mapper [sample,arg]]
+   else pure [.call spec.mapper [sample]]
+-  let after := Element.fits sample spec.output.maxValue :: (List.range spec.output.bytes).flatMap fun j =>
+-    [.shr byte sample (spec.output.shiftAt j).toUInt64, .mask byte, .store dst written byte, .bump written]
++  let after := [Element.store dst written sample spec.output, .bump written spec.output.bytes.toUInt64]
+   let ops := before ++ invoke ++ after
+   guard (out+1 == p.decl.args.length && locals.Nodup &&
+     locals.all fun j => p.decl.args.length ≤ j && (p.decl.slots[j]?).any (·.ty == .word))

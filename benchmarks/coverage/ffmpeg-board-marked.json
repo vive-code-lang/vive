@@ -1,0 +1,86 @@
+[
+  {
+    "id": "ffmpeg-matroska-decimal-overflow-instructions",
+    "source": "2179f79cfdef188071ea4e763c79852d96cf2a01:ports/ffmpeg/mkv_mux/duration.vive",
+    "title": "Matroska tag duration decimal overflow",
+    "components": [
+      "ffmpeg",
+      "core"
+    ],
+    "metrics": [
+      "marked guest instructions",
+      "complete checked output"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/board_marked/README.md",
+      "benchmarks/studies/ffmpeg/board_marked/original.json",
+      "benchmarks/studies/ffmpeg/board_marked/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "One marked original tag parser call on 64 or 4,096 overflow digits, with both strict implementations, the saturating donor and the shipping compiler pair.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/board_marked/run.py",
+        "decimal"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-sobel-multiview-instructions",
+    "source": "f1fc28fed5e1450c1caa1d04ff08f7180c7ec3dc:core/Vive/Values/Optimize/ByteLoops.lean",
+    "title": "Full-width ICL Sobel multiview row versioning",
+    "components": [
+      "ffmpeg",
+      "core"
+    ],
+    "metrics": [
+      "marked guest instructions",
+      "complete checked output"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/board_marked/README.md",
+      "benchmarks/studies/ffmpeg/board_marked/original.json",
+      "benchmarks/studies/ffmpeg/board_marked/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "The earlier and versioned checked ICL FMA row, with the same issued source on both shipping compilers. Default 64 interior rows at HD width. Full runs compare 2,067,604 interior pixels and repeat each arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/board_marked/run.py",
+        "sobel"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-registered-lut-instructions",
+    "source": "3cab5ec8103c83094e5532ee0e3a1697aa0284f4:ports/ffmpeg/avutil/local_exports.py",
+    "title": "Registered FFmpeg planar and packed lookup-table callbacks",
+    "components": [
+      "ffmpeg",
+      "core"
+    ],
+    "metrics": [
+      "marked guest instructions",
+      "complete checked output"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/board_marked/README.md",
+      "benchmarks/studies/ffmpeg/board_marked/original.json",
+      "benchmarks/studies/ffmpeg/board_marked/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Four original 128\u00d796 frames per stock, external or caller-local process. The default selects RGB24 on stock, the two historical placements and both shipping caller-local programs. Full replays the four original source/compiler stages and both shipping compilers on all four formats.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/board_marked/run.py",
+        "lut"
+      ]
+    }
+  }
+]

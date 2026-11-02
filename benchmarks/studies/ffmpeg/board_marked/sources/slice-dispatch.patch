@@ -1,0 +1,96 @@
+diff --git a/ports/ffmpeg/avfilter/lut/lut_adapter.h b/ports/ffmpeg/avfilter/lut/lut_adapter.h
+index 7e1b8b4e31..ef4da63ec5 100644
+--- a/ports/ffmpeg/avfilter/lut/lut_adapter.h
++++ b/ports/ffmpeg/avfilter/lut/lut_adapter.h
+@@ -7,41 +7,35 @@
+ #include "vive_lut.h"
+ #endif
+ 
+-typedef struct {
+-    ViveLutCopy *copy;
+-    ViveLutUpdate *update;
+-    size_t pixel_bytes;
+-} ViveLutRow;
+-
+ typedef struct {
+     AVFrame *input, *output;
+-    const ViveLutRow *row;
+-    int packed;
+     atomic_int error;
+ } ViveLutJob;
+ 
+-static int vive_lut_slice(AVFilterContext *ctx, void *arg, int job, int jobs)
++static av_always_inline int vive_lut_rows(AVFilterContext *ctx, void *arg, int job, int jobs,
++                                         ViveLutCopy *copy, ViveLutUpdate *update,
++                                         size_t pixel_bytes, int packed)
+ {
+     LutContext *s = ctx->priv;
+     const AVFilterLink *link = ctx->inputs[0];
+     ViveLutJob *work = arg;
+     AVFrame *in = work->input, *out = work->output;
+-    for (int p = 0; p < (work->packed ? 1 : 4) && in->data[p] && in->linesize[p]; ++p) {
++    for (int p = 0; p < (packed ? 1 : 4) && in->data[p] && in->linesize[p]; ++p) {
+         int chroma = p == 1 || p == 2;
+-        int h = work->packed ? in->height : AV_CEIL_RSHIFT(link->h, chroma ? s->vsub : 0);
++        int h = packed ? in->height : AV_CEIL_RSHIFT(link->h, chroma ? s->vsub : 0);
+         int w = AV_CEIL_RSHIFT(link->w, chroma ? s->hsub : 0);
+-        size_t bytes = (size_t)w * work->row->pixel_bytes;
++        size_t bytes = (size_t)w * pixel_bytes;
+         const uint8_t *table = (const uint8_t *)s->lut[p];
+-        size_t table_size = work->packed ? sizeof(s->lut) : sizeof(s->lut[p]);
++        size_t table_size = packed ? sizeof(s->lut) : sizeof(s->lut[p]);
+         for (int y = h * job / jobs; y < h * (job + 1) / jobs; ++y) {
+             uint8_t *dst = out->data[p] + (ptrdiff_t)y * out->linesize[p];
+             uint64_t written;
+             bool ok;
+             if (in == out) {
+-                ok = work->row->update(dst, bytes, table, table_size, &written);
++                ok = update(dst, bytes, table, table_size, &written);
+             } else {
+                 const uint8_t *src = in->data[p] + (ptrdiff_t)y * in->linesize[p];
+-                ok = work->row->copy(src, bytes, dst, bytes, table, table_size, &written);
++                ok = copy(src, bytes, dst, bytes, table, table_size, &written);
+             }
+             if (!ok) {
+                 atomic_store(&work->error, AVERROR(EINVAL));
+@@ -52,21 +46,29 @@ static int vive_lut_slice(AVFilterContext *ctx, void *arg, int job, int jobs)
+     return 0;
+ }
+ 
++#define VIVE_LUT_SLICE(name, copy, update, width, packed) \
++    static int vive_lut_slice_##name(AVFilterContext *ctx, void *arg, int job, int jobs) \
++    { return vive_lut_rows(ctx, arg, job, jobs, copy, update, width, packed); }
++
++VIVE_LUT_SLICE(planar8, vive_lut_row8, vive_lut_inplace8, 1, 0)
++VIVE_LUT_SLICE(planar16, vive_lut_row16, vive_lut_inplace16, 2, 0)
++VIVE_LUT_SLICE(rgb8, vive_lut_rgb8, vive_lut_rgb8_inplace, 3, 1)
++VIVE_LUT_SLICE(rgba8, vive_lut_rgba8, vive_lut_rgba8_inplace, 4, 1)
++VIVE_LUT_SLICE(rgb16, vive_lut_rgb16, vive_lut_rgb16_inplace, 6, 1)
++VIVE_LUT_SLICE(rgba16, vive_lut_rgba16, vive_lut_rgba16_inplace, 8, 1)
++#undef VIVE_LUT_SLICE
++
+ static int vive_lut_filter(AVFilterContext *ctx, const LutContext *s, AVFrame *in, AVFrame *out)
+ {
+-    static const ViveLutRow planar[] = {
+-        {vive_lut_row8, vive_lut_inplace8, 1},
+-        {vive_lut_row16, vive_lut_inplace16, 2},
+-    };
+-    static const ViveLutRow rgb[][2] = {
+-        {{vive_lut_rgb8, vive_lut_rgb8_inplace, 3}, {vive_lut_rgba8, vive_lut_rgba8_inplace, 4}},
+-        {{vive_lut_rgb16, vive_lut_rgb16_inplace, 6}, {vive_lut_rgba16, vive_lut_rgba16_inplace, 8}},
++    static avfilter_action_func *const planar[] = {vive_lut_slice_planar8, vive_lut_slice_planar16};
++    static avfilter_action_func *const rgb[][2] = {
++        {vive_lut_slice_rgb8, vive_lut_slice_rgba8}, {vive_lut_slice_rgb16, vive_lut_slice_rgba16},
+     };
+-    int packed = s->is_rgb && !s->is_planar;
+-    const ViveLutRow *row = packed ? &rgb[s->is_16bit][s->step == 4] : &planar[s->is_16bit];
+-    ViveLutJob work = {.input = in, .output = out, .row = row, .packed = packed};
++    avfilter_action_func *slice = s->is_rgb && !s->is_planar ?
++        rgb[s->is_16bit][s->step == 4] : planar[s->is_16bit];
++    ViveLutJob work = {.input = in, .output = out};
+     atomic_init(&work.error, 0);
+-    ff_filter_execute(ctx, vive_lut_slice, &work, NULL, FFMIN(in->height, ff_filter_get_nb_threads(ctx)));
++    ff_filter_execute(ctx, slice, &work, NULL, FFMIN(in->height, ff_filter_get_nb_threads(ctx)));
+     return atomic_load(&work.error);
+ }
+ #endif
