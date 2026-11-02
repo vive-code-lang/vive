@@ -2099,10 +2099,11 @@
     ],
     "evidence": [
       "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
-      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-decoder-original.json.gz"
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-decoder-original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/decoder-cohorts.json.gz"
     ],
     "cases": [],
-    "scope": "Execute the original R50 or R51 clients and compare complete table or frame outputs before timing. The fixed-address study rechecks all 2,205 text addresses.",
+    "scope": "Execute the original R50 or R51 clients and compare complete table or frame outputs before timing. The fixed-address study rechecks all 2,205 text addresses. With --capsule, the restored c, vive and public-provider clients consume all four films in one interval. With --cache, stock, previous, before and after run each film separately. Both schedules use eight admitted groups per seed.",
     "replay": {
       "cwd": ".",
       "argv": [
