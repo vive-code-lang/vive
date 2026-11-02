@@ -312,6 +312,32 @@
     }
   },
   {
+    "id": "ffmpeg-port-subtitle-subrip-render",
+    "source": "FFmpeg registered SubRip style rendering in three encoder registrations",
+    "title": "SubRip style rendering in three encoder registrations",
+    "metrics": [
+      "guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/subrip-render/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/subrip-render/cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/subrip-render/original-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/subrip-render/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered subRip style rendering in three encoder registrations. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls. The archived release and Git-origin programs were independently rerun.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "subtitle-subrip-render"
+      ]
+    }
+  },
+  {
     "id": "ffmpeg-port-subtitle-subrip-reader",
     "source": "FFmpeg registered SubRip demuxer line extent and packet emission",
     "title": "SubRip demuxer line extent and packet emission",
