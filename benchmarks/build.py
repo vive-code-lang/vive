@@ -1,5 +1,6 @@
 """Prepare portable generated C, then compile all arms with the target's native tools."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import sys
 import tempfile
 
 from .catalog import MODULE, ROOT, case_rows
+from .toolchain_sources import issuer_lock
 
 
 def command(args, *, cwd=None, env=None, log=None):
@@ -40,6 +42,25 @@ def lake_for(core, requested):
     if cached.is_file():
         return str(cached)
     raise ValueError(f"Install Lean {version} with elan or pass --lake /path/to/lake")
+
+
+def build_compiler(core, lake):
+    compiler = core / ".lake/build/bin/nativeC"
+    env = os.environ.copy()
+    if os.path.dirname(lake):
+        env["PATH"] = str(Path(lake).resolve().parent) + os.pathsep + env["PATH"]
+    darwin = platform.system() == "Darwin"
+    if darwin:
+        env.setdefault("MACOSX_DEPLOYMENT_TARGET", "14.0")
+    with issuer_lock(compiler) if darwin else nullcontext():
+        if darwin and compiler.is_file():
+            # Lake can reuse an image linked for macOS 99. Relink only the failed executable.
+            cached = subprocess.run([compiler, "--help"], cwd=core, env=env,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            if cached.returncode < 0 and b"__DATA_CONST segment missing SG_READ_ONLY flag" in cached.stderr:
+                compiler.unlink()
+        command([lake, "build", "nativeC"], cwd=core, env=env)
+    return compiler
 
 
 def freeze_kernel(kernel, dest, source_dir, *, lake=None):
@@ -81,14 +102,7 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
     compilers = {}
     for arm, checkout in checkouts.items():
         core = checkout.resolve() / "core"
-        executable = lakes[arm]
-        env = os.environ.copy()
-        if platform.system() == "Darwin":
-            env.setdefault("MACOSX_DEPLOYMENT_TARGET", "14.0")
-        if os.path.dirname(executable):
-            env["PATH"] = str(Path(executable).resolve().parent) + os.pathsep + env["PATH"]
-        command([executable, "build", "nativeC"], cwd=core, env=env)
-        compiler = core / ".lake/build/bin/nativeC"
+        compiler = build_compiler(core, lakes[arm])
         # The released standard library records which source spelling this compiler accepts.
         directive = "import storage" in (core / "std/bit_reader_le.vive").read_text().splitlines()
         meta["compilers"][arm] = {"revision": revision(checkout), "storage_directive": directive,

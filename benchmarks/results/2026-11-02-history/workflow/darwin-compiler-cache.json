@@ -1,0 +1,102 @@
+{
+  "base": "abecb1dbb6433a2016388a1f9fe9becdd7ae7385",
+  "workload": "opt-mirror-digest",
+  "observations": [
+    {
+      "label": "automatic-default",
+      "seconds": 3.032495917,
+      "environment_target": null,
+      "matches_full_run": {
+        "before": true,
+        "after": true
+      },
+      "initial_target": "99.0",
+      "final_targets": {
+        "before": "14.0",
+        "after": "14.0"
+      },
+      "retained_executable": {
+        "before": false,
+        "after": false
+      }
+    },
+    {
+      "label": "valid-default-reuse",
+      "seconds": 0.527184625,
+      "environment_target": null,
+      "matches_full_run": {
+        "before": true,
+        "after": true
+      },
+      "initial_target": "14.0",
+      "final_targets": {
+        "before": "14.0",
+        "after": "14.0"
+      },
+      "retained_executable": {
+        "before": true,
+        "after": true
+      }
+    },
+    {
+      "label": "automatic-explicit",
+      "seconds": 2.456528375,
+      "environment_target": "14.5",
+      "matches_full_run": {
+        "before": true,
+        "after": true
+      },
+      "initial_target": "99.0",
+      "final_targets": {
+        "before": "14.5",
+        "after": "14.5"
+      },
+      "retained_executable": {
+        "before": false,
+        "after": false
+      }
+    },
+    {
+      "label": "valid-explicit-reuse",
+      "seconds": 0.602920916,
+      "environment_target": "14.5",
+      "matches_full_run": {
+        "before": true,
+        "after": true
+      },
+      "initial_target": "14.5",
+      "final_targets": {
+        "before": "14.5",
+        "after": "14.5"
+      },
+      "retained_executable": {
+        "before": true,
+        "after": true
+      }
+    }
+  ],
+  "two_simultaneous_prepares": [
+    {
+      "label": "concurrent-a",
+      "seconds": 2.142846542,
+      "environment_target": null,
+      "matches_full_run": {
+        "before": true,
+        "after": true
+      }
+    },
+    {
+      "label": "concurrent-b",
+      "seconds": 1.914661042,
+      "environment_target": null,
+      "matches_full_run": {
+        "before": true,
+        "after": true
+      }
+    }
+  ],
+  "unchanged_cached_objects_and_olean": {
+    "before": 1057,
+    "after": 1200
+  }
+}
