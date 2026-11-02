@@ -121,7 +121,7 @@ def main():
                     assert helper in error and any(word in error.lower() for word in ('unknown','private','visible','not found','undefined'))
                     data['refusals'].append(dict(group=label,kind='outside-private-helper',detected=True))
                 data['groups'].append(dict(group=label,scenario=scenario,calls=calls,products=products,libraries=libraries,reply=json.loads(norm(json.dumps(reply))),
-                    manifest=manifest,independent_revision=inspection['revision']));save()
+                    manifest=manifest,core_module_source=module.read_text(),independent_revision=inspection['revision']));save()
         directory=out/'plain-inline';wrong=out/'wrong-root'
         assert not run('wrong-root-admitted',[native,'export-many',directory/'exports.vive',wrong,'bundle_entry_2','vive_square'])
         binary=wrong/'observe'

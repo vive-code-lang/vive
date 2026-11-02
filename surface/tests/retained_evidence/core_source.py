@@ -23,5 +23,6 @@ def matches_fixture(path, captured):
     return current == captured or (path.suffix == '.vive' and current == declarations(captured.decode()).encode())
 
 
-def admitted(receipt):
-    return re.fullmatch(r'checked [1-9][0-9]* (?:typed )?procedures\n', receipt) is not None
+def admitted(receipt, *, count=None):
+    match = re.fullmatch(r'checked ([1-9][0-9]*) (?:typed )?procedures\n', receipt)
+    return match is not None and (count is None or int(match[1]) == count)

@@ -3,6 +3,7 @@ import json
 import re
 
 from surface.tests.operations.retire.evidence import commands, passed
+from surface.tests.retained_evidence.core_source import admitted
 from .check import ROOT, HERE, PROFILES, ENVIRONMENT, expected_rows
 
 
@@ -170,7 +171,7 @@ def validate(record, *, source=None, compact_core=False, module_source=False, pu
         entry = directory + '/entry.vive'
         checked = row(key + '-check', ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', entry])
         count = 25 if key == 'hand-core' or record.get('direct_entry') else 26
-        assert checked['stdout'].strip() == f'checked {count} typed procedures'
+        assert admitted(checked['stdout'], count=count)
         reference, native = expected_rows(base, variant)
         assert row(key + '-reference', ['$LEAN', '--run', directory + '/Trace.lean', entry])['stdout'] == reference
         export = row(key + '-export', ['$VIVE_ROOT/core/.lake/build/bin/nativeC', 'export', entry, 'probe', 'vive_finish_probe'])

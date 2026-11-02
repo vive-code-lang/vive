@@ -3,7 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
-from surface.tests.retained_evidence.core_source import admitted
+from surface.tests.retained_evidence.core_source import admitted, declarations
 
 HERE = Path(__file__).resolve().parent
 BASE = '$VIVE_ROOT/surface/tests/libraries/multi-output/admission'
@@ -62,7 +62,7 @@ def validate(data):
         provider, source = directory + '/provider.vive', directory + '/source.vive'
         assert case['provider'] == frozen['provider'] and case['source'] == frozen['source']
         checked = command(name + '-provider-check', [CORE + 'vive', 'check', provider])
-        assert admitted( checked['stdout'])
+        assert admitted(checked['stdout'])
         query = command(name + '-declarations', [CORE + 'declarations', provider])
         interface = json.loads(query['stdout'])
         assert case['interface'] == interface
@@ -122,7 +122,7 @@ def validate(data):
                 assert reply['source'] == frozen['source'] and reply['api'] == api
                 assert (reply['inputs'], reply['outputs'], reply['storage'], reply['calls']) == (1, 1 if empty else 2, storage, calls)
                 core = emission['core']
-                assert core.startswith('import storage\nimport provider.vive\n') and core.endswith('end\n')
+                assert declarations(core).startswith('import provider.vive\n') and core.endswith('end\n')
                 headers = [line for line in core.splitlines() if line.startswith('proc surface_export ')]
                 assert len(headers) == 1 and 'call deliver ' in core
                 formals = headers[0].split(' ok ', 1)[0]

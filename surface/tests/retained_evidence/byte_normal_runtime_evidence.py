@@ -98,7 +98,7 @@ def validate(data):
         assert emitted['argv'][0:2] == ['$VIVE_ROOT/surface/vive', 'emit-core-export']
         assert emitted['argv'][emitted['argv'].index('--calls') + 1] == calls
         assert command(label + '-emit') == ''
-        assert admitted( command(label + '-check'))
+        assert admitted(command(label + '-check'))
         assert ':bytes' in artifact['core'] and ':mutbytes' not in artifact['core']
         assert artifact['map']['mappings'] and all(1 <= m['core_line'] <= len(artifact['core'].splitlines()) for m in artifact['map']['mappings'])
         if label.endswith('-edited'):

@@ -36,7 +36,7 @@ def validate(data):
     command('python-version', ['$VIVE_ROOT/.venv/bin/python', '--version'])
     command('lean-version', ['$LAKE', 'env', 'lean', '--version'], cwd='$VIVE_ROOT/core')
     checked = command('provider-check', [CORE + 'vive', 'check', provider])
-    assert admitted( checked)
+    assert admitted(checked)
     interface = json.loads(command('provider-query', [CORE + 'declarations', provider]))
     assert interface == data['interface']
     selected, = [p for p in interface['procedures'] if p['name'] == corpus['query_contract']['name']]

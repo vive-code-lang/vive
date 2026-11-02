@@ -62,7 +62,7 @@ def validate(data):
                 assert reply['diagnostic']['code'] == row['diagnostic']
             elif action in ('inline', 'shared'):
                 assert output == ''
-                assert admitted( command(row['id'] + '-' + action + '-Core-check',
+                assert admitted(command(row['id'] + '-' + action + '-Core-check',
                     [CORE + 'vive', 'check', directory + '/' + action + '.vive']))
         if row['core_exit'] == 0 and row['source_exit']:
             reply = json.loads(command(row['id'] + '-repair', ['$VIVE_ROOT/surface/vive', 'edit', 'inspect', source,

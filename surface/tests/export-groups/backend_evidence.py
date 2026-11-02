@@ -3,17 +3,20 @@ import json
 import re
 import statistics
 
+from surface.tests.retained_evidence.core_source import declarations
 from .bundle_evidence import validate_flow
 from .evidence import HERE,PREFIX,BIN
 
 
-def validate(data):
+def validate(data, *, qualification=None):
     assert data['route']=='matched-bundle-backend-costs-v1' and data['status']=='passed' and data['source_dirty'] is False
     assert data['freeze']=='ddc5fcd5'
     for field in ('whole_agent_gate','runtime_measurement','application_size_claim'):assert data[field] is False
     for field in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',data[field])
     assert data['machine']['pinned_cpu'] in data['machine']['available_affinity']
-    prior=json.loads((HERE.parents[2]/'docs/research/results/export-groups/bundle-normal.json').read_text());validate_flow(prior)
+    prior = qualification if qualification is not None else json.loads(
+        (HERE.parents[2] / 'docs/research/results/export-groups/bundle-normal.json').read_text())
+    validate_flow(prior)
     assert prior['mode']=='normal' and data['qualification_source']==prior['source_revision']
     controls={r['group']:r for r in prior['groups']};qualified={r['label']:r for r in prior['commands']}
     commands={r['label']:r for r in data['commands']};assert len(commands)==len(data['commands'])==360
@@ -62,7 +65,10 @@ def validate(data):
         files={f['path']:f['bytes'] for f in row['emitted_files']}
         assert len(files)==len(row['emitted_files']) and set(files)==expected and all(v>0 for v in files.values())
         assert files['manifest.json']==len((json.dumps(control['manifest'],indent=2)+'\n').encode())
-        assert files['exports.vive']==len(('import storage\n'+''.join('import '+p['core']+'\n' for p in products)).encode())
+        imports = ''.join('import ' + p['core'] + '\n' for p in products)
+        module_source = control.get('core_module_source', 'import storage\n' + imports)
+        assert declarations(module_source) == imports
+        assert files['exports.vive'] == len(module_source.encode())
         for p in products:assert files[p['core'].removesuffix('.vive')+'.map.json']==len((json.dumps(p['mappings'],indent=2)+'\n').encode())
         generated=[dict(path=p['symbol']+'.c',bytes=qualified[row['family']+'-'+row['calls']+'-'+p['entry']+'-separate']['stdout_bytes']) for p in products]
         assert row['generated_files']==sorted(generated,key=lambda r:r['path'])

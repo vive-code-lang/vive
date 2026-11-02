@@ -43,7 +43,7 @@ def validate(data):
         assert module['source_before'] == module['source_after'] == family['source']
         assert module['source_mode_before'] == module['source_mode_after'] == 0o640
         checked = command(name + '-provider-check', [CORE + 'vive', 'check', provider])
-        assert admitted( checked)
+        assert admitted(checked)
         counts['provider_checks'] += 1
         interface = json.loads(command(name + '-provider-query', [CORE + 'declarations', provider]))
         assert module['interface'] == interface and [p['name'] for p in interface['procedures']] == ['deliver']

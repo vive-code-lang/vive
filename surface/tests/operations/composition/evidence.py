@@ -34,7 +34,7 @@ def validate_source(record, *, compact=False):
             assert receipt['argv'] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check', path]
             if mode == 'positive':
                 assert receipt['exit_code'] == 0 and not receipt['stderr']
-                assert admitted( receipt['stdout'])
+                assert admitted(receipt['stdout'])
             else:
                 assert receipt['exit_code'] == 1 and not receipt['stdout']
                 assert case['diagnostic'] in receipt['stderr']

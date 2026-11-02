@@ -16,6 +16,7 @@ ROOT=HERE.parents[2]
 sys.path.insert(0,str(ROOT))
 measurement=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.costs.measurement')
 evidence=importlib.import_module('surface.tests.export-groups.bundle_evidence')
+backend_evidence=importlib.import_module('surface.tests.export-groups.backend_evidence')
 
 
 def main():
@@ -102,7 +103,10 @@ def main():
                     median_paired_ratio=statistics.median(ratios),bulk_faster_pairs=sum(r<1 for r in ratios),
                     export_ratios=exports,median_export_ratio=statistics.median(exports))
         assert len(data['groups'])==72 and len(data['commands'])==360
-        data['status']='passed';save();print(json.dumps(data['summary'],indent=2))
+        data['status']='passed'
+        backend_evidence.validate(data, qualification=prior)
+        save()
+        print(json.dumps(data['summary'], indent=2))
     except BaseException:
         data['status']='failed';save();raise
 
