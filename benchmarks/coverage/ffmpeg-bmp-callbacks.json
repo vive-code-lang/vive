@@ -1,0 +1,24 @@
+[
+  {
+    "id": "ffmpeg-bmp-registered-callbacks",
+    "title": "Registered BMP parser, decoder and encoder guest instructions",
+    "source": "ports/ffmpeg/bmp/instructions-result.json",
+    "metrics": ["registered_callback_guest_instructions", "callback_calls", "missing_symbol_guest_instructions", "complete_output_bytes"],
+    "scope": "R23 FFprobe packet-size parsing and FFmpeg decode/encode through the stock, external and caller-local BMP registrations. The full original streams cover eleven media operations, 33 positive callback profiles and three absent-symbol controls.",
+    "cases": [],
+    "evidence": ["benchmarks/studies/ffmpeg/reservation_products/images/bmp/callback-qualification.json"],
+    "command": {"cwd": ".", "argv": ["python3", "ports/ffmpeg/bmp/instructions.py", "--work", "timing-full", "--out", "instruction-traces", "--stock", "stock", "--external", "bmp-final-primary", "--local", "bmp-final-local"]},
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/ffmpeg/reservation_products/images/bmp/callbacks.py", "r23"]}
+  },
+  {
+    "id": "ffmpeg-bmp-encoder-helper-instructions",
+    "title": "Registered BMP palette mapping and padded-row guest instructions",
+    "source": "ports/ffmpeg/bmp/padded-rows.json",
+    "metrics": ["bmp_encode_frame_guest_instructions", "palette_exclusive_guest_instructions", "row_exclusive_guest_instructions", "callback_calls", "complete_output_bytes"],
+    "scope": "R24 compares the registered stock, baseline, mapped-palette and padded-row encoder. The source build also exposes the external mapped and padded registrations. RLE4/RLE8-derived PAL8 frames and the original 641×361 BGR24 control use the original complete FFmpeg encode command.",
+    "cases": [],
+    "evidence": ["benchmarks/studies/ffmpeg/reservation_products/images/bmp/callback-qualification.json"],
+    "command": {"cwd": ".", "argv": ["python3", "ports/ffmpeg/bmp/instructions.py", "--work", "timing-full", "--out", "rowsmap-ir", "--stock", "stock", "--external", "bmp-rowsmap-primary", "--local", "bmp-rowsmap-local"]},
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/ffmpeg/reservation_products/images/bmp/callbacks.py", "r24"]}
+  }
+]
