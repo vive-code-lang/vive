@@ -1,0 +1,29 @@
+# Surface performance studies
+
+Use `./benchmarks/bench run surface-av1-header` for a native comparison. The runner lowers the original Surface client once and passes the same Core to both compiler revisions. All four arms check all 4,381 historical AV1 headers before timing calls through the same pointer ABI. The C++ and Rust implementations also run the original host-alias controls in `surface-av1`.
+
+Use `./benchmarks/bench study ID` for compiler, artifact and authoring measurements. The [coverage registry](../../coverage/surface.json) links each ID to its original workload and evidence. The underlying receiver prints JSON and can retain its intermediate inputs and outputs.
+
+```sh
+python3 benchmarks/studies/surface/run.py frontend --rounds 3
+python3 benchmarks/studies/surface/run.py av1 --artifacts /tmp/vive-av1-study
+python3 benchmarks/studies/surface/run.py protocol --protocol operation-context
+```
+
+Build the normal tools with `lake build vive declarations nativeC` in `core/` before running a provider or artifact study. The token studies use the two encodings in `surface/authoring/requirements.txt`. Install those requirements in the Python environment running the suite. The first tokenizer lookup fills tiktoken's normal encoding cache. Agent receipt replay uses only the Python standard library.
+
+| Workload | Study IDs (each starts with `surface-`) | Measurement |
+| --- | --- | --- |
+| Frontend and imports | `frontend`, `module-edits`, `inference` | Parser, checker and lowering time, fresh graph loads, changed revisions and public interfaces |
+| Provider and public commands | `provider`, `provider-edits`, `exports`, `byte-batch` | Per-child wall time, CPU and peak RSS, generated C and linked/object sizes |
+| Representation | `layouts`, `slot-pressure`, `terminal-sharing`, `av1` | Admission, generated locals, cleanup blocks, Core/C/object bytes and original header-call time |
+| Source and editing | `authoring`, `edits`, `byte-spelling`, `context-delivery` | Complete source, validated requests/replies, context selection and source reconstruction |
+| Module authoring | `module-forwarders`, `resource-forwarders`, `module-outcomes`, `outcome-routing`, `outcome-products` | Matched complete source at different client counts, and a conditional bound for making shared policy declarations free |
+| Operation authoring | `operation-context`, `operation-context-rows`, `operation-settlement`, `stored-choice` | Actual context encodings, outcome-row source and complete client/adapter inventories |
+| Agent work | `agent-receipts` | Original attempts, failures, repairs, accepted tasks and provider usage, separated by cohort |
+
+For a checkout comparison, run the same command twice with `VIVE_BENCH_CHECKOUT` pointing to each complete checkout. The JSON records the selected source revision. Keep each checkout's Core tools built at that revision. `--core-tools` can point artifact-only runs at a prepared executable directory. Public provider queries perform their usual Lake dependency refresh inside the selected checkout. `--lake`, `--clang`, `--cxx` and `--rustc` select toolchains.
+
+On macOS 26, the bundled Lean 4.19 linker can produce an unloadable declaration executable. Use the repository's Apple Clang link settings for the build and refresh (`LEAN_CC=/usr/bin/clang`, `MACOSX_DEPLOYMENT_TARGET=26.0`, and `LIBRARY_PATH` including the pinned Lean `lib/lean` and `lib` directories).
+
+The original experiments distinguish an implemented source form from a spelling sketch, an in-process check from a cold build, and an observed provider request from a model target. The receivers preserve those boundaries. Historical agent attempts require no new model calls. Held-out agent work, broad incremental-compiler budgets and complete matched runtime profiles remain in [#76](https://github.com/vive-code-lang/vive/issues/76), [#77](https://github.com/vive-code-lang/vive/issues/77) and [#79](https://github.com/vive-code-lang/vive/issues/79).

@@ -1,0 +1,701 @@
+[
+  {
+    "id": "surface-frontend",
+    "source": "surface/compiler/frontend.py",
+    "title": "Scalar parser, checker and lowering on the six authoring tasks",
+    "metrics": [
+      "elapsed_ns",
+      "ns_per_call",
+      "core_bytes",
+      "mapped_instructions"
+    ],
+    "evidence": [
+      "surface/authoring/tasks.json",
+      "docs/spec/results/surface-scalar.json",
+      "docs/spec/results/surface-authoring.json",
+      "docs/spec/results/surface-call-sharing.json",
+      "docs/spec/results/surface-shared-exports.json"
+    ],
+    "cases": [],
+    "scope": "Six complete sources include a loop, checked underflow, a cast, short circuit, piecewise arithmetic and a repeated checked helper. Parser and checker run on fresh input. Inline and shared lowering run on prechecked programs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "frontend"
+      ]
+    }
+  },
+  {
+    "id": "surface-module-edits",
+    "source": "surface/authoring/modules/reuse/count.py",
+    "title": "Flat and shared module graphs after private and public edits",
+    "metrics": [
+      "elapsed_ns",
+      "source_files_read",
+      "changed_revisions",
+      "changed_apis"
+    ],
+    "evidence": [
+      "surface/authoring/modules/reuse/PROTOCOL.md",
+      "docs/spec/results/surface-module-reuse-counts.json",
+      "docs/spec/results/surface-module-reuse-lexical.json",
+      "docs/spec/results/surface-module-edits.json",
+      "docs/spec/results/surface-nested-module-edits.json",
+      "docs/spec/results/surface-query-refresh.json"
+    ],
+    "cases": [],
+    "scope": "Load one, two and eight existing clients from disk. Change a shared implementation, then its exported domain, and observe every client revision and API. The graph is rebuilt for each client. Cold builds, persistent caches and worker agreement remain open in #77.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "module-edits"
+      ]
+    }
+  },
+  {
+    "id": "surface-provider",
+    "source": "surface/bench/provider_queries.py",
+    "title": "Public provider queries and source-to-object compilation",
+    "metrics": [
+      "elapsed_ns",
+      "cpu_seconds",
+      "max_rss_bytes",
+      "object_bytes"
+    ],
+    "evidence": [
+      "surface/bench/README.md",
+      "docs/research/results/provider-query-object-timing.json",
+      "docs/spec/results/surface-declaration-workflow.json",
+      "docs/spec/results/surface-declaration-option.json",
+      "docs/spec/results/surface-query-refresh.json",
+      "docs/spec/results/surface-query-selection.json"
+    ],
+    "cases": [],
+    "scope": "The original word and owner providers run both query engines through public commands, dependency refresh and complete object emission. The full clean Lean install and cache footprint remain in the historical declaration-workflow record.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "provider"
+      ]
+    }
+  },
+  {
+    "id": "surface-provider-edits",
+    "source": "surface/authoring/provider-edits/child.py",
+    "title": "Provider-bound inspect and apply with source or checked revalidation",
+    "metrics": [
+      "editor_wall_ns",
+      "editor_cpu_seconds",
+      "capture_wall_ns",
+      "max_rss_bytes"
+    ],
+    "evidence": [
+      "surface/authoring/provider-edits/README.md",
+      "surface/authoring/provider-edits/RECHECK.md",
+      "surface/authoring/provider-edits/COMPILED.md",
+      "docs/research/results/provider-bound-edits/costs.json",
+      "docs/research/results/provider-bound-edits/rechecks/recheck-matched.json",
+      "docs/research/results/provider-bound-edits/compiled/compiled-matched.json",
+      "docs/research/results/provider-bound-edits/compiled/binary-delta.json",
+      "docs/research/results/provider-bound-edits/selected-context.json"
+    ],
+    "cases": [],
+    "scope": "The original fresh-process child checks the ticket and physical-file fixtures, validates the exact edit, records each capture and tests both freshness rechecks and the compiled engine. Installed executable growth is retained separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "provider-edits"
+      ]
+    }
+  },
+  {
+    "id": "surface-exports",
+    "source": "surface/tests/export-groups/backend_costs.py",
+    "title": "Public export groups, shared calls and bulk C emission",
+    "metrics": [
+      "elapsed_ns",
+      "cpu_seconds",
+      "max_rss_bytes",
+      "generated_c_bytes",
+      "library_bytes"
+    ],
+    "evidence": [
+      "surface/tests/export-groups/COSTS.md",
+      "surface/tests/export-groups/BACKEND_COSTS.md",
+      "docs/research/results/export-groups/public-costs.json",
+      "docs/research/results/export-groups/public-costs-deferred.json",
+      "docs/research/results/export-groups/backend-costs.json",
+      "docs/research/results/borrowed-byte-calls/export-batch-costs.json"
+    ],
+    "cases": [],
+    "scope": "Use the original plain and imported export groups with both call strategies and one linked library per treatment. Compare separate C invocations with bulk C export. The retained borrowed-byte batch used a different provider-bound workload.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "exports"
+      ]
+    }
+  },
+  {
+    "id": "surface-layouts",
+    "source": "surface/tests/temporary-words/lazy-locals/timing.py",
+    "title": "Conversion guards and temporary, lazy and ordinary scalar storage",
+    "metrics": [
+      "core_bytes",
+      "c_bytes",
+      "object_bytes",
+      "elapsed_ns",
+      "cpu_seconds",
+      "max_rss_bytes"
+    ],
+    "evidence": [
+      "surface/tests/conversions/README.md",
+      "docs/research/results/conversion-guards/before.json",
+      "docs/research/results/conversion-guards/after.json",
+      "docs/research/results/temporary-words/measurements.json",
+      "docs/research/results/output-slot-budget/peer.json",
+      "docs/research/results/output-slot-budget/worker-site-reconciliation.json",
+      "docs/research/results/terminal-scalar-drops/sizes.json",
+      "docs/research/results/lazy-scalar-locals/timing.json",
+      "surface/tests/temporary-words/lazy-locals/README.md"
+    ],
+    "cases": [],
+    "scope": "The current checker and both emitters process widening, narrowing, checked intermediate arithmetic, loop-carried locals, short circuit and branch joins. Compile each Core output once for size and stage attribution. The slot-budget and terminal-drop histories have their own retained adversarial cases.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "layouts"
+      ]
+    }
+  },
+  {
+    "id": "surface-terminal-sharing",
+    "source": "surface/tests/resources/failure-scope/loops/terminal-sharing/measure.py",
+    "title": "Reader cleanup and terminal block sharing",
+    "metrics": [
+      "core_bytes",
+      "c_bytes",
+      "object_bytes",
+      "elapsed_ns",
+      "cpu_seconds",
+      "max_rss_bytes"
+    ],
+    "evidence": [
+      "surface/tests/resources/failure-scope/COSTS.md",
+      "surface/tests/resources/failure-scope/loops/COSTS.md",
+      "surface/tests/resources/failure-scope/loops/terminal-sharing/SIZES.md",
+      "docs/research/results/failure-scope-costs-before.json",
+      "docs/research/results/failure-scope-costs-after.json",
+      "docs/research/results/module-failure-loops/size-before.json",
+      "docs/research/results/module-failure-loops/terminal-sharing/size.json"
+    ],
+    "cases": [],
+    "scope": "Use the original reader provider and simultaneous read/close failure for both keep and replace policies. Compare manual cleanup, duplicated exits and shared terminal blocks through checked Core and Clang O2.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "terminal-sharing"
+      ]
+    }
+  },
+  {
+    "id": "surface-av1",
+    "source": "surface/tests/libraries/borrowed-bytes/av1/costs/check.py",
+    "title": "Borrowed AV1 header parsing, checked host calls and object size",
+    "metrics": [
+      "nanoseconds",
+      "calls",
+      "checksum",
+      "core_bytes",
+      "c_bytes",
+      "object_bytes",
+      "elapsed_ns",
+      "max_rss_bytes"
+    ],
+    "evidence": [
+      "surface/tests/libraries/borrowed-bytes/av1/costs/README.md",
+      "docs/research/results/borrowed-byte-calls/header-costs.json",
+      "docs/research/results/borrowed-byte-calls/header-source-counts.json",
+      "surface/tests/libraries/borrowed-bytes/av1/headers.bin",
+      "surface/tests/libraries/borrowed-bytes/av1/aliases.c"
+    ],
+    "cases": [
+      "surface-av1-header"
+    ],
+    "scope": "Every run executes the original 4,381 literal headers and seven host-alias controls. Compare handwritten Core, ordinary inline Surface, lazy shared Surface, C++17 and Rust through the same checked pointer ABI and observer. Repeats are bounded to 32 tape traversals per sample.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "av1"
+      ]
+    }
+  },
+  {
+    "id": "surface-authoring",
+    "source": "surface/authoring/run.py",
+    "title": "Complete authored source including matched Core controls, adapters and shared modules",
+    "metrics": [
+      "source_tokens",
+      "source_bytes"
+    ],
+    "evidence": [
+      "surface/authoring/tasks.json",
+      "docs/spec/results/surface-authoring.json",
+      "docs/spec/results/surface-vector-counts.json",
+      "docs/spec/results/surface-collection-instance-counts.json",
+      "docs/spec/results/surface-nested-helper-counts.json",
+      "docs/spec/results/surface-module-reuse-counts.json",
+      "docs/spec/results/surface-operation-body-counts.json",
+      "docs/spec/results/surface-operation-continuation-counts.json",
+      "docs/research/results/direct-lexical-source-counts.json",
+      "docs/research/results/lexical-operation-source-counts.json",
+      "docs/research/results/staged-operation-source-counts.json",
+      "docs/research/results/borrowed-byte-calls/syntax/source-counts.json",
+      "docs/research/results/borrowed-byte-calls/header-source-counts.json"
+    ],
+    "cases": [],
+    "scope": "Recount whole current files with both historical tokenizers for scalar tasks, nested resources, checked vectors, operation continuations, direct/staged reads, AV1 wrappers and module fan-out. Shared dependencies count once where they belong to the authored arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "authoring"
+      ]
+    }
+  },
+  {
+    "id": "surface-edits",
+    "source": "surface/authoring/edit_cost.py",
+    "title": "Validated named and text body edits and dependency-context delivery",
+    "metrics": [
+      "exchange_tokens",
+      "context_reply_tokens",
+      "context_reply_bytes"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-edit-cost.json",
+      "docs/spec/results/surface-context-cost.json",
+      "docs/spec/results/surface-context-formats.json",
+      "docs/spec/results/surface-context-dependencies.json",
+      "docs/spec/results/surface-context-delivery.json",
+      "docs/spec/results/surface-inference-contexts.json",
+      "docs/spec/results/surface-outcome-inference-cost.json",
+      "surface/authoring/context-cost.md",
+      "docs/research/results/provider-bound-edits/selected-context.json"
+    ],
+    "cases": [],
+    "scope": "Replay the original complete six-task edit comparison and ask the real context tool for every reachable helper in the eight-client module. Report structured, source and automatic reply sizes under both tokenizers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "edits"
+      ]
+    }
+  },
+  {
+    "id": "surface-agent-receipts",
+    "source": "surface/authoring/agent-pilot/run.py",
+    "title": "Failure-inclusive historical agent generation and repair accounting",
+    "metrics": [
+      "known_provider_tokens",
+      "requests",
+      "first_submission_success",
+      "accepted"
+    ],
+    "evidence": [
+      "surface/authoring/agent-pilot/README.md",
+      "surface/authoring/agent-pilot/repairs/README.md",
+      "surface/authoring/resource-pilot/README.md",
+      "docs/spec/results/surface-agent-pilot-first.json",
+      "docs/spec/results/surface-agent-pilot-corrected.json",
+      "docs/spec/results/surface-agent-repairs.json",
+      "docs/spec/results/surface-resource-agent-diagnostic.json",
+      "docs/spec/results/surface-resource-agent-stopped-v2.json"
+    ],
+    "cases": [],
+    "scope": "Recompute counts from individual provider attempts in all five development cohorts. Preserve grader defects, repairs, incomplete work and the stopped resource refusal. These are retained model runs. New held-out agent work remains open in #76.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "agent-receipts"
+      ]
+    }
+  },
+  {
+    "id": "surface-module-forwarders",
+    "source": "surface/authoring/modules/forwarders/count.py",
+    "title": "Qualified and direct static forwarding across reusable modules",
+    "metrics": [
+      "source_tokens"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-static-forwarding-counts.json",
+      "docs/spec/results/surface-forwarding-screen.json",
+      "surface/authoring/modules/forwarders/ACCOUNTING.md"
+    ],
+    "cases": [],
+    "scope": "Retokenize the current complete client and helper files in the original qualified and direct forwarding inventory.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "module-forwarders"
+      ]
+    }
+  },
+  {
+    "id": "surface-resource-forwarders",
+    "source": "surface/authoring/modules/resource-forwarders/count.py",
+    "title": "Ownership-preserving resource forwarders and cold authoring cost",
+    "metrics": [
+      "source_tokens"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-resource-forwarding-counts.json",
+      "surface/authoring/modules/resource-forwarders/README.md"
+    ],
+    "cases": [],
+    "scope": "Count the current complete client, forwarding bridge, shared Surface workers and common Core provider in both original treatments.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "resource-forwarders"
+      ]
+    }
+  },
+  {
+    "id": "surface-module-outcomes",
+    "source": "surface/authoring/modules/outcome-reuse/count.py",
+    "title": "Modular outcomes against flat, shared and conditional-select Core",
+    "metrics": [
+      "source_tokens"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-outcome-reuse-counts.json",
+      "docs/spec/results/surface-outcome-reuse-selected-counts.json",
+      "surface/authoring/modules/outcome-reuse/README.md"
+    ],
+    "cases": [],
+    "scope": "Retokenize the original one-, two- and eight-client file inventory, including every independent Core control. The historical records retain execution and context measurements.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "module-outcomes"
+      ]
+    }
+  },
+  {
+    "id": "surface-outcome-routing",
+    "source": "surface/authoring/outcome-routing/count.py",
+    "title": "Outcome routing and inferred copyable source forms",
+    "metrics": [
+      "source_tokens"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-outcome-routing-screen.json",
+      "docs/spec/results/surface-flat-match-screen.json",
+      "docs/spec/results/surface-outcome-inference-cost.json",
+      "surface/authoring/outcome-routing/README.md"
+    ],
+    "cases": [],
+    "scope": "Apply the original combine-body substitutions to each current complete source. The expression and policy alternatives remain source-only sketches.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "outcome-routing"
+      ]
+    }
+  },
+  {
+    "id": "surface-outcome-products",
+    "source": "surface/authoring/outcome-products/ceiling.py",
+    "title": "Fixed-cost bound for outcome products",
+    "metrics": [
+      "source_tokens",
+      "fixed_cost_bound"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-outcome-fixed-cost-bound.json",
+      "docs/spec/results/surface-outcome-site-survey.json",
+      "surface/authoring/outcome-products/PROTOCOL.md"
+    ],
+    "cases": [],
+    "scope": "Compute the optimistic bound with the current one-, two- and eight-client counts. Only the shared Surface policy becomes free. This is a conditional source bound on a proposed representation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "outcome-products"
+      ]
+    }
+  },
+  {
+    "id": "surface-operation-context",
+    "source": "surface/authoring/operations/context_count.py",
+    "title": "Operation context retrieval with complete, selected and table forms",
+    "metrics": [
+      "source_tokens",
+      "context_tokens"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-operation-context-counts.json",
+      "surface/authoring/operations/CONTEXT.md"
+    ],
+    "cases": [],
+    "scope": "Run the original tokenizer and operation context-card selector on qualified operation records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-context"
+      ]
+    }
+  },
+  {
+    "id": "surface-operation-context-rows",
+    "source": "surface/authoring/operations/context_rows_count.py",
+    "title": "Lossless compact operation-context rows",
+    "metrics": [
+      "source_tokens",
+      "context_tokens"
+    ],
+    "evidence": [
+      "docs/research/results/operation-context-rows.json",
+      "docs/research/results/direct-lexical-source-counts.json"
+    ],
+    "cases": [],
+    "scope": "Reconstruct the frozen compact row and table formats and count complete requests and replies for the same selected operations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-context-rows"
+      ]
+    }
+  },
+  {
+    "id": "surface-operation-settlement",
+    "source": "surface/authoring/operations/settlement_count.py",
+    "title": "Settlement, result-row and named outcome source forms",
+    "metrics": [
+      "source_tokens",
+      "context_tokens"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-settlement-source-counts.json",
+      "docs/spec/results/surface-named-result-counts.json",
+      "docs/spec/results/surface-result-row-counts.json",
+      "docs/spec/results/surface-provider-scope-counts.json",
+      "surface/authoring/operations/SETTLEMENT.md"
+    ],
+    "cases": [],
+    "scope": "Run the original qualified canonical result-row accounting. The retained alternatives include named and provider-scoped forms.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-settlement"
+      ]
+    }
+  },
+  {
+    "id": "surface-stored-choice",
+    "source": "surface/authoring/operations/stored_choice_count.py",
+    "title": "Stored-choice resource clients, Core facade and scalar ABI adapter",
+    "metrics": [
+      "source_tokens"
+    ],
+    "evidence": [
+      "docs/research/results/stored-choice-source-counts.json"
+    ],
+    "cases": [],
+    "scope": "Recount the pinned source inventory including both adapters. The Surface-specific domain/trap behavior limits semantic equivalence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "stored-choice"
+      ]
+    }
+  },
+  {
+    "id": "surface-slot-pressure",
+    "source": "surface/tests/temporary-words/slot-budget/peer/check.py",
+    "title": "Retained owner slot budgets and terminal scalar drops",
+    "metrics": [
+      "admitted",
+      "locals",
+      "removed_terminal_word_drops",
+      "lowering_ns",
+      "core_bytes",
+      "c_bytes",
+      "object_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/output-slot-budget/peer.json",
+      "docs/research/results/output-slot-budget/worker-site-reconciliation.json",
+      "docs/research/results/terminal-scalar-drops/sizes.json",
+      "docs/research/results/temporary-words/measurements.json",
+      "surface/tests/temporary-words/slot-budget/peer/README.md"
+    ],
+    "cases": [],
+    "scope": "Reproduce the 14-, 15- and 16-owner pressure boundary and discarded two-owner case with ordinary, lazy and terminal-drop lowering. Capture S_LIMIT as an admission result and compile each admitted output.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "slot-pressure"
+      ]
+    }
+  },
+  {
+    "id": "surface-byte-batch",
+    "source": "surface/tests/libraries/borrowed-bytes/av1/batch/costs.py",
+    "title": "Grouped provider-bound byte exports",
+    "metrics": [
+      "elapsed_ns",
+      "cpu_seconds",
+      "max_rss_bytes",
+      "core_bytes",
+      "c_bytes",
+      "object_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/borrowed-byte-calls/export-batch-costs.json",
+      "surface/tests/libraries/borrowed-bytes/av1/batch/README.md"
+    ],
+    "cases": [],
+    "scope": "Run one real declaration query per arm and export all five original header, helper, window, discarded and repeated forms separately or together. Compare generated C before reporting stage and object costs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "byte-batch"
+      ]
+    }
+  },
+  {
+    "id": "surface-inference",
+    "source": "surface/authoring/outcome_inference.py",
+    "title": "Explicit and inferred copyable outcome checking",
+    "metrics": [
+      "checking_cpu_ns",
+      "source_tokens"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-outcome-inference-cost.json",
+      "docs/spec/results/surface-outcome-inference.json",
+      "docs/spec/results/surface-inference-contexts.json",
+      "surface/tests/inference/outcomes/README.md"
+    ],
+    "cases": [],
+    "scope": "Run the original two-source cohort, compare Core text for five entries and both call strategies, and time seven warm batches of 200 checks per source.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "inference"
+      ]
+    }
+  },
+  {
+    "id": "surface-byte-spelling",
+    "source": "surface/tests/libraries/borrowed-bytes/syntax/source_costs.py",
+    "title": "Read-only byte access spellings",
+    "metrics": [
+      "source_tokens"
+    ],
+    "evidence": [
+      "docs/research/results/borrowed-byte-calls/syntax/source-counts.json",
+      "surface/tests/libraries/borrowed-bytes/syntax/readonly-access.json"
+    ],
+    "cases": [],
+    "scope": "Apply the original tokenizer accounting to every complete frozen spelling, retaining the source-only status of grammar candidates.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "byte-spelling"
+      ]
+    }
+  },
+  {
+    "id": "surface-context-delivery",
+    "source": "surface/authoring/context-reuse/screen.py",
+    "title": "Source snapshot, delta and patch delivery with repeated modules",
+    "metrics": [
+      "exchange_tokens",
+      "exchange_bytes"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-context-delivery.json",
+      "surface/authoring/context-reuse/PROTOCOL.md",
+      "surface/authoring/context-reuse/traces.json"
+    ],
+    "cases": [],
+    "scope": "Use the original encoders and reconstruction checks on three successive requests in each language. A repeat reuses both files. A client switch retains the shared dependency and replaces the client.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "context-delivery"
+      ]
+    }
+  }
+]
