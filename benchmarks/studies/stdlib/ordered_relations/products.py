@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
 from resident import instrument
+from benchmarks.source_patches import apply_patch, source_cache
 from benchmarks.studies.defradb.fifo_build import git_archive
 from benchmarks.studies.stdlib.hash_policies.products import CORE_INPUTS, build_lock, compiler, version
 
@@ -66,8 +67,7 @@ def stage_programs(args):
         with tempfile.TemporaryDirectory(dir=folder) as scratch:
             target = Path(scratch)/"inputs"
             shutil.copytree(folder/base,target)
-            subprocess.run(["git","apply","--no-index","--whitespace=nowarn",HERE/(patch+".patch")],
-                           cwd=target,check=True)
+            apply_patch(target, HERE / (patch + ".patch"), "--whitespace=nowarn")
             target.rename(folder/role)
     return folder
 
@@ -168,6 +168,10 @@ def compile_program(args, folder, inputs, arm, cores):
 
 
 def prepare(args):
+    if args.kind == "shipping":
+        args.cache = source_cache(args.cache, "ordered-relations",
+                                  [(args.cache / "sources" / SOURCE / role, HERE / "direct-probe.patch")
+                                   for role in ("probe", "direct")])
     with build_lock(args.cache):
         inputs = stage_programs(args)
         editions = {"frozen":("before","after"), "resident":("before","after"), "shipping":("original","before","after")}.get(args.kind,("original",))

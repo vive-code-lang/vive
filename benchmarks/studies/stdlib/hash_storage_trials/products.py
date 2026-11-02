@@ -1,4 +1,5 @@
 """Issue the retained checked, Rust and C++ programs in their original link orders."""
+import gzip
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-from prepare import inventory, stage
+from prepare import HERE, inventory, source_cache, stage
+from benchmarks.source_patches import patch_environment
 
 REGION = Path("core/bench/hash-storage/region")
 SET = Path("core/bench/set-directory")
@@ -28,10 +30,12 @@ def sources(args, trial):
     _, operator, labels = TRIALS[trial]
     core, ops = inventory("core"), inventory("operators")
     needed = dict.fromkeys((*labels, *(core[n]["issuer"] for n in labels)))
-    result = {k:stage(args.repo,args.cache,k,core[k]) for k in needed}
-    for k in [operator] + (["phase-build"] if trial == "word-phases" else []):
-        result[k] = stage(args.repo,args.cache,k,ops[k])
-    return result
+    roles = {k: core[k] for k in needed}
+    roles.update({k: ops[k] for k in [operator] + (["phase-build"] if trial == "word-phases" else [])})
+    probes = [(args.cache / "source" / k, gzip.decompress((HERE / "recovery" / spec["patch"]).read_bytes()))
+              for k, spec in roles.items() if spec.get("patch") and (args.cache / "source" / k).is_dir()]
+    args.cache = source_cache(args.cache, "hash-storage", probes)
+    return {k: stage(args.repo, args.cache, k, spec) for k, spec in roles.items()}
 
 
 def run_logged(argv, directory, env, log):
@@ -64,7 +68,7 @@ def build_env(args, temporary, source, out, fixed_source, fixed_output):
         ["rustup","which","--toolchain","1.88.0","rustc"], text=True).strip()
     if not subprocess.check_output([rust,"--version"],text=True).startswith("rustc 1.88.0 "):
         raise ValueError("The original Rust actors use rustc 1.88.0.")
-    env = dict(os.environ)
+    env = patch_environment(out)
     for key, program, flag in (("CC",args.cc,"-ffile-prefix-map="),("CXX",args.cxx,"-ffile-prefix-map="),
                                ("RUSTC",rust,"--remap-path-prefix=")):
         path = temporary/key.lower()

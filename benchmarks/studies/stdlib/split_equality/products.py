@@ -13,6 +13,7 @@ from model import BASE, FROZEN, HERE, HISTORICAL, TREATMENTS, digest
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
 from benchmarks.build import lake_for
+from benchmarks.source_patches import apply_patch, source_cache
 from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
 
 QUERY = Path("core/bench/slice-split/query")
@@ -42,7 +43,7 @@ def inputs(args, role):
                 stage.mkdir()
                 archive(args.repo, pin, ["core/std", str(QUERY), RESOLVER, FIXTURE, CLOCK, BRIDGE], stage)
                 if role == "public-probed":
-                    call("git", "apply", HERE / "source/probed-api.patch", cwd=stage)
+                    apply_patch(stage, HERE / "source/probed-api.patch")
                 elif private:
                     shutil.copyfile(HERE / "source" / name, stage / QUERY / name)
                 stage.rename(root)
@@ -145,6 +146,9 @@ def build(args, clock, key):
 
 
 def prepare(args, families, cases):
+    pin, _, retained = TREATMENTS["public-probed"]
+    args.cache = source_cache(args.cache, "split-equality",
+                              [(args.cache / "sources" / (retained or pin), HERE / "source/probed-api.patch")])
     clock=common(args)
     selected={
         (families[tag][side],families[tag]["kind"],families[tag]["pattern"]) for tag,*_ in cases for side in ("left","right")}

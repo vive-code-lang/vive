@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from issuers import DEFAULT, HERE, PINS
+from issuers import DEFAULT, HERE, PINS, compiler_root
 from av1 import media, products
 
 
@@ -44,6 +44,10 @@ def main():
     args.cache = args.cache.resolve()
     args.archive = args.archive or args.cache / "n8.1.1.tar.gz"
     args.build = (args.build or args.cache / "products").resolve()
+    actual_issuer = compiler_root(args.issuers, args.base_source)
+    if actual_issuer != args.issuers:
+        args.issuers = actual_issuer
+        args.build = args.build / "source-reissues" / "native-value"
     if args.cpu is not None:
         os.sched_setaffinity(0, {args.cpu})
     manifest = args.build / "build.json"

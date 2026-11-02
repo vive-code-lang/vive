@@ -6,11 +6,14 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
+sys.path.insert(0, str(ROOT))
+from benchmarks.source_patches import apply_patch, compiler_cache
 PINS = json.loads((HERE / "pins.json").read_text())
 DEFAULT = Path(tempfile.gettempdir()) / "vive-native-value-issuers"
 
@@ -23,7 +26,12 @@ def archive(revision, paths, dest):
             raise RuntimeError(f"Could not export public source {revision}")
 
 
+def compiler_root(work, base_source=None):
+    return compiler_cache(work, 'native-value', ('value', 'binding'), base_source)
+
+
 def prepare(work=DEFAULT, jobs=4, base_source=None):
+    work = compiler_root(work, base_source)
     work.mkdir(parents=True, exist_ok=True)
     binaries = {name: work / name / "nativeC" for name in ("value", "binding")}
     if all(p.is_file() and (p.parent / "runtime/values.h").is_file() for p in binaries.values()):
@@ -40,7 +48,7 @@ def prepare(work=DEFAULT, jobs=4, base_source=None):
             archive(rev, selected, checkout)
         for name, binary in binaries.items():
             patch = lzma.decompress((HERE / "history" / (name + ".patch.xz")).read_bytes())
-            subprocess.run(["git", "apply", "-"], cwd=checkout, input=patch, check=True)
+            apply_patch(checkout, patch)
             binary.parent.mkdir(exist_ok=True)
             if not binary.is_file():
                 subprocess.run(["lake", "build", "nativeC"], cwd=checkout / "core", check=True,

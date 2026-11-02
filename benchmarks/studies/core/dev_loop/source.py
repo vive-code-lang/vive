@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import tarfile
 
+from benchmarks.source_patches import apply_patch, source_cache
+
 from .organization import FAMILIES, HISTORICAL_COMPILERS
 
 
@@ -31,10 +33,13 @@ TARGETS["reference-memory-release"] = ("nativeC", "vive", "Vive.Values.Run")
 
 def materialize(repo, cache, pin):
     """Export one exact source capsule without a compiler or prebuilt Lake traces."""
+    base, retained, change = HISTORICAL_COMPILERS.get(pin, (pin, None, None))
+    patch = Path(__file__).parent / "history" / change if change else None
+    if patch:
+        cache = source_cache(cache, "dev-loop-" + pin, [(cache / pin, patch)])
     target = cache / pin
     if (target / "revision").exists():
         return target
-    base, retained, change = HISTORICAL_COMPILERS.get(pin, (pin, None, None))
     top = subprocess.check_output(
         ["git", "-C", repo, "ls-tree", "--name-only", f"{base}:core"], text=True
     ).splitlines()
@@ -58,8 +63,8 @@ def materialize(repo, cache, pin):
     target.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as source:
         source.extractall(target, filter="data")
-    if change:
-        subprocess.run(["git", "apply", Path(__file__).parent / "history" / change], cwd=target, check=True)
+    if patch:
+        apply_patch(target, patch)
     revision = retained or subprocess.check_output(["git", "-C", repo, "rev-parse", base], text=True).strip()
     (target / "revision").write_text(revision + "\n")
     return target

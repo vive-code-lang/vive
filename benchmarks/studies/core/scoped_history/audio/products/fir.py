@@ -73,6 +73,8 @@ def main():
     work=args.out.resolve();work.mkdir(parents=True,exist_ok=True)
     built=args.built.resolve() if args.built else work/"build"
     if args.built is None:
+        if compiler_root(args.compilers) != args.compilers:
+            built = built / "source-reissues" / "affine-audio"
         cores={name:path.resolve() for name,path in (("before",args.before_core),("after",args.after_core or ROOT/"core"))if path}
         if args.sdk:
             sdk=args.sdk.resolve();src=(args.ffmpeg_source or sdk/"src").resolve()

@@ -1,5 +1,6 @@
 """Prepare the pinned FFmpeg SDK and the three historical Core compilers."""
 import argparse
+import sys
 import lzma
 import os
 from pathlib import Path
@@ -8,6 +9,8 @@ import subprocess
 import tempfile
 
 from scoped_audio import HERE, PINS, ROOT, git_export, run
+sys.path.insert(0, str(ROOT))
+from benchmarks.source_patches import apply_patch, compiler_cache
 
 
 def ffmpeg_sdk(work, source=None, jobs=4):
@@ -32,9 +35,14 @@ def ffmpeg_sdk(work, source=None, jobs=4):
 DEFAULT_COMPILERS = Path(tempfile.gettempdir()) / "vive-scoped-audio-issuers"
 
 
+def compiler_root(work, base_source=None):
+    return compiler_cache(work, 'affine-audio', ('pre-affine', 'affine', 'select-store'), base_source)
+
+
 def historical_compilers(work=DEFAULT_COMPILERS, jobs=4, base_source=None):
-    work.mkdir(parents=True, exist_ok=True)
     names = ("pre-affine", "affine", "select-store")
+    work = compiler_root(work, base_source)
+    work.mkdir(parents=True, exist_ok=True)
     binaries = {name: work / name / "nativeC" for name in names}
     if all(binary.is_file() and (binary.parent / "runtime/values.h").is_file() for binary in binaries.values()):
         return binaries
@@ -54,7 +62,7 @@ def historical_compilers(work=DEFAULT_COMPILERS, jobs=4, base_source=None):
             git_export(revision, files, checkout)
         for name in names:
             patch = lzma.decompress((HERE / "historical" / (name + ".patch.xz")).read_bytes())
-            subprocess.run(["git", "apply", "-"], input=patch, cwd=checkout, check=True)
+            apply_patch(checkout, patch)
             binary = binaries[name]
             binary.parent.mkdir(exist_ok=True)
             if not binary.is_file():

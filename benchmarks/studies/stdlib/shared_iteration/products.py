@@ -13,6 +13,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
+from benchmarks.source_patches import apply_patch, source_cache
 from benchmarks.studies.defradb.fifo_build import git_archive
 from benchmarks.studies.stdlib.hash_policies.products import build_lock, compiler, version
 
@@ -38,8 +39,7 @@ def stage(repo, cache, role):
         for revision, paths in replacements.items():
             git_archive(repo, revision, root, *paths)
         if "patch" in spec:
-            subprocess.run(["git", "apply", "--no-index", "--whitespace=nowarn", HERE / spec["patch"]],
-                           cwd=root, check=True)
+            apply_patch(root, HERE / spec["patch"], "--whitespace=nowarn")
         root.rename(target)
     return target
 
@@ -134,13 +134,21 @@ def map_scan_source(checked, cache):
         with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
             tree = Path(scratch) / "tree"
             shutil.copytree(checked, tree)
-            subprocess.run(["git", "apply", "--no-index", "--whitespace=nowarn", HERE / "map-scan.patch"],
-                           cwd=tree, check=True)
+            apply_patch(tree, HERE / "map-scan.patch", "--whitespace=nowarn")
             tree.rename(target)
     return target
 
 
 def prepare(args):
+    specs = json.loads((HERE / "sources.json").read_text())
+    roles = ["program" if args.library == "original" else "integrated"]
+    if args.mode == "historical":
+        roles.append("issuer")
+    probes = [(args.cache / "sources" / specs[r]["revision"] / r, HERE / specs[r]["patch"])
+              for r in roles if "patch" in specs[r]]
+    if args.mode == "cursor":
+        probes.append((args.cache / "controls" / specs[roles[0]]["revision"] / "map-scan", HERE / "map-scan.patch"))
+    args.cache = source_cache(args.cache, "shared-iteration", probes)
     with build_lock(args.cache):
         source = stage(args.repo, args.cache, "program" if args.library == "original" else "integrated")
         if args.mode == "historical":

@@ -11,7 +11,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from products import INPUTS, ROOT, program, source
+from products import INPUTS, ORIGINAL, ROOT, program, source
+from benchmarks.source_patches import source_cache
 
 OPERATIONS = ("first", "last", "is_empty")
 SHAPES = ("empty", "single", "alternating", "mixed")
@@ -59,6 +60,9 @@ def main():
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         parser.error("the marked x86-64-v3 receiver requires Linux x86-64 and Valgrind")
     args.cache = args.cache.resolve()
+    args.cache = source_cache(args.cache, "slice-endpoints",
+                              [(args.cache / "sources" / (ORIGINAL + suffix), INPUTS / "endpoints.patch")
+                               for suffix in ("", "-unified")])
     args.issuers = {name: Path(path).resolve() for name, path in (s.split("=", 1) for s in args.issuer)}
     selected = source(args.repo, args.cache)
     roles = ("historical", "rust") if args.edition == "historical" else ("before", "after", "cpp", "rust")

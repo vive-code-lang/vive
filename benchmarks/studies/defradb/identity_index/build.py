@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from issuers.emit import IDENTITY, generate, stage
+from issuers.emit import IDENTITY, apply_patch, generate, recovered_work, stage
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -43,7 +43,7 @@ def write(path, data):
 
 
 def apply(tree, diff):
-    run("git", "apply", "--no-index", "--whitespace=nowarn", "-", cwd=tree, input=diff)
+    apply_patch(tree, diff, "--no-index", "--whitespace=nowarn")
 
 
 def public_sources(repo, out):
@@ -290,6 +290,7 @@ def main():
     p.add_argument("--offline", action="store_true")
     args = p.parse_args()
     args.work = args.work.resolve()
+    args.work = recovered_work(args.work)
     staged = args.work / "public"
     if not (staged / "NOTICE").is_file() or args.step == "stage":
         public_sources(args.repo, staged)

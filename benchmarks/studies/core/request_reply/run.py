@@ -12,6 +12,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
+from benchmarks.source_patches import apply_patch, source_cache
 from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
 from benchmarks.studies.core.resources.issuer import elf
 from benchmarks.studies.core.request_reply import link_map
@@ -29,7 +30,9 @@ JOBS = [('11', '0', '0 22 22 1 11 22'),
 def inputs(repo, cache, role):
     form = 'open' if role == 'open' else 'bound'
     storage = 'unified' if role == 'after' else 'storage'
-    target = cache / f'library-{form}-{storage}'
+    name = f'library-{form}-{storage}'
+    patch = HERE / 'history/reply-library.patch'
+    target = source_cache(cache, name, [(cache / name, patch)]) / name
     with issuer_lock(target):
         if target.is_dir():
             return target / 'core'
@@ -37,7 +40,7 @@ def inputs(repo, cache, role):
             tree = Path(scratch) / 'source'
             tree.mkdir()
             archive(repo, C82, ['core/std', 'core/runtime'], tree)
-            subprocess.run(['git', 'apply', HERE / 'history/reply-library.patch'], cwd=tree, check=True)
+            apply_patch(tree, patch)
             if role != 'open':
                 library = tree / 'core/std/reply.vive'
                 library.write_text(library.read_text().replace('method nofault compute_reply', 'method compute_reply'))

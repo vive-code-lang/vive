@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
 from benchmarks.build import lake_for
+from benchmarks.source_patches import apply_patch
 from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
 
 INPUTS = HERE / "source"
@@ -41,7 +42,7 @@ def source(repo, cache, *, unified=False):
                 stage.mkdir()
                 archive(repo, PINS["historical"],
                         [CLIENT, "core/runtime", *[f"core/std/{name}.vive" for name in LIBRARIES]], stage)
-                call("git", "apply", INPUTS / "endpoints.patch", cwd=stage)
+                apply_patch(stage, INPUTS / "endpoints.patch")
                 if unified:
                     # Storage is built into the unified frontend. Preserve each checked operation.
                     for path in stage.rglob("*.vive"):

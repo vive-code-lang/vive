@@ -1,4 +1,6 @@
 """Apply retained diffs relative to a staged source tree, including caches inside Git."""
+import filecmp
+from itertools import combinations
 import os
 from pathlib import Path
 import subprocess
@@ -33,5 +35,19 @@ def source_cache(cache, family, patches):
     """Keep a proven stale source and its derived products available to existing readers."""
     replacement = cache / "source-reissues" / family
     if replacement.exists() or any(skipped_patch(tree, patch, *flags) for tree, patch, *flags in patches):
+        return replacement
+    return cache
+
+
+def compiler_cache(cache, family, roles, base_source=None):
+    """Distinct historical compilers must not retain the same unpatched executable."""
+    replacement = cache / "source-reissues" / family
+    if replacement.exists():
+        return replacement
+    binaries = [cache / role / "nativeC" for role in roles]
+    if base_source is not None:
+        binaries.append(Path(base_source) / "core/.lake/build/bin/nativeC")
+    present = [binary for binary in binaries if binary.is_file()]
+    if any(filecmp.cmp(a, b, shallow=False) for a, b in combinations(present, 2)):
         return replacement
     return cache

@@ -5,10 +5,13 @@ import gzip
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from benchmarks.source_patches import apply_patch, source_cache
 
 
 def inventory(name):
@@ -38,8 +41,11 @@ def restore_source(repo, cache, label, spec):
         tree = Path(temporary) / "source"
         tree.mkdir()
         objects = [spec["public_base"] + ":" + path for path in spec["base_paths"]]
-        data = subprocess.check_output(["git", "-C", repo, "cat-file", "--batch"],
-                                      input=("\n".join(objects)+"\n").encode())
+        # Large batch output can fill the stdout pipe while Git still reads the request.
+        with tempfile.TemporaryFile() as requests:
+            requests.write(("\n".join(objects) + "\n").encode())
+            requests.seek(0)
+            data = subprocess.check_output(["git", "-C", repo, "cat-file", "--batch"], stdin=requests)
         cursor = 0
         for path in spec["base_paths"]:
             end = data.index(b"\n", cursor)
@@ -53,7 +59,7 @@ def restore_source(repo, cache, label, spec):
             cursor += int(length) + 1
         if spec.get("patch"):
             original = gzip.decompress((HERE / "recovery" / spec["patch"]).read_bytes())
-            subprocess.run(["git", "apply", "--binary", "--whitespace=nowarn"], cwd=tree, input=original, check=True)
+            apply_patch(tree, original, "--binary", "--whitespace=nowarn")
         metadata = cache / "public-base" / (label + ".git")
         metadata.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["git","init","-q","--bare",metadata], check=True)

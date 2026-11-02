@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 
-from issuers import DEFAULT, HERE, PINS, ROOT, application, prepare
+from issuers import DEFAULT, HERE, PINS, ROOT, application, compiler_root, prepare
 
 sys.path.insert(0, str(ROOT))
 from benchmarks.measure import median_interval
@@ -204,10 +204,15 @@ def main():
     work = args.out.resolve()
     work.mkdir(parents=True, exist_ok=True)
     built = args.built.resolve() if args.built else work / "build"
+    actual_issuer = compiler_root(args.compilers, args.base_source)
+    if actual_issuer != args.compilers:
+        args.compilers = actual_issuer
+        if not args.built:
+            built = work / "source-reissues" / "native-value" / "build"
     if args.built:
         metadata = json.loads((built / "build.json").read_text())
     else:
-        built.mkdir(exist_ok=True)
+        built.mkdir(parents=True, exist_ok=True)
         metadata = build(args, built, application(work, args.application))
     binaries = {role: built / "bin" / role for role in metadata}
     if args.pointer_control:

@@ -9,6 +9,7 @@ from pathlib import Path
 import platform
 import statistics
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -141,6 +142,9 @@ def main():
     if args.products is None:
         parser.error("Build the registered products with identity_index/build.py, then set DEFRA_IDENTITY_INDEX_PRODUCTS or --products.")
     products = Path(args.products).resolve()
+    sys.path.insert(0, str(HERE))
+    from issuers.emit import recovered_work
+    products = recovered_work(products.parent) / products.name
     if args.study in ("docid-sha1", "cidtext"):
         data = scans(products, args, SHA_CELLS if args.study == "docid-sha1" else CID_CELLS)
     elif args.study == "selector-allocations":

@@ -18,7 +18,7 @@ import tarfile
 import tempfile
 import time
 
-from prepare import DEFAULT_COMPILERS, historical_compilers
+from prepare import DEFAULT_COMPILERS, compiler_root, historical_compilers
 from scoped_audio import HERE, ROOT, application, dump, export, run, unified_application
 sys.path.insert(0,str(ROOT))
 from benchmarks.measure import median_interval
@@ -128,6 +128,8 @@ def main():
     p.add_argument("--out",type=Path,default=Path(tempfile.gettempdir())/"vive-select-store-codecs")
     args=p.parse_args();work=args.out.resolve();work.mkdir(parents=True,exist_ok=True);built=args.built or work/"build"
     if args.built is None:
+        if compiler_root(args.compilers) != args.compilers:
+            built = built / "source-reissues" / "affine-audio"
         app=application(work,args.application);cores={name:path.resolve()for name,path in (("before",args.before_core),("after",args.after_core or ROOT/"core"))if path}
         products(app, cores, historical_compilers(args.compilers, args.jobs), built, args.cc)
     metadata=json.loads((built/"build.json").read_text());roles=metadata["roles"];app=metadata["application"];n=(7 if args.mode=="gray" else 6) if args.original else (3 if args.mode=="gray" else 2)

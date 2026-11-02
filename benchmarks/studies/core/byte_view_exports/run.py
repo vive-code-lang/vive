@@ -13,6 +13,7 @@ import tempfile
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
 sys.path.insert(0,str(ROOT))
+from benchmarks.source_patches import apply_patch, source_cache
 from benchmarks.studies.stdlib.byte_suffix.run import CORE_FILES, checkout
 
 STOCK="fc58e3d21f1be14a13f09a48ee2dd434ccea2bb8"
@@ -38,7 +39,7 @@ def stage(repo,cache):
         dest=cache/"issuers"/arm
         checkout(repo,pin,["core/"+n for n in CORE_FILES],dest)
         if arm=="first" and not (dest/"first-revision").exists():
-            command("git","apply",HERE/"first-proof.patch",cwd=dest)
+            apply_patch(dest, HERE / "first-proof.patch")
             (dest/"first-revision").write_text(FIRST+"\n")
     checkout(repo,SUFFIX,["core/std","ports/ffmpeg/bsf/packet.vive"],cache/"inputs/suffix")
     dest=cache/"inputs/clients"
@@ -103,6 +104,7 @@ def main():
     ap.add_argument("--artifacts",type=Path)
     ap.add_argument("--out",type=Path)
     args=ap.parse_args();args.cache=args.cache.resolve()
+    args.cache = source_cache(args.cache, "byte-view", [(args.cache / "issuers/first", HERE / "first-proof.patch")])
     if args.action=="stage":stage(args.repo,args.cache);return
     if args.action=="prepare":prepare(args);return
     cases=args.case or (tuple(CASES) if args.all else ("byte_trim_end",))

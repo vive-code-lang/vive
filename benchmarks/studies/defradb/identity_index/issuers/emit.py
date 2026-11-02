@@ -3,8 +3,11 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[4]))
+from benchmarks.source_patches import apply_patch, source_cache
 PUBLIC = "57226074dfa62f2e4939db2f5d5390127c83d2c6"
 SOURCES = {
     "0839": ("0839b9e46711bdc8f53a4bda8e4ebcfc3cce2b74", ()),
@@ -26,6 +29,13 @@ RANK = {"703": ("rank_step", "rank_finish"), "0839": ("rank_select",),
         "6236": ("rank_select",), "cc86": ("rank_select", "rank_equal"), "bb92": ("rank_select", "rank_equal")}
 
 
+def recovered_work(work):
+    probes = [(work / "issuers" / name, HERE / (patch + ".patch"))
+              for name, (_, patches) in SOURCES.items() for patch in patches]
+    probes.append((work / "public/rank/cc86", HERE.parent / "source/selector/cc86/rank-source.patch"))
+    return source_cache(work, "identity-index", probes)
+
+
 def stage(repo, work):
     paths = ("core/Vive", "core/NativeMain.lean", "core/lakefile.toml", "core/lake-manifest.json",
              "core/lean-toolchain", "core/std", "LICENSE", "NOTICE")
@@ -40,8 +50,7 @@ def stage(repo, work):
             if archive.wait():
                 raise RuntimeError(f"Could not stage public issuer {public}")
         for patch in patches:
-            subprocess.run(["git", "apply", "--no-index", "--whitespace=nowarn", HERE / (patch + ".patch")],
-                           cwd=dest, check=True)
+            apply_patch(dest, HERE / (patch + ".patch"), "--whitespace=nowarn")
         (dest / "staged").write_text(public + "\n")
 
 
@@ -86,6 +95,7 @@ if __name__ == "__main__":
     p.add_argument("--lake", default="lake")
     p.add_argument("--issuer", action="append", choices=SOURCES)
     a = p.parse_args()
+    a.work = recovered_work(a.work.resolve())
     if a.step == "stage":
         stage(a.repo, a.work.resolve())
     else:
