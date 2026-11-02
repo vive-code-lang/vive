@@ -20,7 +20,7 @@ The optimizer can publish one common short exit directly. If the first and secon
 | `root_partial`, final field truncated after 4,095 complete rows, dispatch by residual length | 0.771× / 0.808× | 0.881× / 0.882× | 72 / 15 → 60 / 12 |
 | `last_field`, all 4,096 rows complete, same early guard | 1.089× / 1.092× | 1.037× / 1.031× | Full-row control |
 
-On the two-byte input, current Vive took 2.64 ns on M5 and 4.32–4.49 ns on Xeon. The direct short exit took 1.60–1.63 ns and 3.25–3.26 ns, respectively. The compiler can use the checked field-exit transfers to select the right published word from the residual length. The complete-row control shows why the placement of that dispatch matters. [Checked plan](../../../../../core/Vive/Core/Optimize/RecordValidation.lean) · [C renderer](../../../../../core/Vive/Core/Native/RecordValidation.lean) · [Interventions](controls.py) · [Marked counter receiver](instructions.py)
+On the two-byte input, current Vive took 2.64 ns on M5 and 4.32–4.49 ns on Xeon. The direct short exit took 1.60–1.63 ns and 3.25–3.26 ns, respectively. The compiler can use the checked field-exit transfers to select the right published word from the residual length. The complete-row control shows why the placement of that dispatch matters. [Checked plan](../../../../../core/Vive/Core/Optimize/RecordValidation.lean) · [C renderer](../../../../../core/Vive/Core/Native/RecordValidation.lean) · [Interventions](controls.py) · [Marked counter receiver](instructions.py) · [Partial-row lowering issue #198](https://github.com/vive-code-lang/vive/issues/198)
 
 The link-length procedure provides a separate instruction-count control. An unsigned nonempty multiple-of-12 test saved two instructions and one conditional branch on generic Xeon, from 34/7 to 32/6. The public C++ control also took 32/6 and Rust took 30/6. An identical checked link worker linked in a different object position reached the same Xeon wall time as the unsigned intervention. The elapsed difference therefore cannot isolate the cost of the two instructions. [Exact counter profiles](qualification.json.gz)
 
@@ -36,6 +36,12 @@ Each Xeon seed measured 460 fresh nativeC processes across five inputs and four 
 | Frozen after | 48,652 | 2,776 | 1,887 |
 
 The frozen C differs by three bytes because the runtime include name changed. On both hosts the native scalar worker bodies match. [Compiler observer](footprint.py) · [Fresh export and object measurements](qualification.json.gz)
+
+## Complete records and link extents
+
+A complete six-byte scan can test the number of required records against the number that fit and publish its success result directly. For 4,096 complete records on M5 Max, that change used 0.907× and 0.902× current time for `last_field`, 0.891× and 0.847× for `root_partial`, and 0.829× and 0.850× for `last_record`. Xeon times ranged from 1.003× to 1.046× current. On Xeon the first two complete exits fell from 57 and 58 instructions to 53 each. The Rust controls used 47 and 50. [Complete exit intervention](controls.py) · [Marked complete cases](complete-counts.json.gz) · [Two-seed clocks](qualification.json.gz)
+
+For the content-independent link validator, the current worker tests whether the byte extent fits in a signed word before using divisibility by 12. A whole-domain unsigned divisibility control kept the same ABI checks. On 64 complete links it used 0.892× current time in each Xeon seed, and 0.894× and 0.892× on the truncated input. Both shapes fell from 34 guest instructions and seven conditional branches to 32 and six. Clang C++ used 32 and six, and Rust used 30 and six. The measured M5 change stayed within 2% on those two shapes. [Link procedure](source/vector_records.vive) · [Unsigned extent intervention](controls.py) · [Marked and elapsed observations](qualification.json.gz)
 
 ## Installed Regolith vector callbacks
 

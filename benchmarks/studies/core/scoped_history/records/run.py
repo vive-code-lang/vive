@@ -92,6 +92,18 @@ def grade_parents(libfile, nframes):
     return stats
 
 
+def record_shapes(family, profile, targets):
+    """Enumerate the historical scalar workloads in their recorded order."""
+    counts = (1,16,256,4096) if profile in ("initial","frozen") else (1,2,4,16,256,4096)
+    shapes = []
+    if family == "leaf":
+        shapes = [("links",n,tail,target) for target in targets
+                  for n in (0,1,16,64,256,1024,8192) for tail in (("fit",) if n == 0 else ("fit","short-first"))]
+    shapes.extend((root,n,tail,target) for target in targets for root in FIELDS
+                  for n in counts for tail in ("fit","short-first","short-second","early"))
+    return shapes
+
+
 def cohort(args):
     if args.family == "joined":
         roles = tuple(args.arm or (HISTORICAL_JOIN if args.historical else JOIN_ROLES))
@@ -105,13 +117,7 @@ def cohort(args):
     tables = RUST if args.family == "rust" else LEAF
     profile = args.profile or ("room" if args.family == "rust" else "fitted")
     roles = tuple(args.arm or tables[profile])
-    counts = (1,16,256,4096) if profile in ("initial","frozen") else (1,2,4,16,256,4096)
-    shapes = []
-    if args.family == "leaf":
-        shapes = [("links",n,tail,target) for target in args.target or ("generic","native")
-                  for n in (0,1,16,64,256,1024,8192) for tail in (("fit",) if n == 0 else ("fit","short-first"))]
-    shapes.extend((root,n,tail,target) for target in args.target or ("generic","native") for root in FIELDS
-                  for n in counts for tail in ("fit","short-first","short-second","early"))
+    shapes = record_shapes(args.family, profile, args.target or ("generic","native"))
     if not args.original:
         shapes = [s for s in shapes if s[:3] in (("links",64,"fit"),("last_field",4096,"short-second"),
                   ("root_partial",16,"short-first"),("last_record",1,"fit"),("last_record",4096,"fit"))]

@@ -255,7 +255,8 @@
       "benchmarks/studies/core/scoped_history/records/instructions.py",
       "benchmarks/studies/core/scoped_history/records/controls.py",
       "benchmarks/studies/core/scoped_history/records/RESULTS.md",
-      "benchmarks/studies/core/scoped_history/records/qualification.json.gz"
+      "benchmarks/studies/core/scoped_history/records/qualification.json.gz",
+      "benchmarks/studies/core/scoped_history/records/complete-counts.json.gz"
     ],
     "cases": [],
     "scope": "On Linux, Callgrind collects only the named public record functions in the actual generic Clang and Rust executables. The original timer rotates 32 input addresses and the arms must return the same whole result. The optional artifacts directory keeps the individual marked call profiles.",

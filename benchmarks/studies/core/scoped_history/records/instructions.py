@@ -10,7 +10,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from prepare import CACHE, FIELDS
-from run import LEAF
+from run import LEAF, record_shapes
 
 CASES = (("last_field",4096,"early"),("root_partial",4096,"short-second"),
          ("last_record",4096,"fit"),("links",64,"fit"),("links",64,"short-first"))
@@ -26,8 +26,13 @@ def main():
     p.add_argument("--artifacts",type=Path)
     p.add_argument("--out",type=Path)
     args=p.parse_args()
-    cases=[case for case in CASES if not args.case or "/".join(map(str,case)) in args.case]
-    if args.case and len(cases)!=len(set(args.case)):p.error("unknown marked shape")
+    cases = CASES
+    if args.case:
+        requested = set(args.case)
+        cases = [(name, count, tail) for name, count, tail, _ in record_shapes("leaf", args.profile, ("generic",))
+                 if f"{name}/{count}/{tail}" in requested]
+        if len(cases) != len(requested):
+            p.error("unknown marked shape")
     timer=args.cache.resolve()/"leaf/generic"/args.profile
     roots=("links",*FIELDS)
     records=[]
