@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ffmpeg-mszh-backptr-instructions",
+    "source": "71cc8e3a046d69aa46287a617b2ef598c33fdf7d:ports/ffmpeg/avutil/backptr/backptr.vive",
+    "title": "Registered MSZH back-pointer instructions with checked byte-loan separation",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "marked guest instructions",
+      "registered calls",
+      "complete BGR24 frames"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/mszh_marks/README.md",
+      "benchmarks/studies/ffmpeg/mszh_marks/original.json",
+      "benchmarks/studies/ffmpeg/mszh_marks/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Only av_memcpy_backptr is counted during the complete 32-frame decode. The historical stock, bounded-copy and byte-loan treatments use the original AVI and 49,152-byte oracle. The same checked source is also issued by both shipping compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/mszh_marks/run.py"
+      ]
+    }
+  }
+]
