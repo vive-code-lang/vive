@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/bit_reader_le.vive
+
+# The leading 1 retains the exact prefix, including any zero bits, on refusal.
+proc residual_flags in data:bytes pos:word gaps:word complete?:word flags?:word next?:word ok = complete flags next err =
+  locals i:word packed:word bit?:word skip:word
+  set i 0
+  set packed 1
+read:
+  call bits_read_le data pos 1 bit else short
+  shl packed packed 1
+  or packed packed bit
+  drop bit
+  add i i 1
+  eq i 16 -> done advance
+advance:
+  and skip gaps 15
+  add pos pos skip
+  shr gaps gaps 4
+  jump read
+done:
+  set complete 1
+  jump publish
+short:
+  set complete 0
+publish:
+  set flags packed
+  set next pos
+  return ok
+end
