@@ -35,10 +35,10 @@ def inputs(study, args, stock, dest):
     for key, (width, height, fmt, roles) in MEDIA.items():
         bmp, raw = dest / (key + ".bmp"), dest / (key + ".raw")
         if key == "numbers":
-            shutil.copyfile(sample(args, "bmp/numbers.bmp"), bmp)
+            shutil.copyfile(sample(study, args, "bmp/numbers.bmp"), bmp)
         else:
             rle = key.startswith("rle")
-            source = sample(args, "bmp/testcompress" + key[-1] + ".bmp" if rle else "png1/lena-rgb24.png")
+            source = sample(study, args, "bmp/testcompress" + key[-1] + ".bmp" if rle else "png1/lena-rgb24.png")
             filters = [] if rle else ["-vf", f"scale={width}:{height}"]
             if rle:
                 shutil.copyfile(source, bmp)

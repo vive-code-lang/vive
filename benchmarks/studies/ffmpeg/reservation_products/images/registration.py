@@ -13,9 +13,10 @@ from reservation_products.issued_sdk import link_client
 from reservation_products.sdk import command, link_tool, registered_units
 
 
-def sample(args, relative):
+def sample(study, args, relative):
     samples = args.tools.get("samples", args.cache / "historical/sources/fate")
-    return fetch(samples / relative, "https://fate-suite.ffmpeg.org/" + relative)
+    url = study.manifest.get("sample_urls", {}).get(relative, "https://fate-suite.ffmpeg.org/" + relative)
+    return fetch(samples / relative, url)
 
 
 def tool(study, products, origin, role, name):

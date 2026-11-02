@@ -131,5 +131,11 @@
     "git-padded-external": "git/padded-external/ffmpeg",
     "official-mapped-external": "official/mapped-external/ffmpeg",
     "official-padded-external": "official/padded-external/ffmpeg"
+  },
+  "sample_urls": {
+    "bmp/numbers.bmp": "https://raw.githubusercontent.com/luke-cha/fate-suite/2ce757f11e2c5fbf74ff470bb3db71212f2dc7fa/image/bmp/numbers.jpeg",
+    "bmp/testcompress4.bmp": "https://raw.githubusercontent.com/luke-cha/fate-suite/2ce757f11e2c5fbf74ff470bb3db71212f2dc7fa/image/bmp/testcompress4.jpeg",
+    "bmp/testcompress8.bmp": "https://raw.githubusercontent.com/luke-cha/fate-suite/2ce757f11e2c5fbf74ff470bb3db71212f2dc7fa/image/bmp/testcompress8.jpeg",
+    "png1/lena-rgb24.png": "https://raw.githubusercontent.com/luke-cha/fate-suite/2ce757f11e2c5fbf74ff470bb3db71212f2dc7fa/image/png/lena-rgb24.png"
   }
 }

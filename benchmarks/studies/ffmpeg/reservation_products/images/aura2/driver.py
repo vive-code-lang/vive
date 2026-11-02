@@ -32,7 +32,7 @@ def inputs(study, args, stock, dest):
         return
     dest.mkdir(parents=True, exist_ok=True)
     film = dest / "aura2.avi"
-    shutil.copyfile(sample(args, FILM), film)
+    shutil.copyfile(sample(study, args, FILM), film)
     packets = film_packets(stock / "ffprobe", film)
     reference.write_bytes(b"".join(pixels(packet, 320, 180) for packet in packets))
     assert reference.read_bytes() == subprocess.check_output(program(stock / "ffmpeg", film))
