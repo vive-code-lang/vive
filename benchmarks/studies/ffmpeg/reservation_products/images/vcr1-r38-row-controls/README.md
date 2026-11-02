@@ -1,5 +1,9 @@
 # ATI VCR1 registered carry policies and bounds branches
 
+The default compares release stock, the released issued row and the short-carry row over one complete 128-frame resident pass. `--all-jobs` restores the two FFmpeg editions, twelve-pass residents, complete file and stdin commands, compiler and decoder instruction counts, and six retired bounds branches in the registered row. The `schedule.py` command below replays the original admitted orders and repetition counts.
+
+On the Xeon Platinum 8573C the prepared default took 1.43 s and the complete registered job set took 33.28 s. All selected programs reproduced every byte of the 3,649,536-byte film. [Output and timing checks](scope-qualification.json)
+
 The original fixed schedule compared stock, the released `425de267` provider and the `f7a61673` short-carry source. The registered short/issued wall ratios were 0.964× on release FFmpeg and 0.978× on Git FFmpeg. The corresponding fresh source ratios were 0.996× and 1.002×. The original and fresh file/stdin CPU ratios remain separate in the qualification. [ATI packed-byte addition](https://github.com/vive-code-lang/vive/issues/212)
 
 The original record contains 116 attempts, 72 accepted groups and 44 exclusions. Replaying the 72 accepted orders launches 360 native children. A resident child makes 12 passes over the 128 original packets and returns the last film. Each file or stdin observation averages two complete FFmpeg children, each returning all 3,649,536 dense bytes. The original resident source is byte-identical to the maintained 2,358-byte caller.

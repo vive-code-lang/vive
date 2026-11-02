@@ -1,0 +1,99 @@
+{
+  "study": "ffmpeg-port-vcr1-r38-row-controls",
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C",
+  "reference_suite_revision": "8efc94389ec9e7cbe767a382cf77ca620bd38602",
+  "default": {
+    "wall_seconds": 1.432,
+    "cpu": 78,
+    "jobs": 1,
+    "products": [
+      "release-native",
+      "release-release-issued",
+      "release-release-short"
+    ],
+    "timed_arm_samples": 6,
+    "observations": [
+      {
+        "job": "film-one-pass-resident",
+        "actors": 3,
+        "units": 128,
+        "unit": "registered frame"
+      }
+    ]
+  },
+  "all_jobs": {
+    "wall_seconds": 33.2801,
+    "cpu": 78,
+    "jobs": 7,
+    "products": [
+      "release-native",
+      "release-release-issued",
+      "release-release-short",
+      "release-release-packed",
+      "release-core-parent-issued",
+      "release-core-parent-packed",
+      "release-core-selected-issued",
+      "release-core-selected-packed",
+      "git-native",
+      "git-release-issued",
+      "git-release-short",
+      "git-release-packed",
+      "git-core-parent-issued",
+      "git-core-parent-packed",
+      "git-core-selected-issued",
+      "git-core-selected-packed"
+    ],
+    "timed_arm_samples": 92,
+    "observations": [
+      {
+        "job": "film-resident",
+        "actors": 6,
+        "units": 1536,
+        "unit": "registered frame"
+      },
+      {
+        "job": "film-file",
+        "actors": 6,
+        "units": 1,
+        "unit": "complete FFmpeg process"
+      },
+      {
+        "job": "film-pipe",
+        "actors": 6,
+        "units": 1,
+        "unit": "complete FFmpeg process"
+      },
+      {
+        "job": "core-issuer-decoder-guest",
+        "actors": 8,
+        "units": 128,
+        "unit": "registered frame"
+      },
+      {
+        "job": "core-issuer-row-guest",
+        "actors": 8,
+        "units": 128,
+        "unit": "registered frame"
+      },
+      {
+        "job": "native-decoder-guest",
+        "actors": 2,
+        "units": 128,
+        "unit": "registered frame"
+      },
+      {
+        "job": "row-bounds-pcs",
+        "actors": 10,
+        "units": 128,
+        "unit": "registered frame"
+      }
+    ],
+    "earlier_registered_job_role_and_unit_rows_matched": 7
+  },
+  "witness": {
+    "frames_per_film": 128,
+    "full_pixel_bytes_per_film": 3649536,
+    "packed_input_bytes": 2050048,
+    "bounded_actors_with_identical_complete_pixels_in_all_three_runs": 3
+  }
+}

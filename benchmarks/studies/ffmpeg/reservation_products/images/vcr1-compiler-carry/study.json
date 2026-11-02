@@ -1,7 +1,9 @@
 {
   "id": "vcr1-compiler-carry",
   "title": "ATI VCR1 row source crossed with the actual packed-byte Core compiler",
-  "scope": "Use the complete original ATI film and five registered passes per child. The six timed roles cross the held and independent-carry row sources with the actual parent and broad packed-byte issuers, alongside stock and a second identical packed-carry program.",
+  "scope": "The default compares release stock, the held source and parent issuer, the selected source and packed issuer, and an independently linked copy of the selected program. Each resident child decodes one complete 128-frame ATI film. --all-jobs restores five resident passes on all 12 release/Git programs and the registered decoder, pair and row guest instruction profiles.",
+  "default_jobs": ["film-one-pass-resident"],
+  "default_arms": ["release-stock", "release-1ad-parent", "release-40c-packed", "release-null"],
   "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
   "codec": "vcr1",
   "compiler": "parent-issuer",

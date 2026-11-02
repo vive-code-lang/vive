@@ -11,16 +11,18 @@
     ],
     "evidence": [
       "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-compiler-carry/qualification.json",
-      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/vcr1-compiler-carry.json.gz"
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/vcr1-compiler-carry.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-compiler-carry/scope-qualification.json"
     ],
     "cases": [],
     "workloads": [
+      "film-one-pass-resident",
       "film-five-pass-resident",
       "film-decoder-guest",
       "film-pairs-guest",
       "film-row-guest"
     ],
-    "scope": "Use the complete original ATI film and five registered passes per child. The six timed roles cross the held and independent-carry row sources with the actual parent and broad packed-byte issuers, alongside stock and a second identical packed-carry program.",
+    "scope": "The default compares release stock, the held source and parent issuer, the selected source and packed issuer, and an independently linked copy of the selected program. Each resident child decodes one complete 128-frame ATI film. --all-jobs restores five resident passes on all 12 release/Git programs and the registered decoder, pair and row guest instruction profiles.",
     "requires": [
       "FFmpeg 8.1.1 release and Git source, Clang 18, Lean 4.19.0, the ATI FATE film and Valgrind Callgrind"
     ],
@@ -45,10 +47,12 @@
     ],
     "evidence": [
       "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-r38-row-controls/qualification.json",
-      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/vcr1-r38-row-controls.json.gz"
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/vcr1-r38-row-controls.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-r38-row-controls/scope-qualification.json"
     ],
     "cases": [],
     "workloads": [
+      "film-one-pass-resident",
       "film-resident",
       "film-file",
       "film-pipe",
@@ -57,7 +61,7 @@
       "native-decoder-guest",
       "row-bounds-pcs"
     ],
-    "scope": "Rebuild the released, short-carry and packed-carry registered rows, the two genuine Core issuers, the fixed original film command schedule, and the six hot row bounds branches in five complete passes.",
+    "scope": "The default compares release stock, the released issued row and the short-carry row over one complete 128-frame resident pass. --all-jobs restores the two FFmpeg editions, twelve-pass residents, complete file and stdin commands, compiler and decoder instruction counts, and six retired bounds branches in the registered row.",
     "requires": [
       "FFmpeg 8.1.1 release and Git source, Clang 18, Lean 4.19.0, the ATI FATE film and Valgrind Callgrind"
     ],

@@ -1,7 +1,9 @@
 {
   "id": "vcr1-r38-row-controls",
   "title": "ATI VCR1 R38 whole-film source, compiler and per-instruction controls",
-  "scope": "Rebuild the released, short-carry and packed-carry registered rows, the two genuine Core issuers, the fixed original film command schedule, and the six hot row bounds branches in five complete passes.",
+  "scope": "The default compares release stock, the released issued row and the short-carry row over one complete 128-frame resident pass. --all-jobs restores the two FFmpeg editions, twelve-pass residents, complete file and stdin commands, compiler and decoder instruction counts, and six retired bounds branches in the registered row.",
+  "default_jobs": ["film-one-pass-resident"],
+  "default_arms": ["release-native", "release-release-issued", "release-release-short"],
   "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
   "codec": "vcr1",
   "compiler": "held-issuer",
