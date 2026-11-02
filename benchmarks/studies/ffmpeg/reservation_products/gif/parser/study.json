@@ -1,0 +1,109 @@
+{
+  "id": "gif-parser",
+  "title": "Incremental registered GIF parser and short fragments",
+  "scope": "Time av_parser_parse2 over actual GIF frames split at 1, 7, 255 or 4096 bytes and whole FFmpeg packet-copy commands. The pristine parser has separate packet observations.",
+  "upstream": "FFmpeg n8.1.1",
+  "original_core": "29176212064cd86d664c2aeecfbbbe8a110623db",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "corrected-c": "corrected-c/ffmpeg",
+    "checked": "checked/ffmpeg",
+    "short": "short/ffmpeg"
+  },
+  "default_jobs": [
+    "m4nb-1",
+    "tc217-255",
+    "ffmpeg-one-byte"
+  ],
+  "sources": {
+    "parser": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "5b2153fadb9724b54ba710fd7fa5f1f2182fef28",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_parser/adapter.h",
+        "ports/ffmpeg/gif_parser/build.py",
+        "ports/ffmpeg/gif_parser/controller.vive",
+        "ports/ffmpeg/gif_parser/ffmpeg.patch",
+        "ports/ffmpeg/gif_parser/scan.vive",
+        "ports/ffmpeg/gif_parser/vive_gif_parser.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/parser.patch"
+      ],
+      "port": "gif_parser"
+    },
+    "parser-short": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "61bab3e691cddecc85362baffdb4d3c0face49c4",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_parser/adapter.h",
+        "ports/ffmpeg/gif_parser/build.py",
+        "ports/ffmpeg/gif_parser/controller.vive",
+        "ports/ffmpeg/gif_parser/ffmpeg.patch",
+        "ports/ffmpeg/gif_parser/scan.vive",
+        "ports/ffmpeg/gif_parser/vive_gif_parser.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/parser.patch",
+        "../sources/parser-short.patch"
+      ],
+      "port": "gif_parser"
+    },
+    "compiler": {
+      "issuer": "29176212"
+    }
+  },
+  "products": {
+    "stock": {},
+    "corrected-c": {
+      "patches": [
+        "../sources/parser-c.patch"
+      ],
+      "components": [
+        "libavcodec/gif_parser"
+      ]
+    },
+    "checked": {
+      "providers": [
+        "parser"
+      ]
+    },
+    "short": {
+      "providers": [
+        "parser-short"
+      ]
+    }
+  },
+  "client": "bench.c",
+  "compiler": "compiler"
+}
