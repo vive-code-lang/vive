@@ -57,7 +57,9 @@
       "core/bench/owned-collections/set-diagnostics/shuffled-timings.tsv",
       "core/bench/owned-collections/set-diagnostics/shuffled-allocations.tsv",
       "core/bench/owned-collections/set-diagnostics/borrowed-release/timings.tsv",
-      "core/bench/owned-collections/set-diagnostics/borrowed-release/allocations.tsv"
+      "core/bench/owned-collections/set-diagnostics/borrowed-release/allocations.tsv",
+      "benchmarks/studies/stdlib/legacy_hash_history/README.md",
+      "benchmarks/studies/stdlib/legacy_hash_history/qualification-linux.json"
     ],
     "cases": [
       "hash-set-owned-grow",
@@ -74,10 +76,8 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "-I",
-        "-S",
-        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
-        "set-diagnostics"
+        "benchmarks/studies/stdlib/legacy_hash_history/run.py",
+        "set"
       ]
     }
   },
@@ -97,7 +97,9 @@
       "core/bench/borrowed_lookup/control_body.rs",
       "core/bench/borrowed-hash/results/timings.tsv",
       "core/bench/borrowed-hash/results/allocations.tsv",
-      "core/bench/borrowed-hash/results/hashes.tsv"
+      "core/bench/borrowed-hash/results/hashes.tsv",
+      "benchmarks/studies/stdlib/legacy_hash_history/README.md",
+      "benchmarks/studies/stdlib/legacy_hash_history/qualification-linux.json"
     ],
     "cases": [
       "hash-map-borrowed-ordered-hit-heavy",
@@ -115,10 +117,8 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "-I",
-        "-S",
-        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
-        "borrowed-hash"
+        "benchmarks/studies/stdlib/legacy_hash_history/run.py",
+        "borrowed"
       ]
     }
   },
@@ -136,7 +136,9 @@
       "core/bench/map-entry/composed.vive",
       "core/bench/map-entry/results/timings.tsv",
       "core/bench/map-entry/results/allocations.tsv",
-      "core/bench/map-entry/results/dispatch.jsonl.gz"
+      "core/bench/map-entry/results/dispatch.jsonl.gz",
+      "benchmarks/studies/stdlib/legacy_hash_history/README.md",
+      "benchmarks/studies/stdlib/legacy_hash_history/qualification-linux.json"
     ],
     "cases": [
       "hash-map-entry-hits-ordered-grow",
@@ -153,10 +155,8 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "-I",
-        "-S",
-        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
-        "map-entry"
+        "benchmarks/studies/stdlib/legacy_hash_history/run.py",
+        "entry"
       ]
     }
   },

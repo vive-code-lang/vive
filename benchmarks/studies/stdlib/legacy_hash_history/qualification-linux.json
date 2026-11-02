@@ -1,0 +1,365 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64",
+  "historical_tables": {
+    "core/bench/borrowed-hash/results/timings.tsv": {
+      "revision": "d82423b0e4ca01781cc841cbef3bd00a36876470",
+      "rows": 1152
+    },
+    "core/bench/borrowed-hash/results/allocations.tsv": {
+      "revision": "d82423b0e4ca01781cc841cbef3bd00a36876470",
+      "rows": 48
+    },
+    "core/bench/borrowed-hash/results/hashes.tsv": {
+      "revision": "d82423b0e4ca01781cc841cbef3bd00a36876470",
+      "rows": 10
+    },
+    "core/bench/map-entry/results/timings.tsv": {
+      "revision": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9",
+      "rows": 1536
+    },
+    "core/bench/map-entry/results/allocations.tsv": {
+      "revision": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9",
+      "rows": 64
+    },
+    "core/bench/map-entry/results/dispatch.jsonl.gz": {
+      "revision": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9",
+      "rows": 4036
+    },
+    "core/bench/owned-collections/set-diagnostics/growth-timings.tsv": {
+      "revision": "5cf47463c87c69adddad34ef1af60054872be440",
+      "rows": 384
+    },
+    "core/bench/owned-collections/set-diagnostics/growth-allocations.tsv": {
+      "revision": "5cf47463c87c69adddad34ef1af60054872be440",
+      "rows": 16
+    },
+    "core/bench/owned-collections/set-diagnostics/grouped-timings.tsv": {
+      "revision": "5cf47463c87c69adddad34ef1af60054872be440",
+      "rows": 384
+    },
+    "core/bench/owned-collections/set-diagnostics/shuffled-timings.tsv": {
+      "revision": "5cf47463c87c69adddad34ef1af60054872be440",
+      "rows": 192
+    },
+    "core/bench/owned-collections/set-diagnostics/shuffled-allocations.tsv": {
+      "revision": "5cf47463c87c69adddad34ef1af60054872be440",
+      "rows": 16
+    },
+    "core/bench/owned-collections/set-diagnostics/borrowed-release/timings.tsv": {
+      "revision": "f540b5bd7b4df9ceffb885849669e736cdabfb46",
+      "rows": 768
+    },
+    "core/bench/owned-collections/set-diagnostics/borrowed-release/allocations.tsv": {
+      "revision": "f540b5bd7b4df9ceffb885849669e736cdabfb46",
+      "rows": 32
+    }
+  },
+  "source_allocation_comparisons": {
+    "core/bench/borrowed-hash/results/allocations.tsv": {
+      "original_rows": 48,
+      "field_values": 240,
+      "exact_values": 240,
+      "differences": []
+    },
+    "core/bench/map-entry/results/allocations.tsv": {
+      "original_rows": 64,
+      "field_values": 512,
+      "exact_values": 512,
+      "differences": []
+    },
+    "core/bench/owned-collections/set-diagnostics/growth-allocations.tsv": {
+      "original_rows": 16,
+      "field_values": 48,
+      "exact_values": 48,
+      "differences": []
+    },
+    "core/bench/owned-collections/set-diagnostics/shuffled-allocations.tsv": {
+      "original_rows": 16,
+      "field_values": 128,
+      "exact_values": 128,
+      "differences": []
+    },
+    "core/bench/owned-collections/set-diagnostics/borrowed-release/allocations.tsv": {
+      "original_rows": 32,
+      "field_values": 160,
+      "exact_values": 160,
+      "differences": []
+    }
+  },
+  "selections": {
+    "borrowed-frozen-a": {
+      "id": "hash-borrowed-hash-lookup-after-independent-query-owner-release",
+      "scope": "compiler comparison",
+      "cells": 16,
+      "timed_children": 256,
+      "allocator_children": 64,
+      "elapsed_wall_seconds": 2.8765714773908257,
+      "complete_outputs": 320,
+      "groups": [
+        "borrowed"
+      ],
+      "source_roles": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "borrowed-frozen-b": {
+      "id": "hash-borrowed-hash-lookup-after-independent-query-owner-release",
+      "scope": "compiler comparison",
+      "cells": 16,
+      "timed_children": 256,
+      "allocator_children": 64,
+      "elapsed_wall_seconds": 2.8884564423933625,
+      "complete_outputs": 320,
+      "groups": [
+        "borrowed"
+      ],
+      "source_roles": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "borrowed-normal": {
+      "id": "hash-borrowed-hash-lookup-after-independent-query-owner-release",
+      "scope": "original source operations",
+      "cells": 2,
+      "timed_children": 12,
+      "allocator_children": 6,
+      "elapsed_wall_seconds": 0.21429600194096565,
+      "complete_outputs": 18,
+      "groups": [
+        "borrowed"
+      ],
+      "source_roles": [
+        "cpp",
+        "rust",
+        "vive"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "borrowed-original": {
+      "id": "hash-borrowed-hash-lookup-after-independent-query-owner-release",
+      "scope": "original source operations",
+      "cells": 16,
+      "timed_children": 1152,
+      "allocator_children": 48,
+      "elapsed_wall_seconds": 31.9183731386438,
+      "complete_outputs": 1200,
+      "groups": [
+        "borrowed"
+      ],
+      "source_roles": [
+        "cpp",
+        "rust",
+        "vive"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "entry-frozen-a": {
+      "id": "hash-cached-occupied-and-vacant-hash-map-entry-tickets",
+      "scope": "compiler comparison",
+      "cells": 16,
+      "timed_children": 256,
+      "allocator_children": 64,
+      "elapsed_wall_seconds": 3.8188692964613438,
+      "complete_outputs": 320,
+      "groups": [
+        "entry"
+      ],
+      "source_roles": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "entry-frozen-b": {
+      "id": "hash-cached-occupied-and-vacant-hash-map-entry-tickets",
+      "scope": "compiler comparison",
+      "cells": 16,
+      "timed_children": 256,
+      "allocator_children": 64,
+      "elapsed_wall_seconds": 3.7909804079681635,
+      "complete_outputs": 320,
+      "groups": [
+        "entry"
+      ],
+      "source_roles": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "entry-normal": {
+      "id": "hash-cached-occupied-and-vacant-hash-map-entry-tickets",
+      "scope": "original source operations",
+      "cells": 2,
+      "timed_children": 16,
+      "allocator_children": 8,
+      "elapsed_wall_seconds": 0.22858418989926577,
+      "complete_outputs": 24,
+      "groups": [
+        "entry"
+      ],
+      "source_roles": [
+        "composed",
+        "cpp",
+        "rust",
+        "vive"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "entry-original": {
+      "id": "hash-cached-occupied-and-vacant-hash-map-entry-tickets",
+      "scope": "original source operations",
+      "cells": 16,
+      "timed_children": 1536,
+      "allocator_children": 64,
+      "elapsed_wall_seconds": 56.74863863643259,
+      "complete_outputs": 1600,
+      "groups": [
+        "entry"
+      ],
+      "source_roles": [
+        "composed",
+        "cpp",
+        "rust",
+        "vive"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "set-frozen-a": {
+      "id": "hash-compact-set-growth-sparse-capacity-and-shuffled-queries",
+      "scope": "compiler comparison",
+      "cells": 20,
+      "timed_children": 320,
+      "allocator_children": 80,
+      "elapsed_wall_seconds": 3.312607436440885,
+      "complete_outputs": 400,
+      "groups": [
+        "grouped",
+        "growth",
+        "read",
+        "shuffled"
+      ],
+      "source_roles": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "set-frozen-b": {
+      "id": "hash-compact-set-growth-sparse-capacity-and-shuffled-queries",
+      "scope": "compiler comparison",
+      "cells": 20,
+      "timed_children": 320,
+      "allocator_children": 80,
+      "elapsed_wall_seconds": 3.350459066219628,
+      "complete_outputs": 400,
+      "groups": [
+        "grouped",
+        "growth",
+        "read",
+        "shuffled"
+      ],
+      "source_roles": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "set-normal": {
+      "id": "hash-compact-set-growth-sparse-capacity-and-shuffled-queries",
+      "scope": "original source operations",
+      "cells": 5,
+      "timed_children": 40,
+      "allocator_children": 20,
+      "elapsed_wall_seconds": 0.26790172420442104,
+      "complete_outputs": 60,
+      "groups": [
+        "grouped",
+        "growth",
+        "read",
+        "shuffled"
+      ],
+      "source_roles": [
+        "candidate",
+        "corrected-canonical",
+        "corrected-n2",
+        "cpp",
+        "dense",
+        "double",
+        "previous",
+        "release",
+        "rust",
+        "stock",
+        "vive"
+      ],
+      "all_observed_counts_balanced": true
+    },
+    "set-original": {
+      "id": "hash-compact-set-growth-sparse-capacity-and-shuffled-queries",
+      "scope": "original source operations",
+      "cells": 20,
+      "timed_children": 1728,
+      "allocator_children": 80,
+      "elapsed_wall_seconds": 73.0165874492377,
+      "complete_outputs": 1808,
+      "groups": [
+        "grouped",
+        "growth",
+        "read",
+        "shuffled"
+      ],
+      "source_roles": [
+        "candidate",
+        "corrected-canonical",
+        "corrected-n2",
+        "cpp",
+        "dense",
+        "double",
+        "previous",
+        "release",
+        "rust",
+        "stock",
+        "vive"
+      ],
+      "all_observed_counts_balanced": true
+    }
+  },
+  "source_variants": {
+    "two-head": {
+      "retained_producer_outputs": {
+        "tag4": true,
+        "tag2": true,
+        "chain4": true
+      },
+      "role": "the recovered doubling base exactly reconstructs all three retained source variants using the original author\u2019s transformations"
+    },
+    "grouped": {
+      "retained_checked_source": "the complete original eight-lane fingerprint set",
+      "same_workload_and_records_as_public_8d1aa9de2": true
+    },
+    "growth-double": {
+      "public_base": "8d1aa9de2",
+      "substitution": [
+        "mul next_cap cap 4",
+        "add next_cap cap cap"
+      ],
+      "exact_retained_source": true
+    }
+  }
+}
