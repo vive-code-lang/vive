@@ -14,7 +14,9 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parents[4])]
+from benchmarks.tokenizer import select_environment
 from crossings import CONTROLS
 
 FIELD = "metric" + "x" * 4096
@@ -43,7 +45,13 @@ def port():
 
 @contextmanager
 def server(executable, store, log, cpu):
-    import psycopg2
+    try:
+        import psycopg2
+    except ModuleNotFoundError as error:
+        if error.name == "psycopg2":
+            raise SystemExit("The PostgreSQL loopback client requires psycopg2. Pass --python-env /path/to/venv "
+                             "or set VIVE_BENCH_POSTGRES_ENV to the environment containing it.") from error
+        raise
     pg, http = port(), port()
     while http == pg:
         http = port()
@@ -168,6 +176,8 @@ def run(args, work):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--python-env", type=Path, default=os.getenv("VIVE_BENCH_POSTGRES_ENV"),
+                   help="Python environment containing the psycopg2 PostgreSQL client")
     p.add_argument("--products", type=Path, default=Path(os.environ.get(
         "VIVE_POSTGRES_HAVING_PRODUCTS", ".research-cache/benchmarks/defradb-services/postgres/products")))
     p.add_argument("--cohort", choices=COHORTS, default="frozen")
@@ -183,6 +193,7 @@ def main():
     p.add_argument("--artifacts", type=Path, help="new directory for stores, logs and report.json")
     p.add_argument("--out", type=Path, help="save the query receipt independently of the server stores")
     args = p.parse_args()
+    select_environment(args.python_env)
     if (args.rounds is not None and args.rounds < 1) or (args.calls is not None and args.calls < 1):
         p.error("rounds and calls must be positive")
     if args.artifacts:

@@ -15,10 +15,12 @@ python3 "$study/prepare.py" "${cores[@]}"
 python3 "$study/prepare_components.py" encoder "${cores[@]}"
 python3 "$study/prepare_components.py" splitter "${cores[@]}" --diagnose
 
-./benchmarks/bench study defradb-postgres-having-loopback
+./benchmarks/bench study defradb-postgres-having-loopback -- --python-env /path/to/venv
 ./benchmarks/bench study defradb-postgres-grouped-response
 ./benchmarks/bench study defradb-postgres-having-splitter
 ```
+
+Set `VIVE_BENCH_POSTGRES_ENV` to reuse the same Python environment for subsequent loopback runs.
 
 `stock` is the public Rust implementation. `before` and `after` compile the retained `having_split` Core procedure using the suite's frozen issuers. `previous` and `selected` compile the original retained Rust exports from the historical study. The same upstream handler invokes all four checked variants. The splitter also includes a Clang++ control that follows the upstream parenthesis and delimiter rules. [Source and original clocks](history.json) [Component inputs and original output counts](component_history.json)
 
