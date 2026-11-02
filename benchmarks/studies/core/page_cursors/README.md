@@ -1,0 +1,5 @@
+# Mixed-endian page cursors
+
+The captured Core worker reads a little-endian 16-bit tag followed by a big-endian 32-bit payload, writes both fields in little-endian order and appends the tag’s low byte to a separate marker span. A helper can refuse the tag after the first destination write. The eight original tapes retain the complete destination and marker bytes and expected success status. They cover one, four, 512 and 8,192 complete records, helper refusal and each of the three truncated spans.
+
+`./benchmarks/bench run 'core-page-cursor-*'` compares both Vive issuers against the original Clang C++ and Rust page workers behind the same checked span wrapper. The suite driver checks all output bytes, the committed refusal prefix and all three surrounding guards before and after timing. `core-page-cursor-one` selects the shortest recorded successful operation.

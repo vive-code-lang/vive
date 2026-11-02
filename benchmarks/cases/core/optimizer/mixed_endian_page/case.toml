@@ -1,0 +1,82 @@
+source = "benchmarks/cases/core/optimizer/mixed_endian_page/page.vive"
+procedure = "copy_page"
+description = "Read six-byte mixed-endian records into separate little-endian payload and marker spans, preserving the committed prefix on refusal."
+evidence = "benchmarks/studies/core/page_cursors/README.md"
+support = ["benchmarks/studies/core/page_cursors/wrapper.c"]
+cpp_symbol = "vive_copy_page"
+rust_symbol = "vive_copy_page"
+rust_static_host = true
+
+[files]
+"one.bin" = "benchmarks/studies/core/page_cursors/tapes/one.bin"
+"four.bin" = "benchmarks/studies/core/page_cursors/tapes/four.bin"
+"full-page.bin" = "benchmarks/studies/core/page_cursors/tapes/full-page.bin"
+"wide-page.bin" = "benchmarks/studies/core/page_cursors/tapes/wide-page.bin"
+"helper-fails.bin" = "benchmarks/studies/core/page_cursors/tapes/helper-fails.bin"
+"partial-src.bin" = "benchmarks/studies/core/page_cursors/tapes/partial-src.bin"
+"partial-dst.bin" = "benchmarks/studies/core/page_cursors/tapes/partial-dst.bin"
+"partial-tags.bin" = "benchmarks/studies/core/page_cursors/tapes/partial-tags.bin"
+
+[[cases]]
+name = "core-page-cursor-one"
+shape = "one"
+unit = "complete page conversion"
+units_per_call = 1
+probe_calls = 128
+max_calls = 2000000
+
+[[cases]]
+name = "core-page-cursor-four"
+shape = "four"
+unit = "complete page conversion"
+units_per_call = 1
+probe_calls = 128
+max_calls = 2000000
+
+[[cases]]
+name = "core-page-cursor-full-page"
+shape = "full-page"
+unit = "complete page conversion"
+units_per_call = 1
+probe_calls = 2
+max_calls = 4096
+
+[[cases]]
+name = "core-page-cursor-wide-page"
+shape = "wide-page"
+unit = "complete page conversion"
+units_per_call = 1
+probe_calls = 2
+max_calls = 4096
+
+[[cases]]
+name = "core-page-cursor-helper-fails"
+shape = "helper-fails"
+unit = "complete page conversion"
+units_per_call = 1
+probe_calls = 2
+max_calls = 4096
+
+[[cases]]
+name = "core-page-cursor-partial-src"
+shape = "partial-src"
+unit = "complete page conversion"
+units_per_call = 1
+probe_calls = 2
+max_calls = 4096
+
+[[cases]]
+name = "core-page-cursor-partial-dst"
+shape = "partial-dst"
+unit = "complete page conversion"
+units_per_call = 1
+probe_calls = 2
+max_calls = 4096
+
+[[cases]]
+name = "core-page-cursor-partial-tags"
+shape = "partial-tags"
+unit = "complete page conversion"
+units_per_call = 1
+probe_calls = 2
+max_calls = 4096
