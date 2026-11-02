@@ -1,0 +1,2421 @@
+[
+  {
+    "source": "core/bench/optimizer/address-widths/README.md",
+    "title": "Checked address arithmetic at 32 and 64 bits",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/optimizer/address-widths/README.md",
+      "core/bench/optimizer/address-widths/check.py"
+    ],
+    "cases": [
+      "opt-strip-u16-dot"
+    ],
+    "scope": "The original proof and native boundary cases cover wrapped address arithmetic, empty ranges and overlapping mutable outputs at both pointer widths. The two-input strip case exercises host-width view admission. Use the retained width fixtures for 32-bit evidence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/result-ranges/publish.vive",
+        "publish"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/bit-counts/README.md",
+    "title": "Leading and trailing zero counts",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bit-counts/README.md",
+      "core/bench/optimizer/bit-counts/compiler-cells.tsv",
+      "core/bench/optimizer/bit-counts/ebml-cells.tsv",
+      "core/bench/optimizer/bit-counts/ebml-prototype-cells.tsv",
+      "core/bench/optimizer/bit-counts/unary-cells.tsv",
+      "core/bench/optimizer/bit-counts/Reference.lean",
+      "core/bench/optimizer/bit-counts/check.py",
+      "core/bench/optimizer/bit-counts/ebml/Reference.lean",
+      "core/bench/optimizer/bit-counts/ebml/check.py",
+      "core/bench/optimizer/bit-counts/ebml/measure.py"
+    ],
+    "cases": [
+      "opt-count-zeroes"
+    ],
+    "scope": "Measure the two 64-bit operations with zero, one-hot and random operands, and separate result words. The WavPack unary-reader and EBML conversion are distinct consumers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/bit-counts/words.vive",
+        "count_ends"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/bounds/check.py",
+    "title": "Literal, owner-extent, join and loop bounds",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bounds/check.py"
+    ],
+    "cases": [],
+    "scope": "The checked loop has both an in-range load and an exit. The sibling extent, stale owner, replacement and join fixtures check where that evidence can be reused. The probe measures lowering and native text.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/bounds/loop.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/byte-equality/cases.vive",
+    "title": "Byte-slice equality and early mismatch",
+    "metrics": [
+      "runtime",
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/byte-equality/cases.vive",
+      "core/bench/optimizer/byte-equality/Reference.lean"
+    ],
+    "cases": [
+      "opt-byte-equal",
+      "opt-byte-mismatch-first",
+      "opt-byte-mismatch-last"
+    ],
+    "scope": "Run the original two-slice equality export over 128-byte equal inputs and first/last mismatches. Check its length rule, empty inputs and overlapping read views. The original checker exercises its native results.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/byte-equality/cases.vive",
+        "text_equal"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/byte-loops/README.md",
+    "title": "Range-dominated byte loads, writes and fills",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/byte-loops/README.md",
+      "core/bench/optimizer/byte-loops/cells.tsv",
+      "core/bench/optimizer/byte-loops/compile-cells.tsv",
+      "core/bench/optimizer/byte-loops/check.py",
+      "benchmarks/cases/opt_diagnostics/history/multiview.vive"
+    ],
+    "cases": [
+      "opt-byte-range-sum"
+    ],
+    "scope": "Measure the 128-byte sum with an explicit guard, refusal and an independent digest. The historical controls also measured fills, copies and different loop entries.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/byte-loops/loops.vive",
+        "sum_range"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/byte-predicate-run/check.py",
+    "title": "Run of bytes below an ASCII threshold",
+    "metrics": [
+      "runtime",
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/byte-predicate-run/check.py"
+    ],
+    "cases": [
+      "opt-ascii-full",
+      "opt-ascii-break"
+    ],
+    "scope": "Generate and run the original mutable-view ASCII predicate over a 96-byte accepted run or an 18-byte prefix ending at a high byte. Its historical checker covers reversed predicates, exhausted views and the first failing byte.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "predicate"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/call-bounds/RESULTS.md",
+    "title": "Balanced and tail interleaving across two input views",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/call-bounds/RESULTS.md",
+      "core/bench/optimizer/call-bounds/FORMS.md",
+      "core/bench/optimizer/call-bounds/MEASURED.md",
+      "core/bench/optimizer/call-bounds/PLANNING.md",
+      "core/bench/optimizer/call-bounds/README.md",
+      "core/bench/optimizer/call-bounds/results/compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inverse.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-owner.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-span.tsv",
+      "core/bench/optimizer/call-bounds/results/merge-environment.json",
+      "core/bench/optimizer/call-bounds/results/merge.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-environment.json",
+      "core/bench/optimizer/call-bounds/results/planning.tsv",
+      "core/bench/optimizer/call-bounds/results/reference.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-environment.json",
+      "core/bench/optimizer/call-bounds/results/sort.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-environment.json",
+      "core/bench/optimizer/call-bounds/results/weave.tsv",
+      "core/bench/optimizer/call-bounds/check.py"
+    ],
+    "cases": [
+      "opt-weave-balanced",
+      "opt-weave-tail"
+    ],
+    "scope": "The checked call alternates inputs then drains the remaining tail. Compare the full output buffer and separate completion state on balanced and asymmetric inputs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/call-bounds/weave.vive",
+        "run"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/call-effects/check.py",
+    "title": "Callee effects invalidate owner bounds",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/call-effects/check.py"
+    ],
+    "cases": [],
+    "scope": "Compile the histogram with calls that preserve one extent and update another. The original invalidation fixture checks replacement and failure paths.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/call-effects/histogram.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/constants/check.py",
+    "title": "Constant edges, refusing arms and channel effects",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/constants/check.py"
+    ],
+    "cases": [],
+    "scope": "The original checked service has constant and live edges. The companion sources exercise folded refusal, channel actions and admission of the full original graph.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/constants/control.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/copy/moved.vive",
+    "title": "Eliminate transfers across owner moves",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/copy/moved.vive"
+    ],
+    "cases": [],
+    "scope": "Generate and compile the checked owner transfer fixture. Its observation after the move distinguishes this optimization from bulk byte copying.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/copy/moved.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/copy-runs/README.md",
+    "title": "A captured identity map over bytes",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/copy-runs/README.md",
+      "core/bench/optimizer/copy-runs/compiler-cells.tsv",
+      "core/bench/optimizer/copy-runs/fifo-cells.tsv",
+      "core/bench/optimizer/copy-runs/native-cells.tsv",
+      "core/bench/optimizer/copy-runs/native-ratios.tsv",
+      "core/bench/optimizer/copy-runs/Reference.lean",
+      "core/bench/optimizer/copy-runs/check.py"
+    ],
+    "cases": [
+      "opt-identity-copy"
+    ],
+    "scope": "Run the original captured u8 map over 256 bytes with a disjoint output view and a refused short destination. Historical FIFO and closure variants are retained separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/copy-runs/maps.vive",
+        "captured"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/cursor-bounds/README.md",
+    "title": "Output cursor bounded by the consumed input",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/cursor-bounds/README.md",
+      "core/bench/optimizer/cursor-bounds/results/compact-linux.json",
+      "core/bench/optimizer/cursor-bounds/results/compact-linux.tsv",
+      "core/bench/optimizer/cursor-bounds/results/compile.tsv",
+      "core/bench/optimizer/cursor-bounds/check.py"
+    ],
+    "cases": [
+      "compact-long",
+      "compact-mixed"
+    ],
+    "scope": "The holdout compaction cases expose the variable output cursor and run-dependent branch. Compile the original odd-word filter separately to inspect its two cursor bounds and wrapping counterexamples.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/cursor-bounds/select-odd.vive",
+        "select_odd"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/descriptors/check.py",
+    "title": "Replace a checked buffer descriptor",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/descriptors/check.py"
+    ],
+    "cases": [],
+    "scope": "Lower the original service which allocates, replaces and observes a descriptor. Its successor checks depend on the current owner extent.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/descriptors/replace.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/differential/chase.vive",
+    "title": "Pointer chase with observable failure-prefix state",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/differential/chase.vive"
+    ],
+    "cases": [],
+    "scope": "Compile the data-dependent chase. The saved cursor, prefix digest and step count expose a failed access or wrong edge. The original differential check also covers replacement and relay.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/differential/chase.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/endian-fields/README.md",
+    "title": "Fixed-width endian loads and stores",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/endian-fields/README.md",
+      "core/bench/optimizer/endian-fields/cells.tsv",
+      "core/bench/optimizer/endian-fields/compile-cells.tsv",
+      "core/bench/optimizer/endian-fields/layout.tsv",
+      "core/bench/optimizer/endian-fields/Reference.lean",
+      "core/bench/optimizer/endian-fields/check.py"
+    ],
+    "cases": [
+      "opt-remaining-fill16",
+      "opt-counted-field-store",
+      "ivf-packet"
+    ],
+    "scope": "Generate the retained big-endian 16-bit and little-endian 64-bit accessors. Timed cases cover 16-bit writes and IVF little-endian packet fields, with exact bytes and cursor/refusal checks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "endian"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/entry-spans/README.md",
+    "title": "Infer minimum span extent at procedure entry",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/entry-spans/README.md",
+      "core/bench/optimizer/entry-spans/RESULTS.md",
+      "core/bench/optimizer/entry-spans/results/allocations.tsv",
+      "core/bench/optimizer/entry-spans/results/compile.tsv",
+      "core/bench/optimizer/entry-spans/results/controls.json",
+      "core/bench/optimizer/entry-spans/results/controls.tsv",
+      "core/bench/optimizer/entry-spans/results/layout.tsv",
+      "core/bench/optimizer/entry-spans/results/native.json",
+      "core/bench/optimizer/entry-spans/results/native.tsv",
+      "core/bench/optimizer/entry-spans/check.py"
+    ],
+    "cases": [
+      "defradb-limit-single",
+      "defradb-cursor-single"
+    ],
+    "scope": "Compile the original straight-line frame reader and measure tiny DefraDB query/cursor calls where entry admission matters. The historical forks and partial-refusal cases cover the limits of the inference.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/entry-spans/frames.vive",
+        "frame"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/export-placement/README.md",
+    "title": "Caller-local and externally called checked exports",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/export-placement/README.md",
+      "core/bench/optimizer/export-placement/results/application-samples.tsv",
+      "core/bench/optimizer/export-placement/results/application.tsv",
+      "core/bench/optimizer/export-placement/results/current.tsv",
+      "core/bench/optimizer/export-placement/results/issued-roots.tsv",
+      "core/bench/optimizer/export-placement/results/linked.tsv",
+      "core/bench/optimizer/export-placement/results/objects.tsv"
+    ],
+    "cases": [
+      "defradb-limit-single",
+      "defradb-cursor-single"
+    ],
+    "scope": "Compile two standalone DefraDB entries and their caller-local header in the original C host. The native cases measure external boundaries. The historical records also compare FFmpeg and forced inlining.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "placement"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/finite-fma/README.md",
+    "title": "Guarded finite binary32 accumulation over views",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/optimizer/finite-fma/README.md",
+      "core/bench/optimizer/finite-fma/elapsed.json",
+      "core/bench/optimizer/finite-fma/registered.json",
+      "core/bench/optimizer/finite-fma/Reference.lean",
+      "core/bench/optimizer/finite-fma/check.py"
+    ],
+    "cases": [
+      "opt-finite-fma-row"
+    ],
+    "scope": "Measure the checked two-pass eight-lane row worker with matched FMA semantics and host floating-point control. Registered FIR/FFmpeg runs, refusals and full output comparisons are retained as application evidence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/finite-fma/accumulate.vive",
+        "repeat_rows"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/fixed-byte-bounds/fields.vive",
+    "title": "Fixed byte suffix bounds across a checked view",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/fixed-byte-bounds/fields.vive",
+      "core/bench/optimizer/fixed-byte-bounds/README.md",
+      "core/bench/optimizer/fixed-byte-bounds/Reference.lean",
+      "core/bench/optimizer/fixed-byte-bounds/check.py"
+    ],
+    "cases": [
+      "opt-strip-u16-dot"
+    ],
+    "scope": "Compile the original fixed-offset fields directly. The strip case exercises ordered reads and a refusing second input. The historical suffix and word fixtures retain address-overflow and observable-prefix checks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/fixed-byte-bounds/fields.vive",
+        "fields"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/fixed-loads/README.md",
+    "title": "Borrowed fixed word loads and result admission",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/fixed-loads/README.md",
+      "core/bench/optimizer/fixed-loads/RESULTS.md",
+      "core/bench/optimizer/fixed-loads/results/allocations.tsv",
+      "core/bench/optimizer/fixed-loads/results/compile.tsv",
+      "core/bench/optimizer/fixed-loads/results/controls.json",
+      "core/bench/optimizer/fixed-loads/results/controls.tsv",
+      "core/bench/optimizer/fixed-loads/results/layout.tsv",
+      "core/bench/optimizer/fixed-loads/results/native.json",
+      "core/bench/optimizer/fixed-loads/results/native.tsv",
+      "core/bench/optimizer/fixed-loads/Reference.lean",
+      "core/bench/optimizer/fixed-loads/check.py"
+    ],
+    "cases": [
+      "defradb-limit-single",
+      "defradb-limit-offset",
+      "defradb-cursor-single",
+      "defradb-cursor-page"
+    ],
+    "scope": "Use the actual limit and cursor routines for native ratios and the original fixed-read export for generated-code diagnostics.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/fixed-loads/reads.vive",
+        "observe"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/forward-loads/README.md",
+    "title": "Forward owner loads through scratch and invalidate on writes",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/forward-loads/README.md",
+      "core/bench/optimizer/forward-loads/timings.tsv",
+      "core/bench/optimizer/forward-loads/check.py",
+      "core/bench/optimizer/forward-loads/measure.py"
+    ],
+    "cases": [
+      "opt-mirror-digest"
+    ],
+    "scope": "Run the original mirror digest on a privately copied word owner and compare its complete digest and refusal behavior. The invalidation fixture records the counterexample.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/forward-loads/mirror.vive",
+        "mirror"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/holdout/README.md",
+    "title": "Compaction of adjacent equal runs",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/holdout/README.md",
+      "core/bench/optimizer/holdout/compact-linux.json",
+      "core/bench/optimizer/holdout/compact-linux.tsv",
+      "core/bench/optimizer/holdout/check.py",
+      "core/bench/optimizer/holdout/run.py"
+    ],
+    "cases": [
+      "compact-long",
+      "compact-mixed"
+    ],
+    "scope": "The held-out owner loop reads adjacent equal words, compacts in place and returns a digest. Long and mixed runs expose different branch and load-forwarding costs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/holdout/compact.vive",
+        "compact"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/linear-byte-fold/check.py",
+    "title": "Linearity of a GF(2) byte fold",
+    "metrics": [
+      "correctness",
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/linear-byte-fold/check.py"
+    ],
+    "cases": [
+      "opt-linear-byte-fold"
+    ],
+    "scope": "Run the original fold with a known table, input key and final octet. Check the mutated output, digest and short mutable fallback.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/linear-byte-fold/fold.vive",
+        "fold"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/literal-branches/check.py",
+    "title": "Literal branches and data-flow joins",
+    "metrics": [
+      "correctness",
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/literal-branches/check.py",
+      "core/bench/optimizer/literal-branches/Reference.lean"
+    ],
+    "cases": [
+      "opt-literal-branch"
+    ],
+    "scope": "Run the original joined export on an ordinary arm, bypass and wide tag; observe the selected result.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/literal-branches/branches.vive",
+        "joined"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/literal-bytes/RESULTS.md",
+    "title": "Constant byte offsets in WAV, PNG and MD5",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/literal-bytes/RESULTS.md",
+      "core/bench/optimizer/literal-bytes/README.md",
+      "core/bench/optimizer/literal-bytes/results/cells.tsv",
+      "core/bench/optimizer/literal-bytes/results/clang-environment.json",
+      "core/bench/optimizer/literal-bytes/results/clang-layout.tsv",
+      "core/bench/optimizer/literal-bytes/results/clang-timings.tsv",
+      "core/bench/optimizer/literal-bytes/results/compile-cells.tsv",
+      "core/bench/optimizer/literal-bytes/results/compile.tsv",
+      "core/bench/optimizer/literal-bytes/results/gcc-environment.json",
+      "core/bench/optimizer/literal-bytes/results/gcc-layout.tsv",
+      "core/bench/optimizer/literal-bytes/results/gcc-timings.tsv",
+      "core/bench/optimizer/literal-bytes/check.py",
+      "core/bench/optimizer/literal-bytes/timing/measure.py"
+    ],
+    "cases": [
+      "ivf-packet",
+      "png-none"
+    ],
+    "scope": "Compile the original projected header to inspect its fixed-offset accesses. IVF and PNG cases exercise field and row work from real consumers. Retained results contain the WAV, PNG and MD5 cohorts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/literal-bytes/paths.vive",
+        "projected_header"
+      ]
+    }
+  },
+  {
+    "source": "783c0d500be2ef0e769f42051193913746fb0e98:core/bench/optimizer/literal-loop-calls/README.md",
+    "title": "Inline private calls to small counted loops",
+    "metrics": [
+      "instruction count",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "783c0d500be2ef0e769f42051193913746fb0e98:core/bench/optimizer/literal-loop-calls/README.md",
+      "core/bench/optimizer/literal-loop-calls/README.md"
+    ],
+    "cases": [
+      "defradb-lww-genesis-fields"
+    ],
+    "scope": "Count guest instructions in the actual DefraDB genesis field path. Historical records also include the registered N64 callback, its one-block and two-packet runs, and the size cost of selecting only four of its eight call sites.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/instructions.py",
+        "defradb-lww-genesis-fields"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/loop-version/README.md",
+    "title": "Specialize an owned loop for two usable extents",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/loop-version/README.md",
+      "core/bench/optimizer/loop-version/results/comparisons/compile.tsv",
+      "core/bench/optimizer/loop-version/results/comparisons/frame-eq-linux.json",
+      "core/bench/optimizer/loop-version/results/comparisons/frame-eq-linux.tsv",
+      "core/bench/optimizer/loop-version/results/comparisons/transform-eq-linux.json",
+      "core/bench/optimizer/loop-version/results/comparisons/transform-eq-linux.tsv",
+      "core/bench/optimizer/loop-version/results/compile.tsv",
+      "core/bench/optimizer/loop-version/results/header/compile.tsv",
+      "core/bench/optimizer/loop-version/results/header/frame-linux.json",
+      "core/bench/optimizer/loop-version/results/header/frame-linux.tsv",
+      "core/bench/optimizer/loop-version/results/header/transform-linux.json",
+      "core/bench/optimizer/loop-version/results/header/transform-linux.tsv",
+      "core/bench/optimizer/loop-version/results/transform-linux.json",
+      "core/bench/optimizer/loop-version/results/transform-linux.tsv",
+      "core/bench/optimizer/loop-version/check.py",
+      "core/bench/optimizer/loop-version/run.py"
+    ],
+    "cases": [
+      "opt-transform-fit",
+      "opt-transform-short"
+    ],
+    "scope": "Run the checked two-owner transform with matching lengths and a deliberately short second owner. Both compare the final buffer, cursor and reason, preserving the short path.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/loop-version/owned-prefix.vive",
+        "transform_frame"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/map/README.md",
+    "title": "Reserved eight-lane word-map build, replace and erase",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "allocation",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/map/README.md",
+      "core/bench/optimizer/map/probes/reuse.tsv",
+      "core/bench/optimizer/map/probes/seek-ablations.tsv",
+      "core/bench/optimizer/map/profile.tsv",
+      "core/bench/optimizer/map/reserved-map-linux.json",
+      "core/bench/optimizer/map/reserved-map-linux.tsv",
+      "core/bench/optimizer/map/check.py",
+      "core/bench/optimizer/map/run.py",
+      "core/bench/optimizer/map/adapter.c",
+      "core/bench/optimizer/map/probes/inline.diff",
+      "core/bench/optimizer/map/probes/reuse.diff",
+      "core/bench/optimizer/map/probes/shared.diff",
+      "core/bench/optimizer/map/snapshot.c",
+      "core/bench/optimizer/map/trace.rs",
+      "core/bench/collections/map.vive",
+      "core/bench/collections/run.py",
+      "core/bench/collections/containers.cpp",
+      "core/bench/collections/containers.rs",
+      "core/bench/optimizer/map/map.rs"
+    ],
+    "cases": [],
+    "scope": "The retained 32-key lifecycle uses the original reserve, fill, permuted hit/update, erase and drop sequence. Matched-layout Rust and standard Clang C++/Rust controls return the same independently computed digest. The original 65,536-key runs also record allocation, lookup rounds and representation probes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/reserved_map.py"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/range-version/README.md",
+    "title": "Version a buffer scan on the entry range",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/range-version/README.md",
+      "core/bench/optimizer/range-version/results/compact-linux.json",
+      "core/bench/optimizer/range-version/results/compact-linux.tsv",
+      "core/bench/optimizer/range-version/results/compile.tsv"
+    ],
+    "cases": [
+      "opt-prefix-digest",
+      "compact-long",
+      "compact-mixed"
+    ],
+    "scope": "Compile the original scan and compare the ordinary prefix and variable-run compaction cases. Their extents and failure behavior differ, and the historical scan remains independently inspectable.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/range-version/scan.vive",
+        "scan"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/reach/check.py",
+    "title": "Discard unreachable edges and procedures from an export",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/reach/check.py"
+    ],
+    "cases": [],
+    "scope": "Compile the constant export in isolation, then use the historical fork fixture for reachable side effects.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/reach/export.vive",
+        "constant"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/reach-fork/check.py",
+    "title": "Preserve observable branches across silent return arms",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/reach-fork/check.py"
+    ],
+    "cases": [],
+    "scope": "Lower the original two-return fixture. Its sibling exports vary which branch can update state or fail.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/reach-fork/forks.vive",
+        "both_ok"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/reach-memory/check.py",
+    "title": "Memory reachability and forwarded loads at joins",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/reach-memory/check.py",
+      "f52f31c7b7bcc056ddfdb6b42eb9ca2a9b1bc704:core/bench/optimizer/reach-memory/Reference.lean"
+    ],
+    "cases": [
+      "opt-mirror-digest"
+    ],
+    "scope": "The service probe retains the original folded load and reachable memory effects. The native mirror case checks forwarding across a different scratch path.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/reach-memory/forwarded-load.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/reach-scratch/check.py",
+    "title": "Remove unreachable word-bank operations transitively",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/reach-scratch/check.py"
+    ],
+    "cases": [],
+    "scope": "Compile the original cascade, including its seeded variant and main service. The empty and incoming fixtures distinguish scratch availability at a join.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/reach-scratch/cascade.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/remaining-bounds/README.md",
+    "title": "Track remaining bytes and the cursor together",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/remaining-bounds/README.md",
+      "core/bench/optimizer/remaining-bounds/compiler-cells.tsv",
+      "core/bench/optimizer/remaining-bounds/native-cells.tsv",
+      "core/bench/optimizer/remaining-bounds/native-ratios.tsv",
+      "core/bench/optimizer/remaining-bounds/Reference.lean",
+      "core/bench/optimizer/remaining-bounds/check.py",
+      "core/bench/optimizer/remaining-bounds/measure.py"
+    ],
+    "cases": [
+      "opt-remaining-fill16"
+    ],
+    "scope": "Run the original 16-bit big-endian fill over a bounded output window. Check the completed cursor, truncated input, invalid word width and neighboring bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/remaining-bounds/windows.vive",
+        "fill16"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/repeated-stores/README.md",
+    "title": "Lower repeated stores with a counted field cursor",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/repeated-stores/README.md",
+      "core/bench/optimizer/repeated-stores/Reference.lean",
+      "core/bench/optimizer/repeated-stores/check.py"
+    ],
+    "cases": [
+      "opt-counted-field-store"
+    ],
+    "scope": "Run the original counted field store, including the wrapped initial zero count and short output. Preserve the last cursor and remaining count.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/repeated-stores/fields.vive",
+        "fill"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/result-ranges/README.md",
+    "title": "Admit consecutive multiword outputs on one borrowed view",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/result-ranges/README.md",
+      "core/bench/optimizer/result-ranges/check.py"
+    ],
+    "cases": [
+      "opt-counted-field-store"
+    ],
+    "scope": "Compile the original four-output public procedure to measure range admission. The counted field store has one mutable view and three observable result words.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/result-ranges/publish.vive",
+        "publish"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/saved-words/README.md",
+    "title": "Forward a saved word across the digest loop",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/saved-words/README.md",
+      "core/bench/optimizer/saved-words/timings.tsv",
+      "core/bench/optimizer/saved-words/check.py"
+    ],
+    "cases": [
+      "opt-saved-digest"
+    ],
+    "scope": "Run the original saved-word fold with copied private storage, consuming the digest and preserving caller input on both accepted and refused frames.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/saved-words/digest.vive",
+        "saved_digest"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/scalars/call-loop.vive",
+    "title": "Keep scalar call-loop values out of the bank",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/scalars/call-loop.vive"
+    ],
+    "cases": [],
+    "scope": "Compile the original service and inspect surviving frame access in its C and target object.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/scalars/call-loop.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/scaling/RESULTS.md",
+    "title": "Compiler cost as join count and fact diversity grow",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/scaling/RESULTS.md",
+      "core/bench/optimizer/scaling/late-reach-profile.tsv",
+      "core/bench/optimizer/scaling/late-reach.json",
+      "core/bench/optimizer/scaling/late-reach.tsv",
+      "core/bench/optimizer/scaling/run.py"
+    ],
+    "cases": [],
+    "scope": "Generate 16- and 64-join instances using the original straight and distinct-fact generators. Measure each compiler process wall time, CPU time and peak RSS, and retain C and native text sizes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "scaling"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/scratch/check.py",
+    "title": "Nested checked calls and reverse scratch moves",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/scratch/check.py"
+    ],
+    "cases": [],
+    "scope": "Compile the original nested-call service. Its historical C observer checks results, bank depth and slot transfers across the nested path.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/scratch/fixtures/nested.vive"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/scratch-reach/RESULTS.md",
+    "title": "Late scratch reachability across joins and backedges",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/scratch-reach/RESULTS.md",
+      "core/bench/optimizer/scratch-reach/samples.csv",
+      "core/bench/optimizer/scratch-reach/timings.tsv",
+      "core/bench/optimizer/scratch-reach/check.py"
+    ],
+    "cases": [],
+    "scope": "Generate small branch/return fanout, mixed live/dead chains and bank cascades with the original late-reach producer. Retained figures cover larger graphs and allocation/profile breakdowns.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "reach"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/span-window/README.md",
+    "title": "Binary search over a shrinking owner span",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/span-window/README.md",
+      "core/bench/optimizer/span-window/results/allocations.tsv",
+      "core/bench/optimizer/span-window/results/compile.tsv",
+      "core/bench/optimizer/span-window/results/environment.json",
+      "core/bench/optimizer/span-window/results/timings.tsv",
+      "core/bench/optimizer/span-window/check.py",
+      "8de22534d57782466f40c3b306ffcbbdb7df5191:core/bench/optimizer/span-window/benchmark.py"
+    ],
+    "cases": [
+      "opt-span-window"
+    ],
+    "scope": "Allocate and initialize 256 words, then execute eight shrinking-window probes and the independent last-index load. The original measured algorithm pairs and historical filename are retained.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/span-window/walk.vive",
+        "run"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/strip-loops/README.md",
+    "title": "Mixed-endian strip with an observable short second input",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/strip-loops/README.md",
+      "core/bench/optimizer/strip-loops/Reference.lean",
+      "core/bench/optimizer/strip-loops/check.py"
+    ],
+    "cases": [
+      "opt-strip-u16-dot"
+    ],
+    "scope": "Run the original 64-pair strip. A short second view preserves the first value loaded on the failing iteration, the cursor and the signed low-32 dot product.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/strip-loops/prefix.vive",
+        "observe"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/value-ranges/README.md",
+    "title": "Range-directed split and refused output prefixes",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/value-ranges/README.md",
+      "core/bench/optimizer/value-ranges/planning/README.md",
+      "core/bench/optimizer/value-ranges/planning/cells.tsv",
+      "core/bench/optimizer/value-ranges/planning/solves.tsv",
+      "core/bench/optimizer/value-ranges/results/column-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/column-environment.json",
+      "core/bench/optimizer/value-ranges/results/columns.tsv",
+      "core/bench/optimizer/value-ranges/results/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/merge-refusal.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/sort.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort.tsv",
+      "core/bench/optimizer/value-ranges/check.py",
+      "core/bench/optimizer/value-ranges/measure.py"
+    ],
+    "cases": [
+      "opt-split-complete",
+      "opt-split-refusal"
+    ],
+    "scope": "Run the exact split export and original independent controls on complete and truncated destinations. Retained sibling programs cover interleaving and a shrinking binary-search span.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/value-ranges/split.vive",
+        "run"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/word-circuits/check.py",
+    "title": "Word rotations and Boolean circuits in SHA",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/word-circuits/check.py",
+      "core/bench/optimizer/word-circuits/Reference.lean"
+    ],
+    "cases": [
+      "defradb-sha256-parent"
+    ],
+    "scope": "Compile the actual SHA-256 updater and run the checked parent digest case. The historical SHA-1 and SHA-256 fixtures include streaming and independently computed digest controls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "ports/defradb/sha256/sha256.vive",
+        "sha256_update"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/word-narrow/README.md",
+    "title": "Narrow private rolling-word workers to 32 bits",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/word-narrow/README.md",
+      "core/bench/optimizer/word-narrow/cells.tsv",
+      "core/bench/optimizer/word-narrow/compile-cells.tsv",
+      "core/bench/optimizer/word-narrow/layout.tsv",
+      "core/bench/optimizer/word-narrow/pass-cells.tsv",
+      "core/bench/optimizer/word-narrow/Reference.lean",
+      "core/bench/optimizer/word-narrow/check.py",
+      "core/bench/optimizer/word-narrow/unary/measure.py"
+    ],
+    "cases": [
+      "opt-narrow-rolling"
+    ],
+    "scope": "Run the checked byte-driven rolling worker with both return states. Historical data also cover signed-width shifts, the unary reader and compiler-pass costs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/word-narrow/words.vive",
+        "rolling"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/workloads/prefix.vive",
+    "title": "Ordinary owner prefix fold and copied frame boundary",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/workloads/prefix.vive"
+    ],
+    "cases": [
+      "opt-prefix-digest"
+    ],
+    "scope": "Run the original owned prefix kernel and controls with matched private input copies, return digest and owner destruction. Historical ordinary cohorts also time the full table walk.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/workloads/prefix.vive",
+        "prefix_digest"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/results/README.md",
+    "title": "Original ordinary, collection and reserved-map timing cohorts",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/results/README.md",
+      "core/bench/optimizer/results/collections-linux.json",
+      "core/bench/optimizer/results/collections-linux.tsv",
+      "core/bench/optimizer/results/ordinary-final.json",
+      "core/bench/optimizer/results/ordinary-final.tsv",
+      "core/bench/optimizer/results/ordinary-linux.json",
+      "core/bench/optimizer/results/ordinary-linux.tsv"
+    ],
+    "cases": [
+      "opt-prefix-digest"
+    ],
+    "scope": "The registered prefix and the dedicated map replay are distinct original cohorts. Retained tables preserve exact compiler pins, standard-library controls, CPU, schedules, allocation and code size at the original input sizes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/reserved_map.py"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/call-bounds/many_callers.py",
+    "title": "Shared checked worker under many callers",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/call-bounds/many_callers.py",
+      "core/bench/optimizer/call-bounds/results/compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inverse.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-owner.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-span.tsv",
+      "core/bench/optimizer/call-bounds/results/merge-environment.json",
+      "core/bench/optimizer/call-bounds/results/merge.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-environment.json",
+      "core/bench/optimizer/call-bounds/results/planning.tsv",
+      "core/bench/optimizer/call-bounds/results/reference.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-environment.json",
+      "core/bench/optimizer/call-bounds/results/sort.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-environment.json",
+      "core/bench/optimizer/call-bounds/results/weave.tsv"
+    ],
+    "cases": [],
+    "scope": "Use the original weave and ordinary-worker generator at two and eight callers. The original cohorts extend to larger fanout.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "callers"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/call-bounds/FORMS.md",
+    "title": "Named call bounds, distinct roots and joins",
+    "metrics": [
+      "correctness",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/call-bounds/FORMS.md",
+      "core/bench/optimizer/call-bounds/results/compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inverse.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-owner.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-span.tsv",
+      "core/bench/optimizer/call-bounds/results/merge-environment.json",
+      "core/bench/optimizer/call-bounds/results/merge.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-environment.json",
+      "core/bench/optimizer/call-bounds/results/planning.tsv",
+      "core/bench/optimizer/call-bounds/results/reference.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-environment.json",
+      "core/bench/optimizer/call-bounds/results/sort.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-environment.json",
+      "core/bench/optimizer/call-bounds/results/weave.tsv"
+    ],
+    "cases": [
+      "opt-weave-balanced"
+    ],
+    "scope": "Generate the original commuted, inclusive and same-target forms. The native case exercises named input and output regions. The original forms checker covers ambiguous joins, recursive calls and mutable views.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "forms"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/call-bounds/MEASURED.md",
+    "title": "Carry a measured span through a checked call",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/call-bounds/MEASURED.md",
+      "core/bench/optimizer/call-bounds/results/compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inverse.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-owner.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-span.tsv",
+      "core/bench/optimizer/call-bounds/results/merge-environment.json",
+      "core/bench/optimizer/call-bounds/results/merge.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-environment.json",
+      "core/bench/optimizer/call-bounds/results/planning.tsv",
+      "core/bench/optimizer/call-bounds/results/reference.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-environment.json",
+      "core/bench/optimizer/call-bounds/results/sort.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-environment.json",
+      "core/bench/optimizer/call-bounds/results/weave.tsv"
+    ],
+    "cases": [
+      "opt-weave-tail"
+    ],
+    "scope": "Compile the original owner and measured span with both preserved and replaced storage. The retained measured-span callbacks and reference verifier have separate witnesses. The weave tail is the matching native call-boundary case.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "measured"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/call-bounds/PLANNING.md",
+    "title": "Pass planning cost with multiple callers",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/call-bounds/PLANNING.md",
+      "core/bench/optimizer/call-bounds/results/compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inverse.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-owner.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-span.tsv",
+      "core/bench/optimizer/call-bounds/results/merge-environment.json",
+      "core/bench/optimizer/call-bounds/results/merge.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-environment.json",
+      "core/bench/optimizer/call-bounds/results/planning.tsv",
+      "core/bench/optimizer/call-bounds/results/reference.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-environment.json",
+      "core/bench/optimizer/call-bounds/results/sort.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-environment.json",
+      "core/bench/optimizer/call-bounds/results/weave.tsv"
+    ],
+    "cases": [],
+    "scope": "Compare smaller shared-worker and ordinary-worker graphs while retaining the historical per-phase evidence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "callers"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/bit-counts/ebml/measure.py",
+    "title": "Integer nanoseconds to nearest-even binary64 EBML bits",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bit-counts/ebml/measure.py",
+      "core/bench/optimizer/bit-counts/compiler-cells.tsv",
+      "core/bench/optimizer/bit-counts/ebml-cells.tsv",
+      "core/bench/optimizer/bit-counts/ebml-prototype-cells.tsv",
+      "core/bench/optimizer/bit-counts/unary-cells.tsv"
+    ],
+    "cases": [
+      "opt-ebml-f64-ties",
+      "opt-ebml-f64-mixed"
+    ],
+    "scope": "Run the original checked Matroska exporter against hardware cast controls and an independent integer tie oracle. Include exact, odd/even halfway, exponent transition and rejected inputs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "ports/ffmpeg/mkv_mux/ebml.vive",
+        "ebml_float_bits"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/bit-counts/measure_unary.py",
+    "title": "Count trailing bits in a WavPack unary run",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bit-counts/measure_unary.py",
+      "core/bench/optimizer/bit-counts/compiler-cells.tsv",
+      "core/bench/optimizer/bit-counts/ebml-cells.tsv",
+      "core/bench/optimizer/bit-counts/ebml-prototype-cells.tsv",
+      "core/bench/optimizer/bit-counts/unary-cells.tsv"
+    ],
+    "cases": [
+      "opt-count-zeroes"
+    ],
+    "scope": "The primitive case isolates CLZ/CTZ. The original unary study supplies the whole WavPack loop and byte/cursor controls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/bit-counts/words.vive",
+        "count_ends"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/word-narrow/unary/measure.py",
+    "title": "Wordwise WavPack unary reader and bounded word narrowing",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/word-narrow/unary/measure.py",
+      "core/bench/optimizer/word-narrow/cells.tsv",
+      "core/bench/optimizer/word-narrow/compile-cells.tsv",
+      "core/bench/optimizer/word-narrow/layout.tsv",
+      "core/bench/optimizer/word-narrow/pass-cells.tsv"
+    ],
+    "cases": [
+      "opt-narrow-rolling"
+    ],
+    "scope": "The compact case isolates the private 32-bit word worker. The original unary and wordwise controls retain the measured decoder-loop comparison.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/word-narrow/words.vive",
+        "rolling"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/value-ranges/planning/README.md",
+    "title": "Planning range proofs across independent byte scans",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/value-ranges/planning/README.md",
+      "core/bench/optimizer/value-ranges/planning/cells.tsv",
+      "core/bench/optimizer/value-ranges/planning/solves.tsv",
+      "core/bench/optimizer/value-ranges/results/column-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/column-environment.json",
+      "core/bench/optimizer/value-ranges/results/columns.tsv",
+      "core/bench/optimizer/value-ranges/results/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/merge-refusal.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/sort.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort.tsv",
+      "core/bench/optimizer/value-ranges/planning/Pass.lean",
+      "core/bench/optimizer/value-ranges/planning/generate.py"
+    ],
+    "cases": [],
+    "scope": "Use the original source generator to compile one, eight and 32 independent checked scans. The retained Lean pass separates dataflow solves from end-to-end compiler costs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "planning"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/call-bounds/measure_reference.py",
+    "title": "Complete reference requests for interleaving and stable sorting",
+    "metrics": [
+      "reference execution time",
+      "memory",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/optimizer/call-bounds/measure_reference.py",
+      "core/bench/optimizer/call-bounds/results/compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inclusive.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/forms-inverse-environment.json",
+      "core/bench/optimizer/call-bounds/results/forms-inverse.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-compile.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-owner-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-owner.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/incoming-span-environment.json",
+      "core/bench/optimizer/call-bounds/results/incoming-span.tsv",
+      "core/bench/optimizer/call-bounds/results/merge-environment.json",
+      "core/bench/optimizer/call-bounds/results/merge.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-corpus.tsv",
+      "core/bench/optimizer/call-bounds/results/planning-environment.json",
+      "core/bench/optimizer/call-bounds/results/planning.tsv",
+      "core/bench/optimizer/call-bounds/results/reference.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/sort-environment.json",
+      "core/bench/optimizer/call-bounds/results/sort.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-allocations.tsv",
+      "core/bench/optimizer/call-bounds/results/weave-environment.json",
+      "core/bench/optimizer/call-bounds/results/weave.tsv"
+    ],
+    "cases": [
+      "opt-weave-balanced",
+      "std-slice-stable-mixed",
+      "std-slice-stable-sorted"
+    ],
+    "scope": "Run the same 32-word weave and two 128-element stable-sort modes as the original reference CLI study. Each timed process parses, checks, interprets and serializes the result. Check each result against the original independent algorithm oracle.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "reference"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/value-ranges/measure_merge.py",
+    "title": "Stable merge with three independently shortened inputs",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/optimizer/value-ranges/measure_merge.py",
+      "core/bench/optimizer/value-ranges/planning/cells.tsv",
+      "core/bench/optimizer/value-ranges/planning/solves.tsv",
+      "core/bench/optimizer/value-ranges/results/column-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/column-environment.json",
+      "core/bench/optimizer/value-ranges/results/columns.tsv",
+      "core/bench/optimizer/value-ranges/results/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/merge-refusal.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/sort.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort.tsv",
+      "core/bench/optimizer/value-ranges/merge.c",
+      "core/std/stable_sort.vive",
+      "core/bench/algorithms/stable.vive"
+    ],
+    "cases": [
+      "std-slice-stable-mixed",
+      "std-slice-stable-sorted",
+      "std-slice-stable-reverse",
+      "std-slice-stable-equal"
+    ],
+    "scope": "The native cases run the original stable-sort public entry with four key distributions, and the compiler probe lowers its real merge worker. The archived isolated-worker timing and short records/index/source/destination outcomes are separate from the full public sort.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/algorithms/stable.vive",
+        "stable_run"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/value-ranges/measure_compile.py",
+    "title": "End-to-end export cost for range-directed indexed algorithms",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/value-ranges/measure_compile.py",
+      "core/bench/optimizer/value-ranges/planning/cells.tsv",
+      "core/bench/optimizer/value-ranges/planning/solves.tsv",
+      "core/bench/optimizer/value-ranges/results/column-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/column-environment.json",
+      "core/bench/optimizer/value-ranges/results/columns.tsv",
+      "core/bench/optimizer/value-ranges/results/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/merge-refusal.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/sort.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort.tsv"
+    ],
+    "cases": [
+      "opt-split-complete"
+    ],
+    "scope": "Compile the original split entry to track process CPU, wall time, peak RSS, emitted C bytes and native text. The recorded alternating-order cohorts include stable sort and other algorithms.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/value-ranges/split.vive",
+        "run"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/loop-version/results/comparisons/compile.tsv",
+    "title": "Compile equality and inclusive loop-header controls",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/loop-version/results/comparisons/compile.tsv",
+      "core/bench/optimizer/loop-version/results/comparisons/frame-eq-linux.json",
+      "core/bench/optimizer/loop-version/results/comparisons/frame-eq-linux.tsv",
+      "core/bench/optimizer/loop-version/results/comparisons/transform-eq-linux.json",
+      "core/bench/optimizer/loop-version/results/comparisons/transform-eq-linux.tsv",
+      "core/bench/optimizer/loop-version/results/compile.tsv",
+      "core/bench/optimizer/loop-version/results/header/compile.tsv",
+      "core/bench/optimizer/loop-version/results/header/frame-linux.json",
+      "core/bench/optimizer/loop-version/results/header/frame-linux.tsv",
+      "core/bench/optimizer/loop-version/results/header/transform-linux.json",
+      "core/bench/optimizer/loop-version/results/header/transform-linux.tsv",
+      "core/bench/optimizer/loop-version/results/transform-linux.json",
+      "core/bench/optimizer/loop-version/results/transform-linux.tsv"
+    ],
+    "cases": [
+      "opt-transform-fit",
+      "opt-transform-short"
+    ],
+    "scope": "Use the original source transformation to emit and compile an equality backedge and an inclusive bound. The native cases measure the ordinary two-owner transform, while the archived tables measure the alternative headers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "headers"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/scaling/late-reach.py",
+    "title": "Call fanout, mixed dead chains and late bank cascades",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/scaling/late-reach.py",
+      "core/bench/optimizer/scaling/late-reach-profile.tsv",
+      "core/bench/optimizer/scaling/late-reach.json",
+      "core/bench/optimizer/scaling/late-reach.tsv"
+    ],
+    "cases": [],
+    "scope": "Generate the original small graph families and measure compiler-process time/RSS and native code size. Retained phase profiles cover larger sizes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "reach"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/value-ranges/interleave.vive",
+    "title": "Word interleave and propagation through a joined index",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/value-ranges/interleave.vive",
+      "core/bench/optimizer/value-ranges/planning/cells.tsv",
+      "core/bench/optimizer/value-ranges/planning/solves.tsv",
+      "core/bench/optimizer/value-ranges/results/column-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/column-environment.json",
+      "core/bench/optimizer/value-ranges/results/columns.tsv",
+      "core/bench/optimizer/value-ranges/results/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/merge-refusal.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/sort.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort.tsv"
+    ],
+    "cases": [
+      "opt-weave-balanced"
+    ],
+    "scope": "Compile the exact word-source interleave export. The timed weave runs an alternating two-view loop with independent destination checking.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/value-ranges/interleave.vive",
+        "run"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/value-ranges/walk.vive",
+    "title": "Propagate checked index ranges across a word-table walk",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/value-ranges/walk.vive",
+      "core/bench/optimizer/value-ranges/planning/cells.tsv",
+      "core/bench/optimizer/value-ranges/planning/solves.tsv",
+      "core/bench/optimizer/value-ranges/results/column-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/column-environment.json",
+      "core/bench/optimizer/value-ranges/results/columns.tsv",
+      "core/bench/optimizer/value-ranges/results/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/merge-refusal.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/sort.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/compile.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/merge.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-allocations.tsv",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort-environment.json",
+      "core/bench/optimizer/value-ranges/results/word-inputs/sort.tsv"
+    ],
+    "cases": [],
+    "scope": "Lower the original table walk and inspect the generated target. Native wall time for the full registered table-walk control is retained in the original study.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/value-ranges/walk.vive",
+        "run"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/kernels/timings.tsv",
+    "title": "Contiguous affine and AXPY lanes",
+    "metrics": [
+      "runtime",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/kernels/timings.tsv",
+      "core/bench/kernels/KernelMain.lean",
+      "core/bench/kernels/RESULTS.md",
+      "core/bench/kernels/epilogue.tsv",
+      "core/bench/kernels/kernels.cpp",
+      "core/bench/kernels/kernels.rs",
+      "core/bench/kernels/run.py",
+      "core/bench/kernels/shapes.py",
+      "core/bench/kernels/shapes.tsv",
+      "core/bench/kernels/short-slices.tsv",
+      "4c1ae6609d2f6b93027c372f6da89d6c61763ff5:bench/run.py",
+      "4c1ae6609d2f6b93027c372f6da89d6c61763ff5:bench/timings.tsv",
+      "5a6005bab3bf6854f4f05a5bd70f14b83209376d:core/bench/run.py",
+      "5a6005bab3bf6854f4f05a5bd70f14b83209376d:core/bench/timings.tsv"
+    ],
+    "cases": [],
+    "scope": "The actual kernelC DSL exports run against the original Clang C++ and Rust controls at 256 lanes. The retained timings include large arrays, GCC and alternate LLVM versions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/kernel_dsl.py"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/kernels/short-slices.tsv",
+    "title": "Affine and AXPY over short views",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/kernels/short-slices.tsv",
+      "core/bench/kernels/KernelMain.lean",
+      "core/bench/kernels/RESULTS.md",
+      "core/bench/kernels/epilogue.tsv",
+      "core/bench/kernels/kernels.cpp",
+      "core/bench/kernels/kernels.rs",
+      "core/bench/kernels/run.py",
+      "core/bench/kernels/shapes.py",
+      "core/bench/kernels/shapes.tsv",
+      "core/bench/kernels/timings.tsv",
+      "4c1ae6609d2f6b93027c372f6da89d6c61763ff5:bench/run.py",
+      "4c1ae6609d2f6b93027c372f6da89d6c61763ff5:bench/short-slices.tsv",
+      "5a6005bab3bf6854f4f05a5bd70f14b83209376d:core/bench/run.py",
+      "5a6005bab3bf6854f4f05a5bd70f14b83209376d:core/bench/short-slices.tsv"
+    ],
+    "cases": [],
+    "scope": "The 23-lane case exposes setup and a vector tail with a complete independent lane comparison. The retained sweep contains the other short lengths.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/kernel_dsl.py"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/kernels/epilogue.tsv",
+    "title": "LLVM tail vectorization on short AXPY and affine rows",
+    "metrics": [
+      "runtime",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/kernels/epilogue.tsv",
+      "core/bench/kernels/KernelMain.lean",
+      "core/bench/kernels/RESULTS.md",
+      "core/bench/kernels/kernels.cpp",
+      "core/bench/kernels/kernels.rs",
+      "core/bench/kernels/run.py",
+      "core/bench/kernels/shapes.py",
+      "core/bench/kernels/shapes.tsv",
+      "core/bench/kernels/short-slices.tsv",
+      "core/bench/kernels/timings.tsv",
+      "4c1ae6609d2f6b93027c372f6da89d6c61763ff5:bench/run.py",
+      "4c1ae6609d2f6b93027c372f6da89d6c61763ff5:bench/epilogue.tsv",
+      "5a6005bab3bf6854f4f05a5bd70f14b83209376d:core/bench/run.py",
+      "5a6005bab3bf6854f4f05a5bd70f14b83209376d:core/bench/epilogue.tsv"
+    ],
+    "cases": [],
+    "scope": "Compare the original LLVM minimum vector-width intervention to the ordinary kernelC, C++ and Rust arms. The 23-lane row exposes a tail, and the 256-lane row serves as an aligned control.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/kernel_dsl.py",
+        "--epilogue"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/kernels/shapes.tsv",
+    "title": "Shared query bodies across typed layout families",
+    "metrics": [
+      "binary-size",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/kernels/shapes.tsv",
+      "core/bench/kernels/KernelMain.lean",
+      "core/bench/kernels/RESULTS.md",
+      "core/bench/kernels/epilogue.tsv",
+      "core/bench/kernels/kernels.cpp",
+      "core/bench/kernels/kernels.rs",
+      "core/bench/kernels/run.py",
+      "core/bench/kernels/shapes.py",
+      "core/bench/kernels/short-slices.tsv",
+      "core/bench/kernels/timings.tsv",
+      "4c1ae6609d2f6b93027c372f6da89d6c61763ff5:bench/run.py",
+      "4c1ae6609d2f6b93027c372f6da89d6c61763ff5:bench/shapes.tsv",
+      "5a6005bab3bf6854f4f05a5bd70f14b83209376d:core/bench/run.py",
+      "5a6005bab3bf6854f4f05a5bd70f14b83209376d:core/bench/shapes.tsv"
+    ],
+    "cases": [],
+    "scope": "Use kernelC and the original independent C++ and Rust generators at 4 and 64 shapes. Load and invoke every query, count distinct function addresses, and report table, text and shared-library bytes. Historical linker flags and ICF are retained.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "shapes"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/bench.py",
+    "title": "Ordinary frame and copied owner comparison",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bench.py",
+      "core/bench/optimizer/README.md",
+      "core/bench/optimizer/results/README.md",
+      "core/bench/optimizer/results/collections-linux.json",
+      "core/bench/optimizer/results/collections-linux.tsv",
+      "core/bench/optimizer/results/ordinary-final.json",
+      "core/bench/optimizer/results/ordinary-final.tsv",
+      "core/bench/optimizer/results/ordinary-linux.json",
+      "core/bench/optimizer/results/ordinary-linux.tsv"
+    ],
+    "cases": [
+      "opt-prefix-digest"
+    ],
+    "scope": "The original harness timed a table walk and a copied prefix owner against independent Rust and C++ drivers. The fast prefix case preserves allocation, copy, fold and disposal. The runtime-walk study covers its table walk.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/workloads/prefix.vive",
+        "prefix_digest"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/containers.py",
+    "title": "Full checked collection lifetimes",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/containers.py",
+      "core/bench/optimizer/README.md",
+      "core/bench/optimizer/results/README.md",
+      "core/bench/optimizer/results/collections-linux.json",
+      "core/bench/optimizer/results/collections-linux.tsv",
+      "core/bench/optimizer/results/ordinary-final.json",
+      "core/bench/optimizer/results/ordinary-final.tsv",
+      "core/bench/optimizer/results/ordinary-linux.json",
+      "core/bench/optimizer/results/ordinary-linux.tsv"
+    ],
+    "cases": [],
+    "scope": "The original five container lifetimes cover growth, lookup, update, erase and disposal. The 32-key reserved-map replay uses its full original operation sequence. The runtime-collections study covers the other collection lifetimes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/reserved_map.py"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/paired_algorithms.py",
+    "title": "Paired native comparisons with rotating execution order",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/optimizer/paired_algorithms.py",
+      "core/bench/optimizer/README.md",
+      "core/bench/optimizer/results/README.md",
+      "core/bench/optimizer/results/collections-linux.json",
+      "core/bench/optimizer/results/collections-linux.tsv",
+      "core/bench/optimizer/results/ordinary-final.json",
+      "core/bench/optimizer/results/ordinary-final.tsv",
+      "core/bench/optimizer/results/ordinary-linux.json",
+      "core/bench/optimizer/results/ordinary-linux.tsv"
+    ],
+    "cases": [
+      "opt-weave-balanced",
+      "opt-split-complete",
+      "opt-span-window"
+    ],
+    "scope": "The original paired runner compares individual algorithm exports with independent controls. Each selected case consumes the original return and mutation witnesses.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "core/bench/optimizer/span-window/walk.vive",
+        "run"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/cases/opt_diagnostics/history/byte-order/README.md",
+    "title": "Unsigned lexicographic ordering of real DefraDB keys",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/cases/opt_diagnostics/history/byte-order/README.md",
+      "benchmarks/cases/opt_diagnostics/history/byte-order/compiler-cells.tsv",
+      "benchmarks/cases/opt_diagnostics/history/byte-order/db-replay.json",
+      "benchmarks/cases/opt_diagnostics/history/byte-order/native-cells.tsv",
+      "benchmarks/cases/opt_diagnostics/history/byte-order/native-ratios.tsv",
+      "benchmarks/cases/opt_order/order.vive",
+      "benchmarks/cases/opt_order/baseline.cpp",
+      "benchmarks/cases/opt_order/baseline.rs",
+      "ports/defradb/unique_index/compare.vive",
+      "core/std/byte_order.vive"
+    ],
+    "cases": [
+      "opt-byte-order-twins",
+      "opt-byte-order-prefix",
+      "opt-word-order-twins",
+      "opt-word-order-prefix"
+    ],
+    "scope": "Use the real four 40-byte twin/canary IDs and compare both proper-prefix length outcomes. The checked byte_compare export and retained Clang C++/Rust controls compare lexicographic order and admit overlapping read-only views. The historical wide alignment and registered DefraDB replay remain separate. Compare the archived scalar source to the current word-at-a-time source on identical keys and controls. Original study 49acd835ea51f475144b4378b32bec1932a3ba05 at core/bench/optimizer/byte-order.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "ports/defradb/unique_index/compare.vive",
+        "byte_compare"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/cases/opt_diagnostics/history/layout-maps/README.md",
+    "title": "Equal-width byte permutations in WAVE PCM layout maps",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "binary-size",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/cases/opt_diagnostics/history/layout-maps/README.md",
+      "benchmarks/cases/opt_diagnostics/history/layout-maps/compiler-cells.tsv",
+      "benchmarks/cases/opt_diagnostics/history/layout-maps/native-cells.tsv",
+      "benchmarks/cases/opt_diagnostics/history/layout-maps/native-ratios.tsv",
+      "benchmarks/cases/opt_pcm/baseline.cpp",
+      "benchmarks/cases/opt_pcm/baseline.rs",
+      "ports/ffmpeg/wav_container.vive"
+    ],
+    "cases": [
+      "opt-pcm24-swap"
+    ],
+    "scope": "Run the actual WAVE exporter at the packed 24-bit width with both historical native controls. Check all 64 samples, surrounding bytes, partial samples and a short output. The archive contains all width pairs and alignments. Original study bbf23d4ea7aa9c70174f51e725d8e82aa3c47120 at core/bench/optimizer/layout-maps.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "source",
+        "ports/ffmpeg/wav_container.vive",
+        "wav_swap_pcm"
+      ]
+    }
+  },
+  {
+    "source": "benchmarks/cases/opt_diagnostics/history/source-flow/README.md",
+    "title": "Preserve source control flow for byte-copy, field-map and order operations",
+    "metrics": [
+      "correctness",
+      "compiled code identity"
+    ],
+    "evidence": [
+      "benchmarks/cases/opt_diagnostics/history/source-flow/README.md",
+      "benchmarks/cases/opt_diagnostics/history/source-flow/results/clang.jsonl.gz",
+      "benchmarks/cases/opt_diagnostics/history/source-flow/results/compiled.json",
+      "benchmarks/cases/opt_diagnostics/history/source-flow/results/gcc.jsonl.gz",
+      "benchmarks/cases/opt_diagnostics/history/source-flow/results/ref.jsonl.gz",
+      "benchmarks/cases/opt_xor/xor.vive",
+      "benchmarks/cases/opt_order/order.vive"
+    ],
+    "cases": [
+      "opt-identity-copy",
+      "opt-pcm24-swap",
+      "opt-byte-order-twins",
+      "opt-byte-order-prefix",
+      "opt-xor24-map"
+    ],
+    "scope": "The historical compiler, GCC, Clang and reference logs compare partial mutation, alias admission, failure outcomes and compiled objects. Re-run the actual byte-copy, packed-field and lexicographic entries; the timings of these independent microbenchmarks are separate from the historical semantic comparisons. Original study 13aa7d7f97f1cfc6d5deb2477678eaf0e0a0e7d5 at core/bench/optimizer/source-flow.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "./benchmarks/bench",
+        "check",
+        "opt-identity-copy",
+        "opt-pcm24-swap",
+        "opt-byte-order-twins",
+        "opt-byte-order-prefix",
+        "opt-xor24-map"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/multi-export/README.md",
+    "title": "Batch four codec exports in one compiler process",
+    "metrics": [
+      "compile-time",
+      "memory",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/multi-export/README.md",
+      "core/bench/multi-export/bench.py",
+      "core/bench/multi-export/check.py",
+      "core/bench/multi-export/clients.vive",
+      "core/bench/multi-export/ffmpeg.tsv",
+      "core/bench/multi-export/m5-schedules.tsv",
+      "core/bench/multi-export/m5-times.tsv",
+      "core/bench/multi-export/schedules.py"
+    ],
+    "cases": [],
+    "scope": "Compare the same four G.711 public symbols exported independently and together. Record translation-unit count, generated C bytes, total native text bytes, wall/CPU time and peak RSS. The retained FFmpeg multi-file and M5 scheduler results cover larger export sets.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/opt_diagnostics/probe.py",
+        "multi"
+      ]
+    }
+  }
+]

@@ -1,0 +1,17 @@
+source = "benchmarks/cases/opt_xor/xor.vive"
+legacy_storage = true
+procedure = "convert"
+description = "XOR packed 24-bit samples with a captured word and write them in the opposite byte order."
+evidence = "benchmarks/cases/opt_diagnostics/history/source-flow/README.md"
+
+[files]
+"opt_driver.hpp" = "benchmarks/cases/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/opt_support/view.rs"
+
+[[cases]]
+name = "opt-xor24-map"
+shape = "64"
+unit = "24-bit sample"
+units_per_call = 64
+probe_calls = 2048

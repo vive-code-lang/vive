@@ -1,0 +1,15 @@
+source = "core/bench/optimizer/copy-runs/maps.vive"
+procedure = "captured"
+description = "Copy a captured identity-map input after the checked map validates destination capacity."
+evidence = "core/bench/optimizer/copy-runs/README.md"
+
+[files]
+"opt_driver.hpp" = "benchmarks/cases/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/opt_support/view.rs"
+[[cases]]
+name = "opt-identity-copy"
+shape = "row"
+unit = "byte"
+units_per_call = 256
+probe_calls = 2048

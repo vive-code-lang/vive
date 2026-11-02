@@ -1,0 +1,27 @@
+source = "ports/defradb/unique_index/compare.vive"
+cpp = "benchmarks/cases/opt_order/baseline.cpp"
+rust = "benchmarks/cases/opt_order/baseline.rs"
+procedure = "byte_compare"
+cpp_standard = "c++20"
+cpp_symbol = "vive_entry"
+rust_symbol = "vive_entry"
+description = "Order database keys by big-endian word groups and an unsigned byte tail, including the proper-prefix length decision."
+evidence = "core/std/byte_order.vive"
+
+[files]
+"compare.cpp" = "benchmarks/cases/opt_order/workload.cpp"
+"opt_driver.hpp" = "benchmarks/cases/opt_support/driver.hpp"
+
+[[cases]]
+name = "opt-word-order-twins"
+shape = "twins"
+unit = "key comparison"
+units_per_call = 1
+probe_calls = 4096
+
+[[cases]]
+name = "opt-word-order-prefix"
+shape = "prefix"
+unit = "key comparison"
+units_per_call = 1
+probe_calls = 4096

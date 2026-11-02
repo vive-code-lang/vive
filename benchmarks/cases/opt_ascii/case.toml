@@ -1,0 +1,24 @@
+source = "core/bench/optimizer/byte-predicate-run/check.py"
+source_builder = "source.py"
+procedure = "low"
+description = "Scan a mutable byte view through its first non-ASCII byte, retaining the final cursor and byte."
+evidence = "core/bench/optimizer/byte-predicate-run/check.py"
+
+[files]
+"opt_driver.hpp" = "benchmarks/cases/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/opt_support/view.rs"
+
+[[cases]]
+name = "opt-ascii-full"
+shape = "full"
+unit = "byte scanned"
+units_per_call = 96
+probe_calls = 2048
+
+[[cases]]
+name = "opt-ascii-break"
+shape = "break"
+unit = "byte scanned"
+units_per_call = 18
+probe_calls = 2048

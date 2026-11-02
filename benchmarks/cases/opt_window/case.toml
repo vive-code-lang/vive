@@ -1,0 +1,13 @@
+source = "core/bench/optimizer/span-window/walk.vive"
+procedure = "run"
+description = "Shrink an owned span toward either endpoint and preserve refusal on an independently supplied final index."
+evidence = "core/bench/optimizer/span-window/README.md"
+
+[files]
+"opt_driver.hpp" = "benchmarks/cases/opt_support/driver.hpp"
+[[cases]]
+name = "opt-span-window"
+shape = "alternating"
+unit = "probe"
+units_per_call = 9
+probe_calls = 256

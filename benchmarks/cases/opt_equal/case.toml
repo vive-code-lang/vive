@@ -1,0 +1,32 @@
+source = "core/bench/optimizer/byte-equality/cases.vive"
+procedure = "text_equal"
+description = "Compare two 128-byte borrowed text slices and stop on the first mismatch."
+evidence = "core/bench/optimizer/byte-equality/cases.vive"
+
+[files]
+"opt_driver.hpp" = "benchmarks/cases/opt_support/driver.hpp"
+"multi.hpp" = "benchmarks/cases/opt_support/multi.hpp"
+"multi.rs" = "benchmarks/cases/opt_support/multi.rs"
+"view.hpp" = "benchmarks/cases/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/opt_support/view.rs"
+
+[[cases]]
+name = "opt-byte-equal"
+shape = "equal"
+unit = "comparison"
+units_per_call = 1
+probe_calls = 4096
+
+[[cases]]
+name = "opt-byte-mismatch-first"
+shape = "first"
+unit = "comparison"
+units_per_call = 1
+probe_calls = 4096
+
+[[cases]]
+name = "opt-byte-mismatch-last"
+shape = "last"
+unit = "comparison"
+units_per_call = 1
+probe_calls = 4096

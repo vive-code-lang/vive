@@ -1,0 +1,12 @@
+# The packed-24 capture from the historical field-map XOR qualification.
+private proc flip in sample:word mask:word ok = err =
+  xor sample sample mask
+  return ok
+end
+
+private map flip24 u24be u24le flip with word
+
+proc convert in src:bytes dst:mutbytes mask:word written?:word ok = written err =
+  call flip24 src dst mask written ?
+  return ok
+end

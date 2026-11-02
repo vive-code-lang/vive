@@ -1,0 +1,203 @@
+{
+  "parent": "3d0cd916132756b53d69caf38821da7fb06a009b",
+  "fix": "cc1341662419bc68955b27ecf91476f01e86d8cf",
+  "integrated": "075b1f370627cdbaea6bc83ef101cd25dc5703a0",
+  "compiler": "gcc-13 -O3 -march=x86-64-v3 -std=c11",
+  "objects": [
+    {
+      "export": "bound",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "copy",
+      "parent_vs_fix": {
+        "c": false,
+        "o": false,
+        "text": false
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "endian",
+      "parent_vs_fix": {
+        "c": false,
+        "o": false,
+        "text": false
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "fill",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "map8",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "move",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "multi",
+      "parent_vs_fix": {
+        "c": false,
+        "o": false,
+        "text": false
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "one_stack",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "order",
+      "parent_vs_fix": {
+        "c": false,
+        "o": false,
+        "text": false
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "packed",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "prefix",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "range",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "scan",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "vector",
+      "parent_vs_fix": {
+        "c": true,
+        "o": true,
+        "text": true
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    },
+    {
+      "export": "xor",
+      "parent_vs_fix": {
+        "c": false,
+        "o": false,
+        "text": false
+      },
+      "fix_vs_final_integration": {
+        "c": true,
+        "o": true,
+        "text": true
+      }
+    }
+  ]
+}

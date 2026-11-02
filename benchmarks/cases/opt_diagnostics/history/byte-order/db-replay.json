@@ -1,0 +1,39 @@
+{
+  "rust": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "inputs": {
+    "twins": [
+      "bae-59cc17c9-61e8-5312-9a55-bd44b8944076",
+      "bae-e9c848ff-9975-5349-bfdb-46fc9910ae9a"
+    ],
+    "canaries": [
+      "bae-8b8664b6-e141-5e67-a876-d2659b70ca01",
+      "bae-3a0d333a-237d-5693-8262-2ce8569605fb"
+    ]
+  },
+  "observations": {
+    "scalar": {
+      "requests": 50,
+      "owner": "bae-59cc17c9-61e8-5312-9a55-bd44b8944076",
+      "connected_and_reopened": 4,
+      "scope": "original strict owner oracle"
+    },
+    "plain": {
+      "requests": 50,
+      "owner": "bae-59cc17c9-61e8-5312-9a55-bd44b8944076",
+      "connected_and_reopened": 4,
+      "scope": "original strict owner oracle"
+    },
+    "word": {
+      "requests": 50,
+      "owner": "bae-59cc17c9-61e8-5312-9a55-bd44b8944076",
+      "connected_and_reopened": 4,
+      "scope": "original strict owner oracle"
+    },
+    "reversed": {
+      "requests": 50,
+      "owner": "bae-e9c848ff-9975-5349-bfdb-46fc9910ae9a",
+      "connected_and_reopened": 4,
+      "scope": "original strict owner oracle rejected larger winner"
+    }
+  }
+}
