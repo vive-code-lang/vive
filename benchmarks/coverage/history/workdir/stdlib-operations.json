@@ -10780,5 +10780,73 @@
       ],
       "ordinary_scope": "data-only analysis of the preserved guest counters"
     }
-  }
+  },
+  "additional_owning_set_source_screens": {
+    "original_workdir": "work/2026-10-25/xatu-owned-set",
+    "study": "hash-set-source-layout-trials",
+    "source_screens": [
+      "bool",
+      "chain",
+      "cold",
+      "compact",
+      "edge",
+      "extra",
+      "home",
+      "layout",
+      "linear",
+      "pair",
+      "single"
+    ],
+    "physical_timing_rows": 3848,
+    "original_warmup_plan": 276,
+    "printed_paired_ratios": 276,
+    "checked_programs": 46,
+    "distinct_checked_libraries": 31,
+    "post_emission_treatments": 12,
+    "original_language_control": "Rust",
+    "scope": "Separate source-host screens of the same owning-set lifecycle. Their policies, process order and elapsed observations are independent of the six public release tables."
+  },
+  "reservations_without_an_identified_original_producer": [
+    {
+      "reservation": "002",
+      "title": "Measure Vive generic collection code generation",
+      "named_artifacts": [
+        "WORK_LOG.md",
+        "summary-packed.txt"
+      ],
+      "retained_files": [
+        "README.md",
+        "reservation.json"
+      ],
+      "managed_archives": 0,
+      "scope": "The reservation description survives. The original program, inputs and numerical observations cannot be identified from its retained files."
+    },
+    {
+      "reservation": "003",
+      "title": "Measure checked resident lookups and allocation observability in Vive",
+      "named_artifacts": [
+        "WORK_LOG.md",
+        "allocations.tsv"
+      ],
+      "retained_files": [
+        "README.md",
+        "reservation.json"
+      ],
+      "managed_archives": 0,
+      "scope": "The reservation description survives. The original program, inputs and numerical observations cannot be identified from its retained files."
+    },
+    {
+      "reservation": "008",
+      "title": "Record Vive and FFmpeg transpose benchmarks",
+      "named_artifacts": [
+        "WORK_LOG.md"
+      ],
+      "retained_files": [
+        "README.md",
+        "reservation.json"
+      ],
+      "managed_archives": 0,
+      "scope": "The reservation description survives. The original program, inputs and numerical observations cannot be identified from its retained files."
+    }
+  ]
 }

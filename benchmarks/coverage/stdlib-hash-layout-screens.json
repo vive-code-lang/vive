@@ -1,0 +1,35 @@
+[
+  {
+    "id": "hash-set-source-layout-trials",
+    "source": "benchmarks/studies/stdlib/hash_set_layout_screens/run.py",
+    "area": "hash",
+    "title": "Owning HashSet checked layouts and emitted source controls",
+    "cases": [
+      "hash-set-owned-grow",
+      "hash-set-owned-reserved",
+      "hash-set-owned-grow-4096"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_set_layout_screens/README.md",
+      "benchmarks/studies/stdlib/hash_set_layout_screens/original.json.gz",
+      "benchmarks/studies/stdlib/hash_set_layout_screens/programs.json.gz",
+      "benchmarks/studies/stdlib/hash_set_layout_screens/qualification-linux.json"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_set_layout_screens/run.py"
+      ],
+      "description": "Time a balanced original source screen, all original schedules or the frozen compiler and language controls."
+    },
+    "workloads": [
+      "Owning HashSet build, lookup, removal and teardown over the original reserved and growing word-pair histories"
+    ],
+    "metrics": [
+      "elapsed_ns",
+      "complete returned digest"
+    ],
+    "scope": "The 11 original source screens have 3,848 recorded children. The 31 checked libraries and 12 emitted-source controls share the same four operand geometries. The native cases represent the owning-set lifecycle."
+  }
+]

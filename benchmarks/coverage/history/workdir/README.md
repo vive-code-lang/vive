@@ -6,6 +6,8 @@ The original native matrix measured 445 kernels on 1,633 inputs. The complete su
 
 The primary R010 transfer has 62 distinct paired tables and 30 occurrences of 18 other quantitative filenames. Its table data also appears 504 times in the inspected Git history. Its 103 managed trace packages contain 28,669 marked observations across 479 source directories. Every directory names its reissued source program or physically verified transfer. Repeated runs retain their inputs and process identities. The program index also maps the 23 selectors whose earlier ordinary command read saved data to the corresponding native inputs and executable studies. [Original tables, marked programs, associated reservations and archive readers](stdlib-operations.json)
 
+The earlier owning-set source directory contains eleven additional layout screens with 3,848 recorded timed children and 276 printed comparisons. Their historical source policies and current compiler controls have a separate receiver. Three reservation descriptions name a generic collection code-generation report, checked resident set probes and a record/transpose benchmark. Each retains only its README and reservation record. Their original program and numerical fields remain unidentified. [Owning-set source layouts](../../../studies/stdlib/hash_set_layout_screens/README.md) · [Reservation evidence limits](stdlib-operations.json)
+
 | Layer | Comparison | Measured boundary |
 | --- | --- | --- |
 | Native Core or stdlib kernel | Earlier and unified Vive, independent Clang++ and Rust | The same operation, input, output and ownership effects in each arm |

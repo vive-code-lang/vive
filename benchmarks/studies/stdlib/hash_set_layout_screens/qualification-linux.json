@@ -1,0 +1,820 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64",
+  "original_cpu": 60,
+  "original_clocked_children": 3848,
+  "original_scheduled_warmups": 276,
+  "original_pids": "The timing TSVs preserve source, input, order, elapsed time and returned digest. They do not store process IDs.",
+  "original_screens": {
+    "bool": {
+      "printed_ratios": 20,
+      "reconstructed_ratios": 20,
+      "warmups_in_original_plan": 20
+    },
+    "chain": {
+      "printed_ratios": 20,
+      "reconstructed_ratios": 20,
+      "warmups_in_original_plan": 20
+    },
+    "cold": {
+      "printed_ratios": 28,
+      "reconstructed_ratios": 28,
+      "warmups_in_original_plan": 28
+    },
+    "compact": {
+      "printed_ratios": 28,
+      "reconstructed_ratios": 28,
+      "warmups_in_original_plan": 28
+    },
+    "edge": {
+      "printed_ratios": 28,
+      "reconstructed_ratios": 28,
+      "warmups_in_original_plan": 28,
+      "original_terminal": "edges.log"
+    },
+    "extra": {
+      "printed_ratios": 36,
+      "reconstructed_ratios": 36,
+      "warmups_in_original_plan": 36
+    },
+    "home": {
+      "printed_ratios": 16,
+      "reconstructed_ratios": 16,
+      "warmups_in_original_plan": 16
+    },
+    "layout": {
+      "printed_ratios": 44,
+      "reconstructed_ratios": 44,
+      "warmups_in_original_plan": 44
+    },
+    "linear": {
+      "printed_ratios": 20,
+      "reconstructed_ratios": 20,
+      "warmups_in_original_plan": 20
+    },
+    "pair": {
+      "printed_ratios": 20,
+      "reconstructed_ratios": 20,
+      "warmups_in_original_plan": 20
+    },
+    "single": {
+      "printed_ratios": 16,
+      "reconstructed_ratios": 16,
+      "warmups_in_original_plan": 16
+    }
+  },
+  "checked_sources": {
+    "both": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrc/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20891,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 13513,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "chain4": {
+      "source_paths": {
+        "set.vive": "chain4/set.vive",
+        "records.vive": "chain4/records.vive",
+        "owned_hash_set.vive": "chain4/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19795,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "cold": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrc/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20862,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 14089,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "coldgroup": {
+      "source_paths": {
+        "set.vive": "group/set.vive",
+        "records.vive": "group/records.vive",
+        "owned_hash_set.vive": "group/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 31601,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 19997,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "coldoutline": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrc/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 21266,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 15036,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "compact": {
+      "source_paths": {
+        "set.vive": "compact/set.vive",
+        "records.vive": "compact/records.vive",
+        "owned_hash_set.vive": "compact/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19657,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "compactbool": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "compactbool/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19657,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "compactm": {
+      "source_paths": {
+        "set.vive": "compactm/set.vive",
+        "records.vive": "compactm/records.vive",
+        "owned_hash_set.vive": "compactm/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19657,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "edges": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrc/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20471,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 8355,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "extracompact": {
+      "source_paths": {
+        "set.vive": "extracompact/set.vive",
+        "records.vive": "extracompact/records.vive",
+        "owned_hash_set.vive": "extracompact/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 29547,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "extrafast": {
+      "source_paths": {
+        "set.vive": "extrafast/set.vive",
+        "records.vive": "extrafast/records.vive",
+        "owned_hash_set.vive": "extrafast/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 27166,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "extrafour": {
+      "source_paths": {
+        "set.vive": "extrafour/set.vive",
+        "records.vive": "extrafour/records.vive",
+        "owned_hash_set.vive": "extrafour/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 29874,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "extraoverflow": {
+      "source_paths": {
+        "set.vive": "extraoverflow/set.vive",
+        "records.vive": "extraoverflow/records.vive",
+        "owned_hash_set.vive": "extraoverflow/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 21843,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "extrapreferred": {
+      "source_paths": {
+        "set.vive": "extrapreferred/set.vive",
+        "records.vive": "extrapreferred/records.vive",
+        "owned_hash_set.vive": "extrapreferred/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 25481,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "extrareadonly": {
+      "source_paths": {
+        "set.vive": "extrareadonly/set.vive",
+        "records.vive": "extrareadonly/records.vive",
+        "owned_hash_set.vive": "extrareadonly/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 21637,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "extratomb": {
+      "source_paths": {
+        "set.vive": "extratomb/set.vive",
+        "records.vive": "extratomb/records.vive",
+        "owned_hash_set.vive": "extratomb/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 23539,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "group": {
+      "source_paths": {
+        "set.vive": "group/set.vive",
+        "records.vive": "group/records.vive",
+        "owned_hash_set.vive": "group/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 30095,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "groupbool": {
+      "source_paths": {
+        "set.vive": "group/set.vive",
+        "records.vive": "group/records.vive",
+        "owned_hash_set.vive": "groupbool/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 30095,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "groupboth": {
+      "source_paths": {
+        "set.vive": "group/set.vive",
+        "records.vive": "group/records.vive",
+        "owned_hash_set.vive": "group/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 31629,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 19505,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "groupedges": {
+      "source_paths": {
+        "set.vive": "group/set.vive",
+        "records.vive": "group/records.vive",
+        "owned_hash_set.vive": "group/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 31020,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 13209,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "grouppair": {
+      "source_paths": {
+        "set.vive": "group/set.vive",
+        "records.vive": "group/records.vive",
+        "owned_hash_set.vive": "group/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 30770,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 1665,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "home": {
+      "source_paths": {
+        "set.vive": "home/set.vive",
+        "records.vive": "home/records.vive",
+        "owned_hash_set.vive": "home/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20418,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "home2": {
+      "source_paths": {
+        "set.vive": "home2/set.vive",
+        "records.vive": "home2/records.vive",
+        "owned_hash_set.vive": "home2/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20475,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "inline": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrc/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 21371,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 13510,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "lazy1": {
+      "source_paths": {
+        "set.vive": "lazy1/set.vive",
+        "records.vive": "lazy1/records.vive",
+        "owned_hash_set.vive": "lazy1/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19878,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "lazy2": {
+      "source_paths": {
+        "set.vive": "lazy2/set.vive",
+        "records.vive": "lazy2/records.vive",
+        "owned_hash_set.vive": "lazy2/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19860,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "lazy4": {
+      "source_paths": {
+        "set.vive": "lazy4/set.vive",
+        "records.vive": "lazy4/records.vive",
+        "owned_hash_set.vive": "lazy4/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19878,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "lazy8": {
+      "source_paths": {
+        "set.vive": "lazy8/set.vive",
+        "records.vive": "lazy8/records.vive",
+        "owned_hash_set.vive": "lazy8/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19878,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "linear": {
+      "source_paths": {
+        "set.vive": "linear/set.vive",
+        "records.vive": "linear/records.vive",
+        "owned_hash_set.vive": "linear/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 21156,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "linear_eq": {
+      "source_paths": {
+        "set.vive": "linear_eq/set.vive",
+        "records.vive": "linear_eq/records.vive",
+        "owned_hash_set.vive": "linear_eq/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20968,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "nomask": {
+      "source_paths": {
+        "set.vive": "nomask/set.vive",
+        "records.vive": "nomask/records.vive",
+        "owned_hash_set.vive": "nomask/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19957,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "notop": {
+      "source_paths": {
+        "set.vive": "notop/set.vive",
+        "records.vive": "notop/records.vive",
+        "owned_hash_set.vive": "notop/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19521,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "notopm": {
+      "source_paths": {
+        "set.vive": "notopm/set.vive",
+        "records.vive": "notopm/records.vive",
+        "owned_hash_set.vive": "notopm/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19521,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "outlinegroup": {
+      "source_paths": {
+        "set.vive": "group/set.vive",
+        "records.vive": "group/records.vive",
+        "owned_hash_set.vive": "group/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 30564,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 5899,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "plain1": {
+      "source_paths": {
+        "set.vive": "plain1/set.vive",
+        "records.vive": "plain1/records.vive",
+        "owned_hash_set.vive": "plain1/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19813,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "plain4": {
+      "source_paths": {
+        "set.vive": "plain4/set.vive",
+        "records.vive": "plain4/records.vive",
+        "owned_hash_set.vive": "plain4/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19813,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "plain8": {
+      "source_paths": {
+        "set.vive": "plain8/set.vive",
+        "records.vive": "plain8/records.vive",
+        "owned_hash_set.vive": "plain8/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19813,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "releasesrc": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrc/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19821,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "releasesrcbool": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrcbool/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19821,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "releasesrcpair": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrc/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20496,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 1665,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "return2": {
+      "source_paths": {
+        "set.vive": "return2/set.vive",
+        "records.vive": "return2/records.vive",
+        "owned_hash_set.vive": "return2/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19609,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "return4": {
+      "source_paths": {
+        "set.vive": "return4/set.vive",
+        "records.vive": "return4/records.vive",
+        "owned_hash_set.vive": "return4/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 19627,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "single": {
+      "source_paths": {
+        "set.vive": "single/set.vive",
+        "records.vive": "single/records.vive",
+        "owned_hash_set.vive": "single/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20908,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "status": {
+      "source_paths": {
+        "set.vive": "releasesrc/set.vive",
+        "records.vive": "releasesrc/records.vive",
+        "owned_hash_set.vive": "releasesrc/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20241,
+      "source_reissued_c_equal": false,
+      "applied_c_control_bytes": 8585,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "tag2": {
+      "source_paths": {
+        "set.vive": "tag2/set.vive",
+        "records.vive": "tag2/records.vive",
+        "owned_hash_set.vive": "tag2/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20202,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    },
+    "tag4": {
+      "source_paths": {
+        "set.vive": "tag4/set.vive",
+        "records.vive": "tag4/records.vive",
+        "owned_hash_set.vive": "tag4/owned_hash_set.vive"
+      },
+      "measured_c_bytes": 20285,
+      "source_reissued_c_equal": true,
+      "applied_c_control_bytes": 0,
+      "original_c_equal": true,
+      "retained_unit_object_text_equal": true,
+      "retained_unit_program_text_equal": true
+    }
+  },
+  "shipping_library_sources": [
+    "chain4",
+    "coldgroup",
+    "compact",
+    "compactm",
+    "extracompact",
+    "extrafast",
+    "extrafour",
+    "extraoverflow",
+    "extrapreferred",
+    "extrareadonly",
+    "extratomb",
+    "home",
+    "home2",
+    "lazy1",
+    "lazy2",
+    "lazy4",
+    "lazy8",
+    "linear",
+    "linear_eq",
+    "nomask",
+    "notop",
+    "notopm",
+    "plain1",
+    "plain4",
+    "plain8",
+    "release",
+    "return2",
+    "return4",
+    "single",
+    "tag2",
+    "tag4"
+  ],
+  "selections": {
+    "normal": {
+      "selected_screens": [
+        "chain"
+      ],
+      "checked_native_children": 10,
+      "checked_warmups": 5,
+      "outer_wall_seconds": 0.1921713910996914,
+      "scope": "original checked and emitted source policies"
+    },
+    "full": {
+      "selected_screens": [
+        "bool",
+        "chain",
+        "cold",
+        "compact",
+        "edge",
+        "extra",
+        "home",
+        "layout",
+        "linear",
+        "pair",
+        "single"
+      ],
+      "checked_native_children": 3848,
+      "checked_warmups": 276,
+      "outer_wall_seconds": 74.91591020859778,
+      "scope": "original checked and emitted source policies"
+    },
+    "shipping-349187": {
+      "selected_screens": [
+        "bool",
+        "chain",
+        "cold",
+        "compact",
+        "edge",
+        "extra",
+        "home",
+        "layout",
+        "linear",
+        "pair",
+        "single"
+      ],
+      "checked_native_children": 512,
+      "checked_warmups": 0,
+      "outer_wall_seconds": 10.045007315464318,
+      "scope": "frozen checked libraries"
+    },
+    "shipping-902941": {
+      "selected_screens": [
+        "bool",
+        "chain",
+        "cold",
+        "compact",
+        "edge",
+        "extra",
+        "home",
+        "layout",
+        "linear",
+        "pair",
+        "single"
+      ],
+      "checked_native_children": 512,
+      "checked_warmups": 0,
+      "outer_wall_seconds": 10.16248458251357,
+      "scope": "frozen checked libraries"
+    }
+  },
+  "released_source_comparisons": {
+    "shipping-349187": [
+      {
+        "records": 4096,
+        "reserved": false,
+        "after_over_rust": 0.834672055127382,
+        "after_over_clang": 0.494158026785935
+      },
+      {
+        "records": 4096,
+        "reserved": true,
+        "after_over_rust": 1.3140939425805043,
+        "after_over_clang": 0.5834038980571328
+      },
+      {
+        "records": 65536,
+        "reserved": false,
+        "after_over_rust": 0.9245012684265101,
+        "after_over_clang": 0.44301785768194557
+      },
+      {
+        "records": 65536,
+        "reserved": true,
+        "after_over_rust": 1.19855530398277,
+        "after_over_clang": 0.49887239902863345
+      }
+    ],
+    "shipping-902941": [
+      {
+        "records": 4096,
+        "reserved": false,
+        "after_over_rust": 0.8341307286424938,
+        "after_over_clang": 0.5349015798727923
+      },
+      {
+        "records": 4096,
+        "reserved": true,
+        "after_over_rust": 1.2544361917584075,
+        "after_over_clang": 0.6063464793736002
+      },
+      {
+        "records": 65536,
+        "reserved": false,
+        "after_over_rust": 0.9563078886572751,
+        "after_over_clang": 0.45746097054564927
+      },
+      {
+        "records": 65536,
+        "reserved": true,
+        "after_over_rust": 1.1213835994840844,
+        "after_over_clang": 0.4877361481366571
+      }
+    ]
+  }
+}
