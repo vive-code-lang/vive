@@ -192,7 +192,8 @@
       "ffmpeg-transpose-resident-dispatch",
       "ffmpeg-transpose-tiles-maintained",
       "ffmpeg-transpose-tiles-residual-overlap",
-      "ffmpeg-transpose-tiles-residual-quiet"
+      "ffmpeg-transpose-tiles-residual-quiet",
+      "ffmpeg-transpose-dispatch-footprints"
     ]
   },
   {
