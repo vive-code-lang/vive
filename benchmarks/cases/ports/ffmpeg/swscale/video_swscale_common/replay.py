@@ -15,7 +15,7 @@ from time import perf_counter_ns
 
 ROOT = Path(__file__).resolve().parents[6]
 HERE = ROOT / "ports/ffmpeg/swscale"
-sys.path.insert(0, str(HERE.parents[3] / "upstream"))
+sys.path.insert(0, str(HERE.parent / "upstream"))
 sys.path.insert(0, str(HERE))
 import check as packed
 import geometry_check as geometry

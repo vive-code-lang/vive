@@ -13,7 +13,7 @@ from replay import ROOT, export, run
 
 HERE = ROOT / "core/bench/btree-bounds"
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[2] / "cases"))
+sys.path.insert(0, str(HERE.parent))
 import aux_check
 import aux_study
 from defra_release import rust_command
