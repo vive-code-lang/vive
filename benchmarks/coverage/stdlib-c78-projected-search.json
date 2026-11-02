@@ -1,0 +1,26 @@
+[
+  {
+    "id": "stdlib-c78-projected-owner-search",
+    "source": "benchmarks/studies/stdlib/c78_projected_search/README.md",
+    "title": "Prepared binary search by an owning resident's projected key",
+    "metrics": [
+      "marked guest instructions",
+      "complete 1,024-query index and hit stream",
+      "wrong-parent and missing-payload refusal"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/c78_projected_search/original.json.gz",
+      "benchmarks/studies/stdlib/c78_projected_search/results/xeon-8573c.json",
+      "benchmarks/studies/stdlib/c78_projected_search/results/marked-profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Count the common C loop over 1,024 projected searches on prepared 16-byte owning descriptors. Compare the complete hit/index stream. Full mode retains four resident counts, three needle streams, four original checked roles, Rust, Clang++ and the two shipping issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/c78_projected_search/run.py"
+      ]
+    }
+  }
+]

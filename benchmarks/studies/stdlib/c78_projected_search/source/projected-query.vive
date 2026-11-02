@@ -1,0 +1,66 @@
+import ../../std/slice_search_by.vive
+
+# Search by half of the first payload word. Return the index and the hit bit.
+private proc projected_query in data:slice<owner> needle:word result?:word ok = result err =
+  locals target:ref<word> scan:SliceSearch<owner>@data pending:SearchProbe<owner>@data item:ref<owner> raw:word key:word projected:ref<word> pos:word found:word
+  ref.local target needle
+  call slice_binary_search_by<owner> data scan else close_target
+probe:
+  call slice_search_probe<owner> data scan pending item -> compare finish
+compare:
+  ref.load raw item 0 else close_item
+  drop item
+  shr key raw 1
+  ref.local projected key
+  call slice_search_key_answer<owner,word> data pending projected target scan -> advance close_key
+advance:
+  drop projected
+  jump probe
+finish:
+  call slice_search_result<owner> data scan pos found else close_scan
+  drop target
+  shl result pos 1
+  or result result found
+  return ok
+close_key:
+  drop projected
+  jump close_pending
+close_item:
+  drop item
+close_pending:
+  drop pending
+  jump close_target
+close_scan:
+  drop scan
+close_target:
+  drop target
+  return err
+end
+
+proc search_workload in n:word needle:word result?:word ok = result err =
+  locals values:buffer<owner> data:slice<owner> i:word raw:word box:owner
+  buffer.init values n ?
+  set i 0
+fill:
+  lt i n else search
+  shr raw i 2
+  shl raw raw 1
+  owner.from box raw i else release_values
+  buffer.put values box else release_box
+  add i i 1
+  jump fill
+search:
+  slice.open data values 0 n else release_values
+  call projected_query data needle result else release_view
+  drop data
+  drop values
+  return ok
+release_box:
+  drop box
+  jump release_values
+release_view:
+  drop data
+release_values:
+  drop values
+  return err
+end
