@@ -14,9 +14,13 @@ class SurfaceStudies(unittest.TestCase):
         self.assertEqual(stopped[0]['known_provider_tokens'], 12303)
 
     def test_free_policy_bound_charges_each_forwarding_client(self):
-        from accounting import encoders
         from source_forms import module_forms
-        result = module_forms(run.ROOT, 'outcome-products', encoders())
+        class Words:
+            @staticmethod
+            def encode(text, *, disallowed_special):
+                return text.split()
+
+        result = module_forms(run.ROOT, 'outcome-products', {'words': Words()})
         for row in result['rows']:
             surface = row['arms']['surface-modular']
             policy = next(counts for path,counts in surface['files'].items() if path.endswith('/policy.vive'))
