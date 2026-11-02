@@ -278,12 +278,15 @@
       "core/bench/concurrency/typed-wire/cost/samples.tsv",
       "core/bench/concurrency/typed-wire/cost/provider_control.c",
       "core/bench/concurrency/typed-wire/cost/host.c",
-      "core/bench/concurrency/typed-wire/cost/audit.py"
+      "core/bench/concurrency/typed-wire/cost/audit.py",
+      "5c04d8fc9:core/bench/concurrency/typed-wire/cost/bench.py",
+      "benchmarks/studies/core/channel_handoff/schedule.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-channel-handoff.json.gz"
     ],
     "cases": [
       "runtime-receiver-handoff"
     ],
-    "scope": "One call opens two channels, delegates a live receiver, moves a heap-backed word, closes the endpoints and joins the producer. The native matrix compares the original C++ futures and Rust synchronous channels. The placement probe adds matched-provider C and an empty pthread, and records actual context switches with one and two eligible physical cores.",
+    "scope": "One call opens two channels, delegates a live receiver, moves a heap-backed word, closes the endpoints and joins the worker pthread. The native matrix compares the original C++ futures and Rust synchronous channels. The placement probe adds matched-provider C and an empty pthread, and records actual context switches with one and two eligible physical cores. Select language, matched-provider, or five-arm cohorts. --handoff-cohort every --full-handoff restores all 1,776 original children with 128 scored calls and 12 excluded warmups each. Reports preserve the paired per-block wall and process-CPU ratios.",
     "replay": {
       "cwd": ".",
       "argv": [

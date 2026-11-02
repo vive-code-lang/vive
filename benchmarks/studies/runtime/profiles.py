@@ -58,16 +58,11 @@ int main(void) {
 def handoff(b):
     src = HISTORY / "concurrency/typed-wire"
     cost = src / "cost"
-    model = history("handoff_samples", "concurrency/typed-wire/cost/bench.py")
-    available = sorted(os.sched_getaffinity(0))
-    def physical(cpu):
-        topo = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology")
-        return tuple((topo / f).read_text().strip() for f in ("physical_package_id", "core_id"))
-    first = available[0]
-    second = next((c for c in available if physical(c) != physical(first)), None)
-    if second is None:
-        raise ValueError("handoff placement requires two available physical cores")
-    unit = b.export("delegate", src / "delegate_receiver.vive", "net", [ROOT / "core/std/owned_channel.vive"])
+    from benchmarks.studies.core.channel_handoff.schedule import COHORTS, measure, reverse_branches
+    source = src / "delegate_receiver.vive"
+    if b.args.swap_handoff_branches:
+        source = reverse_branches(source, b.out / "delegate-swapped.vive")
+    unit = b.export("delegate", source, "net", [ROOT / "core/std/owned_channel.vive"])
     core = b.object(unit, "core")
     provider = b.object(b.core / "runtime/owned_channel.c", "provider")
     hand = b.object(cost / "provider_control.c", "hand")
@@ -75,17 +70,6 @@ def handoff(b):
     rust = b.rust_library(cost / "control.rs", "rust")
     host = b.object(cost / "host.c", "host", flags=["-DMATCH_PROVIDER"])
     exe = b.link("handoff", [host, core, provider, hand, cpp, rust], cpp=True)
-    rows = []
-    arms = ("vive", "hand", "cpp", "rust", "thread")
-    for cpus in [[first], [first, second]]:
-        for rotation in range(len(arms)):
-            seed = 73 + rotation * 1000003
-            for arm in arms[rotation:] + arms[:rotation]:
-                p = b.run(["taskset", "-c", ",".join(map(str, cpus)), exe, arm, 16, seed])
-                wall, cpu, word, voluntary, involuntary = map(int, p.stdout.split())
-                if word != model.expected(seed, 16):
-                    raise ValueError("scheduled handoff lost the original words")
-                rows.append(dict(implementation=arm, cpus=cpus, block=rotation, handoffs=16,
-                                 wall_ns=wall, process_cpu_ns=cpu, voluntary_switches=voluntary,
-                                 involuntary_switches=involuntary))
-    return rows
+    cohorts = COHORTS if b.args.handoff_cohort == "every" else (b.args.handoff_cohort,)
+    calls = b.args.handoff_calls or (128 if b.args.full_handoff else 16)
+    return measure(b, exe, cost / "bench.py", cohorts=cohorts, full=b.args.full_handoff, calls=calls)

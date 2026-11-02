@@ -63,6 +63,12 @@ def main():
     cli.add_argument("--rustc", default=os.getenv("RUSTC", "rustc"))
     cli.add_argument("--lean", default=os.getenv("LEAN", "lean"))
     cli.add_argument("--out", type=Path, help="keep generated source, binaries, commands and JSON here")
+    if sys.argv[1:2] == ["handoff"]:
+        cli.add_argument("--handoff-cohort", choices=("languages", "provider", "all", "every"), default="all")
+        cli.add_argument("--swap-handoff-branches", action="store_true",
+                         help="exchange the two checked parallel operands to measure worker placement")
+        cli.add_argument("--full-handoff", action="store_true", help="use all original shuffled permutation blocks")
+        cli.add_argument("--handoff-calls", type=int, help="complete scored calls per child (16 quick, 128 full)")
     args = cli.parse_args()
     if args.study in {"boxed-instructions", "choice-allocation", "choice-scalar", "cleanup"} and not shutil.which(args.lean):
         sys.path.insert(0, str(ROOT))
@@ -80,6 +86,10 @@ def main():
                           toolchains={name: b.run([tool, "--version"]).stdout.splitlines()[0]
                                       for name, tool in [("clang", b.cc), ("clang++", b.cxx), ("rust", b.rust)] if shutil.which(tool)},
                           rows=rows)
+            if args.study == "handoff":
+                from benchmarks.studies.core.channel_handoff.schedule import paired
+                result["paired"] = paired(rows)
+                result["parallel_operands"] = "receiver | sender" if args.swap_handoff_branches else "sender | receiver"
         finally:
             if args.out:
                 (out / "commands.json").write_text(json.dumps(b.commands, indent=2) + "\n")

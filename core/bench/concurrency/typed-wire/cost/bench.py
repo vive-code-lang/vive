@@ -27,6 +27,7 @@ def main():
     p.add_argument("--cpus", required=True, help="Two logical CPUs on distinct cores")
     p.add_argument("--calls", default=128, type=int)
     p.add_argument("--arms", choices=["languages", "provider", "all"], default="all")
+    p.add_argument("--quick", action="store_true", help="one balanced rotation per arm and placement")
     args = p.parse_args()
     cpu, other = args.cpus.split(",")
     placements = {"one": cpu, "two": cpu + "," + other}
@@ -36,10 +37,13 @@ def main():
     arms, repetitions, random_seed = configs[args.arms]
     rng = random.Random(random_seed)
     orders = []
-    for _ in range(repetitions):
-        group = list(itertools.permutations(arms))
-        rng.shuffle(group)
-        orders.extend(group)
+    if args.quick:
+        orders = [arms[offset:] + arms[:offset] for offset in range(len(arms))]
+    else:
+        for _ in range(repetitions):
+            group = list(itertools.permutations(arms))
+            rng.shuffle(group)
+            orders.extend(group)
     with args.output.open("x") as log:
         for block, order in enumerate(orders):
             seed = rng.getrandbits(64)
