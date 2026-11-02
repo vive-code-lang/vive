@@ -1,0 +1,90 @@
+--- a/crates/storage/src/backends/regolith/merge/vector.rs
++++ b/crates/storage/src/backends/regolith/merge/vector.rs
+@@ -15,37 +15,48 @@
+         &[live.to_be_bytes(), waste.to_be_bytes()].concat(),
+     )
+ }
+-fn additions(bytes: &[u8]) -> Option<Vec<(u32, u64)>> {
+-    if bytes.is_empty() || !bytes.len().is_multiple_of(12) {
+-        return None;
+-    }
+-    bytes
+-        .as_chunks::<12>()
+-        .0
+-        .iter()
+-        .map(|entry| {
+-            Some((
+-                u32::from_be_bytes(entry[..4].try_into().ok()?),
+-                u64::from_be_bytes(entry[4..].try_into().ok()?),
+-            ))
+-        })
+-        .collect()
++mod vive_link_layout { include!("vive_link_layout.rs"); }
++mod vive_link_fields { include!("vive_link_fields.rs"); }
++
++fn complete_links(bytes: &[u8]) -> bool {
++    vive_link_layout::evaluate(bytes) == Some(1)
++}
++
++fn additions(operand: &[u8]) -> Option<&[[u8; 12]]> {
++    let (VECTOR_LINKS, bytes) = decode(operand)? else { return None };
++    complete_links(bytes).then(|| bytes.as_chunks::<12>().0)
+ }
+ pub(super) fn full(kind: u8, base: Option<&[u8]>, operands: &[&[u8]]) -> Option<Vec<u8>> {
+     match kind {
+         VECTOR_LINKS => {
++            let mut records = operands.iter().map(|op| additions(op)).peekable();
++            if matches!(records.peek(), Some(None)) {
++                return None;
++            }
+             let mut node = decode_node(base?).ok()?;
+-            for operand in operands {
+-                let (VECTOR_LINKS, bytes) = decode(operand)? else {
+-                    return None;
+-                };
+-                for (layer, neighbor) in additions(bytes)? {
++            let mut inline = [false; 16];
++            let mut extra;
++            let touched: &mut [bool] = if let Some(local) = inline.get_mut(..node.layers.len()) {
++                local
++            } else {
++                extra = vec![false; node.layers.len()];
++                &mut extra
++            };
++            for group in records {
++                for record in group? {
++                    let (layer, neighbor) = vive_link_fields::evaluate(record)?;
+                     // Raising a node's height is structural, never a blind addition.
+                     let neighbors = node.layers.get_mut(layer as usize)?;
+-                    neighbors.retain(|id| *id != node.id);
++                    touched[layer as usize] = true;
+                     if neighbor != node.id.0 {
+                         neighbors.push(NodeId(neighbor));
+                     }
++                }
++            }
++            // Preserve the stored order of every untouched layer.
++            for (neighbors, &changed) in node.layers.iter_mut().zip(touched.iter()) {
++                if changed {
++                    neighbors.retain(|id| *id != node.id);
+                     neighbors.sort_unstable();
+                     neighbors.dedup();
+                 }
+@@ -80,13 +91,14 @@
+     let (VECTOR_LINKS, right) = decode(right)? else {
+         return None;
+     };
+-    additions(left)?;
+-    additions(right)?;
++    if !complete_links(left) || !complete_links(right) {
++        return None;
++    }
+     Some(encode(VECTOR_LINKS, &[left, right].concat()))
+ }
+ pub(super) fn touches(kind: u8, bytes: &[u8], parts: &[u32]) -> bool {
+     match kind {
+-        VECTOR_LINKS if additions(bytes).is_some() => parts.contains(&1),
++        VECTOR_LINKS if complete_links(bytes) => parts.contains(&1),
+         VECTOR_COUNTS if bytes.len() == 16 => parts.contains(&1),
+         _ => true,
+     }

@@ -1,0 +1,270 @@
+[
+  {
+    "id": "core-record-native-fitted",
+    "source": "Core record-replay development history",
+    "title": "Native record validity, partial fields and fitted final rows",
+    "metrics": [
+      "native call ns",
+      "complete result",
+      "emitted variant"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/records/source/hand.cpp",
+      "benchmarks/studies/core/scoped_history/records/source/hand.rs",
+      "benchmarks/studies/core/scoped_history/records/source/root_partial.vive",
+      "benchmarks/studies/core/scoped_history/records/source/vector_records.vive",
+      "benchmarks/studies/core/scoped_history/records/issued/leaf/roles.json",
+      "benchmarks/studies/core/scoped_history/records/original-results.json.gz",
+      "benchmarks/studies/core/scoped_history/records/RESULTS.md",
+      "benchmarks/studies/core/scoped_history/records/qualification.json.gz",
+      "benchmarks/studies/core/scoped_history/records/source/historical-runtime.patch"
+    ],
+    "cases": [
+      "core-record-last-field-1-fit",
+      "core-record-last-field-1-short-first",
+      "core-record-last-field-1-short-second",
+      "core-record-last-field-1-early",
+      "core-record-last-field-16-fit",
+      "core-record-last-field-16-short-first",
+      "core-record-last-field-16-short-second",
+      "core-record-last-field-16-early",
+      "core-record-last-field-256-fit",
+      "core-record-last-field-256-short-first",
+      "core-record-last-field-256-short-second",
+      "core-record-last-field-256-early",
+      "core-record-last-field-4096-fit",
+      "core-record-last-field-4096-short-first",
+      "core-record-last-field-4096-short-second",
+      "core-record-last-field-4096-early",
+      "core-record-root-partial-1-fit",
+      "core-record-root-partial-1-short-first",
+      "core-record-root-partial-1-short-second",
+      "core-record-root-partial-1-early",
+      "core-record-root-partial-16-fit",
+      "core-record-root-partial-16-short-first",
+      "core-record-root-partial-16-short-second",
+      "core-record-root-partial-16-early",
+      "core-record-root-partial-256-fit",
+      "core-record-root-partial-256-short-first",
+      "core-record-root-partial-256-short-second",
+      "core-record-root-partial-256-early",
+      "core-record-root-partial-4096-fit",
+      "core-record-root-partial-4096-short-first",
+      "core-record-root-partial-4096-short-second",
+      "core-record-root-partial-4096-early",
+      "core-record-last-record-1-fit",
+      "core-record-last-record-1-short-first",
+      "core-record-last-record-1-short-second",
+      "core-record-last-record-1-early",
+      "core-record-last-record-16-fit",
+      "core-record-last-record-16-short-first",
+      "core-record-last-record-16-short-second",
+      "core-record-last-record-16-early",
+      "core-record-last-record-256-fit",
+      "core-record-last-record-256-short-first",
+      "core-record-last-record-256-short-second",
+      "core-record-last-record-256-early",
+      "core-record-last-record-4096-fit",
+      "core-record-last-record-4096-short-first",
+      "core-record-last-record-4096-short-second",
+      "core-record-last-record-4096-early",
+      "core-record-links-0-fit",
+      "core-record-links-1-fit",
+      "core-record-links-1-short-first",
+      "core-record-links-16-fit",
+      "core-record-links-16-short-first",
+      "core-record-links-64-fit",
+      "core-record-links-64-short-first",
+      "core-record-links-256-fit",
+      "core-record-links-256-short-first",
+      "core-record-links-1024-fit",
+      "core-record-links-1024-short-first",
+      "core-record-links-8192-fit",
+      "core-record-links-8192-short-first"
+    ],
+    "scope": "The genuine public C ABI and 32 original offset/length frames exercise first- and second-field failures, short inputs and a full 4,096-row scan. The historical phases include the predecessor, original terminal-row substitution, small-input threshold, row control and fitted-row result. The ordinary native catalog compares the two frozen compilers with the original Clang++ and Rust controls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/records/run.py",
+        "leaf"
+      ]
+    }
+  },
+  {
+    "id": "core-record-rust-thresholds",
+    "source": "Core record-replay development history",
+    "title": "Borrowed Rust record final-row replay thresholds",
+    "metrics": [
+      "native call ns",
+      "complete result"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/records/source/rust_clock.rs",
+      "benchmarks/studies/core/scoped_history/records/source/rust_clock_control.cpp",
+      "benchmarks/studies/core/scoped_history/records/issued/rust/roles.json",
+      "benchmarks/studies/core/scoped_history/records/original-results.json.gz",
+      "benchmarks/studies/core/scoped_history/records/RESULTS.md",
+      "benchmarks/studies/core/scoped_history/records/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Two original nativeRust candidate histories separate the available-byte threshold from the rejected loop-distance branch. The same original Rust harness compares all three generated functions to tuned Rust and C++ and first grades 36,000 replay outcomes per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/records/run.py",
+        "rust"
+      ]
+    }
+  },
+  {
+    "id": "core-joined-record-parents",
+    "source": "Core record-replay development history",
+    "title": "Checked record scans before, after and on both sides of a pthread join",
+    "metrics": [
+      "parent call ns",
+      "pthread launch attempts",
+      "injected launch failure",
+      "five published words"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/records/source/joined_parents.vive",
+      "benchmarks/studies/core/scoped_history/records/joined/parent.cpp",
+      "benchmarks/studies/core/scoped_history/records/joined/parent.rs",
+      "benchmarks/studies/core/scoped_history/records/joined/join.c",
+      "benchmarks/studies/core/scoped_history/records/joined/thread_hook.c",
+      "benchmarks/studies/core/scoped_history/records/joined/time.c",
+      "benchmarks/studies/core/scoped_history/records/original-results.json.gz",
+      "benchmarks/studies/core/scoped_history/records/RESULTS.md",
+      "benchmarks/studies/core/scoped_history/records/qualification.json.gz",
+      "benchmarks/studies/core/scoped_history/records/source/historical-runtime.patch"
+    ],
+    "cases": [],
+    "scope": "All four parent programs retain their actual FFI argument checks, five published words, failure injection and real pthread dispatch. The five original arms compare the prior and selected C exports, the out-of-line selected parent, Rust and C++. The default adds both frozen Core exports.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/records/run.py",
+        "joined"
+      ]
+    }
+  },
+  {
+    "id": "core-record-linked-worker-frames",
+    "source": "Core record-replay development history",
+    "title": "Record caller writeback, refusal and joined-worker frames",
+    "metrics": [
+      "output frame",
+      "refusal",
+      "writeback",
+      "pthread launch attempts"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/records/source/reference_states.tar.xz",
+      "benchmarks/studies/core/scoped_history/records/source/worker.vive",
+      "benchmarks/studies/core/scoped_history/records/source/joined_workers.vive",
+      "benchmarks/studies/core/scoped_history/records/frames.py",
+      "benchmarks/studies/core/scoped_history/records/RESULTS.md",
+      "benchmarks/studies/core/scoped_history/records/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Grade the retained 34 scalar state programs, the private worker swap and partially updated field calls, a linked caller that observes the exit, and real two-worker pthread dispatch. The complete original corpus contains 51,000 frames with 979 refusals, 6,000 caller-visible worker frames and 640 joined dispatches per issuer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/records/frames.py"
+      ]
+    }
+  },
+  {
+    "id": "core-record-export-footprint",
+    "source": "Core record-replay development history",
+    "title": "Core export cost and native text of record validation",
+    "metrics": [
+      "export wall ms",
+      "export child CPU ms",
+      "export user/system ms",
+      "peak RSS bytes",
+      "emitted C bytes",
+      "native object text bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/records/source/vector_records.vive",
+      "benchmarks/studies/core/scoped_history/records/source/row8.vive",
+      "benchmarks/studies/core/scoped_history/records/source/row32.vive",
+      "benchmarks/studies/core/scoped_history/records/source/row96.vive",
+      "benchmarks/studies/core/scoped_history/records/original-results.json.gz",
+      "benchmarks/studies/core/scoped_history/records/RESULTS.md",
+      "benchmarks/studies/core/scoped_history/records/qualification.json.gz",
+      "benchmarks/studies/core/scoped_history/records/source/historical-runtime.patch"
+    ],
+    "cases": [],
+    "scope": "Run nativeC on a real link validator, one scalar field decoder and synthetic 8-, 32- and 96-field rows. Record each fresh child process, emitted source and per-compiler object text. The original historical size and export medians are retained separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/records/footprint.py"
+      ]
+    }
+  },
+  {
+    "id": "core-record-regolith-callbacks",
+    "source": "Core record-replay development history",
+    "title": "DefraDB registered vector validation and field decoding across the native ABI",
+    "metrics": [
+      "callback ns",
+      "full merge ns",
+      "allocated bytes",
+      "allocation calls",
+      "complete result"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/records/callbacks/vector.patch",
+      "benchmarks/studies/core/scoped_history/records/callbacks/vive_vectors_measure.rs",
+      "benchmarks/studies/core/scoped_history/records/callbacks/oracles.tar.xz",
+      "benchmarks/studies/core/scoped_history/records/callbacks/prepare.py",
+      "benchmarks/studies/core/scoped_history/records/original-results.json.gz",
+      "benchmarks/studies/core/scoped_history/records/RESULTS.md",
+      "benchmarks/studies/core/scoped_history/records/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "The public Rust76 storage crate runs its production DefraMergeOperator membership, fold and full-merge paths. The source controls distinguish inline checked Rust, a single native validator, C decoding per record, the original hand validator, C++, and frozen pre/post checked validators. The full grade includes 1,437 callback, 8,192 deep and 2,048 tall complete results and both original allocation observers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/records/callbacks/run.py"
+      ]
+    }
+  },
+  {
+    "id": "core-record-scan-instructions",
+    "source": "Scoped Core record and partial-row diagnosis",
+    "title": "Marked instructions inside the public record entry",
+    "metrics": [
+      "guest instructions per call",
+      "conditional branches per call",
+      "branch misses per call"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/records/instructions.py",
+      "benchmarks/studies/core/scoped_history/records/controls.py",
+      "benchmarks/studies/core/scoped_history/records/RESULTS.md",
+      "benchmarks/studies/core/scoped_history/records/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "On Linux, Callgrind collects only the named public record functions in the actual generic Clang and Rust executables. The original timer rotates 32 input addresses and the arms must return the same whole result. The optional artifacts directory keeps the individual marked call profiles.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/records/instructions.py"
+      ]
+    }
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "small": {
+    "a0_last_field.rs": "last_field-small-a0.rs",
+    "a0_last_record.rs": "last_record-small-a0.rs",
+    "a0_root_partial.rs": "root_partial-small-a0.rs",
+    "a1_last_field.rs": "last_field-small-a1.rs",
+    "a1_last_record.rs": "last_record-small-a1.rs",
+    "a1_root_partial.rs": "root_partial-small-a1.rs",
+    "a2_last_field.rs": "last_field-small-a1.rs",
+    "a2_last_record.rs": "last_record-small-a2.rs",
+    "a2_root_partial.rs": "root_partial-small-a1.rs"
+  },
+  "room": {
+    "a0_last_field.rs": "last_field-small-a0.rs",
+    "a0_last_record.rs": "last_record-small-a0.rs",
+    "a0_root_partial.rs": "root_partial-small-a0.rs",
+    "a1_last_field.rs": "last_field-small-a1.rs",
+    "a1_last_record.rs": "last_record-small-a1.rs",
+    "a1_root_partial.rs": "root_partial-small-a1.rs",
+    "a2_last_field.rs": "last_field-small-a1.rs",
+    "a2_last_record.rs": "last_record-room-a2.rs",
+    "a2_root_partial.rs": "root_partial-small-a1.rs"
+  }
+}

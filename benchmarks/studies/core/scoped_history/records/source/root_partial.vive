@@ -1,0 +1,19 @@
+proc root_partial in data:bytes unused:bytes pos:word limit:word answer?:word ok = answer err =
+  locals value:word addr:word
+head:
+  lt pos limit else done
+  bytes.read value data pos u16be else first
+  add addr pos 2
+  bytes.read value data addr u32le else second
+  add pos pos 6
+  jump head
+first:
+  set answer pos
+  return ok
+second:
+  set answer value
+  return ok
+done:
+  set answer 1
+  return ok
+end

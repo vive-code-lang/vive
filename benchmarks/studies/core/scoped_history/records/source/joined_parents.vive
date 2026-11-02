@@ -1,0 +1,264 @@
+
+
+
+private proc arm in source:bytes x:word threshold:word ok = err =
+  lt x threshold else miss
+  bytes.read x source 0 u8 else miss
+  return ok
+miss:
+  xor x x 37
+  return err
+end
+
+proc before_join in data:bytes left:bytes right:bytes start:word limit:word seed:word mode:word code?:word pos?:word value?:word lhs?:word rhs?:word ok = code pos value lhs rhs err =
+  locals p:word v:word x:word y:word low:word high:word status:word mark:word
+  set p start
+  set v seed
+  set x seed
+  xor y seed 123
+  set low 116
+  set high 144
+walk:
+  lt p limit else walk_done
+  bytes.read v data p u16be else walk_first
+  add p p 2
+  bytes.read v data p u32le else walk_second
+  add p p 4
+  jump walk
+walk_done:
+  set mark 0
+  jump fork
+walk_first:
+  set mark 4
+  jump fork
+walk_second:
+  set mark 8
+  jump fork
+fork:
+  eq mode 0 -> skipped start_workers
+start_workers:
+  parallel arm left x low | arm right y high -> both left_only right_only neither unstarted
+both:
+  set status 3
+  jump publish
+left_only:
+  set status 1
+  jump publish
+right_only:
+  set status 2
+  jump publish
+neither:
+  set status 0
+  jump publish
+unstarted:
+  set status 255
+  jump publish
+skipped:
+  set status 16
+  jump publish
+publish:
+  mul code status 16
+  add code code mark
+  set pos p
+  set value v
+  set lhs x
+  set rhs y
+  return ok
+end
+
+proc after_join in data:bytes left:bytes right:bytes start:word limit:word seed:word mode:word code?:word pos?:word value?:word lhs?:word rhs?:word ok = code pos value lhs rhs err =
+  locals p:word v:word x:word y:word low:word high:word status:word mark:word
+  set p start
+  set v seed
+  set x seed
+  xor y seed 123
+  set low 116
+  set high 144
+fork:
+  eq mode 0 -> skipped start_workers
+start_workers:
+  parallel arm left x low | arm right y high -> both left_only right_only neither unstarted
+both:
+  set status 3
+  jump recover
+left_only:
+  set status 1
+  jump recover
+right_only:
+  set status 2
+  jump recover
+neither:
+  set status 0
+  jump recover
+unstarted:
+  set status 255
+  jump recover
+skipped:
+  set status 16
+  jump recover
+recover:
+  set v x
+walk:
+  lt p limit else walk_done
+  bytes.read v data p u16be else walk_first
+  add p p 2
+  bytes.read v data p u32le else walk_second
+  add p p 4
+  jump walk
+walk_done:
+  set mark 0
+  jump publish
+walk_first:
+  set mark 4
+  jump publish
+walk_second:
+  set mark 8
+  jump publish
+publish:
+  mul code status 16
+  add code code mark
+  set pos p
+  set value v
+  set lhs x
+  set rhs y
+  return ok
+end
+
+proc two_loops in data:bytes left:bytes right:bytes start:word limit:word seed:word mode:word code?:word pos?:word value?:word lhs?:word rhs?:word ok = code pos value lhs rhs err =
+  locals p:word v:word x:word y:word low:word high:word status:word mark:word
+  set p start
+  set v seed
+  set x seed
+  xor y seed 123
+  set low 116
+  set high 144
+first:
+  lt p limit else first_done
+  bytes.read v data p u16be else first_first
+  add p p 2
+  bytes.read v data p u32le else first_second
+  add p p 4
+  jump first
+first_done:
+  set mark 0
+  jump save
+first_first:
+  set mark 4
+  jump save
+first_second:
+  set mark 8
+  jump save
+save:
+  xor x x v
+fork:
+  eq mode 0 -> skipped start_workers
+start_workers:
+  parallel arm left x low | arm right y high -> both left_only right_only neither unstarted
+both:
+  set status 3
+  jump restart
+left_only:
+  set status 1
+  jump restart
+right_only:
+  set status 2
+  jump restart
+neither:
+  set status 0
+  jump restart
+unstarted:
+  set status 255
+  jump restart
+skipped:
+  set status 16
+  jump restart
+restart:
+  set p start
+  set v y
+second:
+  lt p limit else second_done
+  bytes.read v left p u16be else second_first
+  add p p 2
+  bytes.read v left p u32le else second_second
+  add p p 4
+  jump second
+second_done:
+  set mark 0
+  jump publish
+second_first:
+  set mark 4
+  jump publish
+second_second:
+  set mark 8
+  jump publish
+publish:
+  mul code status 16
+  add code code mark
+  set pos p
+  set value v
+  set lhs x
+  set rhs y
+  return ok
+end
+
+proc branch_join in data:bytes left:bytes right:bytes start:word limit:word seed:word mode:word code?:word pos?:word value?:word lhs?:word rhs?:word ok = code pos value lhs rhs err =
+  locals x:word y:word low:word high:word mark:word p:word v:word status:word
+  set x seed
+  xor y seed 123
+  set low 116
+  set high 144
+  set p start
+  set v seed
+  eq mode 0 -> validate fork
+validate:
+  lt p limit else valid
+  bytes.read v data p u16be else invalid
+  add p p 2
+  bytes.read v data p u32le else invalid
+  add p p 4
+  jump validate
+valid:
+  set code 1
+  jump clean
+invalid:
+  set code 0
+clean:
+  set pos start
+  set value seed
+  set lhs seed
+  set rhs seed
+  return ok
+fork:
+  eq mode 0 -> skipped start_workers
+start_workers:
+  parallel arm left x low | arm right y high -> both left_only right_only neither unstarted
+both:
+  set status 3
+  jump joined
+left_only:
+  set status 1
+  jump joined
+right_only:
+  set status 2
+  jump joined
+neither:
+  set status 0
+  jump joined
+unstarted:
+  set status 255
+  jump joined
+skipped:
+  set status 16
+  jump joined
+joined:
+  set mark 0
+  jump publish
+publish:
+  mul code status 16
+  add code code mark
+  set pos p
+  set value v
+  set lhs x
+  set rhs y
+  return ok
+end

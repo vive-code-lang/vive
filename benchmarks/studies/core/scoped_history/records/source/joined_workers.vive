@@ -1,0 +1,42 @@
+
+private proc walk in data:bytes pos:word limit:word value:word ok = err =
+head:
+  lt pos limit else complete
+  bytes.read value data pos u16be else short
+  add pos pos 2
+  bytes.read value data pos u32le else short
+  add pos pos 4
+  jump head
+complete: return ok
+short: return err
+end
+
+proc joined_records in left:bytes right:bytes start:word l_limit:word r_limit:word seed:word code?:word l_pos?:word l_val?:word r_pos?:word r_val?:word ok = code l_pos l_val r_pos r_val err =
+  locals p:word q:word a:word b:word status:word
+  set p start
+  set q start
+  set a seed
+  xor b seed 123
+  parallel walk left p l_limit a | walk right q r_limit b -> both left_only right_only neither unstarted
+both:
+  set status 3
+  jump publish
+left_only:
+  set status 1
+  jump publish
+right_only:
+  set status 2
+  jump publish
+neither:
+  set status 0
+  jump publish
+unstarted:
+  set status 255
+publish:
+  set code status
+  set l_pos p
+  set l_val a
+  set r_pos q
+  set r_val b
+  return ok
+end

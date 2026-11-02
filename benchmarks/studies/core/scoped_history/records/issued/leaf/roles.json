@@ -1,0 +1,44 @@
+{
+  "parent": {
+    "links": "links-parent.c",
+    "last_field": "last_field-parent.c",
+    "root_partial": "root_partial-parent.c",
+    "last_record": "last_record-parent.c"
+  },
+  "candidate": {
+    "links": "links-candidate.c",
+    "last_field": "last_field-candidate.c",
+    "root_partial": "root_partial-candidate.c",
+    "last_record": "last_record-candidate.c"
+  },
+  "small": {
+    "links": "links-candidate.c",
+    "last_field": "last_field-small.c",
+    "root_partial": "root_partial-small.c",
+    "last_record": "last_record-small.c"
+  },
+  "room": {
+    "links": "links-candidate.c",
+    "last_field": "last_field-room.c",
+    "root_partial": "root_partial-room.c",
+    "last_record": "last_record-room.c"
+  },
+  "row-control": {
+    "links": "links-candidate.c",
+    "last_field": "last_field-row-control.c",
+    "root_partial": "root_partial-row-control.c",
+    "last_record": "last_record-row-control.c"
+  },
+  "fitted": {
+    "links": "links-candidate.c",
+    "last_field": "last_field-fitted.c",
+    "root_partial": "root_partial-fitted.c",
+    "last_record": "last_record-fitted.c"
+  },
+  "certified": {
+    "links": "links-candidate.c",
+    "last_field": "last_field-fitted.c",
+    "root_partial": "root_partial-fitted.c",
+    "last_record": "last_record-fitted.c"
+  }
+}

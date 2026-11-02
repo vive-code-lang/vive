@@ -1,0 +1,75 @@
+proc inspect in data:bytes start:word limit:word answer?:word ok = answer err =
+  locals pos:word v:word
+  set pos start
+  set v 171
+head:
+  lt pos limit else done
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  bytes.read v data pos u16be else done
+  add pos pos 2
+  bytes.read v data pos u32le else done
+  add pos pos 4
+  jump head
+done:
+  set answer v
+  return ok
+end

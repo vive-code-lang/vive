@@ -1,0 +1,196 @@
+--- a/values.h
++++ b/values.h
+@@ -92,32 +92,13 @@
+ #endif
+ }
+ 
+-/* If one operand fits, clipping its peer to the lane maximum preserves min. */
+-static inline uint64_t vv_word_min(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_min)
+-    if (__builtin_constant_p(x <= UINT16_MAX) && x <= UINT16_MAX) {
+-        uint16_t right = y < UINT16_MAX ? (uint16_t)y : UINT16_MAX;
+-        return __builtin_elementwise_min((uint16_t)x, right);
+-    }
+-    if (__builtin_constant_p(y <= UINT16_MAX) && y <= UINT16_MAX) {
+-        uint16_t left = x < UINT16_MAX ? (uint16_t)x : UINT16_MAX;
+-        return __builtin_elementwise_min(left, (uint16_t)y);
+-    }
+-#endif
+-#endif
+-    return vv_select(x < y, x, y);
+-}
+-
+-static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_max)
+-    if (__builtin_constant_p((x | y) <= UINT16_MAX) && (x | y) <= UINT16_MAX)
+-        return __builtin_elementwise_max((uint16_t)x, (uint16_t)y);
+-#endif
+-#endif
+-    return vv_select(x < y, y, x);
+-}
++/* The operands are word reads. Keep them beside their comparison so Clang
++   can vectorize a bounded store as an unsigned min or max. */
++#if defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++#define vv_extreme(test, yes, no) ((test) ? (yes) : (no))
++#else
++#define vv_extreme vv_select
++#endif
+ 
+ /* Untimed tests can supply allocators with the same signatures as libc. */
+ #ifndef VV_MALLOC
+@@ -247,34 +228,6 @@
+     return true;
+ }
+ 
+-/* Return the view length when no octet matches. The backward search uses
+-   bounded memchr blocks, then selects the last hit in the matching block. */
+-static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
+-    const uint8_t *data = view->data;
+-    size_t remaining = view->len;
+-    while (remaining) {
+-        size_t maximum = reverse ? 2048 : (size_t)PTRDIFF_MAX;
+-        size_t width = remaining < maximum ? remaining : maximum;
+-        size_t start = reverse ? remaining - width : view->len - remaining;
+-        if (reverse && data[start + width - 1] == needle) return start + width - 1;
+-        const uint8_t *hit = memchr(data + start, needle, width);
+-        if (hit) {
+-            if (!reverse) return start + (size_t)(hit - (data + start));
+-            size_t at = start + width;
+-            do { --at; } while (data[at] != needle);
+-            return at;
+-        }
+-        remaining -= width;
+-    }
+-    return view->len;
+-}
+-
+-/* Both views contain initialized uint64_t elements and may overlap. */
+-static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
+-    return left->len == right->len &&
+-        (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
+-}
+-
+ typedef struct vv_buffer {
+     void *data;
+     size_t len, cap;
+@@ -387,40 +340,6 @@
+     return true;
+ }
+ 
+-/* Reverse complete blocks from opposite ends. The caller exchanges the
+-   remaining elements with its normal typed operation. */
+-static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride) {
+-#if VV_HAS_BUILTIN(__builtin_shufflevector) && (defined(__x86_64__) || defined(__aarch64__)) && !defined(__CHERI_PURE_CAPABILITY__)
+-    if (stride != 8 && stride != 16) return 0;
+-    typedef uint64_t block __attribute__((vector_size(64)));
+-    unsigned char *bytes = start;
+-    const size_t width = sizeof(block) / stride;
+-    size_t k = 0;
+-    for (; count / 2 - k >= width; k += width) {
+-        unsigned char *front = bytes + k * stride;
+-        unsigned char *back = bytes + (count - k - width) * stride;
+-        block a, b;
+-        memcpy(&a, front, sizeof(a));
+-        memcpy(&b, back, sizeof(b));
+-        if (stride == 8) {
+-            a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
+-            b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
+-        } else {
+-            a = __builtin_shufflevector(a,a,6,7,4,5,2,3,0,1);
+-            b = __builtin_shufflevector(b,b,6,7,4,5,2,3,0,1);
+-        }
+-        memcpy(front, &b, sizeof(b));
+-        memcpy(back, &a, sizeof(a));
+-    }
+-    return k;
+-#else
+-    (void)start;
+-    (void)count;
+-    (void)stride;
+-    return 0;
+-#endif
+-}
+-
+ /* Only scalar elements may be copied. Validate both extents even for a no-op. */
+ static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
+                                          uint64_t stop, uint64_t dest, size_t stride) {
+@@ -430,17 +349,6 @@
+         unsigned char *bytes = buf->data;
+         memmove(bytes + (size_t)dest * stride, bytes + (size_t)first * stride,
+                 (size_t)(stop - first) * stride);
+-    }
+-    return true;
+-}
+-
+-/* The initialized range and disjoint source are checked before the first write. */
+-static inline bool vv_buffer_copy_from_slice(vv_buffer *buf, uint64_t first, uint64_t stop,
+-                                              const vv_slice *source, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first != source->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + (size_t)first * stride, source->data, source->len * stride);
+     }
+     return true;
+ }
+@@ -573,59 +481,6 @@
+     return true;
+ }
+ 
+-/* The ranges are disjoint and have equal size. Copying fixed-size blocks
+-   lets the compiler exchange several opaque residents at a time. */
+-static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char *restrict b, size_t n) {
+-    unsigned char temp[256];
+-    while (n >= sizeof(temp)) {
+-        memcpy(temp, a, sizeof(temp));
+-        memcpy(a, b, sizeof(temp));
+-        memcpy(b, temp, sizeof(temp));
+-        a += sizeof(temp);
+-        b += sizeof(temp);
+-        n -= sizeof(temp);
+-    }
+-    if (n) {
+-        memcpy(temp, a, n);
+-        memcpy(a, b, n);
+-        memcpy(b, temp, n);
+-    }
+-}
+-
+-/* Rotate two initialized runs. Occupancy and owner identities stay with
+-   the same backing, and all refusal checks precede the first byte move. */
+-static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
+-                                   uint64_t stop, size_t stride) {
+-    if (first > cut || cut > stop || stop > s->cap) return false;
+-    if (first == stop) return true;
+-    if (memchr(s->used + first, 0, stop-first)) return false;
+-    if (cut == first || cut == stop) return true;
+-    unsigned char *start = (unsigned char *)s->data + first * stride;
+-    size_t left = (cut-first) * stride, right = (stop-cut) * stride;
+-    unsigned char temp[256];
+-    while (left > sizeof(temp) && right > sizeof(temp)) {
+-        if (left <= right) {
+-            vv_swap_byte_blocks(start, start + left, left);
+-            start += left;
+-            right -= left;
+-        } else {
+-            vv_swap_byte_blocks(start + left - right, start + left, right);
+-            left -= right;
+-        }
+-    }
+-    if (!left || !right) return true;
+-    if (left <= right) {
+-        memcpy(temp, start, left);
+-        memmove(start, start + left, right);
+-        memcpy(start + right, temp, left);
+-    } else {
+-        memcpy(temp, start + left, right);
+-        memmove(start + right, start, left);
+-        memcpy(start, temp, right);
+-    }
+-    return true;
+-}
+-
+ /* Generated typed moves call these after checking the source or destination. */
+ static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+     s->used[i] = 1;

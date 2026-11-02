@@ -1,0 +1,124 @@
+source = "core/bench/optimizer/byte-equality/cases.vive"
+procedure = "last_record"
+cpp = "benchmarks/studies/core/scoped_history/records/source/hand.cpp"
+rust = "benchmarks/studies/core/scoped_history/records/source/hand.rs"
+cpp_symbol = "cpp_last_record"
+rust_symbol = "rust_last_record"
+cpp_standard = "c++20"
+description = "Publish the last successful field across complete or partial records."
+evidence = "benchmarks/studies/core/scoped_history/records/README.md"
+
+[files]
+"record_workload.hpp" = "benchmarks/studies/core/scoped_history/records/record_workload.hpp"
+
+[[cases]]
+name = "core-record-last-record-1-fit"
+shape = "1-fit"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-1-short-first"
+shape = "1-short-first"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-1-short-second"
+shape = "1-short-second"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-1-early"
+shape = "1-early"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-16-fit"
+shape = "16-fit"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-16-short-first"
+shape = "16-short-first"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-16-short-second"
+shape = "16-short-second"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-16-early"
+shape = "16-early"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-256-fit"
+shape = "256-fit"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-256-short-first"
+shape = "256-short-first"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-256-short-second"
+shape = "256-short-second"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-256-early"
+shape = "256-early"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-4096-fit"
+shape = "4096-fit"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-4096-short-first"
+shape = "4096-short-first"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-4096-short-second"
+shape = "4096-short-second"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "core-record-last-record-4096-early"
+shape = "4096-early"
+unit = "record scan"
+units_per_call = 1
+probe_calls = 256

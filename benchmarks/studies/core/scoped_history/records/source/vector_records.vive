@@ -1,0 +1,32 @@
+
+# A vector-link operand is a nonempty sequence of big-endian (layer, id)
+# records. Each checked load must succeed; its value is not part of the answer.
+proc complete_links in data:bytes valid?:word ok = valid err =
+  locals size:word pos:word field:word
+  bytes.len size data
+  eq size 0 -> invalid start
+start:
+  set pos 0
+head:
+  lt pos size else complete
+  bytes.read field data pos u32be else invalid
+  add pos pos 4
+  bytes.read field data pos u64be else invalid
+  add pos pos 8
+  jump head
+complete:
+  set valid 1
+  return ok
+invalid:
+  set valid 0
+  return ok
+end
+
+proc link_fields in data:bytes layer?:word neighbor?:word ok = layer neighbor err =
+  locals first:word second:word
+  bytes.read first data 0 u32be ?
+  bytes.read second data 4 u64be ?
+  set layer first
+  set neighbor second
+  return ok
+end

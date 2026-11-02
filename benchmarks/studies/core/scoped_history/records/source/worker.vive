@@ -1,0 +1,55 @@
+
+private proc exchange_rows in data:bytes pos:word limit:word a:word b:word ok = err =
+  locals i:word tmp:word field:word
+  set i pos
+head:
+  lt i limit else exchanged
+  bytes.read field data i u16be else refused
+  add i i 2
+  jump head
+exchanged:
+  set tmp a
+  set a b
+  set b tmp
+  return ok
+refused:
+  set tmp b
+  set b a
+  set a tmp
+  return err
+end
+
+private proc updated_rows in data:bytes pos:word limit:word a:word b:word ok = err =
+head:
+  lt pos limit else complete
+  bytes.read a data pos u16be else short
+  add pos pos 2
+  bytes.read b data pos u32le else short
+  add pos pos 4
+  jump head
+complete:
+  return ok
+short:
+  return err
+end
+
+proc worker_rows in data:bytes pos:word limit:word seed:word mode:word code?:word at?:word v?:word w?:word ok = code at v w err =
+  locals a:word b:word
+  set a seed
+  xor b seed 123
+  eq mode 0 else tracked
+  call exchange_rows data pos limit a b else failed
+  jump passed
+tracked:
+  call updated_rows data pos limit a b else failed
+passed:
+  set code 7
+  jump publish
+failed:
+  set code 3
+publish:
+  set at pos
+  set v a
+  set w b
+  return ok
+end
