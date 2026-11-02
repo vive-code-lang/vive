@@ -8,7 +8,6 @@ import statistics
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
 REVISION = "891a340f1"
 ARMS = ("stock", "guarded", "cpp", "composed", "fused")
 MASK = 2**64 - 1
@@ -53,7 +52,7 @@ def checked_row(scope, dimensions, k, arm, calls, block, raw, digest):
 
 
 def archived(cases):
-    blob = subprocess.check_output(["git", "-C", ROOT, "show", f"{REVISION}:core/bench/heap-topk/results/timing.jsonl.gz"])
+    blob = (HERE / "timing.jsonl.gz").read_bytes()
     rows = []
     digests = {(d, k): expected(corpus(d), k) for _, d, k in cases}
     for line in gzip.decompress(blob).splitlines():
