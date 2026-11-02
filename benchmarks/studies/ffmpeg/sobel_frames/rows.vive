@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavfilter/convolution.h and x86/vf_convolution.asm.
+import storage
+
+# CVTTPS2DQ and CVTTSS2SI truncate to signed 32 bits. VPMOVUSDB then
+# treats that dword as unsigned. The assembly tail packs it as signed.
+private proc sobel_clip in bits:word peak:word unsigned_lane:word value?:word ok = value err =
+  locals exponent:word shift:word significand:word
+  lt bits 0x80000000 -> positive negative
+negative:
+  lt bits 0xbf800000 -> zero indefinite
+positive:
+  lt bits 0x3f800000 -> zero finite
+finite:
+  lt bits 0x4f000000 else indefinite
+  lt bits 0x47800000 else saturated
+  shr exponent bits 23
+  sub shift 150 exponent
+  and significand bits 0x7fffff
+  or significand significand 0x800000
+  shr value significand shift
+  select.lt value value peak value peak
+  return ok
+indefinite:
+  eq unsigned_lane 0 -> zero saturated
+saturated:
+  set value peak
+  return ok
+zero:
+  set value 0
+  return ok
+end
+
+private proc sobel_pixel in a:word b:word c:word d:word f:word g:word h:word i:word scale:f32 bias:f32 fused:word unsigned_lane:word peak:word value?:word ok = value err =
+  locals base:word gx:word gy:word minus:word plus:word root:word
+  locals x:f32 y:f32 xx:f32 yy:f32 sum:f32 magnitude:f32 scaled:f32 adjusted:f32
+  sub base i a
+  sub gy f d
+  shl gy gy 1
+  add gy gy base
+  sub gy gy g
+  add gy gy c
+  sub gx h b
+  shl gx gx 1
+  add gx gx base
+  add gx gx g
+  sub gx gx c
+  sub minus 0 gx
+  select.lt plus gx minus gx minus
+  fp.of_word x plus
+  sub minus 0 gy
+  select.lt plus gy minus gy minus
+  fp.of_word y plus
+  fp.mul xx x x
+  eq fused 0 -> split joined
+split:
+  fp.mul yy y y
+  fp.add sum xx yy
+  jump norm
+joined:
+  fp.fma sum y y xx
+norm:
+  fp.sqrt magnitude sum
+  eq fused 0 -> separate contract
+separate:
+  fp.mul scaled magnitude scale
+  fp.add adjusted scaled bias
+  jump clip
+contract:
+  fp.fma adjusted magnitude scale bias
+clip:
+  fp.bits root adjusted
+  call sobel_clip root peak unsigned_lane value ?
+  return ok
+end
+
+# The three horizontal offsets come from the upstream mirrored stencil. Each
+# input is the smallest row span touched by this particular callback.
+proc sobel_row in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word step:word big:word scale_bits:word bias_bits:word peak:word fused:word ok = err =
+  locals pos:word count:word bulk:word unsigned_lane:word value?:word
+  locals a:word b:word c:word d:word f:word g:word h:word i:word
+  locals scale:f32 bias:f32
+  fp.from_bits scale scale_bits ?
+  fp.from_bits bias bias_bits ?
+  bytes.len count dst
+  set pos 0
+  and bulk count 0xfffffffffffffff0
+  select.eq bulk fused 0 0 bulk
+next:
+  lt pos count else done
+  eq step 1 -> byte half
+byte:
+  bytes.load a top left ?
+  bytes.load b top center ?
+  bytes.load c top right ?
+  bytes.load d mid left ?
+  bytes.load f mid right ?
+  bytes.load g bot left ?
+  bytes.load h bot center ?
+  bytes.load i bot right ?
+  jump pixel
+half:
+  eq step 2 else refused
+  eq big 0 -> little high
+little:
+  bytes.read a top left u16le ?
+  bytes.read b top center u16le ?
+  bytes.read c top right u16le ?
+  bytes.read d mid left u16le ?
+  bytes.read f mid right u16le ?
+  bytes.read g bot left u16le ?
+  bytes.read h bot center u16le ?
+  bytes.read i bot right u16le ?
+  jump pixel
+high:
+  bytes.read a top left u16be ?
+  bytes.read b top center u16be ?
+  bytes.read c top right u16be ?
+  bytes.read d mid left u16be ?
+  bytes.read f mid right u16be ?
+  bytes.read g bot left u16be ?
+  bytes.read h bot center u16be ?
+  bytes.read i bot right u16be ?
+pixel:
+  select.lt unsigned_lane pos bulk 1 0
+  call sobel_pixel a b c d f g h i scale bias fused unsigned_lane peak value ?
+  eq step 1 -> write_byte write_half
+write_byte:
+  bytes.store dst pos value ?
+  jump advance
+write_half:
+  eq big 0 -> write_little write_high
+write_little:
+  bytes.write dst pos u16le value ?
+  jump advance
+write_high:
+  bytes.write dst pos u16be value ?
+advance:
+  drop value
+  add pos pos step
+  add left left step
+  add center center step
+  add right right step
+  jump next
+done:
+  return ok
+refused:
+  return err
+end
+
+# FFmpeg has a different callback for each byte depth and FP contraction
+# policy. Keep these invariants outside the pixel loop across the C export.
+proc sobel_byte in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word ok = err =
+  locals step:word big:word peak:word fused:word
+  set step 1
+  set big 0
+  set peak 255
+  set fused 0
+  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+  return ok
+end
+
+proc sobel_icl in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word ok = err =
+  locals step:word big:word peak:word fused:word
+  set step 1
+  set big 0
+  set peak 255
+  set fused 1
+  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+  return ok
+end
+
+proc sobel_half_le in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word peak:word ok = err =
+  locals step:word big:word fused:word
+  set step 2
+  set big 0
+  set fused 0
+  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+  return ok
+end
+
+proc sobel_half_be in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word peak:word ok = err =
+  locals step:word big:word fused:word
+  set step 2
+  set big 1
+  set fused 0
+  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+  return ok
+end
