@@ -1,0 +1,132 @@
+{
+  "original_pcm": {
+    "disc_owned": {
+      "raw": "disc-fb2d9180-paired-times.json.gz",
+      "application": "fb2d9180e",
+      "diagnostic_harness": "d3e4467fb",
+      "issuer_core_equivalent": "f88f5f1a8",
+      "cells": 32
+    },
+    "disc_reordered": {
+      "raw": "disc-452ca12e-full-times.json.gz",
+      "application": "452ca12e9",
+      "issuer": "4b93b7f53",
+      "cells": 32
+    },
+    "s302m_owned": {
+      "raw": "s302-6465046c-paired-times.json.gz",
+      "application": "6465046cf",
+      "issuer": "5bf37c134",
+      "cells": 48
+    },
+    "daud_named_reversal": {
+      "raw": "bit-reverse-triples.json.gz",
+      "harness": "48ab325bc1f80a957524379a835e6fb5af50e7c1",
+      "applications": [
+        "e4113874510cf57e381188b7c3c54be91e015d5a",
+        "6e323103918cca0a99f175da0949d528b54564d3"
+      ],
+      "issuer": "67502b0582e14c8f4125036549e55871c5a8fe30",
+      "cells": 4
+    },
+    "s302m_named_reversal_qualification": {
+      "raw": "bit-reverse-s302.json.gz",
+      "timed_cells": 0
+    }
+  },
+  "original_wavpack": {
+    "fate_media": "wavpack-upstream-originals.tar.zst",
+    "groups": [
+      {
+        "member": "registered-codecs-replay.tar.zst",
+        "capture": "registered-codecs"
+      },
+      {
+        "member": "contextual-compiler-replay.tar.zst",
+        "capture": "contextual-compiler"
+      },
+      {
+        "member": "pcm-views-replay.tar.zst",
+        "capture": "wavpack-pcm-views"
+      },
+      {
+        "member": "residual-channel-replay.tar.zst",
+        "capture": "wavpack-residual-channel"
+      },
+      {
+        "member": "checkpoint.tar.zst",
+        "capture": "wavpack-flag-checkpoint"
+      }
+    ],
+    "contextual": {
+      "port_revisions": [
+        "8cd34f00de34247806aac8dd3cf488df2de63033",
+        "0e829a508db9f9449c71552436dd02e7e9335f22"
+      ],
+      "compiler_revisions": [
+        "2b90fe847c47ed09970c2d578224f43d0b205c3b",
+        "807e3f11436782c8bb3d8e1afc23a2dde93aed33"
+      ],
+      "reports": [
+        "runs/8cd/clock.json",
+        "runs/0e829/clock.json"
+      ],
+      "processes_per_report": 192,
+      "encoded_bytes": 2498751,
+      "decoded_s16_bytes": 2982688,
+      "stereo_frames": 745672,
+      "encoder_object_bytes": [
+        5336,
+        7048
+      ]
+    },
+    "decoder": {
+      "reports": [
+        "wavpack-pcm-views/timings.json",
+        "wavpack-pcm-views/view-timings.json",
+        "wavpack-residual-channel/timings.json"
+      ],
+      "processes_per_report": 576,
+      "origins": [
+        "git",
+        "official"
+      ],
+      "checked_revisions": [
+        "224169b907dbce076cf9795de34240feb191de7a",
+        "7f562187ac66a7a1e8d28bca6c3ac58eb66775e6",
+        "dcfa450247348e8ed74a9f09db132027c034aba5",
+        "9577ed4733c62667832d85022334c8d49c885f83",
+        "5e9f4a6dd44db80f158c0e5fa89bfe927a99a112"
+      ],
+      "final_flag_public_base": "9eaab149b9052ae1304e1e8fd8791d9b81d85dc3",
+      "c82_public_core": "224169b907dbce076cf9795de34240feb191de7a",
+      "final_flag_vs_public_parent": {
+        "record": "application-identity.json",
+        "same_program_bytes": [
+          "git/ffmpeg",
+          "git/ffprobe",
+          "official/ffmpeg",
+          "official/ffprobe"
+        ]
+      },
+      "channel_and_final_parent_wavpack_tree": "6b68a5eec0105a23c8cad7e75e072faf59a9f52d",
+      "channel_and_final_parent_core_vive_tree": "a74adad082f7646778e3d1c2930f383e90c06332"
+    }
+  },
+  "original_dsd": {
+    "raw": "wavpack-originals/dsd-4ff31619-times.json.gz",
+    "application": [
+      "dbbf0f9cbfec604477ab90db0efaaa585ff691de",
+      "4ff316193e8a03c7edd69dd2d75bff71ff489f1a"
+    ],
+    "issuer": "d9beb7384320736290bb604b719f5692391a3160",
+    "harness": "d5eea498412d75a104eca432ca7232c6eedd78e4",
+    "vendor": "WavPack 5.9.0",
+    "inputs": 7,
+    "methods": [
+      "resident",
+      "cli"
+    ],
+    "groups_per_input_method": 12
+  }
+}

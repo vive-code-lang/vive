@@ -1,0 +1,216 @@
+[
+  {
+    "id": "ffmpeg-registered-disc-pcm",
+    "source": "d3e4467fb:ports/ffmpeg/pcm/disc/owned/bench.py",
+    "title": "Registered DVD and Blu-ray LPCM encode/decode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "output_bytes"
+    ],
+    "evidence": [
+      "d3e4467fb:ports/ffmpeg/pcm/disc/owned/media.py",
+      "452ca12e9:ports/ffmpeg/pcm/disc/owned/README.md",
+      "benchmarks/studies/ffmpeg/audio_products/ports/disc-owned.patch",
+      "452ca12e9:ports/ffmpeg/pcm/disc/disc.vive",
+      "benchmarks/studies/ffmpeg/audio_products/ports/disc-reorder.patch",
+      "benchmarks/studies/ffmpeg/audio_products/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/audio_products/samples-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original owned disc product, the later byte-swap/channel-ordering product and a current-Core rebuild run alongside stock. DVD VOB and Blu-ray M2TS cross real AVFrame and AVPacket ownership. All 32 original size, layout, depth, carrier and direction combinations are selectable.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_products/run.py",
+        "disc"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-registered-s302m",
+    "source": "6465046cf:ports/ffmpeg/pcm/s302m/owned/bench.py",
+    "title": "Registered SMPTE 302M MPEG-TS encode/decode",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "output_bytes"
+    ],
+    "evidence": [
+      "6465046cf:ports/ffmpeg/pcm/s302m/owned/media.py",
+      "6465046cf:ports/ffmpeg/pcm/s302m/owned/frames.vive",
+      "benchmarks/studies/ffmpeg/audio_products/ports/s302m-owned.patch",
+      "benchmarks/studies/ffmpeg/audio_products/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/audio_products/samples-linux.json.gz"
+    ],
+    "cases": [
+      "aes3-pack-stereo16",
+      "aes3-pack-surround24",
+      "aes3-unpack-surround24"
+    ],
+    "scope": "Stock, the original owned callbacks and a current-Core rebuild consume the original PCM or MPEG-TS stream. The full receiver covers 2, 4, 6 and 8 channels, three bit depths and both nominal sizes. The earlier named-bit-reversal S302M rows are separate registration qualification.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_products/run.py",
+        "s302m"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-registered-daud",
+    "source": "6aefdae81:ports/ffmpeg/pcm/codec/linux-6e323103.json",
+    "title": "Three-arm registered D-Cinema PCM codec",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "output_bytes"
+    ],
+    "evidence": [
+      "e41138745:ports/ffmpeg/pcm/codec/codec.vive",
+      "6e3231039:ports/ffmpeg/pcm/codec/nonlinear_media.py",
+      "6e3231039:ports/ffmpeg/pcm/codec/bench_nonlinear.py",
+      "benchmarks/studies/ffmpeg/audio_products/ports/daud-selected.patch",
+      "benchmarks/studies/ffmpeg/audio_products/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/audio_products/samples-linux.json.gz"
+    ],
+    "cases": [
+      "pcm-daud-encode",
+      "pcm-daud-decode"
+    ],
+    "scope": "Stock, the earlier checked sample loop, and its named bit reversal encode six-channel 96 kHz PCM into DAUD and decode it back. All bytes agree at the bounded and original 16 MiB nominal sizes. The DAUD format remux receiver exercises a different boundary.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_products/run.py",
+        "daud"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-wavpack-decode-corpus",
+    "source": "9577ed473:ports/ffmpeg/wavpack/decoder/residual.vive",
+    "title": "Six complete registered WavPack decoder inputs",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "output_bytes"
+    ],
+    "evidence": [
+      "7f562187a:ports/ffmpeg/wavpack/decoder/unpack.vive",
+      "dcfa45024:ports/ffmpeg/wavpack/decoder/predictor.vive",
+      "9577ed473:ports/ffmpeg/wavpack/decoder/residual.vive",
+      "9eaab149b:core/std/bit_reader_le.vive",
+      "benchmarks/studies/ffmpeg/audio_products/ports/final-flags.patch",
+      "benchmarks/studies/ffmpeg/audio_products/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/audio_products/samples-linux.json.gz"
+    ],
+    "cases": [
+      "wavpack-sign",
+      "wavpack-predict-mono",
+      "wavpack-residual-hybrid"
+    ],
+    "scope": "Both original FFmpeg distributions decode the 17-second stereo source and five upstream FATE streams. The default decodes one AVFrame per stream. Full inputs and all five checked source revisions are selectable. Every complete selected output is compared with stock before timing.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_products/wavpack.py",
+        "decode"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-wavpack-contextual",
+    "source": "8cd34f00d:ports/ffmpeg/wavpack/encoder/residual.vive",
+    "title": "Registered WavPack contextual encoder and decoder controls",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "output_bytes"
+    ],
+    "evidence": [
+      "8cd34f00d:ports/ffmpeg/wavpack/encoder/build.py",
+      "0e829a508:ports/ffmpeg/wavpack/encoder/build.py",
+      "2b90fe847:core/NativeMain.lean",
+      "807e3f114:core/NativeMain.lean",
+      "benchmarks/studies/ffmpeg/audio_products/wavpack.py",
+      "benchmarks/studies/ffmpeg/audio_products/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/audio_products/samples-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Both application revisions run stock and the two historical compiler products over both FFmpeg source distributions. The bounded run uses the original FATE PCM once. Full geometry loops it eight times for 745,672 stereo samples and independently verifies the decoded PCM.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_products/wavpack.py",
+        "contextual"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-wavpack-encoder-issuance",
+    "source": "0e829a508:ports/ffmpeg/wavpack/encoder/build.py",
+    "title": "Contextual WavPack encoder residual export and Clang object",
+    "metrics": [
+      "nativeC_wall_ns",
+      "nativeC_child_cpu_ns",
+      "clang_wall_ns",
+      "clang_child_cpu_ns",
+      "generated_c_bytes",
+      "object_bytes"
+    ],
+    "evidence": [
+      "8cd34f00d:ports/ffmpeg/wavpack/encoder/residual.vive",
+      "0e829a508:ports/ffmpeg/avutil/local_exports.py",
+      "0e829a508:ports/ffmpeg/native_exports.py",
+      "benchmarks/studies/ffmpeg/audio_products/wavpack_objects.py",
+      "benchmarks/studies/ffmpeg/audio_products/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/audio_products/samples-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Each fresh nativeC process emits the original wv_encode_words export. The receiver compiles the complete generated C with the original Clang flags and generated-header ABI, and reports C/object bytes and separate issuer/Clang clocks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_products/wavpack_objects.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-wavpack-dsd",
+    "source": "d5eea4984:ports/ffmpeg/wavpack/decoder/bench.py",
+    "title": "Registered WavPack DSD resident and complete FFmpeg clocks",
+    "metrics": [
+      "resident_process_cpu_ns",
+      "resident_process_wall_ns",
+      "command_cpu_ns",
+      "command_wall_ns",
+      "full_float_bytes",
+      "decoded_samples"
+    ],
+    "evidence": [
+      "4ff316193:ports/ffmpeg/wavpack/decoder/dsd.vive",
+      "d5eea4984:ports/ffmpeg/wavpack/decoder/resident.c",
+      "d5eea4984:ports/ffmpeg/wavpack/decoder/bench_inputs.py",
+      "benchmarks/studies/ffmpeg/audio_products/ports/dsd-receiver.patch",
+      "benchmarks/studies/ffmpeg/audio_products/ports/issuer-dsd.patch",
+      "benchmarks/studies/ffmpeg/audio_products/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/audio_products/samples-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original stock, checked frame envelope and checked DSD arithmetic products run against independently coded copy, fast and high WavPack blocks. Each input has an AVCodec resident-client process and an FFmpeg decode-to-null process. The original 16 MiB inputs and genuine FATE DSD stream are selectable. The resident timer includes startup, packet preload and repeated decode cycles.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_products/dsd.py"
+      ]
+    }
+  }
+]
