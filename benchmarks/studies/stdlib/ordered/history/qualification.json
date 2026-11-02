@@ -1,0 +1,650 @@
+{
+  "original": {
+    "hints": {
+      "children": 2990,
+      "groups": 716,
+      "accepted_groups": 512,
+      "geometries": 76,
+      "paired_table_rows": 312
+    },
+    "retain-clear": {
+      "children": 2980,
+      "groups": 649,
+      "accepted_groups": 384,
+      "geometries": 48,
+      "paired_table_rows": 288
+    },
+    "release-clear": {
+      "children": 2428,
+      "groups": 511,
+      "accepted_groups": 384,
+      "geometries": 48,
+      "paired_table_rows": 288
+    },
+    "integrated-clear": {
+      "children": 52,
+      "groups": 11,
+      "accepted_groups": 8,
+      "geometries": 1,
+      "paired_table_rows": 0
+    },
+    "replace": {
+      "children": 864,
+      "groups": 176,
+      "accepted_groups": 160,
+      "geometries": 20,
+      "paired_table_rows": 120
+    },
+    "integrated-replace": {
+      "children": 44,
+      "groups": 9,
+      "accepted_groups": 8,
+      "geometries": 1,
+      "paired_table_rows": 0
+    }
+  },
+  "fresh_release_and_owner_checks": {
+    "historical/hints": {
+      "release_results": 256,
+      "owner_checks": 128,
+      "complete_release_witnesses": 256
+    },
+    "historical/clear": {
+      "release_results": 388,
+      "owner_checks": 196,
+      "complete_release_witnesses": 388
+    },
+    "historical/replace": {
+      "release_results": 84,
+      "owner_checks": 44,
+      "complete_release_witnesses": 84
+    },
+    "matched/hints": {
+      "release_results": 304,
+      "owner_checks": 152,
+      "complete_release_witnesses": 304
+    },
+    "matched/clear": {
+      "release_results": 874,
+      "owner_checks": 442,
+      "complete_release_witnesses": 874
+    },
+    "matched/replace": {
+      "release_results": 168,
+      "owner_checks": 88,
+      "complete_release_witnesses": 168
+    }
+  },
+  "programs": {
+    "private_source_comparisons": {
+      "outer/core/std/btree_set.vive": true,
+      "typed/core/std/btree_set.vive": true,
+      "typed-issuer/core/Vive/Values/Check.lean": true,
+      "typed-issuer/core/Vive/Values/ScopedRecords.lean": true,
+      "typed-issuer/core/Vive/Values/Check/Resolve.lean": true
+    },
+    "original_emitted_C_comparisons": {
+      "integrated-replace/replace.c": true,
+      "release-clear/map_clear.c": true,
+      "release-clear/set_clear.c": true,
+      "replace/replace.c": true,
+      "retain-clear/map_clear.c": true,
+      "retain-clear/set_clear.c": true
+    },
+    "held_replacement_products": {
+      "final-release/replace-rust-driver.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 1840,
+        "fresh_file_bytes": 1840,
+        "original_text_bytes": 268,
+        "fresh_text_bytes": 268
+      },
+      "final-release/replace-vive-clock-first": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 29088,
+        "fresh_file_bytes": 29088,
+        "original_text_bytes": 13714,
+        "fresh_text_bytes": 13714
+      },
+      "final-release/replace-vive-driver.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 1840,
+        "fresh_file_bytes": 1840,
+        "original_text_bytes": 268,
+        "fresh_text_bytes": 268
+      },
+      "final-release/replace.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 15992,
+        "fresh_file_bytes": 15992,
+        "original_text_bytes": 13202,
+        "fresh_text_bytes": 13202
+      },
+      "final-release/replace-vive-kernel-first": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 29088,
+        "fresh_file_bytes": 29088,
+        "original_text_bytes": 13724,
+        "fresh_text_bytes": 13724
+      },
+      "release/replace-rust-driver.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 1840,
+        "fresh_file_bytes": 1840,
+        "original_text_bytes": 268,
+        "fresh_text_bytes": 268
+      },
+      "release/replace-vive-clock-first": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 29088,
+        "fresh_file_bytes": 29088,
+        "original_text_bytes": 13714,
+        "fresh_text_bytes": 13714
+      },
+      "release/replace-vive-driver.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 1840,
+        "fresh_file_bytes": 1840,
+        "original_text_bytes": 268,
+        "fresh_text_bytes": 268
+      },
+      "release/replace.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 15992,
+        "fresh_file_bytes": 15992,
+        "original_text_bytes": 13202,
+        "fresh_text_bytes": 13202
+      },
+      "release/replace-vive-kernel-first": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 29088,
+        "fresh_file_bytes": 29088,
+        "original_text_bytes": 13724,
+        "fresh_text_bytes": 13724
+      },
+      "integrated/products/replace-rust-driver.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 1840,
+        "fresh_file_bytes": 1840,
+        "original_text_bytes": 268,
+        "fresh_text_bytes": 268
+      },
+      "integrated/products/replace-vive-clock-first": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 29088,
+        "fresh_file_bytes": 29088,
+        "original_text_bytes": 13714,
+        "fresh_text_bytes": 13714
+      },
+      "integrated/products/replace-vive-driver.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 1840,
+        "fresh_file_bytes": 1840,
+        "original_text_bytes": 268,
+        "fresh_text_bytes": 268
+      },
+      "integrated/products/replace.o": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 15992,
+        "fresh_file_bytes": 15992,
+        "original_text_bytes": 13202,
+        "fresh_text_bytes": 13202
+      },
+      "integrated/products/replace-vive-kernel-first": {
+        "file_equal": true,
+        "text_equal": true,
+        "original_file_bytes": 29088,
+        "fresh_file_bytes": 29088,
+        "original_text_bytes": 13724,
+        "fresh_text_bytes": 13724
+      }
+    },
+    "matched_programs": {
+      "integrated-replace/replace": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          15128,
+          15128
+        ],
+        "object_text_bytes": [
+          12438,
+          12438
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      },
+      "integrated-clear/map_clear": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          14192,
+          14192
+        ],
+        "object_text_bytes": [
+          10812,
+          10812
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      },
+      "release-clear/set_clear": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          13568,
+          13568
+        ],
+        "object_text_bytes": [
+          10476,
+          10476
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      },
+      "release-clear/map_clear": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          14192,
+          14192
+        ],
+        "object_text_bytes": [
+          10812,
+          10812
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      },
+      "outer/query": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          14224,
+          14224
+        ],
+        "object_text_bytes": [
+          10178,
+          10178
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      },
+      "outer/scan": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          14008,
+          14008
+        ],
+        "object_text_bytes": [
+          10258,
+          10258
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      },
+      "replace/replace": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          15128,
+          15128
+        ],
+        "object_text_bytes": [
+          12438,
+          12438
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      },
+      "retain-clear/set_clear": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          12640,
+          12640
+        ],
+        "object_text_bytes": [
+          9788,
+          9788
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      },
+      "retain-clear/map_clear": {
+        "emitted_C_equal": false,
+        "object_file_equal": true,
+        "object_text_equal": true,
+        "object_bytes": [
+          13264,
+          13264
+        ],
+        "object_text_bytes": [
+          10108,
+          10108
+        ],
+        "linked_file_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        },
+        "linked_text_equal": {
+          "clock-first": true,
+          "kernel-first": true
+        }
+      }
+    },
+    "experimental_nested_projection": {
+      "b5df8260c36f9208b1617c1a51c9fc84aace0bed": {
+        "exit": 1,
+        "diagnostic": "a scoped projection requires one nested position"
+      },
+      "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd": {
+        "exit": 1,
+        "diagnostic": "a scoped projection requires one nested position"
+      }
+    }
+  },
+  "normal_cli": {
+    "size-hint": {
+      "seconds": 0.37,
+      "accepted_groups": 8
+    },
+    "clear": {
+      "seconds": 0.696,
+      "accepted_groups": 18
+    },
+    "replace": {
+      "seconds": 0.404,
+      "accepted_groups": 6
+    }
+  },
+  "matched_two_seed_clocks": {
+    "size-hint/17913": {
+      "seconds": 17.335,
+      "admitted_groups": 304,
+      "attempts": 304,
+      "samples": 1216
+    },
+    "size-hint/17352": {
+      "seconds": 17.261,
+      "admitted_groups": 304,
+      "attempts": 304,
+      "samples": 1216
+    },
+    "clear/17913": {
+      "seconds": 54.382,
+      "admitted_groups": 388,
+      "attempts": 391,
+      "samples": 3496
+    },
+    "clear/17352": {
+      "seconds": 53.764,
+      "admitted_groups": 388,
+      "attempts": 389,
+      "samples": 3496
+    },
+    "replace/17913": {
+      "seconds": 11.983,
+      "admitted_groups": 84,
+      "attempts": 84,
+      "samples": 672
+    },
+    "replace/17352": {
+      "seconds": 11.93,
+      "admitted_groups": 84,
+      "attempts": 84,
+      "samples": 672
+    }
+  },
+  "repeatable_baseline_gaps": {
+    "retain-clear": {
+      "rust": 47,
+      "cpp": 17
+    },
+    "release-clear": {
+      "rust": 71,
+      "cpp": 27
+    },
+    "hints": {
+      "rust": 32,
+      "cpp": 3
+    },
+    "replace": {
+      "rust": 19,
+      "cpp": 11
+    }
+  },
+  "largest_baseline_observations": {
+    "retain-clear/rust": {
+      "stage": "retain-clear",
+      "kind": "set_clear",
+      "n": 65536,
+      "mode": 3,
+      "candidate": "after-fresh",
+      "comparator": "rust-fresh",
+      "median_ratio_range": [
+        2.22291,
+        2.28578
+      ],
+      "candidate_ns_range": [
+        24012730,
+        24574754
+      ]
+    },
+    "release-clear/rust": {
+      "stage": "release-clear",
+      "kind": "set_clear",
+      "n": 65536,
+      "mode": 3,
+      "candidate": "after-fresh",
+      "comparator": "rust-fresh",
+      "median_ratio_range": [
+        2.20836,
+        2.23465
+      ],
+      "candidate_ns_range": [
+        24158378,
+        24459750
+      ]
+    },
+    "hints/rust": {
+      "stage": "hints",
+      "kind": "query",
+      "n": 4096,
+      "mode": 10,
+      "candidate": "after",
+      "comparator": "rust",
+      "median_ratio_range": [
+        2.09935,
+        2.1568
+      ],
+      "candidate_ns_range": [
+        387760,
+        395164
+      ]
+    },
+    "replace/rust": {
+      "stage": "replace",
+      "kind": "replace",
+      "n": 4096,
+      "mode": 0,
+      "candidate": "after-direct",
+      "comparator": "rust-direct",
+      "median_ratio_range": [
+        1.7169,
+        1.77296
+      ],
+      "candidate_ns_range": [
+        495892,
+        499359
+      ]
+    },
+    "replace/cpp": {
+      "stage": "replace",
+      "kind": "replace",
+      "n": 4096,
+      "mode": 1,
+      "candidate": "after-direct",
+      "comparator": "cpp-direct",
+      "median_ratio_range": [
+        1.51758,
+        1.54635
+      ],
+      "candidate_ns_range": [
+        893241,
+        896637
+      ]
+    },
+    "release-clear/cpp": {
+      "stage": "release-clear",
+      "kind": "set_clear",
+      "n": 4096,
+      "mode": 1,
+      "candidate": "after-reuse",
+      "comparator": "cpp-clear",
+      "median_ratio_range": [
+        1.36304,
+        1.38985
+      ],
+      "candidate_ns_range": [
+        367887,
+        377956
+      ]
+    },
+    "retain-clear/cpp": {
+      "stage": "retain-clear",
+      "kind": "set_clear",
+      "n": 4096,
+      "mode": 1,
+      "candidate": "after-fresh",
+      "comparator": "cpp-fresh",
+      "median_ratio_range": [
+        1.33222,
+        1.39498
+      ],
+      "candidate_ns_range": [
+        362655,
+        398969
+      ]
+    },
+    "hints/cpp": {
+      "stage": "hints",
+      "kind": "scan",
+      "n": 4096,
+      "mode": 13,
+      "candidate": "after",
+      "comparator": "cpp",
+      "median_ratio_range": [
+        1.14501,
+        1.16537
+      ],
+      "candidate_ns_range": [
+        391027,
+        396139
+      ]
+    }
+  },
+  "same_binary_after_before_observations": [],
+  "gap_criterion": "Both seeds and both original link orders have a paired median >=1.05 and first quartile above one. Integrated one-placement smoke cells are reported separately in the ledger.",
+  "cold_common_builder": {
+    "text_utf16_original_sdk": {
+      "revision": "2b90fe847c47ed09970c2d578224f43d0b205c3b",
+      "cold_full_selector_seconds": 249.491,
+      "original_marks": 4,
+      "matched_nested_edges": 2
+    },
+    "ordered_sdk_builds_seconds": {
+      "e3d87918": 706.761,
+      "0855be5f": 706.967,
+      "05b10261f": 348.381
+    },
+    "fresh_full_historical_product_checks_seconds": {
+      "size-hint": 6.512,
+      "clear": 10.403,
+      "replace": 4.016
+    },
+    "historical_full_release_and_audit_requalified": true,
+    "cpu": "e3d87918/0855be5f each used one SMT thread on the same physical core; 05b10261f used a separate physical pair. The cold UTF-16 build used four logical CPUs.",
+    "existing_nativeC_missing_declared_module": {
+      "issuer": "2b90fe847c47ed09970c2d578224f43d0b205c3b",
+      "declared": "+Vive.Values.Run:olean",
+      "module": ".lake/build/lib/lean/Vive/Values/Run.olean",
+      "executable_survived": true,
+      "reissued_module_equal": true,
+      "warm_seconds": 0.0011151786893606186,
+      "repair_seconds": 0.5211269613355398,
+      "second_warm_seconds": 0.0010749287903308868
+    }
+  }
+}

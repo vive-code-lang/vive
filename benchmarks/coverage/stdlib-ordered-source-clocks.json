@@ -1,0 +1,56 @@
+[
+  {
+    "id": "stdlib-ordered-size-hint-source-clocks",
+    "source": "e3d87918f1836feac9c0ebe886cdf89fcd0adefb:core/bench/btree-set-algebra/set_algebra.vive",
+    "title": "Tagged BTreeSet scans and size-hint queries across the original library and checker treatments",
+    "metrics": ["in-child elapsed nanoseconds", "returned resident and bounds digest", "complete owner allocation and disposal"],
+    "evidence": [
+      "e3d87918f1836feac9c0ebe886cdf89fcd0adefb:core/bench/btree-set-algebra/stock.rs",
+      "a20978bc6137c24ea085d67b22b9861f7071eb32:core/bench/btree-set-algebra/results/size-hints.tsv",
+      "benchmarks/studies/stdlib/ordered/history/original.json.xz",
+      "benchmarks/studies/stdlib/ordered/history/qualification.json",
+      "benchmarks/studies/stdlib/ordered/history/matched.json.gz",
+      "benchmarks/studies/stdlib/ordered/history/README.md"
+    ],
+    "cases": ["btree-set-union", "btree-set-intersection"],
+    "scope": "Both sets are built from independently owned tagged keys and disposed inside the clock. Seven scans compare the original, library-only outer count, private checked nested count and Rust. Twelve query modes compare both count representations with Rust. The matched compiler pair uses the library-only representation and an independent Clang++ lazy std::set adapter.",
+    "requires": ["Linux x86-64-v3 with glibc, Lean 4.19.0, Clang and Clang++ 18, and Rust 1.88.0"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/ordered/history/run.py", "hints"]}
+  },
+  {
+    "id": "stdlib-ordered-clear-source-clocks",
+    "source": "05b10261fb1d114445fa035ecf180e1f1fa745f0:core/bench/btree-into/clear_clock.vive",
+    "title": "Original BTreeMap and BTreeSet storage policies across clear and refill",
+    "metrics": ["in-child elapsed nanoseconds", "owned two-word payload allocation and disposal", "complete length digest"],
+    "evidence": [
+      "a20978bc6137c24ea085d67b22b9861f7071eb32:core/bench/btree-into/clear_clock.vive",
+      "bd0755a46e27ec04b46712c2ad2b75fd98e202de:core/bench/btree-into/measure_clear.py",
+      "benchmarks/studies/stdlib/ordered/history/original.json.xz",
+      "benchmarks/studies/stdlib/ordered/history/qualification.json",
+      "benchmarks/studies/stdlib/ordered/history/matched.json.gz",
+      "benchmarks/studies/stdlib/ordered/history/README.md"
+    ],
+    "cases": ["btree-map-clear", "btree-map-clear-reuse"],
+    "scope": "The two original policy grids distinguish whole-tree reconstruction, release on clear and explicit backing reuse. They run fragmented removal and insertion, zero to four clears and either full, partial or empty refill. The integrated helper is a separate four-role smoke. Rust and Clang++ use their native clear and reconstruction APIs.",
+    "requires": ["Linux x86-64-v3 with glibc, Lean 4.19.0, Clang and Clang++ 18, and Rust 1.88.0"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/ordered/history/run.py", "clear"]}
+  },
+  {
+    "id": "stdlib-ordered-replace-source-clocks",
+    "source": "2bfa09a4bd2599518afa0f7fd4c3d5172119674c:core/bench/btree-order/keys.vive",
+    "title": "Direct and composed replacement of owned equal-order BTreeSet keys",
+    "metrics": ["in-child elapsed nanoseconds", "returned and surviving payload digest", "complete owner allocation and disposal"],
+    "evidence": [
+      "2bfa09a4bd2599518afa0f7fd4c3d5172119674c:core/bench/btree-order/stock.rs",
+      "bd0755a46e27ec04b46712c2ad2b75fd98e202de:core/bench/btree-order/measure_replace.py",
+      "benchmarks/studies/stdlib/ordered/history/original.json.xz",
+      "benchmarks/studies/stdlib/ordered/history/qualification.json",
+      "benchmarks/studies/stdlib/ordered/history/matched.json.gz",
+      "benchmarks/studies/stdlib/ordered/history/README.md"
+    ],
+    "cases": [],
+    "scope": "A set of ranked owners receives permuted hits, a repeated equal rank, absent ranks or mixed hits and misses. Every returned owner and every surviving owner contributes its rank and payload to the digest. The primary four-role clock and the later integrated helper smoke are separately replayable.",
+    "requires": ["Linux x86-64-v3 with glibc, Lean 4.19.0, Clang and Clang++ 18, and Rust 1.88.0"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/ordered/history/run.py", "replace"]}
+  }
+]

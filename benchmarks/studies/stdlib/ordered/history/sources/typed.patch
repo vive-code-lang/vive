@@ -1,0 +1,237 @@
+diff --git a/core/std/btree_set.vive b/core/std/btree_set.vive
+index afa3cf444c5fe49d94f01d91b6934d33d14604de..756dae0e1fbb7fe51288fa288d915b76bbfeebb3 100644
+--- a/core/std/btree_set.vive
++++ b/core/std/btree_set.vive
+@@ -621,12 +621,13 @@ end
+ 
+ # Each side carries the exact map-field position of its own set. The pair
+ # retains both views after exhaustion until the caller releases it.
+-private record SetAlgebraSide<K> anchored BTreeSet<K> via map inner:BTreeReadCursor<K,word>
++private record SetAlgebraSide<K> anchored BTreeSet<K> via map inner:BTreeReadCursor<K,word> remaining:word
+ private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode:word
+ 
+ private proc set_side_open<K> in set:ref<BTreeSet<K>> active:word side?:SetAlgebraSide<K>@set ok = side err =
+-  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map direction:word
++  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map direction:word remaining:word
+   ref.field map set map
++  call btree_read_len<K,word> map remaining else refused
+   eq active 0 -> empty start
+ start:
+   set direction 0
+@@ -635,7 +636,7 @@ start:
+ empty:
+   call btree_read_empty<K,word> map inner else refused
+ ready:
+-  pack side inner
++  pack side inner remaining
+   drop map
+   return ok
+ refused:
+@@ -644,45 +645,58 @@ refused:
+ end
+ 
+ private proc set_side_key<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set advance:word key?:ref<K>@set ok = key err =
+-  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map pair:ref<KeyValue<K,word>>
++  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map pair:ref<KeyValue<K,word>> remaining:word
+   ref.field map set map
+-  unpack side inner
++  unpack side inner remaining
+   eq advance 0 -> peek step
+ peek:
+   call btree_read_peek<K,word> map inner pair else empty
+   jump resident
+ step:
+   call btree_read_next<K,word> map inner pair else empty
++  sub remaining remaining 1
+ resident:
+   ref.field key pair key
+   drop pair
+-  pack side inner
++  pack side inner remaining
+   drop map
+   return ok
+ empty:
+-  pack side inner
++  pack side inner remaining
+   drop map
+   return err
+ end
+ 
+ private proc set_side_try_clone<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set copy?:SetAlgebraSide<K>@set ok = copy err =
+-  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map other:BTreeReadCursor<K,word>@map
++  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map other:BTreeReadCursor<K,word>@map remaining:word copied:word
+   ref.field map set map
+-  unpack side inner
++  unpack side inner remaining
+   call btree_read_try_clone<K,word> map inner other else refused
+-  pack copy other
+-  pack side inner
++  set copied remaining
++  pack copy other copied
++  pack side inner remaining
+   drop map
+   return ok
+ refused:
+-  pack side inner
++  pack side inner remaining
+   drop map
+   return err
+ end
+ 
++private proc set_side_size<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set n?:word ok = n err =
++  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map remaining:word
++  ref.field map set map
++  unpack side inner remaining
++  set n remaining
++  pack side inner remaining
++  drop map
++  return ok
++end
++
+ # 0 union, 1 intersection, 2 difference, 3 symmetric difference.
+ # 4/5 search the left/right intersection side, 6 searches the difference's left.
+-# 7 is exhausted, 8/9 emit a single left endpoint, and 10 drains just the left.
++# 7 is exhausted, 8/9 emit one left endpoint, and 10 drains the left.
++# 11/12 drain the left except its first/last key, shared with the other set.
+ private proc set_algebra_mode<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word mode?:word ok = mode err =
+   locals n:word m:word lo:word hi:word cutoff:word left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>>
+   eq request 0 -> ordinary not_union
+@@ -705,7 +719,17 @@ endpoints:
+ upper:
+   eq hi 0 -> separated touched
+ touched:
+-  eq request 1 -> intersection skew
++  eq request 1 -> intersection difference
++difference:
++  eq lo 1 -> omit_first other_end
++other_end:
++  eq hi 1 -> omit_last skew
++omit_first:
++  set mode 11
++  return ok
++omit_last:
++  set mode 12
++  return ok
+ intersection:
+   eq lo 1 -> first maximum
+ maximum:
+@@ -760,7 +784,7 @@ filtered:
+   select.eq left_active mode 5 0 1
+   lt mode 7 -> start special
+ special:
+-  select.eq left_active mode 10 1 0
++  select.lt left_active mode 10 0 1
+ start:
+   call set_side_open<K> a left_active left ?
+   call set_side_open<K> b right_active right else bad_left
+@@ -823,6 +847,79 @@ refused:
+   return err
+ end
+ 
++# Both finite bounds describe the remaining sequence, without advancing it.
++proc btree_set_algebra_size_hint<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b lower?:word upper?:word ok = lower upper err =
++  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word n:word m:word
++  unpack cursor left right mode
++  eq mode 7 -> exhausted endpoint
++endpoint:
++  eq mode 8 -> single last
++last:
++  eq mode 9 -> single counts
++counts:
++  call set_side_size<K> a left n else bad
++  call set_side_size<K> b right m else bad
++  eq mode 0 -> union intersection
++intersection:
++  eq mode 1 -> common difference
++difference:
++  eq mode 2 -> subtract symmetric
++symmetric:
++  eq mode 3 -> either search_left
++search_left:
++  eq mode 4 -> left_bound search_right
++search_right:
++  eq mode 5 -> right_bound search_difference
++search_difference:
++  eq mode 6 -> subtract only_left
++union:
++  select.lt lower n m m n
++  jump total
++either:
++  set lower 0
++total:
++  add upper n m
++  jump done
++common:
++  set lower 0
++  select.lt upper n m n m
++  jump done
++subtract:
++  sub lower n m
++  select.lt lower n m 0 lower
++  set upper n
++  jump done
++left_bound:
++  set lower 0
++  set upper n
++  jump done
++right_bound:
++  set lower 0
++  set upper m
++  jump done
++only_left:
++  eq mode 10 -> remaining omit_endpoint
++omit_endpoint:
++  sub n n 1
++remaining:
++  set lower n
++  set upper n
++  jump done
++single:
++  set lower 1
++  set upper 1
++  jump done
++exhausted:
++  set lower 0
++  set upper 0
++done:
++  pack cursor left right mode
++  return ok
++bad:
++  pack cursor left right mode
++  return err
++end
++
+ # Compare the pending residents without consuming either. 0/1/2 are the
+ # ordinary order results; 3 and 4 mean only left or only right remains.
+ private proc set_head_order<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b order:word ok = err =
+@@ -924,7 +1021,7 @@ skip:
+ end
+ 
+ proc btree_set_algebra_next<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b item?:ref<K>@a|b ok = item err =
+-  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word want:word next:word
++  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word want:word next:word remaining:word
+   unpack cursor left right mode
+   lt mode 4 -> merge search_left
+ merge:
+@@ -951,9 +1048,20 @@ minimum:
+ first:
+   call btree_set_first<K> a item -> single empty
+ maximum:
+-  eq mode 9 -> last tail
++  eq mode 9 -> last left_mode
+ last:
+   call btree_set_last<K> a item -> single empty
++left_mode:
++  eq mode 11 -> omit_first last_test
++omit_first:
++  call set_skip<K> a left else empty
++  set mode 10
++  jump tail
++last_test:
++  eq mode 12 -> omit_last tail
++omit_last:
++  call set_side_size<K> a left remaining else empty
++  le remaining 1 -> empty tail
+ tail:
+   set next 1
+   call set_side_key<K> a left next item -> held empty
