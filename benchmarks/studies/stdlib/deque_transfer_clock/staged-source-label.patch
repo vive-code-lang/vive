@@ -1,0 +1,11 @@
+--- a/core/bench/owned-vector/paired_lifecycle.py
++++ b/core/bench/owned-vector/paired_lifecycle.py
+@@ -40,7 +40,7 @@
+                     "-o", out / f"{kind}-{lang}-{layout}")
+             run(cc, *cflags, "-DKERNEL=" + symbol, "-DOWNED_ALLOC_AUDIT=1", CLOCK / "driver.c",
+                 audit, obj, "-pthread", "-lm", "-ldl", "-o", out / f"{kind}-{lang}-audit")
+-    return dict(source=run("git", "-C", CORE, "rev-parse", "HEAD").stdout.strip(),
++    return dict(source=(CORE.parent / "source-revision").read_text().strip(),
+                 cc=run(cc, "--version").stdout.splitlines()[0],
+                 rust=run(rust, "--version", "--verbose").stdout.strip(), cflags=cflags, rustflags=rflags)
+ 

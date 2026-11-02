@@ -1,0 +1,25 @@
+{
+  "source": "579e8e8fc531a8fecb1ef18fd8fc8695b3f7a52f",
+  "issuer": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+  "roles": [
+    {
+      "revision": "133958442006b77beca2ea52657c76e18128de30",
+      "files": [
+        "core/bench/deque-transfer/clock.rs",
+        "core/bench/deque-transfer/measure.py",
+        "core/bench/deque-transfer/workload.vive"
+      ]
+    },
+    {
+      "revision": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+      "files": [
+        "core/bench/algorithms/measure.py",
+        "core/bench/btree-into/sample_clear.py",
+        "core/bench/owned-vector/alloc_audit.c",
+        "core/bench/owned-vector/driver.c",
+        "core/bench/owned-vector/paired_lifecycle.py",
+        "core/std/owned_deque.vive"
+      ]
+    }
+  ]
+}
