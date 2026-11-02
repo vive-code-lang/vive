@@ -1,6 +1,7 @@
 [
   {
     "id": "stdlib-heap-iterator-lifecycle-instructions",
+    "scope": "The marked region builds the owning heap, clones and selects a shared iterator, observes its length, and destroys the heap. The historical primary and combined compiler arms use the same eight inputs.",
     "source": "08bf8fe419754ad44b65d09c13ecca04a1e396d8:core/bench/heap-storage/profile_iterator.py",
     "title": "Owning heap construction, cloned iteration and destruction",
     "metrics": [
@@ -43,6 +44,7 @@
   },
   {
     "id": "stdlib-linked-list-clear-instructions",
+    "scope": "The marked region clears an existing list with contiguous or holey live nodes. Setup, post-clear reuse and final destruction run outside the mark. The selected, opened and two transferred opened sources each use eight input shapes.",
     "source": "1393dad82da947daaa75b95851200bd603b2685f:core/bench/linked-list/profile_clear.py",
     "title": "Clearing a prepared owning linked list",
     "metrics": [
