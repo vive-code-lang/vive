@@ -29,6 +29,8 @@ The 2,092-case standing inventory is preserved separately. Its 4,184 case/host o
 
 The full comparison ledger has 12,678 unique case/host/baseline rows and links each seed to its published raw cohort. Each of its 3,029 slower rows also includes the stock or supplemental route disposition and evidence. The 2,098-case roster was frozen at `2647dff3d`. The seven PCM inputs use the corrected Rust control at `02ebe3ec1`. [All paired comparisons and routes](native-paired.tsv.gz)
 
+Of the 3,029 slower comparisons, 3,025 point to 101 distinct GitHub issues. Four Xeon observations have separate placement controls. On matched buffer addresses, signed planar silence took 1.01–1.02× Clang++ time and 1.03–1.04× Rust time. An eight-byte offset changed both Vive issuers by 28%. The short backpointer fill varied across linked code placements. [Buffer placement measurements](../evidence/triage/hash-avutil.json.gz) · [Backpointer placement measurements](../evidence/triage/core-unification-controls.json.gz)
+
 ## Native inputs by module
 
 The table counts pre/post slowdowns that met the two-seed threshold on the named host. The complete ledger contains 303,104 timed arm observations and 12,678 paired comparisons across the three baselines. Its slower rows carry the issue or the controlled finding for that comparison. [Full paired results](native-paired.tsv.gz)
