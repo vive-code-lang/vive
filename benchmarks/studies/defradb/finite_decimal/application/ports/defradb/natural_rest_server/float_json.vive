@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/binary64_decimal.vive
+import ../../../core/std/decimal_words.vive
+
+# Write digits right-to-left. A point at width means all digits are contiguous.
+private proc json_float_digits in out:mutbytes at:word value:word width:word point:word ok = err =
+  locals i:word walk:word n:word part:word tens:word ones:word second:word extra:word stop:word
+  set n value
+  set i width
+  add stop at width
+  lt point width -> dotted next
+dotted:
+  add walk at point
+  bytes.write out walk u8 46 ?
+  add stop stop 1
+next:
+  lt i 2 -> tail two_digits
+two_digits:
+  sub i i 2
+  select.lt extra i point 0 1
+  add walk at i
+  add walk walk extra
+  divmod n part n 100 ?
+  call word_decimal_pair_ascii part ?
+  add second i 1
+  eq second point -> split packed
+packed:
+  bytes.write out walk u16le part ?
+  jump next
+split:
+  and tens part 255
+  shr ones part 8
+  bytes.write out walk u8 tens ?
+  add walk walk 2
+  bytes.write out walk u8 ones ?
+  jump next
+tail:
+  eq i 0 -> done single
+single:
+  add n n 48
+  bytes.write out at u8 n ?
+done:
+  set at stop
+  return ok
+end
+
+private proc json_float_zeroes in out:mutbytes at:word count:word ok = err =
+  locals walk:word stop:word
+  add stop at count
+  set walk at
+next:
+  eq walk stop -> done write
+write:
+  bytes.write out walk u8 48 ?
+  add walk walk 1
+  jump next
+done:
+  set at stop
+  return ok
+end
+
+# Go's JSON encoder chooses fixed notation on [1e-6, 1e21) and for either zero.
+# Determine the complete token length before writing anything to the destination.
+proc rest_finite_float_json in bits:word out:mutbytes written?:word ok = written err =
+  locals negative:word magnitude:word coefficient:word power:word width:word dot:word
+  locals prefix:word leading:word trailing:word scientific:word exponent:word exp_neg:word exp_width:word
+  locals size:word cap:word at:word n:word point:word
+  call binary64_shortest bits coefficient power ?
+  shr negative bits 63
+  and magnitude bits 0x7fffffffffffffff
+  call word_decimal_digits coefficient width ?
+  set dot width
+  set prefix 0
+  set leading 0
+  set trailing 0
+  set exp_width 0
+  set exp_neg 0
+  set exponent 0
+  set scientific 0
+  eq magnitude 0 -> plan_fixed notation
+notation:
+  lt magnitude 0x3eb0c6f7a0b5ed8d -> plan_scientific above_floor
+above_floor:
+  lt magnitude 0x444b1ae4d6e2ef50 -> plan_fixed plan_scientific
+plan_scientific:
+  set scientific 1
+  set dot 1
+  add exponent power width
+  sub exponent exponent 1
+  shr exp_neg exponent 63
+  eq exp_neg 0 -> size_exponent below_zero
+below_zero:
+  sub exponent 0 exponent
+size_exponent:
+  drop exp_width
+  call word_decimal_digits exponent exp_width ?
+  jump size_token
+plan_fixed:
+  add point width power
+  shr n point 63
+  eq n 1 -> initial_zeroes check_zero
+check_zero:
+  eq point 0 -> initial_zeroes inner_point
+initial_zeroes:
+  set prefix 2
+  sub leading 0 point
+  jump size_token
+inner_point:
+  lt point width -> set_dot final_zeroes
+set_dot:
+  set dot point
+  jump size_token
+final_zeroes:
+  sub trailing point width
+size_token:
+  select.lt n dot width 1 0
+  add size negative prefix
+  add size size leading
+  add size size width
+  add size size n
+  add size size trailing
+  shl n scientific 1
+  add size size n
+  add size size exp_width
+  bytes.len cap out
+  le size cap ?
+  set at 0
+  eq negative 0 -> start sign
+sign:
+  bytes.write out 0 u8 45 ?
+  set at 1
+start:
+  eq prefix 0 -> significant before_point
+before_point:
+  bytes.write out at u8 48 ?
+  add at at 1
+  bytes.write out at u8 46 ?
+  add at at 1
+  call json_float_zeroes out at leading ?
+significant:
+  call json_float_digits out at coefficient width dot ?
+  call json_float_zeroes out at trailing ?
+  eq scientific 0 -> done suffix
+suffix:
+  bytes.write out at u8 101 ?
+  add at at 1
+  select.eq n exp_neg 0 43 45
+  bytes.write out at u8 n ?
+  add at at 1
+  call json_float_digits out at exponent exp_width exp_width ?
+done:
+  set written at
+  return ok
+end

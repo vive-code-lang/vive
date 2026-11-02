@@ -1,0 +1,26 @@
+[
+  {
+    "id": "defradb-finite-decimal-instructions",
+    "source": "26a23e97a48c66a5672c6ccc70b07982e60b5cb8:ports/defradb/natural_rest_server/float_json.vive",
+    "title": "W23 finite binary64 JSON renderer against the original Go-compatible C++ formatter",
+    "metrics": [
+      "marked Callgrind Ir",
+      "complete rendered strings"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/defradb/finite_decimal/original.json",
+      "benchmarks/studies/defradb/finite_decimal/qualification-linux.json",
+      "benchmarks/studies/defradb/finite_decimal/README.md"
+    ],
+    "scope": "Uses one matched checked/C++ program per GCC13 and Clang18 build. The default grades and counts the first 64 actual marked inputs. --original restores the original driver and every 49th finite row selected from the 200,914-row Go stream, exactly 4,096 calls. Full service HTTP comparisons and Reference checks are independent conformance evidence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/defradb/finite_decimal/run.py"
+      ]
+    }
+  }
+]
