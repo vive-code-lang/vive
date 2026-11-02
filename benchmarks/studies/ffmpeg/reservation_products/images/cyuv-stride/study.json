@@ -1,0 +1,85 @@
+{
+  "id": "cyuv-stride",
+  "title": "Registered CYUV/Aura shared and separate planes across two borrowed-stride compiler changes",
+  "scope": "Twenty seeded, independently decoded packets run in shared or separate AVFrames. Compare stock FFmpeg, checked C, exact parent and shipping Rust, and the independent C++ disjointness routine. The qualified wrapper separately counts plane and equal-pitch disjointness calls.",
+  "upstream": "FFmpeg Git n8.1.1",
+  "compiler": "issuer",
+  "sources": {
+    "port": {
+      "base": "37895accb0e947fc0ce7b85455ad815e6e054d9d",
+      "revision": "37895accb0e947fc0ce7b85455ad815e6e054d9d",
+      "files": [
+        "core/runtime/README.md",
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/finite_fma.h",
+        "core/runtime/host_owned_storage.h",
+        "core/runtime/ieee.h",
+        "core/runtime/linear_byte_fold.h",
+        "core/runtime/owned_channel.c",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/vive_sha1_block.h",
+        "core/runtime/vive_sha256_block.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/cyuv/build.py",
+        "ports/ffmpeg/cyuv/cyuv.vive",
+        "ports/ffmpeg/cyuv/cyuv_adapter.h",
+        "ports/ffmpeg/cyuv/cyuv_vive.h",
+        "ports/ffmpeg/cyuv/ffmpeg.patch",
+        "ports/ffmpeg/cyuv/pixels.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py"
+      ]
+    },
+    "issuer": {
+      "issuer": "e9d1ca71"
+    },
+    "rust-base": {
+      "issuer": "8d842a96"
+    },
+    "rust-cycles": {
+      "issuer": "8958907a"
+    },
+    "rust-runs": {
+      "issuer": "26f1f3b4"
+    }
+  },
+  "rust_issuers": {
+    "base": "8d842a967",
+    "cycles": "8958907a",
+    "runs": "26f1f3b4"
+  },
+  "transitions": {
+    "cycles": {
+      "parent": "base",
+      "ship": "cycles"
+    },
+    "runs": {
+      "parent": "cycles",
+      "ship": "runs"
+    }
+  },
+  "arms": {
+    "cycles-stock": "cycles-stock/frame",
+    "cycles-native-c": "cycles-native-c/frame",
+    "cycles-parent": "cycles-parent/frame",
+    "cycles-ship": "cycles-ship/frame",
+    "cycles-cpp": "cycles-cpp/frame",
+    "runs-stock": "runs-stock/frame",
+    "runs-native-c": "runs-native-c/frame",
+    "runs-parent": "runs-parent/frame",
+    "runs-ship": "runs-ship/frame",
+    "runs-cpp": "runs-cpp/frame"
+  }
+}
