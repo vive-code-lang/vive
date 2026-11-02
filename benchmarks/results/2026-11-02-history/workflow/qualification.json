@@ -1,0 +1,608 @@
+{
+  "current": {
+    "Xeon": {
+      "suite_revision": "2111e68287823bb787db1cbd37ab21f5eb4eb4b4",
+      "compilers": {
+        "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+      },
+      "host": {
+        "system": "Linux",
+        "architecture": "x86_64",
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C"
+      },
+      "toolchains": {
+        "versions": {
+          "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+          "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+          "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)"
+        },
+        "c_flags": [
+          "-O3",
+          "-march=native",
+          "-fPIC",
+          "-pthread"
+        ],
+        "rust_flags": [
+          "--edition=2021",
+          "--crate-type=cdylib",
+          "-Copt-level=3",
+          "-Ctarget-cpu=native",
+          "-Cpanic=abort"
+        ]
+      },
+      "jobs": 28,
+      "seed": 20261102,
+      "blocks": 4,
+      "sample_ms": 0.15,
+      "kernels": 477,
+      "inputs": 2098,
+      "arms": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "verified_arm_inputs": 8392,
+      "timed_arm_observations": 33568,
+      "seconds": {
+        "prepare": 2.343661494,
+        "build": 37.659742533,
+        "verify": 1.4130381849999978,
+        "warm_run": 43.939432079,
+        "report": 0.097552244,
+        "total_with_existing_compilers": 85.45342653499999
+      },
+      "case_wall_ms": {
+        "min": 5.355506,
+        "median": 14.1402565,
+        "p90": 34.840960299999985,
+        "p95": 51.05389044999999,
+        "p99": 136.52112585000185,
+        "max": 386.972341
+      }
+    },
+    "M5": {
+      "suite_revision": "2111e68287823bb787db1cbd37ab21f5eb4eb4b4",
+      "compilers": {
+        "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+      },
+      "host": {
+        "system": "Darwin",
+        "architecture": "arm64",
+        "cpu": "Apple M5 Max"
+      },
+      "toolchains": {
+        "versions": {
+          "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+          "clang++": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+          "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+        },
+        "c_flags": [
+          "-O3",
+          "-mcpu=native",
+          "-fPIC",
+          "-pthread"
+        ],
+        "rust_flags": [
+          "--edition=2021",
+          "--crate-type=cdylib",
+          "-Copt-level=3",
+          "-Ctarget-cpu=native",
+          "-Cpanic=abort"
+        ]
+      },
+      "jobs": 16,
+      "seed": 20261102,
+      "blocks": 4,
+      "sample_ms": 0.15,
+      "kernels": 477,
+      "inputs": 2098,
+      "arms": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "verified_arm_inputs": 8392,
+      "timed_arm_observations": 33568,
+      "seconds": {
+        "prepare": 10.033453833,
+        "build": 78.033044841,
+        "verify": 415.416187659,
+        "warm_run": 86.150642208,
+        "report": 0.092959333,
+        "total_with_existing_compilers": 589.726287874
+      },
+      "case_wall_ms": {
+        "min": 14.757042,
+        "median": 30.628708500000002,
+        "p90": 58.9852625,
+        "p95": 76.27364199999998,
+        "p99": 231.12978823000023,
+        "max": 722.252375
+      }
+    }
+  },
+  "earlier": {
+    "Xeon": {
+      "suite_revision": "0a4ac8a31b442f6614e736ff1c7bea080ca5bb48",
+      "compilers": {
+        "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+      },
+      "host": {
+        "system": "Linux",
+        "architecture": "x86_64",
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C"
+      },
+      "toolchains": {
+        "versions": {
+          "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+          "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+          "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)"
+        },
+        "c_flags": [
+          "-O3",
+          "-march=native",
+          "-fPIC",
+          "-pthread"
+        ],
+        "rust_flags": [
+          "--edition=2021",
+          "--crate-type=cdylib",
+          "-Copt-level=3",
+          "-Ctarget-cpu=native",
+          "-Cpanic=abort"
+        ]
+      },
+      "jobs": 28,
+      "seed": 20261102,
+      "blocks": 4,
+      "sample_ms": 0.15,
+      "kernels": 476,
+      "inputs": 2092,
+      "arms": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "verified_arm_inputs": 8368,
+      "timed_arm_observations": 33472,
+      "seconds": {
+        "prepare": 2.345073461,
+        "build": 35.927797532,
+        "verify": 4.0907514610000035,
+        "warm_run": 43.587911073,
+        "report": 0.098313351,
+        "total_with_existing_compilers": 86.04984687800001
+      },
+      "case_wall_ms": {
+        "min": 5.346971,
+        "median": 14.045469,
+        "p90": 34.211044300000005,
+        "p95": 49.668778399999994,
+        "p99": 134.24009136000123,
+        "max": 368.148565
+      }
+    },
+    "M5": {
+      "suite_revision": "0a4ac8a31b442f6614e736ff1c7bea080ca5bb48",
+      "compilers": {
+        "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+      },
+      "host": {
+        "system": "Darwin",
+        "architecture": "arm64",
+        "cpu": "Apple M5 Max"
+      },
+      "toolchains": {
+        "versions": {
+          "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+          "clang++": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+          "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+        },
+        "c_flags": [
+          "-O3",
+          "-mcpu=native",
+          "-fPIC",
+          "-pthread"
+        ],
+        "rust_flags": [
+          "--edition=2021",
+          "--crate-type=cdylib",
+          "-Copt-level=3",
+          "-Ctarget-cpu=native",
+          "-Cpanic=abort"
+        ]
+      },
+      "jobs": 16,
+      "seed": 20261102,
+      "blocks": 4,
+      "sample_ms": 0.15,
+      "kernels": 476,
+      "inputs": 2092,
+      "arms": [
+        "after",
+        "before",
+        "cpp",
+        "rust"
+      ],
+      "verified_arm_inputs": 8368,
+      "timed_arm_observations": 33472,
+      "seconds": {
+        "prepare": 4.545445917,
+        "build": 74.549606254,
+        "verify": 419.654741038,
+        "warm_run": 67.741886458,
+        "report": 0.05829025,
+        "total_with_existing_compilers": 566.549969917
+      },
+      "case_wall_ms": {
+        "min": 13.620792,
+        "median": 26.780188,
+        "p90": 42.00899940000001,
+        "p95": 56.149347549999966,
+        "p99": 103.31174822000006,
+        "max": 504.667459
+      }
+    }
+  },
+  "compiler_setup": {
+    "M5": {
+      "parallel_build_wall_seconds": 180.13582706451416,
+      "total_including_parallel_compilers": 769.8621149385142,
+      "retry_seconds": 8.293480708,
+      "deployment_target": "14.0"
+    },
+    "Xeon": {
+      "compiler_cache": "reused for this run",
+      "separate_preceding_build_seconds": {
+        "before": 85.75,
+        "after": 138.364
+      },
+      "clock_cpu": 92,
+      "sibling": 93
+    }
+  },
+  "grouped_verification": {
+    "cases": 2092,
+    "kernels": 476,
+    "arms": 4,
+    "stock_execs": 8368,
+    "grouped_execs": 1904,
+    "linux_median_seconds": {
+      "stock": 4.379321387037635,
+      "grouped": 1.6420173458755016
+    },
+    "mac_phases_seconds": {
+      "stock-count": 29.868421458,
+      "candidate-count": 81.197412375,
+      "stock-a": 30.906912208,
+      "candidate-a": 8.93756,
+      "candidate-b": 8.976139125,
+      "stock-b": 31.164649583
+    },
+    "mac_first_library_loads": {
+      "first": {
+        "median_dlopen_ms": 1116.602833,
+        "images": [
+          {
+            "case": "compact-mixed",
+            "arm": "before",
+            "dlopen_ms": 178.192208,
+            "dlsym_ms": 0.011208,
+            "zero_call_ms": 0.099708,
+            "one_call_ms": 0.067083
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "after",
+            "dlopen_ms": 1534.249292,
+            "dlsym_ms": 0.014125,
+            "zero_call_ms": 0.086459,
+            "one_call_ms": 0.0795
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "cpp",
+            "dlopen_ms": 1032.697958,
+            "dlsym_ms": 0.014875,
+            "zero_call_ms": 0.139375,
+            "one_call_ms": 0.090666
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "rust",
+            "dlopen_ms": 516.49475,
+            "dlsym_ms": 0.012417,
+            "zero_call_ms": 0.130042,
+            "one_call_ms": 0.101167
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "before",
+            "dlopen_ms": 702.478625,
+            "dlsym_ms": 0.011917,
+            "zero_call_ms": 0.090542,
+            "one_call_ms": 0.073708
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "after",
+            "dlopen_ms": 1200.507708,
+            "dlsym_ms": 0.013917,
+            "zero_call_ms": 0.141666,
+            "one_call_ms": 0.136125
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "cpp",
+            "dlopen_ms": 2044.48225,
+            "dlsym_ms": 0.011917,
+            "zero_call_ms": 0.04625,
+            "one_call_ms": 0.037709
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "rust",
+            "dlopen_ms": 1704.751417,
+            "dlsym_ms": 0.050209,
+            "zero_call_ms": 0.048292,
+            "one_call_ms": 0.03725
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "before",
+            "dlopen_ms": 349.547042,
+            "dlsym_ms": 0.013083,
+            "zero_call_ms": 0.092584,
+            "one_call_ms": 0.057417
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "after",
+            "dlopen_ms": 867.68775,
+            "dlsym_ms": 0.012542,
+            "zero_call_ms": 0.073541,
+            "one_call_ms": 0.068875
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "cpp",
+            "dlopen_ms": 1876.27325,
+            "dlsym_ms": 0.011333,
+            "zero_call_ms": 0.084375,
+            "one_call_ms": 0.073458
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "rust",
+            "dlopen_ms": 1366.411667,
+            "dlsym_ms": 0.01525,
+            "zero_call_ms": 0.097416,
+            "one_call_ms": 0.054167
+          }
+        ]
+      },
+      "repeat-1": {
+        "median_dlopen_ms": 0.2942915,
+        "images": [
+          {
+            "case": "compact-mixed",
+            "arm": "before",
+            "dlopen_ms": 0.363375,
+            "dlsym_ms": 0.011792,
+            "zero_call_ms": 0.09425,
+            "one_call_ms": 0.07125
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "after",
+            "dlopen_ms": 0.328667,
+            "dlsym_ms": 0.010125,
+            "zero_call_ms": 0.086,
+            "one_call_ms": 0.051333
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "cpp",
+            "dlopen_ms": 0.262583,
+            "dlsym_ms": 0.00975,
+            "zero_call_ms": 0.0785,
+            "one_call_ms": 0.059083
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "rust",
+            "dlopen_ms": 0.195458,
+            "dlsym_ms": 0.008708,
+            "zero_call_ms": 0.063583,
+            "one_call_ms": 0.053375
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "before",
+            "dlopen_ms": 0.325625,
+            "dlsym_ms": 0.010291,
+            "zero_call_ms": 0.097292,
+            "one_call_ms": 0.07625
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "after",
+            "dlopen_ms": 0.195417,
+            "dlsym_ms": 0.00725,
+            "zero_call_ms": 0.08225,
+            "one_call_ms": 0.078083
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "cpp",
+            "dlopen_ms": 0.207459,
+            "dlsym_ms": 0.009375,
+            "zero_call_ms": 0.035167,
+            "one_call_ms": 0.022125
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "rust",
+            "dlopen_ms": 0.3455,
+            "dlsym_ms": 0.0095,
+            "zero_call_ms": 0.038875,
+            "one_call_ms": 0.021833
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "before",
+            "dlopen_ms": 0.301583,
+            "dlsym_ms": 0.009583,
+            "zero_call_ms": 0.080542,
+            "one_call_ms": 0.057208
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "after",
+            "dlopen_ms": 0.287,
+            "dlsym_ms": 0.010042,
+            "zero_call_ms": 0.085,
+            "one_call_ms": 0.074375
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "cpp",
+            "dlopen_ms": 0.208375,
+            "dlsym_ms": 0.007125,
+            "zero_call_ms": 0.054542,
+            "one_call_ms": 0.046125
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "rust",
+            "dlopen_ms": 0.326083,
+            "dlsym_ms": 0.008667,
+            "zero_call_ms": 0.054208,
+            "one_call_ms": 0.03925
+          }
+        ]
+      },
+      "repeat-2": {
+        "median_dlopen_ms": 0.1870835,
+        "images": [
+          {
+            "case": "compact-mixed",
+            "arm": "before",
+            "dlopen_ms": 0.1825,
+            "dlsym_ms": 0.005625,
+            "zero_call_ms": 0.073542,
+            "one_call_ms": 0.062459
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "after",
+            "dlopen_ms": 0.201834,
+            "dlsym_ms": 0.006833,
+            "zero_call_ms": 0.089916,
+            "one_call_ms": 0.04625
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "cpp",
+            "dlopen_ms": 0.191917,
+            "dlsym_ms": 0.0065,
+            "zero_call_ms": 0.057584,
+            "one_call_ms": 0.048875
+          },
+          {
+            "case": "compact-mixed",
+            "arm": "rust",
+            "dlopen_ms": 0.156291,
+            "dlsym_ms": 0.006084,
+            "zero_call_ms": 0.10275,
+            "one_call_ms": 0.081667
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "before",
+            "dlopen_ms": 0.195375,
+            "dlsym_ms": 0.007917,
+            "zero_call_ms": 0.08425,
+            "one_call_ms": 0.0725
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "after",
+            "dlopen_ms": 0.170208,
+            "dlsym_ms": 0.005917,
+            "zero_call_ms": 0.079375,
+            "one_call_ms": 0.07125
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "cpp",
+            "dlopen_ms": 0.160166,
+            "dlsym_ms": 0.005917,
+            "zero_call_ms": 0.025166,
+            "one_call_ms": 0.018959
+          },
+          {
+            "case": "core-stride-equal-4096",
+            "arm": "rust",
+            "dlopen_ms": 0.269625,
+            "dlsym_ms": 0.005667,
+            "zero_call_ms": 0.027084,
+            "one_call_ms": 0.020292
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "before",
+            "dlopen_ms": 0.178291,
+            "dlsym_ms": 0.006542,
+            "zero_call_ms": 0.066375,
+            "one_call_ms": 0.176875
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "after",
+            "dlopen_ms": 0.191667,
+            "dlsym_ms": 0.006833,
+            "zero_call_ms": 0.049542,
+            "one_call_ms": 0.044125
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "cpp",
+            "dlopen_ms": 0.1345,
+            "dlsym_ms": 0.005542,
+            "zero_call_ms": 0.05,
+            "one_call_ms": 0.037292
+          },
+          {
+            "case": "db-cid-text-stored-journal",
+            "arm": "rust",
+            "dlopen_ms": 0.266458,
+            "dlsym_ms": 0.0065,
+            "zero_call_ms": 0.052167,
+            "one_call_ms": 0.060291
+          }
+        ]
+      }
+    }
+  },
+  "cross_host_one_call_witnesses": {
+    "identical": 2096,
+    "different": {
+      "wavpack-sign": {
+        "M5": 51630450084,
+        "Xeon": 51641197592
+      },
+      "defradb-docid-early": {
+        "M5": 4,
+        "Xeon": 0
+      }
+    }
+  }
+}\n

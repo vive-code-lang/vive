@@ -1,6 +1,6 @@
 # Historical Vive performance
 
-The suite compares **477 native kernels on 2,098 inputs** across Apple M5 Max and Intel Xeon Platinum 8573C. Both hosts ran pre-unification Vive, post-unification Vive, Clang C++ and Rust. The complete ledger reports every paired comparison and links slower cases to their investigation. [Complete native comparison](native-catalog/README.md)
+The suite compares **477 native kernels on 2,098 inputs** across Apple M5 Max and Intel Xeon Platinum 8573C. Both hosts ran pre-unification Vive, post-unification Vive, Clang C++ and Rust. The complete ledger reports every paired comparison and links slower cases to their investigation. [Complete native comparison](native-catalog/README.md) · [Cost of running the suite](workflow/README.md)
 
 ## Original native matrix
 

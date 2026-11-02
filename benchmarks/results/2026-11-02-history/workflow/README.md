@@ -1,0 +1,44 @@
+# Cost of running the native suite
+
+Both hosts ran all 477 kernels and 2,098 input histories from a clean public checkout. Each built 477 drivers and 1,908 native libraries, verified 8,392 arm/input combinations, and recorded 33,568 observations with four balanced blocks, a 0.15 ms target and seed 20261102. All four arms agreed on every input within each host. The one-call witnesses matched across hosts for 2,096 inputs. The original WavPack and document-ID drivers delegated their input permutation to the host C++ standard library. The qualification data retains the two differing witnesses for `wavpack-sign` and `defradb-docid-early`. [Measured checkout](https://github.com/vive-code-lang/vive/tree/2111e68287823bb787db1cbd37ab21f5eb4eb4b4) · [Qualification data](qualification.json)
+
+| Phase, seconds | Xeon Platinum 8573C | Apple M5 Max |
+|---|---:|---:|
+| Prepare checked C and controls | 2.34 | 10.03 |
+| Compile and link native products | 37.66 | 78.03 |
+| Verify all four arms | 1.41 | 415.42 |
+| Time all inputs | 43.94 | 86.15 |
+| Render the report | 0.10 | 0.09 |
+| Total with both Vive compilers ready | 85.45 | 589.73 |
+
+The Xeon used 28 build jobs, Clang 18 and Rust 1.97.1. Timing used CPU 92, with its sibling CPU 93 observed separately. The M5 used 16 build jobs, Apple Clang 21 and Rust 1.96.0. macOS scheduled the measurement processes. The per-host tool versions and flags are in the qualification data.
+
+The Mac also built both frozen Vive compilers from source in parallel. That took 180.14 s including one 8.29 s retry after Lean failed to write a module. Total time from that bootstrap through the report was 769.86 s. The Linux run reused both compilers. Earlier independent Linux builds took 85.75 s and 138.36 s respectively. A separate Mac control exercised automatic recovery of an older, unloadable compiler executable. Relinking both compilers took 3.03 s at the default target and 2.46 s at an explicit target. Both valid caches were then reused, and two concurrent preparations succeeded. [Darwin compiler cache observations](darwin-compiler-cache.json)
+
+## Cost of one input
+
+These times include driver startup, calibration and all four timed arms. The benchmark report separately gives nanoseconds per operation, such as a packet, resident visit or comparison. The table below uses milliseconds of wall time to run the input. [All 4,196 case/host timings](case-times.tsv.gz)
+
+| Host | Median | 95th percentile | 99th percentile | Maximum |
+|---|---:|---:|---:|---:|
+| Xeon | 14.14 | 51.05 | 136.52 | 386.97 |
+| M5 | 30.63 | 76.27 | 231.13 | 722.25 |
+
+## First use and repeated checks
+
+The verifier loads each kernel/arm library once, then forks an isolated child for each input. In the 2,092-input control, this reduced driver launches from 8,368 to 1,904 with identical checksums. The median Linux verification time fell from 4.38 s to 1.64 s over three warm runs. On the Mac, stock/grouped times were 30.91/8.94 s in one order and 31.16/8.98 s in the reverse order.
+
+Loading a freshly linked Mac library remained expensive. A three-kernel experiment separated process launch, library loading, symbol lookup and the marked call. Across its 12 libraries, median `dlopen` time was 1116.6 ms on first use and 0.294/0.187 ms on two repeats. The first check of all 2,092 inputs at the earlier revision took 419.65 s on the Mac. The 2,098-input first check above took 415.42 s. The loader measurement identifies the phase with the cost. Its operating-system cause remains open.
+
+## Reproduce
+
+Set `before` and `after` to checkouts of the two compiler revisions below and use the measured suite checkout to reproduce these inputs. Each phase has its own output directory. The Linux measurement also passed `--cpu 92` to the timing command.
+
+```sh
+./benchmarks/bench prepare --before "$before" --after "$after" --jobs 16 --out /tmp/vive-inputs
+./benchmarks/bench check --prepared /tmp/vive-inputs --jobs 16 --seed 20261102 --out /tmp/vive-built
+./benchmarks/bench run --built /tmp/vive-built --blocks 4 --sample-ms 0.15 --seed 20261102 --out /tmp/vive-smoke
+./benchmarks/bench report /tmp/vive-smoke/results.json
+```
+
+Use a case ID on `prepare` for a short edit-and-measure loop. Use the two-seed paired comparison for conclusions about compiler and library performance. The earlier 2,092-input workflow and its phase times are also preserved in the qualification data. [Pre-unification compiler](https://github.com/vive-code-lang/vive/tree/b5df8260c36f9208b1617c1a51c9fc84aace0bed) · [Post-unification compiler](https://github.com/vive-code-lang/vive/tree/c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd) · [Paired native performance](../native-catalog/README.md)
