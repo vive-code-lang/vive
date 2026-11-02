@@ -61,20 +61,20 @@ end""", "duplicate slot in call"),
   return ok
 end""", "expected FrameShell, found RecodePicture"),
         "foreign_frame": ("private foreign trusted nounwind proc bad c send_frame in p:RecodePicture ok - err p",
-                          "word-only"),
-        "values_fork": ("""proc work in q:Mailbox<RecodePicture> ok = err =
+                          "foreign record outputs must be fresh, success-only records of words"),
+        "aliased_fork": ("""proc work in q:Mailbox<RecodePicture> ok = err =
   return ok
 end
 proc bad in q:Mailbox<RecodePicture> ok = err =
   fork work work with q -> yes no
 yes: return ok
 no: return err
-end""", "unknown or malformed instruction 'fork"),
+end""", "parallel workers require disjoint actual slots"),
     }
     for name, (body, why) in cases.items():
         reject(vive, work / (name + ".vive"), fixture + body + "\n", why)
     reject(vive, work / "mixed-import.vive", "import missing_library\n", "expected a standard library or a relative .vive import")
-    reject(vive, work / "legacy-owner.vive", """import channel
+    reject(vive, work / "nonword-channel-payload.vive", """import channel
 proc main in p:owner @tx ok p:owner err p:owner
   channel.send p else failed
   channel.close-tx
@@ -82,7 +82,7 @@ proc main in p:owner @tx ok p:owner err p:owner
 failed: channel.close-tx
   return err
 end
-""", "primitive requires different input slots or permissions")
+""", "'p': expected word, found owner")
     entry = work / "worker-entry.vive"
     entry.write_text(fixture + """proc bad in p:RecodePicture result?:word ok p result err p
   set result 1
@@ -164,17 +164,17 @@ def check(bin_dir, ffmpeg, cc, sanitizer):
         run(link, cwd=ffmpeg)
         native_rows = run([exe]).splitlines()
 
-        # Exercise the older native fork/word channel separately from Values.
+        # Compare the observed FIFO service with its reference execution.
         relay = ROOT / "core/examples/relay.vive"
         c = work / "relay.c"
-        c.write_text(run([native, relay]) + "\n")
+        c.write_text(run([native, "--observe", relay]) + "\n")
         exe = work / "relay"
         run([link[0], "-std=c11", "-O2", "-pthread", "-DVIVE_OBSERVE=1",
              "-I" + str(ROOT / "core/runtime"), c, ROOT / "core/runtime/runtime.c", "-o", exe])
         reference = json.loads(run([native, "reference", relay]))
         assert json.loads(run([exe])) == reference
         return {"reference": outcomes, "refused_allocations": 5, "checked_rejections": negatives,
-                "sanitizer": sanitizer, "legacy_fifo": reference["channel"], "native": native_rows}
+                "sanitizer": sanitizer, "fifo": reference["channel"], "native": native_rows}
 
 
 if __name__ == "__main__":
