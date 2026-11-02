@@ -12,8 +12,9 @@ import sys
 
 from .build import command, compile_native, prepare, revision
 from .catalog import Case, ROOT, case_rows, load_catalog, selected
+from .comparison import compare, render_comparison
 from .coverage import describe, in_areas, records, study
-from .measure import check, host, render, sample
+from .measure import check, host, invoke, render, sample
 
 
 def read(path):
@@ -42,7 +43,7 @@ def diagnose(directory, name, objdump):
     asm = {}
     for arm, binding in product["arms"].items():
         obj = Path(binding["object"])
-        output = command([objdump, "-d", obj])
+        output = command([objdump, "-dr", obj])
         asm[arm] = [line for line in output.splitlines(keepends=True) if str(obj) not in line]
         (dest / f"{arm}.asm").write_text("".join(asm[arm]))
     if "before" in asm:
@@ -107,11 +108,39 @@ def main(argv=None):
     p.add_argument("cases", nargs="*", help="case names or quoted patterns")
     p.add_argument("--rank", choices=["before", "cpp", "rust"], help="largest after/baseline paired ratio first")
     p.add_argument("--limit", type=int)
+    p = sub.add_parser("compare", help="inspect repeated paired ratios across machines or seeds")
+    p.add_argument("results", nargs="+", type=Path)
+    p.add_argument("--baseline", choices=["before", "cpp", "rust"], default="before")
+    p.add_argument("--case", action="append", default=[], help="case name or quoted pattern")
+    p.add_argument("--status", choices=["slower", "faster", "mixed", "unresolved"])
+    p.add_argument("--minimum-effect", type=float, default=0.0, help="fractional change, e.g. 0.05")
+    p.add_argument("--limit", type=int)
+    p = sub.add_parser("replay", help="reproduce one native observation using its original inputs")
+    p.add_argument("case")
+    p.add_argument("--built", required=True, type=Path)
+    p.add_argument("--arm", default="after")
+    p.add_argument("--calls", type=int, default=0)
+    p.add_argument("--seed", type=int, default=20261102)
     p = sub.add_parser("diagnose")
     p.add_argument("case")
     p.add_argument("--out", type=Path, required=True, help="run directory containing build.json")
     p.add_argument("--objdump", default=shutil.which("llvm-objdump") or "objdump")
     args = parser.parse_args(argv)
+    if args.action == "compare":
+        reports = [read(path) for path in args.results]
+        rows = compare(reports, args.baseline, args.minimum_effect, args.case)
+        render_comparison(reports, rows, args.status, args.limit)
+        return
+    if args.action == "replay":
+        build = read(args.built / "build.json")
+        available = {row["name"]: Case(**row) for row in build["cases"]}
+        case, = selected(available, [args.case])
+        product = build["products"][case.kernel]
+        if args.arm not in product["arms"]:
+            raise ValueError(f"{args.arm} was not built for {case.name}")
+        ns, checksum = invoke(product, args.arm, case, args.calls, args.seed)
+        print(f"{case.name}\t{args.arm}\t{args.calls} calls\tseed {args.seed}\t{ns} ns\tchecksum {checksum}")
+        return
     if args.action in {"coverage", "study"}:
         rows = records(args.area)
         if args.action == "study":

@@ -163,6 +163,7 @@ def calibrate(case, arms, run, sample_ms, seed):
 
 
 def sample(case, product, blocks, sample_ms, seed, isolated=False):
+    start = time.perf_counter_ns()
     arms = list(product["arms"])
     rng, rows = random.Random(seed), []
     stream = product.get("stream_samples", False) and not isolated
@@ -179,6 +180,7 @@ def sample(case, product, blocks, sample_ms, seed, isolated=False):
                 raise ValueError(f"{case.name}, seed {block_seed}: output checksums differ: {witnesses}")
             rows.append({"seed": block_seed, "order": order, "ns": times, "checksum": witnesses["after"]})
     return {"calls_per_sample": calls, "units_per_call": case.units_per_call, "unit": case.unit,
+            "wall_ms": (time.perf_counter_ns() - start) / 1_000_000,
             "driver_lifetime": "per-arm-per-case" if stream else "per-sample",
             "pilot": pilot,
             "samples": rows, **summarize(rows, arms, calls, case.units_per_call)}

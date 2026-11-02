@@ -35,6 +35,9 @@ For another CPU, `prepare` saves generated C, runtime sources, controls, driver 
     ./benchmarks/bench run png-paeth --built /tmp/vive-run --out /tmp/vive-repeat --seed 71 --blocks 24
     ./benchmarks/bench report /tmp/vive-repeat/results.json
     ./benchmarks/bench report /tmp/vive-repeat/results.json 'png-*' --rank before --limit 5
+    ./benchmarks/bench compare /tmp/vive-run/results.json /tmp/vive-repeat/results.json \
+        --baseline before --case 'png-*' --status slower --minimum-effect 0.05
+    ./benchmarks/bench replay png-up --built /tmp/vive-run --arm rust --calls 8 --seed 71
 
 `--cpu` pins native samples on Linux. On macOS the scheduler selects the CPU. Use a quiet machine for measurements. `check` executes the complete correctness preflight and compares the checksum of one actual call across arms. It saves the witnesses and failures in `verification.json`. Use `--quick` for eight paired blocks with a one-millisecond target, and `--representative` for the first input shape of each selected kernel. Omitting the latter runs every selected shape. Quoted case patterns and repeated `--area` arguments work across list, prepare, check and run.
 
@@ -54,6 +57,8 @@ To test a specific explanation, compile a diagnostic shared library that exports
         --variant fused /tmp/fused.so --blocks 24
 
 The result records the runner revision as well as the source revision used to prepare the portable inputs. A dirty source checkout is marked in the manifest because cases can import Core or port files from outside their own directories.
+
+`compare` reports cases present in every supplied cohort. A direction is reported when each cohort's paired interval excludes one in that direction and its median clears the requested effect. Opposite directions with qualifying intervals are marked mixed. The remaining cases are unresolved. `replay` uses the stored library, symbol, shape and fixture directory, so a recorded seed and call count reproduce the native invocation.
 
 ## Module boundaries
 
