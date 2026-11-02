@@ -10,7 +10,9 @@
     ],
     "evidence": [
       "benchmarks/studies/avutil/evidence/fifo/benchmark/resident.tsv.gz",
-      "benchmarks/studies/avutil/evidence/fifo/benchmark/linux.json.gz"
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/linux.json.gz",
+      "b3194417e04f305fa5c2f6301f19752bde16c521:core/bench/optimizer/copy-runs/fifo-cells.tsv",
+      "benchmarks/studies/avutil/fifo_copy_maps/qualification.json"
     ],
     "cases": [
       "avutil-fifo-stream",
@@ -18,9 +20,12 @@
       "avutil-fifo-s16-97",
       "avutil-fifo-s16-1024",
       "avutil-fifo-fltp-97",
-      "avutil-fifo-fltp-1024"
+      "avutil-fifo-fltp-1024",
+      "ffmpeg-avfifo-copy-map-resident",
+      "ffmpeg-avfifo-copy-map-cli",
+      "ffmpeg-avfifo-copy-map-original-blocks"
     ],
-    "scope": "A live AVFifo or AVAudioFifo retains four elements across writes and reads. The native cases time its checked two-span data path for bytes, frames and packed or planar PCM at 97 and 1,024 samples. The public registered client retains the complete AVUtil operation, including FIFO bookkeeping and independent planes.",
+    "scope": "A live AVFifo or AVAudioFifo retains four elements across writes and reads. The native cases time its checked two-span data path for bytes, frames and packed or planar PCM at 97 and 1,024 samples. The public registered client retains the complete AVUtil operation, including FIFO bookkeeping and independent planes. The initial and corrected port replay also preserves the original three-arm resident clock, complete aloop commands and 504-process table regrade.",
     "replay": {
       "cwd": ".",
       "argv": [

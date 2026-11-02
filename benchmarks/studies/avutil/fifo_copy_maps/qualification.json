@@ -1,0 +1,1216 @@
+{
+  "host": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "stock_compiler": "Clang 18.1.3, Linux x86-64",
+  "checked_C_compiler": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "original_stock_cpu": 20,
+  "fresh_cpu": 92,
+  "sibling": 93,
+  "original_observations": 504,
+  "original_cells": 14,
+  "exact_original_table_values": 126,
+  "matched_original_order": 504,
+  "matched_integrated_generated_C_and_objects": 17,
+  "changed_C_exports": {
+    "initial": [
+      "fifo_write_data",
+      "fifo_peek_data"
+    ],
+    "corrected": [
+      "fifo_write_data",
+      "fifo_peek_data"
+    ]
+  },
+  "public_model": {
+    "initial": {
+      "public_model": {
+        "operations": 29400,
+        "callbacks": 10219,
+        "later_errors": 631,
+        "zero_stops": 922,
+        "wrapped_grows": 72,
+        "wrapped_states": 548,
+        "bytes_checked": 2446926
+      },
+      "upstream_stdout_bytes": 421
+    },
+    "corrected": {
+      "public_model": {
+        "operations": 29400,
+        "callbacks": 10219,
+        "later_errors": 631,
+        "zero_stops": 922,
+        "wrapped_grows": 72,
+        "wrapped_states": 548,
+        "bytes_checked": 2446926,
+        "borrowed_transfers": 18,
+        "live_callbacks": 6
+      },
+      "upstream_stdout_bytes": 421
+    }
+  },
+  "complete_cli_outputs": {
+    "packed": 7339996,
+    "planar": 14679992
+  },
+  "quiet_rotations": [
+    [
+      "resident-full-0",
+      "cli-full-0"
+    ],
+    [
+      "resident-full-1-quiet-2",
+      "cli-full-1"
+    ]
+  ],
+  "retained_other_resident_rotations": [
+    "resident-full-1",
+    "resident-full-1-quiet-1"
+  ],
+  "runs": {
+    "cli-full-1": {
+      "samples": 72,
+      "wall_seconds": 2.4999360255897045,
+      "sibling": {
+        "sibling_cpu": 93,
+        "sibling_busy_jiffies": 0,
+        "sibling_idle_jiffies": 190
+      }
+    },
+    "cli-full-0": {
+      "samples": 72,
+      "wall_seconds": 2.5156741328537464,
+      "sibling": {
+        "sibling_cpu": 93,
+        "sibling_busy_jiffies": 0,
+        "sibling_idle_jiffies": 191
+      }
+    },
+    "resident-full-1-quiet-2": {
+      "samples": 432,
+      "wall_seconds": 38.69242037925869,
+      "sibling": {
+        "sibling_cpu": 93,
+        "sibling_busy_jiffies": 0,
+        "sibling_idle_jiffies": 3850
+      }
+    },
+    "resident-quick": {
+      "samples": 36,
+      "wall_seconds": 0.19387471117079258,
+      "sibling": {
+        "sibling_cpu": 93,
+        "sibling_busy_jiffies": 0,
+        "sibling_idle_jiffies": 4
+      }
+    },
+    "resident-full-1-quiet-1": {
+      "samples": 432,
+      "wall_seconds": 38.71312932111323,
+      "sibling": {
+        "sibling_cpu": 93,
+        "sibling_busy_jiffies": 1,
+        "sibling_idle_jiffies": 3854
+      }
+    },
+    "resident-full-1": {
+      "samples": 432,
+      "wall_seconds": 38.84656049031764,
+      "sibling": {
+        "sibling_cpu": 93,
+        "sibling_busy_jiffies": 1,
+        "sibling_idle_jiffies": 3867
+      }
+    },
+    "resident-full-0": {
+      "samples": 432,
+      "wall_seconds": 38.66572172846645,
+      "sibling": {
+        "sibling_cpu": 93,
+        "sibling_busy_jiffies": 0,
+        "sibling_idle_jiffies": 3849
+      }
+    },
+    "cli-quick": {
+      "samples": 18,
+      "wall_seconds": 0.4877812610939145,
+      "sibling": {
+        "sibling_cpu": 93,
+        "sibling_busy_jiffies": 0,
+        "sibling_idle_jiffies": 32
+      }
+    }
+  },
+  "registered_stack": [
+    "exchange",
+    "av_audio_fifo_write",
+    "av_fifo_write",
+    "vive_fifo_write_data"
+  ],
+  "comparison": [
+    {
+      "source": "d969caad",
+      "case": "stream_index",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "d969caad",
+        "case": "stream_index",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 15.626651885075795,
+          "scalar": 21.60629022798364,
+          "map": 21.200170404986764
+        },
+        "paired": {
+          "map/stock": [
+            1.3554272922635655,
+            1.3473113661597005,
+            1.3591984705489883
+          ],
+          "map/scalar": [
+            0.9848872000904605,
+            0.9610279187428968,
+            0.9940604909317681
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "d969caad",
+          "case": "stream_index",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 13.11233617435635,
+            "scalar": 18.371651584305823,
+            "map": 17.70572713020332
+          },
+          "paired": {
+            "map/stock": [
+              1.3472142885480922,
+              1.3331926484201408,
+              1.3616061766357503
+            ],
+            "map/scalar": [
+              0.9643199271087672,
+              0.9550999442788706,
+              0.9903151712866721
+            ]
+          }
+        },
+        {
+          "source": "d969caad",
+          "case": "stream_index",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 13.06999058214028,
+            "scalar": 18.2870346524603,
+            "map": 17.748308638865495
+          },
+          "paired": {
+            "map/stock": [
+              1.3474751651190402,
+              1.3359224379526051,
+              1.3641387071661393
+            ],
+            "map/scalar": [
+              0.9636320336732251,
+              0.9507832229141047,
+              0.9840578635292272
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "d969caad",
+      "case": "frame_pointer",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "d969caad",
+        "case": "frame_pointer",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 14.85011059085265,
+          "scalar": 24.841173242372278,
+          "map": 21.662948276371807
+        },
+        "paired": {
+          "map/stock": [
+            1.4680059876873806,
+            1.450460503774903,
+            1.4843317521404655
+          ],
+          "map/scalar": [
+            0.8650154019737368,
+            0.8543332779094236,
+            0.8905475400315512
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "d969caad",
+          "case": "frame_pointer",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 12.71163735439333,
+            "scalar": 21.24552139383278,
+            "map": 18.184075563948674
+          },
+          "paired": {
+            "map/stock": [
+              1.4281947191031275,
+              1.3953749677384737,
+              1.4622014655176607
+            ],
+            "map/scalar": [
+              0.864178801437778,
+              0.8485039961768356,
+              0.8769293269735337
+            ]
+          }
+        },
+        {
+          "source": "d969caad",
+          "case": "frame_pointer",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 12.605964884401608,
+            "scalar": 21.373381326868497,
+            "map": 18.109762576129377
+          },
+          "paired": {
+            "map/stock": [
+              1.42983241067631,
+              1.4128700701329286,
+              1.4428637181728434
+            ],
+            "map/scalar": [
+              0.8364855650051665,
+              0.825511199524418,
+              0.8516061285264442
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "d969caad",
+      "case": "s16_stereo_97",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "d969caad",
+        "case": "s16_stereo_97",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 24.877598215172895,
+          "scalar": 388.9553653492647,
+          "map": 36.685666422396665
+        },
+        "paired": {
+          "map/stock": [
+            1.4637926744065854,
+            1.4280658379896618,
+            1.486674758967717
+          ],
+          "map/scalar": [
+            0.09443999520831062,
+            0.09222341986077957,
+            0.09752127789575152
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "d969caad",
+          "case": "s16_stereo_97",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 20.045049185214626,
+            "scalar": 323.6051667763811,
+            "map": 30.120805749453496
+          },
+          "paired": {
+            "map/stock": [
+              1.4973250157924662,
+              1.4669196642426021,
+              1.5318790104896793
+            ],
+            "map/scalar": [
+              0.09375305171371948,
+              0.09274607109482395,
+              0.09487258003457143
+            ]
+          }
+        },
+        {
+          "source": "d969caad",
+          "case": "s16_stereo_97",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 19.889136867796104,
+            "scalar": 324.84448203373415,
+            "map": 30.315137805544516
+          },
+          "paired": {
+            "map/stock": [
+              1.5339097758488642,
+              1.5042721602838134,
+              1.551266581076105
+            ],
+            "map/scalar": [
+              0.09367828645055173,
+              0.09305504914688266,
+              0.0948278339662352
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "d969caad",
+      "case": "s16_stereo_1024",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "d969caad",
+        "case": "s16_stereo_1024",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 97.81795708038521,
+          "scalar": 3718.8059957252362,
+          "map": 106.86547083824685
+        },
+        "paired": {
+          "map/stock": [
+            1.0911225137033154,
+            1.0881013758134288,
+            1.0935542929572732
+          ],
+          "map/scalar": [
+            0.029229136059680413,
+            0.028620084400012565,
+            0.02966800867450986
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "d969caad",
+          "case": "s16_stereo_1024",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 81.6085949783805,
+            "scalar": 3042.673828125,
+            "map": 89.16052476415095
+          },
+          "paired": {
+            "map/stock": [
+              1.0933246169376372,
+              1.0920312445212834,
+              1.0975516763159359
+            ],
+            "map/scalar": [
+              0.02955030547078098,
+              0.02926724191049338,
+              0.030080109777114224
+            ]
+          }
+        },
+        {
+          "source": "d969caad",
+          "case": "s16_stereo_1024",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 81.75878599154873,
+            "scalar": 3038.0991518032624,
+            "map": 89.08923877260222
+          },
+          "paired": {
+            "map/stock": [
+              1.088659368791539,
+              1.0863366157300656,
+              1.0939067058406178
+            ],
+            "map/scalar": [
+              0.029553914246246843,
+              0.028898765958632125,
+              0.030249907806097466
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "d969caad",
+      "case": "fltp_stereo_97",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "d969caad",
+        "case": "fltp_stereo_97",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 43.55206380208333,
+          "scalar": 803.3998072916667,
+          "map": 69.18597526041667
+        },
+        "paired": {
+          "map/stock": [
+            1.5890408575469355,
+            1.5785807744778309,
+            1.6007466922500002
+          ],
+          "map/scalar": [
+            0.08604425209190732,
+            0.08517829847877117,
+            0.08755368152649595
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "d969caad",
+          "case": "fltp_stereo_97",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 35.35027083333333,
+            "scalar": 674.0615026041667,
+            "map": 57.73802083333334
+          },
+          "paired": {
+            "map/stock": [
+              1.630329828377898,
+              1.5923081788788935,
+              1.6513184178511247
+            ],
+            "map/scalar": [
+              0.08551500759398817,
+              0.08485369191195583,
+              0.0868166929125988
+            ]
+          }
+        },
+        {
+          "source": "d969caad",
+          "case": "fltp_stereo_97",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 34.96466015625,
+            "scalar": 674.7186861979167,
+            "map": 57.556765625
+          },
+          "paired": {
+            "map/stock": [
+              1.645844827599102,
+              1.635974107535699,
+              1.6588092136997377
+            ],
+            "map/scalar": [
+              0.08535555138525511,
+              0.08418864365808973,
+              0.08736431286122211
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "d969caad",
+      "case": "fltp_stereo_1024",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "d969caad",
+        "case": "fltp_stereo_1024",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 190.7812219378592,
+          "scalar": 7490.84597813398,
+          "map": 212.7171672952586
+        },
+        "paired": {
+          "map/stock": [
+            1.1155292038561684,
+            1.1102017237490738,
+            1.139635669640392
+          ],
+          "map/scalar": [
+            0.028775348059147242,
+            0.02762045865084722,
+            0.030022852040187557
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "d969caad",
+          "case": "fltp_stereo_1024",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 159.32817551185343,
+            "scalar": 6271.028331537356,
+            "map": 176.99613303699715
+          },
+          "paired": {
+            "map/stock": [
+              1.112611981885675,
+              1.0963507722120607,
+              1.1155754389543866
+            ],
+            "map/scalar": [
+              0.0285910397253802,
+              0.027918772437820587,
+              0.030242813030360027
+            ]
+          }
+        },
+        {
+          "source": "d969caad",
+          "case": "fltp_stereo_1024",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 159.41272112966954,
+            "scalar": 6287.351876795978,
+            "map": 177.14816249102012
+          },
+          "paired": {
+            "map/stock": [
+              1.1090708315685565,
+              1.1065277755694962,
+              1.1136626013725284
+            ],
+            "map/scalar": [
+              0.028162880203926155,
+              0.027890198478538457,
+              0.02846061185702145
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "b2d49672",
+      "case": "stream_index",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "b2d49672",
+        "case": "stream_index",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 15.618594069568093,
+          "scalar": 20.32074579673965,
+          "map": 20.84354745022257
+        },
+        "paired": {
+          "map/stock": [
+            1.335093095976437,
+            1.3238011585477967,
+            1.342704979095291
+          ],
+          "map/scalar": [
+            1.0232027148927578,
+            1.0182415519268897,
+            1.0354023891138815
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "b2d49672",
+          "case": "stream_index",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 13.062515038498557,
+            "scalar": 17.310687860923966,
+            "map": 17.306430555973293
+          },
+          "paired": {
+            "map/stock": [
+              1.3263086706107923,
+              1.3195088710687533,
+              1.3352131822441422
+            ],
+            "map/scalar": [
+              1.0003913127390378,
+              0.9946538700949096,
+              1.0082142663299252
+            ]
+          }
+        },
+        {
+          "source": "b2d49672",
+          "case": "stream_index",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 13.03072459245669,
+            "scalar": 17.18871999819538,
+            "map": 17.28705955997353
+          },
+          "paired": {
+            "map/stock": [
+              1.3292550407356205,
+              1.3207415508612694,
+              1.3420305835419033
+            ],
+            "map/scalar": [
+              1.0048762266566116,
+              0.9982046355586689,
+              1.013528094624054
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "b2d49672",
+      "case": "frame_pointer",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "b2d49672",
+        "case": "frame_pointer",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 14.851322285950804,
+          "scalar": 24.046870842449145,
+          "map": 20.74116197078997
+        },
+        "paired": {
+          "map/stock": [
+            1.388071989213506,
+            1.380136882284409,
+            1.4164695668707938
+          ],
+          "map/scalar": [
+            0.8630119549080636,
+            0.8440191850738574,
+            0.8745476072209586
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "b2d49672",
+          "case": "frame_pointer",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 12.503237808213104,
+            "scalar": 20.58708267428453,
+            "map": 17.243680984655867
+          },
+          "paired": {
+            "map/stock": [
+              1.3828063244977962,
+              1.373187866953661,
+              1.396167123895216
+            ],
+            "map/scalar": [
+              0.8392176602278765,
+              0.8205850988249159,
+              0.8458660608967782
+            ]
+          }
+        },
+        {
+          "source": "b2d49672",
+          "case": "frame_pointer",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 12.525710756415563,
+            "scalar": 20.50955081820601,
+            "map": 17.24798589758751
+          },
+          "paired": {
+            "map/stock": [
+              1.380274622449011,
+              1.3729079115902665,
+              1.386236472966864
+            ],
+            "map/scalar": [
+              0.8415263697488793,
+              0.8289683700382218,
+              0.8652725463057203
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "b2d49672",
+      "case": "s16_stereo_97",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "b2d49672",
+        "case": "s16_stereo_97",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 24.799727835602148,
+          "scalar": 319.6067193399742,
+          "map": 35.39126155107313
+        },
+        "paired": {
+          "map/stock": [
+            1.4220299144003832,
+            1.4013447328939128,
+            1.4327529779358803
+          ],
+          "map/scalar": [
+            0.11064182675957492,
+            0.10999577863954595,
+            0.11095525044859682
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "b2d49672",
+          "case": "s16_stereo_97",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 19.898567139060013,
+            "scalar": 266.4386147406598,
+            "map": 29.605356189139506
+          },
+          "paired": {
+            "map/stock": [
+              1.481188320532771,
+              1.4413318227165326,
+              1.5024272116895623
+            ],
+            "map/scalar": [
+              0.11115333400435551,
+              0.11052062037359234,
+              0.11148303220086528
+            ]
+          }
+        },
+        {
+          "source": "b2d49672",
+          "case": "s16_stereo_97",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 19.935548427563592,
+            "scalar": 266.4123748633744,
+            "map": 29.332161665341815
+          },
+          "paired": {
+            "map/stock": [
+              1.4676300230963433,
+              1.4493589797529605,
+              1.4824181137826722
+            ],
+            "map/scalar": [
+              0.10994364541481141,
+              0.10979894380716368,
+              0.11016483145605432
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "b2d49672",
+      "case": "s16_stereo_1024",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "b2d49672",
+        "case": "s16_stereo_1024",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 97.94968860554246,
+          "scalar": 2807.270329697327,
+          "map": 106.84113354952831
+        },
+        "paired": {
+          "map/stock": [
+            1.0912311634041834,
+            1.0898576178587365,
+            1.0931880519617416
+          ],
+          "map/scalar": [
+            0.03804055117386587,
+            0.03801525215335217,
+            0.03830502941383738
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "b2d49672",
+          "case": "s16_stereo_1024",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 81.58079672759433,
+            "scalar": 2339.698718184945,
+            "map": 89.19137554048743
+          },
+          "paired": {
+            "map/stock": [
+              1.0918137389741682,
+              1.0902430688236175,
+              1.0946310411209188
+            ],
+            "map/scalar": [
+              0.03809905625298942,
+              0.03795543967083343,
+              0.03825769530758914
+            ]
+          }
+        },
+        {
+          "source": "b2d49672",
+          "case": "s16_stereo_1024",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 81.52702744202044,
+            "scalar": 2339.544270833333,
+            "map": 89.11621707940252
+          },
+          "paired": {
+            "map/stock": [
+              1.0916444522958781,
+              1.091459124751644,
+              1.0961035246574409
+            ],
+            "map/scalar": [
+              0.038082533037953156,
+              0.038009859189138205,
+              0.03816209358086067
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "b2d49672",
+      "case": "fltp_stereo_97",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "b2d49672",
+        "case": "fltp_stereo_97",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 43.471589843749996,
+          "scalar": 658.3158385416666,
+          "map": 66.55467057291668
+        },
+        "paired": {
+          "map/stock": [
+            1.525118399602084,
+            1.5066475813116356,
+            1.5380311142119654
+          ],
+          "map/scalar": [
+            0.10088324839228552,
+            0.10036750495970552,
+            0.10172444256121987
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "b2d49672",
+          "case": "fltp_stereo_97",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 35.01111067708334,
+            "scalar": 549.1146002604166,
+            "map": 54.651428385416665
+          },
+          "paired": {
+            "map/stock": [
+              1.5635486677864778,
+              1.5555534671596116,
+              1.5729735688139657
+            ],
+            "map/scalar": [
+              0.09963777658582013,
+              0.09927291576814032,
+              0.10006809969543297
+            ]
+          }
+        },
+        {
+          "source": "b2d49672",
+          "case": "fltp_stereo_97",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 35.09724609375,
+            "scalar": 549.3951015625,
+            "map": 54.656259114583335
+          },
+          "paired": {
+            "map/stock": [
+              1.5563940491195316,
+              1.5477074192991136,
+              1.565524621986863
+            ],
+            "map/scalar": [
+              0.0992083735752608,
+              0.09890094992519115,
+              0.10002568416164877
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "b2d49672",
+      "case": "fltp_stereo_1024",
+      "unit": "ns/exchange",
+      "original": {
+        "source": "b2d49672",
+        "case": "fltp_stereo_1024",
+        "unit": "ns/exchange",
+        "groups": 12,
+        "median": {
+          "stock": 191.00991154813218,
+          "scalar": 5635.012235093391,
+          "map": 213.23051926185346
+        },
+        "paired": {
+          "map/stock": [
+            1.1171655882974427,
+            1.110075294630942,
+            1.1200874052868928
+          ],
+          "map/scalar": [
+            0.03786154848093361,
+            0.0377631175508277,
+            0.037913658887582635
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "b2d49672",
+          "case": "fltp_stereo_1024",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 159.26884092133622,
+            "scalar": 4698.762611126078,
+            "map": 177.11654768318965
+          },
+          "paired": {
+            "map/stock": [
+              1.1116939411631739,
+              1.1098744239431062,
+              1.1168025056659756
+            ],
+            "map/scalar": [
+              0.037707961530334344,
+              0.03768071627898711,
+              0.037817397990254034
+            ]
+          }
+        },
+        {
+          "source": "b2d49672",
+          "case": "fltp_stereo_1024",
+          "unit": "ns/exchange",
+          "groups": 12,
+          "median": {
+            "stock": 159.26316675646552,
+            "scalar": 4699.482057067169,
+            "map": 177.2136090158046
+          },
+          "paired": {
+            "map/stock": [
+              1.1130070182762388,
+              1.1080360612635882,
+              1.1161576746998012
+            ],
+            "map/scalar": [
+              0.037658424406779814,
+              0.03764140974136533,
+              0.03773918849253953
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "b2d49672",
+      "case": "packed",
+      "unit": "ms/CLI",
+      "original": {
+        "source": "b2d49672",
+        "case": "packed",
+        "unit": "ms/CLI",
+        "groups": 12,
+        "median": {
+          "stock": 50.4693365,
+          "scalar": 42.2210505,
+          "map": 50.6844395
+        },
+        "paired": {
+          "map/stock": [
+            0.9999369953060346,
+            0.9942301735920847,
+            1.0176887727026185
+          ],
+          "map/scalar": [
+            1.1972855136142662,
+            1.1886620165202075,
+            1.2087526289533883
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "b2d49672",
+          "case": "packed",
+          "unit": "ms/CLI",
+          "groups": 12,
+          "median": {
+            "stock": 37.0511295,
+            "scalar": 30.06066,
+            "map": 37.5203025
+          },
+          "paired": {
+            "map/stock": [
+              1.014266723513106,
+              0.9922116917795019,
+              1.0333621519351
+            ],
+            "map/scalar": [
+              1.2539150315067904,
+              1.2244076142463305,
+              1.2695643903689589
+            ]
+          }
+        },
+        {
+          "source": "b2d49672",
+          "case": "packed",
+          "unit": "ms/CLI",
+          "groups": 12,
+          "median": {
+            "stock": 37.247216,
+            "scalar": 30.018687,
+            "map": 37.1429035
+          },
+          "paired": {
+            "map/stock": [
+              0.9984190649341315,
+              0.9912566142991868,
+              1.0204037978580582
+            ],
+            "map/scalar": [
+              1.2361273640558659,
+              1.231557204442551,
+              1.2449009286470043
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "source": "b2d49672",
+      "case": "planar",
+      "unit": "ms/CLI",
+      "original": {
+        "source": "b2d49672",
+        "case": "planar",
+        "unit": "ms/CLI",
+        "groups": 12,
+        "median": {
+          "stock": 19.870953,
+          "scalar": 30.67903,
+          "map": 19.904255
+        },
+        "paired": {
+          "map/stock": [
+            1.00202477100059,
+            0.9918092907542624,
+            1.0156808114413376
+          ],
+          "map/scalar": [
+            0.6514173653553433,
+            0.6402782825112833,
+            0.6562640621988143
+          ]
+        }
+      },
+      "source_built": [
+        {
+          "source": "b2d49672",
+          "case": "planar",
+          "unit": "ms/CLI",
+          "groups": 12,
+          "median": {
+            "stock": 15.4073215,
+            "scalar": 23.599004,
+            "map": 15.4745115
+          },
+          "paired": {
+            "map/stock": [
+              1.004988776991795,
+              0.9984545530731946,
+              1.0140304045469082
+            ],
+            "map/scalar": [
+              0.6560065962435553,
+              0.6536801025596873,
+              0.667085121462796
+            ]
+          }
+        },
+        {
+          "source": "b2d49672",
+          "case": "planar",
+          "unit": "ms/CLI",
+          "groups": 12,
+          "median": {
+            "stock": 15.4292325,
+            "scalar": 23.475372,
+            "map": 15.603816
+          },
+          "paired": {
+            "map/stock": [
+              1.0046275829067617,
+              0.994905665797388,
+              1.0108302960183924
+            ],
+            "map/scalar": [
+              0.6661453613703903,
+              0.6556093493102052,
+              0.6691313293864313
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

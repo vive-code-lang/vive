@@ -1,0 +1,79 @@
+[
+  {
+    "id": "ffmpeg-avfifo-copy-map-resident",
+    "source": "benchmarks/studies/avutil/fifo_copy_maps/observe.py",
+    "title": "Twelve historical libavutil FIFO exchange cells",
+    "metrics": [
+      "wall_time",
+      "cpu_time"
+    ],
+    "evidence": [
+      "b3194417e:core/bench/optimizer/copy-runs/fifo-cells.tsv",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/linux.json.gz",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/resident.tsv.gz",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/cli.tsv.gz"
+    ],
+    "cases": [],
+    "scope": "12 original source-cohort and stream/frame/audio combinations. The quick selection uses 4,096 exchanges and three balanced groups on each port revision. --full runs all six measured shapes on each revision, twelve paired groups and the original per-shape batches.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/fifo_copy_maps/observe.py",
+        "resident"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-avfifo-copy-map-cli",
+    "source": "benchmarks/studies/avutil/fifo_copy_maps/observe.py",
+    "title": "Packed and planar whole FFmpeg aloop products",
+    "metrics": [
+      "wall_time",
+      "cpu_time",
+      "context_switches"
+    ],
+    "evidence": [
+      "b3194417e:core/bench/optimizer/copy-runs/fifo-cells.tsv",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/linux.json.gz",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/resident.tsv.gz",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/cli.tsv.gz"
+    ],
+    "cases": [],
+    "scope": "Three separately linked stock/scalar/map FFmpeg programs process both original aloop command shapes. Quick uses the original 4,099-frame correctness input. --full restores 262,147 source frames, twelve 131,071-frame repeats and twelve balanced groups.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/fifo_copy_maps/observe.py",
+        "cli"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-avfifo-copy-map-original-blocks",
+    "source": "b3194417e:core/bench/optimizer/copy-runs/fifo-cells.tsv",
+    "title": "Fourteen original FIFO copy-map clock cells",
+    "metrics": [
+      "wall_time",
+      "cpu_time",
+      "context_switches"
+    ],
+    "evidence": [
+      "b3194417e:core/bench/optimizer/copy-runs/fifo-cells.tsv",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/linux.json.gz",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/resident.tsv.gz",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/cli.tsv.gz"
+    ],
+    "cases": [],
+    "scope": "Regrade 432 in-child resident exchange samples and 72 whole-command samples against the original 14-row table, including all three time columns and both paired median and quartile comparisons.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/fifo_copy_maps/observe.py",
+        "recorded"
+      ]
+    }
+  }
+]
