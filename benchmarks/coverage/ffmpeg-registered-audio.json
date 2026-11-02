@@ -1,0 +1,31 @@
+[
+  {
+    "id": "ffmpeg-port-fastaudio",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/fastaudio/study.json",
+    "title": "Moflex FastAudio stereo synthesis on original B7 packets",
+    "metrics": [
+      "registered_guest_instructions",
+      "resident_elapsed_ns",
+      "resident_cpu_ns",
+      "whole_movie_elapsed_ns",
+      "complete_pcm_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/fastaudio/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/fastaudio/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/fastaudio/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/fastaudio/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/fastaudio/results/samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Run one or 64 consecutive B7 packets through the registered decoder. Record the original resident CPU and elapsed intervals, separately count AVCodec submit/receive instructions, and check all interleaved float PCM. The full movie command also checks all 25,554,944 output bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-fastaudio"
+      ]
+    }
+  }
+]

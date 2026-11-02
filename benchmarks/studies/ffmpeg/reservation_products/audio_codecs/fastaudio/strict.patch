@@ -1,0 +1,1474 @@
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,40 +39,20 @@
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+-
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+ 
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,410 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
++static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
++    if (start >= s->cap) return 0;
++    uint64_t n = s->cap - start;
++    if (n > 64) n = 64;
++    const unsigned char *used = s->used + start;
++    uint64_t mask = 0, i = 0;
++#ifdef VV_LITTLE_WORD
++    for (; i + 8 <= n; i += 8) {
++        uint64_t word;
++        memcpy(&word, used + i, sizeof(word));
++        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
++        mask |= byte << i;
++    }
++#endif
++    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
++    return mask;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -78,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/fastaudio/build.py
+@@ -0,0 +1,21 @@
++"""Compile FFmpeg's FastAudio coefficient tables, packet fields and synthesis."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports
++
++HERE = Path(__file__).resolve().parent
++
++
++def library(out, native, cc, runtime, source=HERE):
++    out.mkdir(parents=True, exist_ok=True)
++    header = 'fastaudio_exports.h'
++    copyfile(source / header, out / header)
++    frames = source / 'frames.vive'
++    groups = (
++        (source / 'fields.vive', ('fastaudio_fields',), ()),
++        (source / 'table.vive', ('fastaudio_table',), ()),
++        (source / 'synthesis.vive', ('fastaudio_synthesize',), ()),
++        (frames, ('fastaudio_storage', 'fastaudio_close', 'fastaudio_receive'), (str(frames),)),
++    )
++    return archive_exports(out, native, runtime, cc, header, 'libvive_fastaudio.a', groups)
+--- /dev/null
++++ b/ports/ffmpeg/fastaudio/fastaudio_exports.h
+@@ -0,0 +1,28 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FASTAUDIO_EXPORTS_H
++#define VIVE_FASTAUDIO_EXPORTS_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_fastaudio_fields(const uint8_t *source, size_t size,
++                           uint8_t *fields, size_t size_fields);
++bool vive_fastaudio_table(uint8_t *table, size_t size, uint64_t big);
++bool vive_fastaudio_synthesize(const uint8_t *table, size_t table_bytes,
++                               const uint8_t *fields, size_t field_bytes,
++                               uint8_t *history, size_t history_bytes,
++                               uint8_t *output, size_t output_bytes, uint64_t big);
++bool vive_fastaudio_storage(uint64_t job, uint64_t channels, uint64_t *status);
++bool vive_fastaudio_close(uint64_t job);
++bool vive_fastaudio_receive(uint64_t job, uint64_t channels, uint64_t allocated_channels,
++                            uint64_t size, uint64_t capacity, uint64_t invalid, uint64_t *status);
++bool ff_vive_fast_reserve(uint64_t job, uint64_t channels, uint64_t *status);
++bool ff_vive_fast_install(uint64_t job);
++bool ff_vive_fast_free(uint64_t job);
++bool ff_vive_fast_allocate(uint64_t job, uint64_t samples, uint64_t *status);
++bool ff_vive_fast_span(uint64_t job, uint64_t channel, uint64_t *address, uint64_t *size);
++bool ff_vive_fast_input_spans(uint64_t job, uint64_t *packet, uint64_t *state,
++                              uint64_t *state_size, uint64_t *table);
++bool ff_vive_fast_record(uint64_t job, uint64_t channel, uint64_t src_offset, uint64_t dst_offset);
++bool ff_vive_fast_publish(uint64_t job);
++bool ff_vive_fast_abandon(uint64_t job);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/fastaudio/fastaudio_registered.h
+@@ -0,0 +1,135 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <fastaudio_exports.h>
++
++typedef struct FastSlotTransfer {
++    FastAudioContext *context;
++    ChannelItems *pending;
++} FastSlotTransfer;
++
++typedef struct FastFrameTransfer {
++    AVCodecContext *ctx;
++    AVFrame *frame;
++    AVPacket *packet;
++    int *got_frame;
++} FastFrameTransfer;
++
++bool ff_vive_fast_reserve(uint64_t raw, uint64_t channels, uint64_t *status)
++{
++    FastSlotTransfer *slot = (void *)(uintptr_t)raw;
++    slot->pending = av_calloc(channels, sizeof(*slot->pending));
++    *status = slot->pending ? 0 : AVERROR(ENOMEM);
++    return true;
++}
++bool ff_vive_fast_install(uint64_t raw)
++{
++    FastSlotTransfer *slot = (void *)(uintptr_t)raw;
++    slot->context->ch = slot->pending;
++    slot->pending = NULL;
++    return true;
++}
++bool ff_vive_fast_free(uint64_t raw)
++{
++    FastSlotTransfer *slot = (void *)(uintptr_t)raw;
++    av_freep(&slot->pending);
++    return true;
++}
++
++static av_cold int fastaudio_checked_init(AVCodecContext *ctx)
++{
++    FastAudioContext *s = ctx->priv_data;
++    FastSlotTransfer slot = { .context = s };
++    uint64_t status;
++    ctx->sample_fmt = AV_SAMPLE_FMT_FLTP;
++    if (!vive_fastaudio_table((uint8_t *)s->table, sizeof(s->table), AV_HAVE_BIGENDIAN))
++        fastaudio_init_table(s);
++    s->channels = ctx->ch_layout.nb_channels;
++    return vive_fastaudio_storage((uintptr_t)&slot, s->channels, &status) ?
++           (int)status : AVERROR_EXTERNAL;
++}
++
++static av_cold int fastaudio_checked_close(AVCodecContext *ctx)
++{
++    FastAudioContext *s = ctx->priv_data;
++    FastSlotTransfer slot = { .context = s, .pending = s->ch };
++    s->ch = NULL;
++    return vive_fastaudio_close((uintptr_t)&slot) ? 0 : AVERROR_EXTERNAL;
++}
++
++static size_t fastaudio_capacity(const AVBufferRef *owner, const uint8_t *start)
++{
++    uintptr_t offset = (uintptr_t)start - (uintptr_t)owner->data;
++    return start && offset <= owner->size ? owner->size - offset : 0;
++}
++
++bool ff_vive_fast_allocate(uint64_t raw, uint64_t samples, uint64_t *status)
++{
++    FastFrameTransfer *job = (void *)(uintptr_t)raw;
++    job->frame->nb_samples = samples;
++    *status = ff_get_buffer(job->ctx, job->frame, 0);
++    return true;
++}
++bool ff_vive_fast_span(uint64_t raw, uint64_t channel, uint64_t *address, uint64_t *size)
++{
++    FastFrameTransfer *job = (void *)(uintptr_t)raw;
++    AVFrame *frame = job->frame;
++    if (!frame->extended_data || channel >= frame->ch_layout.nb_channels)
++        return false;
++    AVBufferRef *owner = av_frame_get_plane_buffer(frame, channel);
++    uint8_t *start = frame->extended_data[channel];
++    *address = (uintptr_t)start;
++    *size = owner ? fastaudio_capacity(owner, start) : 0;
++    return true;
++}
++bool ff_vive_fast_input_spans(uint64_t raw, uint64_t *packet, uint64_t *state,
++                              uint64_t *state_size, uint64_t *table)
++{
++    FastFrameTransfer *job = (void *)(uintptr_t)raw;
++    FastAudioContext *s = job->ctx->priv_data;
++    *packet = (uintptr_t)job->packet->data;
++    *state = (uintptr_t)s->ch;
++    *state_size = (size_t)s->channels * sizeof(*s->ch);
++    *table = (uintptr_t)s->table;
++    return true;
++}
++bool ff_vive_fast_record(uint64_t raw, uint64_t channel, uint64_t src_offset, uint64_t dst_offset)
++{
++    FastFrameTransfer *job = (void *)(uintptr_t)raw;
++    FastAudioContext *s = job->ctx->priv_data;
++    const uint8_t *input = job->packet->data + src_offset;
++    uint8_t *output = job->frame->extended_data[channel] + dst_offset;
++    uint8_t plan[100];
++    if (!vive_fastaudio_fields(input, 40, plan, sizeof(plan)))
++        return false;
++    if (!vive_fastaudio_synthesize((const uint8_t *)s->table, sizeof(s->table),
++            plan, sizeof(plan), (uint8_t *)&s->ch[channel], sizeof(s->ch[channel]),
++            output, 256 * sizeof(float), AV_HAVE_BIGENDIAN)) {
++        GetByteContext gb;
++        bytestream2_init(&gb, input, 40);
++        fastaudio_native_channel(s, &s->ch[channel], &gb, output);
++    }
++    return true;
++}
++bool ff_vive_fast_publish(uint64_t raw)
++{
++    FastFrameTransfer *job = (void *)(uintptr_t)raw;
++    *job->got_frame = 1;
++    return true;
++}
++bool ff_vive_fast_abandon(uint64_t raw)
++{
++    FastFrameTransfer *job = (void *)(uintptr_t)raw;
++    av_frame_unref(job->frame);
++    return true;
++}
++
++static int fastaudio_checked_decode(AVCodecContext *ctx, AVFrame *frame, int *got, AVPacket *pkt)
++{
++    FastAudioContext *s = ctx->priv_data;
++    FastFrameTransfer job = { ctx, frame, pkt, got };
++    size_t available = pkt->buf ? fastaudio_capacity(pkt->buf, pkt->data) :
++                       pkt->data && pkt->size > 0 ? pkt->size : 0;
++    uint64_t status;
++    return vive_fastaudio_receive((uintptr_t)&job, ctx->ch_layout.nb_channels,
++                                  s->channels, pkt->size, available, AVERROR_INVALIDDATA,
++                                  &status) ? (int)status : AVERROR_EXTERNAL;
++}
+--- /dev/null
++++ b/ports/ffmpeg/fastaudio/fields.vive
+@@ -0,0 +1,89 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 FastAudio by Florian Nouwt, Adib Surani and Paul B Mahol.
++import storage
++
++private table fast_width u8
++  6 6 5 5 4 0 3 3
++end
++
++# FastAudio stores little-endian words, and codes run from MSB to LSB within
++# each word. Ten three-bit impulse codes leave two low bits for the last code.
++private proc fast_ten in word32:word plan:mutbytes at:word ok = err =
++  locals shift:word code:word count:word
++  set shift 29
++  set count 10
++loop:
++  shr code word32 shift
++  and code code 7
++  bytes.write plan at u8 code ?
++  add at at 1
++  sub count count 1
++  eq count 0 -> done next
++next: sub shift shift 3
++  jump loop
++done: return ok
++end
++
++# The output holds eight coefficient indices, four gains, four offsets, and
++# the 21 excitation indices for each of the four groups of 64 samples.
++proc fastaudio_fields in src:bytes plan:mutbytes ok = err =
++  locals a:word b:word i:word width:word left:word mask:word index:word pos:word at:word dest:word high:word low:word last:word selector:word
++  bytes.len a src
++  le 40 a ?
++  bytes.len a plan
++  le 100 a ?
++  bytes.read a src 0 u32le ?
++  bytes.read b src 4 u32le ?
++  set i 0
++  set left 32
++header:
++  set width i
++  call fast_width width ?
++  sub left left width
++  shr index a left
++  shl mask 1 width
++  sub mask mask 1
++  and index index mask
++  bytes.write plan i u8 index ?
++  add i i 1
++  lt i 8 -> header groups
++
++groups:
++  set i 0
++  set pos 8
++  set dest 16
++  set selector 0
++frame:
++  mul left i 6
++  add left left 8
++  shr index b left
++  and index index 63
++  add at i 8
++  bytes.write plan at u8 index ?
++  shl left i 1
++  shr index b left
++  and index index 3
++  add at i 12
++  bytes.write plan at u8 index ?
++  bytes.read high src pos u32le ?
++  add pos pos 4
++  bytes.read low src pos u32le ?
++  add pos pos 4
++  call fast_ten high plan dest ?
++  call fast_ten low plan dest ?
++  and last high 3
++  shl last last 2
++  and index low 3
++  add last last index
++  shr index last 1
++  bytes.write plan dest u8 index ?
++  add dest dest 1
++  shl selector selector 1
++  and index last 1
++  add selector selector index
++  add i i 1
++  lt i 4 -> frame done
++done:
++  bytes.write plan 5 u8 selector ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/fastaudio/frames.vive
+@@ -0,0 +1,170 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource FastSlots job:word
++resource FastFrame job:word
++
++private foreign trusted nounwind proc reserve c ff_vive_fast_reserve in job:word channels:word status?:word ok = status err =
++private foreign trusted nounwind proc install c ff_vive_fast_install in job:word ok = err =
++private foreign trusted nounwind proc free_slots c ff_vive_fast_free in job:word ok = err =
++private foreign trusted nounwind proc allocate c ff_vive_fast_allocate in job:word samples:word code?:word ok = code err =
++private foreign trusted nounwind proc plane c ff_vive_fast_span in job:word channel:word address?:word size?:word ok = address size err =
++private foreign trusted nounwind proc input_spans c ff_vive_fast_input_spans in job:word packet?:word history?:word history_bytes?:word table?:word ok = packet history history_bytes table err =
++private foreign trusted nounwind proc channel_record c ff_vive_fast_record in job:word channel:word src:word dst:word ok = err =
++private foreign trusted nounwind proc publish c ff_vive_fast_publish in job:word ok = err =
++private foreign trusted nounwind proc abandon c ff_vive_fast_abandon in job:word ok = err =
++
++private proc keep_slots in slots:FastSlots ok - err -
++  locals h:word
++  unpack slots h
++  call install h -> done done
++done: return ok
++end
++private proc drop_slots in slots:FastSlots ok - err -
++  locals h:word
++  unpack slots h
++  call free_slots h -> done done
++done: return ok
++end
++
++proc fastaudio_storage in job:word channels:word status?:word ok = status err =
++  locals h:word rc?:word slots:FastSlots
++  set h job
++  pack slots h
++  call reserve job channels rc else failed
++  eq rc 0 else refused
++  call keep_slots slots -> committed committed
++committed:
++  set status 0
++  return ok
++refused:
++  call drop_slots slots -> dropped dropped
++dropped:
++  set status rc
++  return ok
++failed:
++  call drop_slots slots -> error error
++error: return err
++end
++
++proc fastaudio_close in job:word ok = err =
++  locals h:word slots:FastSlots
++  set h job
++  pack slots h
++  call drop_slots slots -> done done
++done: return ok
++end
++
++# Decoder-supplied DR1 planes can share an AVBufferRef. Admit the complete
++# active regions together before changing any channel's predictor history.
++private proc disjoint in a:word n:word b:word m:word ok = err =
++  locals delta:word
++  eq n 0 -> done other
++other: eq m 0 -> done order
++order: le a b -> lower higher
++lower: sub delta b a
++  le n delta ?
++  return ok
++higher: sub delta a b
++  le m delta ?
++done: return ok
++end
++
++private proc fast_planes in job:word channels:word width:word input_bytes:word ok = err =
++  locals i:word j:word address?:word size?:word other?:word extent?:word packet?:word history?:word history_size?:word table?:word
++  call input_spans job packet history history_size table ?
++  set i 0
++next:
++  call plane job i address size ?
++  le width size ?
++  call disjoint address width packet input_bytes ?
++  call disjoint address width history history_size ?
++  call disjoint address width table 2048 ?
++  set j 0
++previous:
++  lt j i else advance
++  call plane job j other extent ?
++  call disjoint address width other width ?
++  drop other
++  drop extent
++  add j j 1
++  jump previous
++advance:
++  drop address
++  drop size
++  add i i 1
++  lt i channels -> next done
++done: return ok
++end
++
++private proc decode_records in frame:FastFrame channels:word blocks:word ok = err =
++  locals job:word sf:word channel:word src:word dst:word active:word input_bytes:word
++  unpack frame job
++  shl active blocks 10
++  mul input_bytes blocks channels
++  mul input_bytes input_bytes 40
++  call fast_planes job channels active input_bytes else bad
++  set sf 0
++  set src 0
++  set dst 0
++next:
++  lt sf blocks else complete
++  set channel 0
++record:
++  call channel_record job channel src dst else bad
++  add src src 40
++  add channel channel 1
++  lt channel channels -> record advance
++advance:
++  add sf sf 1
++  add dst dst 1024
++  jump next
++complete:
++  pack frame job
++  return ok
++bad:
++  pack frame job
++  return err
++end
++
++private proc finish_frame in frame:FastFrame ok - err -
++  locals job:word
++  unpack frame job
++  call publish job -> done done
++done: return ok
++end
++private proc discard_frame in frame:FastFrame ok - err -
++  locals job:word
++  unpack frame job
++  call abandon job -> done done
++done: return ok
++end
++
++proc fastaudio_receive in job:word channels:word available_channels:word size:word capacity:word invalid:word status?:word ok = status err =
++  locals width:word blocks:word rem:word samples:word h:word frame:FastFrame rc?:word
++  lt 0 channels else bad
++  le channels available_channels else bad
++  le size capacity else bad
++  le size 0x7fffffff else bad
++  mul width channels 40
++  divmod blocks rem size width else bad
++  shl samples blocks 8
++  le samples 0x7fffffff else bad
++  call allocate job samples rc else bad
++  eq rc 0 else refused
++  set h job
++  pack frame h
++  call decode_records frame channels blocks else release
++  call finish_frame frame -> published published
++published:
++  set status size
++  return ok
++release:
++  call discard_frame frame -> bad bad
++bad:
++  set status invalid
++  return ok
++refused:
++  set status rc
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/fastaudio/registered.patch
+@@ -0,0 +1,199 @@
++--- a/configure
+++++ b/configure
++@@ -202,4 +202,5 @@
++   --disable-bzlib          disable bzlib [autodetect]
++   --enable-cairo           enable cairo [no]
+++  --enable-libvive-fastaudio use checked MobiClip FastAudio decoding [no]
++   --disable-coreimage      disable Apple CoreImage framework [autodetect]
++   --enable-chromaprint     enable audio fingerprinting with chromaprint [no]
++@@ -2029,4 +2030,5 @@
++     $EXTERNAL_LIBRARY_GPLV3_LIST
++     cairo
+++    libvive_fastaudio
++     chromaprint
++     gcrypt
++@@ -7468,4 +7470,6 @@
++                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
++                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
+++enabled libvive_fastaudio && { require libvive_fastaudio fastaudio_exports.h vive_fastaudio_fields -lvive_fastaudio;
+++                               avcodec_extralibs="$avcodec_extralibs libvive_fastaudio_extralibs"; }
++ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
++                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
++--- a/libavcodec/fastaudio.c
+++++ b/libavcodec/fastaudio.c
++@@ -38,12 +38,11 @@
++ 
++     ChannelItems *ch;
+++#if CONFIG_LIBVIVE_FASTAUDIO
+++    unsigned channels;
+++#endif
++ } FastAudioContext;
++ 
++-static av_cold int fastaudio_init(AVCodecContext *avctx)
++-{
++-    FastAudioContext *s = avctx->priv_data;
++-
++-    avctx->sample_fmt = AV_SAMPLE_FMT_FLTP;
++-
+++static av_cold void fastaudio_init_table(FastAudioContext *s)
+++{
++     for (int i = 0; i < 8; i++)
++         s->table[0][i] = (i - 159.5f) / 160.f;
++@@ -78,4 +77,14 @@
++     for (int i = 0; i < 8; i++)
++         s->table[7][i] = i * 0.34f / 3.f - 0.2f;
+++}
+++
+++#if !CONFIG_LIBVIVE_FASTAUDIO
+++static av_cold int fastaudio_init(AVCodecContext *avctx)
+++{
+++    FastAudioContext *s = avctx->priv_data;
+++
+++    avctx->sample_fmt = AV_SAMPLE_FMT_FLTP;
+++
+++    fastaudio_init_table(s);
++ 
++     s->ch = av_calloc(avctx->ch_layout.nb_channels, sizeof(*s->ch));
++@@ -85,4 +94,6 @@
++     return 0;
++ }
+++
+++#endif
++ 
++ static int read_bits(int bits, int *ppos, unsigned *src)
++@@ -105,4 +116,57 @@
++ }
++ 
+++static void fastaudio_native_channel(FastAudioContext *s, ChannelItems *ch,
+++                                     GetByteContext *gb, uint8_t *output)
+++{
+++    float result[256] = { 0 };
+++    unsigned src[10];
+++    int inds[4], pads[4];
+++    float m[8];
+++    int pos = 0;
+++
+++    for (int i = 0; i < 10; i++)
+++        src[i] = bytestream2_get_le32(gb);
+++
+++    for (int i = 0; i < 8; i++)
+++        m[7 - i] = s->table[i][read_bits(bits[i], &pos, src)];
+++
+++    for (int i = 0; i < 4; i++)
+++        inds[3 - i] = read_bits(6, &pos, src);
+++
+++    for (int i = 0; i < 4; i++)
+++        pads[3 - i] = read_bits(2, &pos, src);
+++
+++    for (int i = 0, index5 = 0; i < 4; i++) {
+++        float value = av_int2float((inds[i] + 1) << 20) * powf(2.f, 116.f);
+++
+++        for (int j = 0, tmp = 0; j < 21; j++) {
+++            set_sample(i, j, j == 20 ? tmp / 2 : read_bits(3, &pos, src), result, pads, value);
+++            if (j % 10 == 9)
+++                tmp = 4 * tmp + read_bits(2, &pos, src);
+++            if (j == 20)
+++                index5 = FFMIN(2 * index5 + tmp % 2, 63);
+++        }
+++
+++        m[2] = s->table[5][index5];
+++    }
+++
+++    for (int i = 0; i < 256; i++) {
+++        float x = result[i];
+++
+++        for (int j = 0; j < 8; j++) {
+++            x -= m[j] * ch->f[j];
+++            ch->f[j] += m[j] * x;
+++        }
+++
+++        memmove(&ch->f[0], &ch->f[1], sizeof(float) * 7);
+++        ch->f[7] = x;
+++        ch->last = x + ch->last * 0.86f;
+++        result[i] = ch->last * 2.f;
+++    }
+++
+++    memcpy(output, result, 256 * sizeof(float));
+++}
+++
+++#if !CONFIG_LIBVIVE_FASTAUDIO
++ static int fastaudio_decode(AVCodecContext *avctx, AVFrame *frame,
++                             int *got_frame, AVPacket *pkt)
++@@ -123,51 +187,5 @@
++         for (int channel = 0; channel < avctx->ch_layout.nb_channels; channel++) {
++             ChannelItems *ch = &s->ch[channel];
++-            float result[256] = { 0 };
++-            unsigned src[10];
++-            int inds[4], pads[4];
++-            float m[8];
++-            int pos = 0;
++-
++-            for (int i = 0; i < 10; i++)
++-                src[i] = bytestream2_get_le32(&gb);
++-
++-            for (int i = 0; i < 8; i++)
++-                m[7 - i] = s->table[i][read_bits(bits[i], &pos, src)];
++-
++-            for (int i = 0; i < 4; i++)
++-                inds[3 - i] = read_bits(6, &pos, src);
++-
++-            for (int i = 0; i < 4; i++)
++-                pads[3 - i] = read_bits(2, &pos, src);
++-
++-            for (int i = 0, index5 = 0; i < 4; i++) {
++-                float value = av_int2float((inds[i] + 1) << 20) * powf(2.f, 116.f);
++-
++-                for (int j = 0, tmp = 0; j < 21; j++) {
++-                    set_sample(i, j, j == 20 ? tmp / 2 : read_bits(3, &pos, src), result, pads, value);
++-                    if (j % 10 == 9)
++-                        tmp = 4 * tmp + read_bits(2, &pos, src);
++-                    if (j == 20)
++-                        index5 = FFMIN(2 * index5 + tmp % 2, 63);
++-                }
++-
++-                m[2] = s->table[5][index5];
++-            }
++-
++-            for (int i = 0; i < 256; i++) {
++-                float x = result[i];
++-
++-                for (int j = 0; j < 8; j++) {
++-                    x -= m[j] * ch->f[j];
++-                    ch->f[j] += m[j] * x;
++-                }
++-
++-                memmove(&ch->f[0], &ch->f[1], sizeof(float) * 7);
++-                ch->f[7] = x;
++-                ch->last = x + ch->last * 0.86f;
++-                result[i] = ch->last * 2.f;
++-            }
++-
++-            memcpy(frame->extended_data[channel] + 1024 * subframe, result, 256 * sizeof(float));
+++            fastaudio_native_channel(s, ch, &gb, frame->extended_data[channel] + 1024 * subframe);
++         }
++     }
++@@ -186,4 +204,10 @@
++     return 0;
++ }
+++
+++#endif
+++
+++#if CONFIG_LIBVIVE_FASTAUDIO
+++#include <fastaudio_registered.h>
+++#endif
++ 
++ const FFCodec ff_fastaudio_decoder = {
++@@ -193,7 +217,13 @@
++     .p.id           = AV_CODEC_ID_FASTAUDIO,
++     .priv_data_size = sizeof(FastAudioContext),
+++#if CONFIG_LIBVIVE_FASTAUDIO
+++    .init           = fastaudio_checked_init,
+++    FF_CODEC_DECODE_CB(fastaudio_checked_decode),
+++    .close          = fastaudio_checked_close,
+++#else
++     .init           = fastaudio_init,
++     FF_CODEC_DECODE_CB(fastaudio_decode),
++     .close          = fastaudio_close,
+++#endif
++     .p.capabilities = AV_CODEC_CAP_DR1,
++ };
+--- /dev/null
++++ b/ports/ffmpeg/fastaudio/synthesis.vive
+@@ -0,0 +1,165 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# One 40-byte record reconstructs 256 planar floats and advances one channel.
++import ../../../core/std/byte_io.vive
++
++private proc fast_load in src:bytes at:word big:word value?:f32 ok = value err =
++  locals raw?:word
++  call read_u32_order src at big raw ?
++  fp.from_bits value raw ?
++  return ok
++end
++
++private proc fast_store in dst:mutbytes at:word big:word value:f32 ok = err =
++  locals raw:word
++  fp.bits raw value
++  call write_u32_order dst at big raw ?
++  return ok
++end
++
++private proc fast_tap in table:bytes plan:bytes row:word big:word coeff?:f32 ok = coeff err =
++  locals index:word at:word
++  bytes.read index plan row u8 ?
++  shl at row 6
++  add at at index
++  shl at at 2
++  call fast_load table at big coeff ?
++  return ok
++end
++
++private proc fast_excitation in plan:bytes dst:mutbytes big:word ok = err =
++  locals group:word i:word at:word seq:word offset:word gain_bits:word pad:word code:word mag:word scale:f32 two116:f32 value:f32 sample:f32
++  set at 0
++clear:
++  bytes.write dst at u32le 0 ?
++  add at at 4
++  lt at 1024 -> clear prepare
++prepare:
++  fp.from_bits two116 0x79800000 ?
++  set group 0
++  set seq 16
++groups:
++  add at group 8
++  bytes.read gain_bits plan at u8 ?
++  add gain_bits gain_bits 1
++  shl gain_bits gain_bits 20
++  fp.from_bits scale gain_bits ?
++  fp.mul value scale two116
++  add at group 12
++  bytes.read pad plan at u8 ?
++  shl offset group 6
++  add offset offset pad
++  shl offset offset 2
++  set i 0
++impulse:
++  bytes.read code plan seq u8 ?
++  shl mag code 1
++  lt mag 7 -> negative positive
++negative:
++  sub mag 7 mag
++  fp.of_word sample mag
++  fp.neg sample sample
++  jump write
++positive:
++  sub mag mag 7
++  fp.of_word sample mag
++write:
++  fp.mul sample value sample
++  call fast_store dst offset big sample ?
++  add offset offset 12
++  add seq seq 1
++  add i i 1
++  lt i 21 -> impulse next
++next:
++  add group group 1
++  lt group 4 -> groups done
++done: return ok
++end
++
++# The updated first history value leaves the window immediately. Each later
++# tap reads its old value before storing the updated value one position earlier.
++proc fastaudio_synthesize in table:bytes plan:bytes history:mutbytes dst:mutbytes big:word ok = err =
++  locals n:word at:word raw:word x?:f32 t:f32 gain:f32 two:f32 prior?:f32
++  locals c0?:f32 c1?:f32 c2?:f32 c3?:f32 c4?:f32 c5?:f32 c6?:f32 c7?:f32
++  locals h0?:f32 h1?:f32 h2?:f32 h3?:f32 h4?:f32 h5?:f32 h6?:f32 h7?:f32
++  bytes.len n table
++  le 2048 n ?
++  bytes.len n plan
++  le 100 n ?
++  bytes.len n history
++  le 36 n ?
++  bytes.len n dst
++  le 1024 n ?
++  call fast_tap table plan 7 big c0 ?
++  call fast_tap table plan 6 big c1 ?
++  call fast_tap table plan 5 big c2 ?
++  call fast_tap table plan 4 big c3 ?
++  call fast_tap table plan 3 big c4 ?
++  call fast_tap table plan 2 big c5 ?
++  call fast_tap table plan 1 big c6 ?
++  call fast_tap table plan 0 big c7 ?
++  call fast_load history 0 big h0 ?
++  call fast_load history 4 big h1 ?
++  call fast_load history 8 big h2 ?
++  call fast_load history 12 big h3 ?
++  call fast_load history 16 big h4 ?
++  call fast_load history 20 big h5 ?
++  call fast_load history 24 big h6 ?
++  call fast_load history 28 big h7 ?
++  call fast_load history 32 big prior ?
++  fp.from_bits gain 0x3f5c28f6 ?
++  fp.from_bits two 0x40000000 ?
++  call fast_excitation plan dst big ?
++  set at 0
++samples:
++  call fast_load dst at big x ?
++  fp.mul t c0 h0
++  fp.sub x x t
++  fp.mul t c1 h1
++  fp.sub x x t
++  fp.mul t c1 x
++  fp.add h0 h1 t
++  fp.mul t c2 h2
++  fp.sub x x t
++  fp.mul t c2 x
++  fp.add h1 h2 t
++  fp.mul t c3 h3
++  fp.sub x x t
++  fp.mul t c3 x
++  fp.add h2 h3 t
++  fp.mul t c4 h4
++  fp.sub x x t
++  fp.mul t c4 x
++  fp.add h3 h4 t
++  fp.mul t c5 h5
++  fp.sub x x t
++  fp.mul t c5 x
++  fp.add h4 h5 t
++  fp.mul t c6 h6
++  fp.sub x x t
++  fp.mul t c6 x
++  fp.add h5 h6 t
++  fp.mul t c7 h7
++  fp.sub x x t
++  fp.mul t c7 x
++  fp.add h6 h7 t
++  fp.bits raw x
++  fp.from_bits h7 raw ?
++  fp.mul t prior gain
++  fp.add prior x t
++  fp.mul t prior two
++  call fast_store dst at big t ?
++  drop x
++  add at at 4
++  lt at 1024 -> samples save
++save:
++  call fast_store history 0 big h0 ?
++  call fast_store history 4 big h1 ?
++  call fast_store history 8 big h2 ?
++  call fast_store history 12 big h3 ?
++  call fast_store history 16 big h4 ?
++  call fast_store history 20 big h5 ?
++  call fast_store history 24 big h6 ?
++  call fast_store history 28 big h7 ?
++  call fast_store history 32 big prior ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/fastaudio/table.vive
+@@ -0,0 +1,82 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Coefficient tables from FFmpeg 8.1.1 fastaudio.c.
++import ../../../core/std/byte_io.vive
++
++# Rows zero to two divide a biased integer by a scale. The high rows multiply
++# first and divide by three before applying a final bias.
++private proc fast_coefficient in index:word bias:word scale:word gain:word raw?:word ok = raw err =
++  locals x:f32 b:f32 s:f32 g:f32
++  fp.of_word x index
++  fp.from_bits b bias ?
++  fp.from_bits s scale ?
++  eq gain 0 -> low high
++low:
++  fp.add x x b
++  fp.div x x s
++  jump done
++high:
++  fp.from_bits g gain ?
++  fp.mul x x g
++  fp.div x x s
++  fp.add x x b
++done:
++  fp.bits raw x
++  return ok
++end
++
++private proc table_run in tab:mutbytes row:word start:word n:word bias:word scale:word gain:word big:word ok = err =
++  locals i:word at:word bits?:word
++  shl at row 6
++  add at at start
++  shl at at 2
++  set i 0
++loop:
++  call fast_coefficient i bias scale gain bits ?
++  call write_u32_order tab at big bits ?
++  drop bits
++  add at at 4
++  add i i 1
++  lt i n -> loop done
++done: return ok
++end
++
++proc fastaudio_table in tab:mutbytes big:word ok = err =
++  locals n:word i:word source:word dest:word value?:word
++  bytes.len n tab
++  le 2048 n ?
++  call table_run tab 0 0  8  0xc31f8000 0x43200000 0 big ?
++  call table_run tab 0 8  11 0xc2160000 0x42200000 0 big ?
++  call table_run tab 0 19 27 0xc1500000 0x41a00000 0 big ?
++  call table_run tab 0 46 11 0x41dc0000 0x42200000 0 big ?
++  call table_run tab 0 57 7  0x43188000 0x43200000 0 big ?
++  set source 0
++  set dest 256
++copy_row:
++  call read_u32_order tab source big value ?
++  call write_u32_order tab dest big value ?
++  drop value
++  add source source 4
++  add dest dest 4
++  lt source 256 -> copy_row middle
++middle:
++  call table_run tab 2 0 7 0xc2060000 0x42200000 0 big ?
++  call table_run tab 2 7 25 0xc1500000 0x41a00000 0 big ?
++  set source 636
++  set dest 768
++  set i 32
++mirror:
++  call read_u32_order tab source big value ?
++  xor value value 0x80000000
++  call write_u32_order tab dest big value ?
++  drop value
++  sub source source 4
++  add dest dest 4
++  sub i i 1
++  eq i 0 -> upper mirror
++upper:
++  call table_run tab 4 0 16 0xbf19999a 0x40400000 0x3e6147ae big ?
++  call table_run tab 5 0 16 0xbe99999a 0x40400000 0x3e4ccccd big ?
++  call table_run tab 6 0 8 0xbecccccd 0x40400000 0x3eb851ec big ?
++  call table_run tab 7 0 8 0xbe4ccccd 0x40400000 0x3eae147b big ?
++  return ok
++end

@@ -1,0 +1,175 @@
+{
+  "marked": [
+    {
+      "arm": "stock",
+      "packets": 1,
+      "compressed": 480,
+      "decoded": 12288,
+      "instructions": 256615,
+      "metric": "Callgrind guest Ir in public send/receive",
+      "valgrind": "valgrind-3.22.0"
+    },
+    {
+      "arm": "admitted",
+      "packets": 1,
+      "compressed": 480,
+      "decoded": 12288,
+      "instructions": 273158,
+      "metric": "Callgrind guest Ir in public send/receive",
+      "valgrind": "valgrind-3.22.0"
+    },
+    {
+      "arm": "ambient",
+      "packets": 1,
+      "compressed": 480,
+      "decoded": 12288,
+      "instructions": 296630,
+      "metric": "Callgrind guest Ir in public send/receive",
+      "valgrind": "valgrind-3.22.0"
+    },
+    {
+      "arm": "stock",
+      "packets": 64,
+      "compressed": 29440,
+      "decoded": 753664,
+      "instructions": 14943884,
+      "metric": "Callgrind guest Ir in public send/receive",
+      "valgrind": "valgrind-3.22.0"
+    },
+    {
+      "arm": "admitted",
+      "packets": 64,
+      "compressed": 29440,
+      "decoded": 753664,
+      "instructions": 15802688,
+      "metric": "Callgrind guest Ir in public send/receive",
+      "valgrind": "valgrind-3.22.0"
+    },
+    {
+      "arm": "ambient",
+      "packets": 64,
+      "compressed": 29440,
+      "decoded": 753664,
+      "instructions": 17395322,
+      "metric": "Callgrind guest Ir in public send/receive",
+      "valgrind": "valgrind-3.22.0"
+    }
+  ],
+  "elapsed": [
+    {
+      "origin": "official",
+      "size": "one",
+      "accepted": 6,
+      "cpu_each_ns": {
+        "native": 57954.72412109375,
+        "admitted": 21551.86767578125,
+        "checked": 26589.97802734375,
+        "checked_over_native": 0.458778078685661,
+        "checked_over_admitted": 1.2354647709122677
+      },
+      "wall_each_ns": {
+        "native": 58267.30529785156,
+        "admitted": 21855.816772460938,
+        "checked": 26888.490600585938,
+        "checked_over_native": 0.4613651267581691,
+        "checked_over_admitted": 1.2316523087216444
+      }
+    },
+    {
+      "origin": "official",
+      "size": "sixty-four",
+      "accepted": 6,
+      "cpu_each_ns": {
+        "native": 3437430.2083333335,
+        "admitted": 1371326.5625,
+        "checked": 1536076.5625,
+        "checked_over_native": 0.44686766924644344,
+        "checked_over_admitted": 1.1207126594820278
+      },
+      "wall_each_ns": {
+        "native": 3437835.270833333,
+        "admitted": 1371879.4479166667,
+        "checked": 1536961.671875,
+        "checked_over_native": 0.44710041759862307,
+        "checked_over_admitted": 1.1208070651015634
+      }
+    },
+    {
+      "origin": "official",
+      "size": "film",
+      "accepted": 6,
+      "cpu_each_ns": {
+        "native": 145852500.0000006,
+        "admitted": 79567000.00000083,
+        "checked": 82595999.99999878,
+        "checked_over_native": 0.5677258441652782,
+        "checked_over_admitted": 1.0418184615272783
+      },
+      "wall_each_ns": {
+        "native": 146101920.0,
+        "admitted": 79812052.0,
+        "checked": 82811257.0,
+        "checked_over_native": 0.5682943180047768,
+        "checked_over_admitted": 1.041418819728642
+      }
+    },
+    {
+      "origin": "git",
+      "size": "one",
+      "accepted": 6,
+      "cpu_each_ns": {
+        "native": 57921.10595703125,
+        "admitted": 21541.39404296875,
+        "checked": 26607.4462890625,
+        "checked_over_native": 0.4593593440699572,
+        "checked_over_admitted": 1.2345434475442696
+      },
+      "wall_each_ns": {
+        "native": 58227.82556152344,
+        "admitted": 21846.051879882812,
+        "checked": 26904.154663085938,
+        "checked_over_native": 0.4621362246130658,
+        "checked_over_admitted": 1.2307657521296986
+      }
+    },
+    {
+      "origin": "git",
+      "size": "sixty-four",
+      "accepted": 6,
+      "cpu_each_ns": {
+        "native": 3416233.8541666665,
+        "admitted": 1368610.9375,
+        "checked": 1534761.4583333333,
+        "checked_over_native": 0.44665331037867595,
+        "checked_over_admitted": 1.1159496856660942
+      },
+      "wall_each_ns": {
+        "native": 3417039.145833333,
+        "admitted": 1369530.359375,
+        "checked": 1535510.5260416665,
+        "checked_over_native": 0.44677260926730633,
+        "checked_over_admitted": 1.1156916002369957
+      }
+    },
+    {
+      "origin": "git",
+      "size": "film",
+      "accepted": 6,
+      "cpu_each_ns": {
+        "native": 145873000.0000017,
+        "admitted": 79246000.00000036,
+        "checked": 83232500.00000027,
+        "checked_over_native": 0.5725092111967112,
+        "checked_over_admitted": 1.0461394278591456
+      },
+      "wall_each_ns": {
+        "native": 146086699.5,
+        "admitted": 79471189.0,
+        "checked": 83452613.0,
+        "checked_over_native": 0.5731876898069568,
+        "checked_over_admitted": 1.0465452890247695
+      }
+    }
+  ],
+  "scope": "The original marked native/admitted/ambient receiver used the same one- and 64-packet B7 histories. The two dedicated native clock trials compared the same full AVCodec CPU and wall region. AArch64 tables, fatal modes and environment witnesses were correctness checks."
+}
