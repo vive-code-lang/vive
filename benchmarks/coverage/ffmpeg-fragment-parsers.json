@@ -1,0 +1,57 @@
+[
+  {
+    "id": "ffmpeg-port-parser-fragments",
+    "source": "9dea78c9707c4b811109d9ca9e333125a11a61e9:ports/ffmpeg/parser_combine/combine.vive",
+    "title": "Registered FFmpeg parser frame assembly on fragmented and contiguous original inputs",
+    "metrics": [
+      "registered_group_wall_ns",
+      "registered_group_process_cpu_ns",
+      "av_parser_calls",
+      "frames",
+      "payload_bytes"
+    ],
+    "evidence": [
+      "9dea78c9707c4b811109d9ca9e333125a11a61e9:ports/ffmpeg/parser_combine/combine.vive",
+      "9dea78c9707c4b811109d9ca9e333125a11a61e9:ports/ffmpeg/parser_combine/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/clock.patch",
+      "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/oracles.json",
+      "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/original-repeats.json",
+      "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/registered-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Seven original codec streams exercise actual AVCodecParser clients on the official and pinned Git FFmpeg 8.1.1 distributions. Fragmented and contiguous inputs retain the original 131,072-byte cap, real padding, flush and three stock/prior/selected registrations. Whole ordered parser traces and every frame byte match independent stock records. A separate natural 29-byte caller also checks complete ADX, MP3 and H.264 outputs. The default times four parse groups per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-parser-fragments"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-parser-fragments-ir",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/counter.py",
+    "title": "Guest instructions in the registered FFmpeg frame combiner on fragmented MP3",
+    "metrics": [
+      "callgrind_ir",
+      "qualified_parser_frames",
+      "qualified_payload_bytes"
+    ],
+    "evidence": [
+      "9dea78c9707c4b811109d9ca9e333125a11a61e9:ports/ffmpeg/parser_combine/combine.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/oracles.json",
+      "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/counter.py",
+      "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/ir-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Callgrind counts instructions while the real ff_combine_frame helper is active on the original 131,072-byte MP3 input and fragment schedule. Stock, prior and selected products each qualify the complete ordered trace and payload before the guest count. Original and rebuilt counts remain separate.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/counter.py"
+      ]
+    }
+  }
+]

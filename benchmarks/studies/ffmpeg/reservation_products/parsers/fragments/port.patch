@@ -1,0 +1,637 @@
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -40,6 +42,14 @@
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -72,9 +82,23 @@
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
++  call write_u16_order dst offset big bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -90,6 +90,24 @@
+   return err
+ end
+ 
++# Fill a view by repeating its initialized prefix, including a final partial copy.
++proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
++  locals size:word filled:word count:word
++  bytes.len size data
++  le prefix size ?
++  eq size 0 -> done start
++start: lt 0 prefix ?
++  set filled prefix
++loop: lt filled size else done
++  sub count size filled
++  le count filled -> copy double
++double: set count filled
++copy: call byte_move data 0 filled count ?
++  add filled filled count
++  jump loop
++done: return ok
++end
++
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+   locals n:word i:word tile:word
+   bytes.len n data
+@@ -113,26 +131,11 @@
+ # bytes untouched. The implementation does not read the existing contents.
+ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+   le value 255 else invalid
+-  call byte_fill_view data[first,count] value ?
++  eq count 1 -> single fill
++single: bytes.store data first value ?
++  return ok
++fill: call byte_fill_view data[first,count] value ?
+   return ok
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -28,11 +29,9 @@
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +42,18 @@
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated
+--- /dev/null
++++ b/ports/ffmpeg/parser_combine/NOTICE
+@@ -0,0 +1,4 @@
++The frame-combining algorithm is derived from FFmpeg libavcodec/parser.c,
++copyright (c) 2003 Fabrice Bellard and Michael Niedermayer. It is distributed
++under the GNU Lesser General Public License, version 2.1 or later. The pinned
++FFmpeg distribution includes COPYING.LGPLv2.1.
+--- /dev/null
++++ b/ports/ffmpeg/parser_combine/build.py
+@@ -0,0 +1,25 @@
++"""Build the checked frame combiner used by FFmpeg's registered parsers."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from avutil.local_exports import archive_exports, embed_exports
++
++ROOTS = ('parser_carry', 'parser_overread')
++LOCAL_VALUES = ('parser_borrow', 'parser_join_plan')
++
++
++def library(out, compiler, cc, runtime):
++    out.mkdir(parents=True, exist_ok=True)
++    header = 'parser_combine_vive.h'
++    for name in (header, 'parser_combine_adapter.h'):
++        shutil.copyfile(HERE / name, out / name)
++    source = HERE / 'combine.vive'
++    embed_exports(out / 'parser_combine_adapter.h', compiler, runtime,
++                  'VIVE_PARSER_FRAME_LOCAL', header,
++                  [(source, (*LOCAL_VALUES, 'parser_append'), ())],
++                  value_roots=LOCAL_VALUES, inline_private=(source,))
++    return archive_exports(out, compiler, runtime, cc, header, 'libvive_parser_combine.a',
++                           [(source, ROOTS, ())], value_roots=ROOTS)
+--- /dev/null
++++ b/ports/ffmpeg/parser_combine/combine.vive
+@@ -0,0 +1,93 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavcodec/parser.c, Fabrice Bellard and Michael Niedermayer.
++import ../../../core/std/byte_ranges.vive
++
++# Restore bytes belonging to the successor of the last emitted frame.
++proc parser_carry in saved:mutbytes index:word from:word count:word end?:word after?:word ok = end after err =
++  call byte_move saved from index count ?
++  add end index count
++  add after from count
++  return ok
++end
++
++# action 0 borrows an input frame, 1 saves an unfinished prefix, 2 finishes it.
++proc parser_join_plan in index:word next:word size:word padding:word action?:word length?:word need?:word copy?:word ok = action length need copy err =
++  locals back:word
++  eq next 0xffffffffffffff9c -> no_boundary boundary
++no_boundary:
++  eq size 0 -> flush incomplete
++incomplete:
++  set action 1
++  add length index size
++  add need length padding
++  set copy size
++  return ok
++flush:
++  set next 0
++boundary:
++  lt next 0x8000000000000000 -> forward backward
++forward:
++  le next size ?
++  add length index next
++  add copy next padding
++  jump route
++backward:
++  sub back 0 next
++  le back index ?
++  sub length index back
++  select.lt copy back padding padding back
++  sub copy copy back
++  jump route
++route:
++  eq index 0 -> borrowed saved
++borrowed:
++  set action 0
++  set need 0
++  set copy 0
++  return ok
++saved:
++  set action 2
++  add need length padding
++  return ok
++end
++
++# A finished frame copies input padding; a partial frame zeros its own padding.
++proc parser_append in input:bytes saved:mutbytes index:word copy:word zeros:word ok = err =
++  locals end:word written?:word
++  call byte_copy_bulk input[0,copy] saved[index,copy] written ?
++  eq zeros 0 -> done pad
++pad:
++  add end index copy
++  call byte_fill saved end zeros 0 ?
++done:
++  return ok
++end
++
++# Carry every overread byte but only fold the last eight into the registers.
++proc parser_overread in saved:bytes index:word count:word state:word state64:word short?:word long?:word ok = short long err =
++  locals used:word at:word b:word
++  select.lt used count 8 count 8
++  le used index ?
++  sub at index used
++loop:
++  lt at index -> byte done
++byte:
++  bytes.load b saved at ?
++  shl state state 8
++  or state state b
++  shl state64 state64 8
++  or state64 state64 b
++  add at at 1
++  jump loop
++done:
++  and short state 0xffffffff
++  set long state64
++  return ok
++end
++
++# Only a nonnegative boundary inside the incoming chunk may borrow it.
++proc parser_borrow in next:word size:word length?:word ok = length err =
++  le next size ?
++  set length next
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/parser_combine/ffmpeg.patch
+@@ -0,0 +1,63 @@
++--- a/configure
+++++ b/configure
++@@ -275,6 +275,7 @@
++   --enable-librtmp         enable RTMP[E] support via librtmp [no]
++   --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
++   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+++  --enable-libvive-parser-combine use checked parser frame assembly [no]
++   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++   --enable-libsoxr         enable Include libsoxr resampling [no]
++@@ -2082,6 +2083,7 @@
++     librtmp
++     libshaderc
++     libshine
+++    libvive_parser_combine
++     libsmbclient
++     libsnappy
++     libsoxr
++@@ -7367,6 +7369,8 @@
++ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
++ enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
++ enabled libshine          && require_pkg_config libshine shine shine/layer3.h shine_encode_buffer
+++enabled libvive_parser_combine && { require libvive_parser_combine parser_combine_vive.h vive_parser_carry -lvive_parser_combine;
+++                                    avcodec_extralibs="$avcodec_extralibs libvive_parser_combine_extralibs"; }
++ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
++                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++--- a/libavcodec/parser.c
+++++ b/libavcodec/parser.c
++@@ -24,6 +24,8 @@
++ #include <stdint.h>
++ #include <string.h>
++ 
+++#include "config.h"
+++
++ #include "libavutil/attributes.h"
++ #include "libavutil/avassert.h"
++ #include "libavutil/mem.h"
++@@ -214,9 +216,16 @@
++     }
++ }
++ 
+++#if CONFIG_LIBVIVE_PARSER_COMBINE
+++#include "parser_combine_adapter.h"
+++#endif
+++
++ int ff_combine_frame(ParseContext *pc, int next,
++                      const uint8_t **buf, int *buf_size)
++ {
+++#if CONFIG_LIBVIVE_PARSER_COMBINE
+++    return combine_checked(pc, next, buf, buf_size);
+++#else
++     if (pc->overread) {
++         ff_dlog(NULL, "overread %d, state:%"PRIX32" next:%d index:%d o_index:%d\n",
++                 pc->overread, pc->state, next, pc->index, pc->overread_index);
++@@ -299,6 +308,7 @@
++     }
++ 
++     return 0;
+++#endif
++ }
++ 
++ av_cold void ff_parse_close(AVCodecParserContext *s)
+--- /dev/null
++++ b/ports/ffmpeg/parser_combine/parser_combine_adapter.h
+@@ -0,0 +1,82 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "parser_combine_vive.h"
++
++#include VIVE_PARSER_FRAME_LOCAL
++
++static av_noinline int combine_saved(ParseContext *pc, int next, const uint8_t **buf,
++                           int *buf_size)
++{
++    const unsigned padding = AV_INPUT_BUFFER_PADDING_SIZE;
++    struct vive_parser_join_plan_result plan;
++    size_t input_size = (size_t)*buf_size + padding;
++    uint8_t *storage;
++
++    if (pc->overread) {
++        struct vive_parser_carry_result carry =
++            vive_parser_carry(pc->buffer, pc->buffer_size, pc->index,
++                              pc->overread_index, pc->overread);
++        if (!carry.ok)
++            return AVERROR(EINVAL);
++        pc->index = carry.out_end;
++        pc->overread_index = carry.out_after;
++        pc->overread = 0;
++    }
++
++    plan = vive_parser_join_plan(pc->index, next, *buf_size, padding);
++    if (!plan.ok)
++        return AVERROR(EINVAL);
++    pc->last_index = pc->index;
++    if (plan.out_action != 1)
++        *buf_size = pc->overread_index = plan.out_length;
++    if (!plan.out_action)
++        return 0;
++
++    size_t need = plan.out_need > INT_MAX ? SIZE_MAX : plan.out_need;
++    storage = need <= pc->buffer_size ? pc->buffer :
++              av_fast_realloc(pc->buffer, &pc->buffer_size, need);
++    if (!storage) {
++        av_log(NULL, AV_LOG_ERROR, "Failed to reallocate parser buffer to %"PRIu64"\n",
++               (uint64_t)plan.out_need);
++        pc->index = 0;
++        if (plan.out_action == 2)
++            *buf_size = pc->overread_index = 0;
++        return AVERROR(ENOMEM);
++    }
++    pc->buffer = storage;
++    if (!vive_parser_append(*buf, input_size, storage, pc->buffer_size, pc->index,
++                            plan.out_copy, plan.out_action == 1 ? padding : 0))
++        return AVERROR(EINVAL);
++    if (plan.out_action == 1) {
++        pc->index = plan.out_length;
++        return -1;
++    }
++
++    pc->index = 0;
++    *buf = storage;
++    if ((uint64_t)pc->last_index > plan.out_length) {
++        struct vive_parser_overread_result tail;
++        pc->overread = pc->last_index - plan.out_length;
++        tail = vive_parser_overread(storage, pc->buffer_size, pc->last_index,
++                                    pc->overread, pc->state, pc->state64);
++        if (!tail.ok)
++            return AVERROR(EINVAL);
++        pc->state = tail.out_short;
++        pc->state64 = tail.out_long;
++    }
++    return 0;
++}
++
++
++static inline int combine_checked(ParseContext *pc, int next, const uint8_t **buf,
++                                  int *buf_size)
++{
++    if (!pc->index && !pc->overread) {
++        struct vive_parser_borrow_result frame = vive_parser_borrow(next, *buf_size);
++        if (frame.ok) {
++            pc->last_index = 0;
++            *buf_size = pc->overread_index = frame.out_length;
++            return 0;
++        }
++    }
++    return combine_saved(pc, next, buf, buf_size);
++}
+--- /dev/null
++++ b/ports/ffmpeg/parser_combine/parser_combine_vive.h
+@@ -0,0 +1,8 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_PARSER_COMBINE_H
++#define VIVE_PARSER_COMBINE_H
++
++#include "value-results/vive_parser_carry.h"
++#include "value-results/vive_parser_overread.h"
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/parser_combine/registered.c
+@@ -0,0 +1,167 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Registered AVCodecParser exercise. The linker wraps the actual shared helper
++ * for parity runs. The timing binary leaves both calls unwrapped. */
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavcodec/avcodec.h"
++#include "libavcodec/codec_desc.h"
++#include "libavcodec/parser.h"
++#include "libavutil/mem.h"
++
++static unsigned calls, partial, owned, borrowed, negative, carry, growth, injected;
++static unsigned frames, input_calls, fail_growth;
++static uint64_t bytes;
++static int trace;
++static FILE *payload;
++
++#ifdef OBSERVE
++static int combining;
++int __real_ff_combine_frame(ParseContext *, int, const uint8_t **, int *);
++void *__real_av_fast_realloc(void *, unsigned *, size_t);
++
++void *__wrap_av_fast_realloc(void *p, unsigned *size, size_t need)
++{
++    if (combining && need > *size && ++growth == fail_growth) {
++        injected++;
++        return __real_av_fast_realloc(p, size, SIZE_MAX);
++    }
++    return __real_av_fast_realloc(p, size, need);
++}
++
++int __wrap_ff_combine_frame(ParseContext *pc, int next, const uint8_t **buf, int *size)
++{
++    const uint8_t *input = *buf, *saved = pc->buffer;
++    int before = pc->index, in = *size, old_overread = pc->overread, ret;
++
++    combining = 1;
++    ret = __real_ff_combine_frame(pc, next, buf, size);
++    combining = 0;
++    calls++;
++    partial += ret == -1;
++    borrowed += ret == 0 && *buf == input;
++    owned += ret == 0 && *buf != input;
++    negative += next < 0 && next != END_NOT_FOUND;
++    carry += old_overread > 0;
++    if (trace) {
++        printf("join %d %d %d %d -> %d %d %d %d %u %d %d %08"PRIx32" %016"PRIx64" %d %d",
++               next, in, before, old_overread, ret, *size, pc->index, pc->last_index,
++               pc->buffer_size, pc->overread, pc->overread_index, pc->state, pc->state64,
++               *buf == input, ret != AVERROR(ENOMEM) || saved == pc->buffer);
++        if (ret == -1 || (ret == 0 && *buf != input)) {
++            int end = ret == -1 ? pc->index : *size;
++            printf(" padding=");
++            for (int i = 0; i < AV_INPUT_BUFFER_PADDING_SIZE; i++)
++                printf("%02x", pc->buffer[end + i]);
++        }
++        putchar('\n');
++    }
++    return ret;
++}
++#endif
++
++static void output(AVCodecParserContext *pc, int offset, int used, uint8_t *p, int n)
++{
++    if (trace)
++        printf("api %d %d %d %"PRId64" %"PRId64" %"PRId64" %d %d %d\n",
++               offset, used, n, pc->cur_offset, pc->frame_offset, pc->next_frame_offset,
++               pc->duration, pc->pict_type, pc->key_frame);
++    if (n > 0) {
++        frames++;
++        bytes += n;
++        if (payload && fwrite(p, 1, n, payload) != (size_t)n)
++            exit(4);
++    }
++}
++
++static void parse(enum AVCodecID id, const uint8_t *data, int length,
++                  int chunk, uint8_t *scratch)
++{
++    static const int schedule[] = { 1, 2, 3, 5, 8, 13, 21, 34, 55, 144, 233, 377, 610 };
++    AVCodecParserContext *pc = av_parser_init(id);
++    AVCodecContext *ctx = avcodec_alloc_context3(NULL);
++    int offset = 0, seq = 0;
++
++    if (!pc || !ctx)
++        exit(5);
++    ctx->codec_id = id;
++    ctx->codec_type = avcodec_get_type(id);
++    while (offset < length) {
++        int n = chunk ? chunk : schedule[seq++ % (sizeof(schedule)/sizeof(*schedule))];
++        int consumed = 0, stalled = 0;
++        if (n > length - offset)
++            n = length - offset;
++        const uint8_t *input = data + offset;
++        if (offset + n != length) {
++            memcpy(scratch, input, n);
++            memset(scratch + n, 0, AV_INPUT_BUFFER_PADDING_SIZE);
++            input = scratch;
++        }
++        while (consumed < n) {
++            uint8_t *out;
++            int size;
++            int used = av_parser_parse2(pc, ctx, &out, &size, input + consumed, n - consumed,
++                                        offset, offset, offset + consumed);
++            input_calls++;
++            output(pc, offset + consumed, used, out, size);
++            if (used < 0 || used > n - consumed || (!used && ++stalled > 4)) {
++                fprintf(stderr, "stalled at %d/%d used=%d size=%d\n", offset+consumed,n,used,size);
++                exit(6);
++            }
++            if (used) stalled = 0;
++            consumed += used;
++        }
++        offset += n;
++    }
++    for (int i = 0; i < 4; i++) {
++        uint8_t *out;
++        int n;
++        int used = av_parser_parse2(pc, ctx, &out, &n, NULL, 0,
++                                    AV_NOPTS_VALUE, AV_NOPTS_VALUE, offset);
++        output(pc, offset, used, out, n);
++        if (!n) break;
++    }
++    av_parser_close(pc);
++    avcodec_free_context(&ctx);
++}
++
++int main(int argc, char **argv)
++{
++    if (argc != 8) {
++        fprintf(stderr, "usage: registered codec input chunk limit repeats failed-growth payload-or-dash\n");
++        return 2;
++    }
++    const AVCodecDescriptor *desc = avcodec_descriptor_get_by_name(argv[1]);
++    FILE *f = fopen(argv[2], "rb");
++    if (!desc || !f) return 3;
++    fseek(f, 0, SEEK_END);
++    int length = ftell(f), limit = atoi(argv[4]);
++    rewind(f);
++    if (limit > 0 && limit < length) length = limit;
++    uint8_t *data = av_mallocz((size_t)length + AV_INPUT_BUFFER_PADDING_SIZE);
++    uint8_t *scratch = av_malloc((size_t)length + AV_INPUT_BUFFER_PADDING_SIZE);
++    if (fread(data, 1, length, f) != (size_t)length) return 4;
++    fclose(f);
++    int chunk = atoi(argv[3]), repeats = atoi(argv[5]);
++    fail_growth = atoi(argv[6]);
++    if (strcmp(argv[7], "-")) payload = fopen(argv[7], "wb");
++    trace = getenv("COMBINE_TRACE") != NULL;
++    av_log_set_level(AV_LOG_QUIET);
++    struct timespec start, end;
++    clock_gettime(CLOCK_MONOTONIC, &start);
++    for (int i = 0; i < repeats; i++)
++        parse(desc->id, data, length, chunk, scratch);
++    clock_gettime(CLOCK_MONOTONIC, &end);
++    if (payload) fclose(payload);
++    printf("summary calls=%u partial=%u owned=%u borrowed=%u negative=%u carry=%u "
++           "growth=%u injected=%u frames=%u bytes=%"PRIu64" api=%u\n",
++           calls, partial, owned, borrowed, negative, carry, growth, injected, frames, bytes,input_calls);
++    if (!trace && !payload)
++        printf("elapsed_ns=%"PRId64"\n", (int64_t)(end.tv_sec-start.tv_sec)*1000000000+
++               (int64_t)end.tv_nsec-start.tv_nsec);
++    av_free(data);
++    av_free(scratch);
++    return 0;
++}
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)

@@ -1,0 +1,131 @@
+{
+  "registered": {
+    "mp3/fragmented": {
+      "frames": 211,
+      "bytes": 131072,
+      "api": 1346,
+      "trace_sha256": "c1964c00463a330d8fef78ccc2d23a99ff58cde2cbf71f33e082f76953d389fd",
+      "payload_sha256": "949456b1f4516be9240be84411e1f956515f8f3e74aa17f8d7df05043d492d53"
+    },
+    "mp3/contiguous": {
+      "frames": 211,
+      "bytes": 131072,
+      "api": 211,
+      "trace_sha256": "f5653ac7147abcd6dff032c4065edcb17d3191f699d681f8de86226adcc10985",
+      "payload_sha256": "949456b1f4516be9240be84411e1f956515f8f3e74aa17f8d7df05043d492d53"
+    },
+    "adpcm_adx/fragmented": {
+      "frames": 1034,
+      "bytes": 37260,
+      "api": 1350,
+      "trace_sha256": "773df06e2d63caa4061b38073119c8983378e91961ea1e479e106f8818e57c64",
+      "payload_sha256": "93c5e14ed6ec6b943f702ffc9610e122c2491f61c2c8a9f1a892615609fb38b6"
+    },
+    "adpcm_adx/contiguous": {
+      "frames": 1034,
+      "bytes": 37260,
+      "api": 1034,
+      "trace_sha256": "395464e407f44846751f4328f8b7c99500edcba089e527ab768c83dbdd4ec45d",
+      "payload_sha256": "93c5e14ed6ec6b943f702ffc9610e122c2491f61c2c8a9f1a892615609fb38b6"
+    },
+    "h264/fragmented": {
+      "frames": 20,
+      "bytes": 131072,
+      "api": 1157,
+      "trace_sha256": "38db532bf6ea117326dcaa78f99d7ba33b03b2a98d283ff7939b1c8fa489cb36",
+      "payload_sha256": "8c53e3316f368d87815feda54c8165db447cca109fd17721afb29e2bdfc67c89"
+    },
+    "h264/contiguous": {
+      "frames": 20,
+      "bytes": 131072,
+      "api": 20,
+      "trace_sha256": "815fb5d300e274e01f1f0b592bf1dbada17656ac549d3f9fed8324e99a0d67f7",
+      "payload_sha256": "8c53e3316f368d87815feda54c8165db447cca109fd17721afb29e2bdfc67c89"
+    },
+    "png/fragmented": {
+      "frames": 3,
+      "bytes": 26802,
+      "api": 236,
+      "trace_sha256": "8a96aaac7b731d3e9e482ea917e114aca8153cfd3d323aca41f3a63155b31a77",
+      "payload_sha256": "21f4ba4914cdeb5988e75a18d7080be3d16cef544dad1efca36615daf530f898"
+    },
+    "png/contiguous": {
+      "frames": 3,
+      "bytes": 26802,
+      "api": 3,
+      "trace_sha256": "928de5e658b0c52ac801956a546298e36316454001caa5738a5dbb551a2831b8",
+      "payload_sha256": "21f4ba4914cdeb5988e75a18d7080be3d16cef544dad1efca36615daf530f898"
+    },
+    "qoi/fragmented": {
+      "frames": 3,
+      "bytes": 34188,
+      "api": 301,
+      "trace_sha256": "592ba510937c13f57248ae50d8d475ce3fc0689b8406bf940901310487092560",
+      "payload_sha256": "b194e3a5608efeb50bd2448f8f4a4e1f0b7553badbd4280a991958de1f2364be"
+    },
+    "qoi/contiguous": {
+      "frames": 3,
+      "bytes": 34188,
+      "api": 3,
+      "trace_sha256": "687674008eab504e29261c757a6c2015e17520645c1efeb37aa5d9f7bd223ab5",
+      "payload_sha256": "b194e3a5608efeb50bd2448f8f4a4e1f0b7553badbd4280a991958de1f2364be"
+    },
+    "mlp/fragmented": {
+      "frames": 192,
+      "bytes": 16374,
+      "api": 332,
+      "trace_sha256": "715fe3bbb41f1ba25e587e9851148646cef72d917e99abdef7b8906f282c96a3",
+      "payload_sha256": "0992da86d35100ec26512406d14b3c4d7e04844aa86c33bdb2898b132a5dc68f"
+    },
+    "mlp/contiguous": {
+      "frames": 192,
+      "bytes": 16374,
+      "api": 193,
+      "trace_sha256": "3bd63fdd96b5b6a6a32b6b8c0132d85bafe9f99dab8e1e935d66a292652b3130",
+      "payload_sha256": "0992da86d35100ec26512406d14b3c4d7e04844aa86c33bdb2898b132a5dc68f"
+    },
+    "mpeg2video/fragmented": {
+      "frames": 6,
+      "bytes": 126949,
+      "api": 1108,
+      "trace_sha256": "a595cdaa18fa79cab317034c49e6dcf3185f9c3dc1fdc117647707de74f729ff",
+      "payload_sha256": "804c45d57cd9d2be7d533194a8875802220c857bc23fd97e453aa50f41e47700"
+    },
+    "mpeg2video/contiguous": {
+      "frames": 6,
+      "bytes": 126949,
+      "api": 6,
+      "trace_sha256": "e7635309358fd02dea2cbb64c3e2bb37dbc71b335bf9473a9c5541f1cf9502d0",
+      "payload_sha256": "804c45d57cd9d2be7d533194a8875802220c857bc23fd97e453aa50f41e47700"
+    }
+  },
+  "installed": {
+    "adpcm_adx": {
+      "bytes": 37260,
+      "frames": 1034,
+      "payload_sha256": "93c5e14ed6ec6b943f702ffc9610e122c2491f61c2c8a9f1a892615609fb38b6"
+    },
+    "h264": {
+      "bytes": 155598,
+      "frames": 24,
+      "payload_sha256": "1fdf1cc18d39e57c67209a0e6f2e0c8cd8ca17c98f859eb49fae93eea0001c33"
+    },
+    "mp3": {
+      "bytes": 239970,
+      "frames": 384,
+      "payload_sha256": "68355987ed1b08ab0633414b04744ff0fc7fd06ec510c8c3ef9a661880f8fe3f"
+    }
+  },
+  "historical_callgrind_ir": {
+    "official": {
+      "stock": 123889,
+      "prior": 320230,
+      "selected": 206950
+    },
+    "git": {
+      "stock": 123889,
+      "prior": 320230,
+      "selected": 206950
+    }
+  }
+}

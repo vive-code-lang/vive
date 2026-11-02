@@ -1,0 +1,25 @@
+--- a/ports/ffmpeg/parser_combine/registered.c
++++ b/ports/ffmpeg/parser_combine/registered.c
+@@ -149,11 +149,13 @@
+     if (strcmp(argv[7], "-")) payload = fopen(argv[7], "wb");
+     trace = getenv("COMBINE_TRACE") != NULL;
+     av_log_set_level(AV_LOG_QUIET);
+-    struct timespec start, end;
++    struct timespec start, end, cpu_start, cpu_end;
++    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &cpu_start);
+     clock_gettime(CLOCK_MONOTONIC, &start);
+     for (int i = 0; i < repeats; i++)
+         parse(desc->id, data, length, chunk, scratch);
+     clock_gettime(CLOCK_MONOTONIC, &end);
++    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &cpu_end);
+     if (payload) fclose(payload);
+     printf("summary calls=%u partial=%u owned=%u borrowed=%u negative=%u carry=%u "
+            "growth=%u injected=%u frames=%u bytes=%"PRIu64" api=%u\n",
+@@ -161,6 +163,7 @@
+     if (!trace && !payload)
+         printf("elapsed_ns=%"PRId64"\n", (int64_t)(end.tv_sec-start.tv_sec)*1000000000+
+                (int64_t)end.tv_nsec-start.tv_nsec);
++    printf("cpu_ns=%"PRId64"\n", (int64_t)(cpu_end.tv_sec-cpu_start.tv_sec)*1000000000+cpu_end.tv_nsec-cpu_start.tv_nsec);
+     av_free(data);
+     av_free(scratch);
+     return 0;
