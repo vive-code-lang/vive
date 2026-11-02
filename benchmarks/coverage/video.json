@@ -2516,5 +2516,28 @@
         "instructions"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-mjpeg-cli-artifacts",
+    "source": "29203fb2a:ports/ffmpeg/mjpeg/linux/ad82.json",
+    "title": "Complete ad82 Vive MJPEG CLI ordinary and sanitizer ELF extents",
+    "metrics": [
+      "ordinary full CLI binary bytes",
+      "ASan/UBSan full CLI binary bytes"
+    ],
+    "cases": [],
+    "evidence": [
+      "29203fb2a:ports/ffmpeg/mjpeg/linux/ad82.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/mjpeg_cli_artifacts.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/mjpeg-cli-artifacts.json.gz"
+    ],
+    "scope": "Issue the complete public ad82 application with compiler 36494b009. The ordinary executable matches 551,880 bytes. The sanitizer executable measured 3,719,888 in the full build path and reproduced the historical 3,711,696 with only its generated C/output directory shortened. The original directory spelling is unrecorded. Both sanitizer layouts passed the four complete gray outputs and four malformed refusals.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/mjpeg_cli_artifacts.py"
+      ]
+    }
   }
 ]
