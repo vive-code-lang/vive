@@ -1,6 +1,7 @@
 """Materialize the Vive slices in a fresh checkout of the pinned Rust DefraDB."""
 
 import argparse
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,7 +25,7 @@ def compile_checked_archive(crate: Path, core: Path, module: Path, procedure: st
         with source.open("w") as output:
             subprocess.run([compiler, "export", module, procedure, symbol], stdout=output, check=True)
     obj = source.with_suffix(".o")
-    subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
+    subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
                     "-c", source, "-o", obj], check=True)
     subprocess.run(["ar", "rcs", native / f"lib{symbol}.a", obj], check=True)
 
@@ -141,7 +142,7 @@ def install_native_query(checkout: Path, core: Path) -> None:
     objects = []
     for source in [*sources, runtime / "runtime.c"]:
         obj = native / f"{source.stem}.o"
-        subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-pthread", "-I", runtime,
+        subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-fPIC", "-pthread", "-I", runtime,
                         "-c", source, "-o", obj], check=True)
         objects.append(obj)
     subprocess.run(["ar", "rcs", native / "libvive_query.a", *objects], check=True)
@@ -197,7 +198,7 @@ def install_native_archive(crate: Path, core: Path, exports: list[tuple[str, Pat
             subprocess.run([core / ".lake/build/bin/nativeC", "export", program,
                             procedure, f"vive_{entry}"], stdout=output, check=True)
         obj = native / f"{entry}.o"
-        subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
+        subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
                         "-c", source, "-o", obj], check=True)
         objects.append(obj)
     subprocess.run(["ar", "rcs", native / f"libvive_{crate.name}.a", *objects], check=True)
