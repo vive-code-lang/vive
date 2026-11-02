@@ -21,7 +21,8 @@ def saved(name):
         return json.load(src)
 
 
-def compiler(args, role, tool="nativeC"):
+def source_tree(args, role):
+    """Restore the original Core sources without choosing a compiler executable."""
     spec = CONFIG["issuers"][role]
     if role in args.compilers:
         core = args.compilers[role]
@@ -48,6 +49,11 @@ def compiler(args, role, tool="nativeC"):
                         apply_patch(tree, data, "--whitespace=nowarn")
                     tree.rename(target)
         core = target / "core"
+    return core
+
+
+def compiler(args, role, tool="nativeC"):
+    core = source_tree(args, role)
     program = core / ".lake/build/bin" / tool
     if program.is_file():
         return core, program
