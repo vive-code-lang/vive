@@ -18,3 +18,5 @@ The instruction count is the difference between marked batches of 128 and 256 co
 The M5 post/pre ratios were 1.006 and 1.000. Direct output was 1.553× and 1.581× faster than stock post, and the explicit zero-depth branch was 1.659× and 1.912× faster. The general lowering opportunity is to forward outputs whose checked writes occur only on success, provided that aliasing preserves the public failure behavior. The constant branch demonstrates the cost of this specific empty path.
 
 Use `./benchmarks/bench study core-activation-output-staging -- --built /tmp/activation-build --full --blocks 12 --seeds 4107 7112026`. Add `--counter` on Linux to collect the marked instruction counts. [Raw comparisons](core-activation-output-staging.json.gz)
+
+The two final Xeon seeds and both M5 seeds each use 12 paired blocks. The zero-depth output-array cost is tracked in [issue #205](https://github.com/vive-code-lang/vive/issues/205).
