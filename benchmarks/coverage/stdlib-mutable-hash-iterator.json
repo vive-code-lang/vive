@@ -1,0 +1,243 @@
+[
+  {
+    "id": "hash-map-mut-instructions",
+    "source": "904a86cbce:core/bench/map-mut/cost.py",
+    "title": "Whole call and mutable hash-map key/value edit worker",
+    "metrics": [
+      "whole-call guest instructions",
+      "mutable worker guest instructions",
+      "complete key-indexed output image"
+    ],
+    "cases": [
+      "hash-map-mut-word-keys-values-dense-inspect",
+      "hash-map-mut-word-keys-values-dense-edit",
+      "hash-map-mut-word-keys-values-dense-replace",
+      "hash-map-mut-word-keys-values-dense-first-16",
+      "hash-map-mut-word-keys-values-sparse-inspect",
+      "hash-map-mut-word-keys-values-sparse-edit",
+      "hash-map-mut-word-keys-values-sparse-replace",
+      "hash-map-mut-word-keys-values-sparse-first-16",
+      "hash-map-mut-word-values-dense-inspect",
+      "hash-map-mut-word-values-dense-edit",
+      "hash-map-mut-word-values-dense-replace",
+      "hash-map-mut-word-values-dense-first-16",
+      "hash-map-mut-word-values-sparse-inspect",
+      "hash-map-mut-word-values-sparse-edit",
+      "hash-map-mut-word-values-sparse-replace",
+      "hash-map-mut-word-values-sparse-first-16",
+      "hash-map-mut-owner-keys-values-dense-inspect",
+      "hash-map-mut-owner-keys-values-dense-edit",
+      "hash-map-mut-owner-keys-values-dense-replace",
+      "hash-map-mut-owner-keys-values-dense-first-16",
+      "hash-map-mut-owner-keys-values-sparse-inspect",
+      "hash-map-mut-owner-keys-values-sparse-edit",
+      "hash-map-mut-owner-keys-values-sparse-replace",
+      "hash-map-mut-owner-keys-values-sparse-first-16",
+      "hash-map-mut-owner-values-dense-inspect",
+      "hash-map-mut-owner-values-dense-edit",
+      "hash-map-mut-owner-values-dense-replace",
+      "hash-map-mut-owner-values-dense-first-16",
+      "hash-map-mut-owner-values-sparse-inspect",
+      "hash-map-mut-owner-values-sparse-edit",
+      "hash-map-mut-owner-values-sparse-replace",
+      "hash-map-mut-owner-values-sparse-first-16"
+    ],
+    "evidence": [
+      "core/bench/map-mut/results/instructions.tsv",
+      "core/bench/map-mut/results/scan-trials.tsv",
+      "benchmarks/studies/stdlib/map_mutation/source/originals.json.gz",
+      "benchmarks/studies/stdlib/map_mutation/README.md",
+      "benchmarks/studies/stdlib/map_mutation/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/mutable-hash-iterator.json.gz"
+    ],
+    "scope": "The original word and owning maps lend keys and move or replace values. Whole-call and worker counts preserve separate regions. The historical scan comparison keeps each of the six real source treatments.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/map_mutation/measure.py",
+        "instructions"
+      ]
+    }
+  },
+  {
+    "id": "hash-map-mut-scan-policies",
+    "source": "904a86cbce:core/bench/map-mut/cost.py",
+    "title": "Mutable hash-map iterator scan policies",
+    "metrics": [
+      "mutable worker guest instructions",
+      "complete key-indexed output image"
+    ],
+    "cases": [
+      "hash-map-mut-word-keys-values-dense-inspect",
+      "hash-map-mut-word-keys-values-dense-edit",
+      "hash-map-mut-word-keys-values-dense-replace",
+      "hash-map-mut-word-keys-values-dense-first-16",
+      "hash-map-mut-word-keys-values-sparse-inspect",
+      "hash-map-mut-word-keys-values-sparse-edit",
+      "hash-map-mut-word-keys-values-sparse-replace",
+      "hash-map-mut-word-keys-values-sparse-first-16",
+      "hash-map-mut-word-values-dense-inspect",
+      "hash-map-mut-word-values-dense-edit",
+      "hash-map-mut-word-values-dense-replace",
+      "hash-map-mut-word-values-dense-first-16",
+      "hash-map-mut-word-values-sparse-inspect",
+      "hash-map-mut-word-values-sparse-edit",
+      "hash-map-mut-word-values-sparse-replace",
+      "hash-map-mut-word-values-sparse-first-16",
+      "hash-map-mut-owner-keys-values-dense-inspect",
+      "hash-map-mut-owner-keys-values-dense-edit",
+      "hash-map-mut-owner-keys-values-dense-replace",
+      "hash-map-mut-owner-keys-values-dense-first-16",
+      "hash-map-mut-owner-keys-values-sparse-inspect",
+      "hash-map-mut-owner-keys-values-sparse-edit",
+      "hash-map-mut-owner-keys-values-sparse-replace",
+      "hash-map-mut-owner-keys-values-sparse-first-16",
+      "hash-map-mut-owner-values-dense-inspect",
+      "hash-map-mut-owner-values-dense-edit",
+      "hash-map-mut-owner-values-dense-replace",
+      "hash-map-mut-owner-values-dense-first-16",
+      "hash-map-mut-owner-values-sparse-inspect",
+      "hash-map-mut-owner-values-sparse-edit",
+      "hash-map-mut-owner-values-sparse-replace",
+      "hash-map-mut-owner-values-sparse-first-16"
+    ],
+    "evidence": [
+      "core/bench/map-mut/results/instructions.tsv",
+      "core/bench/map-mut/results/scan-trials.tsv",
+      "benchmarks/studies/stdlib/map_mutation/source/originals.json.gz",
+      "benchmarks/studies/stdlib/map_mutation/README.md",
+      "benchmarks/studies/stdlib/map_mutation/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/mutable-hash-iterator.json.gz"
+    ],
+    "scope": "The original word and owning maps lend keys and move or replace values. Whole-call and worker counts preserve separate regions. The historical scan comparison keeps each of the six real source treatments.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/map_mutation/measure.py",
+        "scans"
+      ]
+    }
+  },
+  {
+    "id": "hash-map-mut-placement-clock",
+    "source": "904a86cbce:core/bench/map-mut/results/elapsed.tsv",
+    "title": "Prepared mutable hash-map worker on both original link placements",
+    "metrics": [
+      "marked wall nanoseconds per populated map traversal",
+      "paired elapsed ratios and interquartile ranges"
+    ],
+    "cases": [
+      "hash-map-mut-word-keys-values-dense-inspect",
+      "hash-map-mut-word-keys-values-dense-edit",
+      "hash-map-mut-word-keys-values-dense-replace",
+      "hash-map-mut-word-keys-values-dense-first-16",
+      "hash-map-mut-word-keys-values-sparse-inspect",
+      "hash-map-mut-word-keys-values-sparse-edit",
+      "hash-map-mut-word-keys-values-sparse-replace",
+      "hash-map-mut-word-keys-values-sparse-first-16",
+      "hash-map-mut-word-values-dense-inspect",
+      "hash-map-mut-word-values-dense-edit",
+      "hash-map-mut-word-values-dense-replace",
+      "hash-map-mut-word-values-dense-first-16",
+      "hash-map-mut-word-values-sparse-inspect",
+      "hash-map-mut-word-values-sparse-edit",
+      "hash-map-mut-word-values-sparse-replace",
+      "hash-map-mut-word-values-sparse-first-16",
+      "hash-map-mut-owner-keys-values-dense-inspect",
+      "hash-map-mut-owner-keys-values-dense-edit",
+      "hash-map-mut-owner-keys-values-dense-replace",
+      "hash-map-mut-owner-keys-values-dense-first-16",
+      "hash-map-mut-owner-keys-values-sparse-inspect",
+      "hash-map-mut-owner-keys-values-sparse-edit",
+      "hash-map-mut-owner-keys-values-sparse-replace",
+      "hash-map-mut-owner-keys-values-sparse-first-16",
+      "hash-map-mut-owner-values-dense-inspect",
+      "hash-map-mut-owner-values-dense-edit",
+      "hash-map-mut-owner-values-dense-replace",
+      "hash-map-mut-owner-values-dense-first-16",
+      "hash-map-mut-owner-values-sparse-inspect",
+      "hash-map-mut-owner-values-sparse-edit",
+      "hash-map-mut-owner-values-sparse-replace",
+      "hash-map-mut-owner-values-sparse-first-16"
+    ],
+    "evidence": [
+      "core/bench/map-mut/results/elapsed.tsv",
+      "benchmarks/studies/stdlib/map_mutation/source/originals.json.gz",
+      "benchmarks/studies/stdlib/map_mutation/source/clock-products.py",
+      "benchmarks/studies/stdlib/map_mutation/README.md",
+      "benchmarks/studies/stdlib/map_mutation/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/mutable-hash-iterator.json.gz"
+    ],
+    "scope": "Fresh word and owning maps with 65,536 residents. The original whole-map setup and final complete output checks surround a clock around edit_keys or edit_values. Two original link placements and three independent comparison arms preserve sixty cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/map_mutation/clock.py"
+      ]
+    }
+  },
+  {
+    "id": "hash-map-mut-resident-controls",
+    "source": "benchmarks/studies/stdlib/map_mutation/source/resident.c.in",
+    "title": "Resident and vacated mutable hash-map buckets",
+    "metrics": [
+      "whole-call guest instructions",
+      "mutation-worker guest instructions",
+      "complete edited-map digest"
+    ],
+    "cases": [
+      "hash-map-mut-word-keys-values-dense-inspect",
+      "hash-map-mut-word-keys-values-dense-edit",
+      "hash-map-mut-word-keys-values-dense-replace",
+      "hash-map-mut-word-keys-values-dense-first-16",
+      "hash-map-mut-word-keys-values-sparse-inspect",
+      "hash-map-mut-word-keys-values-sparse-edit",
+      "hash-map-mut-word-keys-values-sparse-replace",
+      "hash-map-mut-word-keys-values-sparse-first-16",
+      "hash-map-mut-word-values-dense-inspect",
+      "hash-map-mut-word-values-dense-edit",
+      "hash-map-mut-word-values-dense-replace",
+      "hash-map-mut-word-values-dense-first-16",
+      "hash-map-mut-word-values-sparse-inspect",
+      "hash-map-mut-word-values-sparse-edit",
+      "hash-map-mut-word-values-sparse-replace",
+      "hash-map-mut-word-values-sparse-first-16",
+      "hash-map-mut-owner-keys-values-dense-inspect",
+      "hash-map-mut-owner-keys-values-dense-edit",
+      "hash-map-mut-owner-keys-values-dense-replace",
+      "hash-map-mut-owner-keys-values-dense-first-16",
+      "hash-map-mut-owner-keys-values-sparse-inspect",
+      "hash-map-mut-owner-keys-values-sparse-edit",
+      "hash-map-mut-owner-keys-values-sparse-replace",
+      "hash-map-mut-owner-keys-values-sparse-first-16",
+      "hash-map-mut-owner-values-dense-inspect",
+      "hash-map-mut-owner-values-dense-edit",
+      "hash-map-mut-owner-values-dense-replace",
+      "hash-map-mut-owner-values-dense-first-16",
+      "hash-map-mut-owner-values-sparse-inspect",
+      "hash-map-mut-owner-values-sparse-edit",
+      "hash-map-mut-owner-values-sparse-replace",
+      "hash-map-mut-owner-values-sparse-first-16"
+    ],
+    "evidence": [
+      "core/bench/map-mut/results/instructions.tsv",
+      "core/bench/map-mut/results/scan-trials.tsv",
+      "benchmarks/studies/stdlib/map_mutation/source/originals.json.gz",
+      "benchmarks/studies/stdlib/map_mutation/README.md",
+      "benchmarks/studies/stdlib/map_mutation/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/mutable-hash-iterator.json.gz"
+    ],
+    "scope": "The original native C workers hold the map layout, search, key/value edits and output checks fixed. One moves the occupied bucket out and restores it. The other edits the bucket in place. Fourteen inputs have both whole and edited-worker counts for each treatment.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/map_mutation/measure.py",
+        "resident"
+      ]
+    }
+  }
+]
