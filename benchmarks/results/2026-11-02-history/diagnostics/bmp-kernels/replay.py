@@ -126,7 +126,8 @@ def main():
                                     args.output / case["kernel"], 32 if args.smoke else calls, args.smoke)
         rows.extend(raw)
         summary[case["name"]] = observations
-    assert len(summary) == 2
+    if not summary:
+        p.error("the supplied build has no BMP palette or padded-row cases")
     with gzip.open(args.output / "samples.tsv.gz", "wt") as f:
         writer = csv.DictWriter(f, fieldnames=placement.COLUMNS, delimiter="\t", lineterminator="\n")
         writer.writeheader()

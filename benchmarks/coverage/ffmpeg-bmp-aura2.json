@@ -16,7 +16,9 @@
       "22de62de:ports/ffmpeg/bmp/palette-four-clock.json",
       "504f9d24:ports/ffmpeg/bmp/palette-four-clock.json",
       "benchmarks/studies/ffmpeg/reservation_products/images/bmp/qualification.json",
-      "benchmarks/studies/ffmpeg/reservation_products/images/bmp/measurements.tsv"
+      "benchmarks/studies/ffmpeg/reservation_products/images/bmp/measurements.tsv",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/bmp-native.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/bmp-rust-word.json.gz"
     ],
     "cases": [
       "bmp-pal8-256",
