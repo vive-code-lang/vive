@@ -1,0 +1,5 @@
+# Validate the 19 stored title strings
+
+The native case calls the historical `valid_utf8` procedure on all 1,262,869 bytes of the original title corpus. The C++ control skips 32-byte ASCII runs and checks the scalar range and continuation bytes of each multibyte sequence. Rust uses the same standard-library predicate as the original product receiver. Decompression and malformed-input checks run before timing. The registered `defradb-stored-title-utf8` study also retains the original page-guard client and its mixed-width and four-byte comparison inputs.
+
+The two M5 Max post/pre medians were 0.980 and 0.996. The Xeon 8573C medians were 1.015 and 1.146. Only the second Xeon seed had a 95% interval above one, and the before/after linked procedures had identical instructions at the same address. The two-seed comparison did not establish a repeatable 5% regression. Post/Rust medians ranged from 0.571 to 0.804 across the two hosts. [Per-seed timings, controls and source-host receipts](../../../../results/2026-11-02-history/evidence/defradb/stored-title-native.json.gz)
