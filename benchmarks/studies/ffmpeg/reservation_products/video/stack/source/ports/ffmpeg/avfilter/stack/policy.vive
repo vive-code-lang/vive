@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg CPU video stacking, Copyright (c) 2015 Paul B Mahol.
+import storage
+import ../../../../core/std/ascii_prefix.vive
+
+private foreign trusted nounwind proc color c ff_vive_stack_color in job:word parsed?:word ok = parsed err =
+private foreign trusted nounwind proc rate c ff_vive_stack_rate in job:word index:word num?:word den?:word ok = num den err =
+
+# The input pad count follows the grid when supplied, including the horizontal
+# two-input default. Parse fill before reporting a conflicting or absent layout.
+proc stack_options in job:word name:bytes fill:bytes layout:word rows:word cols:word count:word vertical?:word horizontal?:word out_rows?:word out_cols?:word inputs?:word filled?:word problem?:word ok = vertical horizontal out_rows out_cols inputs filled problem err =
+  locals n:word hit:word parsed?:word enabled:word reason:word v:word h:word
+  set v 0
+  set h 0
+  set reason 0
+  set enabled 0
+  set hit 0
+  bytes.len n name
+  eq n 6 else finish
+  call ascii_prefix name 0 "vstack" 0 hit ?
+  eq hit 1 -> upright check_horizontal
+upright: set v 1
+  jump finish
+check_horizontal: call ascii_prefix name 0 "hstack" 0 hit ?
+  eq hit 1 -> sideways check_custom
+sideways: set h 1
+  jump finish
+check_custom: call ascii_prefix name 0 "xstack" 0 hit ?
+  eq hit 1 else finish
+  bytes.len n fill
+  eq n 4 -> none parse
+none: call ascii_prefix fill 0 "none" 0 hit ?
+  eq hit 1 -> grid parse
+parse: call color job parsed ?
+  set enabled parsed
+grid: eq rows 0 -> no_grid columns
+columns: eq cols 0 -> no_grid sized
+sized: eq layout 0 -> product conflict
+conflict: set reason 1
+  jump finish
+product: mul n rows cols
+  le n 0x7fffffff -> use_grid oversize
+use_grid: set count n
+  jump finish
+oversize: set reason 3
+  jump finish
+no_grid: eq layout 0 -> default_grid finish
+default_grid: eq count 2 -> two missing
+two: set rows 1
+  set cols 2
+  jump finish
+missing: set reason 2
+finish: set vertical v
+  set horizontal h
+  set out_rows rows
+  set out_cols cols
+  set inputs count
+  set filled enabled
+  set problem reason
+  return ok
+end
+
+# Non-drawing filters accept ordinary software formats except paletted or
+# bitstream formats. Zero selects FFDraw's supported list when filling.
+proc stack_formats in filled:word bitstream:word hardware:word palette:word reject?:word ok = reject err =
+  eq filled 0 -> flags draw
+flags: or reject bitstream hardware
+  or reject reject palette
+  return ok
+draw: set reject 0
+  return ok
+end
+
+# Stop synchronized inputs on first EOF if shortest was requested. A rate
+# disagreement makes the output VFR even for equivalent unreduced fractions.
+proc stack_timing in job:word count:word num:word den:word shortest:word stop:word infinity:word variable?:word after?:word ok = variable after err =
+  locals i:word a?:word b?:word differing:word
+  set i 1
+  set differing 0
+next: lt i count else done
+  call rate job i a b ?
+  eq a num else mixed
+  eq b den else mixed
+  drop a
+  drop b
+  add i i 1
+  jump next
+mixed: set differing 1
+done: set variable differing
+  select.eq after shortest 0 infinity stop
+  return ok
+end

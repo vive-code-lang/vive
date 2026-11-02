@@ -1,0 +1,269 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's rectangular video stacks, Copyright (c) 2015 Paul B. Mahol.
+import storage
+import ../../../../core/std/byte_token.vive
+import ../../../../core/std/ascii.vive
+import ../../../../core/std/ascii_signed.vive
+
+private foreign trusted nounwind proc input c ff_vive_stack_input in job:word index:word w?:word h?:word ok = w h err =
+private foreign trusted nounwind proc place c ff_vive_stack_place in job:word index:word w:word h:word chroma_h:word x:word y:word chroma_y:word set_x:word set_y:word status?:word ok = status err =
+private foreign trusted nounwind proc mismatch c ff_vive_stack_mismatch in job:word reason:word index:word found:word expected:word ok = err =
+private foreign trusted nounwind proc shape c ff_vive_stack_shape in job:word index:word w:word h:word chroma_h:word status?:word ok = status err =
+private foreign trusted nounwind proc offset c ff_vive_stack_offset in job:word index:word x:word y:word chroma_y:word status?:word ok = status err =
+private foreign trusted nounwind proc range c ff_vive_stack_range in - ok - err -
+private foreign trusted nounwind proc scan_eof c ff_vive_stack_scan_eof in - ok - err -
+
+private proc chroma in value:word shift:word size?:word ok = size err =
+  locals mask:word
+  shl mask 1 shift
+  sub mask mask 1
+  add size value mask
+  shr size size shift
+  return ok
+end
+
+# The original decimal conversion uses the platform's signed long, then stores
+# the low 32 bits as an int. Trailing text after the digits is accepted.
+private proc number in text:bytes at:word bits:word out?:word ok = out err =
+  locals next:word value:word large:word sign:word end:word size:word
+  call ascii_signed text at 10 next value large ?
+  lt at next -> parsed empty
+empty: set end at
+  call ascii_skip_space text at end ?
+  bytes.len size text
+  eq end size else invalid
+  call scan_eof ?
+invalid: return err
+parsed:
+  eq bits 32 else narrowed
+  shr sign value 63
+  eq sign 0 -> positive negative
+positive: le value 0x7fffffff -> narrowed high
+high: set value 0x7fffffff
+  jump overflow
+negative: le 0xffffffff80000000 value -> narrowed low
+low: set value 0xffffffff80000000
+overflow: set large 1
+narrowed: eq large 0 else report
+  jump result
+report: call range ?
+result: sext out value 32
+  return ok
+end
+
+private proc term in job:word text:bytes index:word count:word bits:word value?:word ok = value err =
+  locals c:word ref:word w:word h:word
+  bytes.load c text 0 ?
+  eq c 119 -> dimension check_h
+check_h: eq c 104 -> dimension literal
+dimension: call number text 1 bits ref ?
+  lt ref count ?
+  eq ref index else read
+  return err
+read: call input job ref w h ?
+  select.eq value c 119 w h
+  return ok
+literal: call number text 0 bits ref ?
+  le ref 0x7fffffff ?
+  set value ref
+  return ok
+end
+
+# Each coordinate is a sum of integer literals or a different input’s width
+# or height. Empty '+' fields are skipped, as in the original tokenizer.
+private proc coordinate in job:word text:mutbytes index:word count:word bits:word value?:word ok = value err =
+  locals cursor:word first:word size:word sum:word addend:word
+  set cursor 0
+  set sum 0
+next: call byte_token text cursor 43 first size ?
+  eq size 0 -> done parse
+parse: call term job text[first,size] index count bits addend ?
+  add sum sum addend
+  le sum 0x7fffffff ?
+  drop addend
+  drop first
+  drop size
+  jump next
+done: set value sum
+  return ok
+end
+
+private proc tile in job:word text:mutbytes index:word count:word bits:word x?:word y?:word ok = x y err =
+  locals cursor:word first:word size:word left:word
+  set cursor 0
+  call byte_token text cursor 95 first size ?
+  lt 0 size ?
+  call coordinate job text[first,size] index count bits left ?
+  drop first
+  drop size
+  call byte_token text cursor 95 first size ?
+  lt 0 size ?
+  call coordinate job text[first,size] index count bits y ?
+  set x left
+  return ok
+end
+
+proc stack_layout in job:word layout:mutbytes count:word shift:word bits:word invalid:word width?:word height?:word result?:word ok = width height result err =
+  locals i:word cursor:word first:word size:word w:word h:word chroma_h:word chroma_y:word
+  locals x:word y:word right:word bottom:word total_w:word total_h:word status:word
+  set i 0
+  set cursor 0
+  set total_w 0
+  set total_h 0
+next: lt i count else done
+  call byte_token layout cursor 124 first size ?
+  lt 0 size else refuse
+  call input job i w h ?
+  call chroma h shift chroma_h ?
+  call shape job i w h chroma_h status ?
+  lt status 0x8000000000000000 else service_error
+  drop status
+  call tile job layout[first,size] i count bits x y else refuse
+  call chroma y shift chroma_y ?
+  call offset job i x y chroma_y status ?
+  lt status 0x8000000000000000 else service_error
+  add right x w
+  le right 0x7fffffff else refuse
+  add bottom y h
+  le bottom 0x7fffffff else refuse
+  le right total_w else grow_w
+  jump check_h
+grow_w: set total_w right
+check_h: le bottom total_h else grow_h
+  jump advance
+grow_h: set total_h bottom
+advance: drop first
+  drop size
+  drop w
+  drop h
+  drop x
+  drop y
+  drop chroma_h
+  drop chroma_y
+  drop status
+  add i i 1
+  jump next
+done: set width total_w
+  set height total_h
+  set result 0
+  return ok
+refuse: set result invalid
+  jump failed
+service_error: set result status
+failed: set width 0
+  set height 0
+  return ok
+end
+
+# Horizontal and vertical stacks are a single row or column. A grid also
+# requires every row to have the same total width and every tile in that row
+# to have the same height. Keep the FFmpeg diagnostics for each mode.
+proc stack_grid in job:word mode:word rows:word cols:word first_w:word first_h:word shift:word invalid:word width?:word height?:word result?:word ok = width height result err =
+  locals row:word column:word i:word x:word y:word total_w:word row_h:word w:word h:word
+  locals chroma_h:word chroma_y:word set_x:word set_y:word status:word
+  set row 0
+  set i 0
+  set y 0
+  set total_w 0
+next_row: lt row rows else done
+  call input job i w row_h ?
+  drop w
+  set column 0
+  set x 0
+next_tile: lt column cols else end_row
+  call input job i w h ?
+  eq mode 0 -> vertical other
+vertical: eq w first_w else wrong_width
+  jump position
+other: eq mode 1 -> horizontal grid
+horizontal: eq h first_h else wrong_height
+  jump position
+grid: eq h row_h else wrong_tile
+position: call chroma h shift chroma_h ?
+  call chroma y shift chroma_y ?
+  select.eq set_x mode 0 0 1
+  select.eq set_y mode 1 0 1
+  eq i 0 else install
+  eq mode 2 -> install first
+first: set set_x 0
+  set set_y 0
+install: call place job i w h chroma_h x y chroma_y set_x set_y status ?
+  lt status 0x8000000000000000 else service_error
+  drop status
+  drop chroma_h
+  drop chroma_y
+  add x x w
+  le x 0x7fffffff else refuse
+  drop w
+  drop h
+  add i i 1
+  add column column 1
+  jump next_tile
+end_row: add y y row_h
+  drop row_h
+  le y 0x7fffffff else refuse
+  eq row 0 -> first_row compare
+first_row: set total_w x
+  jump advance
+compare: eq x total_w else wrong_row
+advance: add row row 1
+  jump next_row
+done: set width total_w
+  set height y
+  set result 0
+  return ok
+wrong_width: call mismatch job 0 i w first_w ?
+  jump refuse
+wrong_height: call mismatch job 1 i h first_h ?
+  jump refuse
+wrong_tile: call mismatch job 2 i h row_h ?
+  jump refuse
+wrong_row: call mismatch job 3 row x total_w ?
+refuse: set result invalid
+  jump failed
+service_error: set result status
+failed: set width 0
+  set height 0
+  return ok
+end
+
+private foreign trusted nounwind proc rectangle c ff_vive_stack_rectangle in job:word input:word plane:word x?:word y?:word w?:word h?:word ok = x y w h err =
+
+# Only tiles with intersecting active bytes need to serialize their copy jobs.
+proc stack_collisions in job:word count:word planes:word shared?:word ok = shared err =
+  locals i:word j:word p:word x?:word y?:word w?:word h?:word xx?:word yy?:word ww?:word hh?:word end:word
+  set i 1
+input: lt i count else separate
+  set j 0
+pair: lt j i else advance
+  set p 0
+plane: lt p planes else next_pair
+  call rectangle job i p x y w h ?
+  call rectangle job j p xx yy ww hh ?
+  add end x w
+  lt xx end else next_plane
+  add end xx ww
+  lt x end else next_plane
+  add end y h
+  lt yy end else next_plane
+  add end yy hh
+  lt y end else next_plane
+  set shared 1
+  return ok
+next_plane: drop x
+  drop y
+  drop w
+  drop h
+  drop xx
+  drop yy
+  drop ww
+  drop hh
+  add p p 1
+  jump plane
+next_pair: add j j 1
+  jump pair
+advance: add i i 1
+  jump input
+separate: set shared 0
+  return ok
+end

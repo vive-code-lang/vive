@@ -1,0 +1,99 @@
+{
+  "id": "stack",
+  "title": "Registered horizontal, vertical and grid stacks",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "bf0da8bdaf621402b520030632a6e9cb2cf0ac6a",
+      "files": [
+        "core/std/ascii.vive",
+        "core/std/ascii_prefix.vive",
+        "core/std/ascii_signed.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_token.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/build.py",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/stack/build.py",
+        "ports/ffmpeg/avfilter/stack/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/stack/frame.vive",
+        "ports/ffmpeg/avfilter/stack/geometry.vive",
+        "ports/ffmpeg/avfilter/stack/policy.vive",
+        "ports/ffmpeg/avfilter/stack/stack_adapter.h",
+        "ports/ffmpeg/avfilter/stack/stack_frame_adapter.h",
+        "ports/ffmpeg/avfilter/stack/stack_policy_adapter.h",
+        "ports/ffmpeg/avfilter/stack/vive_stack.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "directory": "source",
+      "git_files": {
+        "2acadc8afec46f5652308fcd0ba526beaf5a7028": [
+          "core/std/byte_copy.vive"
+        ]
+      },
+      "patches": [
+        "../shared/stdlib/ascii-bf0da8bd.patch",
+        "../shared/stdlib/byte_io-bf0da8bd.patch"
+      ]
+    },
+    "previous": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "3cd4491fc1297456917f673144eb4edf799cd5d6",
+      "files": [
+        "core/std/ascii.vive",
+        "core/std/ascii_signed.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_token.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/build.py",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/stack/build.py",
+        "ports/ffmpeg/avfilter/stack/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/stack/frame.vive",
+        "ports/ffmpeg/avfilter/stack/geometry.vive",
+        "ports/ffmpeg/avfilter/stack/stack_adapter.h",
+        "ports/ffmpeg/avfilter/stack/stack_frame_adapter.h",
+        "ports/ffmpeg/avfilter/stack/vive_stack.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "directory": "previous",
+      "git_files": {
+        "2acadc8afec46f5652308fcd0ba526beaf5a7028": [
+          "core/std/byte_copy.vive",
+          "core/std/strided_disjoint.vive"
+        ]
+      },
+      "patches": [
+        "../shared/stdlib/ascii-bf0da8bd.patch",
+        "../shared/stdlib/byte_io-bf0da8bd.patch"
+      ]
+    }
+  },
+  "arms": {
+    "stock": "stock/registered",
+    "previous": "previous/registered",
+    "before": "before/registered",
+    "after": "after/registered"
+  },
+  "inputs": {},
+  "arm_sources": {
+    "previous": "previous"
+  },
+  "arm_issuers": {
+    "previous": "after"
+  },
+  "filter_object": "vf_stack",
+  "package": "avfilter/stack",
+  "macro": "CONFIG_LIBVIVE_STACK",
+  "scope": "The single-thread registered hstack, vstack and xstack graphs clock one complete output frame and compare every pixel outside the interval."
+}

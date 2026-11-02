@@ -1,0 +1,1 @@
+../../../../../source/ports/ffmpeg/avfilter/stack/stack_frame_adapter.h

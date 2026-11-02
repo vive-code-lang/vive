@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg CPU video stacking, Copyright (c) 2015 Paul B Mahol.
+import storage
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/strided_disjoint.vive
+
+resource StackFrame address:word
+private foreign trusted nounwind proc acquire c ff_vive_stack_acquire in job:word input:word status?:word ok = status err =
+private foreign trusted nounwind proc allocate c ff_vive_stack_allocate in job:word raw?:word ok = raw err =
+private foreign trusted nounwind proc plane c ff_vive_stack_view in job:word raw:word kind:word index:word plane:word base?:word width?:word rows?:word pitch?:word ok = base width rows pitch err =
+private foreign trusted nounwind proc prepare c ff_vive_stack_prepare in job:word raw:word ok = err =
+private foreign trusted nounwind proc execute c ff_vive_stack_execute in job:word raw:word jobs:word ok = err =
+private foreign trusted nounwind proc release c ff_vive_stack_release in raw:word ok = err =
+private foreign trusted nounwind proc submit c ff_vive_stack_submit in job:word raw:word status?:word ok = status err =
+
+private proc discard in frame:StackFrame ok - err -
+  locals raw:word
+  unpack frame raw
+  call release raw -> done done
+done: return ok
+end
+
+private proc publish in frame:StackFrame job:word status?:word ok job status err job
+  locals raw:word
+  unpack frame raw
+  call submit job raw status ?
+  return ok
+end
+
+# Output, source, and destination tile views are numbered 0, 1, and 2.
+# A source with intersecting read-only rows occupies one continuous interval.
+private proc compare_rows in job:word raw:word ak:word ai:word ap:word bk:word bi:word bp:word overlap?:word ok = overlap err =
+  locals a?:word aw?:word an?:word stride_a?:word b?:word bw?:word bn?:word stride_b?:word tail:word
+  locals kind:word index:word
+  set kind ak
+  set index ai
+  call plane job raw kind index ap a aw an stride_a ?
+  set kind bk
+  set index bi
+  call plane job raw kind index bp b bw bn stride_b ?
+  le bn 1 -> relation wide
+wide: lt stride_b bw else relation
+  sub tail bn 1
+  mul tail tail stride_b
+  add bw bw tail
+  set bn 1
+relation: call byte_rows_relation a aw an stride_a b bw bn stride_b overlap ?
+  return ok
+end
+
+# Check the actual writes when a source occupies an unused gap in the output.
+# A filled output writes the complete visible plane before the tiles are copied.
+private proc sources_disjoint in job:word raw:word count:word dst:word source:word src:word filled:word ok = err =
+  locals kind?:word i:word
+  call compare_rows job raw 0 0 dst 1 source src kind ?
+  lt kind 2 -> done maybe
+maybe: eq filled 0 ?
+  set i 0
+tile: lt i count else done
+  drop kind
+  call compare_rows job raw 2 i dst 1 source src kind ?
+  lt kind 2 ?
+  add i i 1
+  jump tile
+done: return ok
+end
+
+private proc validate in job:word raw:word count:word planes:word filled:word ok = err =
+  locals p:word q:word i:word kind?:word
+  set p 0
+output: lt p planes else done
+  set q 0
+other: lt q p else inputs
+  call compare_rows job raw 0 0 p 0 0 q kind ?
+  lt kind 2 ?
+  drop kind
+  add q q 1
+  jump other
+inputs: set i 0
+input: lt i count else advance
+  set q 0
+source: lt q planes else next_input
+  call sources_disjoint job raw count p i q filled ?
+  add q q 1
+  jump source
+next_input: add i i 1
+  jump input
+advance: add p p 1
+  jump output
+done: return ok
+end
+
+# FrameSync retains the input frames. The newly allocated frame moves to the
+# downstream filter, or drops locally if a checked operation fails.
+proc stack_frame in job:word count:word planes:word filled:word threads:word nomem:word invalid:word status?:word ok = status err =
+  locals i:word ret?:word raw?:word token:word out:StackFrame jobs:word
+  set i 0
+next: lt i count else create
+  call acquire job i ret ?
+  lt ret 0x8000000000000000 else refused
+  drop ret
+  add i i 1
+  jump next
+create: call allocate job raw else oom
+  set token raw
+  pack out token
+  call validate job raw count planes filled else bad
+  call prepare job raw else bad
+  le count threads -> inputs limited
+inputs: set jobs count
+  jump render
+limited: set jobs threads
+render: call execute job raw jobs else bad
+  call publish out job status ?
+  return ok
+bad: call discard out -> failed failed
+failed: set status invalid
+  return ok
+oom: set status nomem
+  return ok
+refused: set status ret
+  return ok
+end
+
+
+private foreign trusted nounwind proc tile_size c ff_vive_stack_tile_size in job:word input:word plane:word rows?:word bulk?:word ok = rows bulk err =
+private foreign trusted nounwind proc copy_run c ff_vive_stack_copy_run in job:word input:word plane:word row:word count:word ok = err =
+
+proc stack_copy in src:bytes dst:mutbytes count?:word ok = count err =
+  call byte_copy src dst count ?
+  return ok
+end
+
+proc stack_slice in job:word worker:word workers:word inputs:word planes:word ok = err =
+  locals i:word end:word rem:word p:word row:word rows?:word bulk?:word step:word
+  mul i inputs worker
+  divmod i rem i workers ?
+  add end worker 1
+  mul end inputs end
+  divmod end rem end workers ?
+input: lt i end else done
+  set p 0
+plane: lt p planes else next_input
+  call tile_size job i p rows bulk ?
+  set row 0
+  select.eq step bulk 0 1 rows
+copy: lt row rows else next_plane
+  call copy_run job i p row step ?
+  add row row step
+  jump copy
+next_plane: drop rows
+  drop bulk
+  add p p 1
+  jump plane
+next_input: add i i 1
+  jump input
+done: return ok
+end

@@ -1,0 +1,91 @@
+--- a/configure
++++ b/configure
+@@ -302,4 +302,5 @@
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
++  --enable-libvive-stack    enable checked CPU video stack geometry [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+@@ -2100,4 +2101,5 @@
+     libv4l2
+     libvmaf
++    libvive_stack
+     libvorbis
+     libvpx
+@@ -7439,4 +7441,6 @@
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
++enabled libvive_stack      && { require libvive_stack vive_stack.h "" -lvive_stack;
++                               avfilter_extralibs="$avfilter_extralibs libvive_stack_extralibs"; }
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+--- a/libavfilter/vf_stack.c
++++ b/libavfilter/vf_stack.c
+@@ -18,6 +18,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+ #include "libavutil/avstring.h"
+@@ -49,6 +50,9 @@
+     int is_vertical;
+     int is_horizontal;
+     int nb_planes;
++#if CONFIG_LIBVIVE_STACK
++    int tile_overlap;
++#endif
+     int nb_grid_columns;
+     int nb_grid_rows;
+     uint8_t fillcolor[4];
+@@ -143,6 +147,9 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_STACK
++#include <stack_frame_adapter.h>
++#else
+ static int process_slice(AVFilterContext *ctx, void *arg, int job, int nb_jobs)
+ {
+     StackContext *s = ctx->priv;
+@@ -195,6 +202,11 @@
+ 
+     return ff_filter_frame(outlink, out);
+ }
++#endif
++
++#if CONFIG_LIBVIVE_STACK
++#include <stack_adapter.h>
++#endif
+ 
+ static int config_output(AVFilterLink *outlink)
+ {
+@@ -213,6 +225,11 @@
+     if (!s->desc)
+         return AVERROR_BUG;
+ 
++#if CONFIG_LIBVIVE_STACK
++    ret = stack_geometry(ctx, &width, &height);
++    if (ret < 0)
++        return ret;
++#else
+     if (s->is_vertical) {
+         for (i = 0; i < s->nb_inputs; i++) {
+             AVFilterLink *inlink = ctx->inputs[i];
+@@ -415,7 +432,15 @@
+         }
+     }
+ 
++#endif
++
+     s->nb_planes = av_pix_fmt_count_planes(outlink->format);
++#if CONFIG_LIBVIVE_STACK
++    uint64_t shared;
++    if (!vive_stack_collisions((uintptr_t)ctx, s->nb_inputs, s->nb_planes, &shared))
++        return AVERROR(EINVAL);
++    s->tile_overlap = shared;
++#endif
+ 
+     outlink->w          = width;
+     outlink->h          = height;

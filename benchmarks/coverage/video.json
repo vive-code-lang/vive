@@ -2297,5 +2297,58 @@
         "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/artifacts.py"
       ]
     }
+  },
+  {
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/stack",
+    "cases": [],
+    "id": "ffmpeg-port-stack",
+    "title": "Registered FFmpeg hstack, vstack and xstack",
+    "metrics": [
+      "warm graph thread CPU ns per stack output frame",
+      "warm graph wall ns per stack output frame",
+      "whole process wall/user/system CPU",
+      "child page faults and context switches"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/stack/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/stack/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/stack-registered-clocks.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/snapshot-video-filters.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/filter-all-outputs.json.gz"
+    ],
+    "scope": "12 hstack/vstack/xstack, RGB24/YUV420P and 320×180/1280×720 cells. Run stock, previous, both public compiler issuers and the preserved original registered controls. CPU and wall intervals cover complete graph work with resident input and output AVFrames. Independent pixel checks run outside each reported timing interval. A separate registered build verifies every active pixel in every emitted image.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-stack"
+      ]
+    }
+  },
+  {
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/stack",
+    "cases": [],
+    "id": "ffmpeg-stack-guest-instructions",
+    "title": "Marked registered hstack, vstack and xstack guest instructions",
+    "metrics": [
+      "marked Callgrind guest instructions per stack output frame",
+      "complete active output bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/stack/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/filter_graphs.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/stack-guest-instructions.json.gz"
+    ],
+    "scope": "12 hstack/vstack/xstack, RGB24/YUV420P and 320×180/1280×720 cells. Preserve the actual Callgrind region from the original single-thread AVFilter client. Source-built and historical native programs compare the same complete output count and coordinates.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/filter_graphs.py",
+        "stack",
+        "instructions"
+      ]
+    }
   }
 ]
