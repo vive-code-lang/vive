@@ -376,7 +376,8 @@
         "first_backing_refusals": 72,
         "retries_with_original_owners": 36
       }
-    ]
+    ],
+    "issue": "https://github.com/vive-code-lang/vive/issues/7"
   },
   "map_trim": {
     "ns_per_map_default": [
@@ -610,7 +611,8 @@
         "trim_disabled": true,
         "brk_calls": 0
       }
-    ]
+    ],
+    "issue": "https://github.com/vive-code-lang/vive/issues/174"
   },
   "map_lookup": {
     "counts_at_64_entries_and_salt_5": [
@@ -712,7 +714,8 @@
         "role": "rust",
         "guest_instructions": 478094
       }
-    ]
+    ],
+    "issue": "https://github.com/vive-code-lang/vive/issues/127"
   },
   "borrowed_removal": {
     "ns_per_query": {
@@ -830,7 +833,8 @@
         "refused": true,
         "diagnostic": "/tmp/vive-perf-history/xatu-supplement/products/c-removal/source/after/removal/core/bench/packed-lookup/removal_live_key.vive: /tmp/vive-perf-history/xatu-supplement/products/c-removal/source/after/removal/core/bench/packed-lookup/removal_live_key.vive:8: 'map' has a live read span or reference (borrowed_resident_removal/3: call map_remove_ref<word,word> map key removed else refused)"
       }
-    ]
+    ],
+    "issue": "https://github.com/vive-code-lang/vive/issues/8"
   },
   "packed_directory": {
     "mixed_65536_ns": {
@@ -988,7 +992,8 @@
         "resident_owners": 30644,
         "previously_divided_leaf": 12
       }
-    ]
+    ],
+    "issue": "https://github.com/vive-code-lang/vive/issues/175"
   },
   "record_offsets": {
     "equal_ns_per_sort": {
@@ -1020,7 +1025,8 @@
     "equal_run_aware_over_rust": [
       3.0498,
       3.1739
-    ]
+    ],
+    "issue": "https://github.com/vive-code-lang/vive/issues/107"
   },
   "limits": [
     "Elapsed rows run on one Xeon and one physical core. The small split-only regions can be around one microsecond.",
