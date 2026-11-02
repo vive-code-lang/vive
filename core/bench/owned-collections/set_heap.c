@@ -13,7 +13,7 @@ extern void __libc_free(void *);
 
 enum { capacity = 1 << 20 };  // More than the largest trace's total allocations.
 static struct allocation { void *address; size_t bytes; } table[capacity];
-static size_t allocations, frees, payloads[2][4], live, peak;
+static size_t allocations, frees, payloads[2][4], live, peak, requested;
 static bool active;
 
 static struct allocation *entry(void *p) {
@@ -30,6 +30,7 @@ static void record(void *p, size_t bytes, bool zeroed) {
     assert(!a->bytes);
     a->address = p;
     a->bytes = bytes;
+    requested += bytes;
     live += bytes;
     if (peak < live) peak = live;
     // Both words must be written by the measured code before free.
@@ -80,7 +81,7 @@ void allocation_audit_begin(void) { active = true; }
 void allocation_audit_end(void) {
     active = false;
     assert(!live && allocations == frees);
-    fprintf(stderr, "%zu %zu %zu", allocations, frees, peak);
+    fprintf(stderr, "%zu %zu %zu %zu", allocations, frees, peak, requested);
     for (int lo = 0; lo < 2; ++lo)
         for (int hi = 0; hi < 4; ++hi) fprintf(stderr, " %zu", payloads[lo][hi]);
     fputc('\n', stderr);

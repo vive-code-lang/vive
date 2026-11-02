@@ -19,12 +19,12 @@ HERE = Path(__file__).resolve().parent
 WRAPPED = "malloc free open close read write pthread_create pthread_join vive_index".split()
 
 
-def instrument(out):
+def instrument(out, cc="clang"):
     # Redirect only unresolved calls in these two production objects. Keep the same
     # emitted kernel and static libc; allocations made inside libc stay outside the trace.
     subprocess.run(["ld", "-r", *("--wrap=" + name for name in WRAPPED), "host.o", "adapter.o",
                     "-o", "traced-host.o"], cwd=out, check=True)
-    subprocess.run(["clang", "-std=c11", "-O2", "-fno-builtin", "-pthread", "-static",
+    subprocess.run([cc, "-std=c11", "-O2", "-fno-builtin", "-pthread", "-static",
                     "-fuse-ld=bfd", "-Wl,--gc-sections,--build-id=none", HERE / "faults.c",
                     "traced-host.o", "vive.o", "-o", "host-faults"], cwd=out, check=True)
 
@@ -157,8 +157,8 @@ def exercise(out, scratch, mode, at, workers, want_rc, expected_output):
     return [name, result.returncode, jobs[0][0] if jobs else "-", log, held, io_log, detail or "-"]
 
 
-def run(out):
-    instrument(out)
+def run(out, cc="clang"):
+    instrument(out, cc)
     (out / "fault-traces").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out) as directory, (out / "faults.tsv").open("w") as f:
         scratch = Path(directory)

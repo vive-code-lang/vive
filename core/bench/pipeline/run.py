@@ -62,12 +62,12 @@ def build(out):
             w.writerow([exe, size, text, path.stat().st_size])
 
 
-def corpus(out):
+def corpus(out, job_count=1024, widths=(1, 7, 23, 79, 251, 769, 2047, 4093)):
     rng = random.Random(70031)
     jobs = []
-    for i in range(1024):
+    for i in range(job_count):
         kind = i % 16
-        n = rng.choice((1, 7, 23, 79, 251, 769, 2047, 4093))
+        n = rng.choice(widths)
         if kind == 0: n = 0
         packet = bytearray()
         for j in range(n):

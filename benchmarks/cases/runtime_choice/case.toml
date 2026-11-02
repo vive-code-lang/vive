@@ -1,0 +1,29 @@
+source = "core/bench/resource/escaping-choice/cost/table.vive"
+procedure = "choice_table"
+description = "Build an escaping table of one- or two-word owners and consume its rows in reverse."
+evidence = "core/bench/resource/escaping-choice/cost/README.md"
+cpp = "core/bench/resource/escaping-choice/cost/control.cpp"
+rust = "core/bench/resource/escaping-choice/cost/control.rs"
+cpp_symbol = "cpp_table"
+rust_symbol = "rust_table"
+
+[[cases]]
+name = "runtime-choice-short"
+shape = "short"
+unit = "row"
+units_per_call = 32
+probe_calls = 16
+
+[[cases]]
+name = "runtime-choice-alternating"
+shape = "alternating"
+unit = "row"
+units_per_call = 512
+probe_calls = 4
+
+[[cases]]
+name = "runtime-choice-mixed"
+shape = "mixed"
+unit = "row"
+units_per_call = 512
+probe_calls = 4

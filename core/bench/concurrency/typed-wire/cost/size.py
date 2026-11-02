@@ -17,16 +17,17 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-def build_profile(out, profile, generated, cc, cxx, rust):
+def build_profile(out, profile, generated, cc, cxx, rust, *, runtime=None):
+    runtime = runtime or CORE / "runtime"
     sub = out / profile
     sub.mkdir(exist_ok=True)
     level = "-O3" if profile == "speed" else "-Os"
     flags = [level, "-ffunction-sections", "-fdata-sections", "-pthread"]
     sources = {"vive": generated, "hand": HERE / "provider_control.c",
-               "provider": CORE / "runtime/owned_channel.c", "cpp": HERE / "control.cpp"}
+               "provider": runtime / "owned_channel.c", "cpp": HERE / "control.cpp"}
     for name, source in sources.items():
         compiler, standard = (cxx, "-std=c++20") if name == "cpp" else (cc, "-std=c11")
-        run([compiler, *flags, standard, "-I", CORE / "runtime", "-c", source, "-o", sub / (name + ".o")])
+        run([compiler, *flags, standard, "-I", runtime, "-c", source, "-o", sub / (name + ".o")])
     run([rust, "--edition=2021", "--crate-type=staticlib", "-C", "opt-level=" + ("3" if profile == "speed" else "s"),
          "-C", "panic=abort", "control.rs", "-o", sub / "librust.a"], cwd=HERE)
     rows = []

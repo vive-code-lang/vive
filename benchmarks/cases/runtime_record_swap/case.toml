@@ -1,0 +1,18 @@
+source = "core/bench/mutable-records/swap.vive"
+procedure = "record_case"
+description = "Exchange complete records in a mutable byte span and read a little-endian field in the moved record."
+evidence = "core/bench/mutable-records/README.md"
+
+[[cases]]
+name = "runtime-record-swap-eight"
+shape = "eight"
+unit = "exchange and field read"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "runtime-record-swap-sixteen"
+shape = "sixteen"
+unit = "exchange and field read"
+units_per_call = 1
+probe_calls = 256

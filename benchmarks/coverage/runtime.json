@@ -1,0 +1,634 @@
+[
+  {
+    "id": "runtime-walk",
+    "source": "core/bench/ordinary/RESULTS.md",
+    "title": "Ordinary allocation, dependent table loads and named frames",
+    "metrics": [
+      "runtime",
+      "binary-size",
+      "cold-start"
+    ],
+    "evidence": [
+      "core/bench/ordinary/walk.vive",
+      "core/bench/ordinary/timings.tsv",
+      "core/bench/ordinary/sizes.tsv",
+      "core/bench/ordinary/frames/ABI.md",
+      "core/bench/ordinary/frames/RESULTS.md",
+      "core/bench/ordinary/frames/timings.tsv",
+      "core/bench/ordinary/frames/sizes.tsv",
+      "core/bench/ordinary/frames/ir.txt",
+      "core/bench/ordinary/frames/assembly.txt"
+    ],
+    "cases": [],
+    "scope": "The original 4,096-entry table and both 8,191- and 4,194,303-load walks run from the ordinary public program entry. Core, C++ and Rust share the same allocator, refusal switches, JSON frame and release receipts. Entry time and whole-process time are separate. The bounded replay uses four short calls and one long call per arm. The archived frame comparison also isolates restrict and static-link layout.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "walk"
+      ]
+    }
+  },
+  {
+    "id": "runtime-collections",
+    "source": "core/bench/collections/RESULTS.md",
+    "title": "Word collection growth, reserved capacity and frame forwarding",
+    "metrics": [
+      "runtime",
+      "cold-start"
+    ],
+    "evidence": [
+      "core/bench/collections/vector.vive",
+      "core/bench/collections/deque.vive",
+      "core/bench/collections/map.vive",
+      "core/bench/collections/timings.tsv",
+      "core/bench/collections/frame-timings.tsv",
+      "core/bench/collections/frames.py"
+    ],
+    "cases": [],
+    "scope": "Replay the original vector, deque and map executables and standard-library controls at 32 and 65,536 words. Vector and map include growing and reserved variants. Every arm returns the independent model digest, and Core checks its complete release receipts. Entry and process times include original result formatting.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "collections"
+      ]
+    }
+  },
+  {
+    "id": "runtime-set-heap",
+    "source": "core/bench/owned-collections/README.md",
+    "title": "Physical owned-set keys and peak live requested heap bytes",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "core/bench/owned-collections/set_heap.c",
+      "core/bench/owned-collections/set_heap.py",
+      "core/bench/owned-collections/allocations.tsv",
+      "core/bench/owned-collections/set-heap.tsv"
+    ],
+    "cases": [
+      "hash-set-owned-grow",
+      "hash-set-owned-reserved"
+    ],
+    "scope": "Use the original glibc allocation interposer around one complete owned set call. Report allocation and free counts, total requested bytes, peak live requested bytes and the physically observed payload word pairs. The bounded run uses 32 and 512 keys under growing and reserved policies with the original C++, Rust and Core implementations. Linux with glibc is required.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "set-heap"
+      ]
+    }
+  },
+  {
+    "id": "runtime-pipeline",
+    "source": "core/bench/pipeline/RESULTS.md",
+    "title": "Frame indexing with a common native worker host",
+    "metrics": [
+      "runtime",
+      "cold-start",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/pipeline/PipelineMain.lean",
+      "core/bench/pipeline/run.py",
+      "core/bench/pipeline/boundary.py",
+      "core/bench/pipeline/timings.tsv",
+      "core/bench/pipeline/repeat.tsv",
+      "core/bench/pipeline/sizes.tsv"
+    ],
+    "cases": [],
+    "scope": "A real pipelineC-generated indexer and the original C++ and Rust indexers share the native C file/worker host. The original seeded generator creates 32 jobs with all 16 success, truncation and capacity modes. One or two workers run one or four passes. Check every output byte and report worker-stage and process time separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "pipeline"
+      ]
+    }
+  },
+  {
+    "id": "runtime-host",
+    "source": "core/bench/host/RESULTS.md",
+    "title": "Generated POSIX batch host and independent complete applications",
+    "metrics": [
+      "runtime",
+      "cold-start",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/host/HostMain.lean",
+      "core/bench/host/adapter.c",
+      "core/bench/host/timings.tsv",
+      "core/bench/host/objects.tsv",
+      "core/bench/host/sizes.tsv",
+      "core/bench/host/before-nonblock/timings.tsv",
+      "core/bench/host/before-nonblock/objects.tsv",
+      "core/bench/host/before-nonblock/sizes.tsv"
+    ],
+    "cases": [],
+    "scope": "The checked hostC and pipelineC products read the batch, partition jobs, create and join workers, encode and write the index. Compare with the original C host using the same generated index and independently written C++ and Rust applications on a 32-job real file. Report worker-stage time, complete process time and system-linked image size. The original sizes also include static products.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "host"
+      ]
+    }
+  },
+  {
+    "id": "runtime-host-events",
+    "source": "core/bench/host/RESULTS.md",
+    "title": "Host cancellation latency, nonblocking FIFO and cleanup receipts",
+    "metrics": [
+      "latency",
+      "effects",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/host/fifo.tsv",
+      "core/bench/host/faults.tsv",
+      "core/bench/host/signals.tsv",
+      "core/bench/host/before-nonblock/fifo.tsv",
+      "core/bench/host/before-nonblock/faults.tsv",
+      "core/bench/host/before-nonblock/signals.tsv",
+      "core/bench/host/faults.py",
+      "core/bench/host/fifo.py"
+    ],
+    "cases": [],
+    "scope": "Use the original Linux fault and FIFO observers on real generated objects. A short batch exercises interrupted transfers, partial writes, allocation refusal and child creation/join cleanup. Send INT and TERM to a live two-worker team, measure signal-to-exit, and verify preservation of the previous index. Linux, GNU ld and two available CPUs are required.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "host-events"
+      ]
+    }
+  },
+  {
+    "id": "runtime-choice-allocation",
+    "source": "core/bench/resource/escaping-choice/cost/README.md",
+    "title": "Escaping tagged rows, allocator refusals and physical table storage",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/resource/escaping-choice/cost/table.vive",
+      "core/bench/resource/escaping-choice/cost/results/timing.tsv",
+      "core/bench/resource/escaping-choice/cost/results/paired.tsv",
+      "core/bench/resource/escaping-choice/cost/results/allocations.tsv",
+      "core/bench/resource/escaping-choice/cost/results/reference.tsv"
+    ],
+    "cases": [
+      "runtime-choice-short",
+      "runtime-choice-alternating",
+      "runtime-choice-mixed"
+    ],
+    "scope": "The native matrix builds the original owned table, Rust enum and C++ variant at 32 or 512 rows and consumes each in reverse order. The Linux observer adds the checked inline prototype and counts allocation attempts, releases and requested bytes at 0, 8, 512 and the historical 4,096 rows. It also denies individual allocations at eight rows and checks the output sentinel.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "choice-allocation"
+      ]
+    }
+  },
+  {
+    "id": "runtime-choice-scalar",
+    "source": "core/bench/resource/escaping-choice/cost/README.md",
+    "title": "Spare-word writes in a directly tagged row",
+    "metrics": [
+      "runtime",
+      "cpu-time"
+    ],
+    "evidence": [
+      "core/bench/resource/escaping-choice/cost/flat.c",
+      "core/bench/resource/escaping-choice/cost/inline.c",
+      "core/bench/resource/escaping-choice/cost/results/scalar-timing.tsv",
+      "core/bench/resource/escaping-choice/cost/results/scalar-paired.tsv"
+    ],
+    "cases": [
+      "runtime-choice-short",
+      "runtime-choice-alternating",
+      "runtime-choice-mixed"
+    ],
+    "scope": "Compare the historical inline sum prototype, its conditional and eager scalar-store controls and the Rust enum on the original 4,096- and 65,536-row one-arm, alternating and mixed tables with two to eight repetitions. Report wall and thread CPU time separately. These prototype timings measure the scalar store diagnosis outside ordinary Core code generation. Linux GNU allocation and clock interfaces are required.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "choice-scalar"
+      ]
+    }
+  },
+  {
+    "id": "runtime-descriptor-choice",
+    "source": "core/bench/resource/escaping-choice/README.md",
+    "title": "Stored file and socket alternatives with physical ownership",
+    "metrics": [
+      "allocation",
+      "binary-size",
+      "effects"
+    ],
+    "evidence": [
+      "core/bench/resource/escaping-choice/client.vive",
+      "core/bench/resource/escaping-choice/handles.vive",
+      "core/bench/resource/escaping-choice/host.c",
+      "core/bench/resource/escaping-choice/provider.c",
+      "core/bench/resource/escaping-choice/check.py",
+      "core/bench/resource/escaping-choice/unwind-results.tsv"
+    ],
+    "cases": [
+      "runtime-choice-short",
+      "runtime-choice-alternating",
+      "runtime-choice-mixed"
+    ],
+    "scope": "Construct two file or Unix socket alternatives, store them, and consume in reverse. The Linux fd observer checks the real close order, refusal cleanup, layout, requested auxiliary storage and output for the Core two-buffer carrier, Rust enum and C++ variant. The linked evidence also distinguishes the unwind and nested inline prototypes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "descriptor-choice"
+      ]
+    }
+  },
+  {
+    "id": "runtime-handoff",
+    "source": "core/bench/concurrency/typed-wire/cost/README.md",
+    "title": "Delegated receiver and real worker scheduling",
+    "metrics": [
+      "runtime",
+      "cpu-time",
+      "context-switches"
+    ],
+    "evidence": [
+      "core/bench/concurrency/typed-wire/delegate_receiver.vive",
+      "core/bench/concurrency/typed-wire/cost/samples.tsv",
+      "core/bench/concurrency/typed-wire/cost/provider_control.c",
+      "core/bench/concurrency/typed-wire/cost/host.c",
+      "core/bench/concurrency/typed-wire/cost/audit.py"
+    ],
+    "cases": [
+      "runtime-receiver-handoff"
+    ],
+    "scope": "One call opens two channels, delegates a live receiver, moves a heap-backed word, closes the endpoints and joins the producer. The native matrix compares the original C++ futures and Rust synchronous channels. The placement probe adds matched-provider C and an empty pthread, and records actual context switches with one and two eligible physical cores.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "handoff"
+      ]
+    }
+  },
+  {
+    "id": "runtime-handoff-size",
+    "source": "core/bench/concurrency/typed-wire/cost/README.md",
+    "title": "Standalone delegated receiver code size and native link policy",
+    "metrics": [
+      "binary-size",
+      "linkage"
+    ],
+    "evidence": [
+      "core/bench/concurrency/typed-wire/cost/sizes.tsv",
+      "core/bench/concurrency/typed-wire/cost/size.py",
+      "core/bench/concurrency/typed-wire/cost/standalone.c"
+    ],
+    "cases": [
+      "runtime-receiver-handoff"
+    ],
+    "scope": "Rebuild the original four implementations at speed and size optimization under system and static linkage. Each of the 16 standalone ELF images receives 0, 17 and the maximum word. Report stripped file bytes, machine text and shared-library dependencies. Requires Linux with static system libraries and GNU binutils.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "handoff-size"
+      ]
+    }
+  },
+  {
+    "id": "runtime-channels",
+    "source": "core/bench/concurrency/typed-wire/README.md",
+    "title": "Typed versus erased channel phases and provider footprint",
+    "metrics": [
+      "binary-size",
+      "compile-time"
+    ],
+    "evidence": [
+      "core/bench/concurrency/owned-channel/results/footprint.tsv",
+      "core/bench/concurrency/owned-channel/results/field-projections.tsv",
+      "core/bench/concurrency/mobile-buffer/word-objects.tsv",
+      "core/bench/concurrency/typed-wire/word-footprint.tsv",
+      "core/bench/concurrency/typed-wire/delegation-size.tsv",
+      "core/bench/concurrency/wire-choice/results.json"
+    ],
+    "cases": [
+      "runtime-receiver-handoff"
+    ],
+    "scope": "Emit and compile matched typed and phase-erased word protocols and receiver transfers, plus actual burst, nested and outcome roots. Record object and text bytes at O3 and Oz. Execute the provider-only word queue and check its original backing address. The archive retains its original compiler editions and field-projection experiment.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "channels"
+      ]
+    }
+  },
+  {
+    "id": "runtime-foreign",
+    "source": "core/bench/foreign/README.md",
+    "title": "Foreign worker effects, task observations and linear results",
+    "metrics": [
+      "effects",
+      "binary-size",
+      "compile-time"
+    ],
+    "evidence": [
+      "core/bench/foreign/read-jobs-control.c",
+      "core/bench/foreign/workers.rs",
+      "core/bench/concurrency/task-observations/README.md",
+      "core/bench/concurrency/linear-results/README.md",
+      "core/bench/concurrency/duplex-session/results.json",
+      "core/bench/concurrency/mobile-buffer/README.md"
+    ],
+    "cases": [],
+    "scope": "Run the original ten real Rust worker schedules on both the checked two-job client and its handwritten C counterpart. Measure separate emitted objects for task observations, linear ownership results, duplex dialogue and typed wires, excluding providers from object text. Compiler process time measures admission and C emission, not worker latency.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "foreign"
+      ]
+    }
+  },
+  {
+    "id": "runtime-resources",
+    "source": "core/bench/resource/README.md",
+    "title": "Mandatory-resource representation and lexical read continuations",
+    "metrics": [
+      "binary-size",
+      "allocation",
+      "effects"
+    ],
+    "evidence": [
+      "core/bench/resource/README.md",
+      "core/bench/resource/read-continuations/README.md",
+      "core/bench/resource/read-continuations/check.py",
+      "core/bench/resource/owned-read/README.md",
+      "core/bench/resource/escaping-choice/README.md"
+    ],
+    "cases": [],
+    "scope": "Compare a transaction with resource declarations to the same checked operations using private records. Exercise success, stale target, stale acknowledgement, terminal generation and denied backing in the original lexical read-continuation host. Record generated C, object text, allocation effects and each output.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "resources"
+      ]
+    }
+  },
+  {
+    "id": "runtime-cleanup",
+    "source": "core/bench/cleanup/RESULTS.md",
+    "title": "Generated scope cleanup versus C++ RAII and Rust Drop",
+    "metrics": [
+      "binary-size",
+      "effects"
+    ],
+    "evidence": [
+      "core/bench/cleanup/Main.lean",
+      "core/bench/cleanup/guard.cpp",
+      "core/bench/cleanup/guard.rs",
+      "core/bench/cleanup/driver.c"
+    ],
+    "cases": [],
+    "scope": "Build the actual Lean cleanup generator and both language controls. The shared driver opens file descriptors and checks mixed, always retained and early-finished policies for each prefix and work outcome. Report each object and code section size separately from file I/O.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "cleanup"
+      ]
+    }
+  },
+  {
+    "id": "runtime-borrow",
+    "source": "core/bench/borrow-results/README.md",
+    "title": "Borrowed result origins and owning projection allocation",
+    "metrics": [
+      "allocation",
+      "effects",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/borrow-results/project.vive",
+      "core/bench/borrow-results/audit.c",
+      "core/bench/borrow-results/check.py",
+      "core/bench/borrow-origins/README.md",
+      "core/bench/borrow-origins/choose.vive"
+    ],
+    "cases": [],
+    "scope": "Use the original owner-tracing allocator on five hits, misses, fault and denial histories. Check the expected number and contents of every released owner. Compile the checked projection with multiple possible origins separately to expose its actual code footprint.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "borrow"
+      ]
+    }
+  },
+  {
+    "id": "runtime-copied-entry",
+    "source": "core/bench/native/README.md",
+    "title": "Copied-owner native entry and private buffer growth",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/native/export-buffer.vive",
+      "core/bench/native/allocation-edges.vive",
+      "core/bench/native/allocation-edges.c"
+    ],
+    "cases": [
+      "runtime-copied-entry-grow",
+      "runtime-copied-entry-buffer"
+    ],
+    "scope": "Use the original bump_first export to measure the mandatory ABI copy, short-owner growth and publication. The 512-word case retains the copy without growth. The driver checks empty refusal, caller bytes and result preservation, then times against matched C++ and Rust copies."
+  },
+  {
+    "id": "runtime-record-sort",
+    "source": "core/bench/mutable-records/README.md",
+    "title": "Checked mutable Nintendo records, run detection and field exchange",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/mutable-records/borrowed.vive",
+      "core/bench/mutable-records/swap.vive",
+      "core/bench/mutable-records/perf.py",
+      "core/bench/mutable-records/results/baseline-elapsed.tsv",
+      "core/bench/mutable-records/results/run-aware-elapsed.tsv"
+    ],
+    "cases": [
+      "runtime-record-sort-ascending-6",
+      "runtime-record-sort-descending-6",
+      "runtime-record-sort-tied-6",
+      "runtime-record-sort-high-6",
+      "runtime-record-sort-ascending-256",
+      "runtime-record-sort-descending-256",
+      "runtime-record-sort-permuted-256",
+      "runtime-record-sort-almost-256",
+      "runtime-record-swap-eight",
+      "runtime-record-swap-sixteen"
+    ],
+    "scope": "Time checked record-span sorting, libc qsort from Clang C++, and Rust unstable sorting with the same out-of-line eight-byte offset comparator. Six-record and 256-record arrays model the original width, padding, key extremes, ties and order. Restore images outside the timed batch and verify sorted offsets and every record byte. The retained full study uses the FFmpeg comparator object and the four extracted RSTM images. Field exchange also runs at 8 and 16 bytes with a nonzero span offset."
+  },
+  {
+    "id": "runtime-sparse-move",
+    "source": "core/bench/sparse-run/README.md",
+    "title": "Sparse occupied ranges and exact wrapped deque reservation",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation",
+      "effects"
+    ],
+    "evidence": [
+      "core/bench/sparse-run/trace.vive",
+      "core/bench/sparse-run/native.c",
+      "core/bench/sparse-run/results/elapsed.tsv",
+      "core/bench/sparse-run/results/instructions.tsv",
+      "core/bench/storage-growth/README.md"
+    ],
+    "cases": [
+      "deque-exact-word-spare",
+      "deque-exact-word-contiguous-one",
+      "deque-exact-word-wrapped-one",
+      "deque-exact-word-quarter-head-half",
+      "deque-exact-word-quarter-tail-half",
+      "deque-exact-word-large-growth",
+      "deque-exact-word-cycle-ends",
+      "deque-exact-owner-spare",
+      "deque-exact-owner-contiguous-one",
+      "deque-exact-owner-wrapped-one",
+      "deque-exact-owner-quarter-head-half",
+      "deque-exact-owner-quarter-tail-half",
+      "deque-exact-owner-large-growth",
+      "deque-exact-owner-cycle-ends"
+    ],
+    "scope": "The recorded latency and instruction counts cover exact reserve plus ring relocation for words and owners. The matching native cases retain the seven reserve histories. The separate bounded slot probe checks actual source/destination occupancy, overlap in both directions, refused moves and physical release identities against the original Rust model.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "sparse-move"
+      ]
+    }
+  },
+  {
+    "id": "runtime-boxed-instructions",
+    "source": "core/bench/boxed-slice/README.md",
+    "title": "Vector-to-boxed-slice conversion and descriptor return",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/boxed-slice/trace.vive",
+      "core/bench/boxed-slice/cost.rs",
+      "core/bench/boxed-slice/README.md",
+      "core/bench/buffer-shrink/README.md"
+    ],
+    "cases": [
+      "runtime-boxed-word-exact",
+      "runtime-boxed-word-trim",
+      "runtime-boxed-owner-exact",
+      "runtime-boxed-owner-trim"
+    ],
+    "scope": "The native matrix fills, converts, restores and drains words and mandatory owners with exact capacity or one spare slot. The Callgrind study retains the original 4,096 elements and separately collects only the box or restore worker, using a noinline marker and eager binding. Preparation and destruction remain outside that counter. Linux with Valgrind and matching Lean objects is required.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "boxed-instructions"
+      ]
+    }
+  },
+  {
+    "id": "runtime-scalar-inputs",
+    "source": "core/bench/scalar-inputs/README.md",
+    "title": "Scalar forwarding and export compilation on real FFmpeg roots",
+    "metrics": [
+      "compile-time",
+      "binary-size"
+    ],
+    "evidence": [
+      "core/bench/scalar-inputs/inputs.vive",
+      "core/bench/scalar-inputs/results/initial-compile.csv",
+      "core/bench/scalar-inputs/results/compile.csv",
+      "core/bench/scalar-inputs/results/author.json",
+      "core/bench/scalar-inputs/results/probe.json",
+      "core/bench/scalar-inputs/results/public-main.json",
+      "5d523711ceceac61f9732f57bf255a801e1946a9:ports/ffmpeg/swresample/f32x8.vive"
+    ],
+    "cases": [],
+    "scope": "Compile actual PCM packet, AIFF packet, WAVE stream and the historical eight-f32 resampler exports in separate processes. Report Core-to-C and Clang time and object text. Compare a repeated f32 argument with explicit initialization and run both on the same binary32 inputs. The original authorship-token and complete-probe size records remain linked separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "scalar-inputs"
+      ]
+    }
+  },
+  {
+    "id": "runtime-foreign-buffers",
+    "source": "core/bench/foreign/owned-buffer/README.md",
+    "title": "Foreign borrowed views and physical owned-buffer transfer",
+    "metrics": [
+      "allocation",
+      "effects"
+    ],
+    "evidence": [
+      "core/bench/foreign/owned-buffer/read.vive",
+      "core/bench/foreign/owned-buffer/provider.c",
+      "core/bench/foreign/owned-buffer/host.c",
+      "core/bench/foreign/owned-buffer/README.md",
+      "core/bench/foreign/readonly-view/README.md",
+      "core/bench/foreign/writable-view/README.md"
+    ],
+    "cases": [],
+    "scope": "Run the original C receivers for immutable and writable call windows and ten owned-buffer reads. Check the actual Linux worker, returned descriptor, complete output, allocation and settlement effects. The original thread timestamps order events and are excluded from latency reporting.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/run.py",
+        "foreign-buffers"
+      ]
+    }
+  }
+]
