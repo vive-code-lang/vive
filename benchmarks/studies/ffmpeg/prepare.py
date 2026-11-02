@@ -41,7 +41,7 @@ def stage(repo, dest, case):
                           with_ffmpeg=not case.startswith('issuer-'))
 
 
-def stage_snapshot(repo,dest,case,base,snapshot,patch,with_ffmpeg=True):
+def stage_snapshot(repo,dest,case,base,snapshot,patch=None,with_ffmpeg=True,*,patches=()):
     revision=snapshot['revision']
     target=dest/case
     if (target/'revision').is_file() and (target/'revision').read_text().strip()==revision:
@@ -57,9 +57,15 @@ def stage_snapshot(repo,dest,case,base,snapshot,patch,with_ffmpeg=True):
         archive=Path(tmp)/'source.tar'
         subprocess.run(['git','-C',repo,'archive','--output',archive,base,'LICENSE','NOTICE',*paths],check=True)
         subprocess.run(['tar','-xf',archive,'-C',folder],check=True)
+        for public_revision, selected_files in snapshot.get('git_files', {}).items():
+            subprocess.run(['git','-C',repo,'archive','--output',archive,public_revision,
+                            *selected_files],check=True)
+            subprocess.run(['tar','-xf',archive,'-C',folder],check=True)
         if patch is not None and patch.is_file() and patch.stat().st_size:
-            env=dict(os.environ,GIT_CEILING_DIRECTORIES=str(folder.parent))
-            subprocess.run(['git','apply','--whitespace=nowarn',patch],cwd=folder,env=env,check=True)
+            patches=(patch,*patches)
+        env=dict(os.environ,GIT_CEILING_DIRECTORIES=str(folder.parent))
+        for delta in patches:
+            subprocess.run(['git','apply','--whitespace=nowarn',delta],cwd=folder,env=env,check=True)
         (folder/'revision').write_text(revision+'\n')
         folder.rename(target)
     return target

@@ -11,7 +11,7 @@ python3 benchmarks/studies/ffmpeg/reservation_products/prepare.py build FAMILY -
     --rounds 6 --cpu 4 --artifacts "$OUT"
 ```
 
-A source role specifies a public Git `base`, the original `revision`, the required `files`, and an optional relative Git `patch`. A role may also supply a retained `directory` with the original project sources and notices when the original commit is unavailable in a public checkout. Keep each source revision and any recovered or substituted inputs explicit. Store source snapshots under `SOURCES/reservation-products/FAMILY/ROLE`. Build products under `CACHE/historical/reservation-products/FAMILY/`. The common stager preserves the repository and FFmpeg license notices.
+A source role specifies a public Git `base`, the original `revision`, the required `files`, and an optional relative Git `patch`. A role may also supply a retained `directory` with the original project sources and notices when the original commit is unavailable in a public checkout. Keep each source revision and any recovered or substituted inputs explicit. Store source snapshots under `SOURCES/reservation-products/FAMILY/ROLE`. Build products under `CACHE/historical/reservation-products/FAMILY/`. The common stager preserves the repository and FFmpeg license notices. Source roles and shared issuer records can specify an ordered `patches` list to reuse an earlier source change. The stager applies each listed patch inside the same temporary checkout before installing the result.
 
 ```json
 {

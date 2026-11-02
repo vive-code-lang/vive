@@ -27,6 +27,11 @@ def issuer_lock(target):
         yield
 
 
+def source_patches(directory,record):
+    names=record.get('patches', [record['patch']] if record.get('patch') else [])
+    return [directory/name for name in names]
+
+
 def stage(study, repo, sources):
     for role, snapshot in study.manifest.get('sources',{}).items():
         target=study.source(sources,role)
@@ -34,18 +39,18 @@ def stage(study, repo, sources):
             name=snapshot['issuer']
             record=json.loads((HERE/'issuers'/f'{name}.json').read_text())
             with issuer_lock(target):
-                stage_snapshot(repo,target.parent,target.name,record['base'],record,
-                               HERE/'issuers'/record['patch'],with_ffmpeg=False)
+                stage_snapshot(repo,target.parent,target.name,record['base'],record,with_ffmpeg=False,
+                               patches=source_patches(HERE/'issuers',record))
             continue
-        patch=study.directory/snapshot['patch'] if snapshot.get('patch') else None
+        patches=source_patches(study.directory,snapshot)
         if 'directory' not in snapshot:
-            stage_snapshot(repo,target.parent,role,snapshot['base'],snapshot,patch)
+            stage_snapshot(repo,target.parent,role,snapshot['base'],snapshot,patches=patches)
             continue
         if (target/'revision').is_file() and (target/'revision').read_text().strip()==snapshot['revision']:
             continue
         target.parent.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=target.parent) as temp:
-            tree=stage_snapshot(repo,Path(temp),role,snapshot['base'],snapshot,patch)
+            tree=stage_snapshot(repo,Path(temp),role,snapshot['base'],snapshot,patches=patches)
             shutil.copytree(study.directory/snapshot['directory'],tree,dirs_exist_ok=True)
             (tree/'revision').write_text(snapshot['revision']+'\n')
             tree.rename(target)

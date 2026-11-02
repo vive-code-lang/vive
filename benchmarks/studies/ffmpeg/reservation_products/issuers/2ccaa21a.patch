@@ -1,0 +1,695 @@
+diff --git a/core/NativeMain.lean b/core/NativeMain.lean
+index d77e0f4..ff1a2ec 100644
+--- a/core/NativeMain.lean
++++ b/core/NativeMain.lean
+@@ -13,32 +13,21 @@ private def process (path : String) (action : LowLevel.Checked → Frontend.Resu
+   | .ok out => IO.println out; return 0
+   | .error err => IO.eprintln s!"{path}: {err}"; return 1
+ 
+-private def withExports (path : String) (symbols flags : List String)
+-    (write : (String → String → Frontend.Result Values.RenderedExport) → IO Unit) : IO UInt32 := do
++private def withExports (path : String) (flags : List String)
++    (write : (String → String → Frontend.Result String) → IO Unit) : IO UInt32 := do
+   try
+     if ← Values.CLI.usesFile path then
+-      write (← Values.CLI.exporter path symbols flags)
++      write (← Values.CLI.exporter path flags)
+     else
+       unless flags.isEmpty do
+-        IO.eprintln "only typed-storage exports accept export flags"
++        IO.eprintln "only typed-storage exports accept --trust-foreign-module"
+         return 2
+       let atPath := fun (msg : String) => s!"{path}: {msg}"
+       let p ← IO.ofExcept <| (LowLevel.compileDocument (← Vive.readSource path)).mapError atPath
+-      write fun proc symbol => (do
+-        let code ← Native.emitExport p (← BufferExport.check p proc) symbol
+-        return ({ symbol, code, providers := [], fpEnvironment := false, zipRuntime := false } : Values.RenderedExport)).mapError atPath
++      write fun proc symbol => (do Native.emitExport p (← BufferExport.check p proc) symbol).mapError atPath
+     return 0
+   catch e => IO.eprintln (toString e); return 1
+ 
+-private def writeExportHeader (path : System.FilePath) (unit : Values.RenderedExport) : IO Unit := do
+-  if let some header := unit.header then
+-    IO.FS.writeFile path header
+-  else if ← path.pathExists then
+-    if (← path.metadata).type == .file then
+-      let start := (Values.Native.resultHeaderStart unit.symbol).toUTF8
+-      let bytes ← IO.FS.withFile path .read fun handle => handle.read start.size.toUSize
+-      if bytes.data == start.data then IO.FS.removeFile path
+-
+ private def exportMany (path : String) (out : System.FilePath) (args : List String) : IO UInt32 := do
+   let (entries, flags) := args.span (!·.startsWith "--")
+   let .ok pairs := Values.CLI.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
+@@ -46,15 +35,13 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
+   let filenames := pairs.map fun (_, symbol) => symbol.toLower
+   unless filenames.eraseDups.length == filenames.length do
+     IO.eprintln "export filenames must be distinct ignoring case"; return 2
+-  withExports path (pairs.map (·.2)) flags fun emit => do
++  withExports path flags fun emit => do
+     let jobs := pairs.map fun (proc, symbol) =>
+       (out / (symbol ++ ".c"), Task.spawn (fun _ => emit proc symbol))
+     let units ← jobs.mapM fun (file, task) => do
+       return (file, ← IO.ofExcept task.get)
+     IO.FS.createDirAll out
+-    for (file, unit) in units do
+-      IO.FS.writeFile file (unit.code ++ "\n")
+-      writeExportHeader (file.withExtension "h") unit
++    for (file, code) in units do IO.FS.writeFile file (code ++ "\n")
+ 
+ def main : List String → IO UInt32
+   | "export-local" :: args => Values.CLI.exportLocal args
+@@ -66,6 +53,6 @@ def main : List String → IO UInt32
+     if ← Values.CLI.usesFile path then return ← Values.CLI.front "run" path flags
+     process path fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
+   | "export" :: path :: proc :: symbol :: flags => do
+-    withExports path [symbol] flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol).code
++    withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
+   | "export-many" :: path :: out :: args => exportMany path out args
+-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nexport flags: --trust-foreign-module FILE | --inline-private | --value-root C_SYMBOL"; return 2
++  | _ => do IO.eprintln "usage: nativeC FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
+diff --git a/core/Vive/SourceSlots.lean b/core/Vive/SourceSlots.lean
+index d5c4b89..6f77ae1 100644
+--- a/core/Vive/SourceSlots.lean
++++ b/core/Vive/SourceSlots.lean
+@@ -1,4 +1,3 @@
+-import Vive.Identifier
+ import Vive.SystemOps
+ 
+ /-! Physical slots have the same spelling in a procedure and a library frame. -/
+@@ -12,8 +11,9 @@ structure Field where
+   deriving Repr
+ 
+ def identifier (name : String) : Result String := do
+-  if name.isEmpty then throw "expected a name"
+-  unless Identifier.valid name (allowHyphen := true) do
++  let first :: rest := name.toList | throw "expected a name"
++  unless (first.isAlpha || first == '_') &&
++      rest.all (fun c => c.isAlphanum || c == '_' || c == '-') do
+     throw s!"invalid name '{name}'; a name must start with a letter or underscore"
+   return name
+ 
+diff --git a/core/Vive/Values/CLI.lean b/core/Vive/Values/CLI.lean
+index fae0fdd..ce7d50f 100644
+--- a/core/Vive/Values/CLI.lean
++++ b/core/Vive/Values/CLI.lean
+@@ -75,28 +75,23 @@ def native (path : String) : IO UInt32 := process path standalone
+ structure ExportOptions where
+   trustedModules : List String := []
+   inlinePrivate : Bool := false
+-  valueRoots : List String := []
+ 
+-def exportOptions (symbols : List String) : List String → IO ExportOptions
++def exportOptions : List String → IO ExportOptions
+   | [] => pure {}
+   | "--trust-foreign-module" :: path :: rest => do
+     let canonical ← IO.FS.realPath path
+-    let options ← exportOptions symbols rest
++    let options ← exportOptions rest
+     return { options with trustedModules := canonical.toString :: options.trustedModules }
+   | "--inline-private" :: rest => do
+-    let options ← exportOptions symbols rest
++    let options ← exportOptions rest
+     return { options with inlinePrivate := true }
+-  | "--value-root" :: symbol :: rest => do
+-    unless symbols.contains symbol do throw <| IO.userError s!"unknown value export symbol '{symbol}'"
+-    let options ← exportOptions symbols rest
+-    return { options with valueRoots := symbol :: options.valueRoots }
+-  | _ => throw <| IO.userError "expected --trust-foreign-module FILE, --inline-private or --value-root C_SYMBOL after the export entries"
++  | _ => throw <| IO.userError "expected --trust-foreign-module FILE or --inline-private after the export symbol"
+ 
+ /-- Share source checking across exports. Specialization and foreign admission
+     still run separately for each requested entry. -/
+-def exporter (path : String) (symbols flags : List String) : IO (String → String → Result RenderedExport) := do
+-  let options ← exportOptions symbols flags
++def exporter (path : String) (flags : List String) : IO (String → String → Result String) := do
++  let options ← exportOptions flags
+   let p ← IO.ofExcept <| check (← readProgram path)
+-  return fun proc symbol => renderExport p proc symbol options.trustedModules false options.inlinePrivate (options.valueRoots.contains symbol)
++  return fun proc symbol => emitExport p proc symbol options.trustedModules options.inlinePrivate
+ 
+ end Vive.Values.CLI
+diff --git a/core/Vive/Values/CLI/LocalExports.lean b/core/Vive/Values/CLI/LocalExports.lean
+index a991de1..d27355d 100644
+--- a/core/Vive/Values/CLI/LocalExports.lean
++++ b/core/Vive/Values/CLI/LocalExports.lean
+@@ -20,11 +20,11 @@ private def localGroup : List String → IO (List (Task (Result RenderedExport))
+     let (entries, flags) := args.span (!·.startsWith "--")
+     let pairs ← IO.ofExcept <| exportPairs entries
+     if pairs.isEmpty then throw <| IO.userError s!"{path}: expected at least one export"
+-    let options ← exportOptions (pairs.map (·.2)) flags
++    let options ← exportOptions flags
+     unless ← usesFile path do throw <| IO.userError s!"{path}: export-local requires a typed-storage module"
+     let p ← IO.ofExcept <| (check (← readProgram path)).mapError (fun msg => s!"{path}: {msg}")
+     return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
+-      (renderExport p proc symbol options.trustedModules true options.inlinePrivate (options.valueRoots.contains symbol)).mapError fun msg => s!"{path}: {msg}"
++      (renderExport p proc symbol options.trustedModules true options.inlinePrivate).mapError fun msg => s!"{path}: {msg}"
+ 
+ /-- Several individually admitted roots must also agree on the names and
+     provider declarations that share file scope in the host translation unit. -/
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index e9af639..7c5ae00 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -1,4 +1,3 @@
+-import Vive.Identifier
+ import Vive.Values.CLayout
+ import Vive.Values.Foreign
+ import Vive.Values.ByteMoveRuns
+@@ -694,12 +693,12 @@ private def hostParam (s : Slot) (i : Nat) : List String :=
+ /-- The caller owns the supplied storage. Each result is a writable word,
+     so it must be disjoint from every other result and every nonempty view. -/
+ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
+-    (fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) (failure : String) : List String := Id.run do
++    (fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) : List String := Id.run do
+   if views.isEmpty && results.length == 1 then return []
+   let wordRange := fun n => n ++ ", sizeof *" ++ n
+   let invalid := fun r => "!vv_byte_range_valid(" ++ r ++ ")"
+   let overlaps := fun a b => "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
+-  let reject := fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";"
++  let reject := fun test => "  if (" ++ test ++ ") return false;"
+   let resultRows := ByteRanges.guardRows (fun _ => true) results
+   let guards := resultRows.flatMap fun (n, rest) =>
+     reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
+@@ -723,21 +722,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
+         return guards ++ ["  if (n" ++ toString i ++ ") {"] ++ viewGuards.map ("  " ++ ·) ++ ["  }"]
+   return guards ++ viewGuards
+ 
+-private structure Wrapper where
+-  code : String
+-  header : Option String := none
+-
+-private def resultTypeStart (symbol : String) : String :=
+-  let guard := "VV_RESULT_TYPE_" ++ symbol
+-  String.intercalate "\n" ["#ifndef " ++ guard, "#define " ++ guard, "struct " ++ symbol ++ "_result {", "  bool ok;", ""]
+-
+-private def resultIncludes := "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
+-
+-def resultHeaderStart (symbol : String) : String := resultIncludes ++ resultTypeStart symbol
+-
+-private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String)
+-    (mayFault fixedReads fpEnvironment : Bool) (byteInputs : ByteInputs.Plan) (qualifier : String)
+-    (byValue : Bool) : Result Wrapper := do
++private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String) (mayFault fixedReads fpEnvironment : Bool) (byteInputs : ByteInputs.Plan) : Result String := do
+   let entry := proc.decl
+   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
+   let outputs ← entry.hostEntryResults
+@@ -754,27 +739,11 @@ private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target
+   let invocation := target ++ "(" ++ String.intercalate ", " passed ++ ")"
+   let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
+   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
+-  let pointers := if byValue then [] else results
+-  let stores := (outputs.zip pointers).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
+-  let fields := if byValue then outputs.zipIdx.map (fun ((s, _), i) =>
+-    if Identifier.valid s.name then "out_" ++ s.name else "out" ++ toString i) else []
+-  let ret := if byValue then "struct " ++ symbol ++ "_result" else "bool"
+-  let signature := ret ++ " " ++ symbol ++ "(" ++ cParameters (inputs ++ pointers.map ("uint64_t *" ++ ·)) ++ ")"
+-  let typeDecl := if byValue then
+-    resultTypeStart symbol ++ String.intercalate "\n" (fields.map (fun f => "  uint64_t " ++ f ++ ";") ++ ["};", "#endif", ""])
+-    else ""
+-  let failure := if byValue then "(" ++ ret ++ "){0}" else "false"
+-  let success := if byValue then
+-    "(" ++ ret ++ "){ " ++ String.intercalate ", " (".ok = true" :: (fields.zip outputs).map
+-      (fun (f, (_, i)) => "." ++ f ++ " = x" ++ toString i)) ++ " }" else "true"
+-  let guards := (if fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
+-    guardHostRanges views pointers fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) failure
+-  let code := typeDecl ++ qualifier ++ signature ++ " {\n" ++
+-    String.intercalate "\n" (guards ++ descriptors ++ locals) ++ "\n" ++
+-    "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++
+-    String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
+-  let header := if byValue && qualifier.isEmpty then some (resultIncludes ++ typeDecl ++ signature ++ ";\n") else none
+-  return { code, header }
++  let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
++  return "bool " ++ symbol ++ "(" ++ cParameters (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
++    String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
++    "  if (" ++ failed ++ ") return false;\n" ++
++    String.intercalate "\n" stores ++ "\n  return true;\n}"
+ 
+ /-- Collect the symbol widths and fixed-read policy in the same pass over the
+     specialized procedures. Dynamic-only span searches retain their usual ABI code. -/
+@@ -806,7 +775,6 @@ structure RenderedExport where
+   providers : List (String × List Foreign.Param)
+   fpEnvironment : Bool
+   zipRuntime : Bool
+-  header : Option String := none
+ 
+ /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
+ def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
+@@ -814,7 +782,7 @@ def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{sy
+ /-- Render one checked root with its own foreign grants. Embedded roots give their
+     wrapper internal linkage and qualify all file-scope private identifiers. -/
+ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
+-    (embedded : Bool) (inlinePrivate : Bool := false) (byValue : Bool := false) : Result RenderedExport := do
++    (embedded : Bool) (inlinePrivate : Bool := false) : Result RenderedExport := do
+   let p ← lowerKeys p proc
+   checkForeignOrigins p trustedModules
+   let decl ← Native.lookupProc p proc
+@@ -830,7 +798,6 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+   let layout := { layout with namePrefix }
+   let wrapper ← Native.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
+     (faulty.contains proc) fixedReads fpEnvironment byteInputs
+-    (if embedded then Native.inlineQualifier inlinePrivate else "") byValue
+   let direct := CallBounds.directCalls workers
+   let emitters := workers.map fun w =>
+     let arity := Reference.incomingArity p w.proc
+@@ -850,22 +817,23 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+   let header := if zipRuntime then header ++ ["#include \"zip.h\""] else header
+   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
++  let wrapper := (if embedded then Native.inlineQualifier inlinePrivate else "") ++ wrapper
+   let code := String.intercalate "\n\n"
+     (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
+      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
+-     [String.intercalate "\n" declarations] ++ definitions ++ [wrapper.code]) ++ "\n"
+-  return { symbol, code, providers, fpEnvironment, zipRuntime, header := wrapper.header }
++     [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
++  return { symbol, code, providers, fpEnvironment, zipRuntime }
+ 
+ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := [])
+-    (inlinePrivate : Bool := false) (byValue : Bool := false) : Result String := do
+-  return (← renderExport p proc symbol trustedModules false inlinePrivate byValue).code
++    (inlinePrivate : Bool := false) : Result String := do
++  return (← renderExport p proc symbol trustedModules false inlinePrivate).code
+ 
+ /-- Successful native export authorizes every foreign leaf in the reachable
+     specialization by the leaf's own module identity. The host supplies the
+     module identities for programmatic inputs and the foreign ABI itself. -/
+-theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {embedded inlinePrivate byValue : Bool} {unit : RenderedExport}
++theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {embedded inlinePrivate : Bool} {unit : RenderedExport}
+     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : renderExport p proc symbol trusted embedded inlinePrivate byValue = .ok unit) {leaf : CheckedProc}
++    (emitted : renderExport p proc symbol trusted embedded inlinePrivate = .ok unit) {leaf : CheckedProc}
+     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+     leaf.decl.origin ∈ trusted := by
+   cases grant : checkForeignOrigins specialized trusted with
+@@ -879,12 +847,12 @@ theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : Str
+     cases value
+     exact (checkForeignOrigins_iff specialized trusted).mp grant leaf reachable name binding
+ 
+-theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String} {inlinePrivate byValue : Bool}
++theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String} {inlinePrivate : Bool}
+     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : emitExport p proc symbol trusted inlinePrivate byValue = .ok code) {leaf : CheckedProc}
++    (emitted : emitExport p proc symbol trusted inlinePrivate = .ok code) {leaf : CheckedProc}
+     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+     leaf.decl.origin ∈ trusted := by
+-  cases h : renderExport p proc symbol trusted false inlinePrivate byValue with
++  cases h : renderExport p proc symbol trusted false inlinePrivate with
+   | error message =>
+     unfold emitExport at emitted
+     rw [h] at emitted
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+new file mode 100644
+index 0000000..c83510e
+--- /dev/null
++++ b/core/std/byte_copy.vive
+@@ -0,0 +1,32 @@
++import byte_io.vive
++
++map byte_copy_bulk u8 u8 word_identity
++
++# Copy into the destination prefix. A short destination keeps every byte.
++proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
++  locals size:word value:word
++  bytes.len size src
++  eq size 8 -> word check_four
++check_four:
++  eq size 4 -> half bulk
++word:
++  bytes.read value src 0 u64le ?
++  bytes.write dst 0 u64le value ?
++  set count 8
++  return ok
++half:
++  bytes.read value src 0 u32le ?
++  bytes.write dst 0 u32le value ?
++  set count 4
++  return ok
++bulk:
++  call byte_copy_bulk src dst count ?
++  return ok
++end
++
++# Copy the same prefix when the caller only needs success or refusal.
++proc byte_copy_into in src:bytes dst:mutbytes ok = err =
++  locals copied?:word
++  call byte_copy src dst copied ?
++  return ok
++end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 8b5f97e..ed9bee7 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -32,3 +32,73 @@ proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+ failed:
+   return err
+ end
++
++# A zero order selects little endian and a nonzero order selects big endian.
++proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u16le ?
++  return ok
++network: bytes.read value src offset u16be ?
++  return ok
++end
++
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
++# Read or write one 32-bit word at a byte offset. A zero order selects
++# little endian and a nonzero order selects big endian.
++proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u32le ?
++  return ok
++network: bytes.read value src offset u32be ?
++  return ok
++end
++
++proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u32le value ?
++  return ok
++network: bytes.write dst offset u32be value ?
++  return ok
++end
++
++# A signed halfword is represented as a sign-extended word. Reject a write
++# outside [-32768, 32767] before touching the destination.
++proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
++  locals bits:word
++  call read_u16_order src offset big bits ?
++  sext value bits 16
++  return ok
++end
++
++proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
++  locals bits:word
++  sext bits value 16
++  eq bits value ?
++  and bits bits 65535
++  call write_u16_order dst offset big bits ?
++  return ok
++end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+new file mode 100644
+index 0000000..d875af6
+--- /dev/null
++++ b/core/std/byte_ranges.vive
+@@ -0,0 +1,141 @@
++import byte_copy.vive
++
++# Calculate a byte length for positive-width elements without overflowing
++# the caller's buffer size or the limit imposed by its native API.
++proc byte_extent in count:word width:word limit:word size?:word ok = size err =
++  locals max:word remainder:word
++  divmod max remainder limit width ?
++  le count max ?
++  mul size count width
++  return ok
++end
++
++# The parent call split the same buffer at a shared boundary. The two
++# disjoint windows can use the normal checked bulk-copy implementation.
++private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
++  locals written:word
++  call byte_copy src[a,count] dst[b,count] written ?
++  return ok
++end
++
++# Move within a single mutable view. Validate both complete ranges before
++# writing, including when their starts coincide or the length is zero.
++proc byte_move in data:mutbytes src:word dst:word count:word ok = err =
++  locals n:word room:word gap:word a:word b:word left:word value:word zero:word
++  bytes.len n data
++  le src n else invalid
++  sub room n src
++  le count room else invalid
++  le dst n else invalid
++  sub room n dst
++  le count room else invalid
++  eq src dst -> done separate
++separate:
++  eq count 0 -> done short_word
++short_word:
++  eq count 8 -> word short_half
++short_half:
++  eq count 4 -> half direction
++word:
++  bytes.read value data src u64le ?
++  bytes.write data dst u64le value ?
++  return ok
++half:
++  bytes.read value data src u32le ?
++  bytes.write data dst u32le value ?
++  return ok
++direction:
++  set zero 0
++  set left count
++  lt src dst -> right leftward
++right:
++  sub gap dst src
++  lt gap count -> backward disjoint_right
++disjoint_right:
++  call byte_move_disjoint data[0,dst] data[dst,count] src zero count ?
++  return ok
++leftward:
++  sub gap src dst
++  lt gap count -> forward disjoint_left
++disjoint_left:
++  call byte_move_disjoint data[src,count] data[0,src] zero dst count ?
++  return ok
++forward:
++  set a src
++  set b dst
++front:
++  eq left 0 -> done front_byte
++front_byte:
++  bytes.load value data a ?
++  bytes.store data b value ?
++  add a a 1
++  add b b 1
++  sub left left 1
++  jump front
++backward:
++  add a src count
++  add b dst count
++back:
++  eq left 0 -> done back_byte
++back_byte:
++  sub a a 1
++  sub b b 1
++  bytes.load value data a ?
++  bytes.store data b value ?
++  sub left left 1
++  jump back
++done:
++  return ok
++invalid:
++  return err
++end
++
++# Fill a view by repeating its initialized prefix, including a final partial copy.
++proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
++  locals size:word filled:word count:word
++  bytes.len size data
++  le prefix size ?
++  eq size 0 -> done start
++start: lt 0 prefix ?
++  set filled prefix
++loop: lt filled size else done
++  sub count size filled
++  le count filled -> copy double
++double: set count filled
++copy: call byte_move data 0 filled count ?
++  add filled filled count
++  jump loop
++done: return ok
++end
++
++private proc byte_fill_view in data:mutbytes value:word ok = err =
++  locals n:word i:word tile:word
++  bytes.len n data
++  eq n 8 -> word scalar
++word:
++  mul tile value 0x0101010101010101
++  bytes.write data 0 u64le tile ?
++  return ok
++scalar:
++  set i 0
++loop:
++  lt i n else done
++  bytes.store data i value ?
++  add i i 1
++  jump loop
++done:
++  return ok
++end
++
++# Fill a checked subwindow with one byte. A bad value or range leaves all
++# bytes untouched. The implementation does not read the existing contents.
++proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
++  le value 255 else invalid
++  eq count 1 -> single fill
++single: bytes.store data first value ?
++  return ok
++fill: call byte_fill_view data[first,count] value ?
++  return ok
++invalid:
++  return err
++end
+diff --git a/core/std/signed_arithmetic.vive b/core/std/signed_arithmetic.vive
+new file mode 100644
+index 0000000..22473f6
+--- /dev/null
++++ b/core/std/signed_arithmetic.vive
+@@ -0,0 +1,127 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Unsigned magnitude, including 2^63 for the smallest signed 64-bit word.
++proc i64_magnitude in value:word magnitude?:word ok = magnitude err =
++  locals mask:word
++  sar mask value 63 64
++  xor magnitude value mask
++  sub magnitude magnitude mask
++  return ok
++end
++
++# A sum of different signs always fits. With equal signs, the sum must keep
++# that sign. Leave the output vacant when the mathematical sum overflows i64.
++proc i64_checked_add in a:word b:word out?:word ok = out err =
++  locals sum:word sign:word other:word
++  add sum a b
++  shr sign a 63
++  shr other b 63
++  eq sign other -> same ready
++same:
++  shr other sum 63
++  eq sign other ?
++ready:
++  set out sum
++  return ok
++end
++
++proc i64_saturating_add in a:word b:word out?:word ok = out err =
++  locals sign:word
++  call i64_checked_add a b out -> done clamp
++clamp:
++  shr sign a 63
++  add out 0x7fffffffffffffff sign
++done:
++  return ok
++end
++
++# Clamp subtraction to the signed word range. Only opposite signs can overflow.
++proc i64_saturating_sub in a:word b:word out?:word ok = out err =
++  locals value:word opposite:word changed:word sign:word
++  sub value a b
++  xor opposite a b
++  xor changed a value
++  and changed changed opposite
++  shr changed changed 63
++  eq changed 0 -> exact clamp
++clamp: shr sign a 63
++  add out 0x7fffffffffffffff sign
++  return ok
++exact: set out value
++  return ok
++end
++
++# Sign-extend the low width bits of any word. A zero-width field is zero.
++proc word_sign_extend in value:word width:word out?:word ok = out err =
++  locals shift:word shifted:word
++  le width 64 ?
++  eq width 0 -> zero extend
++extend:
++  sub shift 64 width
++  shl shifted value shift
++  sar out shifted shift 64
++  return ok
++zero:
++  set out 0
++  return ok
++end
++
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
++  return ok
++end
++
++# Compare elapsed time with an unsigned duration across the entire signed clock range.
++proc i64_elapsed_lt in current:word start:word duration:word ok = err =
++  locals elapsed:word
++  call i64_lt current start -> before forward
++forward: sub elapsed current start
++  lt elapsed duration ?
++before: return ok
++end
++
++# Time left until start + duration, clipped to [0, INT64_MAX]. The endpoints
++# can span more than a signed word and the duration itself can be negative.
++proc i64_duration_remaining in current:word start:word duration:word left?:word ok = left err =
++  locals distance:word magnitude:word room:word
++  call i64_lt current start -> earlier later
++later: call i64_lt duration 0 -> zero elapsed
++elapsed: sub distance current start
++  le duration distance -> zero subtract
++subtract: sub left duration distance
++  return ok
++earlier: sub distance start current
++  call i64_lt duration 0 -> negative positive
++positive: sub room 0x7fffffffffffffff duration
++  le distance room -> sum high
++sum: add left distance duration
++  return ok
++negative: sub magnitude 0 duration
++  le distance magnitude -> zero difference
++difference: sub distance distance magnitude
++  le distance 0x7fffffffffffffff -> exact high
++exact: set left distance
++  return ok
++high: set left 0x7fffffffffffffff
++  return ok
++zero: set left 0
++  return ok
++end
++
++# Clamp a signed word to inclusive bounds. Reversed bounds return err.
++proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
++  locals low:word high:word key:word
++  xor low lower 0x8000000000000000
++  xor high upper 0x8000000000000000
++  le low high ?
++  xor key value 0x8000000000000000
++  select.lt out high key upper value
++  xor key out 0x8000000000000000
++  select.lt out key low lower out
++  return ok
++end
