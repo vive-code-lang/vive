@@ -1,0 +1,120 @@
+{
+  "id": "vcr1-four-row",
+  "title": "Registered ATI VCR1 released and four-row source controls",
+  "scope": "Compare the R39 released checked row and the proposed four-row source against native decode on the complete 128-packet film. Count the two original released entries and three band entries separately.",
+  "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
+  "codec": "vcr1",
+  "compiler": "issuer",
+  "stock_link_source": "released",
+  "sources": {
+    "issuer": {
+      "issuer": "6df60cc2"
+    },
+    "released": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "f7a616734032a2662aaf004beed653e1a1160a39",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/vcr1/build.py",
+        "ports/ffmpeg/vcr1/ffmpeg.patch",
+        "ports/ffmpeg/vcr1/vcr1.vive",
+        "ports/ffmpeg/vcr1/vcr1_adapter.h",
+        "ports/ffmpeg/vcr1/vcr1_vive.h"
+      ],
+      "patch": "released.patch"
+    },
+    "band": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "9cd8862b31c8fc52fc125f745fad438b16f22ff1",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/vcr1/build.py",
+        "ports/ffmpeg/vcr1/ffmpeg.patch",
+        "ports/ffmpeg/vcr1/vcr1.vive",
+        "ports/ffmpeg/vcr1/vcr1_adapter.h",
+        "ports/ffmpeg/vcr1/vcr1_vive.h"
+      ],
+      "patch": "band.patch"
+    }
+  },
+  "arms": {
+    "release-stock": "release-stock/ffmpeg",
+    "release-released": "release-released/ffmpeg",
+    "release-band": "release-band/ffmpeg",
+    "git-stock": "git-stock/ffmpeg",
+    "git-released": "git-released/ffmpeg",
+    "git-band": "git-band/ffmpeg"
+  },
+  "comparisons": {
+    "four-row": [
+      "stock",
+      "released",
+      "band"
+    ]
+  },
+  "cases": {
+    "film": {
+      "sample": "vcr1/VCR1test.avi",
+      "width": 176,
+      "height": 144,
+      "format": "yuv410p",
+      "frames": 128,
+      "bytes": 3649536,
+      "passes": 12
+    }
+  },
+  "receiver_source": "vcr1-decode",
+  "guest_symbols": {
+    "four-row": [
+      "vcr1_decode_frame",
+      "vive_vcr1_row",
+      "vive_vcr1_band",
+      "vive_vcr1_band_start"
+    ]
+  },
+  "guest_arms": {
+    "vcr1_decode_frame": [
+      "released",
+      "band"
+    ],
+    "vive_vcr1_row": [
+      "released"
+    ],
+    "vive_vcr1_band": [
+      "band"
+    ],
+    "vive_vcr1_band_start": [
+      "band"
+    ]
+  }
+}

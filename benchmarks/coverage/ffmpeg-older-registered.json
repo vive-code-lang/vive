@@ -298,5 +298,50 @@
         "port-rawvideo-encoder"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vcr1-four-row",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-four-row/study.json",
+    "title": "Registered ATI VCR1 released and four-row source controls",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "operation_ns",
+      "Ir",
+      "Bc",
+      "Bcm",
+      "Bi",
+      "Bim",
+      "full VCR1 film planes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-four-row/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/vcr1-four-row.json.gz"
+    ],
+    "cases": [
+      "film-resident",
+      "film-file",
+      "film-stdin",
+      "film-guest-vcr1_decode_frame",
+      "film-guest-vive_vcr1_row",
+      "film-guest-vive_vcr1_band",
+      "film-guest-vive_vcr1_band_start"
+    ],
+    "scope": "Compare the R39 released checked row and the proposed four-row source against native decode on the complete 128-packet film. Count the two original released entries and three band entries separately.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build vcr1-four-row --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vcr1-four-row"
+      ]
+    }
   }
 ]
