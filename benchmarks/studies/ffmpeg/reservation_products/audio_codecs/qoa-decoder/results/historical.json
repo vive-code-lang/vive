@@ -1,0 +1,100 @@
+{
+  "packet": {
+    "official": {
+      "registered": {
+        "paired": 0.715402432897774,
+        "quiet": 11,
+        "quiet_paired": 0.715402432897774,
+        "units": 4032,
+        "samples": 39928104
+      },
+      "file": {
+        "paired": 0.9220819822387685,
+        "quiet": 12,
+        "quiet_paired": 0.8610626584386047,
+        "units": 3,
+        "samples": 1663671
+      },
+      "pipe": {
+        "paired": 0.9196332154522703,
+        "quiet": 13,
+        "quiet_paired": 0.9196332154522703,
+        "units": 3,
+        "samples": 1663671
+      },
+      "multichannel": {
+        "paired": 0.720789640998771,
+        "quiet": 8,
+        "quiet_paired": 0.7161703559780151,
+        "units": 240,
+        "samples": 1208640
+      }
+    },
+    "git": {
+      "registered": {
+        "paired": 0.7162731803758229,
+        "quiet": 5,
+        "quiet_paired": 0.7170979612549652,
+        "units": 4032,
+        "samples": 39928104
+      },
+      "file": {
+        "paired": 0.9089474823613523,
+        "quiet": 12,
+        "quiet_paired": 0.8643363404813489,
+        "units": 3,
+        "samples": 1663671
+      },
+      "pipe": {
+        "paired": 0.9108270821079999,
+        "quiet": 13,
+        "quiet_paired": 0.9108270821079999,
+        "units": 3,
+        "samples": 1663671
+      },
+      "multichannel": {
+        "paired": 0.7173263373837641,
+        "quiet": 9,
+        "quiet_paired": 0.7162965655220849,
+        "units": 240,
+        "samples": 1208640
+      }
+    }
+  },
+  "stream": {
+    "official": {
+      "resident": {
+        "paired": 0.9196211325570157,
+        "quiet_pairs": 7,
+        "quiet_ratio": 0.9242747577936701
+      },
+      "file": {
+        "paired": 0.9978940723604979,
+        "quiet_pairs": 13,
+        "quiet_ratio": 0.9978940723604979
+      },
+      "pipe": {
+        "paired": 1.0054025734382168,
+        "quiet_pairs": 13,
+        "quiet_ratio": 1.0054025734382168
+      }
+    },
+    "git": {
+      "resident": {
+        "paired": 0.921064979460203,
+        "quiet_pairs": 3,
+        "quiet_ratio": 0.921064979460203
+      },
+      "file": {
+        "paired": 0.9944942256749114,
+        "quiet_pairs": 13,
+        "quiet_ratio": 0.9944942256749114
+      },
+      "pipe": {
+        "paired": 1.0136069515300665,
+        "quiet_pairs": 13,
+        "quiet_ratio": 1.0136069515300665
+      }
+    }
+  }
+}

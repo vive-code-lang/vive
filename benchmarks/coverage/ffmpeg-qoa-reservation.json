@@ -1,0 +1,27 @@
+[
+  {
+    "id": "ffmpeg-port-qoa-decoder",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/qoa-decoder/study.json",
+    "title": "Registered QOA sound decoding and changing-rate stream demux",
+    "metrics": [
+      "resident_packet_decode_ns",
+      "custom_avio_process_ns",
+      "file_and_stdin_elapsed_ns",
+      "complete_pcm_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/qoa-decoder/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/qoa-decoder/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "The original three FATE movies and generated eight-channel sound exercise warmed AVCodec send/receive. The changing-rate, mixed-channel and fractional-timestamp streams exercise custom AVIO and complete file/stdin FFmpeg processes. Independent repaired C and checked registrations run on both FFmpeg distributions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-qoa-decoder"
+      ]
+    }
+  }
+]

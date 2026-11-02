@@ -1,0 +1,362 @@
+{
+  "receiver": "qoa-decoder",
+  "measured": "2026-11-02",
+  "platform": "Intel Xeon Platinum 8573C, Linux x86_64, Clang 18",
+  "cpu": 79,
+  "ffmpeg": [
+    "8.1.1 official release",
+    "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  ],
+  "runs": {
+    "default": {
+      "cpu": 79,
+      "elapsed_seconds": 0.74,
+      "warmups": 0,
+      "jobs": [
+        {
+          "name": "official-packet-registered",
+          "units": 336,
+          "unit": "packet",
+          "reference": "c",
+          "rounds": 2,
+          "qualified_bytes": {
+            "c": 3327366,
+            "vive": 3327366
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 52007.958333
+            },
+            "vive": {
+              "paired_operation_ratio": 0.702829,
+              "operation_ns_per_unit": 36546.504464
+            }
+          }
+        },
+        {
+          "name": "official-stream-resident",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 2,
+          "qualified_bytes": {
+            "c": 587549,
+            "vive": 587549
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1733245.5
+            },
+            "vive": {
+              "paired_operation_ratio": 0.936398,
+              "operation_ns_per_unit": 1623027.5
+            }
+          }
+        }
+      ]
+    },
+    "full": {
+      "cpu": 79,
+      "elapsed_seconds": 14.166,
+      "warmups": 1,
+      "jobs": [
+        {
+          "name": "official-packet-registered",
+          "units": 336,
+          "unit": "packet",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 3327366,
+            "vive": 3327366
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 51824.083333
+            },
+            "vive": {
+              "paired_operation_ratio": 0.712928,
+              "operation_ns_per_unit": 38145.056548
+            }
+          }
+        },
+        {
+          "name": "official-packet-file",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 3327366,
+            "vive": 3327366
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 6921583.666667
+            },
+            "vive": {
+              "paired_operation_ratio": 0.864146,
+              "operation_ns_per_unit": 5990342.666667
+            }
+          }
+        },
+        {
+          "name": "official-packet-stdin",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 3327366,
+            "vive": 3327366
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 7242976.666667
+            },
+            "vive": {
+              "paired_operation_ratio": 0.858007,
+              "operation_ns_per_unit": 6218665.666667
+            }
+          }
+        },
+        {
+          "name": "official-packet-multichannel",
+          "units": 20,
+          "unit": "packet",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 100728,
+            "vive": 100728
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 26521.3
+            },
+            "vive": {
+              "paired_operation_ratio": 0.714461,
+              "operation_ns_per_unit": 18960.5
+            }
+          }
+        },
+        {
+          "name": "official-stream-resident",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 587549,
+            "vive": 587549
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1730614.333333
+            },
+            "vive": {
+              "paired_operation_ratio": 0.913315,
+              "operation_ns_per_unit": 1593090.333333
+            }
+          }
+        },
+        {
+          "name": "official-stream-file",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 1059680,
+            "vive": 1059680
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3752012.333333
+            },
+            "vive": {
+              "paired_operation_ratio": 1.00923,
+              "operation_ns_per_unit": 3786644.0
+            }
+          }
+        },
+        {
+          "name": "official-stream-stdin",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 1059680,
+            "vive": 1059680
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3757146.333333
+            },
+            "vive": {
+              "paired_operation_ratio": 0.991219,
+              "operation_ns_per_unit": 3728325.333333
+            }
+          }
+        },
+        {
+          "name": "git-packet-registered",
+          "units": 336,
+          "unit": "packet",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 3327366,
+            "vive": 3327366
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 51586.767857
+            },
+            "vive": {
+              "paired_operation_ratio": 0.709933,
+              "operation_ns_per_unit": 36539.717262
+            }
+          }
+        },
+        {
+          "name": "git-packet-file",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 3327366,
+            "vive": 3327366
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 6708318.0
+            },
+            "vive": {
+              "paired_operation_ratio": 0.864746,
+              "operation_ns_per_unit": 5773386.333333
+            }
+          }
+        },
+        {
+          "name": "git-packet-stdin",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 3327366,
+            "vive": 3327366
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 6812715.666667
+            },
+            "vive": {
+              "paired_operation_ratio": 0.86572,
+              "operation_ns_per_unit": 5911149.333333
+            }
+          }
+        },
+        {
+          "name": "git-packet-multichannel",
+          "units": 20,
+          "unit": "packet",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 100728,
+            "vive": 100728
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 26514.55
+            },
+            "vive": {
+              "paired_operation_ratio": 0.714061,
+              "operation_ns_per_unit": 18958.65
+            }
+          }
+        },
+        {
+          "name": "git-stream-resident",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 587549,
+            "vive": 587549
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1713587.0
+            },
+            "vive": {
+              "paired_operation_ratio": 0.921628,
+              "operation_ns_per_unit": 1599010.666667
+            }
+          }
+        },
+        {
+          "name": "git-stream-file",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 1059680,
+            "vive": 1059680
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3608541.333333
+            },
+            "vive": {
+              "paired_operation_ratio": 1.010686,
+              "operation_ns_per_unit": 3637463.333333
+            }
+          }
+        },
+        {
+          "name": "git-stream-stdin",
+          "units": 3,
+          "unit": "movie",
+          "reference": "c",
+          "rounds": 9,
+          "qualified_bytes": {
+            "c": 1059680,
+            "vive": 1059680
+          },
+          "arms": {
+            "c": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3660293.333333
+            },
+            "vive": {
+              "paired_operation_ratio": 1.006391,
+              "operation_ns_per_unit": 3701727.333333
+            }
+          }
+        }
+      ]
+    }
+  }
+}

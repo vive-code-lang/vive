@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# A file starts with the four-byte magic and the total sample count.
+# All frame descriptions are eight bytes, including on streamed input.
+proc qoa_file_samples in header:word total?:word ok = total err =
+  locals magic:word
+  shr magic header 32
+  eq magic 0x716f6166 ?
+  and total header 0xffffffff
+  return ok
+end
+
+proc qoa_stream_format in format:word channels?:word rate?:word ok = channels rate err =
+  locals c:word hz:word
+  shr c format 24
+  and hz format 0xffffff
+  lt 0 c ?
+  lt 0 hz ?
+  set channels c
+  set rate hz
+  return ok
+end
+
+# Each channel has four signed history and four signed weight words.
+# Slice groups then carry up to twenty samples per channel.
+proc qoa_frame_layout in header:word channels?:word rate?:word samples?:word size?:word ok = channels rate samples size err =
+  locals format:word n:word slices:word spare:word body:word length:word c?:word hz?:word
+  shr format header 32
+  call qoa_stream_format format c hz ?
+  shr n header 16
+  and n n 65535
+  lt 0 n ?
+  and length header 65535
+  add slices n 19
+  divmod slices spare slices 20 ?
+  add body slices 2
+  mul body body c
+  shl body body 3
+  add body body 8
+  le body length ?
+  set channels c
+  set rate hz
+  set samples n
+  set size length
+  return ok
+end
+
+proc qoa_probe in file:bytes ok = err =
+  locals header:word frame:word total?:word channels?:word rate?:word samples?:word size?:word
+  bytes.read header file 0 u64be ?
+  call qoa_file_samples header total ?
+  bytes.read frame file 8 u64be ?
+  call qoa_frame_layout frame channels rate samples size ?
+  return ok
+end
+
+# Unknown-length streams can change their sampling rate for every packet.
+# A 24-bit rate fits the 2^24-Hz clock, even for a single fastest sample.
+# Retain fractional ticks at 32-bit precision across rate changes.
+proc qoa_stream_ticks in count:word rate:word phase:word ticks?:word fraction?:word ok = ticks fraction err =
+  locals scaled:word whole:word rem:word half:word digits:word unused:word carry:word
+  shl scaled count 24
+  divmod whole rem scaled rate ?
+  shl rem rem 32
+  shr half rate 1
+  add rem rem half
+  divmod digits unused rem rate ?
+  add digits digits phase
+  shr carry digits 32
+  and fraction digits 0xffffffff
+  add ticks whole carry
+  return ok
+end

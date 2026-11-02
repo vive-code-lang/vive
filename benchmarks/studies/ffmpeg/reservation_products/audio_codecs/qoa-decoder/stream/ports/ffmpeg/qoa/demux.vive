@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import frame.vive
+import ../../../core/std/signed_arithmetic.vive
+
+resource QoaPacket owner:word
+
+private foreign trusted nounwind proc next c ff_vive_qoa_next in job:word amount:word header?:word ok = header err =
+private foreign trusted nounwind proc peek c ff_vive_qoa_peek in job:word format?:word ok = format err =
+private foreign trusted nounwind proc stream c ff_vive_qoa_stream in job:word total:word channels:word rate:word clock:word ok = err =
+private foreign trusted nounwind proc allocate c ff_vive_qoa_allocate in job:word size:word ok = err =
+private foreign trusted nounwind proc fill c ff_vive_qoa_fill in job:word size:word ok = err =
+private foreign trusted nounwind proc publish c ff_vive_qoa_publish_packet in job:word duration:word fraction:word pts:word following:word ok = err =
+private foreign trusted nounwind proc discard c ff_vive_qoa_discard_packet in job:word ok = err =
+
+proc qoa_read_stream in job:word ok = err =
+  locals header?:word format?:word total?:word channels?:word rate?:word clock:word
+  call next job 8 header ?
+  call qoa_file_samples header total ?
+  call peek job format ?
+  call qoa_stream_format format channels rate ?
+  select.eq clock total 0 16777216 rate
+  call stream job total channels rate clock ?
+  return ok
+end
+
+proc qoa_read_packet in job:word streaming:word continuous:word phase:word timestamp:word ok = err =
+  locals hdr?:word channels?:word rate?:word count?:word size?:word owner:word packet:QoaPacket ticks?:word fraction?:word following?:word
+  call next job 8 hdr ?
+  call qoa_frame_layout hdr channels rate count size ?
+  eq streaming 0 -> static timed
+static:
+  set ticks count
+  set fraction 0
+  set timestamp 0x8000000000000000
+  set following 0
+  jump acquire
+timed:
+  select.eq phase continuous 0 0x80000000 phase
+  call qoa_stream_ticks count rate phase ticks fraction ?
+  call i64_saturating_add timestamp ticks following ?
+acquire:
+  call allocate job size ?
+  set owner job
+  pack packet owner
+  call fill job size else cancel
+  unpack packet owner
+  call publish owner ticks fraction timestamp following ?
+  return ok
+cancel:
+  unpack packet owner
+  call discard owner -> failed failed
+failed:
+  return err
+end

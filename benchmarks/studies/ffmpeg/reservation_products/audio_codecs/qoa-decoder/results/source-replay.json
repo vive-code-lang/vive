@@ -1,0 +1,21 @@
+{
+  "family": "qoa-decoder",
+  "jobs": 14,
+  "all_qualification_sizes_match": true,
+  "complete_outputs_checked_by_normal_jobs": 28,
+  "retained_counter_cells_exactly_reproduced": 0,
+  "provider_objects": {
+    "packet/libvive_qoa.a": {
+      "archive_members": 5,
+      "differing_text": []
+    },
+    "stream/libvive_qoa.a": {
+      "archive_members": 5,
+      "differing_text": []
+    }
+  },
+  "normal_cli_one_round_seconds": 4.366,
+  "cold_source_seconds": 250.952,
+  "compiler_inputs": "The historical nativeC was built from its staged source, and the original port builders issued every checked provider. FFmpeg and the provider objects were compiled on the execution host.",
+  "scope": "One full public CLI round verifies the source-built products against the original inputs and independent witnesses. The prior paired measurement table supplies the reported performance ratios."
+}

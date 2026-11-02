@@ -1,0 +1,183 @@
+{
+  "id": "qoa-decoder",
+  "title": "QOA registered packet decoding and changing-rate demux",
+  "scope": "The initial codec measures warmed AVCodec send and receive on three original FATE sounds and an eight-channel movie, then measures complete file and stdin decoding. The streaming extension measures complete custom-AVIO decode and whole file and stdin commands on changing rate, channel count and fractional timestamps. It preserves the independently repaired C controls and both original FFmpeg SDKs.",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "sources": {
+    "packet": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "246e6a427accbe1476bd626ae78e9ff5f7bf7a7a",
+      "directory": "packet",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/qoa/build.py",
+        "ports/ffmpeg/qoa/decode.vive",
+        "ports/ffmpeg/qoa/demux.vive",
+        "ports/ffmpeg/qoa/ffmpeg.patch",
+        "ports/ffmpeg/qoa/frame.vive",
+        "ports/ffmpeg/qoa/native-fixes.patch",
+        "ports/ffmpeg/qoa/qoa_decoder.h",
+        "ports/ffmpeg/qoa/qoa_input.h",
+        "ports/ffmpeg/qoa/samples.vive",
+        "ports/ffmpeg/qoa/vive_qoa.h"
+      ]
+    },
+    "stream": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "c813347be06a0ec9ebd6384f981ecdc6f34c4b77",
+      "directory": "stream",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/qoa/build.py",
+        "ports/ffmpeg/qoa/decode.vive",
+        "ports/ffmpeg/qoa/demux.vive",
+        "ports/ffmpeg/qoa/ffmpeg.patch",
+        "ports/ffmpeg/qoa/frame.vive",
+        "ports/ffmpeg/qoa/native-fixes.patch",
+        "ports/ffmpeg/qoa/qoa_decoder.h",
+        "ports/ffmpeg/qoa/qoa_input.h",
+        "ports/ffmpeg/qoa/samples.vive",
+        "ports/ffmpeg/qoa/vive_qoa.h"
+      ]
+    },
+    "compiler": {
+      "issuer": "246e6a42"
+    }
+  },
+  "arms": {
+    "official-packet-c": "official/packet/c/ffmpeg",
+    "official-packet-vive": "official/packet/vive/ffmpeg",
+    "official-stream-c": "official/stream/c/ffmpeg",
+    "official-stream-vive": "official/stream/vive/ffmpeg",
+    "git-packet-c": "git/packet/c/ffmpeg",
+    "git-packet-vive": "git/packet/vive/ffmpeg",
+    "git-stream-c": "git/stream/c/ffmpeg",
+    "git-stream-vive": "git/stream/vive/ffmpeg"
+  },
+  "configure": {
+    "stock": [
+      "--disable-autodetect",
+      "--disable-everything",
+      "--disable-debug",
+      "--disable-doc",
+      "--disable-ffplay",
+      "--disable-network",
+      "--enable-pic",
+      "--enable-protocol=file,pipe",
+      "--enable-demuxer=qoa,pcm_s16le",
+      "--enable-decoder=qoa,pcm_s16le",
+      "--enable-encoder=pcm_s16le",
+      "--enable-muxer=framecrc,framemd5,pcm_s16le,null",
+      "--enable-filter=aresample,aformat,atrim,asetpts",
+      "--disable-libvive-qoa"
+    ],
+    "checked": [
+      "--disable-autodetect",
+      "--disable-everything",
+      "--disable-debug",
+      "--disable-doc",
+      "--disable-ffplay",
+      "--disable-network",
+      "--enable-pic",
+      "--enable-protocol=file,pipe",
+      "--enable-demuxer=qoa,pcm_s16le",
+      "--enable-decoder=qoa,pcm_s16le",
+      "--enable-encoder=pcm_s16le",
+      "--enable-muxer=framecrc,framemd5,pcm_s16le,null",
+      "--enable-filter=aresample,aformat,atrim,asetpts",
+      "--enable-libvive-qoa",
+      "--extra-cflags=-I{provider}",
+      "--extra-ldflags=-L{provider}"
+    ]
+  },
+  "ffmpeg_patches": {
+    "common": [
+      [
+        "qoa/ffmpeg.patch"
+      ]
+    ]
+  },
+  "media": {
+    "coin_48_1_152": {
+      "encoded_sha256": "d3f2efbb86a346906d391b8ed42ed9d2868eb0022464c014b02ae9d6d6a50104",
+      "pcm_sha256": "0c058cf4f5bb4f26720143ada8ea68f211d745fb63d4934966435b9aa72bea7b",
+      "url": "https://fate-suite.ffmpeg.org/qoa/coin_48_1_152.qoa",
+      "frames": 8,
+      "samples": 39431,
+      "channels": 1
+    },
+    "vibra_44_2_278": {
+      "encoded_sha256": "ccbea6f0f5c95a5691aaefac67af2eb7ca59d5e703a5aa6476f8ad193a77d261",
+      "pcm_sha256": "e1025ede5346feddba963d0a87c9602280a04277ed43b5c16c8fe311238015e2",
+      "url": "https://fate-suite.ffmpeg.org/qoa/vibra_44_2_278.qoa",
+      "frames": 130,
+      "samples": 661500,
+      "channels": 2
+    },
+    "banjo_48_2_303": {
+      "encoded_sha256": "5d6905e6e7449c9f819e28e93f261c5c80bd859517aa61d3981a87366bddb36e",
+      "pcm_sha256": "85dc1bd7272716f3fccb63eea3e8e191603ffd22437434ff956ff7658772288a",
+      "url": "https://fate-suite.ffmpeg.org/qoa/banjo_48_2_303.qoa",
+      "frames": 30,
+      "samples": 150620,
+      "channels": 2
+    },
+    "generated-8ch": {
+      "encoded_sha256": "beb738c3b5441cc21df94aecd208bab97f9f1b527b96bc66b1d2eb35236116d7",
+      "pcm_sha256": "36d0eadf04f4464beac7d9593f8c4bc64535cc74b31e2299dbd6dadb9a656ecc",
+      "frames": 10,
+      "samples": 6295,
+      "channels": 8
+    },
+    "rate": {
+      "encoded_sha256": "d53db8952b436407a77e2b51f72c50b4e077708da6ae95306a66e1a247243f7e",
+      "pcm_sha256": "c690243c79be011229aea0cd387af6e9ad213c1aa59232f3f0088235007960cc",
+      "frames": 3,
+      "samples": 20634
+    },
+    "mixed": {
+      "encoded_sha256": "9b8d50be6935a2c3bc307c160d0c58e76f095e373e44b2a2cdb2b0477745469f",
+      "pcm_sha256": "96fce398cf3b33af496369dd53dfc933683f6e8f1578c62723a54b529a4bfcf2",
+      "frames": 5,
+      "samples": 61594
+    },
+    "drift": {
+      "encoded_sha256": "760d900200809c6ae09cf86c81bee1f51a61451198bfa4ff4e4dd7e09afcc533",
+      "pcm_sha256": "c4efe0f081f24d2ccb4d2ca80516de4fc4f38e7c1183ea8b151b4655a6953485",
+      "frames": 42,
+      "samples": 209979
+    }
+  },
+  "default_jobs": [
+    "official-packet-registered",
+    "official-stream-resident"
+  ],
+  "compiler": "compiler"
+}

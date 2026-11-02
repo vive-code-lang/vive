@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import frame.vive
+
+resource QoaFrame owner:word
+private foreign trusted nounwind proc acquire c ff_vive_qoa_acquire in job:word channels:word rate:word count:word ok = err =
+private foreign trusted nounwind proc reconstruct c ff_vive_qoa_reconstruct in job:word channels:word count:word size:word ok = err =
+private foreign trusted nounwind proc publish c ff_vive_qoa_publish_frame in job:word ok = err =
+private foreign trusted nounwind proc discard c ff_vive_qoa_discard_frame in job:word ok = err =
+
+proc qoa_decode_frame in job:word packet:bytes ok = err =
+  locals header:word available:word channels?:word rate?:word count?:word size?:word owner:word frame:QoaFrame
+  bytes.read header packet 0 u64be ?
+  call qoa_frame_layout header channels rate count size ?
+  bytes.len available packet
+  le size available ?
+  call acquire job channels rate count ?
+  set owner job
+  pack frame owner
+  call reconstruct job channels count size else cancel
+  unpack frame owner
+  call publish owner ?
+  return ok
+cancel:
+  unpack frame owner
+  call discard owner -> failed failed
+failed:
+  return err
+end

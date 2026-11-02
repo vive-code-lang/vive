@@ -1,0 +1,161 @@
+--- a/libavformat/qoadec.c
++++ b/libavformat/qoadec.c
+@@ -24,15 +24,23 @@
+ #include "internal.h"
+ #include "libavutil/intreadwrite.h"
+ 
++
++typedef struct { long double phase; int64_t end, next_pts; int streaming; } QoaTime;
++
++static int checked_size(unsigned channels, unsigned samples, unsigned declared)
++{
++    return channels && samples && 8 + 16 * channels +
++           8 * ((samples + 19) / 20) * channels <= declared;
++}
++
+ static int qoa_probe(const AVProbeData *p)
+ {
+     if ((p->buf_size < 16) ||
+         (AV_RB32(p->buf) != MKBETAG('q','o','a','f')) ||
+-        (AV_RB32(p->buf + 4) == 0) ||
+         (p->buf[8] == 0) ||
+         (AV_RB24(p->buf + 9) == 0) ||
+         (AV_RB16(p->buf + 12) == 0) ||
+-        (AV_RB16(p->buf + 14) == 0))
++        (!checked_size(p->buf[8], AV_RB16(p->buf + 12), AV_RB16(p->buf + 14))))
+         return 0;
+     return AVPROBE_SCORE_MAX;
+ }
+@@ -43,30 +51,37 @@
+     AVStream *st;
+     int ret;
+ 
++    uint8_t file_header[8], prefix[4];
++    ret = ffio_read_size(pb, file_header, sizeof(file_header));
++    if (ret < 0)
++        return ret == AVERROR_EOF ? AVERROR_INVALIDDATA : ret;
++    if (AV_RB32(file_header) != MKBETAG('q','o','a','f'))
++        return AVERROR_INVALIDDATA;
++    ret = ffio_ensure_seekback(pb, sizeof(prefix));
++    if (ret < 0)
++        return ret;
++    ret = ffio_read_size(pb, prefix, sizeof(prefix));
++    if (ret < 0)
++        return ret;
++    if ((ret = avio_seek(pb, -4, SEEK_CUR)) < 0)
++        return ret;
++    if (!prefix[0] || !AV_RB24(prefix + 1))
++        return AVERROR_INVALIDDATA;
+     st = avformat_new_stream(s, NULL);
+     if (!st)
+         return AVERROR(ENOMEM);
+-
+-    avio_skip(pb, 4);
+     st->codecpar->codec_type = AVMEDIA_TYPE_AUDIO;
+     st->codecpar->codec_id = AV_CODEC_ID_QOA;
+-    st->duration = avio_rb32(pb);
++    QoaTime *time = s->priv_data;
++    unsigned total = AV_RB32(file_header + 4);
++    time->streaming = !total;
++    time->end = avio_tell(pb);
++    time->phase = 0.5L;
++    st->duration = total ? (int64_t)total : AV_NOPTS_VALUE;
+     st->start_time = 0;
+-
+-    ret = ffio_ensure_seekback(pb, 4);
+-    if (ret < 0)
+-        return ret;
+-    st->codecpar->ch_layout.nb_channels = avio_r8(pb);
+-    if (st->codecpar->ch_layout.nb_channels == 0)
+-        return AVERROR_INVALIDDATA;
+-
+-    st->codecpar->sample_rate = avio_rb24(pb);
+-    if (st->codecpar->sample_rate == 0)
+-        return AVERROR_INVALIDDATA;
+-
+-    avio_seek(pb, -4, SEEK_CUR);
+-
+-    avpriv_set_pts_info(st, 64, 1, st->codecpar->sample_rate);
++    st->codecpar->ch_layout.nb_channels = prefix[0];
++    st->codecpar->sample_rate = AV_RB24(prefix + 1);
++    avpriv_set_pts_info(st, 64, 1, time->streaming ? 16777216 : st->codecpar->sample_rate);
+ 
+     return 0;
+ }
+@@ -89,21 +104,36 @@
+ 
+     duration = AV_RB16(hdr + 4);
+     size = AV_RB16(hdr + 6);
++    if (!AV_RB24(hdr + 1) || !checked_size(hdr[0], duration, size))
++        return AVERROR_INVALIDDATA;
+     if ((ret = av_new_packet(pkt, size)) < 0)
+         return ret;
+ 
+     memcpy(pkt->data, hdr, sizeof(hdr));
+     ret = ffio_read_size(pb, pkt->data + sizeof(hdr), size - sizeof(hdr));
+-    if (ret < 0)
++    if (ret < 0) {
++        av_packet_unref(pkt);
+         return ret;
++    }
+     pkt->stream_index = 0;
+     pkt->pos = pos;
+-    pkt->duration = duration;
++    QoaTime *time = s->priv_data;
++    if (time->streaming) {
++        long double fraction = time->end == pos ? time->phase : 0.5L;
++        long double ticks = fraction + ((long double)duration * 16777216) / AV_RB24(hdr + 1);
++        pkt->pts = pkt->dts = time->end == pos ? time->next_pts : ffstream(s->streams[0])->cur_dts;
++        pkt->duration = (int64_t)ticks;
++        time->next_pts = av_sat_add64(pkt->pts, pkt->duration);
++        time->phase = ticks - pkt->duration;
++    } else
++        pkt->duration = duration;
++    time->end = pos + size;
+ 
+     return 0;
+ }
+ 
+ const FFInputFormat ff_qoa_demuxer = {
++    .priv_data_size  = sizeof(QoaTime),
+     .p.name         = "qoa",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("QOA"),
+     .p.flags        = AVFMT_GENERIC_INDEX,
+--- a/libavcodec/qoadec.c
++++ b/libavcodec/qoadec.c
+@@ -89,6 +89,11 @@
+     GetByteContext gb;
+     int16_t *samples;
+ 
++    if (avpkt->buf) {
++        uintptr_t at = (uintptr_t)avpkt->data - (uintptr_t)avpkt->buf->data;
++        if (at > avpkt->buf->size || (size_t)avpkt->size > avpkt->buf->size - at)
++            return AVERROR_INVALIDDATA;
++    }
+     bytestream2_init(&gb, avpkt->data, avpkt->size);
+ 
+     nb_channels = bytestream2_get_byte(&gb);
+@@ -110,12 +115,22 @@
+     if (frame_size > avpkt->size)
+         return AVERROR_INVALIDDATA;
+ 
+-    if (avpkt->size < 8 + QOA_LMS_LEN * 4 * nb_channels +
++    if (!frame->nb_samples || frame_size < 8 + QOA_LMS_LEN * 4 * nb_channels +
+         8LL * ((frame->nb_samples + QOA_SLICE_LEN - 1) / QOA_SLICE_LEN) * nb_channels)
+         return AVERROR_INVALIDDATA;
+ 
+     if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
+         return ret;
++    AVBufferRef *ref = av_frame_get_plane_buffer(frame, 0);
++    uintptr_t out = (uintptr_t)frame->data[0], in = (uintptr_t)avpkt->data;
++    size_t active = (size_t)2 * nb_channels * frame->nb_samples;
++    if (!ref || !av_buffer_is_writable(ref) || out < (uintptr_t)ref->data ||
++        out - (uintptr_t)ref->data > ref->size ||
++        active > ref->size - (out - (uintptr_t)ref->data) ||
++        (in <= out ? out - in < avpkt->size : in - out < active)) {
++        av_frame_unref(frame);
++        return AVERROR_INVALIDDATA;
++    }
+     samples = (int16_t *)frame->data[0];
+ 
+     for (int ch = 0; ch < nb_channels; ch++) {

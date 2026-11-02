@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/signed_arithmetic.vive
+
+# Four scale magnitudes per row. The low bit of each 3-bit quantizer is its sign.
+private table qoa_dequant u16
+  1 3 5 7             5 18 32 49
+  16 53 95 147        34 113 203 315
+  63 210 378 588      104 345 621 966
+  158 528 950 1477    228 760 1368 2128
+  316 1053 1895 2947  422 1405 2529 3934
+  548 1828 3290 5117  696 2320 4176 6496
+  868 2893 5207 8099  1064 3548 6386 9933
+  1286 4288 7718 12005 1536 5120 9216 14336
+end
+
+# The predictor's dot product wraps at 32 bits before arithmetic shift.
+# History and weights stay in registers for the lifetime of one channel.
+private proc qoa_channel in src:bytes dst:mutbytes c:word channels:word count:word big:word ok = err =
+  locals at:word w0:word w1:word w2:word w3:word h0:word h1:word h2:word h3:word step:word block:word stride:word pos:word done:word left:word n:word bits:word scale:word index:word sign:word delta:word neg:word signed:word t:word prediction:word addend:word sample?:word value:word
+  shl at c 4
+  add at at 8
+  bytes.read h0 src at u64be ?
+  add at at 8
+  bytes.read w0 src at u64be ?
+  sext h3 h0 16
+  shr h2 h0 16
+  sext h2 h2 16
+  shr h1 h0 32
+  sext h1 h1 16
+  sar h0 h0 48 64
+  sext w3 w0 16
+  shr w2 w0 16
+  sext w2 w2 16
+  shr w1 w0 32
+  sext w1 w1 16
+  sar w0 w0 48 64
+  shl at channels 4
+  shl block c 3
+  add at at 8
+  add at at block
+  shl step channels 3
+  shl stride channels 1
+  shl pos c 1
+  set done 0
+slice:
+  bytes.read bits src at u64be ?
+  add at at step
+  shr scale bits 60
+  shl scale scale 2
+  sub left count done
+  select.lt n left 20 left 20
+  add done done n
+sample:
+  mul prediction w0 h0
+  mul t w1 h1
+  add prediction prediction t
+  mul t w2 h2
+  add prediction prediction t
+  mul t w3 h3
+  add prediction prediction t
+  sar prediction prediction 13 32
+  shr index bits 58
+  and index index 3
+  add index index scale
+  call qoa_dequant index ?
+  shr sign bits 57
+  and sign sign 1
+  sub neg 0 index
+  select.eq signed sign 0 index neg
+  shl bits bits 3
+  add prediction prediction signed
+  call i64_clamp prediction 0xffffffffffff8000 32767 sample ?
+  sar delta signed 4 64
+  sub neg 0 delta
+  shr sign h0 63
+  select.eq addend sign 0 delta neg
+  add w0 w0 addend
+  shr sign h1 63
+  select.eq addend sign 0 delta neg
+  add w1 w1 addend
+  shr sign h2 63
+  select.eq addend sign 0 delta neg
+  add w2 w2 addend
+  shr sign h3 63
+  select.eq addend sign 0 delta neg
+  add w3 w3 addend
+  set h0 h1
+  set h1 h2
+  set h2 h3
+  set h3 sample
+  and value sample 65535
+  drop sample
+  eq big 0 -> little network
+little:
+  bytes.write dst pos u16le value ?
+  jump next
+network:
+  bytes.write dst pos u16be value ?
+next:
+  add pos pos stride
+  sub n n 1
+  lt 0 n -> sample more
+more:
+  lt done count -> slice finish
+finish:
+  return ok
+end
+
+proc qoa_samples in src:bytes dst:mutbytes channels:word count:word big:word ok = err =
+  locals c:word
+  set c 0
+loop:
+  lt c channels else finish
+  call qoa_channel src dst c channels count big ?
+  add c c 1
+  jump loop
+finish:
+  return ok
+end
