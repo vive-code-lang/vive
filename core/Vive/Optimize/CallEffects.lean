@@ -39,4 +39,23 @@ theorem PreservesSuffix.read (frame : PreservesSuffix width before after) (owner
     (do let r ← before[slot]?; r.read? (← i.eval before).toNat) := by
   rw [frame.row slot owner, frame.arg index]
 
+/-- Whole slots outside the instruction's write footprint retain their contents. -/
+structure Preserves (writes : List Nat) (before after : State) : Prop where
+  row : ∀ i, i ∉ writes → after[i]? = before[i]?
+
+def keeps (writes : List Nat) : Arg → Bool
+  | .reg i => !writes.contains i
+  | .lit _ => true
+
+theorem Preserves.arg (frame : Preserves writes x y) (stable : keeps writes a) :
+    a.eval y = a.eval x := by
+  cases a with
+  | lit => rfl
+  | reg i =>
+    have h : i ∉ writes := by simpa [keeps, List.contains_iff_mem] using stable
+    simp [IR.Arg.eval, getWord?, frame.row i h]
+
+theorem PreservesSuffix.frame (frame : PreservesSuffix width x y) : Preserves (List.range width) x y :=
+  ⟨fun i h => frame.row i (Nat.le_of_not_gt fun lt => h (List.mem_range.mpr lt))⟩
+
 end Vive.Optimize.CallEffects

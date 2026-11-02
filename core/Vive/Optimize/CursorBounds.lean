@@ -6,42 +6,48 @@ open System Language
 
 private abbrev Procedure := Proc Standard.Ctx Standard.Op Standard.Cut
 
-/-- Pick an unchecked indexed access and a distinct index used on the same
-    owner. Prefer a store, which often consumes an earlier checked read. -/
-private def demand (f : Procedure) (base : Array Bool) : Option (Nat × Nat × Nat) := Id.run do
-  let mut first : _root_.Std.HashMap Nat Nat := {}
-  let mut second : _root_.Std.HashMap Nat Nat := {}
-  for (_, ins) in f.blocks do
-    if let some (s, .reg i) := Bounds.access ins then
-      if let some prev := first[s]? then
-        if prev != i && !second.contains s then second := second.insert s i
-      else first := first.insert s i
-  if second.isEmpty then return none
-  let mut load := none
-  for ((_, ins), pc) in f.blocks.zipIdx do
-    if base[pc]?.getD false then continue
-    let some (s, .reg i) := Bounds.access ins | continue
-    let some a := first[s]? | continue
-    let some b := second[s]? | continue
-    let pair := (s, i, if i == a then b else a)
-    match ins with
-    | .prim (.inl (.system (.store ..))) .. => return some pair
-    | _ => if load.isNone then load := some pair
-  return load
+/-- Operands that choose the finite relational domain. The transfer graph
+    determines which of these relations hold on each edge. -/
+inductive Demand where
+  | access (slot : Nat) (index : Arg) (store : Bool)
+  | compare (left right : Arg)
+  | other
+  deriving Inhabited
 
-private def select (f : Procedure) (base : Array Bool) : Option {d : Domain // d.keys.size ≤ factLimit} := do
-  let (slot, i, j) ← demand f base
-  let indices := #[Term.word (.reg i), .word (.reg j)]
-  let mut terms := indices ++ #[.size slot, .word (.lit 0), .word (.lit 1)]
-  for (_, ins) in f.blocks do
+def domain (code : Array Demand) (base : Array Bool) : Option {d : Domain // d.keys.size ≤ factLimit} := Id.run do
+  let mut indices : _root_.Std.HashMap Nat (List Nat) := {}
+  for ins in code do
+    if let .access s (.reg i) _ := ins then
+      let seen := indices.getD s []
+      if seen.length < 2 && !seen.contains i then indices := indices.insert s (i :: seen)
+  let mut pair := none
+  for pc in [:code.size] do
+    if base[pc]?.getD false then continue
+    let .access s (.reg i) store := code[pc]! | continue
+    let some [b,a] := indices[s]? | continue
+    let candidate := (s, i, if i == a then b else a)
+    if store then
+      pair := some candidate
+      break
+    if pair.isNone then pair := some candidate
+  let some (slot,i,j) := pair | return none
+  let demanded := #[Term.word (.reg i), .word (.reg j)]
+  let mut terms := demanded ++ #[.size slot, .word (.lit 0), .word (.lit 1)]
+  for ins in code do
     if (terms.size + 1) * terms.size > factLimit then break
-    if let .prim (.inl (.system (.test _ a b))) .. := ins then
-      let other := if indices.contains (.word a) then some b
-                   else if indices.contains (.word b) then some a else none
+    if let .compare a b := ins then
+      let other := if demanded.contains (.word a) then some b else if demanded.contains (.word b) then some a else none
       if let some t := other then
         unless terms.contains (.word t) do terms := terms.push (.word t)
   let d := Domain.ofTerms terms
-  if h : d.keys.size ≤ factLimit then return ⟨d,h⟩ else none
+  if h : d.keys.size ≤ factLimit then return some ⟨d,h⟩ else return none
+
+private def select (f : Procedure) (base : Array Bool) := domain (f.blocks.toArray.map fun (_,ins) =>
+  match ins with
+  | .prim (.inl (.system (.load _ s i))) .. => .access s i false
+  | .prim (.inl (.system (.store s i _))) .. => .access s i true
+  | .prim (.inl (.system (.test _ a b))) .. => .compare a b
+  | _ => .other) base
 
 private structure Checked (d : Domain) (c : Change) where
   action : Action

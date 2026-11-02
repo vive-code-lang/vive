@@ -140,6 +140,16 @@ namespace Instr
 export IR.Instruction (jump ret fault)
 @[inline] abbrev mapEdges (i : Instr) (unchanged : α) (step : Bool → Op → α) :=
   IR.Instruction.mapEdges i unchanged step
+/-- Feasible ordinary edges before data-flow refinement. -/
+def edges (ins : Instr) (keep : α) (transfer : Op → Bool → α) : List (Nat × α) :=
+  match ins with
+  | .jump pc => [(pc, keep)]
+  | .step op yes no =>
+    (yes, transfer op true) :: (if op.canTakeFailure then [(no, transfer op false)] else [])
+  | .ret _ | .fault => []
+
+def successors (ins : Instr) := (ins.edges () fun _ _ => ()).map Prod.fst
+
 end Instr
 
 structure CheckedProc extends IR.Procedure Proc Op Empty .unwind where

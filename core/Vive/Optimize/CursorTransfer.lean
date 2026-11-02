@@ -236,9 +236,36 @@ private theorem kept_sound (h : Valid d f x) (same : Others dst x y) (silent : t
   rw [value_other same ha, value_other same hb]
   exact h hk cell
 
+private def Term.retained (writes : List Nat) : Term → Bool
+  | .word a => CallEffects.keeps writes a
+  | .size s => !writes.contains s
+
+private theorem retained_val {t : Term} (same : CallEffects.Preserves writes x y) (h : t.retained writes) :
+    t.val y = t.val x := by
+  cases t with
+  | word a => simp [Term.val, value, same.arg h]
+  | size s =>
+    have kept : s ∉ writes := by simpa [Term.retained, List.contains_iff_mem] using h
+    simp [Term.val, extent, same.row s kept]
+
+private def retain (rule : Rule) (writes : List Nat) (a b : Term) : Query Order :=
+  if a.retained writes && b.retained writes then rule a b else .const .unknown
+
+private theorem retain_sound (h : Sound rule facts x) (same : CallEffects.Preserves writes x y) :
+    Sound (retain rule writes) facts y := by
+  intro a b
+  unfold retain
+  split
+  · rename_i both
+    obtain ⟨ha,hb⟩ := Bool.and_eq_true_iff.mp both
+    rw [retained_val same ha, retained_val same hb]
+    exact h a b
+  · trivial
+
 def lower (d : Domain) : Change → Action
   | .forgetAll => .clear
   | .keep => .keep
+  | .frame writes => .update (d.compile (retain d.reader writes)) false
   | .write dst => if touches d dst then .update (d.compile (forget d.reader dst)) false else .keep
   | .assign dst a => if touches d dst then .update (d.compile (assign d.reader dst a)) true else .keep
   | .increment dst a => if touches d dst then
@@ -253,6 +280,7 @@ theorem lower_sound {c : Change} (valid : Valid d f x) (step : c.permits x y) :
   cases c with
   | forgetAll => intro j a b o _ empty; change (#[] : Facts)[j]? = some o at empty; simp at empty
   | keep => exact step ▸ valid
+  | frame writes => exact d.compile_sound (retain_sound (d.reader_sound valid) step)
   | write dst =>
     simp only [lower]; split
     · exact d.compile_sound (forget_sound (d.reader_sound valid) step)

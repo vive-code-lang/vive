@@ -9,6 +9,7 @@ deriving instance DecidableEq, Hashable for Cmp
 /-- The part of one machine step that can change a tracked order relation. -/
 inductive Change where
   | keep | forgetAll
+  | frame (writes : List Nat)
   | write (dst : Nat)
   | assign (dst : Nat) (a : Arg)
   | increment (dst : Nat) (a : Arg)
@@ -20,6 +21,7 @@ inductive Change where
 def Change.permits : Change → State → State → Prop
   | .keep, x, y => y = x
   | .forgetAll, _, _ => True
+  | .frame writes, x, y => CallEffects.Preserves writes x y
   | .write d, x, y => Others d x y
   | .assign d a, x, y => Others d x y ∧ value y (.reg d) = value x a
   | .increment d a, x, y => Others d x y ∧ value y (.reg d) = value x a + 1
@@ -133,12 +135,14 @@ theorem changeOp_sound {op : Op} (step : exec op x env = some (ok,y)) :
 def change : Bounds.Effect → Change
   | .unchanged => .keep
   | .system op ok => changeOp ok op
-  | .unknown | .call _ => .forgetAll
+  | .frame writes _ => .frame writes
+  | .unknown => .forgetAll
 
 theorem change_sound {e : Bounds.Effect} (step : e.permits x y) : (change e).permits x y := by
   cases e with
   | unchanged => exact step
   | system op ok => obtain ⟨env,ran⟩ := step; exact changeOp_sound ran
-  | unknown | call => trivial
+  | frame writes _ => exact step.1
+  | unknown => trivial
 
 end Vive.Optimize.Cursor

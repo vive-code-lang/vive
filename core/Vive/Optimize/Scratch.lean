@@ -5,9 +5,9 @@ namespace Vive.Optimize.Scratch
 
 open Language
 
-private abbrev Slot := Nat × Nat
-private abbrev Slots := _root_.Std.HashSet Slot
-private abbrev Adjacent := _root_.Std.HashMap Slot (List Slot)
+abbrev Slot := Nat × Nat
+abbrev Slots := _root_.Std.HashSet Slot
+abbrev Adjacent := _root_.Std.HashMap Slot (List Slot)
 
 /-- May this procedure's physical row hold a nonempty saved-word stack?
     Both native entry wrappers initialize all saved pointers to null. -/
@@ -47,7 +47,7 @@ private def pushes (code : Code) : Slots := Id.run do
         if let .push s := localFlow op then slots := slots.insert (p.id, s)
   return slots
 
-private def connect (adj : Adjacent) (a b : Slot) : Adjacent :=
+def connect (adj : Adjacent) (a b : Slot) : Adjacent :=
   (adj.alter a (fun ns => b :: ns.getD [])).alter b (fun ns => a :: ns.getD [])
 
 /-- A child sees the same rows while it runs and leaves them in its caller's
@@ -81,16 +81,14 @@ private def visit (adj : Adjacent) : Nat → Slots → List Slot → Plan
     if seen.contains v then visit adj n seen rest
     else visit adj n (seen.insert v) (adj.getD v [] ++ rest)
 
-/-- Over all procedures reachable from this entry, mark every slot connected
-    to a save. An ordinary program with no saves needs no alias graph. -/
+/-- Every seed or alias can enqueue one visit. A vertex expands only once. -/
+def closure (seeds : Slots) (adj : Adjacent) : Plan :=
+  let budget := adj.fold (fun n _ vs => n + vs.length) seeds.size
+  visit adj budget {} seeds.toList
+
 def analyze (reachable : Code) : Plan :=
   let seeds := pushes reachable
-  if seeds.isEmpty then .marked {} else
-    let adj := aliases reachable
-    -- Each vertex expands at most once. Every initial seed or edge can add
-    -- one pending visit, including duplicates across call sites.
-    let budget := adj.fold (fun n _ vs => n + vs.length) seeds.size
-    visit adj budget {} seeds.toList
+  if seeds.isEmpty then .marked {} else closure seeds (aliases reachable)
 
 /-- Row stacks start empty. Their possible sources are the reachable pushes,
     propagated in either direction through physical row aliases. -/

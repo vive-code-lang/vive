@@ -12,10 +12,10 @@ open Language System
 abbrev Statement := Instr Standard.Op Standard.Cut
 abbrev Facts := Array (Option Word)
 
-private def meet (a b : Facts) : Facts :=
+def meet (a b : Facts) : Facts :=
   a.zipWith (fun x y => if x == y then x else none) b
 
-private def substArg (facts : Facts) : Arg → Arg
+def substArg (facts : Facts) : Arg → Arg
   | .reg i => (facts[i]?.join).elim (.reg i) .lit
   | a => a
 
@@ -36,7 +36,7 @@ private def mapArgs (g : Arg → Arg) : Op → Op
   | .save slot a => .save slot (g a)
   | op => op
 
-private def foldBin (f : Bin) : Arg → Arg → Option Arg
+def foldBin (f : Bin) : Arg → Arg → Option Arg
   | .lit a, .lit b => some (.lit (f.eval a b))
   | .reg i, .reg j =>
     if i != j then none else match f with
@@ -55,7 +55,7 @@ private def foldBin (f : Bin) : Arg → Arg → Option Arg
     | .band => if n == 0 then some (.lit 0) else none
     | _ => none
 
-private def foldCmp (c : Cmp) : Arg → Arg → Option Bool
+def foldCmp (c : Cmp) : Arg → Arg → Option Bool
   | .lit x, .lit y => some (c.eval x y)
   | .reg i, .reg j => if i == j then some (c.eval 0 0) else none
   | .reg _, .lit n => match c with
@@ -83,7 +83,7 @@ def rewrite (facts : Facts) : Statement → Statement
 
 /-- A successful equality test fixes an unknown register when its other
 operand is literal. This is useful for dispatch on integer tags. -/
-private def onEqual (s : Facts) : Arg → Arg → Facts
+def onEqual (s : Facts) : Arg → Arg → Facts
   | .reg i, .lit n | .lit n, .reg i => s.setIfInBounds i (some n)
   | _, _ => s
 

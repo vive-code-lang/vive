@@ -12,7 +12,7 @@ structure Cell where
   value : Arg
   deriving DecidableEq
 
-private abbrev Facts := List Cell
+abbrev Facts := List Cell
 
 private def join (a b : Facts) : Facts := a.filter (b.contains ·)
 
@@ -38,21 +38,21 @@ private def transferOp (op : Op) (facts : Facts) (ok : Bool) : Facts :=
 private def effect : Bounds.Effect → Facts → Facts
   | .unchanged, facts => facts
   | .system op ok, facts => transferOp op facts ok
-  | .call width, facts => facts.filter fun c =>
-    width ≤ c.owner && CallEffects.retainsArg width c.index && CallEffects.retainsArg width c.value
+  | .frame writes _, facts => facts.filter fun c =>
+    !writes.contains c.owner && CallEffects.keeps writes c.index && CallEffects.keeps writes c.value
   | .unknown, _ => []
 
 private def transfer (g : Bounds.Graph) (pc : Nat) (facts : Facts) :=
   (g[pc]?.getD []).map fun (dst, e) => (dst, (effect e facts).take factLimit)
 
-private def solve (g : Bounds.Graph) := forward g.size ([] : Facts) join (transfer g)
+def solve (g : Bounds.Graph) := forward g.size ([] : Facts) join (transfer g)
 
-private def select (facts : Facts) (ctx : Ctx) (s : Nat) (i : Arg) : Option Arg :=
-  (facts.find? fun f => decide (f.owner = s ∧ f.index = i) && f.value.typed ctx).map Cell.value
+def select (facts : Facts) (available : Arg → Bool) (s : Nat) (i : Arg) : Option Arg :=
+  (facts.find? fun f => decide (f.owner = s ∧ f.index = i) && available f.value).map Cell.value
 
 private def replacement (facts : Facts) (block : Standard.Ctx × Instr Standard.Op Standard.Cut) : Option Arg :=
   match block.2 with
-  | .prim (.inl (.system (.load _ s i))) .. => select facts block.1.1.1 s i
+  | .prim (.inl (.system (.load _ s i))) .. => select facts (·.typed block.1.1.1) s i
   | _ => none
 
 /-- At most one word per original load PC. An absent or incomplete solution
@@ -173,12 +173,12 @@ private theorem effect_sound (e : Bounds.Effect) (valid : Holds facts x) (taken 
   cases e with
   | unchanged => exact taken ▸ valid
   | unknown => exact empty
-  | call width =>
+  | frame writes _ =>
     intro c member index v hi hv
     obtain ⟨mem, keep⟩ := List.mem_filter.mp member
-    have ⟨owner, idx, val⟩ : width ≤ c.owner ∧ CallEffects.retainsArg width c.index ∧
-        CallEffects.retainsArg width c.value := by simpa [and_assoc] using keep
-    have frame : CallEffects.PreservesSuffix width x y := taken
+    have ⟨owner, idx, val⟩ : c.owner ∉ writes ∧ CallEffects.keeps writes c.index ∧
+        CallEffects.keeps writes c.value := by simpa [and_assoc, List.contains_iff_mem] using keep
+    have frame : CallEffects.Preserves writes x y := taken.1
     obtain ⟨row, atSlot, live, read⟩ := valid c mem index v
       ((frame.arg idx).symm.trans hi) ((frame.arg val).symm.trans hv)
     exact ⟨row, (frame.row _ owner).trans atSlot, live, read⟩
@@ -222,7 +222,7 @@ theorem analyze_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut}
           fun f hf => effect_sound e valid taken f (List.mem_of_mem_take hf)⟩) trace
     change (table[pc]?).join = some facts at atBlock
     simp only [solved, Array.getElem?_mapIdx, List.getElem?_toArray, atPC, atBlock] at selected
-    have picked : select facts ctx.1.1 s i = some a := Option.some.inj selected
+    have picked : select facts (·.typed ctx.1.1) s i = some a := Option.some.inj selected
     obtain ⟨cell, found, rfl⟩ := Option.map_eq_some'.mp picked
     have eligible := List.find?_some (p := fun f : Cell =>
       decide (f.owner = s ∧ f.index = i) && f.value.typed ctx.1.1) found

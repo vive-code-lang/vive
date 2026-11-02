@@ -4,11 +4,8 @@ import Vive.ControlFlow
 /-! Reachable instructions, direct calls, and their concrete type arguments. -/
 namespace Vive.Values
 
-private def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
-  (ControlFlow.reachable p.code.size fun pc => match p.code[pc]! with
-    | .ret _ | .fault => []
-    | .jump target => [target]
-    | .step op yes no => if op.canTakeFailure then [yes,no] else [yes]).mapError
+def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
+  (ControlFlow.reachable p.code.size fun pc => Instr.successors p.code[pc]!).mapError
       fun pc => s!"invalid value branch target {pc}"
 
 @[inline] private def CheckedProc.filterMapMask (p : CheckedProc) (live : Array Bool)
