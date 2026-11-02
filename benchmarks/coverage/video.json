@@ -2247,5 +2247,30 @@
         "cyuv"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-vp8-coeff-artifacts",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+    "title": "VP8 coefficient and packed residual symbol sizes",
+    "metrics": [
+      "code-size",
+      "correctness"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-packed-linux.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/original_artifacts.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp8-coeff-artifacts.json.gz"
+    ],
+    "cases": [],
+    "scope": "Native coefficient export symbols in their real control and selected objects, with whole-file and .text lengths measured separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+        "vp8"
+      ]
+    }
   }
 ]
