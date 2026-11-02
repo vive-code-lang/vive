@@ -1,0 +1,169 @@
+{
+  "source": "fresh source issue",
+  "original_record": "7caa2bb5b22d988091ae6a1234f7f43556baf35a:ports/ffmpeg/transpose/experiments/dispatch/macos-arm64/provenance.json",
+  "build": {
+    "issuer": "fc5d5d5307b5efda65744ae73528238c06740a34",
+    "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "workers": {
+      "baseline": {
+        "source_revision": "536fbd2974fa9a665ce9719927873809a018ca87",
+        "path": "ports/ffmpeg/transpose/transpose.vive"
+      },
+      "packed": {
+        "source_revision": "7caa2bb5b22d988091ae6a1234f7f43556baf35a",
+        "path": "ports/ffmpeg/transpose/experiments/dispatch/packed.vive"
+      },
+      "rows": {
+        "source_revision": "7caa2bb5b22d988091ae6a1234f7f43556baf35a",
+        "path": "ports/ffmpeg/transpose/experiments/dispatch/rows.vive"
+      }
+    }
+  },
+  "original": {
+    "baseline": {
+      "mach_o_file": 2424,
+      "text": 1756,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 96,
+      "section_total": 1852,
+      "vive_source": 4514,
+      "c_source": 18260
+    },
+    "rows": {
+      "mach_o_file": 2864,
+      "text": 2196,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 96,
+      "section_total": 2292,
+      "vive_source": 5829,
+      "c_source": 24379
+    },
+    "packed": {
+      "mach_o_file": 5768,
+      "text": 4804,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 224,
+      "section_total": 5028,
+      "vive_source": 13932,
+      "c_source": 77961
+    }
+  },
+  "measured": {
+    "baseline": {
+      "mach_o_file": 2424,
+      "text": 1756,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 96,
+      "section_total": 1852,
+      "vive_source": 4514,
+      "c_source": 18260
+    },
+    "packed": {
+      "mach_o_file": 5768,
+      "text": 4804,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 224,
+      "section_total": 5028,
+      "vive_source": 13932,
+      "c_source": 77961
+    },
+    "rows": {
+      "mach_o_file": 2864,
+      "text": 2196,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 96,
+      "section_total": 2292,
+      "vive_source": 5829,
+      "c_source": 24379
+    }
+  },
+  "differences": {
+    "baseline": {},
+    "packed": {},
+    "rows": {}
+  },
+  "original_products_readback": {
+    "baseline": {
+      "mach_o_file": 2424,
+      "text": 1756,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 96,
+      "section_total": 1852,
+      "vive_source": 4514,
+      "c_source": 18260
+    },
+    "packed": {
+      "mach_o_file": 5768,
+      "text": 4804,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 224,
+      "section_total": 5028,
+      "vive_source": 13932,
+      "c_source": 77961
+    },
+    "rows": {
+      "mach_o_file": 2864,
+      "text": 2196,
+      "data": 0,
+      "objc": 0,
+      "other_sections": 96,
+      "section_total": 2292,
+      "vive_source": 5829,
+      "c_source": 24379
+    }
+  },
+  "surviving_original_cc": "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "source_and_object_bytes_equal": {
+    "baseline": {
+      ".vive": true,
+      ".c": true,
+      ".o": false
+    },
+    "rows": {
+      ".vive": true,
+      ".c": true,
+      ".o": false
+    },
+    "packed": {
+      ".vive": true,
+      ".c": true,
+      ".o": false
+    }
+  },
+  "normal_cached_launcher_wall_ns": 239235167,
+  "public_source_issuer_build_targets": 231,
+  "source_host_payload": "ffmpeg-transpose-dispatch-footprints-m5",
+  "matching_disassembled_text": {
+    "baseline": true,
+    "packed": true,
+    "rows": true
+  },
+  "mach_o_build_version": {
+    "original": [
+      "Load command 1",
+      "      cmd LC_BUILD_VERSION",
+      "  cmdsize 24",
+      " platform MACOS",
+      "    minos 26.0",
+      "      sdk 27.0",
+      "   ntools 0"
+    ],
+    "fresh": [
+      "Load command 1",
+      "      cmd LC_BUILD_VERSION",
+      "  cmdsize 24",
+      " platform MACOS",
+      "    minos 26.0",
+      "      sdk 27.2",
+      "   ntools 0"
+    ]
+  }
+}

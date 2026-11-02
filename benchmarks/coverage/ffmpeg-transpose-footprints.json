@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ffmpeg-transpose-dispatch-footprints",
+    "source": "7caa2bb5b:ports/ffmpeg/transpose/experiments/dispatch/macos-arm64/provenance.json",
+    "title": "Transpose dispatch Mach-O workers and emitted-source extents",
+    "metrics": ["Mach-O file bytes", "Darwin size text, data, ObjC, other and section total bytes", "Vive input and issued C bytes"],
+    "evidence": ["ports/ffmpeg/transpose/experiments/dispatch/macos-arm64/provenance.json", "ports/ffmpeg/transpose/experiments/dispatch/README.md", "benchmarks/studies/ffmpeg/transpose_graph/footprints.md", "benchmarks/studies/ffmpeg/transpose_graph/footprints-m5.json"],
+    "cases": [],
+    "scope": "Three separately issued baseline, packed and row workers, measured with Darwin size, nm and physical file lengths. The registered warmed graph clock is a separate study.",
+    "replay": {"cwd": ".", "argv": ["python3", "-I", "-S", "-B", "benchmarks/studies/ffmpeg/transpose_graph/footprints.py"]}
+  }
+]
