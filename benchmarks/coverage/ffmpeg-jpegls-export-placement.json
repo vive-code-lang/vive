@@ -1,0 +1,33 @@
+[
+  {
+    "id": "ffmpeg-jpegls-export-placement-clock",
+    "source": "aee1cbbf4e5b9104f01e86ffb385ac1625971a9a:core/bench/optimizer/export-placement/results/application-samples.tsv",
+    "title": "JPEG-LS regular-context worker placement in three registered decoders",
+    "metrics": [
+      "resident AVCodec process CPU nanoseconds",
+      "whole FFmpeg command child CPU nanoseconds",
+      "paired root-hint / unhinted and root-hint / stock ratios"
+    ],
+    "cases": [],
+    "scope": "Four complete JPEG-LS streams through stock, ordinary checked and root-hinted checked FFmpeg. The bounded selector admits each of the six arm orders once per clock and stream. The original schedule admits each six times.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "sh",
+        "-c",
+        "python3 ports/ffmpeg/mjpeg/mjpeg_tables/bench.py --stock \"$STOCK\" --prior \"$LOCAL\" --vive \"$HINTS\" --work \"$WORK\" --cpu 16 --per-order 6 --input \"$MEDIA/ilv0_rst.jls\" 12 --input \"$MEDIA/ilv1_rst.jls\" 12 --input \"$MEDIA/t8c1e0.jls\" 3 --input \"$MEDIA/t16e0.jls\" 4"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/images/jpegls-placement/run.py"
+      ]
+    },
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/jpegls-placement/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/images/jpegls-placement/qualification.json"
+    ]
+  }
+]

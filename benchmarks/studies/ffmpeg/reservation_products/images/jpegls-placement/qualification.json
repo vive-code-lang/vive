@@ -1,0 +1,977 @@
+{
+  "study": "ffmpeg-jpegls-export-placement-clock",
+  "historical_table": "aee1cbbf4e5b9104f01e86ffb385ac1625971a9a:core/bench/optimizer/export-placement/results/application-samples.tsv",
+  "historical_tape": {
+    "source": "Core export-placement record, original-media/timing.json",
+    "offered_rows_equal_to_public_table": 292,
+    "historical_cpu": 16,
+    "historical_sibling": 17,
+    "original_fixture": "core-export-placement-products-linux/placement-original"
+  },
+  "source": {
+    "issuer": {
+      "original": "499b83af58be886e1549300a268813d8946f7f5e",
+      "base": "fc01098a76a842292696867386f403ade86cc680",
+      "restored_files": 150,
+      "changed_files": 44
+    },
+    "operator": {
+      "original": "490e676f2ec2e3282586229f895ec8453f2c9c32",
+      "base": "0eca1a3318609495e1375eaadbd357c73805b489",
+      "restored_files": 15,
+      "changed_files": 7
+    }
+  },
+  "source_cold_stage": {
+    "issuer_inputs_equal_to_original_git": 150,
+    "actor_and_operator_inputs_equal_to_original_git": 15,
+    "lean": "4.19.0",
+    "issuer_build_targets": 275,
+    "issuer_binary": {
+      "source_issued_bytes": 34700656,
+      "original_source_build_bytes": 34700656,
+      "equal": true
+    },
+    "emitted_headers": {
+      "default": {
+        "jpegls_context_vive.h": {
+          "retained_bytes": 778,
+          "source_issued_bytes": 778,
+          "equal": true
+        },
+        "jpegls_context_adapter.h": {
+          "retained_bytes": 1026,
+          "source_issued_bytes": 1026,
+          "equal": true
+        },
+        "jpegls_context_adapter_exports/checked.h": {
+          "retained_bytes": 14785,
+          "source_issued_bytes": 14785,
+          "equal": true
+        },
+        "jpegls_context_adapter_exports/values.h": {
+          "retained_bytes": 14179,
+          "source_issued_bytes": 14179,
+          "equal": true
+        },
+        "jpegls_context_adapter_exports/local.h": {
+          "retained_bytes": 435,
+          "source_issued_bytes": 435,
+          "equal": true
+        },
+        "jpegls_context_adapter_exports/allocation.h": {
+          "retained_bytes": 531,
+          "source_issued_bytes": 531,
+          "equal": true
+        }
+      },
+      "root": {
+        "jpegls_context_vive.h": {
+          "retained_bytes": 778,
+          "source_issued_bytes": 778,
+          "equal": true
+        },
+        "jpegls_context_adapter.h": {
+          "retained_bytes": 1026,
+          "source_issued_bytes": 1026,
+          "equal": true
+        },
+        "jpegls_context_adapter_exports/checked.h": {
+          "retained_bytes": 14847,
+          "source_issued_bytes": 14847,
+          "equal": true
+        },
+        "jpegls_context_adapter_exports/values.h": {
+          "retained_bytes": 14179,
+          "source_issued_bytes": 14179,
+          "equal": true
+        },
+        "jpegls_context_adapter_exports/local.h": {
+          "retained_bytes": 435,
+          "source_issued_bytes": 435,
+          "equal": true
+        },
+        "jpegls_context_adapter_exports/allocation.h": {
+          "retained_bytes": 531,
+          "source_issued_bytes": 531,
+          "equal": true
+        }
+      }
+    },
+    "original_issuer_build": "Fresh 275-target Lean 4.19 nativeC build from the original 499b83af checkout.",
+    "public_issuer_build": "The public reconstruction used the byte-matched Lake intermediates, removed the previous nativeC file and relinked the final executable. Both binaries were compared in full."
+  },
+  "registered_source_build": {
+    "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "c_compiler": "Ubuntu Clang 18.1.3",
+    "comparison": "Recompile jpeglsdec.o and jpeglsenc.o against the exact source-issued headers, then relink the same configured full FFmpeg and FFprobe programs. The four caller object text sections match. Linked text extents match, and the complete linked text bytes differ.",
+    "products": {
+      "contexts-default": {
+        "libavcodec/jpeglsdec.o": {
+          "held_file_bytes": 15168,
+          "issued_file_bytes": 15216,
+          "file_equal": false,
+          "held_text_bytes": 8970,
+          "issued_text_bytes": 8970,
+          "text_equal": true
+        },
+        "libavcodec/jpeglsenc.o": {
+          "held_file_bytes": 14144,
+          "issued_file_bytes": 14192,
+          "file_equal": false,
+          "held_text_bytes": 6669,
+          "issued_text_bytes": 6669,
+          "text_equal": true
+        },
+        "ffmpeg": {
+          "held_file_bytes": 3214760,
+          "issued_file_bytes": 3214760,
+          "file_equal": false,
+          "held_text_bytes": 2346784,
+          "issued_text_bytes": 2346784,
+          "text_equal": false
+        },
+        "ffprobe": {
+          "held_file_bytes": 3005696,
+          "issued_file_bytes": 3005696,
+          "file_equal": false,
+          "held_text_bytes": 2208864,
+          "issued_text_bytes": 2208864,
+          "text_equal": false
+        }
+      },
+      "contexts-root": {
+        "libavcodec/jpeglsdec.o": {
+          "held_file_bytes": 14832,
+          "issued_file_bytes": 14872,
+          "file_equal": false,
+          "held_text_bytes": 8820,
+          "issued_text_bytes": 8820,
+          "text_equal": true
+        },
+        "libavcodec/jpeglsenc.o": {
+          "held_file_bytes": 14160,
+          "issued_file_bytes": 14208,
+          "file_equal": false,
+          "held_text_bytes": 6685,
+          "issued_text_bytes": 6685,
+          "text_equal": true
+        },
+        "ffmpeg": {
+          "held_file_bytes": 3214760,
+          "issued_file_bytes": 3214760,
+          "file_equal": false,
+          "held_text_bytes": 2346656,
+          "issued_text_bytes": 2346656,
+          "text_equal": false
+        },
+        "ffprobe": {
+          "held_file_bytes": 3005696,
+          "issued_file_bytes": 3005696,
+          "file_equal": false,
+          "held_text_bytes": 2208736,
+          "issued_text_bytes": 2208736,
+          "text_equal": false
+        }
+      }
+    },
+    "physical_readback": {
+      "as_linked_product_observations": 16,
+      "raw_caller_objects_recovered_from_unmodified_libavcodec_members": 8,
+      "original_program_strip_comparisons": 8,
+      "detail": "An initial GNU objcopy section dump rewrote ELF container metadata in four held and four reissued cached caller objects. Applying the same command to untouched archive members reproduced the change. All eight cached objects were restored from their own libavcodec.a members, and the reported file sizes were re-read with separate section outputs. All eight linked FFmpeg/FFprobe files equaled their original strip outputs."
+    }
+  },
+  "host": "vive-products-history-nov02-0, Intel Xeon Platinum 8573C",
+  "observations": {
+    "archived": {
+      "cells": [
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "decoder",
+          "offered": 40,
+          "groups": 36,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.9112066695276395,
+          "q25": 0.9045518648825999,
+          "q75": 0.9186701412661074,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.1010262069744516
+        },
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9617407297819669,
+          "q25": 0.9476513879502126,
+          "q75": 0.9735080854068379,
+          "groups_hint_faster": 34,
+          "median_hint_over_stock": 1.0660683133517397
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.8903740029666218,
+          "q25": 0.8762367585900862,
+          "q75": 0.9019045299776918,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.114735185303483
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9553910444092304,
+          "q25": 0.9452637415808731,
+          "q75": 0.9599834759451756,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0664984752473774
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            3,
+            3,
+            589824
+          ],
+          "median_hint_over_default": 0.9411297386508126,
+          "q25": 0.9048205134066378,
+          "q75": 0.9665901297886853,
+          "groups_hint_faster": 32,
+          "median_hint_over_stock": 1.0629313231343058
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9524417684637427,
+          "q25": 0.939096044498981,
+          "q75": 0.9750740748407499,
+          "groups_hint_faster": 31,
+          "median_hint_over_stock": 1.0471139292386085
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            4,
+            4,
+            524288
+          ],
+          "median_hint_over_default": 0.9682530287069947,
+          "q25": 0.9537801608482859,
+          "q75": 0.99662904938263,
+          "groups_hint_faster": 29,
+          "median_hint_over_stock": 1.070852719388406
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9595681918503847,
+          "q25": 0.9363647601224953,
+          "q75": 0.9787323173653546,
+          "groups_hint_faster": 35,
+          "median_hint_over_stock": 1.0472676915397634
+        }
+      ],
+      "offered_triads": 292,
+      "admitted_triads": 288,
+      "timed_child_processes": 876,
+      "admitted_child_processes": 864
+    },
+    "retained_header_bounded": {
+      "cells": [
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "decoder",
+          "offered": 6,
+          "groups": 6,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.9205836605016815,
+          "q25": 0.9166642939435582,
+          "q75": 0.9281047635257751,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.1058750311475354
+        },
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "command",
+          "offered": 6,
+          "groups": 6,
+          "witness": [],
+          "median_hint_over_default": 0.9650462716732262,
+          "q25": 0.959867812121133,
+          "q75": 0.9693358689041366,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.057932818392675
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "decoder",
+          "offered": 6,
+          "groups": 6,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.9010593315054258,
+          "q25": 0.8959348451470306,
+          "q75": 0.9077291966926668,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.1176282446752412
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "command",
+          "offered": 6,
+          "groups": 6,
+          "witness": [],
+          "median_hint_over_default": 0.9651263776736541,
+          "q25": 0.9562141921801548,
+          "q75": 0.9684266517479345,
+          "groups_hint_faster": 5,
+          "median_hint_over_stock": 1.0549538199050263
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "decoder",
+          "offered": 6,
+          "groups": 6,
+          "witness": [
+            1,
+            3,
+            3,
+            589824
+          ],
+          "median_hint_over_default": 0.9503716379342697,
+          "q25": 0.9480064771742966,
+          "q75": 0.9540173666506567,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.062648923699871
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "command",
+          "offered": 6,
+          "groups": 6,
+          "witness": [],
+          "median_hint_over_default": 0.9518424299418475,
+          "q25": 0.9489126762165679,
+          "q75": 0.9526651669811168,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.047291159073283
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "decoder",
+          "offered": 6,
+          "groups": 6,
+          "witness": [
+            1,
+            4,
+            4,
+            524288
+          ],
+          "median_hint_over_default": 0.9780203946007746,
+          "q25": 0.9759865744680968,
+          "q75": 0.9855533223280557,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.0713252345738424
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "command",
+          "offered": 6,
+          "groups": 6,
+          "witness": [],
+          "median_hint_over_default": 0.973596147025045,
+          "q25": 0.9614918503864831,
+          "q75": 0.9787250311881898,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.049940504802552
+        }
+      ],
+      "offered_triads": 48,
+      "admitted_triads": 48,
+      "timed_child_processes": 144,
+      "admitted_child_processes": 144,
+      "clock_cpu": 36,
+      "sibling": 37,
+      "setup_witness_children": 24,
+      "preflight_frame_commands": 12,
+      "frames": {
+        "ilv0_rst.jls": {
+          "input_bytes": 28229,
+          "decoded_bytes": 33792,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "ilv1_rst.jls": {
+          "input_bytes": 27118,
+          "decoded_bytes": 33792,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "t8c1e0.jls": {
+          "input_bytes": 100615,
+          "decoded_bytes": 196608,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "t16e0.jls": {
+          "input_bytes": 60077,
+          "decoded_bytes": 131072,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        }
+      }
+    },
+    "retained_header_full": {
+      "cells": [
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.914583387694041,
+          "q25": 0.9104697966142881,
+          "q75": 0.9172488292990241,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.1026255960015645
+        },
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9606442719866635,
+          "q25": 0.9526275128622386,
+          "q75": 0.967964929529891,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0623207091526772
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.897313739163056,
+          "q25": 0.8939098995481832,
+          "q75": 0.9001039635903901,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.1149650509118478
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9523026124079368,
+          "q25": 0.9472305692633064,
+          "q75": 0.9631565163808156,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0668397705020556
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            3,
+            3,
+            589824
+          ],
+          "median_hint_over_default": 0.9465918160329126,
+          "q25": 0.9437684688562616,
+          "q75": 0.9509989104007585,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0624048836795092
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9490273741402182,
+          "q25": 0.9443046280498563,
+          "q75": 0.9517902794187977,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0455205737866837
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            4,
+            4,
+            524288
+          ],
+          "median_hint_over_default": 0.9699625347532379,
+          "q25": 0.9615924392535621,
+          "q75": 0.9862001559283347,
+          "groups_hint_faster": 32,
+          "median_hint_over_stock": 1.0629283220685344
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9661495007367724,
+          "q25": 0.9521491206226067,
+          "q75": 0.9728269604079496,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0415222350636126
+        }
+      ],
+      "offered_triads": 288,
+      "admitted_triads": 288,
+      "timed_child_processes": 864,
+      "admitted_child_processes": 864,
+      "clock_cpu": 36,
+      "sibling": 37,
+      "setup_witness_children": 24,
+      "preflight_frame_commands": 12,
+      "frames": {
+        "ilv0_rst.jls": {
+          "input_bytes": 28229,
+          "decoded_bytes": 33792,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "ilv1_rst.jls": {
+          "input_bytes": 27118,
+          "decoded_bytes": 33792,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "t8c1e0.jls": {
+          "input_bytes": 100615,
+          "decoded_bytes": 196608,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "t16e0.jls": {
+          "input_bytes": 60077,
+          "decoded_bytes": 131072,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        }
+      }
+    },
+    "source_issued_bounded": {
+      "cells": [
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "decoder",
+          "offered": 6,
+          "groups": 6,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.9110275655052895,
+          "q25": 0.9079066145680317,
+          "q75": 0.9123666997586415,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.1024359671928994
+        },
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "command",
+          "offered": 6,
+          "groups": 6,
+          "witness": [],
+          "median_hint_over_default": 0.9602990318934592,
+          "q25": 0.9533760325807805,
+          "q75": 0.9660017906884202,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.0572233277996577
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "decoder",
+          "offered": 6,
+          "groups": 6,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.896893287872065,
+          "q25": 0.8938664253336795,
+          "q75": 0.9001390188946365,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.1174834939352793
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "command",
+          "offered": 6,
+          "groups": 6,
+          "witness": [],
+          "median_hint_over_default": 0.9562963394278172,
+          "q25": 0.9547050208642842,
+          "q75": 0.9590080951979727,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.0746740054919686
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "decoder",
+          "offered": 6,
+          "groups": 6,
+          "witness": [
+            1,
+            3,
+            3,
+            589824
+          ],
+          "median_hint_over_default": 0.9476013301503909,
+          "q25": 0.946815207289698,
+          "q75": 0.9487155904372325,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.0594766217590124
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "command",
+          "offered": 6,
+          "groups": 6,
+          "witness": [],
+          "median_hint_over_default": 0.950147817051859,
+          "q25": 0.9462437840049331,
+          "q75": 0.9532589452564927,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.0442324666691225
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "decoder",
+          "offered": 6,
+          "groups": 6,
+          "witness": [
+            1,
+            4,
+            4,
+            524288
+          ],
+          "median_hint_over_default": 0.9818160866211494,
+          "q25": 0.9641426049702663,
+          "q75": 0.9996074418697539,
+          "groups_hint_faster": 4,
+          "median_hint_over_stock": 1.060190416001848
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "command",
+          "offered": 6,
+          "groups": 6,
+          "witness": [],
+          "median_hint_over_default": 0.9582873297974323,
+          "q25": 0.9487721249199661,
+          "q75": 0.966030869510359,
+          "groups_hint_faster": 6,
+          "median_hint_over_stock": 1.034927044934655
+        }
+      ],
+      "offered_triads": 48,
+      "admitted_triads": 48,
+      "timed_child_processes": 144,
+      "admitted_child_processes": 144,
+      "clock_cpu": 36,
+      "sibling": 37,
+      "setup_witness_children": 24,
+      "preflight_frame_commands": 12,
+      "frames": {
+        "ilv0_rst.jls": {
+          "input_bytes": 28229,
+          "decoded_bytes": 33792,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "ilv1_rst.jls": {
+          "input_bytes": 27118,
+          "decoded_bytes": 33792,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "t8c1e0.jls": {
+          "input_bytes": 100615,
+          "decoded_bytes": 196608,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "t16e0.jls": {
+          "input_bytes": 60077,
+          "decoded_bytes": 131072,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        }
+      }
+    },
+    "source_issued_full": {
+      "cells": [
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.912985308677529,
+          "q25": 0.9085312959957872,
+          "q75": 0.9161003129155176,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.1029270783212293
+        },
+        {
+          "input": "ilv0_rst.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9590493207233295,
+          "q25": 0.9509346664832582,
+          "q75": 0.9669565097543672,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0577019116076212
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            12,
+            12,
+            405504
+          ],
+          "median_hint_over_default": 0.8994614260669764,
+          "q25": 0.8940250282900178,
+          "q75": 0.90412505630555,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.1114541060105552
+        },
+        {
+          "input": "ilv1_rst.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9546516955482053,
+          "q25": 0.9472754323972475,
+          "q75": 0.9685377189846265,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0687724910035985
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            3,
+            3,
+            589824
+          ],
+          "median_hint_over_default": 0.9482224384046998,
+          "q25": 0.9463021590253902,
+          "q75": 0.9499680830758831,
+          "groups_hint_faster": 36,
+          "median_hint_over_stock": 1.0620564998717819
+        },
+        {
+          "input": "t8c1e0.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9504434127882746,
+          "q25": 0.9464696094580445,
+          "q75": 0.9523415202285583,
+          "groups_hint_faster": 35,
+          "median_hint_over_stock": 1.0436911938314068
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "decoder",
+          "offered": 36,
+          "groups": 36,
+          "witness": [
+            1,
+            4,
+            4,
+            524288
+          ],
+          "median_hint_over_default": 0.9737016129388134,
+          "q25": 0.9604933656047339,
+          "q75": 0.9815761854571898,
+          "groups_hint_faster": 33,
+          "median_hint_over_stock": 1.0638509015584956
+        },
+        {
+          "input": "t16e0.jls",
+          "scope": "command",
+          "offered": 36,
+          "groups": 36,
+          "witness": [],
+          "median_hint_over_default": 0.9659608345326669,
+          "q25": 0.951565338037472,
+          "q75": 0.9717805659555424,
+          "groups_hint_faster": 35,
+          "median_hint_over_stock": 1.0424131015327882
+        }
+      ],
+      "offered_triads": 288,
+      "admitted_triads": 288,
+      "timed_child_processes": 864,
+      "admitted_child_processes": 864,
+      "clock_cpu": 36,
+      "sibling": 37,
+      "setup_witness_children": 24,
+      "preflight_frame_commands": 12,
+      "frames": {
+        "ilv0_rst.jls": {
+          "input_bytes": 28229,
+          "decoded_bytes": 33792,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "ilv1_rst.jls": {
+          "input_bytes": 27118,
+          "decoded_bytes": 33792,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "t8c1e0.jls": {
+          "input_bytes": 100615,
+          "decoded_bytes": 196608,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        },
+        "t16e0.jls": {
+          "input_bytes": 60077,
+          "decoded_bytes": 131072,
+          "identical_roles": [
+            "stock",
+            "prior",
+            "vive"
+          ]
+        }
+      }
+    }
+  },
+  "source_host_payload": "ffmpeg-jpegls-export-placement-linux"
+}
