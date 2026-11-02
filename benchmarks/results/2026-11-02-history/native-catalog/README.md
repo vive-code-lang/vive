@@ -15,6 +15,8 @@ Post-unification elapsed time is compared separately against pre-unification Cor
 | Xeon | Clang++ | 927 | 796 | 2 | 388 |
 | Xeon | Rust | 643 | 971 | 0 | 499 |
 
+Of the 2,113 input histories, 16 were slower after unification on both hosts and nine were faster on both. Five were faster on the M5 and slower on the Xeon. For 1,995 inputs neither host resolved a direction at the two-seed threshold. The table lists both seed ratios on each host for the 25 consistent changes, together with the issue references for each slower case. [Pre/post changes measured on both hosts](consistent-pre-post.tsv)
+
 All 898 supplemental slower comparisons, covering 362 inputs, link to a live GitHub issue.
 
 The object audit compares each retained relocatable file directly and separately compares its machine-code sections. The normalized column applies the original stock classifier to executable code, data, relocations, symbol offsets and reachable providers. On the M5, 26 of 34 kernels have identical machine code and 26 whole objects are byte-identical. On the Xeon, 26 of 34 kernels have identical code and 0 whole objects match. These cover 189 identical-code and 291 changed-code input shapes on M5, and 189 and 291 on Xeon. [Supplemental object extents](supplemental-objects.tsv.gz)
