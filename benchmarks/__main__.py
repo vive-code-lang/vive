@@ -64,7 +64,7 @@ def main(argv=None):
         p.add_argument("--out", type=Path, help="artifact directory (default: timestamped research cache)")
         p.add_argument("--after", type=Path, default=ROOT, help="post-unification compiler checkout")
         p.add_argument("--before", type=Path, help="comparison compiler checkout")
-        p.add_argument("--lake", default="lake")
+        p.add_argument("--lake", help="Lake executable (default: PATH or the pinned repository toolchain cache)")
         if action != "prepare":
             sources = p.add_mutually_exclusive_group()
             sources.add_argument("--prepared", type=Path, help="compile a portable prepared directory")

@@ -6,7 +6,7 @@ Run one procedure or a short recorded call sequence against its Clang C++ and Ru
     ./benchmarks/bench run compact-mixed --out .research-cache/microbench/compact
     ./benchmarks/bench diagnose compact-mixed --out .research-cache/microbench/compact
 
-The runner needs Python 3.11+, the repository's Lean/Lake toolchain, Clang, clang++ and rustc. It builds the Core compiler with Lake. Set `--lake /path/to/lake` if the pinned toolchain is outside `PATH`. `--cc`, `--cxx` and `--rustc` select native compilers. The default artifact directory is timestamped under `.research-cache/microbench/`.
+The runner needs Python 3.11+, the repository's Lean/Lake toolchain, Clang, clang++ and rustc. It builds the Core compiler using Lake on `PATH` or the matching toolchain in the repository's `.research-cache/toolchains/`. Set `--lake /path/to/lake` for another installation. `--cc`, `--cxx` and `--rustc` select native compilers. The default artifact directory is timestamped under `.research-cache/microbench/`.
 
 ## Compare two compiler revisions
 

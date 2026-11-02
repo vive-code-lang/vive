@@ -26,6 +26,21 @@ def revision(root):
     return command(["git", "-C", root, "rev-parse", "HEAD"]).strip()
 
 
+def lake_for(core, requested):
+    requested = requested or shutil.which("lake")
+    if requested:
+        return requested
+    version = (core / "lean-toolchain").read_text().strip().split(":v")[-1]
+    common = Path(command(["git", "-C", core, "rev-parse", "--path-format=absolute", "--git-common-dir"]).strip())
+    target = platform.system().lower()
+    if platform.machine().lower() in {"aarch64", "arm64"}:
+        target += "_aarch64"
+    cached = common.parent / ".research-cache/toolchains" / f"lean-{version}-{target}/bin/lake"
+    if cached.is_file():
+        return str(cached)
+    raise ValueError(f"Install Lean {version} with elan or pass --lake /path/to/lake")
+
+
 def prepare(out, kernels, cases, after, before, lake):
     out.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(c.kernel for c in cases))
@@ -48,10 +63,11 @@ def prepare(out, kernels, cases, after, before, lake):
     checkouts = {"before": before, "after": after} if before else {"after": after}
     for arm, checkout in checkouts.items():
         core = checkout.resolve() / "core"
+        executable = lake_for(core, lake)
         env = os.environ.copy()
-        if os.path.dirname(lake):
-            env["PATH"] = str(Path(lake).resolve().parent) + os.pathsep + env["PATH"]
-        command([lake, "build", "nativeC"], cwd=core, env=env)
+        if os.path.dirname(executable):
+            env["PATH"] = str(Path(executable).resolve().parent) + os.pathsep + env["PATH"]
+        command([executable, "build", "nativeC"], cwd=core, env=env)
         compiler = core / ".lake/build/bin/nativeC"
         # The released standard library records which source spelling this compiler accepts.
         directive = "import storage" in (core / "std/bit_reader_le.vive").read_text().splitlines()
