@@ -1,0 +1,18 @@
+[
+  "--disable-autodetect",
+  "--disable-debug",
+  "--disable-doc",
+  "--disable-everything",
+  "--disable-ffplay",
+  "--disable-x86asm",
+  "--enable-iconv",
+  "--enable-protocol=file,pipe",
+  "--enable-demuxer=matroska,mov,srt,aqtitle,mpsub,lrc",
+  "--enable-muxer=matroska,srt,framecrc,lrc",
+  "--enable-decoder=subrip,ass",
+  "--enable-encoder=text,srt",
+  "--enable-decoder=text,vplayer,stl,pjs,subviewer1",
+  "--enable-demuxer=vplayer,stl,pjs,subviewer1",
+  "--enable-encoder=ass",
+  "--enable-muxer=ass"
+]

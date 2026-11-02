@@ -1,0 +1,457 @@
+--- a/core/runtime/ambient_f32.h
++++ b/core/runtime/ambient_f32.h
+@@ -8,6 +8,15 @@
+ static inline bool vv_ambient_f32_from_u32(uint64_t value, uint64_t *result)
+ {
+     *result = vv_ieee_bits32((float)(uint32_t)value);
++    return true;
++}
++
++static inline bool vv_ambient_f32_from_i32(uint64_t value, uint64_t *result)
++{
++    const uint32_t bits = (uint32_t)value;
++    int32_t integer;
++    memcpy(&integer, &bits, sizeof integer);
++    *result = vv_ieee_bits32((float)integer);
+     return true;
+ }
+ 
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -1,17 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import storage
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
+ 
+ # Find the first byte equal to value at or after start, or return the length.
+ proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+@@ -48,6 +36,31 @@
+   return ok
+ end
+ 
++# Find three big-endian bytes. Like byte_find, return the length if absent.
++proc byte_find_u24be in src:bytes start:word value:word at?:word ok = at err =
++  locals n:word room:word tail:word prefix:word seek:word hit?:word first:word pair:word
++  bytes.len n src
++  lt start n else absent
++  sub room n start
++  lt room 3 -> absent width
++width: lt value 0x1000000 else absent
++  and tail value 255
++  shr prefix value 8
++  add seek start 2
++find: call byte_find src seek tail hit ?
++  lt hit n else absent
++  sub first hit 2
++  bytes.read pair src first u16be ?
++  eq pair prefix -> found advance
++advance: add seek hit 1
++  drop hit
++  jump find
++found: set at first
++  return ok
++absent: set at n
++  return ok
++end
++
+ # Return the length after removing trailing copies of value.
+ proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+   locals n:word pos:word repeated:word lanes:word count:word
+@@ -75,3 +88,44 @@
+ done: set used n
+   return ok
+ end
++
++# Count strict unsigned byte comparisons eight at a time. Setting each lane's
++# high bit before subtraction keeps a borrow from reaching the next byte.
++proc byte_count_below in src:bytes threshold:word count?:word ok = count err =
++  locals n:word at:word room:word lanes:word low:word pattern:word group:word sum:word byte:word inc:word total:word
++  bytes.len n src
++  lt threshold 256 else every
++  and low threshold 127
++  mul pattern low 0x0101010101010101
++  set total 0
++  set at 0
++block: sub room n at
++  le 8 room else tail
++  bytes.read lanes src at u64le ?
++  or low lanes 0x8080808080808080
++  sub low low pattern
++  # A low threshold accepts only low input lanes whose difference lost its
++  # high bit. A high threshold also accepts every low input lane.
++  lt threshold 128 -> lower upper
++lower: or group low lanes
++  jump bits
++upper: and group low lanes
++bits: xor group group 0x8080808080808080
++  and group group 0x8080808080808080
++  shr group group 7
++  mul sum group 0x0101010101010101
++  shr sum sum 56
++  add total total sum
++  add at at 8
++  jump block
++tail: lt at n else done
++  bytes.load byte src at ?
++  select.lt inc byte threshold 1 0
++  add total total inc
++  add at at 1
++  jump tail
++done: set count total
++  return ok
++every: set count n
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/text_subtitles/build.py
+@@ -0,0 +1,24 @@
++"""Build the shared checked caller for FFmpeg's five plain-text subtitle decoders."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from avutil.local_exports import archive_exports, embed_exports
++
++ROOTS = ('text_subtitle_decode', 'text_subtitle_flush')
++
++
++def library(out, native, cc, runtime):
++    out.mkdir(parents=True, exist_ok=True)
++    source = HERE / 'text.vive'
++    groups = [(source, ROOTS, (HERE / 'draft.vive',))]
++    header = 'text_subtitles.h'
++    adapter = out / 'text_subtitles_adapter.h'
++    shutil.copyfile(HERE / header, out / header)
++    shutil.copyfile(HERE / adapter.name, adapter)
++    embed_exports(adapter, native, runtime, 'VIVE_TEXT_SUBTITLES_LOCAL', header, groups,
++                  inline_private=(source,))
++    return archive_exports(out, native, runtime, cc, header, 'libvive_text_subtitles.a',
++                           groups, inline_private=(source,))
+--- /dev/null
++++ b/ports/ffmpeg/text_subtitles/draft.vive
+@@ -0,0 +1,66 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# A failed rectangle allocation still belongs to TextDraft. Only a complete
++# rectangle can move into the caller's AVSubtitle and advance its readorder.
++resource TextDraft handle:word
++resource TextRectangle handle:word
++
++private foreign trusted nounwind proc begin c ff_vive_text_begin in job:word ok = err =
++private foreign trusted nounwind noescape proc append c ff_vive_text_append in h:word data:bytes ok = err =
++private foreign trusted nounwind proc literal c ff_vive_text_literal in h:word value:word width:word ok = err =
++private foreign trusted nounwind proc rect c ff_vive_text_rect in h:word order:word ok = err =
++private foreign trusted nounwind proc publish c ff_vive_text_publish in h:word next:word ok = err =
++private foreign trusted nounwind proc dispose c ff_vive_text_dispose in h:word ok = err =
++
++proc text_draft in job:word draft?:TextDraft ok = draft err =
++  locals h:word
++  call begin job ?
++  set h job
++  pack draft h
++  return ok
++end
++
++proc text_append in draft:TextDraft data:bytes ok = err =
++  locals h:word
++  unpack draft h
++  call append h data else failed
++  pack draft h
++  return ok
++failed: pack draft h
++  return err
++end
++
++proc text_literal in draft:TextDraft value:word width:word ok = err =
++  locals h:word
++  unpack draft h
++  call literal h value width else failed
++  pack draft h
++  return ok
++failed: pack draft h
++  return err
++end
++
++proc text_rectangle in draft:TextDraft order:word ready?:TextRectangle ok order ready err draft order
++  locals h:word
++  unpack draft h
++  call rect h order else failed
++  pack ready h
++  return ok
++failed: pack draft h
++  return err
++end
++
++proc text_publish in ready:TextRectangle next:word ok next err next
++  locals h:word
++  unpack ready h
++  call publish h next ?
++  return ok
++end
++
++proc text_discard in draft:TextDraft ok - err -
++  locals h:word
++  unpack draft h
++  call dispose h ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/text_subtitles/ffmpeg.patch
+@@ -0,0 +1,56 @@
++--- a/configure
+++++ b/configure
++@@ -285,6 +285,7 @@
++   --enable-libsvtjpegxs    enable JPEGXS encoding/decoding via SVT [no]
++   --enable-libtensorflow   enable TensorFlow as a DNN module backend
++                            for DNN based filters like sr [no]
+++  --enable-libvive-text-subtitles use the checked plain-text subtitle decoders [no]
++   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++   --enable-libtheora       enable Theora encoding via libtheora [no]
++   --enable-libtls          enable LibreSSL (via libtls), needed for https support
++@@ -2091,6 +2092,7 @@
++     libsvtav1
++     libsvtjpegxs
++     libtensorflow
+++    libvive_text_subtitles
++     libtesseract
++     libtheora
++     libtls
++@@ -4294,6 +4296,7 @@
++ # libraries, in any order
++ avcodec_deps="avutil"
++ avcodec_suggest="libm stdatomic zlib"
+++avcodec_suggest="$avcodec_suggest libvive_text_subtitles"
++ avdevice_deps="avformat avcodec avutil"
++ avdevice_suggest="libm stdatomic"
++ avfilter_deps="avutil"
++@@ -7377,6 +7380,7 @@
++ enabled libsvtav1         && require_pkg_config libsvtav1 "SvtAv1Enc >= 0.9.0" EbSvtAv1Enc.h svt_av1_enc_init_handle
++ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
++ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+++enabled libvive_text_subtitles && require libvive_text_subtitles text_subtitles.h vive_text_subtitle_flush -lvive_text_subtitles
++ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
++ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
++--- a/libavcodec/textdec.c
+++++ b/libavcodec/textdec.c
++@@ -46,6 +46,10 @@
++     { NULL }
++ };
++ 
+++#include "config.h"
+++#if CONFIG_LIBVIVE_TEXT_SUBTITLES
+++#include <text_subtitles_adapter.h>
+++#else
++ static int text_decode_frame(AVCodecContext *avctx, AVSubtitle *sub,
++                              int *got_sub_ptr, const AVPacket *avpkt)
++ {
++@@ -72,6 +76,8 @@
++     if (!(avctx->flags2 & AV_CODEC_FLAG2_RO_FLUSH_NOOP))
++         text->readorder = 0;
++ }
+++
+++#endif
++ 
++ static const AVClass textsub_decoder_class = {
++     .class_name = "text/vplayer/stl/pjs/subviewer1 decoder",
+--- /dev/null
++++ b/ports/ffmpeg/text_subtitles/text.vive
+@@ -0,0 +1,75 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg textdec.c and ass.c, copyright 2012 Clément Bœsch.
++import ../../../core/std/byte_search.vive
++
++import ./draft.vive
++
++# Emit unmodified runs with a single bounded append. The first NUL ends the
++# run, but an LF before it is interior whenever there are still packet bytes.
++private proc render in draft:TextDraft src:bytes end:word pipe:word keep:word ok = err =
++  locals n:word at:word first:word c:word next:word tail:word room:word run:word value:word width:word
++  bytes.len n src
++  set at 0
++  set first 0
++loop: lt at end else finish
++  bytes.load c src at ?
++  add next at 1
++  eq c pipe -> newline lf
++lf: eq c 10 -> last cr
++last: lt next n -> newline skip
++cr: eq c 13 -> crlf markup
++crlf: lt next end else raw
++  bytes.load tail src next ?
++  eq tail 10 -> skip raw
++markup: eq keep 0 else raw
++  eq c 123 -> brace slash
++slash: eq c 92 else raw
++  sub room end next
++  lt room 3 -> join check
++check: bytes.read tail src next u24be ?
++  eq tail 0xe281a0 -> raw join
++brace: set value 0x5c7b7b7d
++  set width 4
++  jump replace
++join: set value 0x5ce281a0
++  set width 4
++  jump replace
++newline: set value 0x5c4e
++  set width 2
++  jump replace
++skip: set width 0
++  set value 0
++replace: sub run at first
++  eq run 0 -> emit flush
++flush: call text_append draft src[first,run] ?
++emit: eq width 0 -> advance write
++write: call text_literal draft value width ?
++advance: set first next
++raw: set at next
++  jump loop
++finish: sub run end first
++  eq run 0 else remainder
++  return ok
++remainder: call text_append draft src[first,run] ?
++  return ok
++end
++
++proc text_subtitle_decode in job:word src:bytes pipe:word keep:word order:word ok = err =
++  locals end?:word draft?:TextDraft ready?:TextRectangle next:word
++  call byte_find src 0 0 end ?
++  eq end 0 -> empty open
++open: call text_draft job draft ?
++  call render draft src end pipe keep else failed
++  call text_rectangle draft order ready else failed
++  add next order 1
++  and next next 0xffffffff
++  call text_publish ready next ?
++empty: return ok
++failed: call text_discard draft ?
++  return err
++end
++
++proc text_subtitle_flush in order:word preserve:word next?:word ok = next err =
++  select.eq next preserve 0 0 order
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/text_subtitles/text_subtitles.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_TEXT_SUBTITLES_H
++#define VIVE_TEXT_SUBTITLES_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_text_subtitle_decode(uint64_t, const uint8_t *, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_text_subtitle_flush(uint64_t, uint64_t, uint64_t *);
++#endif
++
++bool ff_vive_text_begin(uint64_t);
++bool ff_vive_text_append(uint64_t, const uint8_t *, uint64_t);
++bool ff_vive_text_literal(uint64_t, uint64_t, uint64_t);
++bool ff_vive_text_rect(uint64_t, uint64_t);
++bool ff_vive_text_publish(uint64_t, uint64_t);
++bool ff_vive_text_dispose(uint64_t);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/text_subtitles/text_subtitles_adapter.h
+@@ -0,0 +1,85 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_TEXT_SUBTITLES_LOCAL
++#include VIVE_TEXT_SUBTITLES_LOCAL
++#else
++#include <text_subtitles.h>
++#endif
++#include "libavutil/intreadwrite.h"
++
++typedef struct TextDraft {
++    AVBPrint text;
++    AVSubtitle staged;
++    AVSubtitle *out;
++    TextContext *state;
++} TextDraft;
++
++bool ff_vive_text_begin(uint64_t job)
++{
++    TextDraft *draft = (void *)(uintptr_t)job;
++    av_bprint_init(&draft->text, 0, AV_BPRINT_SIZE_UNLIMITED);
++    return true;
++}
++
++bool ff_vive_text_append(uint64_t job, const uint8_t *data, uint64_t size)
++{
++    TextDraft *draft = (void *)(uintptr_t)job;
++    av_bprint_append_data(&draft->text, (const char *)data, size);
++    return av_bprint_is_complete(&draft->text);
++}
++
++bool ff_vive_text_literal(uint64_t job, uint64_t value, uint64_t width)
++{
++    uint8_t data[4];
++    AV_WB32(data, value);
++    return ff_vive_text_append(job, data + sizeof(data) - width, width);
++}
++
++bool ff_vive_text_rect(uint64_t job, uint64_t order)
++{
++    TextDraft *draft = (void *)(uintptr_t)job;
++    return ff_ass_add_rect(&draft->staged, draft->text.str, (int32_t)order,
++                           0, NULL, NULL) >= 0;
++}
++
++bool ff_vive_text_publish(uint64_t job, uint64_t next)
++{
++    TextDraft *draft = (void *)(uintptr_t)job;
++    draft->out->rects = draft->staged.rects;
++    draft->out->num_rects = draft->staged.num_rects;
++    draft->staged = (AVSubtitle){ 0 };
++    draft->state->readorder = (int32_t)next;
++    av_bprint_finalize(&draft->text, NULL);
++    return true;
++}
++
++bool ff_vive_text_dispose(uint64_t job)
++{
++    TextDraft *draft = (void *)(uintptr_t)job;
++    avsubtitle_free(&draft->staged);
++    av_bprint_finalize(&draft->text, NULL);
++    return true;
++}
++
++static int text_decode_frame(AVCodecContext *avctx, AVSubtitle *sub,
++                             int *got, const AVPacket *pkt)
++{
++    TextContext *state = avctx->priv_data;
++    TextDraft draft = { .out = sub, .state = state };
++    size_t size = pkt->data && pkt->size > 0 ? pkt->size : 0;
++    unsigned linebreak = state->linebreaks ? (unsigned char)*state->linebreaks : 256;
++
++    if (!vive_text_subtitle_decode((uintptr_t)&draft, pkt->data, size, linebreak,
++                                   state->keep_ass_markup, (uint32_t)state->readorder))
++        return AVERROR(ENOMEM);
++    *got = sub->num_rects > 0;
++    return pkt->size;
++}
++
++static av_cold void text_flush(AVCodecContext *avctx)
++{
++    TextContext *state = avctx->priv_data;
++    uint64_t next;
++    vive_text_subtitle_flush((uint32_t)state->readorder,
++                             avctx->flags2 & AV_CODEC_FLAG2_RO_FLUSH_NOOP, &next);
++    state->readorder = (int32_t)next;
++}

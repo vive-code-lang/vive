@@ -1,5 +1,36 @@
 [
   {
+    "id": "ffmpeg-port-text-subtitles",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/subtitles/plain/study.json",
+    "title": "Registered plain-text AVCodec subtitle and complete ASS rendering",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/plain/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/plain/held.c",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/plain/source.patch",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/plain/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/plain/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/plain/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Measure held AVCodec decode, ASS rendering and release for text/vplayer at four packet sizes. Qualify each rendered rectangle and complete PJS/SubViewer1 file or pipe outputs. Pristine, independently corrected C and checked Vive use the same input, encoding and decoder options.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-text-subtitles"
+      ]
+    }
+  },
+  {
     "id": "ffmpeg-port-dvd-subtitle-callbacks",
     "source": "benchmarks/studies/ffmpeg/reservation_products/subtitles/dvd/study.json",
     "title": "Registered DVD subtitle packets and codec initialization",

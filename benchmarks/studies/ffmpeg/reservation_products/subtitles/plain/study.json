@@ -1,0 +1,53 @@
+{
+  "id": "text-subtitles",
+  "title": "Registered FFmpeg plain-text subtitle decoding",
+  "scope": "Held public AVCodec decode/free and complete PJS/SubViewer1 file and pipe commands.",
+  "upstream": "FFmpeg n8.1.1",
+  "original_core": "29176212064cd86d664c2aeecfbbbe8a110623db",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "corrected": "corrected/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "default_jobs": [
+    "held-text-40",
+    "held-vplayer-256",
+    "pjs-file"
+  ],
+  "sources": {
+    "text-subtitles": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "d5993e67d99d5c51894467deb68e5f3e72e070a0",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_search.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/text_subtitles/build.py",
+        "ports/ffmpeg/text_subtitles/draft.vive",
+        "ports/ffmpeg/text_subtitles/ffmpeg.patch",
+        "ports/ffmpeg/text_subtitles/text.vive",
+        "ports/ffmpeg/text_subtitles/text_subtitles.h",
+        "ports/ffmpeg/text_subtitles/text_subtitles_adapter.h"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "source.patch"
+      ]
+    },
+    "compiler": {
+      "issuer": "29176212"
+    }
+  },
+  "compiler": "compiler"
+}

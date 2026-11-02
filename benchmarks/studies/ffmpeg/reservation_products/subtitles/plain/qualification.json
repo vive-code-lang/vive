@@ -1,0 +1,21 @@
+{
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C, CPU 82, Ubuntu Clang 18.1.3",
+  "ffmpeg": "8.1.1",
+  "warmups": 1,
+  "rounds_per_window": {
+    "held": 7,
+    "commands": 9
+  },
+  "windows": {
+    "a": {
+      "jobs": 20,
+      "timed_processes": 444,
+      "complete_observed_bytes": 132941118
+    },
+    "b": {
+      "jobs": 20,
+      "timed_processes": 444,
+      "complete_observed_bytes": 132941118
+    }
+  }
+}
