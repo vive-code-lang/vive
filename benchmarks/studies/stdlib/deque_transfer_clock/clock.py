@@ -14,6 +14,10 @@ def grade(directory, name, digest):
     samples = json_lines(directory / f'{name}-samples.jsonl')
     groups = json_lines(directory / f'{name}-groups.jsonl')
     plan = json.loads((directory / f'{name}-protocol.json').read_text())
+    return grade_rows(samples, groups, plan, digest)
+
+
+def grade_rows(samples, groups, plan, digest, *, require_complete=True):
     cases = {tuple(x) for x in plan['cases']}
     by_pid = {r['pid']: r for r in samples}
     if len(by_pid) != len(samples):
@@ -48,7 +52,9 @@ def grade(directory, name, digest):
             admitted[case, block] += 1
     if seen != {r['pid'] for r in samples if r['phase'] == 'full'}:
         raise ValueError('full child tape and group PID set differ')
-    if any(admitted[case, block] != 1 for case in cases for block in range(len(plan['orders']))):
+    if any(count > 1 for count in admitted.values()):
+        raise ValueError('repeated admission for the same balanced group')
+    if require_complete and sum(admitted.values()) != len(cases) * len(plan['orders']):
         raise ValueError('incomplete balanced pair schedule')
     return {'cells': len(cases), 'pilots': sum(pilots.values()), 'physical_children': len(samples),
             'attempted_groups': len(groups), 'admitted_groups': sum(admitted.values()),

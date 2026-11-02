@@ -1,0 +1,86 @@
+{
+  "capacity-incomplete": {
+    "cells": 80,
+    "pilots": 320,
+    "physical_children": 1908,
+    "attempted_groups": 794,
+    "admitted_groups": 534,
+    "rejected_groups": 260,
+    "target_ms": 175,
+    "status": "incomplete",
+    "completed_cells": 39,
+    "scored_groups": 0
+  },
+  "capacity-balanced": {
+    "cells": 80,
+    "pilots": 320,
+    "physical_children": 1824,
+    "attempted_groups": 752,
+    "admitted_groups": 640,
+    "rejected_groups": 112,
+    "target_ms": 175,
+    "status": "scored",
+    "completed_cells": 80,
+    "scored_groups": 640
+  },
+  "empty-guard-overlap": {
+    "cells": 80,
+    "pilots": 480,
+    "physical_children": 1167,
+    "attempted_groups": 229,
+    "admitted_groups": 153,
+    "rejected_groups": 76,
+    "target_ms": 175,
+    "status": "unscored",
+    "completed_cells": 1,
+    "scored_groups": 0
+  },
+  "empty-guard": {
+    "cells": 80,
+    "pilots": 480,
+    "physical_children": 2706,
+    "attempted_groups": 742,
+    "admitted_groups": 480,
+    "rejected_groups": 262,
+    "target_ms": 175,
+    "status": "scored",
+    "completed_cells": 80,
+    "scored_groups": 480
+  },
+  "resize": {
+    "cells": 112,
+    "pilots": 448,
+    "physical_children": 2870,
+    "attempted_groups": 1211,
+    "admitted_groups": 896,
+    "rejected_groups": 315,
+    "target_ms": 175,
+    "status": "scored",
+    "completed_cells": 112,
+    "scored_groups": 896
+  },
+  "drain": {
+    "cells": 112,
+    "pilots": 448,
+    "physical_children": 2958,
+    "attempted_groups": 1255,
+    "admitted_groups": 896,
+    "rejected_groups": 359,
+    "target_ms": 175,
+    "status": "scored",
+    "completed_cells": 112,
+    "scored_groups": 896
+  },
+  "deque-close": {
+    "cells": 32,
+    "pilots": 192,
+    "physical_children": 1395,
+    "attempted_groups": 401,
+    "admitted_groups": 192,
+    "rejected_groups": 209,
+    "target_ms": 175,
+    "status": "scored",
+    "completed_cells": 32,
+    "scored_groups": 192
+  }
+}

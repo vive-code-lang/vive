@@ -1,0 +1,142 @@
+[
+  {
+    "id": "stdlib-hash-capacity-clock",
+    "source": "df1c23a5958204d90d791d0679124d7147466c95:core/bench/hash-storage/measure.py",
+    "title": "Reserved hash map and set lifetimes",
+    "metrics": [
+      "complete lifetime elapsed ns",
+      "paired ns per lifetime ratio",
+      "physical pilot and timed children",
+      "child CPU/wall and sibling busy ticks",
+      "accepted groups",
+      "complete result and allocation observations"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/container_lifecycle/README.md",
+      "benchmarks/studies/stdlib/container_lifecycle/history/observations.json",
+      "benchmarks/studies/stdlib/container_lifecycle/sources/recipes.json"
+    ],
+    "cases": [],
+    "scope": "Fill, clear, refill, sparse and empty reserved tables with word and owned payloads. The first shared-repeat run completed 39 of 80 cells. The completed per-arm run was copied unchanged in a later handoff.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/container_lifecycle/run.py",
+        "capacity"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-empty-guard-clock",
+    "source": "136e62e5745a58c23c7f64fda531409fbe801a60:core/bench/hash-storage/measure.py",
+    "title": "Original and guarded empty hash-table lifetimes",
+    "metrics": [
+      "complete lifetime elapsed ns",
+      "paired ns per lifetime ratio",
+      "physical pilot and timed children",
+      "child CPU/wall and sibling busy ticks",
+      "accepted groups",
+      "complete result and allocation observations"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/container_lifecycle/README.md",
+      "benchmarks/studies/stdlib/container_lifecycle/history/observations.json",
+      "benchmarks/studies/stdlib/container_lifecycle/sources/recipes.json"
+    ],
+    "cases": [],
+    "scope": "Compare the original and guarded checked sources with Rust in six balanced three-program orders. The earlier overlapped reservation has 1,167 physical children and no scored groups.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/container_lifecycle/run.py",
+        "empty-guard"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-resize-clock",
+    "source": "47a38bd9ac58476b9e5119e806376ea452f75b8f:core/bench/hash-resize/measure.py",
+    "title": "Hash table reserve, shrink and retained capacity",
+    "metrics": [
+      "complete lifetime elapsed ns",
+      "paired ns per lifetime ratio",
+      "physical pilot and timed children",
+      "child CPU/wall and sibling busy ticks",
+      "accepted groups",
+      "complete result and allocation observations"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/container_lifecycle/README.md",
+      "benchmarks/studies/stdlib/container_lifecycle/history/observations.json",
+      "benchmarks/studies/stdlib/container_lifecycle/sources/recipes.json"
+    ],
+    "cases": [],
+    "scope": "Measure complete word and owning hash map/set lifetimes across seven reserve and shrink histories, including alternating-key removal, capacity observation and destruction.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/container_lifecycle/run.py",
+        "resize"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-drain-clock",
+    "source": "a232439277b91698f98f92779b28f8137ad0abf4:core/bench/hash-drain/measure.py",
+    "title": "Hash table drains and reuse of reserved capacity",
+    "metrics": [
+      "complete lifetime elapsed ns",
+      "paired ns per lifetime ratio",
+      "physical pilot and timed children",
+      "child CPU/wall and sibling busy ticks",
+      "accepted groups",
+      "complete result and allocation observations"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/container_lifecycle/README.md",
+      "benchmarks/studies/stdlib/container_lifecycle/history/observations.json",
+      "benchmarks/studies/stdlib/container_lifecycle/sources/recipes.json"
+    ],
+    "cases": [],
+    "scope": "Measure full and partial traversal, discard, holes, refill and empty drains through real checked and Rust clients in both link placements.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/container_lifecycle/run.py",
+        "drain"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-drain-direct-close",
+    "source": "5259bcaf1daff4004cc2a81cbc74905387a03108:core/bench/deque-drain/measure.py",
+    "title": "Wrapped deque drain cursor and direct range close",
+    "metrics": [
+      "complete lifetime elapsed ns",
+      "paired ns per lifetime ratio",
+      "physical pilot and timed children",
+      "child CPU/wall and sibling busy ticks",
+      "accepted groups",
+      "complete result and allocation observations"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/container_lifecycle/README.md",
+      "benchmarks/studies/stdlib/container_lifecycle/history/observations.json",
+      "benchmarks/studies/stdlib/container_lifecycle/sources/recipes.json"
+    ],
+    "cases": [],
+    "scope": "Compare two checked ways to finish a drain with Rust VecDeque. The full schedule includes complete consumption, early close after sixteen values, immediate close and its whole-deque control.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/container_lifecycle/run.py",
+        "deque-close"
+      ]
+    }
+  }
+]

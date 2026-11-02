@@ -4,7 +4,6 @@ import argparse
 from functools import cache
 import gzip
 import importlib.util
-import io
 import json
 import os
 import shutil
@@ -17,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
 from benchmarks.source_patches import apply_patch
-from benchmarks.toolchain_sources import issuer_lock
+from benchmarks.toolchain_sources import issuer_lock, public_bytes
 from oracle import retained, retention_cases
 
 
@@ -29,23 +28,6 @@ def graph():
 
 def base(cache_dir):
     return cache_dir.resolve() / "historical" / "deque-source-marks"
-
-
-def public_bytes(repo, requests):
-    if not requests:
-        return {}
-    names = ["%s:%s" % tuple(value) for value in requests.values()]
-    reply = subprocess.check_output(["git", "-C", repo, "cat-file", "--batch"],
-                                    input=("\n".join(names) + "\n").encode())
-    stream = io.BytesIO(reply)
-    bodies = {}
-    for key, name in zip(requests, names, strict=True):
-        header = stream.readline().split()
-        if len(header) != 3 or header[1] != b"blob":
-            raise ValueError(f"Missing public Git witness {name} in {repo}")
-        bodies[key] = stream.read(int(header[2]))
-        stream.readline()
-    return bodies
 
 
 def stage_tree(repo, parent, revision):

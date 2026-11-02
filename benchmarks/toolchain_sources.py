@@ -20,6 +20,25 @@ def issuer_lock(target: Path):
         yield
 
 
+def public_bytes(repo, requests):
+    """Read named revision/path pairs in one Git batch, including partial source stores."""
+    if not requests:
+        return {}
+    names = ["%s:%s" % tuple(value) for value in requests.values()]
+    commands = "".join(f"contents {name}\n" for name in names) + "flush\n"
+    reply = subprocess.check_output(["git", "-C", repo, "cat-file", "--batch-command", "--buffer"],
+                                    input=commands.encode())
+    stream = io.BytesIO(reply)
+    bodies = {}
+    for key, name in zip(requests, names, strict=True):
+        header = stream.readline().split()
+        if len(header) != 3 or header[1] != b"blob":
+            raise ValueError(f"Missing public Git witness {name} in {repo}")
+        bodies[key] = stream.read(int(header[2]))
+        stream.readline()
+    return bodies
+
+
 def archive(repo: Path, revision: str, paths: list[str], destination: Path):
     data = subprocess.check_output(['git', '-C', repo, 'archive', revision, '--', *paths])
     with tarfile.open(fileobj=io.BytesIO(data)) as files:
