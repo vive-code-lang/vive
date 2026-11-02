@@ -43,7 +43,7 @@ python3 benchmarks/studies/ffmpeg/combined_release_footprints/metadata.py \
 
 The relinks covered every discrepant file across 23 SDK configurations, including two registered standalone applications linked against those libraries. The measured eighth-release configuration restored two files. For 39 other files, using the same directory spelling while keeping each program's own feature switches restored 14 original extents. The remaining stock configuration contained no task directory to substitute, and its repeat stayed one page larger.
 
-The ninth-release producer separately recorded its source directory. Substituting that directory while keeping the SDK link directory fixed restored five of six ninth-release fields, including two additional matches. Across both controls, 138 of the 162 original extents were reproduced and 24 remain 4,096 bytes larger. The original reports identify the component sources, features and sizes. Whole-file identity requires comparing the original and reissued executables.
+The ninth-release producer separately recorded its source directory. Substituting that directory while keeping the SDK link directory fixed restored five of six ninth-release fields, including two additional matches. Across both controls, 138 of the 162 original extents were reproduced and 24 remain 4,096 bytes larger. The original reports identify the component sources, features and sizes. Whole-file identity requires comparing the original and reissued executables. [Recover the 24 original link inputs in issue #271](https://github.com/vive-code-lang/vive/issues/271)
 
 ## Standalone application compiler choices
 
