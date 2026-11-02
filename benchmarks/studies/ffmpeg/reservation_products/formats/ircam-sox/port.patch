@@ -1,0 +1,1899 @@
+--- a/core/std/ascii.vive
++++ b/core/std/ascii.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ proc ascii_skip_space in src:bytes at:word next:word ok = err =
+   locals pos:word size:word c:word ctl:word
+@@ -15,7 +16,9 @@
+   return ok
+ end
+ 
+-private proc ascii_scan_uint in src:bytes at:word limit:word saturate:word next?:word value?:word overflow?:word ok = next value overflow err =
++# Read consecutive decimal digits. On overflow the cursor still advances
++# over every digit, and the value stays at the caller's upper bound.
++proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+   locals pos:word size:word c:word digit:word max_prefix:word last_digit:word n:word large:word
+   bytes.len size src
+   divmod max_prefix last_digit limit 10 ?
+@@ -32,8 +35,7 @@
+ decimal: mul n n 10
+   add n n digit
+   jump advance
+-clamp: eq saturate 0 -> refuse capped
+-capped: set n limit
++clamp: set n limit
+   set large 1
+ advance: add pos pos 1
+   jump loop
+@@ -42,18 +44,4 @@
+   set value n
+   set overflow large
+   return ok
+-refuse: return err
+ end
+-
+-# Consume the entire decimal field and report whether its value exceeded limit.
+-proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+-  call ascii_scan_uint src at limit 1 next value overflow ?
+-  return ok
+-end
+-
+-# Refuse at the first overflowing digit, leaving both outputs vacant.
+-proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok = next value err =
+-  locals overflow?:word
+-  call ascii_scan_uint src at limit 0 next value overflow ?
+-  return ok
+-end
+--- a/core/std/ascii_prefix.vive
++++ b/core/std/ascii_prefix.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ private proc prefix_view in src:bytes pattern:bytes fold:word yes:word ok = err =
+   locals n:word i:word a:word b:word delta:word letter:word left:word
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -40,6 +42,14 @@
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -72,9 +82,23 @@
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
++  call write_u16_order dst offset big bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -90,6 +90,84 @@
+   return err
+ end
+ 
++# Repeat the first two initialized bytes in register-sized stores. The last
++# block can overlap its predecessor because both start on a pair boundary.
++private proc repeat_tile64 in data:mutbytes tile:word ok = err =
++  call repeat_tile16 data[0,16] tile ?
++  call repeat_tile16 data[16,16] tile ?
++  call repeat_tile16 data[32,16] tile ?
++  call repeat_tile16 data[48,16] tile ?
++  return ok
++end
++
++private proc repeat_tile16 in data:mutbytes tile:word ok = err =
++  bytes.write data 0 u64le tile ?
++  bytes.write data 8 u64le tile ?
++  return ok
++end
++
++private proc byte_repeat_pair in data:mutbytes ok = err =
++  locals size:word full:word value:word tile:word limit:word at:word part:word
++  bytes.len size data
++  and full size 0xfffffffffffffffe
++  bytes.read value data 0 u16le ?
++  mul tile value 0x0001000100010001
++range64: le 64 full else range16
++  sub limit full 64
++  set at 0
++loop64: lt at limit else final64
++  call repeat_tile64 data[at,64] tile ?
++  add at at 64
++  jump loop64
++final64: call repeat_tile64 data[limit,64] tile ?
++  jump tail
++range16: le 16 full else small
++  sub limit full 16
++  set at 0
++loop16: lt at limit else final16
++  call repeat_tile16 data[at,16] tile ?
++  add at at 16
++  jump loop16
++final16: call repeat_tile16 data[limit,16] tile ?
++  jump tail
++small: le 8 full else four
++  bytes.write data 0 u64le tile ?
++  sub at full 8
++  bytes.write data at u64le tile ?
++  jump tail
++four: le 4 full else tail
++  and part tile 0xffffffff
++  bytes.write data 0 u32le part ?
++  sub at full 4
++  bytes.write data at u32le part ?
++  jump tail
++tail: eq full size -> done odd
++odd: bytes.load part data 0 ?
++  bytes.store data full part ?
++done: return ok
++end
++
++# Fill a view by repeating its initialized prefix, including a final partial copy.
++proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
++  locals size:word filled:word count:word
++  bytes.len size data
++  le prefix size ?
++  eq size 0 -> done start
++start: lt 0 prefix ?
++  eq prefix 2 -> pair general
++pair: call byte_repeat_pair data ?
++  return ok
++general: set filled prefix
++loop: lt filled size else done
++  sub count size filled
++  le count filled -> copy double
++double: set count filled
++copy: call byte_move data 0 filled count ?
++  add filled filled count
++  jump loop
++done: return ok
++end
++
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+   locals n:word i:word tile:word
+   bytes.len n data
+@@ -113,26 +191,11 @@
+ # bytes untouched. The implementation does not read the existing contents.
+ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+   le value 255 else invalid
+-  call byte_fill_view data[first,count] value ?
++  eq count 1 -> single fill
++single: bytes.store data first value ?
++  return ok
++fill: call byte_fill_view data[first,count] value ?
+   return ok
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+--- a/core/std/signed_divmod.vive
++++ b/core/std/signed_divmod.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Divide two signed 64-bit words toward zero. The remainder follows the
+ # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+--- a/core/std/word_align.vive
++++ b/core/std/word_align.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Compute (value + mask) & ~mask, refusing overflow before adding.
+ # The mask may contain any combination of bits.
+--- a/ports/ffmpeg/aiff/packet.vive
++++ b/ports/ffmpeg/aiff/packet.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # AIFF packet scheduling from FFmpeg 8.1.1. Copyright (c) 2006 Patrick Guimond.
++import storage
+ 
+ # Compressed block codecs request one block. PCM rounds down to a block
+ # boundary. The final physical packet may contain part of a sample.
+--- a/ports/ffmpeg/avformat/packet/ffmpeg.patch
++++ b/ports/ffmpeg/avformat/packet/ffmpeg.patch
+@@ -1,10 +1,28 @@
+ --- a/libavformat/utils.c
+ +++ b/libavformat/utils.c
+-@@ -118,4 +118,26 @@
+-     return append_packet_chunked(s, pkt, size);
+- }
+-+
+-+#if (defined(CONFIG_LIBVIVE_APTX_DEMUX) && CONFIG_LIBVIVE_APTX_DEMUX) || (defined(CONFIG_LIBVIVE_PCM_FORMAT) && CONFIG_LIBVIVE_PCM_FORMAT)
++@@ -120,4 +120,46 @@
++ 
+++#if (defined(CONFIG_LIBVIVE_PCM_FORMAT) && CONFIG_LIBVIVE_PCM_FORMAT) || \
+++    (defined(CONFIG_LIBVIVE_MPAUDIO) && CONFIG_LIBVIVE_MPAUDIO) || \
+++    (defined(CONFIG_LIBVIVE_DAUD) && CONFIG_LIBVIVE_DAUD) || \
+++    (defined(CONFIG_LIBVIVE_TTA_FORMAT) && CONFIG_LIBVIVE_TTA_FORMAT) || \
+++    (defined(CONFIG_LIBVIVE_WAV_PACKET) && CONFIG_LIBVIVE_WAV_PACKET) || \
+++    (defined(CONFIG_LIBVIVE_APTX_DEMUX) && CONFIG_LIBVIVE_APTX_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_SUP_DEMUX) && CONFIG_LIBVIVE_SUP_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_FILMSTRIP_DEMUX) && CONFIG_LIBVIVE_FILMSTRIP_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_APM_DEMUX) && CONFIG_LIBVIVE_APM_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_G726_FORMAT) && CONFIG_LIBVIVE_G726_FORMAT) || \
+++    (defined(CONFIG_LIBVIVE_RSD) && CONFIG_LIBVIVE_RSD) || \
+++    (defined(CONFIG_LIBVIVE_ARGO_ASF_DEMUX) && CONFIG_LIBVIVE_ARGO_ASF_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_AEA_DEMUX) && CONFIG_LIBVIVE_AEA_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_SEGAFILM_DEMUX) && CONFIG_LIBVIVE_SEGAFILM_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_AST_DEMUX) && CONFIG_LIBVIVE_AST_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_ARGO_CVG_DEMUX) && CONFIG_LIBVIVE_ARGO_CVG_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_ARGO_BRP) && CONFIG_LIBVIVE_ARGO_BRP) || \
+++    (defined(CONFIG_LIBVIVE_ALP_DEMUX) && CONFIG_LIBVIVE_ALP_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_KVAG_DEMUX) && CONFIG_LIBVIVE_KVAG_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_BINTEXT_DEMUX) && CONFIG_LIBVIVE_BINTEXT_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_REDSPARK) && CONFIG_LIBVIVE_REDSPARK)
+ +#include <stdbool.h>
+ +bool ff_vive_packet_read(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+ +bool ff_vive_packet_publish(uint64_t, uint64_t, uint64_t);
+@@ -25,5 +43,7 @@
+ +    return true;
+ +}
+ +#endif
+- 
+++
+  int av_filename_number_test(const char *filename)
++ {
++     AVBPrint bp;
+--- a/ports/ffmpeg/avformat/packet/read.vive
++++ b/ports/ffmpeg/avformat/packet/read.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 libavformat/pcm.c, Copyright (c) 2003 Fabrice Bellard.
++import storage
+ 
+ # The receiving format consumes the packet, flags and native read result
+ # together, including a short last packet or an AVIO error.
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -8,11 +9,13 @@
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=(), *, procedures=None, value_roots=(), inline_private=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
++        if source in inline_private:
++            trust.append('--inline-private')
+         for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+                                 value_roots=value_roots, grants=trust):
+             obj = c.with_suffix('.o')
+@@ -28,11 +31,9 @@
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +44,18 @@
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -1,29 +1,12 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+ # See ../../upstream/licenses/COPYING.LGPLv2.1.
+-
+-# C's signed quotient rounds towards zero. A word retains the magnitude of
+-# INT64_MIN without invoking a signed negation in the native adapter.
+-private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
+-  locals am:word bm:word n:word d:word sign:word
+-  sar am a 63 64
+-  sar bm b 63 64
+-  xor n a am
+-  sub n n am
+-  xor d b bm
+-  sub d d bm
+-  divmod q r n d ?
+-  xor sign am bm
+-  xor q q sign
+-  sub q q sign
+-  xor r r am
+-  sub r r am
+-  return ok
+-end
++import storage
++import ../../../../core/std/signed_divmod.vive
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+-private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++proc rat_gcd in a:word b:word g?:word ok = g err =
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -34,15 +17,41 @@
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
++  return ok
++one:
++  set g 1
+   return ok
+ take_a:
+   set g a
+@@ -68,13 +77,32 @@
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
+-  call rat_divmod n p quo residue ?
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
++  call signed_divmod n p quo residue ?
+   set n quo
+   drop quo
+   drop residue
+-  call rat_divmod d p quo residue ?
++  call signed_divmod d p quo residue ?
+   set d quo
+   drop quo
+   drop residue
+@@ -95,7 +123,7 @@
+ convergent:
+   eq d 0 -> best step
+ step:
+-  call rat_divmod n d quo residue ?
++  call signed_divmod n d quo residue ?
+   set q quo
+   drop quo
+   set rem residue
+@@ -122,7 +150,7 @@
+   eq curN 0 -> limit_den limit_num
+ limit_num:
+   sub scratch max oldN
+-  call rat_divmod scratch curN quo residue ?
++  call signed_divmod scratch curN quo residue ?
+   set cap quo
+   drop quo
+   drop residue
+@@ -130,7 +158,7 @@
+   eq curD 0 -> choose den_cap
+ den_cap:
+   sub scratch max oldD
+-  call rat_divmod scratch curD quo residue ?
++  call signed_divmod scratch curD quo residue ?
+   set bound quo
+   drop quo
+   drop residue
+@@ -169,10 +197,21 @@
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+-  call rat_divmod ad g q rem ?
++  call signed_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+--- /dev/null
++++ b/ports/ffmpeg/avutil/samplefmt/rate.vive
+@@ -0,0 +1,48 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++
++# Convert a binary64 sample rate to whole samples per second, clipped to int32.
++proc audio_rate_binary64 in wire:word rate?:word ok = rate err =
++  locals e:word mant:word shift:word
++  # Negative values and NaNs clip to zero. Positive infinity clips to INT_MAX.
++  le wire 0x7ff0000000000000 -> exponent zero
++exponent:
++  shr e wire 52
++  and e e 2047
++  lt e 1023 -> zero above_one
++above_one:
++  le 1054 e -> clip ordinary
++ordinary:
++  and mant wire 0xfffffffffffff
++  add mant mant 0x10000000000000
++  sub shift 1075 e
++  shr rate mant shift
++  return ok
++clip:
++  set rate 0x7fffffff
++  return ok
++zero:
++  set rate 0
++  return ok
++end
++
++# Encode a whole sample rate as an IEEE binary64 field.
++proc audio_rate_to_binary64 in rate:word wire?:word ok = wire err =
++  locals zeros:word e:word shift:word mant:word
++  le rate 0x7fffffff ?
++  eq rate 0 -> zero normal
++zero:
++  set wire 0
++  return ok
++normal:
++  clz zeros rate
++  sub e 63 zeros
++  sub shift 52 e
++  shl mant rate shift
++  and mant mant 0xfffffffffffff
++  add e e 1023
++  shl e e 52
++  add wire e mant
++  return ok
++end
+--- a/ports/ffmpeg/avutil/time/time.vive
++++ b/ports/ffmpeg/avutil/time/time.vive
+@@ -1,8 +1,8 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
+ # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ import ../rational/reduce.vive
+-import ../../../../core/std/signed_arithmetic.vive
+ 
+ private proc i32 in x:word out?:word ok = out err =
+   shl out x 32
+@@ -229,6 +229,20 @@
+ 
+ # Check the signed intermediates used by the stateful functions. The two-word
+ # rescale above handles its own sentinel as part of the published FFmpeg API.
++private proc signed_add in a:word b:word out?:word ok = out err =
++  locals sum:word ab:word ax:word
++  add sum a b
++  xor ab a b
++  shr ab ab 63
++  eq ab 1 -> valid same_sign
++same_sign:
++  xor ax a sum
++  le ax 9223372036854775807 ?
++valid:
++  set out sum
++  return ok
++end
++
+ private proc signed_sub in a:word b:word out?:word ok = out err =
+   locals diff:word ab:word ax:word
+   sub diff a b
+@@ -239,6 +253,19 @@
+   le ax 9223372036854775807 ?
+ valid:
+   set out diff
++  return ok
++end
++
++private proc saturated_add in a:word b:word out?:word ok = out err =
++  call signed_add a b out -> done clamp
++clamp:
++  lt a 9223372036854775808 -> high low
++high:
++  set out 9223372036854775807
++  return ok
++low:
++  set out 9223372036854775808
++done:
+   return ok
+ end
+ 
+@@ -289,7 +316,7 @@
+   add old old 1
+   call av_rescale_q_rnd old n d tn td near next ?
+   call signed_sub ts oldTs offset ?
+-  call i64_saturating_add next offset out ?
++  call saturated_add next offset out ?
+   return ok
+ unchanged:
+   set out ts
+@@ -315,7 +342,7 @@
+   eq less 0 -> simple bounds
+ simple:
+   call av_rescale_q_rnd ts inum iden fn fd near base ?
+-  call i64_checked_add base dur next ?
++  call signed_add base dur next ?
+   call av_rescale_q_rnd ts inum iden onum oden near published ?
+   jump done
+ bounds:
+@@ -323,22 +350,22 @@
+   set down 2
+   set up 3
+   set copy ts
+-  call i64_checked_add ts copy twice ?
++  call signed_add ts copy twice ?
+   call signed_sub twice one early ?
+-  call i64_checked_add twice one late ?
++  call signed_add twice one late ?
+   call av_rescale_q_rnd early inum iden fn fd down a ?
+   sar a a 1 64
+   call av_rescale_q_rnd late inum iden fn fd up rounded ?
+-  call i64_checked_add rounded one plus ?
++  call signed_add rounded one plus ?
+   sar b plus 1 64
+   set copy a
+-  call i64_checked_add a copy lowTwice ?
++  call signed_add a copy lowTwice ?
+   call signed_sub lowTwice b lo ?
+   call signed_less last lo below ?
+   eq below 1 -> simple upper
+ upper:
+   set copy b
+-  call i64_checked_add b copy highTwice ?
++  call signed_add b copy highTwice ?
+   call signed_sub highTwice a hi ?
+   call signed_less hi last above ?
+   eq above 1 -> simple clip
+@@ -359,7 +386,7 @@
+ inside:
+   set pos last
+ clipped:
+-  call i64_checked_add pos dur next ?
++  call signed_add pos dur next ?
+   call av_rescale_q_rnd pos fn fd onum oden near published ?
+ done:
+   set out published
+--- a/ports/ffmpeg/ircam/build.py
++++ b/ports/ffmpeg/ircam/build.py
+@@ -3,10 +3,27 @@
+ from shutil import copyfile
+ 
+ from avutil.local_exports import archive_exports
++from upstream.registration import checked_tables
+ 
+ HERE = Path(__file__).resolve().parent
+ INPUT = ("ircam_probe", "ircam_order", "ircam_open")
+-OUTPUT = ("ircam_put_header",)
++OUTPUT = ("ircam_put_header", "ircam_output_tag")
++
++
++def codec_tags(native, source, dest):
++    # AVOutputFormat publishes a const C array. Use the same checked rows
++    # that the reader and writer consume, with the target's C enum names.
++    rows = {name: values for name, _, values in checked_tables(native, source)}
++    header = []
++    for order in ("le", "be"):
++        header.append(f"const AVCodecTag ff_codec_ircam_{order}_tags[] = {{")
++        for tag, bits, kind in zip(rows["ircam_wire_tag"], rows["ircam_sample_bits"], rows["ircam_sample_class"], strict=True):
++            codec = (f"S{bits}", "ALAW", f"F{bits}", "MULAW")[kind]
++            if kind in (0, 2) and bits > 8:
++                codec += order.upper()
++            header.append(f"    {{ AV_CODEC_ID_PCM_{codec}, {tag:#x} }},")
++        header.extend(("    { AV_CODEC_ID_NONE, 0 },", "};"))
++    dest.write_text("\n".join(header) + "\n")
+ 
+ 
+ def library(out, native, cc, runtime):
+@@ -15,5 +32,8 @@
+         copyfile(HERE / name, out / name)
+     header = HERE / "header.vive"
+     demux = HERE / "demux.vive"
++    encoding = HERE / "encoding.vive"
++    codec_tags(native, encoding, out / "ircam_tables.h")
+     return archive_exports(out, native, runtime, cc, "vive_ircam.h", "libvive_ircam.a",
+-                           [(header, INPUT[:2] + OUTPUT, ()), (demux, INPUT[2:], (demux,))])
++                           [(header, (*INPUT[:2], OUTPUT[0]), ()), (demux, INPUT[2:], (demux, encoding)),
++                            (encoding, OUTPUT[1:], (encoding,))], inline_private=(header, demux, encoding))
+--- a/ports/ffmpeg/ircam/demux.vive
++++ b/ports/ffmpeg/ircam/demux.vive
+@@ -1,12 +1,13 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import encoding.vive
+ 
+ private foreign trusted nounwind proc round_rate c ff_vive_ircam_round_rate in bits:word rate?:word ok = rate err =
+-private foreign trusted nounwind proc codec c ff_vive_ircam_codec in job:word little:word tag:word id?:word bits?:word ok = id bits err =
++private foreign trusted nounwind proc unknown c ff_vive_ircam_unknown in job:word tag:word ok = err =
+ private foreign trusted nounwind proc excessive_channels c ff_vive_ircam_excessive_channels in job:word ok = err =
+-private foreign trusted nounwind proc publish c ff_vive_ircam_publish in job:word id:word channels:word rate:word bits:word alignment:word pad:word ok = err =
++private foreign trusted nounwind proc publish c ff_vive_ircam_publish in job:word little:word slot:word channels:word rate:word bits:word alignment:word pad:word ok = err =
+ 
+ proc ircam_open in job:word data:bytes little:word channel_limit:word ok = err =
+-  locals rate_bits:word channels:word tag:word rate?:word id?:word bits?:word alignment:word
++  locals rate_bits:word channels:word tag:word rate?:word slot?:word bits?:word alignment:word
+   eq little 0 -> big small
+ big:
+   bytes.read rate_bits data 0 u32be ?
+@@ -29,9 +30,12 @@
+   call excessive_channels job ?
+   return err
+ encoding:
+-  call codec job little tag id bits ?
++  call ircam_input_encoding tag slot bits else unrecognized
+   mul alignment bits channels
+   shr alignment alignment 3
+-  call publish job id channels rate bits alignment 1008 ?
++  call publish job little slot channels rate bits alignment 1008 ?
+   return ok
++unrecognized:
++  call unknown job tag ?
++  return err
+ end
+--- /dev/null
++++ b/ports/ffmpeg/ircam/encoding.vive
+@@ -0,0 +1,54 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# IRCAM wire tags from FFmpeg. Copyright (c) 2012 Paul B Mahol.
++import storage
++
++# The original registration order is visible through AVOutputFormat.codec_tag.
++# Columns are A-law, binary32, binary64, mu-law, signed 16, 24, 32 and 8.
++table ircam_wire_tag u32
++  0x10001 4 8 0x20001 2 3 0x40004 1
++end
++table ircam_sample_bits u8
++  8 32 64 8 16 24 32 8
++end
++# 0 = signed integer, 1 = A-law, 2 = floating point, 3 = mu-law.
++table ircam_sample_class u8
++  1 2 2 3 0 0 0 0
++end
++
++# The host supplies the numeric AVCodecID from its own ABI for this row.
++private foreign trusted nounwind proc mux_id c ff_vive_ircam_mux_id in row:word id?:word ok = id err =
++
++proc ircam_input_encoding in tag:word slot?:word width?:word ok = slot width err =
++  locals row:word wire:word
++  stage results
++  set row 0
++next:
++  set wire row
++  call ircam_wire_tag wire ?
++  eq wire tag -> found advance
++advance:
++  add row row 1
++  jump next
++found:
++  set width row
++  call ircam_sample_bits width ?
++  set slot row
++  return ok
++end
++
++proc ircam_output_tag in codec:word tag?:word ok = tag err =
++  locals row:word wire:word id?:word
++  set row 0
++next:
++  set wire row
++  call ircam_wire_tag wire ?
++  call mux_id row id ?
++  eq id codec -> found advance
++advance:
++  drop id
++  add row row 1
++  jump next
++found:
++  set tag wire
++  return ok
++end
+--- a/ports/ffmpeg/ircam/ffmpeg.patch
++++ b/ports/ffmpeg/ircam/ffmpeg.patch
+@@ -83,3 +83,24 @@
+  const FFOutputFormat ff_ircam_muxer = {
+      .p.name         = "ircam",
+      .p.extensions   = "sf,ircam",
++--- a/libavformat/ircam.c
+++++ b/libavformat/ircam.c
++@@ -19,9 +19,13 @@
++  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++  */
++ 
+++#include "config.h"
++ #include "avformat.h"
++ #include "internal.h"
++ 
+++#if CONFIG_LIBVIVE_IRCAM
+++#include <ircam_tables.h>
+++#else
++ const AVCodecTag ff_codec_ircam_le_tags[] = {
++     { AV_CODEC_ID_PCM_ALAW,  0x10001 },
++     { AV_CODEC_ID_PCM_F32LE, 0x00004 },
++@@ -45,3 +49,4 @@
++     { AV_CODEC_ID_PCM_S8,    0x00001 },
++     { AV_CODEC_ID_NONE,      0       },
++ };
+++#endif
+--- a/ports/ffmpeg/ircam/ircam_input.h
++++ b/ports/ffmpeg/ircam/ircam_input.h
+@@ -12,18 +12,10 @@
+     return true;
+ }
+ 
+-bool ff_vive_ircam_codec(uint64_t ref, uint64_t little, uint64_t tag,
+-                         uint64_t *id, uint64_t *width)
++bool ff_vive_ircam_unknown(uint64_t ref, uint64_t tag)
+ {
+     IrcamInput *input = (IrcamInput *)(uintptr_t)ref;
+-    const AVCodecTag *tags = little ? ff_codec_ircam_le_tags : ff_codec_ircam_be_tags;
+-    enum AVCodecID codec = ff_codec_get_id(tags, tag);
+-    if (codec == AV_CODEC_ID_NONE) {
+-        av_log(input->format, AV_LOG_ERROR, "unknown tag %"PRIx32"\n", (uint32_t)tag);
+-        return false;
+-    }
+-    *id = codec;
+-    *width = av_get_bits_per_sample(codec);
++    av_log(input->format, AV_LOG_ERROR, "unknown tag %"PRIx32"\n", (uint32_t)tag);
+     return true;
+ }
+ 
+@@ -34,7 +26,7 @@
+     return true;
+ }
+ 
+-bool ff_vive_ircam_publish(uint64_t ref, uint64_t id, uint64_t channels, uint64_t rate,
++bool ff_vive_ircam_publish(uint64_t ref, uint64_t little, uint64_t row, uint64_t channels, uint64_t rate,
+                            uint64_t bits, uint64_t alignment, uint64_t pad)
+ {
+     IrcamInput *input = (IrcamInput *)(uintptr_t)ref;
+@@ -44,7 +36,7 @@
+         return false;
+     }
+     st->codecpar->codec_type = AVMEDIA_TYPE_AUDIO;
+-    st->codecpar->codec_id = id;
++    st->codecpar->codec_id = (little ? ff_codec_ircam_le_tags : ff_codec_ircam_be_tags)[row].id;
+     st->codecpar->ch_layout.nb_channels = channels;
+     st->codecpar->sample_rate = rate;
+     st->codecpar->bits_per_coded_sample = bits;
+--- a/ports/ffmpeg/ircam/ircam_output.h
++++ b/ports/ffmpeg/ircam/ircam_output.h
+@@ -1,13 +1,20 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
+ #include <vive_ircam.h>
++
++bool ff_vive_ircam_mux_id(uint64_t row, uint64_t *id)
++{
++    *id = ff_codec_ircam_le_tags[row].id;
++    return true;
++}
+ 
+ static int ircam_write_header(AVFormatContext *format)
+ {
+     AVCodecParameters *par = format->streams[0]->codecpar;
+     uint8_t block[1024];
+-    unsigned tag = ff_codec_get_tag(ff_codec_ircam_le_tags, par->codec_id);
++    uint64_t tag;
+     unsigned rate = av_q2intfloat((AVRational){ par->sample_rate, 1 });
+-    if (!vive_ircam_put_header(block, sizeof(block), rate, par->ch_layout.nb_channels, tag)) {
++    if (!vive_ircam_output_tag(par->codec_id, &tag) ||
++        !vive_ircam_put_header(block, sizeof(block), rate, par->ch_layout.nb_channels, tag)) {
+         av_log(format, AV_LOG_ERROR, "unsupported codec\n");
+         return AVERROR(EINVAL);
+     }
+--- a/ports/ffmpeg/ircam/vive_ircam.h
++++ b/ports/ffmpeg/ircam/vive_ircam.h
+@@ -10,10 +10,12 @@
+ bool vive_ircam_order(uint64_t, uint64_t *);
+ bool vive_ircam_open(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t);
+ bool vive_ircam_put_header(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
++bool vive_ircam_output_tag(uint64_t, uint64_t *);
+ 
+ bool ff_vive_ircam_round_rate(uint64_t, uint64_t *);
+-bool ff_vive_ircam_codec(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_ircam_mux_id(uint64_t, uint64_t *);
++bool ff_vive_ircam_unknown(uint64_t, uint64_t);
+ bool ff_vive_ircam_excessive_channels(uint64_t);
+-bool ff_vive_ircam_publish(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_ircam_publish(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ 
+ #endif
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated
+--- a/ports/ffmpeg/pcm/format/build.py
++++ b/ports/ffmpeg/pcm/format/build.py
+@@ -1,19 +1,119 @@
+-"""Build the shared checked PCM read, packet sizing and seek operations."""
++"""Build the checked packet and seek arithmetic into FFmpeg's PCM demuxers."""
++import argparse
++import os
+ from pathlib import Path
+-from shutil import copyfile
+-
+-from avutil.local_exports import archive_exports
++import subprocess
++import sys
+ 
+ HERE = Path(__file__).resolve().parent
+-PCM = ("pcm_packet_size", "pcm_seek_position", "pcm_raw_read")
+-AIFF = ("aiff_packet_request", "aiff_packet_finish")
++CORE = HERE.parents[3] / "core"
++sys.path.insert(0, str(HERE.parents[1]))
++from upstream.build import prepare
++from pcm.header import build as header
++
++PATCHES = (HERE.parents[1] / "avformat/packet/ffmpeg.patch", HERE / "ffmpeg.patch")
++EXPORTS = ("pcm_packet_size", "pcm_seek_position", "pcm_raw_read")
++AIFF_EXPORTS = ("aiff_packet_request", "aiff_packet_finish")
++SANITIZE = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++CONFIG = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
++          "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
++          "--enable-protocol=file,pipe", "--enable-demuxer=pcm_*,sln,wav,aiff",
++          "--enable-muxer=pcm_*,wav,aiff,framecrc", "--enable-decoder=pcm_*,adpcm_ima_qt",
++          "--enable-encoder=pcm_*,adpcm_ima_qt", "--enable-filter=aresample"]
++CONTROLS = {
++    "packets": ("divmod count rem bitrate 80 ?", "divmod count rem bitrate 40 ?"),
++    "seek": ("mul pos count block", "mul pos count block\n  add pos pos block"),
++    "aiff": ("divmod blocks rem 4096 align ?", "divmod blocks rem 2048 align ?"),
++    "flags": ("and flags flags mask", "set flags corrupt"),
++}
+ 
+ 
+-def library(out, native, cc, runtime):
+-    out.mkdir(parents=True, exist_ok=True)
+-    copyfile(HERE / "pcm_format_vive.h", out / "pcm_format_vive.h")
+-    port = HERE.parents[1]
+-    return archive_exports(out, native, runtime, cc, "pcm_format_vive.h", "libvive_pcm_format.a",
+-                           [(HERE / "packet.vive", PCM[:2], ()),
+-                            (HERE / "read.vive", PCM[2:], (port / "avformat/packet/read.vive",)),
+-                            (port / "aiff/packet.vive", AIFF, ())], flags=("-O3",))
++def library(link, core, cc, native=None, mutation=None, flags=()):
++    link.mkdir(exist_ok=True, parents=True)
++    compiler = native or core / ".lake/build/bin/nativeC"
++    pcm = HERE / "packet.vive"
++    receive = HERE / "read.vive"
++    adopt = HERE.parents[1] / "avformat/packet/read.vive"
++    aiff = HERE.parents[1] / "aiff/packet.vive"
++    if mutation:
++        old, new = CONTROLS[mutation]
++        target = {"aiff": aiff, "flags": adopt}.get(mutation, pcm)
++        src = target.read_text()
++        assert src.count(old) == 1
++        module = link / (mutation + ".vive")
++        src = src.replace("../../avutil/time/time.vive", os.path.relpath(HERE.parents[1] / "avutil/time/time.vive", link))
++        module.write_text(src.replace(old, new))
++        if mutation == "aiff":
++            aiff = module
++        else:
++            if mutation == "flags":
++                adopt = module
++            else:
++                pcm = module
++            text = receive.read_text().replace("import packet.vive", "import " + os.path.relpath(pcm, link))
++            receive = link / "pcm_read.vive"
++            receive.write_text(text.replace("../../avformat/packet/read.vive", os.path.relpath(adopt, link)))
++    objects = []
++    modules = dict.fromkeys(EXPORTS, pcm)
++    modules.update(dict.fromkeys(AIFF_EXPORTS, aiff))
++    modules["pcm_raw_read"] = receive
++    for name, entry in modules.items():
++        source = link / (name + ".c")
++        with source.open("w") as out:
++            trust = ["--trust-foreign-module", adopt] if entry == receive else []
++            subprocess.run([compiler, "export", entry, name, "vive_" + name, *trust], stdout=out, check=True)
++        obj = source.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *flags, "-I", core / "runtime", "-c", source, "-o", obj], check=True)
++        objects.append(obj)
++    archive = link / "libvive_pcm_format.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(args):
++    root = args.out.resolve()
++    root.mkdir(exist_ok=True, parents=True)
++    src = root / ("src-" + args.mode)
++    prepare(src, args.archive.resolve())
++    target = root / args.mode
++    target.mkdir(exist_ok=True)
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(root)}
++    configure = [src / "configure", *CONFIG, "--cc=" + args.cc]
++    flags = SANITIZE if args.sanitize else []
++    cflags, ldflags = list(flags), list(flags)
++    if args.mode != "stock":
++        if '#include "pcm_format_vive.h"' not in (src / "libavformat/pcm.c").read_text():
++            subprocess.run(["git", "apply", *PATCHES], cwd=src, env=env, check=True)
++        link = root / ("link-" + args.mode)
++        library(link, args.core.resolve(), args.cc, args.native_c, args.mode if args.mode in CONTROLS else None, flags)
++        configure.extend(["--enable-version3", "--enable-libvive-pcm-format"])
++        cflags.append("-I" + str(HERE))
++        ldflags.append("-L" + str(link))
++        if args.with_header:
++            if '#include "pcm_header_vive.h"' not in (src / "libavformat/pcmdec.c").read_text():
++                subprocess.run(["git", "apply", header.HERE / "ffmpeg.patch"], cwd=src, env=env, check=True)
++            core = args.core.resolve()
++            header.library(link, args.native_c or core / ".lake/build/bin/nativeC", core / "runtime", args.cc, flags)
++            configure.append("--enable-libvive-pcm-header")
++            cflags.append("-I" + str(header.HERE))
++    if cflags:
++        configure.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        configure.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run(configure, cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(args.jobs), "ffprobe", "ffmpeg"], cwd=target, env=env, check=True)
++    return target
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--mode", choices=("stock", "vive", *CONTROLS), required=True)
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--archive", type=Path, required=True)
++    p.add_argument("--core", type=Path, default=CORE)
++    p.add_argument("--native-c", type=Path)
++    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("--with-header", action="store_true", help="also use the checked raw PCM stream header and L16 options")
++    p.add_argument("-j", "--jobs", type=int, default=4)
++    print(build(p.parse_args()))
+--- /dev/null
++++ b/ports/ffmpeg/pcm/header/ascii.vive
+@@ -0,0 +1,38 @@
++import ../../../../core/std/ascii.vive
++import ../../../../core/std/ascii_prefix.vive
++
++# scanf("%d") permits a sign, skips leading space, and stops at the first
++# non-digit. A failed conversion leaves the caller's initially zero value.
++proc ascii_decimal_i32 in src:bytes at:word value:word ok = err =
++  locals pos:word size:word byte:word negative:word limit:word magnitude:word digit:word
++  set pos 0
++  call ascii_skip_space src at pos ?
++  bytes.len size src
++  set negative 0
++  set limit 2147483647
++  set magnitude 0
++  lt pos size -> sign ready
++sign: bytes.load byte src pos ?
++  eq byte 45 -> minus plus
++minus: set negative 1
++  set limit 2147483648
++  jump skip_sign
++plus: eq byte 43 -> skip_sign digit_test
++skip_sign: add pos pos 1
++loop: lt pos size -> load ready
++load: bytes.load byte src pos ?
++digit_test:
++  lt byte 48 -> ready decimal
++decimal: le byte 57 -> accumulate ready
++accumulate: sub digit byte 48
++  mul magnitude magnitude 10
++  add magnitude magnitude digit
++  le magnitude limit ?
++  add pos pos 1
++  jump loop
++ready: eq negative 0 -> positive negate
++positive: set value magnitude
++  return ok
++negate: sub value 0 magnitude
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/pcm/header/build.py
+@@ -0,0 +1,65 @@
++"""Build the 22 raw PCM headers with pristine or checked FFmpeg libavformat."""
++import argparse
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[1]))
++from upstream.build import prepare
++
++FLAGS = ['--disable-everything','--disable-autodetect','--disable-network','--disable-doc','--disable-debug',
++         '--disable-ffplay','--enable-ffprobe','--enable-ffmpeg','--enable-protocol=file,pipe',
++         '--enable-demuxer=pcm_*,sln,wav','--enable-muxer=pcm_*,wav','--enable-decoder=pcm_*',
++         '--enable-encoder=pcm_*','--enable-filter=aresample,aformat']
++
++
++def library(link, native, runtime, cc, flags=(), control=False):
++    link.mkdir(exist_ok=True)
++    module = HERE/'header.vive'
++    if control:
++        module = link/'header.vive'
++        text = (HERE/'header.vive').read_text().replace('import ascii.vive','import '+os.path.relpath(HERE/'ascii.vive',link))
++        before = 'set hz rate'
++        assert text.count(before) == 1
++        module.write_text(text.replace(before,'xor hz rate 1'))
++    with (link/'header.c').open('w') as stream:
++        subprocess.run([native,'export',module,'pcm_raw_header','vive_pcm_raw_header'],stdout=stream,check=True)
++    subprocess.run([cc,'-O2','-std=c11','-fPIC',*flags,'-I',runtime,'-c',link/'header.c','-o',link/'header.o'],check=True)
++    subprocess.run(['ar','rcs',link/'libvive_pcm_header.a',link/'header.o'],check=True)
++
++
++def build(args):
++    root = args.out.resolve()
++    root.mkdir(parents=True,exist_ok=True)
++    src = root/('src-stock' if args.mode == 'stock' else 'src-vive')
++    target = root/args.mode
++    target.mkdir(exist_ok=True)
++    prepare(src,args.archive.resolve())
++    env = {**os.environ,'GIT_CEILING_DIRECTORIES':str(root)}
++    flags = [*FLAGS,'--cc='+args.cc]
++    if args.mode != 'stock':
++        patch = HERE/'ffmpeg.patch'
++        if subprocess.run(['git','apply','--reverse','--check',patch],cwd=src,env=env,capture_output=True).returncode:
++            subprocess.run(['git','apply',patch],cwd=src,env=env,check=True)
++        link = root/('link-'+args.mode)
++        library(link, args.native, args.runtime, args.cc, control=args.mode == 'control')
++        flags += ['--enable-version3','--enable-libvive-pcm-header','--extra-cflags=-I'+str(HERE),'--extra-ldflags=-L'+str(link)]
++        # FFmpeg's build does not track configured external archive dependencies.
++        for name in ('ffmpeg','ffmpeg_g','ffprobe','ffprobe_g'):
++            (target/name).unlink(missing_ok=True)
++    subprocess.run([src/'configure',*flags],cwd=target,env=env,check=True)
++    subprocess.run(['make','-j'+str(args.jobs),'ffmpeg','ffprobe'],cwd=target,env=env,check=True)
++
++
++if __name__ == '__main__':
++    cli = argparse.ArgumentParser(description=__doc__)
++    cli.add_argument('mode',choices=('stock','vive','control'))
++    cli.add_argument('--out',type=Path,required=True)
++    cli.add_argument('--archive',type=Path,required=True)
++    cli.add_argument('--native',type=Path,required=True)
++    cli.add_argument('--runtime',type=Path,required=True)
++    cli.add_argument('--cc',default=os.environ.get('CC','cc'))
++    cli.add_argument('-j','--jobs',type=int,default=4)
++    build(cli.parse_args())
+--- /dev/null
++++ b/ports/ffmpeg/pcm/header/header.vive
+@@ -0,0 +1,79 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Raw PCM header policy from FFmpeg pcmdec.c, Copyright (c) 2002 Fabrice Bellard.
++import ascii.vive
++
++# audio/L16 uses the first nonzero rate and channel count, and the first
++# matching little-endian token. A semicolon starts the next scan even when
++# the preceding field was unknown or held trailing text.
++private proc pcm_l16 in mime:bytes at:word keys:bytes rate:word channels:word little:word ok = err =
++  locals size:word byte:word pos:word next:word hit:word exact:word
++  bytes.len size mime
++  set hit 0
++  set pos 0
++  set exact 0
++  set rate 0
++  set channels 0
++  set little 0
++loop: lt at size -> read done
++read: bytes.load byte mime at ?
++  add at at 1
++  eq byte 59 -> parameter loop
++parameter: call ascii_skip_space mime at pos ?
++  eq rate 0 -> rate_key channels_gate
++rate_key: call ascii_prefix mime pos keys[0,5] exact hit ?
++  eq hit 0 -> channels_gate rate_value
++rate_value: add next pos 5
++  call ascii_decimal_i32 mime next rate ?
++  jump loop
++channels_gate: eq channels 0 -> channels_key endian_gate
++channels_key: call ascii_prefix mime pos keys[5,9] exact hit ?
++  eq hit 0 -> endian_gate channels_value
++channels_value: add next pos 9
++  call ascii_decimal_i32 mime next channels ?
++  jump loop
++endian_gate: eq little 0 -> endian_key loop
++endian_key: call ascii_prefix mime pos keys[14,11] exact hit ?
++  eq hit 0 -> loop endian_value
++endian_value: add next pos 11
++  call ascii_skip_space mime next pos ?
++  call ascii_prefix mime pos keys[25,13] exact little ?
++  jump loop
++done:
++  lt 0 rate ?
++  le rate 2147483647 ?
++  return ok
++end
++
++# FFmpeg owns the AVChannelLayout. Returning a positive override tells the
++# adapter to replace it with an unspecified layout, even for the same count.
++proc pcm_raw_header in mime:bytes advertised:bytes keys:bytes default_rate:word default_channels:word bits:word hz?:word replace_channels?:word little?:word align?:word ok = hz replace_channels little align err =
++  locals rate:word channels:word override:word prefix:word size:word value:word use_little:word product:word start:word fold:word
++  bytes.len size advertised
++  set value 0
++  set prefix 0
++  set rate default_rate
++  set channels default_channels
++  set override 0
++  set use_little 0
++  eq size 0 -> layout match
++match: set start 0
++  set fold 1
++  call ascii_prefix mime start advertised fold prefix ?
++  eq prefix 0 -> layout options
++options: call pcm_l16 mime size keys rate value use_little ?
++  eq value 0 -> layout positive
++positive: le value 2147483647 -> override_layout layout
++override_layout: set channels value
++  set override value
++layout:
++  lt 0 bits ?
++  le bits 64 ?
++  le channels 2147483647 ?
++  mul product bits channels
++  le product 2147483647 ?
++  shr align product 3
++  set hz rate
++  set replace_channels override
++  set little use_little
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/sox/build.py
+@@ -0,0 +1,19 @@
++"""Build the checked SoX wire format and stream reader."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports
++
++HERE = Path(__file__).resolve().parent
++INPUT = ("sox_probe", "sox_open")
++OUTPUT = ("sox_put_header", "sox_finish")
++
++
++def library(out, native, cc, runtime):
++    out.mkdir(parents=True, exist_ok=True)
++    for name in ("vive_sox_format.h", "sox_input.h", "sox_output.h"):
++        copyfile(HERE / name, out / name)
++    header, reader = HERE / "header.vive", HERE / "input.vive"
++    return archive_exports(out, native, runtime, cc, "vive_sox_format.h", "libvive_sox_format.a",
++                           [(header, (INPUT[0], *OUTPUT), ()), (reader, (INPUT[1],), (reader,))],
++                           inline_private=(header, reader))
+--- /dev/null
++++ b/ports/ffmpeg/sox/ffmpeg.patch
+@@ -0,0 +1,85 @@
++--- a/configure
+++++ b/configure
++@@ -301,6 +301,7 @@
++   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
++   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
++   --enable-libwebp         enable WebP encoding via libwebp [no]
+++  --enable-libvive-sox-format use checked SoX headers and trailers [no]
++   --enable-libx264         enable H.264 encoding via x264 [no]
++   --enable-libx265         enable HEVC encoding via x265 [no]
++   --enable-libxeve         enable EVC encoding via libxeve [no]
++@@ -2103,6 +2104,7 @@
++     libvpx
++     libvvenc
++     libwebp
+++    libvive_sox_format
++     libxevd
++     libxevdb
++     libxeve
++@@ -7433,6 +7435,8 @@
++                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
++ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
++ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
+++enabled libvive_sox_format && { require libvive_sox_format vive_sox_format.h vive_sox_probe -lvive_sox_format;
+++                                avformat_extralibs="$avformat_extralibs libvive_sox_format_extralibs"; }
++ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
++ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
++ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
++--- a/libavformat/soxdec.c
+++++ b/libavformat/soxdec.c
++@@ -29,6 +29,7 @@
++  * @see http://wiki.multimedia.cx/index.php?title=SoX_native_intermediate_format
++  */
++ 
+++#include "config.h"
++ #include "libavutil/intreadwrite.h"
++ #include "libavutil/intfloat.h"
++ #include "libavutil/dict.h"
++@@ -40,6 +41,9 @@
++ #include "pcm.h"
++ #include "sox.h"
++ 
+++#if CONFIG_LIBVIVE_SOX_FORMAT
+++#include <sox_input.h>
+++#else
++ static int sox_probe(const AVProbeData *p)
++ {
++     if (AV_RL32(p->buf) != SOX_TAG && AV_RB32(p->buf) != SOX_TAG)
++@@ -135,6 +139,8 @@
++     return 0;
++ }
++ 
+++#endif
+++
++ const FFInputFormat ff_sox_demuxer = {
++     .p.name         = "sox",
++     .p.long_name    = NULL_IF_CONFIG_SMALL("SoX (Sound eXchange) native"),
++--- a/libavformat/soxenc.c
+++++ b/libavformat/soxenc.c
++@@ -29,6 +29,7 @@
++  * @see http://wiki.multimedia.cx/index.php?title=SoX_native_intermediate_format
++  */
++ 
+++#include "config.h"
++ #include "libavutil/intreadwrite.h"
++ #include "libavutil/intfloat.h"
++ #include "libavutil/dict.h"
++@@ -42,6 +43,9 @@
++     int64_t header_size;
++ } SoXContext;
++ 
+++#if CONFIG_LIBVIVE_SOX_FORMAT
+++#include <sox_output.h>
+++#else
++ static int sox_write_header(AVFormatContext *s)
++ {
++     SoXContext *sox = s->priv_data;
++@@ -105,6 +109,8 @@
++     return 0;
++ }
++ 
+++#endif
+++
++ const FFOutputFormat ff_sox_muxer = {
++     .p.name            = "sox",
++     .p.long_name       = NULL_IF_CONFIG_SMALL("SoX (Sound eXchange) native"),
+--- /dev/null
++++ b/ports/ffmpeg/sox/header.vive
+@@ -0,0 +1,72 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# SoX native container, FFmpeg 8.1.1. Copyright (c) 2009 Daniel Verkamp.
++import ../avutil/samplefmt/rate.vive
++import ../../../core/std/word_align.vive
++import ../../../core/std/byte_io.vive
++
++proc sox_probe in data:bytes ok = err =
++  locals magic:word field:word size:word i:word byte:word
++  bytes.read magic data 0 u32le ?
++  eq magic 0x586f532e -> header reversed
++reversed:
++  eq magic 0x2e536f58 ?
++header:
++  bytes.read field data 4 u32le ?
++  lt 0 field ?
++  bytes.read field data 24 u32le else short
++  lt 0 field ?
++  return ok
++short:
++  # FFmpeg's probe pads up to three missing channel bytes with zero.
++  bytes.len size data
++  set i 24
++loop:
++  lt i size ?
++  bytes.load byte data i ?
++  eq byte 0 -> advance hit
++advance:
++  add i i 1
++  jump loop
++hit:
++  return ok
++end
++
++proc sox_put_header in out:mutbytes big:word rate:word channels:word length:word header?:word pad?:word ok = header pad err =
++  locals aligned?:word bits?:word size:word
++  stage results
++  bytes.len size out
++  le 32 size ?
++  lt 0 rate ?
++  le rate 0x7fffffff ?
++  lt 0 channels ?
++  le channels 65535 ?
++  call word_round_mask length 7 aligned ?
++  le aligned 0xffffffdf ?
++  add header 28 aligned
++  sub pad aligned length
++  call audio_rate_to_binary64 rate bits ?
++  bytes.write out 8 u64le 0 ?
++  call write_u32_order out 0 big 0x586f532e ?
++  call write_u32_order out 4 big header ?
++  call write_u64_order out 16 big bits ?
++  call write_u32_order out 24 big channels ?
++  call write_u32_order out 28 big aligned ?
++  return ok
++end
++
++proc sox_finish in out:mutbytes big:word seekable:word position:word header:word update?:word ok = update err =
++  locals start:word audio:word count:word
++  eq seekable 0 -> streaming rewrite
++streaming:
++  set update 0
++  return ok
++rewrite:
++  add start header 4
++  le start position ?
++  le position 0x7fffffffffffffff ?
++  sub audio position start
++  shr count audio 2
++  call write_u64_order out 0 big count ?
++  set update 1
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/sox/input.vive
+@@ -0,0 +1,56 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../avutil/samplefmt/rate.vive
++import ../../../core/std/byte_io.vive
++
++private foreign trusted nounwind proc comment c ff_vive_sox_comment in job:word length:word ok = err =
++private foreign trusted nounwind proc skip c ff_vive_sox_skip in job:word count:word ok = err =
++private foreign trusted nounwind proc fraction c ff_vive_sox_fraction in job:word bits:word ok = err =
++private foreign trusted nounwind proc publish c ff_vive_sox_publish in job:word big:word rate:word channels:word alignment:word bitrate:word ok = err =
++
++proc sox_open in job:word data:bytes ok = err =
++  locals magic:word big:word header?:word bits?:word channels?:word length?:word rate?:word total:word pad:word boundary:word alignment:word bitrate:word whole?:word
++  bytes.read magic data 0 u32le ?
++  eq magic 0x586f532e -> little network
++network:
++  eq magic 0x2e536f58 ?
++  set big 1
++  jump fields
++little:
++  set big 0
++fields:
++  call read_u32_order data 4 big header ?
++  call read_u64_order data 16 big bits ?
++  call read_u32_order data 24 big channels ?
++  call read_u32_order data 28 big length ?
++  and boundary header 7
++  eq boundary 4 ?
++  le length 0xffffffdf ?
++  add total length 28
++  le total header ?
++  lt 0 channels ?
++  le channels 65535 ?
++  # Positive binary64 is ordered by its unsigned bits. The highest legal
++  # value is INT_MAX before truncation, which also excludes NaNs.
++  le bits 0x41dfffffffc00000 ?
++  call audio_rate_binary64 bits rate ?
++  lt 0 rate ?
++  call audio_rate_to_binary64 rate whole ?
++  eq whole bits -> content warning
++warning:
++  call fraction job bits ?
++content:
++  sub pad header total
++  eq length 0 -> padding read_comment
++read_comment:
++  call comment job length ?
++padding:
++  eq pad 0 -> stream consume
++consume:
++  call skip job pad ?
++stream:
++  shl alignment channels 2
++  mul bitrate rate channels
++  shl bitrate bitrate 5
++  call publish job big rate channels alignment bitrate ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/sox/native-fixes.patch
+@@ -0,0 +1,186 @@
++--- a/libavformat/soxdec.c
+++++ b/libavformat/soxdec.c
++@@ -32,4 +32,5 @@
++ #include "libavutil/intreadwrite.h"
++ #include "libavutil/intfloat.h"
+++#include "libavutil/bprint.h"
++ #include "libavutil/dict.h"
++ #include "libavutil/mem.h"
++@@ -58,29 +59,26 @@
++     double sample_rate, sample_rate_frac;
++     int channels;
+++    uint8_t fixed[32];
+++    enum AVCodecID codec;
+++    AVDictionary *metadata = NULL;
++     AVStream *st;
++-
++-    st = avformat_new_stream(s, NULL);
++-    if (!st)
++-        return AVERROR(ENOMEM);
++-
++-    st->codecpar->codec_type = AVMEDIA_TYPE_AUDIO;
++-
++-    if (avio_rl32(pb) == SOX_TAG) {
++-        st->codecpar->codec_id = AV_CODEC_ID_PCM_S32LE;
++-        header_size         = avio_rl32(pb);
++-        avio_skip(pb, 8); /* sample count */
++-        sample_rate         = av_int2double(avio_rl64(pb));
++-        channels            = avio_rl32(pb);
++-        comment_size        = avio_rl32(pb);
+++    int ret = ffio_read_size(pb, fixed, sizeof(fixed));
+++    if (ret < 0)
+++        return ret;
+++    if (AV_RL32(fixed) == SOX_TAG) {
+++        codec        = AV_CODEC_ID_PCM_S32LE;
+++        header_size  = AV_RL32(fixed + 4);
+++        sample_rate  = av_int2double(AV_RL64(fixed + 16));
+++        channels     = AV_RL32(fixed + 24);
+++        comment_size = AV_RL32(fixed + 28);
+++    } else if (AV_RB32(fixed) == SOX_TAG) {
+++        codec        = AV_CODEC_ID_PCM_S32BE;
+++        header_size  = AV_RB32(fixed + 4);
+++        sample_rate  = av_int2double(AV_RB64(fixed + 16));
+++        channels     = AV_RB32(fixed + 24);
+++        comment_size = AV_RB32(fixed + 28);
++     } else {
++-        st->codecpar->codec_id = AV_CODEC_ID_PCM_S32BE;
++-        header_size         = avio_rb32(pb);
++-        avio_skip(pb, 8); /* sample count */
++-        sample_rate         = av_int2double(avio_rb64(pb));
++-        channels            = avio_rb32(pb);
++-        comment_size        = avio_rb32(pb);
+++        return AVERROR_INVALIDDATA;
++     }
++-
++-    st->codecpar->ch_layout.nb_channels = channels;
++ 
++     if (comment_size > 0xFFFFFFFFU - SOX_FIXED_HDR - 4U) {
++@@ -89,5 +87,5 @@
++     }
++ 
++-    if (sample_rate <= 0 || sample_rate > INT_MAX) {
+++    if (!(sample_rate >= 1 && sample_rate <= INT_MAX)) {
++         av_log(s, AV_LOG_ERROR, "invalid sample rate (%f)\n", sample_rate);
++         return AVERROR_INVALIDDATA;
++@@ -106,21 +104,41 @@
++     }
++ 
++-    if (comment_size && comment_size < UINT_MAX) {
++-        char *comment = av_malloc(comment_size+1);
++-        int ret;
++-        if(!comment)
++-            return AVERROR(ENOMEM);
++-        if ((ret = ffio_read_size(pb, comment, comment_size)) < 0) {
++-            av_freep(&comment);
+++    if (comment_size) {
+++        AVBPrint bytes;
+++        char *comment;
+++        av_bprint_init(&bytes, 0, AV_BPRINT_SIZE_UNLIMITED);
+++        ret = avio_read_to_bprint(pb, &bytes, comment_size);
+++        if (ret < 0 || bytes.len != comment_size) {
+++            av_bprint_finalize(&bytes, NULL);
+++            return ret < 0 ? ret : AVERROR_INVALIDDATA;
+++        }
+++        if ((ret = av_bprint_finalize(&bytes, &comment)) < 0)
++             return ret;
+++        if ((ret = av_dict_copy(&metadata, s->metadata, 0)) < 0) {
+++            av_free(comment);
+++            goto fail;
++         }
++-        comment[comment_size] = 0;
++-
++-        av_dict_set(&s->metadata, "comment", comment,
++-                               AV_DICT_DONT_STRDUP_VAL);
+++        if ((ret = av_dict_set(&metadata, "comment", comment, AV_DICT_DONT_STRDUP_VAL)) < 0)
+++            goto fail;
++     }
++-
++-    avio_skip(pb, header_size - SOX_FIXED_HDR - comment_size);
++-
+++    if (header_size > SOX_FIXED_HDR + comment_size) {
+++        int64_t pos = avio_skip(pb, header_size - SOX_FIXED_HDR - comment_size);
+++        if (pos < 0) {
+++            ret = pos;
+++            goto fail;
+++        }
+++    }
+++    st = avformat_new_stream(s, NULL);
+++    if (!st) {
+++        ret = AVERROR(ENOMEM);
+++        goto fail;
+++    }
+++    if (metadata) {
+++        av_dict_free(&s->metadata);
+++        s->metadata = metadata;
+++    }
+++    st->codecpar->codec_type = AVMEDIA_TYPE_AUDIO;
+++    st->codecpar->codec_id = codec;
+++    st->codecpar->ch_layout.nb_channels = channels;
++     st->codecpar->sample_rate           = sample_rate;
++     st->codecpar->bits_per_coded_sample = 32;
++@@ -132,6 +150,8 @@
++ 
++     avpriv_set_pts_info(st, 64, 1, st->codecpar->sample_rate);
++-
++     return 0;
+++fail:
+++    av_dict_free(&metadata);
+++    return ret;
++ }
++ 
++--- a/libavformat/soxenc.c
+++++ b/libavformat/soxenc.c
++@@ -54,4 +54,7 @@
++     if (comment)
++         comment_len = strlen(comment->value);
+++    if (comment_len > ((UINT32_MAX - SOX_FIXED_HDR - 4U) & ~7U) || par->sample_rate <= 0 ||
+++        par->ch_layout.nb_channels <= 0 || par->ch_layout.nb_channels > 65535)
+++        return AVERROR(EINVAL);
++     comment_size = FFALIGN(comment_len, 8);
++ 
++@@ -77,10 +80,17 @@
++     }
++ 
++-    if (comment_len)
++-        avio_write(pb, comment->value, comment_len);
+++    if (comment_len) {
+++        const uint8_t *text = (const uint8_t *)comment->value;
+++        size_t left = comment_len;
+++        while (left) {
+++            int n = FFMIN(left, INT_MAX);
+++            avio_write(pb, text, n);
+++            text += n;
+++            left -= n;
+++        }
+++    }
++ 
++     ffio_fill(pb, 0, comment_size - comment_len);
++-
++-    return 0;
+++    return pb->error;
++ }
++ 
++@@ -94,14 +104,18 @@
++         /* update number of samples */
++         int64_t file_size = avio_tell(pb);
++-        int64_t num_samples = (file_size - sox->header_size - 4LL) >> 2LL;
++-        avio_seek(pb, 8, SEEK_SET);
+++        int64_t num_samples, pos;
+++        if (file_size < sox->header_size + 4)
+++            return AVERROR_INVALIDDATA;
+++        num_samples = (file_size - sox->header_size - 4) / 4;
+++        if ((pos = avio_seek(pb, 8, SEEK_SET)) < 0)
+++            return pos;
++         if (par->codec_id == AV_CODEC_ID_PCM_S32LE) {
++             avio_wl64(pb, num_samples);
++         } else
++             avio_wb64(pb, num_samples);
++-        avio_seek(pb, file_size, SEEK_SET);
+++        if ((pos = avio_seek(pb, file_size, SEEK_SET)) < 0)
+++            return pos;
++     }
++-
++-    return 0;
+++    return pb->error;
++ }
++ 
+--- /dev/null
++++ b/ports/ffmpeg/sox/sox_input.h
+@@ -0,0 +1,95 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "libavutil/bprint.h"
++#include <vive_sox_format.h>
++
++typedef struct {
++    AVFormatContext *format;
++    AVDictionary *metadata;
++    int error;
++} SoXInput;
++
++bool ff_vive_sox_comment(uint64_t ref, uint64_t length)
++{
++    SoXInput *input = (SoXInput *)(uintptr_t)ref;
++    AVBPrint bytes;
++    char *value;
++    int ret;
++    av_bprint_init(&bytes, 0, AV_BPRINT_SIZE_UNLIMITED);
++    ret = avio_read_to_bprint(input->format->pb, &bytes, length);
++    if (ret < 0 || bytes.len != length) {
++        av_bprint_finalize(&bytes, NULL);
++        input->error = ret < 0 ? ret : AVERROR_INVALIDDATA;
++        return false;
++    }
++    if ((ret = av_bprint_finalize(&bytes, &value)) < 0) {
++        input->error = ret;
++        return false;
++    }
++    ret = av_dict_copy(&input->metadata, input->format->metadata, 0);
++    if (ret < 0)
++        av_free(value);
++    else
++        ret = av_dict_set(&input->metadata, "comment", value, AV_DICT_DONT_STRDUP_VAL);
++    if (ret < 0)
++        input->error = ret;
++    return ret >= 0;
++}
++
++bool ff_vive_sox_skip(uint64_t ref, uint64_t count)
++{
++    SoXInput *input = (SoXInput *)(uintptr_t)ref;
++    int64_t offset = avio_skip(input->format->pb, count);
++    if (offset < 0)
++        input->error = offset;
++    return offset >= 0;
++}
++
++bool ff_vive_sox_fraction(uint64_t ref, uint64_t bits)
++{
++    SoXInput *input = (SoXInput *)(uintptr_t)ref;
++    av_log(input->format, AV_LOG_WARNING, "truncating fractional part of sample rate (%f)\n", av_int2double(bits));
++    return true;
++}
++
++bool ff_vive_sox_publish(uint64_t ref, uint64_t big, uint64_t rate, uint64_t channels,
++                         uint64_t alignment, uint64_t bitrate)
++{
++    SoXInput *input = (SoXInput *)(uintptr_t)ref;
++    AVStream *stream = avformat_new_stream(input->format, NULL);
++    if (!stream) {
++        input->error = AVERROR(ENOMEM);
++        return false;
++    }
++    AVCodecParameters *par = stream->codecpar;
++    par->codec_type = AVMEDIA_TYPE_AUDIO;
++    par->codec_id = big ? AV_CODEC_ID_PCM_S32BE : AV_CODEC_ID_PCM_S32LE;
++    par->sample_rate = rate;
++    par->ch_layout.nb_channels = channels;
++    par->bits_per_coded_sample = 32;
++    par->block_align = alignment;
++    par->bit_rate = bitrate;
++    avpriv_set_pts_info(stream, 64, 1, rate);
++    if (input->metadata) {
++        av_dict_free(&input->format->metadata);
++        input->format->metadata = input->metadata;
++        input->metadata = NULL;
++    }
++    return true;
++}
++
++static int sox_probe(const AVProbeData *probe)
++{
++    return vive_sox_probe(probe->buf, probe->buf_size) ? AVPROBE_SCORE_MAX : 0;
++}
++
++static int sox_read_header(AVFormatContext *format)
++{
++    uint8_t wire[32];
++    int ret = ffio_read_size(format->pb, wire, sizeof(wire));
++    if (ret < 0)
++        return ret;
++    SoXInput input = { format, NULL, AVERROR_INVALIDDATA };
++    bool ok = vive_sox_open((uintptr_t)&input, wire, sizeof(wire));
++    av_dict_free(&input.metadata);
++    return ok ? 0 : input.error;
++}
+--- /dev/null
++++ b/ports/ffmpeg/sox/sox_output.h
+@@ -0,0 +1,53 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <vive_sox_format.h>
++
++static int sox_write_header(AVFormatContext *format)
++{
++    SoXContext *state = format->priv_data;
++    AVIOContext *pb = format->pb;
++    const AVCodecParameters *par = format->streams[0]->codecpar;
++    const AVDictionaryEntry *comment = av_dict_get(format->metadata, "comment", NULL, 0);
++    const char *text = comment ? comment->value : NULL;
++    size_t length = text ? strlen(text) : 0;
++    uint8_t wire[32];
++    uint64_t header, pad;
++    int big = par->codec_id == AV_CODEC_ID_PCM_S32BE;
++    if (!big && par->codec_id != AV_CODEC_ID_PCM_S32LE) {
++        av_log(format, AV_LOG_ERROR, "invalid codec; use pcm_s32le or pcm_s32be\n");
++        return AVERROR(EINVAL);
++    }
++    if (!vive_sox_put_header(wire, sizeof(wire), big, par->sample_rate,
++                             par->ch_layout.nb_channels, length, &header, &pad))
++        return AVERROR(EINVAL);
++    avio_write(pb, wire, sizeof(wire));
++    while (length) {
++        int n = FFMIN(length, INT_MAX);
++        avio_write(pb, (const uint8_t *)text, n);
++        text += n;
++        length -= n;
++    }
++    ffio_fill(pb, 0, pad);
++    state->header_size = header;
++    return pb->error;
++}
++
++static int sox_write_trailer(AVFormatContext *format)
++{
++    const SoXContext *state = format->priv_data;
++    AVIOContext *pb = format->pb;
++    int big = format->streams[0]->codecpar->codec_id == AV_CODEC_ID_PCM_S32BE;
++    int64_t position = avio_tell(pb), ret;
++    uint64_t update;
++    uint8_t wire[8];
++    if (!vive_sox_finish(wire, sizeof(wire), big, pb->seekable & AVIO_SEEKABLE_NORMAL,
++                         position, state->header_size, &update))
++        return AVERROR_INVALIDDATA;
++    if (update) {
++        if ((ret = avio_seek(pb, 8, SEEK_SET)) < 0)
++            return ret;
++        avio_write(pb, wire, sizeof(wire));
++        if ((ret = avio_seek(pb, position, SEEK_SET)) < 0)
++            return ret;
++    }
++    return pb->error;
++}
+--- /dev/null
++++ b/ports/ffmpeg/sox/vive_sox_format.h
+@@ -0,0 +1,15 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SOX_FORMAT_H
++#define VIVE_SOX_FORMAT_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_sox_probe(const uint8_t *, size_t);
++bool vive_sox_open(uint64_t, const uint8_t *, size_t);
++bool vive_sox_put_header(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_sox_finish(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_sox_comment(uint64_t, uint64_t);
++bool ff_vive_sox_skip(uint64_t, uint64_t);
++bool ff_vive_sox_fraction(uint64_t, uint64_t);
++bool ff_vive_sox_publish(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++#endif
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

@@ -247,5 +247,87 @@
         "0"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-sox",
+    "source": "7e9b631f5de8a6921c47605b684d561674f9f115:ports/ffmpeg/sox/input.vive",
+    "title": "R58 SOX installed header and full FFmpeg decode",
+    "metrics": [
+      "registered header ns",
+      "complete file/pipe process wall ns",
+      "child CPU ns",
+      "peak child RSS bytes",
+      "complete decoded PCM bytes"
+    ],
+    "evidence": [
+      "7e9b631f5de8a6921c47605b684d561674f9f115:ports/ffmpeg/sox/input.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/sox-xeon.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/sox-broad-sdk-xeon.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/header-sdk-comparison.json.gz"
+    ],
+    "cases": [],
+    "scope": "Three original SOX operands drive the registered 256-byte AVIO read_header callback with its original per-origin repeat counts. Separate whole FFmpeg jobs decode each complete source through file or real stdin to the null muxer. Qualification retains all PCM bytes and public header fields. Both origins link pristine, corrected-C and checked registrations including the PCM packet provider. The original larger FATE and refusal suites provide conformance evidence. The default recreates the original narrow FFmpeg configuration. The broader SDK and same-CPU relinked-original control have separate receipts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-ircam-sox",
+        "--job",
+        "official-sox-fate-audiogen-header",
+        "--job",
+        "official-sox-short-comment-file",
+        "--job",
+        "official-sox-long-three-channel-pipe",
+        "--rounds",
+        "2",
+        "--warmups",
+        "0"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-ircam",
+    "source": "7e9b631f5de8a6921c47605b684d561674f9f115:ports/ffmpeg/ircam/demux.vive",
+    "title": "R58 IRCAM installed header and full FFmpeg decode",
+    "metrics": [
+      "registered header ns",
+      "complete file/pipe process wall ns",
+      "child CPU ns",
+      "peak child RSS bytes",
+      "complete decoded PCM bytes"
+    ],
+    "evidence": [
+      "7e9b631f5de8a6921c47605b684d561674f9f115:ports/ffmpeg/ircam/demux.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/ircam-xeon.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/ircam-broad-sdk-xeon.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/ircam-sox/header-sdk-comparison.json.gz"
+    ],
+    "cases": [],
+    "scope": "Three original IRCAM operands drive the registered 256-byte AVIO read_header callback with its original per-origin repeat counts. Separate whole FFmpeg jobs decode each complete source through file or real stdin to the null muxer. Qualification retains all PCM bytes and public header fields. Both origins link pristine, corrected-C and checked registrations including the PCM packet provider. The original larger FATE and refusal suites provide conformance evidence. The default recreates the original narrow FFmpeg configuration. The broader SDK and same-CPU relinked-original control have separate receipts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-ircam-sox",
+        "--job",
+        "official-ircam-fate-audiogen-header",
+        "--job",
+        "official-ircam-short-float-file",
+        "--job",
+        "official-ircam-long-stereo-pipe",
+        "--rounds",
+        "2",
+        "--warmups",
+        "0"
+      ]
+    }
   }
 ]
