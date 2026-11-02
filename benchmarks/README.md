@@ -15,7 +15,7 @@ The native runner uses the Python 3.11+ standard library, the repository's Lean/
 
 ## Compare two compiler revisions
 
-Use one suite checkout and the two compiler revisions used in the historical performance comparison. If the clone is shallow, fetch those revisions before creating the worktrees.
+Run both compiler revisions from the same suite checkout. Vive’s GitHub repository is private. If your clone is shallow, use its authorized Git remote to fetch the two revisions below before creating the worktrees.
 
     git worktree add --detach ../worktrees/vive-before b5df8260c36f9208b1617c1a51c9fc84aace0bed
     git worktree add --detach ../worktrees/vive-after c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd
