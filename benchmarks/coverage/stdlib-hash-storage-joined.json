@@ -1,0 +1,40 @@
+[
+  {
+    "id": "stdlib-hash-storage-joined-clock",
+    "source": "ab051bcc47e83050ef9a063e33e00ec6289be092:core/bench/hash-storage/region/measure.py",
+    "title": "Joined clear and enclosing lifetime clocks for retained hash tables",
+    "metrics": [
+      "clear elapsed_ns and enclosing lifetime_ns in the same child",
+      "PID-bound marker repeats",
+      "whole-child CPU/wall and SMT sibling activity",
+      "checked/Rust paired ratios and independent Clang++ collection controls"
+    ],
+    "evidence": [
+      "ab051bcc47e83050ef9a063e33e00ec6289be092:core/bench/hash-storage/region/results/region-samples.jsonl.gz",
+      "ab051bcc47e83050ef9a063e33e00ec6289be092:core/bench/hash-storage/region/results/lifetime-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/hash_storage_joined/README.md",
+      "benchmarks/studies/stdlib/hash_storage_joined/qualification.json",
+      "benchmarks/studies/stdlib/hash_storage_joined/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "Replays 1,812 original PID-joined process observations and 64 paired cells for both measured regions. A bounded physical replay rebuilds the original checked and Rust table programs in both link orders, with a separate three-role Clang++ comparison.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/hash-storage/region/measure.py",
+        "--out",
+        "/tmp/xatu-clear-region-clock",
+        "--cpu",
+        "44"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_joined/run.py"
+      ]
+    }
+  }
+]
