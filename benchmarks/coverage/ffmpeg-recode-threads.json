@@ -1,0 +1,51 @@
+[
+  {
+    "id": "ffmpeg-recode-thread-overlap",
+    "source": "8bae6552e:ports/ffmpeg/results/recode/diagnostics/threads.py",
+    "title": "Darwin MPEG-4 recoder thread CPU and decoder/encoder overlap",
+    "metrics": [
+      "thread_user_ns",
+      "thread_system_ns",
+      "run_state",
+      "live_threads",
+      "shared_codec_wall_ms",
+      "decoder_cpu_ms",
+      "encoder_cpu_ms",
+      "combined_cpu_per_wall",
+      "wall_ns",
+      "user_ns",
+      "system_ns",
+      "child_cpu_per_wall",
+      "paired_wall_ratio"
+    ],
+    "evidence": [
+      "8bae6552e:ports/ffmpeg/results/recode/diagnostics/m5-threads.json",
+      "8bae6552e:ports/ffmpeg/results/recode/diagnostics/m5-threads.tsv",
+      "8bae6552e:ports/ffmpeg/results/recode/diagnostics/m5.json",
+      "8bae6552e:ports/ffmpeg/results/recode/diagnostics/m5.tsv",
+      "aa41065d2:ports/ffmpeg/results/recode/diagnostics/linux/summary.json",
+      "aa41065d2:ports/ffmpeg/results/recode/diagnostics/linux/rows.tsv",
+      "aa41065d2:ports/ffmpeg/results/recode/diagnostics/linux/roles.json",
+      "benchmarks/studies/ffmpeg/recode_threads/README.md",
+      "benchmarks/studies/ffmpeg/recode_threads/results/m5.json"
+    ],
+    "cases": [],
+    "scope": "Run the original Darwin per-thread observer against qualified stock and serial MPEG-4 commands on the 320×192, 96-picture input. Also observe the later capacity-one and hflip products against their matched stock commands. Collect uninstrumented child user/system CPU and wall time in separate invocations. The archived 640×360, 72-picture thread study and one/two-physical-core Linux experiment have their own samples.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/results/recode/diagnostics/threads.py",
+        "--run",
+        "/tmp/m5-threads.json"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/recode_threads/observe.py"
+      ]
+    }
+  }
+]
