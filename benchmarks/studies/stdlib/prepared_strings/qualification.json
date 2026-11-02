@@ -12,19 +12,19 @@
     "source_labels": 54,
     "issuer_labels": 23,
     "distinct_executables": 55,
-    "original_trace_rows": 8319,
+    "original_trace_rows": 11403,
     "rows_per_family": {
-      "literal": 1326,
-      "matches": 567,
+      "literal": 3315,
+      "matches": 1134,
       "splits": 5400,
       "edges": 714,
-      "raw": 312
+      "raw": 840
     }
   },
   "public_reconstruction": {
     "compiler_products": 21,
     "representative_stages": 11,
-    "representative_profiles": 601,
+    "representative_profiles": 865,
     "compared_emitted_and_object_files": 365,
     "exact_emitted_and_object_files": 365,
     "original_executable_copies": 91,
@@ -32,66 +32,96 @@
     "exact_distinct_executables": 55
   },
   "original_trace_regrade": {
-    "profiles": 8319,
+    "profiles": 11403,
     "complete_outputs": 0,
-    "instruction_counts": 8319,
-    "exact_original_Ir": 8319,
-    "seconds": 1.1045569721609354,
-    "command_wall_seconds": 1.346
+    "instruction_counts": 11403,
+    "exact_original_Ir": 11403,
+    "seconds": 1.4643279695883393,
+    "command_wall_seconds": 1.738
   },
   "fresh_complete_check": {
-    "profiles": 8319,
-    "complete_outputs": 8319,
+    "profiles": 11403,
+    "complete_outputs": 11403,
     "instruction_counts": 0,
     "exact_original_Ir": 0,
-    "seconds": 18.817183495499194,
-    "command_wall_seconds": 19.072
+    "seconds": 29.29190249275416,
+    "command_wall_seconds": 29.575
   },
   "fresh_source_marks": {
-    "profiles": 8319,
-    "complete_outputs": 8319,
-    "instruction_counts": 8319,
-    "exact_original_Ir": 7784,
-    "seconds": 243.46806982066482,
-    "command_wall_seconds": 243.727
+    "profiles": 11403,
+    "complete_outputs": 11403,
+    "instruction_counts": 11403,
+    "exact_original_Ir": 10639,
+    "scope": "Two disjoint source/operand groups on the same 55 source-qualified executables.",
+    "initial_source_operands": {
+      "profiles": 8319,
+      "complete_outputs": 8319,
+      "instruction_counts": 8319,
+      "exact_original_Ir": 7784,
+      "seconds": 243.46806982066482,
+      "command_wall_seconds": 243.727
+    },
+    "complementary_source_operands": {
+      "profiles": 3084,
+      "complete_outputs": 3084,
+      "instruction_counts": 3084,
+      "exact_original_Ir": 2855,
+      "seconds": 169.64774874132127,
+      "command_wall_seconds": 169.841
+    }
   },
   "fresh_original_program_marks": {
-    "profiles": 8319,
-    "complete_outputs": 8319,
-    "instruction_counts": 8319,
-    "exact_original_Ir": 7610,
-    "seconds": 257.9680861532688,
-    "command_wall_seconds": 258.253
+    "profiles": 11403,
+    "complete_outputs": 11403,
+    "instruction_counts": 11403,
+    "exact_original_Ir": 10465,
+    "scope": "Two disjoint source/operand groups on the same 55 source-qualified executables.",
+    "initial_source_operands": {
+      "profiles": 8319,
+      "complete_outputs": 8319,
+      "instruction_counts": 8319,
+      "exact_original_Ir": 7610,
+      "seconds": 257.9680861532688,
+      "command_wall_seconds": 258.253
+    },
+    "complementary_source_operands": {
+      "profiles": 3084,
+      "complete_outputs": 3084,
+      "instruction_counts": 3084,
+      "exact_original_Ir": 2855,
+      "seconds": 177.58410721737891,
+      "command_wall_seconds": 177.775
+    }
   },
   "fresh_default": {
     "profiles": 3,
     "complete_outputs": 3,
     "instruction_counts": 3,
     "exact_original_Ir": 2,
-    "seconds": 0.7396614253520966,
-    "command_wall_seconds": 0.915
+    "seconds": 2.0300584603101015,
+    "command_wall_seconds": 2.206
   },
   "comparisons": {
     "all": {
-      "observations": 8319,
-      "complete_output_matches": 8319,
-      "source_vs_held_exact_Ir": 7794,
-      "source_vs_archived_exact_Ir": 7784,
-      "held_vs_archived_exact_Ir": 7610
+      "observations": 11403,
+      "complete_output_matches": 11403,
+      "source_vs_held_exact_Ir": 10878,
+      "source_vs_archived_exact_Ir": 10639,
+      "held_vs_archived_exact_Ir": 10465
     },
     "literal": {
-      "observations": 1326,
-      "complete_output_matches": 1326,
-      "source_vs_held_exact_Ir": 1202,
-      "source_vs_archived_exact_Ir": 1303,
-      "held_vs_archived_exact_Ir": 1196
+      "observations": 3315,
+      "complete_output_matches": 3315,
+      "source_vs_held_exact_Ir": 3191,
+      "source_vs_archived_exact_Ir": 3116,
+      "held_vs_archived_exact_Ir": 3009
     },
     "matches": {
-      "observations": 567,
-      "complete_output_matches": 567,
-      "source_vs_held_exact_Ir": 493,
-      "source_vs_archived_exact_Ir": 496,
-      "held_vs_archived_exact_Ir": 483
+      "observations": 1134,
+      "complete_output_matches": 1134,
+      "source_vs_held_exact_Ir": 1060,
+      "source_vs_archived_exact_Ir": 1010,
+      "held_vs_archived_exact_Ir": 997
     },
     "splits": {
       "observations": 5400,
@@ -108,32 +138,32 @@
       "held_vs_archived_exact_Ir": 714
     },
     "raw": {
-      "observations": 312,
-      "complete_output_matches": 312,
-      "source_vs_held_exact_Ir": 312,
-      "source_vs_archived_exact_Ir": 312,
-      "held_vs_archived_exact_Ir": 312
+      "observations": 840,
+      "complete_output_matches": 840,
+      "source_vs_held_exact_Ir": 840,
+      "source_vs_archived_exact_Ir": 840,
+      "held_vs_archived_exact_Ir": 840
     },
     "cpp": {
-      "observations": 2487,
-      "complete_output_matches": 2487,
-      "source_vs_held_exact_Ir": 1962,
-      "source_vs_archived_exact_Ir": 1952,
-      "held_vs_archived_exact_Ir": 1778
+      "observations": 3339,
+      "complete_output_matches": 3339,
+      "source_vs_held_exact_Ir": 2814,
+      "source_vs_archived_exact_Ir": 2575,
+      "held_vs_archived_exact_Ir": 2401
     },
     "rust": {
-      "observations": 2850,
-      "complete_output_matches": 2850,
-      "source_vs_held_exact_Ir": 2850,
-      "source_vs_archived_exact_Ir": 2850,
-      "held_vs_archived_exact_Ir": 2850
+      "observations": 3966,
+      "complete_output_matches": 3966,
+      "source_vs_held_exact_Ir": 3966,
+      "source_vs_archived_exact_Ir": 3966,
+      "held_vs_archived_exact_Ir": 3966
     },
     "vive": {
-      "observations": 2878,
-      "complete_output_matches": 2878,
-      "source_vs_held_exact_Ir": 2878,
-      "source_vs_archived_exact_Ir": 2878,
-      "held_vs_archived_exact_Ir": 2878
+      "observations": 3994,
+      "complete_output_matches": 3994,
+      "source_vs_held_exact_Ir": 3994,
+      "source_vs_archived_exact_Ir": 3994,
+      "held_vs_archived_exact_Ir": 3994
     },
     "previous": {
       "observations": 104,
@@ -263,17 +293,17 @@
   ],
   "archive_logical_name": "vive-stdlib-prepared-string-operations-2026-11-02",
   "representative_complete_check": {
-    "profiles": 601,
-    "complete_outputs": 601,
+    "profiles": 865,
+    "complete_outputs": 865,
     "instruction_counts": 0,
     "exact_original_Ir": 0,
-    "seconds": 1.1305020172148943,
-    "command_wall_seconds": 1.318
+    "seconds": 3.5799769628793,
+    "command_wall_seconds": 3.763
   },
   "default_arm_Ir": {
     "cpp": {
       "case": "rmatch-indices-overlap-8192-3",
-      "fresh_Ir": 178113,
+      "fresh_Ir": 180033,
       "original_Ir": 177153
     },
     "rust": {
@@ -286,5 +316,158 @@
       "fresh_Ir": 370850,
       "original_Ir": 370850
     }
+  },
+  "additional_original_controls": {
+    "complementary_records": 3084,
+    "source_stage_copies": 52,
+    "distinct_prepared_programs": 35,
+    "original_input_and_scope_census": {
+      "find": 663,
+      "rfind": 663,
+      "split-once": 663,
+      "match-indices": 567,
+      "from-bytes": 208,
+      "pop": 80,
+      "clear": 80,
+      "into-bytes": 80,
+      "truncate": 80
+    },
+    "distinct_executable_args_frame_region_and_original_Ir": 2702,
+    "distinct_executable_args_direct_name_length_frame_region_and_original_Ir": 3084,
+    "overlap_records": 85,
+    "complete_source_or_physical_table_matches_by_existing_selector": {
+      "stdlib-utf8-marked-find": 15,
+      "stdlib-utf8-marked-cached-pattern": 2,
+      "stdlib-text-source-history": 54,
+      "stdlib-utf8-marked-owner": 14
+    },
+    "exact_launch_name_length_matches_by_existing_selector": {},
+    "earlier_vive_and_rust_examples": [
+      {
+        "operation": "find",
+        "source_stage": "distinct-byte-literal-cost",
+        "case": "find-periodic-both-present-16384-127",
+        "original_guest_Ir": {
+          "rust": 377156,
+          "vive": 1775803,
+          "cpp": 504288
+        },
+        "vive_vs_rust_ratio": 4.708
+      },
+      {
+        "operation": "rfind",
+        "source_stage": "distinct-byte-literal-cost",
+        "case": "rfind-periodic-both-present-16384-127",
+        "original_guest_Ir": {
+          "vive": 1776207,
+          "rust": 474747,
+          "cpp": 430870
+        },
+        "vive_vs_rust_ratio": 3.741
+      },
+      {
+        "operation": "split-once",
+        "source_stage": "distinct-byte-literal-cost",
+        "case": "split-once-periodic-both-present-16384-127",
+        "original_guest_Ir": {
+          "vive": 1775825,
+          "cpp": 504288,
+          "rust": 377156
+        },
+        "vive_vs_rust_ratio": 4.708
+      },
+      {
+        "operation": "match-indices",
+        "source_stage": "raw/current-string-match-cost",
+        "case": "match-indices-late-65536-32",
+        "original_guest_Ir": {
+          "cpp": 6821,
+          "vive": 459152,
+          "rust": 33111
+        },
+        "vive_vs_rust_ratio": 13.867
+      },
+      {
+        "operation": "from-bytes",
+        "source_stage": "owning-text-instructions",
+        "case": "65536-ascii-0",
+        "original_guest_Ir": {
+          "rust": 28736,
+          "vive": 163894
+        },
+        "vive_vs_rust_ratio": 5.703
+      },
+      {
+        "operation": "pop",
+        "source_stage": "owning-text-instructions",
+        "case": "65536-mixed-3",
+        "original_guest_Ir": {
+          "rust": 31,
+          "vive": 73
+        },
+        "vive_vs_rust_ratio": 2.355
+      },
+      {
+        "operation": "clear",
+        "source_stage": "owning-text-instructions",
+        "case": "65536-mixed-4",
+        "original_guest_Ir": {
+          "rust": 23,
+          "vive": 21
+        },
+        "vive_vs_rust_ratio": 0.913
+      },
+      {
+        "operation": "into-bytes",
+        "source_stage": "live-words-text-cost",
+        "case": "65536-mixed-1",
+        "original_guest_Ir": {
+          "vive": 23,
+          "rust": 22
+        },
+        "vive_vs_rust_ratio": 1.045
+      },
+      {
+        "operation": "truncate",
+        "source_stage": "owning-text-instructions",
+        "case": "65536-mixed-2",
+        "original_guest_Ir": {
+          "rust": 34,
+          "vive": 40
+        },
+        "vive_vs_rust_ratio": 1.176
+      }
+    ],
+    "fresh_comparisons_by_arm": {
+      "cpp": {
+        "observations": 852,
+        "complete_output_matches": 852,
+        "source_vs_held_exact_Ir": 852,
+        "source_vs_archived_exact_Ir": 623,
+        "held_vs_archived_exact_Ir": 623
+      },
+      "rust": {
+        "observations": 1116,
+        "complete_output_matches": 1116,
+        "source_vs_held_exact_Ir": 1116,
+        "source_vs_archived_exact_Ir": 1116,
+        "held_vs_archived_exact_Ir": 1116
+      },
+      "vive": {
+        "observations": 1116,
+        "complete_output_matches": 1116,
+        "source_vs_held_exact_Ir": 1116,
+        "source_vs_archived_exact_Ir": 1116,
+        "held_vs_archived_exact_Ir": 1116
+      }
+    },
+    "source_and_retained_executables": {
+      "observations": 3084,
+      "complete_output_matches": 3084,
+      "source_vs_held_exact_Ir": 3084,
+      "source_vs_archived_exact_Ir": 2855,
+      "held_vs_archived_exact_Ir": 2855
+    },
+    "archive_logical_name": "vive-stdlib-prepared-string-complement-2026-11-02"
   }
 }
