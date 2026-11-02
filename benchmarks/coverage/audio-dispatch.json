@@ -1,0 +1,98 @@
+[
+  {
+    "id": "ffmpeg-resident-volume",
+    "source": "ports/ffmpeg/upstream/volume_api.c",
+    "title": "Resident FFmpeg volume AVFilter and checked plane events",
+    "metrics": [
+      "resident_filter_ns",
+      "checked_volume_calls",
+      "accepted_bytes",
+      "frames",
+      "samples"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/mac-volume-original/timings.tsv",
+      "ports/ffmpeg/results/mac-volume-original/metadata.json",
+      "ports/ffmpeg/upstream/volume_api.c",
+      "benchmarks/studies/ffmpeg/audio_dispatch/registered-sources.tar.gz",
+      "benchmarks/studies/ffmpeg/audio_dispatch/qualification-linux.json"
+    ],
+    "cases": [
+      "volume-q8-384"
+    ],
+    "scope": "The bounded replay uses the original resident graph and four prepared S16/S16P stereo frames per cycle at 160/4,096 samples, with writable and shared ownership. It times stock and both checked providers, validates complete output and metadata, and counts real checked calls in separate observed clients.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_dispatch/run.py",
+        "volume"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-selected-fir",
+    "source": "core/bench/ieee/cost/fir.c",
+    "title": "Runtime-selected FFmpeg scalar and FMA3 FIR callbacks",
+    "metrics": [
+      "selected_callback_ns",
+      "checked_pcm_bytes",
+      "consumed_samples",
+      "phase",
+      "fraction"
+    ],
+    "evidence": [
+      "core/bench/ieee/cost/fir.c",
+      "core/bench/ieee/cost/inputs/fir.tar.gz",
+      "core/bench/ieee/cost/results/clang-fir.csv",
+      "core/bench/ieee/cost/results/gcc-fir.csv",
+      "benchmarks/studies/ffmpeg/audio_dispatch/qualification-linux.json"
+    ],
+    "cases": [
+      "fir-f32-linear-scalar",
+      "fir-f32-linear-fma3"
+    ],
+    "scope": "The actual FFmpeg DSP selector runs on a real ResampleContext, with forced-scalar and detected FMA3 controls. The original checked callback ABI receives the same context values. The fresh products use Clang and the archived GCC results remain a separate compiler cohort. Every 512-byte output and all three cursor fields are verified before timing.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_dispatch/run.py",
+        "fir"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-amv-resample-events",
+    "source": "core/bench/optimizer/finite-fma/registered.json",
+    "title": "Complete original AMV film resampling and guest instruction counters",
+    "metrics": [
+      "guest_instructions",
+      "checked_fir_calls",
+      "child_user_ns",
+      "child_system_ns",
+      "wall_ns",
+      "pcm_bytes"
+    ],
+    "evidence": [
+      "core/bench/optimizer/finite-fma/registered.json",
+      "core/bench/optimizer/finite-fma/elapsed.json",
+      "benchmarks/studies/ffmpeg/audio_dispatch/registered-sources.tar.gz",
+      "benchmarks/studies/ffmpeg/audio_dispatch/README.md",
+      "benchmarks/studies/ffmpeg/audio_dispatch/qualification-linux.json"
+    ],
+    "cases": [
+      "opt-finite-fma-row"
+    ],
+    "scope": "The original 576-packet AMV film, identity PCM and its complete decoded 22.05-kHz mono source run through the stock and pre/post registered FFmpeg processes. Separate Callgrind runs count guest instructions and checked FIR entries. The routine short receiver limits film output to eight frames and fixed input to 16,384 samples. The historical R26 application included additional registrations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/audio_dispatch/run.py",
+        "movie",
+        "--full"
+      ]
+    }
+  }
+]
