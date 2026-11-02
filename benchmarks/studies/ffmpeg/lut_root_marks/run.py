@@ -37,7 +37,7 @@ def core(args, role):
     return build_issuer(args.repo, args.cache, pin, args.lake, **recipe)
 
 
-def gold(raw, pixel):
+def transform(raw, pixel):
     width = FORMATS[pixel][-1]
     channels = 3 if width == 3 else 4
     components = array.array("B" if width == 3 else "H", raw)
@@ -49,8 +49,12 @@ def gold(raw, pixel):
         components[i] = min(limit, value + increments[i % channels])
     if width != 3 and sys.byteorder != "little":
         components.byteswap()
-    transformed = components.tobytes()
-    row = 128 * width
+    return components.tobytes()
+
+
+def gold(raw, pixel):
+    transformed = transform(raw, pixel)
+    row = 128 * FORMATS[pixel][-1]
     return b"".join(transformed[i:i+row] + raw[i:i+row] for i in range(0, len(raw), row))
 
 

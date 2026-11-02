@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ffmpeg-lut-channel-spelling-instructions",
+    "source": "3cab5ec8103c83094e5532ee0e3a1697aa0284f4:ports/ffmpeg/results/h264-idct/streams/baseline.h264",
+    "title": "Registered compact and separately spelled packed LUT channels",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "registered guest instructions",
+      "in-place row calls",
+      "complete transformed frames"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/lut_channel_spelling/README.md",
+      "benchmarks/studies/ffmpeg/lut_channel_spelling/original.json",
+      "benchmarks/studies/ffmpeg/lut_channel_spelling/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Four decoded RGB24 or RGBA64LE frames pass through the registered lookup filter. Original products 8\u201311 and frozen source forms use the same writable input, and the oracle checks every output channel.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/lut_channel_spelling/run.py"
+      ]
+    }
+  }
+]
