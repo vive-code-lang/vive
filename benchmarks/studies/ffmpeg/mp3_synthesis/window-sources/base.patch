@@ -1,0 +1,884 @@
+diff --git a/ports/ffmpeg/mpaudio/bands.vive b/ports/ffmpeg/mpaudio/bands.vive
+index 35be8cedb..1e6b12d96 100644
+--- a/ports/ffmpeg/mpaudio/bands.vive
++++ b/ports/ffmpeg/mpaudio/bands.vive
+@@ -4,6 +4,7 @@
+ # Copyright (c) 2002 Fabrice Bellard and the FFmpeg contributors.
+ # GNU LGPL 2.1 or (at your option) any later version, without warranty.
+ # See ../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ 
+ # One rate row has 23 long-band boundaries measured in Huffman pairs.
+ table mp3_long_bands u16
+diff --git a/ports/ffmpeg/mpaudio/float/adapter.h b/ports/ffmpeg/mpaudio/float/adapter.h
+index 165789c7e..cf9d050a2 100644
+--- a/ports/ffmpeg/mpaudio/float/adapter.h
++++ b/ports/ffmpeg/mpaudio/float/adapter.h
+@@ -41,6 +41,23 @@ static int vive_mp3_requant(GranuleDef *g, const uint8_t *quant, const int16_t *
+     return 0;
+ }
+ 
++bool vive_mp3_stereo_float(uint8_t *, size_t, uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                           uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                           uint64_t *);
++
++static int vive_mp3_float_stereo(MPADecodeContext *s, GranuleDef *left, GranuleDef *right)
++{
++    uint8_t left_work[sizeof(left->sb_hybrid)], right_work[sizeof(right->sb_hybrid)];
++    const float (*gains)[16] = s->lsf ? is_table_lsf[right->scalefac_compress & 1] : is_table;
++    uint64_t intensity_lines;
++    return vive_mp3_stereo_float((uint8_t *)left->sb_hybrid, sizeof(left->sb_hybrid),
++                                 (uint8_t *)right->sb_hybrid, sizeof(right->sb_hybrid),
++                                 right->scale_factors, sizeof(right->scale_factors), (const uint8_t *)gains,
++                                 sizeof(is_table), left_work, sizeof(left_work), right_work, sizeof(right_work),
++                                 s->sample_rate_index, right->block_type, right->switch_point, s->lsf,
++                                 s->mode_ext, &intensity_lines);
++}
++
+ static int vive_mp3_float_aa(GranuleDef *g)
+ {
+     uint8_t scratch[31 * 64];
+diff --git a/ports/ffmpeg/mpaudio/float/antialias.vive b/ports/ffmpeg/mpaudio/float/antialias.vive
+index 2d09edd42..6bdfc5e1c 100644
+--- a/ports/ffmpeg/mpaudio/float/antialias.vive
++++ b/ports/ffmpeg/mpaudio/float/antialias.vive
+@@ -3,6 +3,7 @@
+ # mpegaudiodec_template.c compute_antialias. Copyright (c) 2001, 2002
+ # Fabrice Bellard, (c) 2010 Michael Niedermayer and the FFmpeg contributors.
+ # GNU LGPL 2.1 or any later version. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ 
+ private table aa_float_coeff u32
+   0x3f5b84a8 0xbf03b5ff  0x3f61b9d8 0xbef186db
+diff --git a/ports/ffmpeg/mpaudio/float/antialias_regions.vive b/ports/ffmpeg/mpaudio/float/antialias_regions.vive
+index aab83d49f..f020590c8 100644
+--- a/ports/ffmpeg/mpaudio/float/antialias_regions.vive
++++ b/ports/ffmpeg/mpaudio/float/antialias_regions.vive
+@@ -2,6 +2,7 @@
+ # Float Layer III butterfly adapted from FFmpeg libavcodec/mpegaudiodec_template.c.
+ # Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+ # GNU LGPL 2.1 or any later version. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ 
+ # The qualified arm64 FFmpeg object negates ca for the low right-hand
+ # product, rounds that product, then accumulates x*cs with one FMA.
+diff --git a/ports/ffmpeg/mpaudio/float/build.py b/ports/ffmpeg/mpaudio/float/build.py
+index cc83cf26b..c4573cd38 100644
+--- a/ports/ffmpeg/mpaudio/float/build.py
++++ b/ports/ffmpeg/mpaudio/float/build.py
+@@ -6,12 +6,13 @@ import subprocess
+ HERE = Path(__file__).resolve().parent
+ 
+ 
+-def objects(out, core, cc, *, native=None, runtime=None, butterfly=None, window=None, requant=None, sanitize=False):
++def objects(out, core, cc, *, native=None, runtime=None, butterfly=None, window=None, requant=None, stereo=None, sanitize=False):
+     compiler = native or core / ".lake/build/bin/nativeC"
+     runtime = runtime or core / "runtime"
+     arithmetic = [("butterfly", butterfly or HERE / "butterfly.vive", "mp3_aa_pair_split", "vive_mp3_aa_pair"),
+                   ("window", window or HERE / "window.vive", "mp3_float_window", "vive_mp3_float_window"),
+-                  ("requant", requant or HERE / "requant.vive", "mp3_requant_float", "vive_mp3_requant_float")]
++                  ("requant", requant or HERE / "requant.vive", "mp3_requant_float", "vive_mp3_requant_float"),
++                  ("stereo", stereo or HERE / "stereo.vive", "mp3_stereo_float", "vive_mp3_stereo_float")]
+     layout = HERE / "antialias.vive"
+     sources = [("antialias", layout, "mp3_antialias_float", "vive_mp3_antialias_float"), *arithmetic]
+     flags = ["-std=c11", "-O3", "-fPIC", "-fno-fast-math", "-frounding-math", "-ffp-contract=off"]
+diff --git a/ports/ffmpeg/mpaudio/float/butterfly.vive b/ports/ffmpeg/mpaudio/float/butterfly.vive
+index 3a7c710cd..94eaea144 100644
+--- a/ports/ffmpeg/mpaudio/float/butterfly.vive
++++ b/ports/ffmpeg/mpaudio/float/butterfly.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # Layer III antialias butterfly, adapted from FFmpeg 8.1.1 mpegaudiodec_template.c.
++import storage
+ 
+ # GCC's baseline x86-64 object rounds both products before the add/subtract.
+ proc mp3_aa_pair_split in upper:word lower:word cosine:word sine:word low?:word high?:word ok = low high err =
+diff --git a/ports/ffmpeg/mpaudio/float/registered.patch b/ports/ffmpeg/mpaudio/float/registered.patch
+index 403a7eb01..5adbed4b2 100644
+--- a/ports/ffmpeg/mpaudio/float/registered.patch
++++ b/ports/ffmpeg/mpaudio/float/registered.patch
+@@ -87,7 +87,18 @@
+      if (use_vive) {
+          int ret;
+          memset(quant + 2 * s_index, 0, 2 * (576 - s_index));
+-@@ -1581,7 +1562,10 @@
++@@ -1563,7 +1544,9 @@
++         } /* ch */
++ 
++         if (s->mode == MPA_JSTEREO) {
++-#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
+++#if CONFIG_LIBVIVE_MPAUDIO && USE_FLOATS
+++            if (!use_vive || !vive_mp3_float_stereo(s, &s->granules[0][gr], &s->granules[1][gr]))
+++#elif CONFIG_LIBVIVE_MPAUDIO
++             if (use_vive) {
++                 ret = vive_mp3_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
++                 if (ret < 0)
++@@ -1581,7 +1564,10 @@
+                  ret = vive_mp3_spectral(s, g);
+                  if (ret < 0)
+                      return ret;
+@@ -99,7 +110,7 @@
+                  compute_antialias(s, g);
+  #endif
+              } else
+-@@ -1668,7 +1652,7 @@
++@@ -1668,7 +1654,7 @@
+          samples = (OUT_INT **)s->frame->extended_data;
+      }
+  
+@@ -108,7 +119,7 @@
+      int use_vive_synthesis = vive_mp3_admitted(s, buf_size - HEADER_SIZE);
+  #endif
+      /* apply the synthesis filter */
+-@@ -1682,7 +1666,9 @@
++@@ -1682,7 +1668,9 @@
+              sample_stride = s->nb_channels;
+          }
+          for (i = 0; i < nb_frames; i++) {
+diff --git a/ports/ffmpeg/mpaudio/float/stereo.vive b/ports/ffmpeg/mpaudio/float/stereo.vive
+new file mode 100644
+index 000000000..d8fb696f0
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/float/stereo.vive
+@@ -0,0 +1,143 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# MPEG Layer III binary32 joint stereo from FFmpeg's mpegaudiodec_template.c.
++import ../stereo_bands.vive
++import ../../../../core/std/byte_io.vive
++
++private map stereo_words u32le u32le word_identity
++
++# MS-only is an unscaled butterfly. The MS fallback below the intensity
++# stereo bands multiplies each rounded sum and difference by 1/sqrt(2).
++private proc float_stereo_ms in left:mutbytes right:mutbytes normalize:word ok = err =
++  locals n:word at:word a:word b:word x:f32 y:f32 sum:f32 dif:f32 gain:f32
++  bytes.len n left
++  fp.from_bits gain 0x3f3504f3 ?
++  set at 0
++line:
++  bytes.read a left at u32le ?
++  bytes.read b right at u32le ?
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.add sum x y
++  fp.sub dif x y
++  eq normalize 0 -> store scale
++scale:
++  fp.mul sum gain sum
++  fp.mul dif gain dif
++store:
++  fp.bits a sum
++  fp.bits b dif
++  bytes.write left at u32le a ?
++  bytes.write right at u32le b ?
++  add at at 4
++  lt at n -> line done
++done:
++  return ok
++end
++
++private proc float_stereo_band in left:mutbytes right:mutbytes gains:bytes sf:word limit:word mode:word bit:word stops:word intensity:word ok = err =
++  locals n:word at:word bits:word offset:word flag:word count:word a:word b:word
++  locals leftGain:f32 rightGain:f32 value:f32 x:f32 y:f32
++  bytes.len n right
++  and flag stops bit
++  eq flag 0 -> scan fallback
++scan:
++  set at 0
++next:
++  bytes.read bits right at u32le ?
++  and bits bits 0x7fffffff
++  eq bits 0 -> advance barrier
++barrier:
++  add stops stops bit
++  jump fallback
++advance:
++  add at at 4
++  lt at n -> next position
++position:
++  lt sf limit -> apply fallback
++apply:
++  shl offset sf 2
++  bytes.read a gains offset u32le ?
++  add offset offset 64
++  bytes.read b gains offset u32le ?
++  fp.from_bits leftGain a ?
++  fp.from_bits rightGain b ?
++  shr count n 2
++  add intensity intensity count
++  set at 0
++line:
++  bytes.read bits left at u32le ?
++  fp.from_bits value bits ?
++  fp.mul x leftGain value
++  fp.mul y rightGain value
++  fp.bits a x
++  fp.bits b y
++  bytes.write left at u32le a ?
++  bytes.write right at u32le b ?
++  add at at 4
++  lt at n -> line done
++fallback:
++  and flag mode 2
++  eq flag 0 -> done ms
++ms:
++  set flag 1
++  call float_stereo_ms left right flag ?
++done:
++  return ok
++end
++
++# Scratch contains the working pair of channels. Neither live spectrum is
++# published before the full stereo operation has completed successfully.
++proc mp3_stereo_float in left:mutbytes right:mutbytes factors:bytes gains:bytes tmpLeft:mutbytes tmpRight:mutbytes rate:word block:word mixed:word lsf:word mode:word intensityLines?:word ok = intensityLines err =
++  locals n:word pos:word count:word stops:word shortStart:word longEnd:word short:word
++  locals band:word window:word index:word width:word bit:word sf:word limit:word flag:word copied:word
++  le rate 8 ?
++  le block 3 ?
++  le mixed 1 ?
++  le lsf 1 ?
++  le mode 3 ?
++  bytes.len n left
++  le 2304 n ?
++  bytes.len n right
++  le 2304 n ?
++  bytes.len n tmpLeft
++  le 2304 n ?
++  bytes.len n tmpRight
++  le 2304 n ?
++  bytes.len n factors
++  le 40 n ?
++  bytes.len n gains
++  le 128 n ?
++  set count 0
++  eq mode 0 -> done start
++start:
++  call stereo_words left[0,2304] tmpLeft[0,2304] copied ?
++  drop copied
++  call stereo_words right[0,2304] tmpRight[0,2304] copied ?
++  drop copied
++  and flag mode 1
++  eq flag 0 -> plain collect
++plain:
++  set flag 0
++  call float_stereo_ms tmpLeft[0,2304] tmpRight[0,2304] flag ?
++  jump publish
++collect:
++  set pos 2304
++  set stops 0
++  select.eq limit lsf 0 7 16
++  call mp3_stereo_shape rate block mixed shortStart longEnd short band window ?
++next_band:
++  call mp3_stereo_next rate shortStart longEnd short band window pos width index bit ?
++  bytes.load sf factors index ?
++  call float_stereo_band tmpLeft[pos,width] tmpRight[pos,width] gains sf limit mode bit stops count ?
++  drop width
++  drop index
++  drop bit
++  eq pos 0 -> publish next_band
++publish:
++  call stereo_words tmpLeft[0,2304] left[0,2304] copied ?
++  drop copied
++  call stereo_words tmpRight[0,2304] right[0,2304] copied ?
++done:
++  set intensityLines count
++  return ok
++end
+diff --git a/ports/ffmpeg/mpaudio/float/window.vive b/ports/ffmpeg/mpaudio/float/window.vive
+index 3a9fca417..3b46477e4 100644
+--- a/ports/ffmpeg/mpaudio/float/window.vive
++++ b/ports/ffmpeg/mpaudio/float/window.vive
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 libavcodec/mpegaudiodsp_template.c and x86/mpegaudiodsp.c.
+ # Eight-tap synthesis window, Copyright (c) Fabrice Bellard and FFmpeg contributors.
++import storage
+ 
+ # DCT32 replaces the first 32 samples in the current circular history segment.
+ # Keep it separate until the whole output slot is accepted.
+diff --git a/ports/ffmpeg/mpaudio/huffman_tables.vive b/ports/ffmpeg/mpaudio/huffman_tables.vive
+index 6529810a4..03134d1f5 100644
+--- a/ports/ffmpeg/mpaudio/huffman_tables.vive
++++ b/ports/ffmpeg/mpaudio/huffman_tables.vive
+@@ -2,6 +2,7 @@
+ # MPEG audio codebook data and this representation: LGPL-2.1-or-later.
+ # Copyright (c) 2002 Fabrice Bellard. See ../upstream/licenses/COPYING.LGPLv2.1.
+ # Generated by huffman_tablegen.py. Values below 32768 are nodes; other values are leaves.
++import storage
+ 
+ table mp3_huff_root u16
+   32768 0 3 11 32768 19 34 49 84 119 154 217 280 343 32768 598 853 853
+diff --git a/ports/ffmpeg/mpaudio/imdct.vive b/ports/ffmpeg/mpaudio/imdct.vive
+index 00c336c9d..e9c26ce5c 100644
+--- a/ports/ffmpeg/mpaudio/imdct.vive
++++ b/ports/ffmpeg/mpaudio/imdct.vive
+@@ -5,6 +5,7 @@
+ # GNU LGPL 2.1 or (at your option) any later version, without warranty.
+ # See ../upstream/licenses/COPYING.LGPLv2.1.
+ 
++import storage
+ 
+ # All DSP words and native window coefficients use the caller's byte order.
+ # A long subband uses 18 temporary words, always local to this call. Its
+diff --git a/ports/ffmpeg/mpaudio/stereo.vive b/ports/ffmpeg/mpaudio/stereo.vive
+index 55457fbb4..8707fd8ee 100644
+--- a/ports/ffmpeg/mpaudio/stereo.vive
++++ b/ports/ffmpeg/mpaudio/stereo.vive
+@@ -4,7 +4,7 @@
+ # Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+ # GNU LGPL 2.1 or (at your option) any later version, without warranty.
+ # See ../upstream/licenses/COPYING.LGPLv2.1.
+-import bands.vive
++import stereo_bands.vive
+ 
+ # MPEG-1's right factors are the left factors in reverse order. For
+ # LSF, one channel has unit gain and the other has 2^(-n/4), Q23
+@@ -142,9 +142,8 @@ end
+ # scale factors. Both 576-word native S32 spectra are mutable and distinct.
+ # The result counts the lines whose right-hand value was intensity-derived.
+ proc mp3_stereo_fixed in left:mutbytes right:mutbytes factors:bytes rate:word block:word mixed:word lsf:word compress:word mode:word big:word intensityLines?:word ok = intensityLines err =
+-  locals n:word max:word count:word stops:word pos:word longEnd:word shortStart:word
+-  locals band:word window:word idx:word shortRow:word longRow:word width:word sfBase:word
+-  locals begin:word sf:word bit:word flag:word normalized:word
++  locals n:word max:word count:word stops:word pos:word shortStart:word longEnd:word short:word
++  locals band:word window:word idx:word width:word sf:word bit:word flag:word normalized:word
+   le rate 8 ?
+   le block 3 ?
+   le mixed 1 ?
+@@ -171,58 +170,15 @@ plain_ms:
+ intensity:
+   set stops 0
+   set pos 2304
+-  set longEnd 22
+-  set shortStart 13
+-  eq block 2 -> short_kind long_row
+-short_kind:
+-  set longEnd 0
+-  set shortStart 0
+-  eq mixed 0 -> short_row mixed_prefix
+-mixed_prefix:
+-  select.le longEnd rate 2 8 6
+-  set shortStart 3
+-short_row:
+-  mul shortRow rate 13
+-  set band 13
+-short_band:
+-  eq band shortStart -> long_row short_width
+-short_width:
+-  sub band band 1
+-  add width shortRow band
+-  call mp3_short_band width ?
+-  shl width width 2
+-  select.eq sfBase band 12 11 band
+-  sub sfBase sfBase shortStart
+-  mul sfBase sfBase 3
+-  add sfBase sfBase longEnd
+-  set window 3
+-short_window:
+-  sub window window 1
+-  sub pos pos width
+-  shl bit 1 window
+-  add idx sfBase window
++  call mp3_stereo_shape rate block mixed shortStart longEnd short band window ?
++next_band:
++  call mp3_stereo_next rate shortStart longEnd short band window pos width idx bit ?
+   bytes.load sf factors idx ?
+   call stereo_band left[pos,width] right[pos,width] sf lsf compress mode big bit stops count ?
+-  eq window 0 -> short_band short_window
+-long_row:
+-  eq longEnd 0 -> done prepare_long
+-prepare_long:
+-  # A barred short window closes the entire remaining long prefix.
+-  select.eq stops stops 0 0 1
+-  set bit 1
+-  mul longRow rate 23
+-  set band longEnd
+-long_band:
+-  sub band band 1
+-  add begin longRow band
+-  call mp3_long_bands begin ?
+-  shl begin begin 3
+-  sub width pos begin
+-  select.eq idx band 21 20 band
+-  bytes.load sf factors idx ?
+-  call stereo_band left[begin,width] right[begin,width] sf lsf compress mode big bit stops count ?
+-  set pos begin
+-  eq band 0 -> done long_band
++  drop width
++  drop idx
++  drop bit
++  eq pos 0 -> done next_band
+ done:
+   set intensityLines count
+   return ok
+diff --git a/ports/ffmpeg/mpaudio/stereo_bands.vive b/ports/ffmpeg/mpaudio/stereo_bands.vive
+new file mode 100644
+index 000000000..de1bab8ce
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/stereo_bands.vive
+@@ -0,0 +1,66 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Joint-stereo band walking from FFmpeg's libavcodec/mpegaudiodec_template.c.
++# The right granule supplies the geometry for both channels.
++import bands.vive
++
++proc mp3_stereo_shape in rate:word block:word mixed:word shortStart?:word longEnd?:word short?:word band?:word window?:word ok = shortStart longEnd short band window err =
++  set window 2
++  eq block 2 -> short_blocks long_blocks
++long_blocks:
++  set short 0
++  set shortStart 13
++  set longEnd 22
++  set band longEnd
++  return ok
++short_blocks:
++  set short 1
++  set band 12
++  select.eq shortStart mixed 0 0 3
++  select.le longEnd rate 2 8 6
++  select.eq longEnd mixed 0 0 longEnd
++  return ok
++end
++
++# Walk one window or long band down from pos, in bytes. A bit marks the
++# individual short window, or all three windows when entering the long prefix.
++proc mp3_stereo_next in rate:word shortStart:word longEnd:word short:word band:word window:word pos:word width?:word index?:word mask?:word ok = width index mask err =
++  locals table:word base:word
++  eq short 0 -> long_band short_band
++short_band:
++  mul table rate 13
++  add table table band
++  call mp3_short_band table ?
++  shl width table 2
++  sub pos pos width
++  select.eq base band 12 11 band
++  sub base base shortStart
++  mul base base 3
++  add index base longEnd
++  add index index window
++  shl mask 1 window
++  eq window 0 -> previous_band previous_window
++previous_window:
++  sub window window 1
++  return ok
++previous_band:
++  set window 2
++  eq band shortStart -> to_long previous_short
++previous_short:
++  sub band band 1
++  return ok
++to_long:
++  set short 0
++  set band longEnd
++  return ok
++long_band:
++  sub band band 1
++  mul table rate 23
++  add table table band
++  call mp3_long_bands table ?
++  shl table table 3
++  sub width pos table
++  set pos table
++  select.eq index band 21 20 band
++  set mask 7
++  return ok
++end
+diff --git a/ports/ffmpeg/mpaudio/synthesis.vive b/ports/ffmpeg/mpaudio/synthesis.vive
+index 2f171d1a4..0b74d9bfd 100644
+--- a/ports/ffmpeg/mpaudio/synthesis.vive
++++ b/ports/ffmpeg/mpaudio/synthesis.vive
+@@ -3,6 +3,7 @@
+ # mpegaudiodsp_data.c and mpegaudiodsp_template.c. Copyright (c) 2001,
+ # 2002 Fabrice Bellard and the FFmpeg contributors. GNU LGPL 2.1 or any
+ # later version, without warranty. See ../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ 
+ # Fixed high-word cosine multipliers and their compensating input shifts,
+ # ordered by butterfly pass and position within the half-block.
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..8b5f97e13 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -30,51 +32,3 @@ proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+ failed:
+   return err
+ end
+-
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+-# Read or write one 32-bit word at a byte offset. A zero order selects
+-# little endian and a nonzero order selects big endian.
+-proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u32le ?
+-  return ok
+-network: bytes.read value src offset u32be ?
+-  return ok
+-end
+-
+-proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
+-  eq big 0 -> little network
+-little: bytes.write dst offset u32le value ?
+-  return ok
+-network: bytes.write dst offset u32be value ?
+-  return ok
+-end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+diff --git a/core/std/bit_reader.vive b/core/std/bit_reader.vive
+index 5451a5f83..eae41538a 100644
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,70 +1,16 @@
+-# Peek one to eight MSB-first bits. If the view ends inside the field,
+-# the error arm returns its available prefix padded with low zeroes.
+-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+-  locals at:word offset:word window:word need:word shift:word mask:word complete:word
+-  lt 0 width else missing
+-  le width 8 else missing
+-  shr at pos 3
+-  and offset pos 7
+-  eq width 1 -> bit field
+-bit:
+-  bytes.load window src at else missing
+-  sub shift 7 offset
+-  shr value window shift
+-  and value value 1
+-  return ok
+-field:
+-  add need offset width
+-  set complete 1
+-  bytes.read window src at u16be else last
+-  jump extract
+-last:
+-  bytes.load window src at else missing
+-  shl window window 8
+-  select.le complete need 8 1 0
+-extract:
+-  sub shift 16 need
+-  shr value window shift
+-  shl mask 1 width
+-  sub mask mask 1
+-  and value value mask
+-  eq complete 1 -> full partial
+-full:
+-  return ok
+-missing:
+-  set value 0
+-partial:
+-  return err
+-end
++import storage
+ 
+ # Read from the high bit of each byte first. Commit the cursor only after the
+ # whole field fits. A zero-width field is valid at the end of the input.
+ proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
++  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+   le width 64 else failed
+   sub room 0xffffffffffffffff width
+   le pos room else failed
+   set cur pos
+   set acc 0
+   set left width
+-  eq left 0 -> empty window
+-window:
+-  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+-  shr at pos 3
+-  bytes.len n src
+-  le 8 n else fallback
+-  sub room n 8
+-  select.lt at room at room at
+-  shl shift at 3
+-  sub bit pos shift
+-  add room width bit
+-  le room 64 else fallback
+-  bytes.read octet src at u64be else fallback
+-  shl octet octet bit
+-  sub shift 64 width
+-  shr value octet shift
+-  add pos pos width
+-  return ok
++  eq left 0 -> empty next
+ empty:
+   bytes.len n src
+   shr at pos 3
+@@ -73,13 +19,6 @@ boundary:
+   eq at n else failed
+   and bit pos 7
+   eq bit 0 -> done failed
+-fallback:
+-  le width 8 -> small next
+-small:
+-  call bits_peek_u8 src pos width small_value else failed
+-  set value small_value
+-  add pos pos width
+-  return ok
+ next:
+   shr at cur 3
+   bytes.load octet src at else failed
+@@ -119,14 +58,18 @@ proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word o
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+@@ -136,73 +79,50 @@ end
+ # the terminating one; ready=0 commits all available zeros and permits another
+ # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
+ proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok src pos maximum zeros ready err src pos maximum zeros
+-  locals at:word n:word stop:word last:word room:word limit:word octet:word used:word mask:word word:word leading:word bit:word delta:word
++  locals cur:word count:word n:word at:word used:word span:word mask:word octet:word bit:word room:word
+   le zeros maximum else failed
++  set cur pos
++  set count zeros
+   bytes.len n src
+-  shr at pos 3
+-  lt at n else short
+-  lt pos 0xffffffffffffffff else failed
+-
+-  # last is the final bit where a one can be consumed without wrapping.
+-  sub room maximum zeros
+-  sub limit 0xfffffffffffffffe pos
+-  le room limit -> quota position
+-quota:
+-  add last pos room
+-  jump physical
+-position:
+-  set last 0xfffffffffffffffe
+-physical:
+-  shr stop last 3
+-  add stop stop 1
+-  le stop n -> head clipped
+-clipped:
+-  set stop n
+-head:
++next:
++  shr at cur 3
++  lt at n -> byte short
++byte:
+   bytes.load octet src at else failed
+-  and used pos 7
++  and used cur 7
+   shr mask 255 used
+   and octet octet mask
+-  eq octet 0 -> next_byte in_octet
+-next_byte:
+-  add at at 1
+-scan:
+-  sub delta stop at
+-  le 8 delta -> block tail
+-block:
+-  bytes.read word src at u64be else failed
+-  eq word 0 -> next_block in_word
+-next_block:
+-  add at at 8
+-  jump scan
+-tail:
+-  eq at stop -> exhausted tail_byte
+-tail_byte:
+-  bytes.load octet src at else failed
+-  eq octet 0 -> next_byte in_octet
+-in_octet:
+-  clz leading octet
+-  sub leading leading 56
+-  jump found
+-in_word:
+-  clz leading word
++  eq octet 0 -> zero_byte search
++zero_byte:
++  sub span 8 used
++  sub room maximum count
++  le span room else failed
++  sub room 0xffffffffffffffff cur
++  le span room else failed
++  add count count span
++  add cur cur span
++  jump next
++search:
++  shr mask 128 used
++bit_test:
++  and bit octet mask
++  eq bit 0 -> zero found
++zero:
++  lt count maximum else failed
++  lt cur 0xffffffffffffffff else failed
++  add count count 1
++  add cur cur 1
++  shr mask mask 1
++  jump bit_test
+ found:
+-  shl bit at 3
+-  add bit bit leading
+-  le bit last else failed
+-  sub delta bit pos
+-  add zeros zeros delta
+-  add pos bit 1
++  lt cur 0xffffffffffffffff else failed
++  add pos cur 1
++  set zeros count
+   set ready 1
+   return ok
+-exhausted:
+-  le n 0x1fffffffffffffff else failed
+-  shl bit n 3
+-  sub delta bit pos
+-  le delta room else failed
+-  set pos bit
+-  add zeros zeros delta
+ short:
++  set pos cur
++  set zeros count
+   set ready 0
+   return ok
+ failed:
+diff --git a/ports/ffmpeg/mpaudio/float/benchmark.py b/ports/ffmpeg/mpaudio/float/benchmark.py
+new file mode 100644
+index 000000000..738a1d9df
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/float/benchmark.py
+@@ -0,0 +1,80 @@
++"""Compare complete MP3 decodes on one Linux CPU, with physical PCM equality."""
++import argparse
++from datetime import datetime, timezone
++import json
++import os
++from pathlib import Path
++import platform
++from statistics import median
++import subprocess
++from time import perf_counter_ns
++
++
++def command(exe, sample, repeats, output):
++    return [str(exe), "-v", "error", "-nostdin", "-y", "-stream_loop", str(repeats - 1), "-threads", "1",
++            "-c:a", "mp3float", "-f", "mp3", "-i", str(sample), "-c:a", "pcm_f32le", "-f", "f32le", output]
++
++
++def run(argv):
++    start = perf_counter_ns()
++    pid = os.posix_spawn(argv[0], argv, os.environ)
++    _, status, usage = os.wait4(pid, 0)
++    assert os.waitstatus_to_exitcode(status) == 0
++    return dict(wall_ns=perf_counter_ns() - start, user_s=usage.ru_utime, system_s=usage.ru_stime,
++                voluntary_switches=usage.ru_nvcsw, involuntary_switches=usage.ru_nivcsw)
++
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--program", action="append", required=True, metavar="NAME=FFMPEG")
++    p.add_argument("--input", action="append", type=Path, required=True)
++    p.add_argument("--cpu", type=int, required=True)
++    p.add_argument("--repeats", type=int, default=8)
++    p.add_argument("--rounds", type=int, default=12)
++    p.add_argument("--report", type=Path, required=True)
++    args = p.parse_args()
++    programs = {label: Path(exe).resolve() for label, exe in (s.split("=", 1) for s in args.program)}
++    names = list(programs)
++    assert len(names) == len(args.program) >= 2 and args.rounds > 0 and args.repeats > 0
++    os.sched_setaffinity(0, {args.cpu})
++    cpu = Path(f"/sys/devices/system/cpu/cpu{args.cpu}/topology")
++    report = dict(start=datetime.now(timezone.utc).isoformat(), linux=platform.platform(),
++                  cpu=args.cpu, core=int((cpu / "core_id").read_text()),
++                  siblings=(cpu / "thread_siblings_list").read_text().strip(),
++                  rounds=args.rounds, repeats=args.repeats, programs={k: str(v) for k, v in programs.items()}, cases=[])
++    inputs = [sample.resolve() for sample in args.input]
++    for path in inputs:
++        reference = subprocess.check_output(command(programs[names[0]], path, args.repeats, "pipe:1"))
++        assert reference
++        for name in names[1:]:
++            assert subprocess.check_output(command(programs[name], path, args.repeats, "pipe:1")) == reference, (name, path)
++        for exe in programs.values():
++            run(command(exe, path, args.repeats, "/dev/null"))
++        report["cases"].append(dict(input=path.name, bytes=len(reference), rows=[]))
++
++    # Each program occupies each position. For even N, each follows every
++    # other program once in every block of N rounds.
++    n = len(names)
++    pattern = [0] + [(i + 1) // 2 if i % 2 else n - i // 2 for i in range(1, n)]
++    for round_index in range(args.rounds):
++        for turn in range(len(inputs)):
++            case = (round_index + turn) % len(inputs)
++            order = [names[(i + round_index + case) % n] for i in pattern]
++            if n % 2 and (round_index // n) % 2:
++                order.reverse()
++            row = dict(order=order)
++            for name in order:
++                row[name] = run(command(programs[name], inputs[case], args.repeats, "/dev/null"))
++            report["cases"][case]["rows"].append(row)
++    for case in report["cases"]:
++        case["summary"] = {}
++        for name in names:
++            rows = [r[name] for r in case["rows"]]
++            case["summary"][name] = dict(wall_median_ms=median(r["wall_ns"] for r in rows) / 1e6,
++                                         cpu_median_ms=median(r["user_s"] + r["system_s"] for r in rows) * 1000)
++    report["end"] = datetime.now(timezone.utc).isoformat()
++    args.report.write_text(json.dumps(report, indent=2) + "\n")
++
++
++if __name__ == "__main__":
++    main()

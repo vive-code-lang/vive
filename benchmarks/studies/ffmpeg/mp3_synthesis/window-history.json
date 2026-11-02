@@ -1,0 +1,67 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "original_revision": "b382044f74b278cc1787bb92b466315b4e172464",
+  "compiler_revisions": {
+    "fixed": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+    "floating": "f48c20ca7404696cc14e44456789ba74cd2b1ce2"
+  },
+  "rounds": 12,
+  "repeats": 8,
+  "configuration": "Single-threaded ffmpeg mp3float decode to raw f32le, with eight demux loops and warm inputs.",
+  "cases": [
+    {
+      "input": "compl.bit",
+      "bytes": 7999488,
+      "summary": {
+        "stock": {
+          "wall_median_ms": 49.210288,
+          "cpu_median_ms": 48.8025
+        },
+        "original": {
+          "wall_median_ms": 118.1724425,
+          "cpu_median_ms": 117.69099999999999
+        },
+        "grouped": {
+          "wall_median_ms": 102.299476,
+          "cpu_median_ms": 101.85
+        }
+      }
+    },
+    {
+      "input": "he_44khz.bit",
+      "bytes": 15114240,
+      "summary": {
+        "stock": {
+          "wall_median_ms": 87.716882,
+          "cpu_median_ms": 87.21299999999998
+        },
+        "original": {
+          "wall_median_ms": 191.7068465,
+          "cpu_median_ms": 191.146
+        },
+        "grouped": {
+          "wall_median_ms": 162.2808395,
+          "cpu_median_ms": 161.8005
+        }
+      }
+    },
+    {
+      "input": "l3-test45.bit",
+      "bytes": 30302208,
+      "summary": {
+        "stock": {
+          "wall_median_ms": 224.500583,
+          "cpu_median_ms": 224.00599999999997
+        },
+        "original": {
+          "wall_median_ms": 546.4755865,
+          "cpu_median_ms": 545.9559999999999
+        },
+        "grouped": {
+          "wall_median_ms": 487.736795,
+          "cpu_median_ms": 487.20699999999994
+        }
+      }
+    }
+  ]
+}

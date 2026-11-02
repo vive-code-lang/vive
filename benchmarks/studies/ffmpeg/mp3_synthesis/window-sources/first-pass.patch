@@ -1,0 +1,108 @@
+diff --git a/ports/ffmpeg/mpaudio/float/window.vive b/ports/ffmpeg/mpaudio/float/window.vive
+index 3b46477e4..5a3bff6dd 100644
+--- a/ports/ffmpeg/mpaudio/float/window.vive
++++ b/ports/ffmpeg/mpaudio/float/window.vive
+@@ -39,6 +39,68 @@ done:
+   return ok
+ end
+ 
++# For the x86 window the left sample feeds two dot products, and the paired
++# history sample feeds two more. Keep their four original accumulator orders.
++private proc x86_pair in history:bytes dct:bytes win:bytes i:word low?:word high?:word ok = low high err =
++  locals xat:word yat:word wx:word wy:word vx:word vy:word j:word k:word raw:word
++  locals x:f32 y:f32 weight:f32 product:f32 a:f32 b:f32 c:f32 d:f32 result:f32
++  add xat i 16
++  sub j 16 i
++  add yat j 32
++  shl xat xat 2
++  shl yat yat 2
++  shl wx i 2
++  add wy j 48
++  shl wy wy 2
++  add vx i 512
++  shl vx vx 2
++  add vy j 640
++  shl vy vy 2
++  fp.from_bits a 0 ?
++  fp.from_bits b 0 ?
++  fp.from_bits c 0 ?
++  fp.from_bits d 0 ?
++  set k 0
++  bytes.read raw dct xat u32le ?
++  jump tap
++history_x:
++  bytes.read raw history xat u32le ?
++tap:
++  fp.from_bits x raw ?
++  bytes.read raw history yat u32le ?
++  fp.from_bits y raw ?
++  bytes.read raw win wx u32le ?
++  fp.from_bits weight raw ?
++  fp.mul product x weight
++  fp.sub a a product
++  bytes.read raw win vx u32le ?
++  fp.from_bits weight raw ?
++  fp.mul product x weight
++  fp.sub c c product
++  bytes.read raw win wy u32le ?
++  fp.from_bits weight raw ?
++  fp.mul product y weight
++  fp.sub b b product
++  bytes.read raw win vy u32le ?
++  fp.from_bits weight raw ?
++  fp.mul product y weight
++  fp.sub d d product
++  add k k 1
++  add xat xat 256
++  add yat yat 256
++  add wx wx 256
++  add wy wy 256
++  add vx vx 64
++  add vy vy 64
++  lt k 8 -> history_x done
++done:
++  fp.sub result d a
++  fp.bits low result
++  fp.add result b c
++  fp.bits high result
++  return ok
++end
++
+ private proc store_sample in pcm:mutbytes sample:word word:word ok = err =
+   locals at:word
+   shl at sample 2
+@@ -119,31 +181,16 @@ scalar:
+   fp.from_bits right d ?
+   fp.add out left right
+   fp.bits d out
++  drop a
++  drop c
+   jump write_pair
+ x86:
+-  call dot8 history dct win p i pitch one acc_empty a ?
+-  add w 512 i
+-  call dot8 history dct win p w sixteen one acc_empty c ?
+-  add p 32 j
+-  add w 48 j
+-  call dot8 history dct win p w pitch one acc_empty b ?
+-  add w 640 j
+-  call dot8 history dct win p w sixteen one acc_empty d ?
+-  fp.from_bits left d ?
+-  fp.from_bits right a ?
+-  fp.sub out left right
+-  fp.from_bits left b ?
+-  fp.from_bits right c ?
+-  fp.bits b out
+-  fp.add out left right
+-  fp.bits d out
++  call x86_pair history dct win i b d ?
+ write_pair:
+   call store_sample pcm i b ?
+   sub j 32 i
+   call store_sample pcm j d ?
+-  drop a
+   drop b
+-  drop c
+   drop d
+   add i i 1
+   lt i 16 -> pair middle

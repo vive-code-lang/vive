@@ -1,0 +1,306 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "source_baseline": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+  "core": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+  "compiler": "GCC 13.3.0",
+  "cpu": "Intel Xeon Platinum 8573C, socket 0, core 11, CPU22, SMT23 parked",
+  "timing": "12 balanced rounds of 8 independent file decodes per executable, verified raw PCM before timing",
+  "direct": {
+    "dct_cases": 960,
+    "stateful_slots": 11200,
+    "saturated_pcm_words": 139813,
+    "refusals": 10
+  },
+  "registered": {
+    "direct_slot_calls": {
+      "file": 77688,
+      "pipe": 77688
+    },
+    "physical_import": "vive_mp3_synth_fixed in libavcodec/mpegaudiodec_fixed.o",
+    "callback_inputs": 26,
+    "api_comparisons": 480,
+    "api_pcm_bytes": 300217440,
+    "cli_comparisons": 240,
+    "fate_groups": 8,
+    "asan_ubsan": true
+  },
+  "standalone": {
+    "file_pipe_inputs": 80,
+    "native_profiles": 400,
+    "complete_commands": 480,
+    "pcm_bytes": 233919162,
+    "stock_release_asan_ubsan_equal": true
+  },
+  "mutation": {
+    "source": "synthesis.vive",
+    "from_source": "set coeff j",
+    "to_source": "set coeff 0",
+    "registered_and_standalone": true,
+    "rows": [
+      {
+        "input": "mpeg1-mono.mp3",
+        "decoder": "mp3",
+        "pcm": "s16le",
+        "bytes": 64434,
+        "different_bytes": 23163
+      },
+      {
+        "input": "mpeg1-mono.mp3",
+        "decoder": "mp3",
+        "pcm": "f32le",
+        "bytes": 128868,
+        "different_bytes": 28760
+      },
+      {
+        "input": "mpeg1-mono.mp3",
+        "decoder": "mp3float",
+        "pcm": "s16le",
+        "bytes": 64434,
+        "different_bytes": 0
+      },
+      {
+        "input": "mpeg1-mono.mp3",
+        "decoder": "mp3float",
+        "pcm": "f32le",
+        "bytes": 128868,
+        "different_bytes": 0
+      },
+      {
+        "input": "compl.bit",
+        "decoder": "mp3",
+        "pcm": "s16le",
+        "bytes": 499968,
+        "different_bytes": 139272
+      },
+      {
+        "input": "compl.bit",
+        "decoder": "mp3",
+        "pcm": "f32le",
+        "bytes": 999936,
+        "different_bytes": 167586
+      },
+      {
+        "input": "compl.bit",
+        "decoder": "mp3float",
+        "pcm": "s16le",
+        "bytes": 499968,
+        "different_bytes": 0
+      },
+      {
+        "input": "compl.bit",
+        "decoder": "mp3float",
+        "pcm": "f32le",
+        "bytes": 999936,
+        "different_bytes": 0
+      },
+      {
+        "input": "l3-he_mode.bit",
+        "decoder": "mp3",
+        "pcm": "s16le",
+        "bytes": 294912,
+        "different_bytes": 78701
+      },
+      {
+        "input": "l3-he_mode.bit",
+        "decoder": "mp3",
+        "pcm": "f32le",
+        "bytes": 589824,
+        "different_bytes": 198843
+      },
+      {
+        "input": "l3-he_mode.bit",
+        "decoder": "mp3float",
+        "pcm": "s16le",
+        "bytes": 294912,
+        "different_bytes": 0
+      },
+      {
+        "input": "l3-he_mode.bit",
+        "decoder": "mp3float",
+        "pcm": "f32le",
+        "bytes": 589824,
+        "different_bytes": 0
+      }
+    ]
+  },
+  "median_ms": [
+    {
+      "input": "compl.bit",
+      "format": "f32le",
+      "raw_pcm_bytes_per_round": 7999488,
+      "stock": 67.756,
+      "standalone": {
+        "before": 96.175,
+        "after": 93.847,
+        "wall_percent_reduction": 2.421,
+        "wins": 12,
+        "before_cpu_ms": 93.75,
+        "after_cpu_ms": 91.549
+      },
+      "registered": {
+        "before": 147.637,
+        "after": 143.697,
+        "wall_percent_reduction": 2.669,
+        "wins": 11,
+        "before_cpu_ms": 144.841,
+        "after_cpu_ms": 140.946
+      }
+    },
+    {
+      "input": "he_44khz.bit",
+      "format": "f32le",
+      "raw_pcm_bytes_per_round": 15114240,
+      "stock": 107.962,
+      "standalone": {
+        "before": 143.511,
+        "after": 139.013,
+        "wall_percent_reduction": 3.134,
+        "wins": 12,
+        "before_cpu_ms": 141.029,
+        "after_cpu_ms": 136.436
+      },
+      "registered": {
+        "before": 230.426,
+        "after": 223.208,
+        "wall_percent_reduction": 3.133,
+        "wins": 12,
+        "before_cpu_ms": 227.217,
+        "after_cpu_ms": 219.926
+      }
+    },
+    {
+      "input": "l3-test45.bit",
+      "format": "f32le",
+      "raw_pcm_bytes_per_round": 30302208,
+      "stock": 275.374,
+      "standalone": {
+        "before": 425.068,
+        "after": 416.511,
+        "wall_percent_reduction": 2.013,
+        "wins": 12,
+        "before_cpu_ms": 421.876,
+        "after_cpu_ms": 413.378
+      },
+      "registered": {
+        "before": 613.828,
+        "after": 599.359,
+        "wall_percent_reduction": 2.357,
+        "wins": 12,
+        "before_cpu_ms": 610.117,
+        "after_cpu_ms": 595.646
+      }
+    },
+    {
+      "input": "l3-he_mode.bit",
+      "format": "f32le",
+      "raw_pcm_bytes_per_round": 4718592,
+      "stock": 58.127,
+      "standalone": {
+        "before": 89.865,
+        "after": 87.882,
+        "wall_percent_reduction": 2.207,
+        "wins": 12,
+        "before_cpu_ms": 87.422,
+        "after_cpu_ms": 85.38
+      },
+      "registered": {
+        "before": 123.223,
+        "after": 118.469,
+        "wall_percent_reduction": 3.858,
+        "wins": 12,
+        "before_cpu_ms": 120.37,
+        "after_cpu_ms": 115.367
+      }
+    },
+    {
+      "input": "compl.bit",
+      "format": "s16le",
+      "raw_pcm_bytes_per_round": 3999744,
+      "stock": 67.653,
+      "standalone": {
+        "before": 92.442,
+        "after": 90.314,
+        "wall_percent_reduction": 2.303,
+        "wins": 11,
+        "before_cpu_ms": 90.061,
+        "after_cpu_ms": 87.956
+      },
+      "registered": {
+        "before": 146.938,
+        "after": 142.654,
+        "wall_percent_reduction": 2.916,
+        "wins": 12,
+        "before_cpu_ms": 143.869,
+        "after_cpu_ms": 139.813
+      }
+    },
+    {
+      "input": "he_44khz.bit",
+      "format": "s16le",
+      "raw_pcm_bytes_per_round": 7557120,
+      "stock": 106.535,
+      "standalone": {
+        "before": 136.877,
+        "after": 132.549,
+        "wall_percent_reduction": 3.162,
+        "wins": 12,
+        "before_cpu_ms": 134.221,
+        "after_cpu_ms": 130.098
+      },
+      "registered": {
+        "before": 229.652,
+        "after": 222.511,
+        "wall_percent_reduction": 3.11,
+        "wins": 11,
+        "before_cpu_ms": 226.614,
+        "after_cpu_ms": 219.225
+      }
+    },
+    {
+      "input": "l3-test45.bit",
+      "format": "s16le",
+      "raw_pcm_bytes_per_round": 15151104,
+      "stock": 270.015,
+      "standalone": {
+        "before": 392.756,
+        "after": 383.805,
+        "wall_percent_reduction": 2.279,
+        "wins": 12,
+        "before_cpu_ms": 389.647,
+        "after_cpu_ms": 380.918
+      },
+      "registered": {
+        "before": 607.929,
+        "after": 592.418,
+        "wall_percent_reduction": 2.551,
+        "wins": 12,
+        "before_cpu_ms": 604.245,
+        "after_cpu_ms": 588.751
+      }
+    },
+    {
+      "input": "l3-he_mode.bit",
+      "format": "s16le",
+      "raw_pcm_bytes_per_round": 2359296,
+      "stock": 57.231,
+      "standalone": {
+        "before": 83.921,
+        "after": 81.719,
+        "wall_percent_reduction": 2.623,
+        "wins": 12,
+        "before_cpu_ms": 81.524,
+        "after_cpu_ms": 79.416
+      },
+      "registered": {
+        "before": 122.084,
+        "after": 117.517,
+        "wall_percent_reduction": 3.74,
+        "wins": 12,
+        "before_cpu_ms": 119.188,
+        "after_cpu_ms": 114.82
+      }
+    }
+  ],
+  "paired_wins": 189,
+  "paired_comparisons": 192
+}

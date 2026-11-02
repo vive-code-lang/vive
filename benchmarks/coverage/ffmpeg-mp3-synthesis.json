@@ -1,0 +1,68 @@
+[
+  {
+    "id": "ffmpeg-command-mp3-synthesis",
+    "source": "f9963900a:ports/ffmpeg/mpaudio/results/synthesis-runtime.json",
+    "title": "Fixed MP3 synthesis DCT in registered and standalone commands",
+    "metrics": [
+      "wall_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "qualification_bytes",
+      "paired_wall_ratio"
+    ],
+    "evidence": [
+      "2331f9585:ports/ffmpeg/mpaudio/synthesis.vive",
+      "f9963900a:ports/ffmpeg/mpaudio/synthesis.vive",
+      "f9963900a:ports/ffmpeg/mpaudio/results/synthesis-runtime.json",
+      "2331f9585:ports/ffmpeg/mpaudio/float/benchmark.py",
+      "benchmarks/studies/ffmpeg/mp3_synthesis/history.json",
+      "benchmarks/studies/ffmpeg/mp3_synthesis/receiver.py",
+      "benchmarks/studies/ffmpeg/mp3_synthesis/results/linux.json"
+    ],
+    "cases": [],
+    "scope": "The original four whole MP3 streams and two output formats run through stock, both standalone commands and both registered FFmpeg decoders. Only the first fixed DCT pass changes. The bounded run starts one fresh process per observation; the original reports aggregate eight independent commands. Complete PCM equality and the separately retained direct, sanitizer and mutation records remain distinct from wall time.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "mp3-synthesis"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-mp3-window",
+    "source": "63663d65f:ports/ffmpeg/mpaudio/float/window-benchmark.json",
+    "title": "Registered x86 MP3 floating-point synthesis window grouping",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "qualification_bytes",
+      "paired_wall_ratio"
+    ],
+    "evidence": [
+      "b382044f74:ports/ffmpeg/mpaudio/float/window.vive",
+      "63663d65f:ports/ffmpeg/mpaudio/float/window.vive",
+      "63663d65f:ports/ffmpeg/mpaudio/float/benchmark.py",
+      "63663d65f:ports/ffmpeg/mpaudio/float/window-benchmark.json",
+      "benchmarks/studies/ffmpeg/mp3_synthesis/window-history.json",
+      "benchmarks/studies/ffmpeg/mp3_synthesis/receiver.py",
+      "benchmarks/studies/ffmpeg/mp3_synthesis/results/linux.json"
+    ],
+    "cases": [
+      "mp3-synthesis-scalar",
+      "mp3-synthesis-x86"
+    ],
+    "scope": "The original three full MP3 streams each run eight times in one single-threaded FFmpeg process. The original and four-output grouped x86 windows use the e7c2ebc45 integer and f48c20ca7 IEEE issuers. Complete raw F32LE output qualifies against stock before measuring. Native synthesis cases isolate window arithmetic and provide Clang++ and Rust comparisons.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "mp3-window"
+      ]
+    }
+  }
+]

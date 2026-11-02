@@ -1,0 +1,826 @@
+{
+  "processor": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cpu": 68,
+  "smt_sibling": 69,
+  "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "studies": {
+    "fixed": {
+      "id": "ffmpeg-command-mp3-synthesis",
+      "jobs": 8,
+      "primary_samples": 800,
+      "cached_default_s": 2.85000553,
+      "focused_s": 0.283275655,
+      "windows": {
+        "window-a": {
+          "receiver_wall_s": 11.2511,
+          "warmups": 2,
+          "cpu_ticks": {
+            "cpu68": [
+              975,
+              0,
+              151,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cpu69": [
+              0,
+              0,
+              0,
+              1124,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "window-b": {
+          "receiver_wall_s": 11.3638,
+          "warmups": 2,
+          "cpu_ticks": {
+            "cpu68": [
+              985,
+              0,
+              151,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cpu69": [
+              0,
+              0,
+              1,
+              1133,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "products": {
+        "stock": {
+          "profile": "stock-before",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "port_base": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+          "core_revision": null,
+          "source_overrides": [],
+          "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "build_wall_ns": 49559659868,
+          "executable_bytes": 2029848,
+          "checked_fixed_synthesis_import": false
+        },
+        "standalone-before": {
+          "profile": "standalone-before",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "port_base": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+          "core_revision": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+          "source_overrides": [],
+          "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "build_wall_ns": 16802427615,
+          "executable_bytes": 727264
+        },
+        "standalone-after": {
+          "profile": "standalone-after",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "port_base": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+          "core_revision": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+          "source_overrides": [
+            {
+              "path": "ports/ffmpeg/mpaudio/synthesis.vive",
+              "revision": "f9963900ae4c3c250ab88f3501f0adf95892d0eb"
+            }
+          ],
+          "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "build_wall_ns": 16229888646,
+          "executable_bytes": 727264
+        },
+        "registered-before": {
+          "profile": "registered-before",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "port_base": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+          "core_revision": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+          "source_overrides": [],
+          "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "build_wall_ns": 53265902577,
+          "executable_bytes": 2111768,
+          "checked_fixed_synthesis_import": true
+        },
+        "registered-after": {
+          "profile": "registered-after",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "port_base": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+          "core_revision": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+          "source_overrides": [
+            {
+              "path": "ports/ffmpeg/mpaudio/synthesis.vive",
+              "revision": "f9963900ae4c3c250ab88f3501f0adf95892d0eb"
+            }
+          ],
+          "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "build_wall_ns": 53052691609,
+          "executable_bytes": 2111768,
+          "checked_fixed_synthesis_import": true
+        }
+      },
+      "observations": [
+        {
+          "job": "compl.bit-s16le",
+          "complete_pcm_bytes": 499968,
+          "units": 1,
+          "unit": "complete file decode",
+          "stock_wall_ms": [
+            6.643,
+            6.6581
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "standalone-before": [
+              1.424299,
+              1.422191
+            ],
+            "standalone-after": [
+              1.395889,
+              1.397749
+            ],
+            "registered-before": [
+              2.20669,
+              2.213293
+            ],
+            "registered-after": [
+              2.136714,
+              2.153572
+            ]
+          },
+          "change_relative_to_previous": {
+            "standalone": [
+              {
+                "median_ratio": 0.97915,
+                "wins": 10,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.984239,
+                "wins": 9,
+                "pairs": 10
+              }
+            ],
+            "registered": [
+              {
+                "median_ratio": 0.967602,
+                "wins": 10,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.971706,
+                "wins": 10,
+                "pairs": 10
+              }
+            ]
+          }
+        },
+        {
+          "job": "compl.bit-f32le",
+          "complete_pcm_bytes": 999936,
+          "units": 1,
+          "unit": "complete file decode",
+          "stock_wall_ms": [
+            6.6334,
+            6.6827
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "standalone-before": [
+              1.473682,
+              1.468746
+            ],
+            "standalone-after": [
+              1.449134,
+              1.440893
+            ],
+            "registered-before": [
+              2.209341,
+              2.208922
+            ],
+            "registered-after": [
+              2.133758,
+              2.128974
+            ]
+          },
+          "change_relative_to_previous": {
+            "standalone": [
+              {
+                "median_ratio": 0.986896,
+                "wins": 9,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.983905,
+                "wins": 8,
+                "pairs": 10
+              }
+            ],
+            "registered": [
+              {
+                "median_ratio": 0.965021,
+                "wins": 10,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.967662,
+                "wins": 10,
+                "pairs": 10
+              }
+            ]
+          }
+        },
+        {
+          "job": "he_44khz.bit-s16le",
+          "complete_pcm_bytes": 944640,
+          "units": 1,
+          "unit": "complete file decode",
+          "stock_wall_ms": [
+            10.4479,
+            10.6119
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "standalone-before": [
+              1.33907,
+              1.321682
+            ],
+            "standalone-after": [
+              1.302253,
+              1.299527
+            ],
+            "registered-before": [
+              2.185283,
+              2.199688
+            ],
+            "registered-after": [
+              2.101755,
+              2.099452
+            ]
+          },
+          "change_relative_to_previous": {
+            "standalone": [
+              {
+                "median_ratio": 0.972365,
+                "wins": 10,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.972973,
+                "wins": 10,
+                "pairs": 10
+              }
+            ],
+            "registered": [
+              {
+                "median_ratio": 0.96272,
+                "wins": 10,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.95381,
+                "wins": 9,
+                "pairs": 10
+              }
+            ]
+          }
+        },
+        {
+          "job": "he_44khz.bit-f32le",
+          "complete_pcm_bytes": 1889280,
+          "units": 1,
+          "unit": "complete file decode",
+          "stock_wall_ms": [
+            10.441,
+            10.5248
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "standalone-before": [
+              1.39567,
+              1.396835
+            ],
+            "standalone-after": [
+              1.36542,
+              1.364547
+            ],
+            "registered-before": [
+              2.186613,
+              2.182751
+            ],
+            "registered-after": [
+              2.101259,
+              2.10284
+            ]
+          },
+          "change_relative_to_previous": {
+            "standalone": [
+              {
+                "median_ratio": 0.976496,
+                "wins": 9,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.981135,
+                "wins": 9,
+                "pairs": 10
+              }
+            ],
+            "registered": [
+              {
+                "median_ratio": 0.960557,
+                "wins": 10,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.962771,
+                "wins": 10,
+                "pairs": 10
+              }
+            ]
+          }
+        },
+        {
+          "job": "l3-test45.bit-s16le",
+          "complete_pcm_bytes": 1893888,
+          "units": 1,
+          "unit": "complete file decode",
+          "stock_wall_ms": [
+            26.737,
+            26.7797
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "standalone-before": [
+              1.520791,
+              1.520353
+            ],
+            "standalone-after": [
+              1.49989,
+              1.503804
+            ],
+            "registered-before": [
+              2.335279,
+              2.325928
+            ],
+            "registered-after": [
+              2.267519,
+              2.274123
+            ]
+          },
+          "change_relative_to_previous": {
+            "standalone": [
+              {
+                "median_ratio": 0.984534,
+                "wins": 9,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.986434,
+                "wins": 9,
+                "pairs": 10
+              }
+            ],
+            "registered": [
+              {
+                "median_ratio": 0.96938,
+                "wins": 10,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.972848,
+                "wins": 8,
+                "pairs": 10
+              }
+            ]
+          }
+        },
+        {
+          "job": "l3-test45.bit-f32le",
+          "complete_pcm_bytes": 3787776,
+          "units": 1,
+          "unit": "complete file decode",
+          "stock_wall_ms": [
+            26.8569,
+            26.9367
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "standalone-before": [
+              1.628191,
+              1.622033
+            ],
+            "standalone-after": [
+              1.615909,
+              1.618364
+            ],
+            "registered-before": [
+              2.32747,
+              2.327207
+            ],
+            "registered-after": [
+              2.260418,
+              2.270234
+            ]
+          },
+          "change_relative_to_previous": {
+            "standalone": [
+              {
+                "median_ratio": 0.992456,
+                "wins": 9,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.993753,
+                "wins": 7,
+                "pairs": 10
+              }
+            ],
+            "registered": [
+              {
+                "median_ratio": 0.973374,
+                "wins": 9,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.973646,
+                "wins": 9,
+                "pairs": 10
+              }
+            ]
+          }
+        },
+        {
+          "job": "l3-he_mode.bit-s16le",
+          "complete_pcm_bytes": 294912,
+          "units": 1,
+          "unit": "complete file decode",
+          "stock_wall_ms": [
+            5.7619,
+            5.7965
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "standalone-before": [
+              1.487383,
+              1.461642
+            ],
+            "standalone-after": [
+              1.450418,
+              1.449547
+            ],
+            "registered-before": [
+              2.126327,
+              2.124524
+            ],
+            "registered-after": [
+              2.051677,
+              2.067314
+            ]
+          },
+          "change_relative_to_previous": {
+            "standalone": [
+              {
+                "median_ratio": 0.979643,
+                "wins": 9,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.975009,
+                "wins": 8,
+                "pairs": 10
+              }
+            ],
+            "registered": [
+              {
+                "median_ratio": 0.966783,
+                "wins": 9,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.97278,
+                "wins": 10,
+                "pairs": 10
+              }
+            ]
+          }
+        },
+        {
+          "job": "l3-he_mode.bit-f32le",
+          "complete_pcm_bytes": 589824,
+          "units": 1,
+          "unit": "complete file decode",
+          "stock_wall_ms": [
+            5.8762,
+            5.835
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "standalone-before": [
+              1.549229,
+              1.569086
+            ],
+            "standalone-after": [
+              1.5427,
+              1.535777
+            ],
+            "registered-before": [
+              2.104779,
+              2.124205
+            ],
+            "registered-after": [
+              2.05392,
+              2.050697
+            ]
+          },
+          "change_relative_to_previous": {
+            "standalone": [
+              {
+                "median_ratio": 0.980687,
+                "wins": 7,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.979482,
+                "wins": 9,
+                "pairs": 10
+              }
+            ],
+            "registered": [
+              {
+                "median_ratio": 0.968422,
+                "wins": 10,
+                "pairs": 10
+              },
+              {
+                "median_ratio": 0.9465,
+                "wins": 10,
+                "pairs": 10
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "window": {
+      "id": "ffmpeg-command-mp3-window",
+      "jobs": 3,
+      "primary_samples": 108,
+      "cached_default_s": 5.209208081,
+      "focused_s": 0.625478505,
+      "windows": {
+        "window-a": {
+          "receiver_wall_s": 13.1503,
+          "warmups": 1,
+          "cpu_ticks": {
+            "cpu68": [
+              1001,
+              0,
+              314,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cpu69": [
+              0,
+              0,
+              0,
+              1315,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "window-b": {
+          "receiver_wall_s": 13.1581,
+          "warmups": 1,
+          "cpu_ticks": {
+            "cpu68": [
+              1025,
+              0,
+              290,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cpu69": [
+              0,
+              0,
+              0,
+              1316,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "products": {
+        "stock": {
+          "profile": "stock-before",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "port_base": "b382044f74b278cc1787bb92b466315b4e172464",
+          "core_revision": null,
+          "source_overrides": [],
+          "float_core_revision": null,
+          "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "build_wall_ns": 30765526105,
+          "executable_bytes": 2029848,
+          "checked_fixed_synthesis_import": false,
+          "checked_float_window_import": false
+        },
+        "original": {
+          "profile": "registered-before",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "port_base": "b382044f74b278cc1787bb92b466315b4e172464",
+          "core_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+          "source_overrides": [],
+          "float_core_revision": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+          "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "build_wall_ns": 32815756083,
+          "executable_bytes": 2095384,
+          "checked_fixed_synthesis_import": true,
+          "checked_float_window_import": true,
+          "build_clock": "Shared cold build process launch to final stripped output in the per-product build log."
+        },
+        "grouped": {
+          "profile": "registered-after",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "port_base": "b382044f74b278cc1787bb92b466315b4e172464",
+          "core_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+          "source_overrides": [
+            {
+              "path": "ports/ffmpeg/mpaudio/float/window.vive",
+              "revision": "63663d65f60b5f519734ca3a4018ca4c22314460"
+            }
+          ],
+          "float_core_revision": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+          "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "build_wall_ns": 32851755857,
+          "executable_bytes": 2095384,
+          "checked_fixed_synthesis_import": true,
+          "checked_float_window_import": true,
+          "build_clock": "Shared cold build process launch to final stripped output in the per-product build log."
+        }
+      },
+      "observations": [
+        {
+          "job": "compl.bit",
+          "complete_pcm_bytes": 7999488,
+          "units": 8,
+          "unit": "complete input traversal",
+          "stock_wall_ms": [
+            37.9954,
+            38.0295
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "original": [
+              2.518207,
+              2.522121
+            ],
+            "grouped": [
+              2.174186,
+              2.17388
+            ]
+          },
+          "change_relative_to_previous": {
+            "grouped": [
+              {
+                "median_ratio": 0.863174,
+                "wins": 6,
+                "pairs": 6
+              },
+              {
+                "median_ratio": 0.863128,
+                "wins": 6,
+                "pairs": 6
+              }
+            ]
+          }
+        },
+        {
+          "job": "he_44khz.bit",
+          "complete_pcm_bytes": 15114240,
+          "units": 8,
+          "unit": "complete input traversal",
+          "stock_wall_ms": [
+            68.6183,
+            68.4806
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "original": [
+              2.268618,
+              2.273022
+            ],
+            "grouped": [
+              1.908634,
+              1.914908
+            ]
+          },
+          "change_relative_to_previous": {
+            "grouped": [
+              {
+                "median_ratio": 0.841618,
+                "wins": 6,
+                "pairs": 6
+              },
+              {
+                "median_ratio": 0.843422,
+                "wins": 6,
+                "pairs": 6
+              }
+            ]
+          }
+        },
+        {
+          "job": "l3-test45.bit",
+          "complete_pcm_bytes": 30302208,
+          "units": 8,
+          "unit": "complete input traversal",
+          "stock_wall_ms": [
+            178.9406,
+            178.4373
+          ],
+          "stock_relative": {
+            "stock": [
+              1.0,
+              1.0
+            ],
+            "original": [
+              2.498291,
+              2.499401
+            ],
+            "grouped": [
+              2.22607,
+              2.229773
+            ]
+          },
+          "change_relative_to_previous": {
+            "grouped": [
+              {
+                "median_ratio": 0.891816,
+                "wins": 6,
+                "pairs": 6
+              },
+              {
+                "median_ratio": 0.890769,
+                "wins": 6,
+                "pairs": 6
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,70 @@
+diff --git a/ports/ffmpeg/mpaudio/synthesis.vive b/ports/ffmpeg/mpaudio/synthesis.vive
+index 491712688..1030369ef 100644
+--- a/ports/ffmpeg/mpaudio/synthesis.vive
++++ b/ports/ffmpeg/mpaudio/synthesis.vive
+@@ -119,12 +119,8 @@ large:
+   return ok
+ end
+ 
+-private proc synth_pair in tmp:mutbytes left:word right:word coeff:word shift:word ok = err =
+-  locals a:word b:word x:word y:word sum:word diff:word c:word
+-  shl a left 2
+-  shl b right 2
+-  bytes.read x tmp a u32le ?
+-  bytes.read y tmp b u32le ?
++private proc synth_pair in tmp:mutbytes a:word b:word x:word y:word coeff:word shift:word ok = err =
++  locals sum:word diff:word c:word
+   add sum x y
+   and sum sum 0xffffffff
+   sub diff x y
+@@ -162,16 +158,27 @@ proc mp3_dct32_fixed in band:bytes out:mutbytes tmp:mutbytes big:word written?:w
+   bytes.len n tmp
+   le 128 n ?
+   le big 1 ?
+-  set at 0
+-load:
+-  call synth_read band at big x ?
+-  bytes.write tmp at u32le x ?
++  # The first width-32 pass consumes the input pair directly. Later passes
++  # operate on the little-endian butterfly results in tmp.
++  set j 0
++first_pair:
++  shl a j 2
++  sub right 31 j
++  shl b right 2
++  call synth_read band a big x ?
++  call synth_read band b big y ?
++  set coeff j
++  call synth_cos coeff ?
++  set shift j
++  call synth_shift shift ?
++  call synth_pair tmp a b x y coeff shift ?
+   drop x
+-  add at at 4
+-  lt at 128 -> load loaded
++  drop y
++  add j j 1
++  lt j 16 -> first_pair loaded
+ loaded:
+-  set width 32
+-  set row 0
++  set width 16
++  set row 16
+ stage:
+   shr half width 1
+   set group 0
+@@ -192,7 +199,13 @@ butterfly:
+   add right group width
+   sub right right 1
+   sub right right j
+-  call synth_pair tmp left right coeff shift ?
++  shl a left 2
++  shl b right 2
++  bytes.read x tmp a u32le ?
++  bytes.read y tmp b u32le ?
++  call synth_pair tmp a b x y coeff shift ?
++  drop x
++  drop y
+   add j j 1
+   lt j half -> pair block_end
+ block_end:

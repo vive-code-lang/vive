@@ -1,0 +1,53 @@
+{
+  "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "revision": "b382044f74b278cc1787bb92b466315b4e172464",
+  "core_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "float_core_revision": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+  "changed_source": {
+    "path": "ports/ffmpeg/mpaudio/float/window.vive",
+    "revision": "63663d65f60b5f519734ca3a4018ca4c22314460"
+  },
+  "measurement_source": {
+    "path": "ports/ffmpeg/mpaudio/float/benchmark.py",
+    "revision": "63663d65f60b5f519734ca3a4018ca4c22314460"
+  },
+  "files": [
+    "core/lean-toolchain",
+    "core/std/bit_reader.vive",
+    "core/std/byte_io.vive",
+    "ports/ffmpeg/mpaudio/adapter.h",
+    "ports/ffmpeg/mpaudio/adapter_vive.h",
+    "ports/ffmpeg/mpaudio/bands.vive",
+    "ports/ffmpeg/mpaudio/build.py",
+    "ports/ffmpeg/mpaudio/exponents.vive",
+    "ports/ffmpeg/mpaudio/float/adapter.h",
+    "ports/ffmpeg/mpaudio/float/antialias.vive",
+    "ports/ffmpeg/mpaudio/float/antialias_regions.vive",
+    "ports/ffmpeg/mpaudio/float/benchmark.py",
+    "ports/ffmpeg/mpaudio/float/build.py",
+    "ports/ffmpeg/mpaudio/float/butterfly.vive",
+    "ports/ffmpeg/mpaudio/float/registered.patch",
+    "ports/ffmpeg/mpaudio/float/requant.vive",
+    "ports/ffmpeg/mpaudio/float/stereo.vive",
+    "ports/ffmpeg/mpaudio/float/window.vive",
+    "ports/ffmpeg/mpaudio/frame.vive",
+    "ports/ffmpeg/mpaudio/huffman.vive",
+    "ports/ffmpeg/mpaudio/huffman_tables.vive",
+    "ports/ffmpeg/mpaudio/huffman_try.vive",
+    "ports/ffmpeg/mpaudio/imdct.vive",
+    "ports/ffmpeg/mpaudio/registered.patch",
+    "ports/ffmpeg/mpaudio/requant.vive",
+    "ports/ffmpeg/mpaudio/scalefactors.vive",
+    "ports/ffmpeg/mpaudio/side_info.vive",
+    "ports/ffmpeg/mpaudio/spectral.vive",
+    "ports/ffmpeg/mpaudio/stereo.vive",
+    "ports/ffmpeg/mpaudio/stereo_bands.vive",
+    "ports/ffmpeg/mpaudio/synthesis.vive",
+    "ports/ffmpeg/upstream/build.py"
+  ],
+  "stdlib_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "reader_source": {
+    "path": "core/std/bit_reader.vive",
+    "revision": "ceee3a8403a2897df4c0e62f20ac57d6c4198769"
+  }
+}

@@ -176,3 +176,8 @@ RECIPES.update(AMR_PRODUCTS)
 
 from pcm_roundtrip import RECIPES as PCM_ROUNDTRIPS
 RECIPES.update(PCM_ROUNDTRIPS)
+
+from mp3_synthesis.receiver import synthesis as fixed_mp3_synthesis
+RECIPES['mp3-synthesis'] = fixed_mp3_synthesis
+from mp3_synthesis.receiver import window as mp3_float_window
+RECIPES['mp3-window'] = mp3_float_window

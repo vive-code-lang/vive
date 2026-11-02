@@ -33,6 +33,11 @@ MEDIA = {
 }
 
 
+# The fixed-DCT cohort uses the same FATE files and both minimp3 conformance streams.
+MEDIA['mp3-synthesis'] = [*MEDIA['mp3'],(
+    'mpaudio-registered/samples/minimp3/l3-he_mode.bit',
+    'https://raw.githubusercontent.com/lieff/minimp3/ea99364f61c14656440e8d77e9c233ccf3124633/vectors/l3-he_mode.bit')]
+
 def fetch(cache, entry):
     relative, url = entry
     path = cache/relative
