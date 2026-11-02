@@ -1,0 +1,1083 @@
+{
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "machine": "x86_64",
+  "workload": "FFmpeg 8.1.1 NUT codec decode and re-encode, one codec thread. Matched full pipe outputs before timing the historical /dev/null command. Independent AVCodec byte oracle on both directions.",
+  "profiles": {
+    "linear-pcm": {
+      "jobs": 7,
+      "cpu": 68,
+      "machine": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "warmups": 4,
+      "rounds_per_window": 12,
+      "samples": 672,
+      "cached_default_s": 1.682835757,
+      "first_focused_s": 0.849574514,
+      "timing_windows": {
+        "window-a": {
+          "receiver_wall_s": 4.472890216,
+          "cpu_ticks": {
+            "cpu68": [
+              259,
+              0,
+              189,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cpu69": [
+              0,
+              0,
+              0,
+              447,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "window-b": {
+          "receiver_wall_s": 4.464943848,
+          "cpu_ticks": {
+            "cpu68": [
+              267,
+              0,
+              180,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cpu69": [
+              0,
+              0,
+              0,
+              446,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "products": {
+        "stock": {
+          "executable_bytes": 2402584,
+          "port_revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08",
+          "core_revision": null,
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "runtime_revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08"
+        },
+        "before": {
+          "executable_bytes": 2406680,
+          "port_revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08",
+          "core_revision": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "runtime_revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08"
+        },
+        "lowering": {
+          "executable_bytes": 2406680,
+          "port_revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08",
+          "core_revision": "91294e762537b23c9a7308f3ad3b02c3ef105f2d",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "runtime_revision": "91294e762537b23c9a7308f3ad3b02c3ef105f2d"
+        },
+        "checked": {
+          "executable_bytes": 2406680,
+          "port_revision": "4b80a760700dbdd52987203cb86cbf95fd961cba",
+          "core_revision": "d60d09cc5f594648dc12471b5d66fba8262e7265",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "runtime_revision": "4b80a760700dbdd52987203cb86cbf95fd961cba"
+        }
+      },
+      "observations": [
+        {
+          "job": "pcm_u8-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 33053,
+          "stock_wall_ms": [
+            1.4169,
+            1.4253
+          ],
+          "paired_wall_over_stock": {
+            "before": [
+              1.00984,
+              0.99217
+            ],
+            "lowering": [
+              1.00089,
+              0.99842
+            ],
+            "checked": [
+              1.01632,
+              0.98951
+            ]
+          }
+        },
+        {
+          "job": "pcm_u8-16m",
+          "frames": 4194304,
+          "qualified_nut_bytes": 8401395,
+          "stock_wall_ms": [
+            13.4804,
+            13.4539
+          ],
+          "paired_wall_over_stock": {
+            "before": [
+              1.02465,
+              1.04146
+            ],
+            "lowering": [
+              1.01711,
+              1.03445
+            ],
+            "checked": [
+              1.02253,
+              1.02115
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65871,
+          "stock_wall_ms": [
+            1.4858,
+            1.4855
+          ],
+          "paired_wall_over_stock": {
+            "before": [
+              0.99741,
+              1.0007
+            ],
+            "lowering": [
+              0.99199,
+              0.99661
+            ],
+            "checked": [
+              0.99216,
+              0.99831
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65871,
+          "stock_wall_ms": [
+            1.4635,
+            1.4686
+          ],
+          "paired_wall_over_stock": {
+            "before": [
+              1.04328,
+              1.04174
+            ],
+            "lowering": [
+              1.02324,
+              1.02161
+            ],
+            "checked": [
+              1.00629,
+              0.99749
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16le_planar-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65878,
+          "stock_wall_ms": [
+            1.4654,
+            1.4834
+          ],
+          "paired_wall_over_stock": {
+            "before": [
+              1.00258,
+              0.9959
+            ],
+            "lowering": [
+              0.99796,
+              0.9932
+            ],
+            "checked": [
+              0.99963,
+              0.99121
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16be_planar-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65878,
+          "stock_wall_ms": [
+            1.4702,
+            1.4965
+          ],
+          "paired_wall_over_stock": {
+            "before": [
+              1.0376,
+              1.03331
+            ],
+            "lowering": [
+              1.02357,
+              1.01147
+            ],
+            "checked": [
+              0.99787,
+              0.99716
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16be_planar-16m",
+          "frames": 4194304,
+          "qualified_nut_bytes": 16806384,
+          "stock_wall_ms": [
+            20.8564,
+            20.8661
+          ],
+          "paired_wall_over_stock": {
+            "before": [
+              1.80087,
+              1.80371
+            ],
+            "lowering": [
+              1.49319,
+              1.5009
+            ],
+            "checked": [
+              1.01936,
+              1.01929
+            ]
+          }
+        }
+      ],
+      "public_avcodec_directions": 10,
+      "public_avcodec_arm_observations": 40
+    },
+    "pcm-xor": {
+      "jobs": 30,
+      "cpu": 68,
+      "machine": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "warmups": 4,
+      "rounds_per_window": 12,
+      "samples": 2160,
+      "cached_default_s": 3.510633871,
+      "first_focused_s": 0.673736365,
+      "timing_windows": {
+        "window-a": {
+          "receiver_wall_s": 11.967850032,
+          "cpu_ticks": {
+            "cpu68": [
+              669,
+              0,
+              527,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            "cpu69": [
+              0,
+              1,
+              1,
+              1195,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "window-b": {
+          "receiver_wall_s": 11.958411913,
+          "cpu_ticks": {
+            "cpu68": [
+              635,
+              0,
+              561,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "cpu69": [
+              0,
+              0,
+              0,
+              1196,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "products": {
+        "stock": {
+          "executable_bytes": 2418968,
+          "port_revision": "2d42ca9da21a63161383a41c791c901681660af7",
+          "core_revision": null,
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "runtime_revision": "2d42ca9da21a63161383a41c791c901681660af7"
+        },
+        "previous": {
+          "executable_bytes": 2427160,
+          "port_revision": "2d42ca9da21a63161383a41c791c901681660af7",
+          "core_revision": "d60d09cc5f594648dc12471b5d66fba8262e7265",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "runtime_revision": "d60d09cc5f594648dc12471b5d66fba8262e7265"
+        },
+        "checked": {
+          "executable_bytes": 2431256,
+          "port_revision": "2d42ca9da21a63161383a41c791c901681660af7",
+          "core_revision": "67502b0582e14c8f4125036549e55871c5a8fe30",
+          "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+          "runtime_revision": "67502b0582e14c8f4125036549e55871c5a8fe30"
+        }
+      },
+      "observations": [
+        {
+          "job": "pcm_s8-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 33053,
+          "stock_wall_ms": [
+            1.4439,
+            1.425
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.01335,
+              1.02089
+            ],
+            "checked": [
+              0.99977,
+              0.99766
+            ]
+          }
+        },
+        {
+          "job": "pcm_u8-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 33053,
+          "stock_wall_ms": [
+            1.429,
+            1.4299
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              0.99188,
+              0.99432
+            ],
+            "checked": [
+              0.99845,
+              1.00135
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65871,
+          "stock_wall_ms": [
+            1.47,
+            1.4695
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00231,
+              1.00221
+            ],
+            "checked": [
+              1.00563,
+              0.99765
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65871,
+          "stock_wall_ms": [
+            1.4727,
+            1.4758
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00111,
+              0.99209
+            ],
+            "checked": [
+              0.99993,
+              0.9921
+            ]
+          }
+        },
+        {
+          "job": "pcm_u16le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65871,
+          "stock_wall_ms": [
+            1.4745,
+            1.4746
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.02925,
+              1.03272
+            ],
+            "checked": [
+              0.99686,
+              0.99688
+            ]
+          }
+        },
+        {
+          "job": "pcm_u16be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65871,
+          "stock_wall_ms": [
+            1.468,
+            1.4691
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.05203,
+              1.04622
+            ],
+            "checked": [
+              1.00023,
+              0.99779
+            ]
+          }
+        },
+        {
+          "job": "pcm_u16be-16m",
+          "frames": 4194304,
+          "qualified_nut_bytes": 16806377,
+          "stock_wall_ms": [
+            20.2075,
+            20.2943
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.9845,
+              1.97286
+            ],
+            "checked": [
+              1.03941,
+              1.03675
+            ]
+          }
+        },
+        {
+          "job": "pcm_s24le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 98639,
+          "stock_wall_ms": [
+            1.616,
+            1.5695
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00131,
+              1.02053
+            ],
+            "checked": [
+              0.99973,
+              1.0206
+            ]
+          }
+        },
+        {
+          "job": "pcm_s24le-16m",
+          "frames": 4194304,
+          "qualified_nut_bytes": 25194985,
+          "stock_wall_ms": [
+            31.8227,
+            31.8893
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.15859,
+              1.15549
+            ],
+            "checked": [
+              1.16087,
+              1.15587
+            ]
+          }
+        },
+        {
+          "job": "pcm_s24be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 98639,
+          "stock_wall_ms": [
+            1.6095,
+            1.5879
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              0.99273,
+              1.01378
+            ],
+            "checked": [
+              1.00072,
+              1.01668
+            ]
+          }
+        },
+        {
+          "job": "pcm_u24le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 98639,
+          "stock_wall_ms": [
+            1.582,
+            1.5643
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              0.99383,
+              1.01952
+            ],
+            "checked": [
+              1.00099,
+              1.01542
+            ]
+          }
+        },
+        {
+          "job": "pcm_u24be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 98639,
+          "stock_wall_ms": [
+            1.5632,
+            1.5703
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.01481,
+              1.02097
+            ],
+            "checked": [
+              1.00711,
+              1.01747
+            ]
+          }
+        },
+        {
+          "job": "pcm_u24be-16m",
+          "frames": 4194304,
+          "qualified_nut_bytes": 25194985,
+          "stock_wall_ms": [
+            32.3735,
+            32.4463
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.13809,
+              1.13607
+            ],
+            "checked": [
+              1.14909,
+              1.14633
+            ]
+          }
+        },
+        {
+          "job": "pcm_s32le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 131407,
+          "stock_wall_ms": [
+            1.5941,
+            1.5848
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00075,
+              0.99402
+            ],
+            "checked": [
+              0.98432,
+              0.99484
+            ]
+          }
+        },
+        {
+          "job": "pcm_s32be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 131407,
+          "stock_wall_ms": [
+            1.575,
+            1.586
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00567,
+              1.0053
+            ],
+            "checked": [
+              1.02481,
+              1.0105
+            ]
+          }
+        },
+        {
+          "job": "pcm_s32be-16m",
+          "frames": 4194304,
+          "qualified_nut_bytes": 33583593,
+          "stock_wall_ms": [
+            28.0034,
+            27.965
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00498,
+              1.00414
+            ],
+            "checked": [
+              1.18214,
+              1.17911
+            ]
+          }
+        },
+        {
+          "job": "pcm_u32le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 131407,
+          "stock_wall_ms": [
+            1.5893,
+            1.6048
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.02125,
+              1.02787
+            ],
+            "checked": [
+              1.0109,
+              0.99487
+            ]
+          }
+        },
+        {
+          "job": "pcm_u32be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 131407,
+          "stock_wall_ms": [
+            1.5819,
+            1.5766
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.0117,
+              1.02897
+            ],
+            "checked": [
+              1.00447,
+              0.99626
+            ]
+          }
+        },
+        {
+          "job": "pcm_s64le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 262499,
+          "stock_wall_ms": [
+            1.7353,
+            1.744
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00419,
+              0.9958
+            ],
+            "checked": [
+              1.00598,
+              1.00424
+            ]
+          }
+        },
+        {
+          "job": "pcm_s64be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 262499,
+          "stock_wall_ms": [
+            1.7543,
+            1.7392
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              0.99876,
+              1.0029
+            ],
+            "checked": [
+              0.99444,
+              1.00778
+            ]
+          }
+        },
+        {
+          "job": "pcm_f32le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 131407,
+          "stock_wall_ms": [
+            1.5545,
+            1.5576
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              0.99878,
+              1.0068
+            ],
+            "checked": [
+              1.01178,
+              1.00586
+            ]
+          }
+        },
+        {
+          "job": "pcm_f32be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 131407,
+          "stock_wall_ms": [
+            1.5805,
+            1.5752
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              0.99481,
+              0.99415
+            ],
+            "checked": [
+              1.00403,
+              1.01052
+            ]
+          }
+        },
+        {
+          "job": "pcm_f32be-16m",
+          "frames": 4194304,
+          "qualified_nut_bytes": 33583593,
+          "stock_wall_ms": [
+            28.0549,
+            28.0308
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00035,
+              1.00391
+            ],
+            "checked": [
+              1.17711,
+              1.18059
+            ]
+          }
+        },
+        {
+          "job": "pcm_f64le-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 262499,
+          "stock_wall_ms": [
+            1.7653,
+            1.7599
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              0.99795,
+              0.99738
+            ],
+            "checked": [
+              1.0091,
+              1.0002
+            ]
+          }
+        },
+        {
+          "job": "pcm_f64be-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 262499,
+          "stock_wall_ms": [
+            1.7374,
+            1.7546
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00424,
+              0.99748
+            ],
+            "checked": [
+              1.00039,
+              0.99579
+            ]
+          }
+        },
+        {
+          "job": "pcm_s8_planar-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 33060,
+          "stock_wall_ms": [
+            1.4225,
+            1.4343
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.0076,
+              1.00726
+            ],
+            "checked": [
+              0.9964,
+              1.00321
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16le_planar-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65878,
+          "stock_wall_ms": [
+            1.4741,
+            1.4743
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00146,
+              0.99872
+            ],
+            "checked": [
+              1.00146,
+              1.00138
+            ]
+          }
+        },
+        {
+          "job": "pcm_s16be_planar-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 65878,
+          "stock_wall_ms": [
+            1.4678,
+            1.4702
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.0035,
+              1.00317
+            ],
+            "checked": [
+              1.00342,
+              1.00255
+            ]
+          }
+        },
+        {
+          "job": "pcm_s24le_planar-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 98646,
+          "stock_wall_ms": [
+            1.559,
+            1.5596
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.01933,
+              1.02018
+            ],
+            "checked": [
+              1.01591,
+              1.01269
+            ]
+          }
+        },
+        {
+          "job": "pcm_s32le_planar-64k",
+          "frames": 16384,
+          "qualified_nut_bytes": 131414,
+          "stock_wall_ms": [
+            1.5757,
+            1.5609
+          ],
+          "paired_wall_over_stock": {
+            "previous": [
+              1.00591,
+              1.00686
+            ],
+            "checked": [
+              1.0198,
+              1.00908
+            ]
+          }
+        }
+      ],
+      "public_avcodec_directions": 50,
+      "public_avcodec_arm_observations": 150
+    }
+  },
+  "cold_builds": {
+    "pcm-codecs-final/vive": {
+      "revision": "4b80a760700dbdd52987203cb86cbf95fd961cba",
+      "core_revision": "d60d09cc5f594648dc12471b5d66fba8262e7265",
+      "runtime_revision": "4b80a760700dbdd52987203cb86cbf95fd961cba",
+      "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "gcc",
+      "log_open_to_last_build_output_s": 29.1358,
+      "build_wall_s": 29.1457,
+      "executable_bytes": 2406680
+    },
+    "pcm-codecs-linear/stock": {
+      "revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08",
+      "core_revision": null,
+      "runtime_revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08",
+      "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "gcc",
+      "log_open_to_last_build_output_s": 97.7473,
+      "executable_bytes": 2402584
+    },
+    "pcm-codecs-linear/vive": {
+      "revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08",
+      "core_revision": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+      "runtime_revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08",
+      "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "gcc",
+      "log_open_to_last_build_output_s": 96.2433,
+      "executable_bytes": 2406680
+    },
+    "pcm-codecs-lowering/vive": {
+      "revision": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08",
+      "core_revision": "91294e762537b23c9a7308f3ad3b02c3ef105f2d",
+      "runtime_revision": "91294e762537b23c9a7308f3ad3b02c3ef105f2d",
+      "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "gcc",
+      "log_open_to_last_build_output_s": 0.424,
+      "build_wall_s": 0.4987,
+      "executable_bytes": 2406680
+    },
+    "pcm-codecs-previous/vive": {
+      "revision": "2d42ca9da21a63161383a41c791c901681660af7",
+      "core_revision": "d60d09cc5f594648dc12471b5d66fba8262e7265",
+      "runtime_revision": "d60d09cc5f594648dc12471b5d66fba8262e7265",
+      "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "gcc",
+      "log_open_to_last_build_output_s": 98.1633,
+      "executable_bytes": 2427160
+    },
+    "pcm-codecs-xor/stock": {
+      "revision": "2d42ca9da21a63161383a41c791c901681660af7",
+      "core_revision": null,
+      "runtime_revision": "2d42ca9da21a63161383a41c791c901681660af7",
+      "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "gcc",
+      "log_open_to_last_build_output_s": 98.3993,
+      "executable_bytes": 2418968
+    },
+    "pcm-codecs-xor/vive": {
+      "revision": "2d42ca9da21a63161383a41c791c901681660af7",
+      "core_revision": "67502b0582e14c8f4125036549e55871c5a8fe30",
+      "runtime_revision": "67502b0582e14c8f4125036549e55871c5a8fe30",
+      "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "gcc",
+      "log_open_to_last_build_output_s": 102.2592,
+      "executable_bytes": 2431256
+    }
+  },
+  "diagnosis": {
+    "a": {
+      "rounds": 8,
+      "cpu": 68,
+      "cases": {
+        "pcm_s32be": {
+          "qualified_nut_bytes": 33583593,
+          "paired_wall_over_stock": {
+            "stock": 1.0,
+            "previous": 1.00446,
+            "checked": 1.1767,
+            "zero-bias-word": 1.00456
+          }
+        },
+        "pcm_f32be": {
+          "qualified_nut_bytes": 33583593,
+          "paired_wall_over_stock": {
+            "stock": 1.0,
+            "previous": 1.00591,
+            "checked": 1.17978,
+            "zero-bias-word": 1.00272
+          }
+        },
+        "pcm_u32be": {
+          "qualified_nut_bytes": 33583593,
+          "paired_wall_over_stock": {
+            "stock": 1.0,
+            "previous": 1.1823,
+            "checked": 0.88695,
+            "zero-bias-word": 0.88628
+          }
+        },
+        "pcm_u16be": {
+          "qualified_nut_bytes": 16806377,
+          "paired_wall_over_stock": {
+            "stock": 1.0,
+            "previous": 1.95649,
+            "checked": 1.02686,
+            "zero-bias-word": 1.02518
+          }
+        }
+      }
+    },
+    "b": {
+      "rounds": 8,
+      "cpu": 68,
+      "cases": {
+        "pcm_s32be": {
+          "qualified_nut_bytes": 33583593,
+          "paired_wall_over_stock": {
+            "stock": 1.0,
+            "previous": 1.00236,
+            "checked": 1.17686,
+            "zero-bias-word": 1.00564
+          }
+        },
+        "pcm_f32be": {
+          "qualified_nut_bytes": 33583593,
+          "paired_wall_over_stock": {
+            "stock": 1.0,
+            "previous": 1.00108,
+            "checked": 1.17353,
+            "zero-bias-word": 1.0018
+          }
+        },
+        "pcm_u32be": {
+          "qualified_nut_bytes": 33583593,
+          "paired_wall_over_stock": {
+            "stock": 1.0,
+            "previous": 1.18466,
+            "checked": 0.88857,
+            "zero-bias-word": 0.88719
+          }
+        },
+        "pcm_u16be": {
+          "qualified_nut_bytes": 16806377,
+          "paired_wall_over_stock": {
+            "stock": 1.0,
+            "previous": 1.96253,
+            "checked": 1.03633,
+            "zero-bias-word": 1.0286
+          }
+        }
+      }
+    }
+  },
+  "source_roles": {
+    "public_base": "fc01098a76a842292696867386f403ade86cc680",
+    "port_files": 83,
+    "issuer_files": 584,
+    "qualification": "Cold public reconstruction matched all 667 original Git blobs. The four issuers rebuilt on Linux and ran checked PCM conversions and refusal cases."
+  }
+}
