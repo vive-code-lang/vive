@@ -22,11 +22,10 @@ def output(command, **kwargs):
 
 def archive(repo, revision, paths, destination):
     destination.mkdir(parents=True)
-    with subprocess.Popen(["git", "-C", repo, "archive", revision, "--", *paths],
-                          stdout=subprocess.PIPE) as git:
-        subprocess.run(["tar", "-xf", "-", "-C", destination], stdin=git.stdout, check=True)
-        if git.wait():
-            raise RuntimeError(f"Git could not export {revision} from {repo}")
+    with tempfile.TemporaryFile() as payload:
+        subprocess.run(["git", "-C", repo, "archive", revision, "--", *paths], stdout=payload, check=True)
+        payload.seek(0)
+        subprocess.run(["tar", "-xf", "-", "-C", destination], stdin=payload, check=True)
 
 
 def issuer(args, revision):
