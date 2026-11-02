@@ -1,0 +1,32 @@
+[
+  {
+    "id": "stdlib-btree-word-search-counters",
+    "source": "ea7b9863a:core/bench/btree-bounds/results/word-search/counts.tsv",
+    "title": "B-tree node visits and key probes for four within-node search policies",
+    "metrics": [
+      "B-tree nodes visited",
+      "key comparisons",
+      "endpoint result digest"
+    ],
+    "evidence": [
+      "ea7b9863a:core/bench/btree-bounds/variants.py",
+      "ea7b9863a:core/bench/btree-bounds/Workers.lean",
+      "benchmarks/studies/stdlib/btree_word_search/original/results/word-search/build.jsonl.gz",
+      "benchmarks/studies/stdlib/btree_word_search/original/results/word-search/counts.tsv",
+      "benchmarks/studies/stdlib/btree_word_search/README.md",
+      "benchmarks/studies/stdlib/btree_word_search/qualification-linux.json"
+    ],
+    "cases": [
+      "btree-bound-borrowed",
+      "btree-bound-cursor"
+    ],
+    "scope": "Counts entries to the checked tree_probe_ref comparator and visits to the node header of btree_bound on one complete map build, removal, refill, eight endpoint query sweeps and destruction. The binary, immediate-exact, ascending-linear and right-edge-linear policies run at 64, 4,096 and 65,536 keys in ordered and permuted query order. Build-only rows establish zero query probes. The counted programs have separate executables from the elapsed study.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_word_search/run.py"
+      ]
+    }
+  }
+]

@@ -1,0 +1,35 @@
+  set lo 0
+  eq count 0 -> choose last
+last:
+  sub hi count 1
+  add at base hi
+  call tree_probe_ref<K,V> nodes entries query at pair order else missing
+  eq order 1 -> equal_last unequal_last
+equal_last:
+  set lo hi
+  jump equal
+unequal_last:
+  drop pair
+  eq order 0 -> past linear
+past:
+  set lo count
+  jump choose
+linear:
+  lt lo hi else choose
+  add at base lo
+  call tree_probe_ref<K,V> nodes entries query at pair order else missing
+  eq order 1 -> equal unequal
+equal:
+  eq exclusive 0 -> found skip
+skip:
+  drop pair
+  eq reverse 0 -> after_equal choose
+after_equal:
+  add lo lo 1
+  jump choose
+unequal:
+  drop pair
+  eq order 0 -> advance choose
+advance:
+  add lo lo 1
+  jump linear

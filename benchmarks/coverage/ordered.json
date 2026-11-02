@@ -109,7 +109,7 @@
       "btree-bound-borrowed",
       "btree-bound-cursor"
     ],
-    "scope": "Both rows use the historical word-map sweep, prune and refill, then run two passes of forward/reverse, strict/inclusive endpoint queries. Git retains the original eight-pass measurements and per-node policy counters. The stock controls return the same observed endpoint in both rows.",
+    "scope": "Both rows use the historical word-map sweep, prune and refill, then run two passes of forward/reverse, strict/inclusive endpoint queries. The separate registered word-search counter repeats the original eight-pass node and comparator observations under all four policies. Git retains the accompanying uninstrumented elapsed study. The stock controls return the same observed endpoint in both rows.",
     "command": {
       "cwd": "core",
       "argv": [
@@ -117,7 +117,10 @@
         "bench/btree-bounds/check.py",
         "--sanitize"
       ]
-    }
+    },
+    "studies": [
+      "stdlib-btree-word-search-counters"
+    ]
   },
   {
     "source": "core/bench/btree-bounds/aux.vive",
