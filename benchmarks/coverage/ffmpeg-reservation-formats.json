@@ -170,5 +170,36 @@
         "port-stream-specifiers"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-mov-horizontal-fov",
+    "source": "8c927433:ports/ffmpeg/mov/hfov/read.vive",
+    "title": "Registered QuickTime horizontal FOV on open and trailer",
+    "metrics": [
+      "guest_instructions",
+      "retained_packet_bytes",
+      "complete_mov_bytes",
+      "stereo_side_data"
+    ],
+    "evidence": [
+      "8c927433:ports/ffmpeg/mov/hfov/read.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/mov-horizontal-fov/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/mov-horizontal-fov/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/mov-horizontal-fov/hfov-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original Apple spatial-video initialization and first media segment run through native and local checked FFmpeg. Callgrind marks only avformat_open_input or av_write_trailer plus AVIO flush. Independent observations compare packet fields, side data, complete retained packet and full MOV output after close. This is the historical horizontal-FOV subevent within the broader MOV/FLAC reservation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-mov-horizontal-fov",
+        "--rounds",
+        "1",
+        "--warmups",
+        "0"
+      ]
+    }
   }
 ]

@@ -1,0 +1,349 @@
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/mov/hfov/build.py
+@@ -0,0 +1,46 @@
++"""Build the registered QuickTime horizontal field-of-view reader and writer."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++
++
++def library(out, native, cc, runtime, sanitize=False, source=None, local_exports=True):
++    headers = out / 'include'
++    headers.mkdir(parents=True, exist_ok=True)
++    for name in ('mov_hfov.h', 'mov_hfov_read.h', 'mov_hfov_write.h'):
++        shutil.copyfile(HERE / name, headers / name)
++    groups = []
++    for direction, names in (('read', ('mov_hfov_read',)),
++                             ('write', ('mov_hfov_present', 'mov_hfov_write'))):
++        module = (source or HERE) / (direction + '.vive')
++        group = (module, names, (module,))
++        groups.append(group)
++        header = headers / ('mov_hfov_' + direction + '_roots.h')
++        if local_exports:
++            macro = 'VIVE_MOV_HFOV_' + direction.upper() + '_LOCAL'
++            header.write_text(f'#include {macro}\n')
++            embed_exports(header, native, runtime, macro, 'mov_hfov.h', [group])
++        else:
++            header.write_text('#include "mov_hfov.h"\n')
++    flags = ('-fsanitize=address,undefined', '-fno-sanitize-recover=all',
++             '-fno-omit-frame-pointer') if sanitize else ()
++    return archive_exports(out, native, runtime, cc, 'include/mov_hfov.h',
++                           'libvive_mov_hfov.a', groups, flags)
++
++
++if __name__ == '__main__':
++    import argparse
++    import os
++    parser = argparse.ArgumentParser(description=__doc__)
++    for name in ('out', 'native-c', 'runtime'):
++        parser.add_argument('--' + name, type=Path, required=True)
++    parser.add_argument('--cc', default=os.environ.get('CC', 'clang-18'))
++    parser.add_argument('--external', action='store_true')
++    parser.add_argument('--sanitize', action='store_true')
++    args = parser.parse_args()
++    print(library(args.out.resolve(), args.native_c.resolve(), args.cc, args.runtime.resolve(),
++                  args.sanitize, local_exports=not args.external))
+--- /dev/null
++++ b/ports/ffmpeg/mov/hfov/ffmpeg.patch
+@@ -0,0 +1,61 @@
++--- a/configure
+++++ b/configure
++@@ -375,4 +375,5 @@
+++  --enable-libvive-mov-hfov read and write QuickTime horizontal field of view with Vive [no]
++   --enable-vulkan-static   statically link to libvulkan [no]
++ 
++ Toolchain options:
++   --arch=ARCH              select architecture [$arch]
++@@ -2158,4 +2159,6 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_mov_hfov"
+++
++ HWACCEL_LIBRARY_LIST="
++     $HWACCEL_LIBRARY_NONFREE_LIST
++     libmfx
++     libvpl
++@@ -7215,3 +7218,5 @@
+++enabled libvive_mov_hfov && { require libvive_mov_hfov mov_hfov.h vive_mov_hfov_present -lvive_mov_hfov;
+++                             avformat_extralibs="$avformat_extralibs libvive_mov_hfov_extralibs"; }
++ for func in $MATH_FUNCS; do
++     eval check_mathfunc $func \${${func}_args:-1} $libm_extralibs
++ done
++--- a/libavformat/mov.c
+++++ b/libavformat/mov.c
++@@ -7209,6 +7209,9 @@
++ 
+++#if CONFIG_LIBVIVE_MOV_HFOV
+++#include "mov_hfov_read.h"
+++#else
++ static int mov_read_hfov(MOVContext *c, AVIOContext *pb, MOVAtom atom)
++ {
++     AVStream *st;
++     MOVStreamContext *sc;
++ 
++@@ -7233,6 +7236,7 @@
++     sc->stereo3d->horizontal_field_of_view.num = avio_rb32(pb);
++     sc->stereo3d->horizontal_field_of_view.den = 1000; // thousands of a degree
++ 
++     return 0;
++ }
+++#endif
++ 
++--- a/libavformat/movenc.c
+++++ b/libavformat/movenc.c
++@@ -2361,6 +2361,9 @@
++ 
+++#if CONFIG_LIBVIVE_MOV_HFOV
+++#include "mov_hfov_write.h"
+++#else
++ static void mov_write_hfov_tag(AVFormatContext *s, AVIOContext *pb,
++                               const AVStereo3D *stereo3d)
++ {
++     if (!stereo3d->horizontal_field_of_view.num)
++         return;
++@@ -2367,6 +2370,7 @@
++ 
++     avio_wb32(pb, 12); /* size */
++     ffio_wfourcc(pb, "hfov");
++     avio_wb32(pb, rescale_rational(stereo3d->horizontal_field_of_view, 1000));
++ }
+++#endif
++ 
+--- /dev/null
++++ b/ports/ffmpeg/mov/hfov/mov_hfov.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MOV_HFOV_H
++#define VIVE_MOV_HFOV_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_mov_hfov_read(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_mov_hfov_present(uint64_t);
++bool vive_mov_hfov_write(uint64_t, uint64_t, uint64_t);
++#endif
++bool ff_vive_hfov_existing(uint64_t, uint64_t *);
++bool ff_vive_hfov_allocate(uint64_t, uint64_t *);
++bool ff_vive_hfov_rb32(uint64_t, uint64_t *);
++bool ff_vive_hfov_assign(uint64_t, uint64_t, uint64_t);
++bool ff_vive_hfov_invalid_size(uint64_t, uint64_t);
++bool ff_vive_hfov_wb32(uint64_t, uint64_t);
++bool ff_vive_hfov_fourcc(uint64_t);
++bool ff_vive_hfov_rescale(uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/mov/hfov/mov_hfov_read.h
+@@ -0,0 +1,47 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "mov_hfov_read_roots.h"
++
++bool ff_vive_hfov_existing(uint64_t stream, uint64_t *stereo)
++{
++    MOVStreamContext *sc = (MOVStreamContext *)(uintptr_t)stream;
++    *stereo = (uintptr_t)sc->stereo3d;
++    return true;
++}
++
++bool ff_vive_hfov_allocate(uint64_t stream, uint64_t *stereo)
++{
++    MOVStreamContext *sc = (MOVStreamContext *)(uintptr_t)stream;
++    sc->stereo3d = av_stereo3d_alloc_size(&sc->stereo3d_size);
++    *stereo = (uintptr_t)sc->stereo3d;
++    return true;
++}
++
++bool ff_vive_hfov_rb32(uint64_t io, uint64_t *value)
++{
++    *value = avio_rb32((AVIOContext *)(uintptr_t)io);
++    return true;
++}
++
++bool ff_vive_hfov_assign(uint64_t stereo, uint64_t value, uint64_t scale)
++{
++    AVStereo3D *s = (AVStereo3D *)(uintptr_t)stereo;
++    s->horizontal_field_of_view = (AVRational){ (int32_t)value, (int)scale };
++    return true;
++}
++
++bool ff_vive_hfov_invalid_size(uint64_t context, uint64_t size)
++{
++    av_log((AVFormatContext *)(uintptr_t)context, AV_LOG_ERROR,
++           "Invalid size of hfov box: %"PRIu64"\n", size);
++    return true;
++}
++
++static int mov_read_hfov(MOVContext *c, AVIOContext *pb, MOVAtom atom)
++{
++    void *stream = c->fc->nb_streams ? c->fc->streams[c->fc->nb_streams - 1]->priv_data : NULL;
++    uint64_t no_memory;
++    if (!vive_mov_hfov_read((uintptr_t)c->fc, (uintptr_t)stream, (uintptr_t)pb,
++                            atom.size, &no_memory))
++        return AVERROR_INVALIDDATA;
++    return no_memory ? AVERROR(ENOMEM) : 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/mov/hfov/mov_hfov_write.h
+@@ -0,0 +1,28 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "mov_hfov_write_roots.h"
++
++bool ff_vive_hfov_wb32(uint64_t io, uint64_t value)
++{
++    avio_wb32((AVIOContext *)(uintptr_t)io, value);
++    return true;
++}
++
++bool ff_vive_hfov_fourcc(uint64_t io)
++{
++    ffio_wfourcc((AVIOContext *)(uintptr_t)io, "hfov");
++    return true;
++}
++
++bool ff_vive_hfov_rescale(uint64_t numerator, uint64_t denominator, uint64_t scale,
++                          uint64_t *value)
++{
++    AVRational q = { (int32_t)numerator, (int32_t)denominator };
++    *value = rescale_rational(q, (int)scale);
++    return true;
++}
++
++static void mov_write_hfov_tag(AVFormatContext *s, AVIOContext *pb, const AVStereo3D *stereo3d)
++{
++    AVRational q = stereo3d->horizontal_field_of_view;
++    vive_mov_hfov_write((uintptr_t)pb, (uint32_t)q.num, (uint32_t)q.den);
++}
+--- /dev/null
++++ b/ports/ffmpeg/mov/hfov/read.vive
+@@ -0,0 +1,34 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private foreign trusted nounwind proc existing c ff_vive_hfov_existing in stream:word stereo?:word ok = stereo err =
++private foreign trusted nounwind proc allocate c ff_vive_hfov_allocate in stream:word stereo?:word ok = stereo err =
++private foreign trusted nounwind proc rb32 c ff_vive_hfov_rb32 in io:word value?:word ok = value err =
++private foreign trusted nounwind proc assign c ff_vive_hfov_assign in stereo:word value:word scale:word ok = err =
++private foreign trusted nounwind proc invalid_size c ff_vive_hfov_invalid_size in context:word size:word ok = err =
++
++proc mov_hfov_read in context:word stream:word io:word size:word no_memory?:word ok = no_memory err =
++  locals stereo?:word value?:word
++  eq stream 0 -> done check_size
++check_size:
++  eq size 4 -> storage invalid
++storage:
++  call existing stream stereo ?
++  eq stereo 0 -> create read
++create:
++  drop stereo
++  call allocate stream stereo ?
++  eq stereo 0 -> no_space read
++read:
++  call rb32 io value ?
++  call assign stereo value 1000 ?
++done:
++  set no_memory 0
++  return ok
++invalid:
++  call invalid_size context size ?
++  return err
++no_space:
++  set no_memory 1
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/mov/hfov/write.vive
+@@ -0,0 +1,25 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private foreign trusted nounwind proc wb32 c ff_vive_hfov_wb32 in io:word value:word ok = err =
++private foreign trusted nounwind proc fourcc c ff_vive_hfov_fourcc in io:word ok = err =
++private foreign trusted nounwind proc rescale c ff_vive_hfov_rescale in numerator:word denominator:word scale:word value?:word ok = value err =
++
++proc mov_hfov_present in numerator:word ok = err =
++  eq numerator 0 -> empty present
++empty:
++  return err
++present:
++  return ok
++end
++
++proc mov_hfov_write in io:word numerator:word denominator:word ok = err =
++  locals value?:word
++  call mov_hfov_present numerator else done
++  call wb32 io 12 ?
++  call fourcc io ?
++  call rescale numerator denominator 1000 value ?
++  call wb32 io value ?
++done:
++  return ok
++end
