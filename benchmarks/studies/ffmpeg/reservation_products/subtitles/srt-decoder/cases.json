@@ -1,0 +1,182 @@
+[
+  {
+    "name": "srt-SubRip_capability_tester.srt",
+    "client": "resident",
+    "file": "SubRip_capability_tester.srt",
+    "original_file": "media/SubRip_capability_tester.srt",
+    "fate": "sub/SubRip_capability_tester.srt",
+    "args": [
+      "37",
+      "4",
+      "srt"
+    ],
+    "units": 148,
+    "unit": "subtitle cues across four lifetimes",
+    "toggled": false,
+    "controls": {
+      "native": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd",
+          "instrumented": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd"
+        }
+      },
+      "previous": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd",
+          "instrumented": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd"
+        }
+      },
+      "selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd",
+          "instrumented": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd"
+        }
+      },
+      "native-in-selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd",
+          "instrumented": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd"
+        }
+      }
+    }
+  },
+  {
+    "name": "srt-badsyntax.srt",
+    "client": "resident",
+    "file": "badsyntax.srt",
+    "original_file": "media/badsyntax.srt",
+    "fate": "sub/badsyntax.srt",
+    "args": [
+      "10",
+      "4",
+      "srt"
+    ],
+    "units": 40,
+    "unit": "subtitle cues across four lifetimes",
+    "toggled": false,
+    "controls": {
+      "native": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c",
+          "instrumented": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c"
+        }
+      },
+      "previous": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c",
+          "instrumented": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c"
+        }
+      },
+      "selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c",
+          "instrumented": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c"
+        }
+      },
+      "native-in-selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c",
+          "instrumented": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c"
+        }
+      }
+    }
+  },
+  {
+    "name": "subrip-SubRip_capability_tester.srt",
+    "client": "resident",
+    "file": "SubRip_capability_tester.srt",
+    "original_file": "media/SubRip_capability_tester.srt",
+    "fate": "sub/SubRip_capability_tester.srt",
+    "args": [
+      "37",
+      "4",
+      "subrip"
+    ],
+    "units": 148,
+    "unit": "subtitle cues across four lifetimes",
+    "toggled": false,
+    "controls": {
+      "native": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd",
+          "instrumented": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd"
+        }
+      },
+      "previous": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd",
+          "instrumented": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd"
+        }
+      },
+      "selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd",
+          "instrumented": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd"
+        }
+      },
+      "native-in-selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd",
+          "instrumented": "6eb11dc265cd422c754e0a53ade899b08ed0bd0a40f4aef477b872b17b17a4cd"
+        }
+      }
+    }
+  },
+  {
+    "name": "subrip-badsyntax.srt",
+    "client": "resident",
+    "file": "badsyntax.srt",
+    "original_file": "media/badsyntax.srt",
+    "fate": "sub/badsyntax.srt",
+    "args": [
+      "10",
+      "4",
+      "subrip"
+    ],
+    "units": 40,
+    "unit": "subtitle cues across four lifetimes",
+    "toggled": false,
+    "controls": {
+      "native": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c",
+          "instrumented": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c"
+        }
+      },
+      "previous": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c",
+          "instrumented": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c"
+        }
+      },
+      "selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c",
+          "instrumented": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c"
+        }
+      },
+      "native-in-selected": {
+        "cohort": "output-1",
+        "outputs": {
+          "native": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c",
+          "instrumented": "ce1afbcdfe69a8a227c8c0255f6a78fb9e903ae82196d863fdc0e66732797d3c"
+        }
+      }
+    }
+  }
+]
