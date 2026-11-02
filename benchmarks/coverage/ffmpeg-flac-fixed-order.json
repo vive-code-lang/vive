@@ -1,0 +1,39 @@
+[
+  {
+    "id": "ffmpeg-port-flac-fixed-order",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/flac-fixed-order/study.json",
+    "title": "FLAC fixed-order decoding in the public strict and private plane registrations",
+    "metrics": [
+      "registered_checked_entry_instructions",
+      "fixed_predictor_own_instructions",
+      "fixed_predictor_calls",
+      "resident_elapsed_ns",
+      "resident_cpu_ns",
+      "complete_pcm_bytes",
+      "nativec_export_guest_instructions",
+      "generated_c_bytes",
+      "object_bytes",
+      "elf_text_bytes",
+      "gnu_size_text_bytes",
+      "archive_bytes",
+      "weighted_resident_wall_ns"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/flac-fixed-order/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/flac-fixed-order/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/flac-fixed-order/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/flac-fixed-order/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/flac-fixed-order/results/samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Decode four original FATE WAV-derived FLAC packet tapes with strict and channel-plane providers. Separate registered entry and fixed-worker guest instructions, nativeC issuance, generated C and ELF/archive sizes, weighted AVCodec elapsed and CPU time. Compare literal-order, extent, ordinary caller, direct caller and copied-header controls under their matching compilation flags.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-flac-fixed-order"
+      ]
+    }
+  }
+]

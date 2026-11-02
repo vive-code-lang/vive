@@ -1,0 +1,1889 @@
+--- a/core/std/ascii.vive
++++ /dev/null
+@@ -1,60 +0,0 @@
+-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-import storage
+-
+-proc ascii_skip_space in src:bytes at:word next:word ok = err =
+-  locals pos:word size:word c:word ctl:word
+-  bytes.len size src
+-  set pos at
+-loop: lt pos size -> read done
+-read: bytes.read c src pos u8 ?
+-  eq c 32 -> space control
+-control: sub ctl c 9
+-  lt ctl 5 -> space done
+-space: add pos pos 1
+-  jump loop
+-done: set next pos
+-  return ok
+-end
+-
+-private proc ascii_scan_uint in src:bytes at:word limit:word saturate:word next?:word value?:word overflow?:word ok = next value overflow err =
+-  locals pos:word size:word c:word digit:word max_prefix:word last_digit:word n:word large:word
+-  bytes.len size src
+-  divmod max_prefix last_digit limit 10 ?
+-  set pos at
+-  set n 0
+-  set large 0
+-loop: lt pos size -> read finish
+-read: bytes.read c src pos u8 ?
+-  sub digit c 48
+-  lt digit 10 -> append finish
+-append: lt n max_prefix -> decimal threshold
+-threshold: eq n max_prefix -> last clamp
+-last: le digit last_digit -> decimal clamp
+-decimal: mul n n 10
+-  add n n digit
+-  jump advance
+-clamp: eq saturate 0 -> refuse capped
+-capped: set n limit
+-  set large 1
+-advance: add pos pos 1
+-  jump loop
+-finish: lt at pos ?
+-  set next pos
+-  set value n
+-  set overflow large
+-  return ok
+-refuse: return err
+-end
+-
+-# Consume the entire decimal field and report whether its value exceeded limit.
+-proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+-  call ascii_scan_uint src at limit 1 next value overflow ?
+-  return ok
+-end
+-
+-# Refuse at the first overflowing digit, leaving both outputs vacant.
+-proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok = next value err =
+-  locals overflow?:word
+-  call ascii_scan_uint src at limit 0 next value overflow ?
+-  return ok
+-end
+--- a/core/std/bit_count.vive
++++ /dev/null
+@@ -1,21 +0,0 @@
+-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-import storage
+-
+-# Count set bits in a 64-bit word. Sum adjacent one-, two- and four-bit
+-# counts, then collect the eight byte counts in the high product byte.
+-proc bits_count_ones in value:word count?:word ok = count err =
+-  locals high:word low:word
+-  shr high value 1
+-  and high high 0x5555555555555555
+-  sub low value high
+-  shr high low 2
+-  and high high 0x3333333333333333
+-  and low low 0x3333333333333333
+-  add low low high
+-  shr high low 4
+-  add low low high
+-  and low low 0x0f0f0f0f0f0f0f0f
+-  mul low low 0x0101010101010101
+-  shr count low 56
+-  return ok
+-end
+--- a/core/std/byte_copy.vive
++++ /dev/null
+@@ -1,25 +0,0 @@
+-import byte_io.vive
+-
+-map byte_copy_bulk u8 u8 word_identity
+-
+-# Copy into the destination prefix. A short destination keeps every byte.
+-proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
+-  locals size:word value:word
+-  bytes.len size src
+-  eq size 8 -> word check_four
+-check_four:
+-  eq size 4 -> half bulk
+-word:
+-  bytes.read value src 0 u64le ?
+-  bytes.write dst 0 u64le value ?
+-  set count 8
+-  return ok
+-half:
+-  bytes.read value src 0 u32le ?
+-  bytes.write dst 0 u32le value ?
+-  set count 4
+-  return ok
+-bulk:
+-  call byte_copy_bulk src dst count ?
+-  return ok
+-end
+--- a/core/std/byte_ranges.vive
++++ /dev/null
+@@ -1,110 +0,0 @@
+-import byte_copy.vive
+-
+-# The parent call split the same buffer at a shared boundary. The two
+-# disjoint windows can use the normal checked bulk-copy implementation.
+-private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
+-  locals written:word
+-  call byte_copy src[a,count] dst[b,count] written ?
+-  return ok
+-end
+-
+-# Move within a single mutable view. Validate both complete ranges before
+-# writing, including when their starts coincide or the length is zero.
+-proc byte_move in data:mutbytes src:word dst:word count:word ok = err =
+-  locals n:word room:word gap:word a:word b:word left:word value:word zero:word
+-  bytes.len n data
+-  le src n else invalid
+-  sub room n src
+-  le count room else invalid
+-  le dst n else invalid
+-  sub room n dst
+-  le count room else invalid
+-  eq src dst -> done separate
+-separate:
+-  eq count 0 -> done short_word
+-short_word:
+-  eq count 8 -> word short_half
+-short_half:
+-  eq count 4 -> half direction
+-word:
+-  bytes.read value data src u64le ?
+-  bytes.write data dst u64le value ?
+-  return ok
+-half:
+-  bytes.read value data src u32le ?
+-  bytes.write data dst u32le value ?
+-  return ok
+-direction:
+-  set zero 0
+-  set left count
+-  lt src dst -> right leftward
+-right:
+-  sub gap dst src
+-  lt gap count -> backward disjoint_right
+-disjoint_right:
+-  call byte_move_disjoint data[0,dst] data[dst,count] src zero count ?
+-  return ok
+-leftward:
+-  sub gap src dst
+-  lt gap count -> forward disjoint_left
+-disjoint_left:
+-  call byte_move_disjoint data[src,count] data[0,src] zero dst count ?
+-  return ok
+-forward:
+-  set a src
+-  set b dst
+-front:
+-  eq left 0 -> done front_byte
+-front_byte:
+-  bytes.load value data a ?
+-  bytes.store data b value ?
+-  add a a 1
+-  add b b 1
+-  sub left left 1
+-  jump front
+-backward:
+-  add a src count
+-  add b dst count
+-back:
+-  eq left 0 -> done back_byte
+-back_byte:
+-  sub a a 1
+-  sub b b 1
+-  bytes.load value data a ?
+-  bytes.store data b value ?
+-  sub left left 1
+-  jump back
+-done:
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-private proc byte_fill_view in data:mutbytes value:word ok = err =
+-  locals n:word i:word tile:word
+-  bytes.len n data
+-  eq n 8 -> word scalar
+-word:
+-  mul tile value 0x0101010101010101
+-  bytes.write data 0 u64le tile ?
+-  return ok
+-scalar:
+-  set i 0
+-loop:
+-  lt i n else done
+-  bytes.store data i value ?
+-  add i i 1
+-  jump loop
+-done:
+-  return ok
+-end
+-
+-# Fill a checked subwindow with one byte. A bad value or range leaves all
+-# bytes untouched. The implementation does not read the existing contents.
+-proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+-  le value 255 else invalid
+-  call byte_fill_view data[first,count] value ?
+-  return ok
+-invalid:
+-  return err
+-end
+--- a/core/std/byte_search.vive
++++ /dev/null
+@@ -1,84 +0,0 @@
+-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-import storage
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
+-
+-# Find the first byte equal to value at or after start, or return the length.
+-proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+-  locals n:word pos:word room:word pattern:word mask:word next:word later:word byte:word
+-  bytes.len n src
+-  lt start n -> range absent
+-range: lt value 256 -> search absent
+-search: mul pattern value 0x0101010101010101
+-  set pos start
+-  set mask 0
+-  set later 0
+-block: sub room n pos
+-  lt room 16 -> last pair
+-pair: call byte_match_mask src pos pattern mask ?
+-  eq mask 0 -> second hit
+-second: add next pos 8
+-  call byte_match_mask src next pattern later ?
+-  eq later 0 -> advance later_hit
+-later_hit: set pos next
+-  set mask later
+-  jump hit
+-advance: add pos pos 16
+-  jump block
+-last: lt room 8 -> tail single_word
+-single_word: call byte_match_mask src pos pattern mask ?
+-  eq mask 0 -> advance_tail hit
+-advance_tail: add pos pos 8
+-  jump tail
+-hit: ctz byte mask
+-  shr byte byte 3
+-  add at pos byte
+-  return ok
+-tail: lt pos n -> single absent
+-single: bytes.load byte src pos ?
+-  eq byte value -> found advance_byte
+-advance_byte: add pos pos 1
+-  jump tail
+-found: set at pos
+-  return ok
+-absent: set at n
+-  return ok
+-end
+-
+-# Return the length after removing trailing copies of value.
+-proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+-  locals n:word pos:word repeated:word lanes:word count:word
+-  bytes.len n src
+-  eq n 0 -> done first
+-first: sub pos n 1
+-  bytes.load lanes src pos ?
+-  eq lanes value -> scan done
+-scan: mul repeated value 0x0101010101010101
+-trimmed: set n pos
+-  lt n 8 -> tail wide
+-wide: sub pos n 8
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes repeated
+-  eq lanes 0 -> trimmed partial
+-  # The last byte is the high lane of this little-endian word.
+-partial: clz count lanes
+-  shr count count 3
+-  sub n n count
+-  jump done
+-tail: eq n 0 -> done last
+-last: sub pos n 1
+-  bytes.load lanes src pos ?
+-  eq lanes value -> trimmed done
+-done: set used n
+-  return ok
+-end
+--- a/core/std/crc32_step.vive
++++ /dev/null
+@@ -1,20 +0,0 @@
+-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-import storage
+-
+-# Advance the input word by eight reflected IEEE CRC32 steps with polynomial
+-# 0xedb88320. The same recurrence applies above the byte-table range.
+-proc crc32_ieee_step8 in value:word ok = err =
+-  tabulate u32 256
+-  locals bit:word rounds:word
+-  set rounds 8
+-loop:
+-  and bit value 1
+-  shr value value 1
+-  eq bit 0 -> advance feedback
+-feedback:
+-  xor value value 0xedb88320
+-advance:
+-  sub rounds rounds 1
+-  eq rounds 0 -> done loop
+-done: return ok
+-end
+--- a/core/std/word_align.vive
++++ /dev/null
+@@ -1,13 +0,0 @@
+-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-import storage
+-
+-# Compute (value + mask) & ~mask, refusing overflow before adding.
+-# The mask may contain any combination of bits.
+-proc word_round_mask in value:word mask:word result?:word ok = result err =
+-  locals inverse:word sum:word
+-  xor inverse mask 0xffffffffffffffff
+-  le value inverse ?
+-  add sum value mask
+-  and result sum inverse
+-  return ok
+-end
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ /dev/null
+@@ -1,51 +0,0 @@
+-"""Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+-from pathlib import Path
+-import shutil
+-import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+-
+-
+-def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
+-    """Build the external roots using exactly the declaring modules granted by each group."""
+-    objects = []
+-    for source, names, grants in groups:
+-        trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
+-            subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+-                            directory / header, '-c', c, '-o', obj], check=True)
+-            objects.append(obj)
+-    archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
+-    return archive
+-
+-
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
+-    directory = adapter.parent / (adapter.stem + '_exports')
+-    directory.mkdir(exist_ok=True)
+-    for name in ('values.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+-
+-    command = [native, 'export-local', '--host-prototypes']
+-    for index, (source, names, trusted) in enumerate(groups):
+-        if index:
+-            command.append('--from')
+-        command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
+-        grants = (source,) if trusted is True else trusted or ()
+-        for module in grants:
+-            command.extend(('--trust-foreign-module', module))
+-    with (directory / 'checked.h').open('wb') as output:
+-        subprocess.run(command, stdout=output, check=True)
+-    shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+-    body = adapter.read_text()
+-    adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+-                       f'#define {include_macro} "{directory.name}/local.h"\n' + body)
+--- a/ports/ffmpeg/flac_stream.vive
++++ /dev/null
+@@ -1,323 +0,0 @@
+-import flac_framing.vive
+-
+-# Native FLAC begins with fLaC and one 34-byte STREAMINFO. The remaining
+-# metadata blocks have independent 24-bit byte counts; only Vorbis comments
+-# need to be retained for WAVE speaker layout.
+-proc flac_stream_start in src:bytes channels?:word rate?:word bps?:word maxBlock?:word declared?:word mask?:word last?:word ok = channels rate bps maxBlock declared mask last err =
+-  locals ch:word hz:word bits:word block:word header:word samples:word layout:word
+-  call flac_stream_fields src ch hz bits block header ?
+-  call flac_total_samples src samples ?
+-  set layout ch
+-  call flac_layout_default layout ?
+-  set channels ch
+-  set rate hz
+-  set bps bits
+-  set maxBlock block
+-  set declared samples
+-  set mask layout
+-  shr last header 7
+-  return ok
+-end
+-
+-proc flac_stream_block in src:bytes kind?:word length?:word last?:word ok = kind length last err =
+-  locals header:word tag:word size:word
+-  bytes.load header src 0 ?
+-  and tag header 127
+-  lt 0 tag ?
+-  lt tag 127 ?
+-  bytes.read size src 1 u24be else invalid
+-  set kind tag
+-  set length size
+-  shr last header 7
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-# src is a cumulative prefix starting at the sync code. Set the 128-byte
+-# state to zero for each new frame. An incomplete frame commits its cursor
+-# and gives a safe absolute lower bound for the next read. A complete frame
+-# publishes its exact extent only after validating padding and the CRC.
+-proc flac_stream_packet in src:bytes state:mutbytes channels:word rate:word bps:word maxBlock:word used?:word needed?:word ok = used needed err =
+-  locals stage:word pos:word block:word mode:word plane:word depth:word kind:word order:word
+-  locals paramBits:word parts:word partSize:word part:word remaining:word param:word zeros:word
+-  locals n:word start:word field:word value:word work:word target:word cap:word ready:word
+-  locals strategy:word number:word first:word firstBlock:word firstMode:word endPos:word consumed:word
+-  bytes.len n state
+-  le 128 n ?
+-  bytes.len n src
+-  le n 0x1fffffffffffffff ?
+-  bytes.read stage state 0 u64le else invalid
+-  bytes.read pos state 8 u64le else invalid
+-  bytes.read block state 16 u64le else invalid
+-  bytes.read mode state 24 u64le else invalid
+-  bytes.read plane state 32 u64le else invalid
+-  bytes.read depth state 40 u64le else invalid
+-  bytes.read kind state 48 u64le else invalid
+-  bytes.read order state 56 u64le else invalid
+-  bytes.read paramBits state 64 u64le else invalid
+-  bytes.read parts state 72 u64le else invalid
+-  bytes.read partSize state 80 u64le else invalid
+-  bytes.read part state 88 u64le else invalid
+-  bytes.read remaining state 96 u64le else invalid
+-  bytes.read param state 104 u64le else invalid
+-  bytes.read zeros state 112 u64le else invalid
+-  set start 0
+-  eq stage 0 -> header resume
+-resume:
+-  # These are the RFC maxima of a reachable checkpoint. Bound externally
+-  # supplied state before using its counts or shifts.
+-  le 1 channels ?
+-  le channels 8 ?
+-  le 4 bps ?
+-  le bps 32 ?
+-  le 1 block ?
+-  le block maxBlock ?
+-  le maxBlock 65535 ?
+-  le plane channels ?
+-  le mode 10 ?
+-  le depth 33 ?
+-  le order 32 ?
+-  le paramBits 5 ?
+-  le parts block ?
+-  le part parts ?
+-  le partSize block ?
+-  le remaining block ?
+-  le param 31 ?
+-  le zeros 0xfffffffe ?
+-  le pos 0x3fffffffffffffff ?
+-  eq stage 1 -> subheader was_wasted
+-was_wasted:
+-  eq stage 2 -> wasted was_lpc
+-was_lpc:
+-  eq stage 3 -> lpc was_method
+-was_method:
+-  eq stage 4 -> method was_partition
+-was_partition:
+-  eq stage 5 -> partition was_escape
+-was_escape:
+-  eq stage 6 -> escape was_quotient
+-was_quotient:
+-  eq stage 7 -> quotient was_remainder
+-was_remainder:
+-  eq stage 8 -> remainder was_footer
+-was_footer:
+-  eq stage 9 ?
+-  jump footer
+-header:
+-  call flac_parse_frame_header src start channels rate bps maxBlock firstBlock firstMode strategy number first -> header_ok header_short
+-header_short:
+-  # Even the largest coded number and block/rate extras fit a 16-byte header.
+-  lt n 16 ?
+-  add target n 1
+-  jump save
+-header_ok:
+-  set block firstBlock
+-  set mode firstMode
+-  shl pos first 3
+-  set plane 0
+-next_plane:
+-  set stage 1
+-subheader:
+-  set field 8
+-  add target pos field
+-  call bits_read src pos field value else need_bits
+-  lt value 128 ?
+-  shr kind value 1
+-  set depth bps
+-  eq mode 9 -> check_first check_second
+-check_first:
+-  eq plane 0 -> side subflags
+-check_second:
+-  eq plane 1 -> check_mode subflags
+-check_mode:
+-  eq mode 8 -> side check_mid
+-check_mid:
+-  eq mode 10 -> side subflags
+-side:
+-  add depth depth 1
+-subflags:
+-  and work value 1
+-  drop value
+-  eq work 0 -> subbody start_wasted
+-start_wasted:
+-  set stage 2
+-  set zeros 0
+-wasted:
+-  le 2 depth ?
+-  sub cap depth 2
+-  call bits_unary_continue src pos cap zeros ready ?
+-  eq ready 0 -> need_prefix trim
+-trim:
+-  drop ready
+-  sub depth depth zeros
+-  sub depth depth 1
+-subbody:
+-  eq kind 0 -> constant check_verbatim
+-constant:
+-  add pos pos depth
+-  jump finish_plane
+-check_verbatim:
+-  eq kind 1 -> verbatim is_fixed
+-verbatim:
+-  mul work block depth
+-  add pos pos work
+-  jump finish_plane
+-is_fixed:
+-  le 8 kind ?
+-  le kind 12 -> fixed is_lpc
+-fixed:
+-  sub order kind 8
+-  le order block ?
+-  mul work order depth
+-  add pos pos work
+-  jump start_method
+-is_lpc:
+-  le 32 kind ?
+-  sub order kind 31
+-  le order block ?
+-  mul work order depth
+-  add pos pos work
+-  set stage 3
+-lpc:
+-  set field 9
+-  add target pos field
+-  call bits_read src pos field value else need_bits
+-  and work value 31
+-  le work 15 ?
+-  shr work value 5
+-  lt work 15 ?
+-  add work work 1
+-  mul work work order
+-  add pos pos work
+-  drop value
+-start_method:
+-  set stage 4
+-method:
+-  set field 6
+-  add target pos field
+-  call bits_read src pos field value else need_bits
+-  shr work value 4
+-  le work 1 ?
+-  add paramBits work 4
+-  and work value 15
+-  shl parts 1 work
+-  sub field parts 1
+-  and field block field
+-  eq field 0 ?
+-  shr partSize block work
+-  le order partSize ?
+-  set part 0
+-  drop value
+-start_partition:
+-  set stage 5
+-partition:
+-  lt part parts -> parameter finish_plane
+-parameter:
+-  add target pos paramBits
+-  call bits_read src pos paramBits value else need_bits
+-  set param value
+-  drop value
+-  set remaining partSize
+-  eq part 0 -> warmups coding
+-warmups:
+-  sub remaining remaining order
+-coding:
+-  shl work 1 paramBits
+-  sub work work 1
+-  eq param work -> start_escape symbol
+-start_escape:
+-  set stage 6
+-escape:
+-  set field 5
+-  add target pos field
+-  call bits_read src pos field value else need_bits
+-  mul work value remaining
+-  add pos pos work
+-  drop value
+-  jump next_partition
+-symbol:
+-  eq remaining 0 -> next_partition start_quotient
+-start_quotient:
+-  set zeros 0
+-  set stage 7
+-quotient:
+-  lt 0 remaining ?
+-  le param 30 ?
+-  shr cap 0xfffffffe param
+-  call bits_unary_continue src pos cap zeros ready ?
+-  eq ready 0 -> need_rice begin_remainder
+-begin_remainder:
+-  drop ready
+-  set stage 8
+-remainder:
+-  lt 0 remaining ?
+-  le param 30 ?
+-  add target pos param
+-  call bits_read src pos param value else need_rice
+-  shl work zeros param
+-  add work work value
+-  le work 0xfffffffe ?
+-  drop value
+-  sub remaining remaining 1
+-  jump symbol
+-next_partition:
+-  add part part 1
+-  jump start_partition
+-finish_plane:
+-  add plane plane 1
+-  lt plane channels -> next_plane start_footer
+-start_footer:
+-  set stage 9
+-footer:
+-  add endPos pos 7
+-  shr endPos endPos 3
+-  add target endPos 2
+-  le target n -> verify save
+-verify:
+-  sub field 0 pos
+-  and field field 7
+-  call bits_read src pos field value ?
+-  eq value 0 ?
+-  call flac_frame_footer src start endPos consumed ?
+-  set used consumed
+-  set needed 0
+-  return ok
+-need_prefix:
+-  add target pos 1
+-  jump need_bits
+-need_rice:
+-  # The unfinished partition requires at least a unary stop bit and param
+-  # remainder bits for each remaining symbol, in addition to the frame CRC.
+-  add work param 1
+-  mul work work remaining
+-  add target pos work
+-  eq stage 7 -> need_bits after_unary
+-after_unary:
+-  sub target target 1
+-need_bits:
+-  add target target 7
+-  shr target target 3
+-  add target target 2
+-save:
+-  bytes.write state 0 u64le stage else invalid
+-  bytes.write state 8 u64le pos else invalid
+-  bytes.write state 16 u64le block else invalid
+-  bytes.write state 24 u64le mode else invalid
+-  bytes.write state 32 u64le plane else invalid
+-  bytes.write state 40 u64le depth else invalid
+-  bytes.write state 48 u64le kind else invalid
+-  bytes.write state 56 u64le order else invalid
+-  bytes.write state 64 u64le paramBits else invalid
+-  bytes.write state 72 u64le parts else invalid
+-  bytes.write state 80 u64le partSize else invalid
+-  bytes.write state 88 u64le part else invalid
+-  bytes.write state 96 u64le remaining else invalid
+-  bytes.write state 104 u64le param else invalid
+-  bytes.write state 112 u64le zeros else invalid
+-  set used 0
+-  set needed target
+-  return ok
+-invalid:
+-  return err
+-end
+--- a/ports/ffmpeg/png.vive
++++ /dev/null
+@@ -1,451 +0,0 @@
+-import storage
+-
+-# W3C PNG §9. Byte lanes are independent within each scanline. A lane starts
+-# with a zero left byte and a zero upper-left byte. Arithmetic wraps at 8 bits.
+-private proc png_row_shape in n:word capacity:word kind:word bpp:word ok = err =
+-  le kind 4 else invalid
+-  le bpp n else invalid
+-  le n capacity else invalid
+-  eq bpp 6 -> valid other
+-other:
+-  eq bpp 8 -> valid small
+-small:
+-  le 1 bpp else invalid
+-  le bpp 4 else invalid
+-valid:
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-# Paeth distances are |b-c|, |a-c| and |a+b-2c|. Ties choose left, up,
+-# then upper-left. Each unsigned difference is selected before it is used.
+-private proc png_paeth in a:word b:word c:word prediction?:word ok = prediction err =
+-  locals pa:word pb:word pc:word ab:word cc:word positive:word negative:word nearest:word
+-  sub positive b c
+-  sub negative c b
+-  select.le pa c b positive negative
+-  sub positive a c
+-  sub negative c a
+-  select.le pb c a positive negative
+-  add ab a b
+-  add cc c c
+-  sub positive ab cc
+-  sub negative cc ab
+-  select.le pc cc ab positive negative
+-  select.le nearest pb pc pb pc
+-  select.le prediction pb pc b c
+-  select.le prediction pa nearest a prediction
+-  return ok
+-end
+-
+-private proc png_pixel in kind:word left:word above:word corner:word value:word ok = err =
+-  locals prediction:word
+-  eq kind 0 -> done sub_filter
+-sub_filter:
+-  eq kind 1 -> sub_filter_value up_filter
+-sub_filter_value:
+-  set prediction left
+-  jump reconstruct
+-up_filter:
+-  eq kind 2 -> up_filter_value other_filter
+-up_filter_value:
+-  set prediction above
+-  jump reconstruct
+-other_filter:
+-  eq kind 3 -> average paeth
+-average:
+-  add prediction left above
+-  shr prediction prediction 1
+-  jump reconstruct
+-paeth:
+-  call png_paeth left above corner prediction else invalid
+-reconstruct:
+-  add value value prediction
+-  and value value 255
+-done:
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-# An empty previous view denotes the first row. For all other rows the
+-# filtered source, prior reconstructed row and output are disjoint loans.
+-private proc png_general in src:bytes previous:bytes dst:mutbytes kind:word bpp:word written?:word ok = written err =
+-  locals n:word cap:word previous_n:word limit:word lane:word i:word left:word above:word corner:word value:word
+-  bytes.len n src
+-  bytes.len cap dst
+-  call png_row_shape n cap kind bpp else invalid
+-  bytes.len previous_n previous
+-  eq previous_n 0 -> start has_previous
+-has_previous:
+-  le n previous_n else invalid
+-start:
+-  sub limit n bpp
+-  set lane 0
+-lane_start:
+-  set i lane
+-  set left 0
+-  set corner 0
+-pixel:
+-  eq previous_n 0 -> first_row prior
+-first_row:
+-  set above 0
+-  jump residual
+-prior:
+-  bytes.load above previous i else invalid
+-residual:
+-  bytes.load value src i else invalid
+-  call png_pixel kind left above corner value else invalid
+-  bytes.store dst i value else invalid
+-  set left value
+-  set corner above
+-  drop value
+-  drop above
+-  lt i limit -> step next_lane
+-step:
+-  add i i bpp
+-  jump pixel
+-next_lane:
+-  add lane lane 1
+-  lt lane bpp -> lane_start done
+-done:
+-  set written n
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-# row initially contains the previous reconstructed row. Consume each upper
+-# byte before replacing it; the saved corner is used by the next pixel in
+-# that lane. The source residuals never overlap the mutable row.
+-private proc png_general_inplace in src:bytes row:mutbytes kind:word bpp:word written?:word ok = written err =
+-  locals n:word cap:word limit:word lane:word i:word left:word above:word corner:word value:word
+-  bytes.len n src
+-  bytes.len cap row
+-  call png_row_shape n cap kind bpp else invalid
+-  sub limit n bpp
+-  set lane 0
+-lane_start:
+-  set i lane
+-  set left 0
+-  set corner 0
+-pixel:
+-  bytes.load above row i else invalid
+-  bytes.load value src i else invalid
+-  call png_pixel kind left above corner value else invalid
+-  bytes.store row i value else invalid
+-  set left value
+-  set corner above
+-  drop value
+-  drop above
+-  lt i limit -> step next_lane
+-step:
+-  add i i bpp
+-  jump pixel
+-next_lane:
+-  add lane lane 1
+-  lt lane bpp -> lane_start done
+-done:
+-  set written n
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-
+-
+-# Pack input bytes 0,2,1,3 into the low eight bits of four 16-bit lanes.
+-private proc png_spread4 in packed:word wide?:word ok = wide err =
+-  shl wide packed 24
+-  xor wide wide packed
+-  and wide wide 0x00ff00ff00ff00ff
+-  return ok
+-end
+-
+-# Widened lanes have no cross-lane carry. A biased difference yields one
+-# comparison bit per lane; multiply those bits by 255 to select whole bytes.
+-private proc png_paeth4 in a:word b:word c:word p?:word ok = p err =
+-  locals mask:word diff:word lo:word hi:word base:word higher:word lower:word
+-  xor mask a 0x8000800080008000
+-  sub mask mask b
+-  and mask mask 0x8000800080008000
+-  shr mask mask 15
+-  mul mask mask 255
+-  xor diff a b
+-  and diff diff mask
+-  xor lo a diff
+-  xor hi b diff
+-  # base is biased a+b-3c. Take hi if base+lo >= bias, lo if base+hi <= bias.
+-  xor base a 0x8000800080008000
+-  add base base b
+-  mul diff c 3
+-  sub base base diff
+-  add higher base lo
+-  and higher higher 0x8000800080008000
+-  shr higher higher 15
+-  mul higher higher 255
+-  add lower base hi
+-  sub lower lower 0x0001000100010001
+-  xor lower lower 0x8000800080008000
+-  and lower lower 0x8000800080008000
+-  shr lower lower 15
+-  mul lower lower 255
+-  xor hi hi c
+-  and hi hi higher
+-  xor lo lo c
+-  and lo lo lower
+-  xor p c hi
+-  xor p p lo
+-  return ok
+-end
+-
+-# Called for Average/Paeth, bpp 4 or 8 and a positive whole-pixel row length.
+-# Read each old upper group before replacing it. Its widened bytes become the
+-# upper-left group for the next pixel.
+-private proc png_predict_inplace in src:bytes row:mutbytes n:word bpp:word kind:word ok = err =
+-  locals group:word i:word left:word corner:word above:word value:word pred:word packed:word
+-  set group 0
+-group_start:
+-  set i group
+-  set left 0
+-  set corner 0
+-pixel:
+-  bytes.read packed row i u32le else invalid
+-  call png_spread4 packed above else invalid
+-  bytes.read packed src i u32le else invalid
+-  call png_spread4 packed value else invalid
+-  eq kind 3 -> average paeth
+-average:
+-  add pred above left
+-  shr pred pred 1
+-  and pred pred 0x00ff00ff00ff00ff
+-  jump reconstruct
+-paeth:
+-  call png_paeth4 left above corner pred else invalid
+-reconstruct:
+-  add left pred value
+-  and left left 0x00ff00ff00ff00ff
+-  shr packed left 24
+-  xor packed packed left
+-  and packed packed 0xffffffff
+-  bytes.write row i u32le packed else invalid
+-  set corner above
+-  drop above
+-  drop value
+-  drop pred
+-  add i i bpp
+-  lt i n -> pixel next_group
+-next_group:
+-  add group group 4
+-  lt group bpp -> group_start done
+-done:
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-
+-# Independent bytes share one modular addition inside every native word.
+-private proc png_add8 in a:word b:word sum?:word ok = sum err =
+-  locals ax:word bx:word hi:word
+-  xor hi a b
+-  and hi hi 0x8080808080808080
+-  and ax a 0x7f7f7f7f7f7f7f7f
+-  and bx b 0x7f7f7f7f7f7f7f7f
+-  add sum ax bx
+-  xor sum sum hi
+-  return ok
+-end
+-
+-private proc png_identity in sample:word ok = err =
+-  return ok
+-end
+-
+-private map png_copy u8 u8 png_identity
+-
+-# Add the first n residual bytes into an initialized plane.
+-private proc png_add_plane in src:bytes dst:mutbytes n:word ok = err =
+-  locals i:word limit:word tail:word a:word b:word out:word
+-  and tail n 7
+-  sub limit n tail
+-  set i 0
+-group:
+-  lt i limit -> full tail_test
+-full:
+-  bytes.read a src i u64le else invalid
+-  bytes.read b dst i u64le else invalid
+-  call png_add8 a b out else invalid
+-  bytes.write dst i u64le out else invalid
+-  drop a
+-  drop b
+-  drop out
+-  add i i 8
+-  jump group
+-tail_test:
+-  lt i n -> byte done
+-byte:
+-  bytes.load a src i else invalid
+-  bytes.load b dst i else invalid
+-  add out a b
+-  and out out 255
+-  bytes.store dst i out else invalid
+-  drop a
+-  drop b
+-  drop out
+-  add i i 1
+-  jump tail_test
+-done:
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-# Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
+-# contains the last bpp reconstructed bytes, oldest at its low end.
+-private proc png_sub in src:bytes dst:mutbytes n:word bpp:word ok = err =
+-  locals i:word limit:word tail:word carry:word shift:word back:word last:word a:word b:word x:word y:word distance:word
+-  and tail n 7
+-  sub limit n tail
+-  shl shift bpp 3
+-  sub back 64 shift
+-  sub last shift 8
+-  set carry 0
+-  set i 0
+-group:
+-  lt i limit -> full tail_test
+-full:
+-  bytes.read a src i u64le else invalid
+-  call png_add8 a carry x else invalid
+-  drop a
+-  set distance shift
+-prefix:
+-  lt distance 64 -> step store_group
+-step:
+-  shl b x distance
+-  call png_add8 x b y else invalid
+-  set x y
+-  drop b
+-  drop y
+-  add distance distance distance
+-  jump prefix
+-store_group:
+-  bytes.write dst i u64le x else invalid
+-  shr carry x back
+-  drop x
+-  add i i 8
+-  jump group
+-tail_test:
+-  lt i n -> byte done
+-byte:
+-  bytes.load a src i else invalid
+-  and b carry 255
+-  add x a b
+-  and x x 255
+-  bytes.store dst i x else invalid
+-  shr carry carry 8
+-  shl b x last
+-  xor carry carry b
+-  drop a
+-  drop b
+-  drop x
+-  add i i 1
+-  jump tail_test
+-done:
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-proc png_unfilter in src:bytes previous:bytes dst:mutbytes kind:word bpp:word written?:word ok = written err =
+-  locals n:word cap:word prev:word scratch:word tail:word
+-  bytes.len n src
+-  bytes.len cap dst
+-  call png_row_shape n cap kind bpp else invalid
+-  bytes.len prev previous
+-  eq prev 0 -> dispatch validate_prior
+-validate_prior:
+-  le n prev else invalid
+-dispatch:
+-  eq kind 0 -> copy other
+-other:
+-  eq kind 1 -> sub other_prior
+-other_prior:
+-  eq kind 2 -> up test_first_paeth
+-test_first_paeth:
+-  eq kind 4 -> paeth predict
+-paeth:
+-  eq prev 0 -> sub predict
+-predict:
+-  eq prev n -> whole fallback
+-whole:
+-  eq bpp 4 -> aligned maybe8
+-maybe8:
+-  eq bpp 8 -> aligned fallback
+-aligned:
+-  sub tail bpp 1
+-  and tail n tail
+-  eq tail 0 -> pack fallback
+-pack:
+-  call png_copy previous dst scratch else invalid
+-  call png_predict_inplace src dst n bpp kind else invalid
+-  jump done
+-up:
+-  eq prev 0 -> copy add_prior
+-add_prior:
+-  call png_copy src dst scratch else invalid
+-  call png_add_plane previous dst n else invalid
+-  jump done
+-copy:
+-  call png_copy src dst written else invalid
+-  return ok
+-sub:
+-  call png_sub src dst n bpp else invalid
+-done:
+-  set written n
+-  return ok
+-fallback:
+-  call png_general src previous dst kind bpp written else invalid
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-proc png_unfilter_inplace in src:bytes row:mutbytes kind:word bpp:word written?:word ok = written err =
+-  locals n:word cap:word tail:word
+-  bytes.len n src
+-  bytes.len cap row
+-  call png_row_shape n cap kind bpp else invalid
+-  eq kind 0 -> copy other
+-other:
+-  eq kind 1 -> sub more
+-more:
+-  eq kind 2 -> up predict
+-predict:
+-  eq bpp 4 -> aligned maybe8
+-maybe8:
+-  eq bpp 8 -> aligned fallback
+-aligned:
+-  sub tail bpp 1
+-  and tail n tail
+-  eq tail 0 -> pack fallback
+-pack:
+-  call png_predict_inplace src row n bpp kind else invalid
+-  jump done
+-copy:
+-  call png_copy src row written else invalid
+-  return ok
+-sub:
+-  call png_sub src row n bpp else invalid
+-  jump done
+-up:
+-  call png_add_plane src row n else invalid
+-done:
+-  set written n
+-  return ok
+-fallback:
+-  call png_general_inplace src row kind bpp written else invalid
+-  return ok
+-invalid:
+-  return err
+-end
+--- a/ports/ffmpeg/png_file.vive
++++ /dev/null
+@@ -1,268 +0,0 @@
+-import png_file_raster.vive
+-import ../../core/std/crc32_step.vive
+-
+-# PNG CRC32 is reflected, including the four-byte type and all chunk data.
+-proc png_file_crc in src:bytes start:word end:word ok = err =
+-  locals pos:word crc:word ch:word table:word stored:word
+-  set pos start
+-  set crc 0xffffffff
+-next:
+-  lt pos end -> byte done
+-byte:
+-  bytes.load ch src pos ?
+-  xor table ch crc
+-  and table table 255
+-  call crc32_ieee_step8 table ?
+-  shr crc crc 8
+-  xor crc crc table
+-  add pos pos 1
+-  jump next
+-done:
+-  xor crc crc 0xffffffff
+-  bytes.read stored src end u32be ?
+-  eq stored crc ?
+-  return ok
+-end
+-
+-private proc png_file_ihdr in src:bytes width?:word height?:word layout?:word interlace?:word ok = width height layout interlace err =
+-  locals x:word w:word h:word format:word bits:word inter:word start:word stop:word
+-  bytes.read x src 0 u64be ?
+-  eq x 0x89504e470d0a1a0a ?
+-  bytes.read x src 8 u32be ?
+-  eq x 13 ?
+-  bytes.read x src 12 u32be ?
+-  eq x 0x49484452 ?
+-  set start 12
+-  set stop 29
+-  call png_file_crc src start stop ?
+-  bytes.read w src 16 u32be ?
+-  bytes.read h src 20 u32be ?
+-  lt 0 w ?
+-  lt 0 h ?
+-  le w 0x7fffffff ?
+-  le h 0x7fffffff ?
+-  mul x w h
+-  le x 0x4000000 ?
+-  bytes.read format src 24 u16be ?
+-  call png_file_bits format bits ?
+-  bytes.read x src 26 u16be ?
+-  eq x 0 ?
+-  bytes.load inter src 28 ?
+-  le inter 1 ?
+-  set width w
+-  set height h
+-  set layout format
+-  set interlace inter
+-  return ok
+-end
+-
+-# Read just the first IHDR, so a caller may determine allocation size.
+-proc png_file_header in src:bytes width?:word height?:word ok = width height err =
+-  locals layout:word inter:word
+-  call png_file_ihdr src width height layout inter ?
+-  return ok
+-end
+-
+-# Chunk lengths are at most 2^31-1; subtraction avoids wrapping at the end
+-# of a byte view. Both the data and the four-byte CRC must fit.
+-proc png_file_chunk in src:bytes pos:word kind?:word count?:word data?:word next?:word ok = kind count data next err =
+-  locals size:word avail:word n:word t:word p:word end:word
+-  bytes.len size src
+-  le pos size ?
+-  sub avail size pos
+-  le 12 avail ?
+-  sub avail avail 12
+-  bytes.read n src pos u32be ?
+-  le n 0x7fffffff ?
+-  le n avail ?
+-  add p pos 4
+-  bytes.read t src p u32be ?
+-  add p p 4
+-  add end p n
+-  set kind t
+-  set count n
+-  set data p
+-  add next end 4
+-  return ok
+-end
+-
+-proc png_file_name in kind:word ok = err =
+-  locals t:word letter:word i:word
+-  set t kind
+-  set i 4
+-next:
+-  and letter t 0xdf
+-  le 65 letter ?
+-  le letter 90 ?
+-  shr t t 8
+-  sub i i 1
+-  eq i 0 -> done next
+-done:
+-  return ok
+-end
+-
+-# Validate every chunk before granting sizes for compression or a result.
+-# phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
+-proc png_file_plan in src:bytes width?:word height?:word layout?:word interlace?:word palette?:word trans?:word compressed?:word filtered?:word rowBytes?:word lastIDAT?:word ok = width height layout interlace palette trans compressed filtered rowBytes lastIDAT err =
+-  locals w:word h:word format:word inter:word bits:word depth:word color:word limit:word stride:word total:word last:word
+-  locals pal:word entries:word trns:word phase:word pos:word kind:word n:word data:word next:word p:word end:word v:word remainder:word size:word
+-  call png_file_ihdr src w h format inter ?
+-  call png_file_bits format bits ?
+-  call png_file_extent w h bits inter limit ?
+-  call png_file_row_bytes w bits stride ?
+-  shr depth format 8
+-  and color format 255
+-  bytes.len size src
+-  set trns 0
+-  set total 0
+-  set last 0
+-  set pal 0
+-  set entries 0
+-  set phase 0
+-  set pos 33
+-chunk:
+-  call png_file_chunk src pos kind n data next ?
+-  call png_file_name kind ?
+-  add p pos 4
+-  sub end next 4
+-  call png_file_crc src p end ?
+-  eq kind 0x49444154 -> idat other
+-idat:
+-  le phase 1 ?
+-  set phase 1
+-  set last total
+-  add total total n
+-  le total 0x20000000 ?
+-  jump advance
+-other:
+-  eq phase 1 -> close dispatch
+-close:
+-  set phase 2
+-dispatch:
+-  eq kind 0x49454e44 -> iend nonend
+-nonend:
+-  eq kind 0x504c5445 -> plte nonpalette
+-nonpalette:
+-  eq kind 0x74524e53 -> trns ancillary
+-plte:
+-  eq phase 0 ?
+-  eq pal 0 ?
+-  eq trns 0 ?
+-  eq color 0 -> invalid check_gray_alpha
+-check_gray_alpha:
+-  eq color 4 -> invalid palette_size
+-palette_size:
+-  lt 0 n ?
+-  le n 768 ?
+-  divmod entries remainder n 3 ?
+-  eq remainder 0 ?
+-  eq color 3 -> indexed_limit keep_palette
+-indexed_limit:
+-  shl v 1 depth
+-  le entries v ?
+-keep_palette:
+-  set pal data
+-  jump advance
+-trns:
+-  eq phase 0 ?
+-  eq trns 0 ?
+-  eq color 3 -> palette_alpha not_palette_alpha
+-palette_alpha:
+-  lt 0 entries ?
+-  le n entries ?
+-  jump keep_trns
+-not_palette_alpha:
+-  eq color 0 -> gray_key rgb_key
+-gray_key:
+-  eq n 2 ?
+-  jump keep_trns
+-rgb_key:
+-  eq color 2 ?
+-  eq n 6 ?
+-keep_trns:
+-  set trns data
+-  jump advance
+-ancillary:
+-  # Unknown critical chunks and APNG controls are outside this static profile.
+-  and v kind 0x20000000
+-  eq v 0x20000000 ?
+-  eq kind 0x6163544c -> invalid ac_ok
+-ac_ok:
+-  eq kind 0x6663544c -> invalid fc_ok
+-fc_ok:
+-  eq kind 0x66644154 -> invalid advance
+-advance:
+-  set pos next
+-  drop kind
+-  drop n
+-  drop data
+-  drop next
+-  jump chunk
+-iend:
+-  eq n 0 ?
+-  eq next size ?
+-  lt 0 total ?
+-  eq color 3 -> require_palette publish
+-require_palette:
+-  lt 0 entries ?
+-publish:
+-  set width w
+-  set height h
+-  set layout format
+-  set interlace inter
+-  set palette pal
+-  set trans trns
+-  set rowBytes stride
+-  set compressed total
+-  set filtered limit
+-  set lastIDAT last
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-# Collect the consecutive IDAT ranges after plan accepted this same immutable
+-# file. The destination is private scratch and has exactly the granted length.
+-proc png_file_collect in src:bytes dst:mutbytes written?:word ok = written err =
+-  locals pos:word kind:word n:word data:word next:word offset:word at:word left:word v:word cap:word
+-  bytes.len cap dst
+-  set pos 33
+-  set offset 0
+-chunk:
+-  call png_file_chunk src pos kind n data next ?
+-  eq kind 0x49454e44 -> done not_end
+-not_end:
+-  eq kind 0x49444154 -> copy advance
+-copy:
+-  set at data
+-  set left n
+-group:
+-  le 8 left -> wide tail
+-wide:
+-  bytes.read v src at u64le ?
+-  bytes.write dst offset u64le v ?
+-  add at at 8
+-  add offset offset 8
+-  sub left left 8
+-  jump group
+-tail:
+-  eq left 0 -> advance byte
+-byte:
+-  bytes.load v src at ?
+-  bytes.store dst offset v ?
+-  add at at 1
+-  add offset offset 1
+-  sub left left 1
+-  jump tail
+-advance:
+-  set pos next
+-  drop kind
+-  drop n
+-  drop data
+-  drop next
+-  jump chunk
+-done:
+-  eq offset cap ?
+-  set written offset
+-  return ok
+-end
+--- a/ports/ffmpeg/png_file_raster.vive
++++ /dev/null
+@@ -1,171 +0,0 @@
+-import png.vive
+-import png_file_samples.vive
+-
+-# The hex digits give x0, y0, log2(dx), log2(dy). Entry 0 is the ordinary image;
+-# entries 1 through 7 are the Adam7 passes in PNG stream order.
+-private table png_file_grid u16
+-  0x0000 0x0033 0x4033 0x0423 0x2022 0x0212 0x1011 0x0101
+-end
+-
+-private proc png_file_pass in w:word h:word pass:word x?:word y?:word dx?:word dy?:word cols?:word rows?:word ok = x y dx dy cols rows err =
+-  locals grid:word span:word sx:word sy:word
+-  set grid pass
+-  call png_file_grid grid else refused
+-  shr x grid 12
+-  shr y grid 8
+-  and y y 15
+-  shr sx grid 4
+-  and sx sx 15
+-  and sy grid 15
+-  shl dx 1 sx
+-  shl dy 1 sy
+-  # The grid always has origin < stride. Ceiling division therefore also
+-  # gives zero when a narrow image has no samples along this pass axis.
+-  add span w dx
+-  sub span span 1
+-  sub span span x
+-  shr cols span sx
+-  add span h dy
+-  sub span span 1
+-  sub span span y
+-  shr rows span sy
+-  return ok
+-refused:
+-  return err
+-end
+-
+-# Each pass row is packed and padded separately, including a partial byte
+-# at its right edge. Empty passes contribute no bytes.
+-proc png_file_row_bytes in cols:word bits:word n?:word ok = n err =
+-  locals span:word
+-  mul span cols bits
+-  add span span 7
+-  shr n span 3
+-  return ok
+-end
+-
+-private proc png_file_pass_size in w:word h:word bits:word pass:word size:word ok = err =
+-  locals x:word y:word dx:word dy:word cols:word rows:word n:word
+-  call png_file_pass w h pass x y dx dy cols rows ?
+-  eq cols 0 -> done nonempty
+-nonempty:
+-  call png_file_row_bytes cols bits n ?
+-  add n n 1
+-  mul n n rows
+-  add size size n
+-done:
+-  return ok
+-end
+-
+-proc png_file_extent in w:word h:word bits:word interlace:word filtered?:word ok = filtered err =
+-  locals size:word pass:word last:word
+-  lt 0 w ?
+-  lt 0 h ?
+-  le w 0x4000000 ?
+-  le h 0x4000000 ?
+-  mul size w h
+-  le size 0x4000000 ?
+-  le interlace 1 ?
+-  set size 0
+-  set pass interlace
+-  mul last interlace 7
+-next_pass:
+-  call png_file_pass_size w h bits pass size ?
+-  add pass pass 1
+-  le pass last -> next_pass done
+-done:
+-  set filtered size
+-  return ok
+-end
+-
+-private proc png_file_scatter in row:bytes out:mutbytes pal:bytes trans:bytes cols:word layout:word bits:word key:word at:word stride:word ok = err =
+-  locals bit:word pixel:word remaining:word
+-  set remaining cols
+-  set bit 0
+-next:
+-  call png_file_pixel row pal trans bit layout key pixel ?
+-  bytes.write out at u32be pixel ?
+-  drop pixel
+-  add bit bit bits
+-  add at at stride
+-  sub remaining remaining 1
+-  lt 0 remaining -> next done
+-done:
+-  return ok
+-end
+-
+-private proc png_file_render_pass in filtered:bytes row:mutbytes out:mutbytes pal:bytes trans:bytes w:word h:word layout:word bits:word key:word pass:word pos:word ok = err =
+-  locals x:word y:word dx:word dy:word cols:word rows:word n:word bpp:word i:word kind:word count:word at:word stride:word
+-  call png_file_pass w h pass x y dx dy cols rows ?
+-  eq cols 0 -> done height
+-height:
+-  eq rows 0 -> done start
+-start:
+-  call png_file_row_bytes cols bits n ?
+-  add bpp bits 7
+-  shr bpp bpp 3
+-  shl stride dx 2
+-  set i 0
+-clear_prior:
+-  bytes.store row i 0 ?
+-  add i i 1
+-  lt i n -> clear_prior scanline
+-scanline:
+-  bytes.load kind filtered pos ?
+-  add pos pos 1
+-  call png_unfilter_inplace filtered[pos,n] row[0,n] kind bpp count ?
+-  add pos pos n
+-  drop count
+-  mul at y w
+-  add at at x
+-  shl at at 2
+-  call png_file_scatter row out pal trans cols layout bits key at stride ?
+-  add y y dy
+-  sub rows rows 1
+-  lt 0 rows -> scanline done
+-done:
+-  return ok
+-end
+-
+-# A zero offset denotes an absent optional chunk. Otherwise the checked
+-# plan supplies its payload offset in the same immutable file.
+-private proc png_file_chunk_size in src:bytes data:word size?:word ok = size err =
+-  locals length:word
+-  eq data 0 -> absent present
+-present:
+-  sub length data 8
+-  bytes.read size src length u32be ?
+-  return ok
+-absent:
+-  set size 0
+-  return ok
+-end
+-
+-proc png_file_render in src:bytes filtered:bytes row:mutbytes out:mutbytes w:word h:word layout:word interlace:word pal:word trns:word ffmpeg:word written?:word ok = written err =
+-  locals size:word bits:word bytes:word scratch:word total:word pass:word last:word pos:word pal_size:word trns_size:word key:word
+-  call png_file_bits layout bits ?
+-  call png_file_extent w h bits interlace size ?
+-  bytes.len bytes filtered
+-  eq bytes size ?
+-  call png_file_row_bytes w bits scratch ?
+-  bytes.len bytes row
+-  eq bytes scratch ?
+-  mul total w h
+-  shl total total 2
+-  bytes.len bytes out
+-  le total bytes ?
+-  call png_file_chunk_size src pal pal_size ?
+-  call png_file_chunk_size src trns trns_size ?
+-  call png_file_key src[trns,trns_size] layout ffmpeg key ?
+-  set pos 0
+-  set pass interlace
+-  mul last interlace 7
+-next_pass:
+-  call png_file_render_pass filtered row out src[pal,pal_size] src[trns,trns_size] w h layout bits key pass pos ?
+-  add pass pass 1
+-  le pass last -> next_pass done
+-done:
+-  eq pos size ?
+-  set written total
+-  return ok
+-end
+--- a/ports/ffmpeg/png_file_samples.vive
++++ /dev/null
+@@ -1,253 +0,0 @@
+-import storage
+-
+-# A layout is the adjacent IHDR bit-depth and color-type bytes, in network order.
+-private table png_file_channels u8
+-  1 0 3 1 2 0 4
+-end
+-
+-proc png_file_bits in layout:word bits?:word ok = bits err =
+-  locals depth:word color:word channels:word
+-  shr depth layout 8
+-  and color layout 255
+-  set channels color
+-  call png_file_channels channels ?
+-  lt 0 channels ?
+-  eq depth 8 -> valid not_eight
+-not_eight:
+-  eq depth 16 -> wide packed
+-wide:
+-  eq color 3 -> invalid valid
+-packed:
+-  eq color 0 -> small palette
+-palette:
+-  eq color 3 ?
+-small:
+-  eq depth 1 -> valid not_one
+-not_one:
+-  eq depth 2 -> valid four
+-four:
+-  eq depth 4 ?
+-valid:
+-  mul bits channels depth
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-# Extract one grayscale or palette sample. Packed rows restart at bit zero
+-# for every pass scanline; unused bits after the final sample are ignored.
+-private proc png_file_sample in row:bytes bit:word depth:word sample?:word ok = sample err =
+-  locals at:word raw:word shift:word mask:word
+-  shr at bit 3
+-  eq depth 16 -> wide byte
+-wide:
+-  bytes.read sample row at u16be ?
+-  return ok
+-byte:
+-  bytes.load raw row at ?
+-  and shift bit 7
+-  add shift shift depth
+-  sub shift 8 shift
+-  shr raw raw shift
+-  shl mask 1 depth
+-  sub mask mask 1
+-  and sample raw mask
+-  return ok
+-end
+-
+-# Both the RGB transparency key and the pixel are compared at source depth.
+-# No legal gray or RGB key can collide with the sentinel.
+-proc png_file_key in trans:bytes layout:word ffmpeg:word key?:word ok = key err =
+-  locals size:word color:word depth:word r:word g:word b:word mask:word
+-  bytes.len size trans
+-  eq size 0 -> opaque tagged
+-tagged:
+-  and color layout 255
+-  eq color 3 -> opaque unpack
+-unpack:
+-  shr depth layout 8
+-  shl mask 1 depth
+-  sub mask mask 1
+-  bytes.read r trans 0 u16be ?
+-  and r r mask
+-  eq color 0 -> gray rgb
+-gray:
+-  # FFmpeg 8.1.1 skips mono tRNS and compares expanded gray samples at
+-  # depths 2 and 4. Only zero can equal its unexpanded key in those depths.
+-  eq ffmpeg 0 -> gray_key stock_gray
+-stock_gray:
+-  eq depth 1 -> opaque not_mono
+-not_mono:
+-  lt depth 8 -> packed gray_key
+-packed:
+-  eq r 0 -> gray_key opaque
+-gray_key:
+-  set key r
+-  return ok
+-rgb:
+-  bytes.read g trans 2 u16be ?
+-  and g g mask
+-  bytes.read b trans 4 u16be ?
+-  and b b mask
+-  shl r r depth
+-  add r r g
+-  shl r r depth
+-  add key r b
+-  return ok
+-opaque:
+-  set key 0xffffffffffffffff
+-  return ok
+-end
+-
+-# The gray/alpha conversion rounds the high byte and saturates pure white.
+-private proc png_file_narrow in sample:word ok = err =
+-  add sample sample 128
+-  shr sample sample 8
+-  select.lt sample sample 255 sample 255
+-  return ok
+-end
+-
+-# Full-resolution RGB48/RGBA64 to RGBA8 in FFmpeg 8.1.1 passes through
+-# 15-bit luma/chroma. Keep both fixed-point roundings at their source
+-# positions. Y is studio-range BT.601; U and V below have zero center.
+-private proc png_file_clip_rgb in channel:word ok = err =
+-  locals negative:word
+-  shr negative channel 63
+-  shr channel channel 20
+-  select.lt channel channel 255 channel 255
+-  select.eq channel negative 0 channel 0
+-  return ok
+-end
+-
+-private proc png_file_rgb16 in row:bytes at:word color:word key:word pixel?:word ok = pixel err =
+-  locals r:word g:word b:word a:word y:word u:word v:word t:word rs:word gs:word bs:word
+-  bytes.read r row at u16be ?
+-  add at at 2
+-  bytes.read g row at u16be ?
+-  add at at 2
+-  bytes.read b row at u16be ?
+-  eq color 6 -> alpha keyed
+-alpha:
+-  add at at 2
+-  bytes.read a row at u16be ?
+-  call png_file_narrow a ?
+-  jump convert
+-keyed:
+-  shl t r 16
+-  add t t g
+-  shl t t 16
+-  add t t b
+-  select.eq a t key 0 255
+-convert:
+-  mul y r 8414
+-  mul t g 16519
+-  add y y t
+-  mul t b 3208
+-  add y y t
+-  add y y 16384
+-  shr y y 16
+-  mul u b 14392
+-  mul t r 4865
+-  sub u u t
+-  mul t g 9528
+-  sub u u t
+-  add u u 16384
+-  sar u u 16 64
+-  mul v r 14392
+-  mul t g 12061
+-  sub v v t
+-  mul t b 2332
+-  sub v v t
+-  add v v 16384
+-  sar v v 16 64
+-
+-  mul y y 9539
+-  add y y 524288
+-  mul rs v 13075
+-  add rs rs y
+-  mul t u 3209
+-  sub gs y t
+-  mul t v 6660
+-  sub gs gs t
+-  mul bs u 16525
+-  add bs bs y
+-  call png_file_clip_rgb rs ?
+-  call png_file_clip_rgb gs ?
+-  call png_file_clip_rgb bs ?
+-  shl rs rs 8
+-  add rs rs gs
+-  shl rs rs 8
+-  add rs rs bs
+-  shl rs rs 8
+-  add pixel rs a
+-  return ok
+-end
+-
+-proc png_file_pixel in row:bytes pal:bytes trans:bytes bit:word layout:word key:word pixel?:word ok = pixel err =
+-  locals at:word depth:word color:word raw:word rgb:word alpha:word size:word scale:word remainder:word
+-  shr at bit 3
+-  eq layout 0x0806 -> rgba8 check_rgb8
+-rgba8:
+-  bytes.read pixel row at u32be ?
+-  return ok
+-check_rgb8:
+-  eq layout 0x0802 -> rgb8 other
+-rgb8:
+-  bytes.read rgb row at u24be ?
+-  select.eq alpha rgb key 0 255
+-  jump emit
+-other:
+-  shr depth layout 8
+-  and color layout 255
+-  eq color 2 -> rgb16 maybe_rgba
+-maybe_rgba:
+-  eq color 6 -> rgb16 sample
+-rgb16:
+-  call png_file_rgb16 row at color key pixel ?
+-  return ok
+-sample:
+-  call png_file_sample row bit depth raw ?
+-  eq color 3 -> palette maybe_gray_alpha
+-palette:
+-  mul at raw 3
+-  bytes.read rgb pal at u24be else missing_entry
+-  bytes.len size trans
+-  lt raw size -> palette_alpha opaque
+-missing_entry:
+-  # PNG 3 requires opaque black for an out-of-range palette index.
+-  set pixel 255
+-  return ok
+-palette_alpha:
+-  bytes.load alpha trans raw ?
+-  jump emit
+-opaque:
+-  set alpha 255
+-  jump emit
+-maybe_gray_alpha:
+-  eq color 4 -> gray_alpha gray_key
+-gray_alpha:
+-  add at bit depth
+-  call png_file_sample row at depth alpha ?
+-  eq depth 16 -> narrow_alpha gray
+-narrow_alpha:
+-  call png_file_narrow alpha ?
+-  jump gray
+-gray_key:
+-  select.eq alpha raw key 0 255
+-gray:
+-  eq depth 16 -> narrow_gray scale_gray
+-narrow_gray:
+-  call png_file_narrow raw ?
+-  jump repeat_gray
+-scale_gray:
+-  shl size 1 depth
+-  sub size size 1
+-  divmod scale remainder 255 size ?
+-  mul raw raw scale
+-repeat_gray:
+-  mul rgb raw 0x010101
+-emit:
+-  shl rgb rgb 8
+-  add pixel rgb alpha
+-  return ok
+-end

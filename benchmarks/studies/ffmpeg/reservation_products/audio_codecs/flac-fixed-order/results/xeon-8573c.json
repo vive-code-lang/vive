@@ -1,0 +1,2476 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "default_seconds": 1.808,
+  "shared_sdk_preparation_seconds": 27.248,
+  "qualified_jobs": 40,
+  "qualified_arm_outputs": 189,
+  "timed_observations": 378,
+  "batches": [
+    {
+      "name": "normal-full",
+      "seconds": 63.945,
+      "cpu": 90,
+      "warmups": 0,
+      "jobs": 26
+    },
+    {
+      "name": "normal-extra",
+      "seconds": 87.815,
+      "cpu": 90,
+      "warmups": 0,
+      "jobs": 12
+    },
+    {
+      "name": "native-worker",
+      "seconds": 1.877,
+      "cpu": 90,
+      "warmups": 0,
+      "jobs": 2
+    }
+  ],
+  "jobs": {
+    "official-private-l0-instructions": {
+      "reference": "private-before",
+      "metric": "guest_instructions",
+      "units": 141,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 144000,
+        "private-selected": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "guest_instructions": 5580267.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 401326960.0,
+          "child_cpu_ns": 401022000.0
+        },
+        "private-selected": {
+          "guest_instructions": 5511510.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 397847946.5,
+          "child_cpu_ns": 397526500.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.987679
+      }
+    },
+    "official-private-l0-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 564,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 144000,
+        "private-selected": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 2875027.0,
+          "operation_cpu_ns": 2874500.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3921147.0,
+          "child_cpu_ns": 3823000.0
+        },
+        "private-selected": {
+          "operation_ns": 2818414.5,
+          "operation_cpu_ns": 2817850.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3904417.0,
+          "child_cpu_ns": 3807500.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.980309
+      }
+    },
+    "official-private-l12-instructions": {
+      "reference": "private-before",
+      "metric": "guest_instructions",
+      "units": 18,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 288000,
+        "private-selected": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "guest_instructions": 15857752.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 459387808.0,
+          "child_cpu_ns": 459088500.0
+        },
+        "private-selected": {
+          "guest_instructions": 15713734.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 457937848.0,
+          "child_cpu_ns": 457662500.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.990918
+      }
+    },
+    "official-private-l12-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 72,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 288000,
+        "private-selected": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 5817513.0,
+          "operation_cpu_ns": 5817050.0,
+          "frames": 72.0,
+          "samples": 288000.0,
+          "digest": 8907948.0,
+          "wall_ns": 6865816.5,
+          "child_cpu_ns": 6769000.0
+        },
+        "private-selected": {
+          "operation_ns": 5672143.5,
+          "operation_cpu_ns": 5671750.0,
+          "frames": 72.0,
+          "samples": 288000.0,
+          "digest": 8907948.0,
+          "wall_ns": 6739547.5,
+          "child_cpu_ns": 6641000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.975012
+      }
+    },
+    "official-private-l5-instructions": {
+      "reference": "private-before",
+      "metric": "guest_instructions",
+      "units": 59,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 240000,
+        "private-selected": 240000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "guest_instructions": 13379393.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 434464755.5,
+          "child_cpu_ns": 434185500.0
+        },
+        "private-selected": {
+          "guest_instructions": 13259334.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 433128939.5,
+          "child_cpu_ns": 432890000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.991027
+      }
+    },
+    "official-private-l5-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 236,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 240000,
+        "private-selected": 240000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 4993849.0,
+          "operation_cpu_ns": 4993150.0,
+          "frames": 236.0,
+          "samples": 240000.0,
+          "digest": 30145180.0,
+          "wall_ns": 6028119.0,
+          "child_cpu_ns": 5935500.0
+        },
+        "private-selected": {
+          "operation_ns": 4919784.5,
+          "operation_cpu_ns": 4919200.0,
+          "frames": 236.0,
+          "samples": 240000.0,
+          "digest": 30145180.0,
+          "wall_ns": 5946645.5,
+          "child_cpu_ns": 5856000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.985169
+      }
+    },
+    "official-private-l8-instructions": {
+      "reference": "private-before",
+      "metric": "guest_instructions",
+      "units": 36,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 288000,
+        "private-selected": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "guest_instructions": 8357058.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 383871255.0,
+          "child_cpu_ns": 383599000.0
+        },
+        "private-selected": {
+          "guest_instructions": 8284950.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 381755294.0,
+          "child_cpu_ns": 381520000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.991372
+      }
+    },
+    "official-private-l8-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 144,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 288000,
+        "private-selected": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 3096545.5,
+          "operation_cpu_ns": 3083550.0,
+          "frames": 144.0,
+          "samples": 144000.0,
+          "digest": 1031417364480.0,
+          "wall_ns": 4147761.5,
+          "child_cpu_ns": 4038500.0
+        },
+        "private-selected": {
+          "operation_ns": 3028423.5,
+          "operation_cpu_ns": 3027800.0,
+          "frames": 144.0,
+          "samples": 144000.0,
+          "digest": 1031417364480.0,
+          "wall_ns": 4064743.0,
+          "child_cpu_ns": 3976500.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.978001
+      }
+    },
+    "official-strict-l0-instructions": {
+      "reference": "strict-before",
+      "metric": "fixed_worker_instructions",
+      "units": 141,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 144000,
+        "strict-selected": 144000,
+        "strict-ordinary": 144000,
+        "strict-direct": 144000,
+        "strict-extent": 144000,
+        "strict-order-extent": 144000,
+        "strict-snapshot": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "guest_instructions": 6386370.0,
+          "fixed_worker_instructions": 871896.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 415626288.5,
+          "child_cpu_ns": 394165500.0
+        },
+        "strict-selected": {
+          "guest_instructions": 6307038.0,
+          "fixed_worker_instructions": 792564.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 404736112.5,
+          "child_cpu_ns": 399863500.0
+        },
+        "strict-ordinary": {
+          "guest_instructions": 6307602.0,
+          "fixed_worker_instructions": 793128.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 399591799.0,
+          "child_cpu_ns": 399007500.0
+        },
+        "strict-direct": {
+          "guest_instructions": 6386934.0,
+          "fixed_worker_instructions": 871896.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 397369793.0,
+          "child_cpu_ns": 396804500.0
+        },
+        "strict-extent": {
+          "guest_instructions": 6243780.0,
+          "fixed_worker_instructions": 729306.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 398143273.0,
+          "child_cpu_ns": 397543000.0
+        },
+        "strict-order-extent": {
+          "guest_instructions": 6238986.0,
+          "fixed_worker_instructions": 724512.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 396953845.5,
+          "child_cpu_ns": 396259500.0
+        },
+        "strict-snapshot": {
+          "guest_instructions": 6313524.0,
+          "fixed_worker_instructions": 798486.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 396293936.0,
+          "child_cpu_ns": 395572500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 0.909012,
+        "strict-ordinary": 0.909659,
+        "strict-direct": 1.0,
+        "strict-extent": 0.83646,
+        "strict-order-extent": 0.830961,
+        "strict-snapshot": 0.915804
+      }
+    },
+    "official-strict-l0-resident": {
+      "reference": "strict-before",
+      "metric": "operation_ns",
+      "units": 564,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 144000,
+        "strict-selected": 144000,
+        "strict-ordinary": 144000,
+        "strict-direct": 144000,
+        "strict-extent": 144000,
+        "strict-order-extent": 144000,
+        "strict-snapshot": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "operation_ns": 2161167.5,
+          "operation_cpu_ns": 2160750.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3217676.0,
+          "child_cpu_ns": 3128000.0
+        },
+        "strict-selected": {
+          "operation_ns": 2179182.5,
+          "operation_cpu_ns": 2178900.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3221060.0,
+          "child_cpu_ns": 3127500.0
+        },
+        "strict-ordinary": {
+          "operation_ns": 2130756.5,
+          "operation_cpu_ns": 2130300.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3169094.0,
+          "child_cpu_ns": 3073000.0
+        },
+        "strict-direct": {
+          "operation_ns": 2166485.0,
+          "operation_cpu_ns": 2166050.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3223008.5,
+          "child_cpu_ns": 3133500.0
+        },
+        "strict-extent": {
+          "operation_ns": 2334717.0,
+          "operation_cpu_ns": 2238200.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3377712.0,
+          "child_cpu_ns": 3193500.0
+        },
+        "strict-order-extent": {
+          "operation_ns": 2165923.0,
+          "operation_cpu_ns": 2165350.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3198173.0,
+          "child_cpu_ns": 3110500.0
+        },
+        "strict-snapshot": {
+          "operation_ns": 2161299.0,
+          "operation_cpu_ns": 2153300.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3168319.5,
+          "child_cpu_ns": 3073500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.008336,
+        "strict-ordinary": 0.985928,
+        "strict-direct": 1.00246,
+        "strict-extent": 1.080304,
+        "strict-order-extent": 1.0022,
+        "strict-snapshot": 1.000061
+      }
+    },
+    "official-strict-l12-instructions": {
+      "reference": "strict-before",
+      "metric": "guest_instructions",
+      "units": 18,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 288000,
+        "strict-selected": 288000,
+        "strict-ordinary": 288000,
+        "strict-direct": 288000,
+        "strict-extent": 288000,
+        "strict-order-extent": 288000,
+        "strict-snapshot": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 459497266.0,
+          "child_cpu_ns": 459226000.0
+        },
+        "strict-selected": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 460375681.5,
+          "child_cpu_ns": 460130500.0
+        },
+        "strict-ordinary": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 458798984.5,
+          "child_cpu_ns": 458469500.0
+        },
+        "strict-direct": {
+          "guest_instructions": 16756490.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 459199247.0,
+          "child_cpu_ns": 458869500.0
+        },
+        "strict-extent": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 457243120.5,
+          "child_cpu_ns": 456997000.0
+        },
+        "strict-order-extent": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 459480350.5,
+          "child_cpu_ns": 459212000.0
+        },
+        "strict-snapshot": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 462572228.0,
+          "child_cpu_ns": 462323500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.0,
+        "strict-ordinary": 1.0,
+        "strict-direct": 1.000002,
+        "strict-extent": 1.0,
+        "strict-order-extent": 1.0,
+        "strict-snapshot": 1.0
+      }
+    },
+    "official-strict-l5-instructions": {
+      "reference": "strict-before",
+      "metric": "guest_instructions",
+      "units": 59,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 240000,
+        "strict-selected": 240000,
+        "strict-ordinary": 240000,
+        "strict-direct": 240000,
+        "strict-extent": 240000,
+        "strict-order-extent": 240000,
+        "strict-snapshot": 240000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 440371038.0,
+          "child_cpu_ns": 439677500.0
+        },
+        "strict-selected": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 439248069.0,
+          "child_cpu_ns": 438998000.0
+        },
+        "strict-ordinary": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 441834049.5,
+          "child_cpu_ns": 441570500.0
+        },
+        "strict-direct": {
+          "guest_instructions": 14157314.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 442301297.0,
+          "child_cpu_ns": 441787500.0
+        },
+        "strict-extent": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 468715584.5,
+          "child_cpu_ns": 468415500.0
+        },
+        "strict-order-extent": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 454167584.0,
+          "child_cpu_ns": 453773000.0
+        },
+        "strict-snapshot": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 441311226.5,
+          "child_cpu_ns": 441036500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.0,
+        "strict-ordinary": 1.0,
+        "strict-direct": 1.000008,
+        "strict-extent": 1.0,
+        "strict-order-extent": 1.0,
+        "strict-snapshot": 1.0
+      }
+    },
+    "official-strict-l8-instructions": {
+      "reference": "strict-before",
+      "metric": "guest_instructions",
+      "units": 36,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 288000,
+        "strict-selected": 288000,
+        "strict-ordinary": 288000,
+        "strict-direct": 288000,
+        "strict-extent": 288000,
+        "strict-order-extent": 288000,
+        "strict-snapshot": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 383864767.5,
+          "child_cpu_ns": 383590000.0
+        },
+        "strict-selected": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 384287679.5,
+          "child_cpu_ns": 384033500.0
+        },
+        "strict-ordinary": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 383290371.5,
+          "child_cpu_ns": 383051000.0
+        },
+        "strict-direct": {
+          "guest_instructions": 9054091.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 383591982.0,
+          "child_cpu_ns": 383326000.0
+        },
+        "strict-extent": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 382096409.0,
+          "child_cpu_ns": 381844500.0
+        },
+        "strict-order-extent": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 387281057.5,
+          "child_cpu_ns": 387016000.0
+        },
+        "strict-snapshot": {
+          "guest_instructions": 9053947.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 384326371.0,
+          "child_cpu_ns": 384088000.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.0,
+        "strict-ordinary": 1.0,
+        "strict-direct": 1.000008,
+        "strict-extent": 1.0,
+        "strict-order-extent": 1.0,
+        "strict-snapshot": 0.999992
+      }
+    },
+    "git-private-l0-instructions": {
+      "reference": "private-before",
+      "metric": "guest_instructions",
+      "units": 141,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 144000,
+        "private-selected": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "guest_instructions": 5580267.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 394168776.5,
+          "child_cpu_ns": 390911000.0
+        },
+        "private-selected": {
+          "guest_instructions": 5511510.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 394753625.0,
+          "child_cpu_ns": 393622000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.987679
+      }
+    },
+    "git-private-l0-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 564,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 144000,
+        "private-selected": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 2875865.5,
+          "operation_cpu_ns": 2875250.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3919301.0,
+          "child_cpu_ns": 3824500.0
+        },
+        "private-selected": {
+          "operation_ns": 2842248.0,
+          "operation_cpu_ns": 2841650.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3878965.5,
+          "child_cpu_ns": 3781000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.98831
+      }
+    },
+    "git-private-l12-instructions": {
+      "reference": "private-before",
+      "metric": "guest_instructions",
+      "units": 18,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 288000,
+        "private-selected": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "guest_instructions": 15857752.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 454071191.5,
+          "child_cpu_ns": 453814000.0
+        },
+        "private-selected": {
+          "guest_instructions": 15713734.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 453791917.0,
+          "child_cpu_ns": 453543500.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.990918
+      }
+    },
+    "git-private-l12-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 72,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 288000,
+        "private-selected": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 5762330.5,
+          "operation_cpu_ns": 5761900.0,
+          "frames": 72.0,
+          "samples": 288000.0,
+          "digest": 8907948.0,
+          "wall_ns": 6801430.5,
+          "child_cpu_ns": 6703500.0
+        },
+        "private-selected": {
+          "operation_ns": 5727905.5,
+          "operation_cpu_ns": 5692600.0,
+          "frames": 72.0,
+          "samples": 288000.0,
+          "digest": 8907948.0,
+          "wall_ns": 6758941.0,
+          "child_cpu_ns": 6636000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.994026
+      }
+    },
+    "git-private-l5-instructions": {
+      "reference": "private-before",
+      "metric": "guest_instructions",
+      "units": 59,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 240000,
+        "private-selected": 240000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "guest_instructions": 13379393.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 434175042.5,
+          "child_cpu_ns": 433946000.0
+        },
+        "private-selected": {
+          "guest_instructions": 13259334.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 432183976.0,
+          "child_cpu_ns": 431937500.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.991027
+      }
+    },
+    "git-private-l5-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 236,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 240000,
+        "private-selected": 240000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 4994501.5,
+          "operation_cpu_ns": 4993900.0,
+          "frames": 236.0,
+          "samples": 240000.0,
+          "digest": 30145180.0,
+          "wall_ns": 6037117.5,
+          "child_cpu_ns": 5935000.0
+        },
+        "private-selected": {
+          "operation_ns": 4905117.5,
+          "operation_cpu_ns": 4904700.0,
+          "frames": 236.0,
+          "samples": 240000.0,
+          "digest": 30145180.0,
+          "wall_ns": 5961582.0,
+          "child_cpu_ns": 5865500.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.982104
+      }
+    },
+    "git-private-l8-instructions": {
+      "reference": "private-before",
+      "metric": "guest_instructions",
+      "units": 36,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 288000,
+        "private-selected": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "guest_instructions": 8357058.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 379978265.5,
+          "child_cpu_ns": 379661500.0
+        },
+        "private-selected": {
+          "guest_instructions": 8284950.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 381290856.5,
+          "child_cpu_ns": 381051000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.991372
+      }
+    },
+    "git-private-l8-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 144,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 288000,
+        "private-selected": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 3070451.5,
+          "operation_cpu_ns": 3070000.0,
+          "frames": 144.0,
+          "samples": 144000.0,
+          "digest": 1031417364480.0,
+          "wall_ns": 4090168.0,
+          "child_cpu_ns": 3998500.0
+        },
+        "private-selected": {
+          "operation_ns": 3030660.5,
+          "operation_cpu_ns": 3030150.0,
+          "frames": 144.0,
+          "samples": 144000.0,
+          "digest": 1031417364480.0,
+          "wall_ns": 4074689.0,
+          "child_cpu_ns": 3983000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.987041
+      }
+    },
+    "git-strict-l0-instructions": {
+      "reference": "strict-before",
+      "metric": "fixed_worker_instructions",
+      "units": 141,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 144000,
+        "strict-selected": 144000,
+        "strict-ordinary": 144000,
+        "strict-direct": 144000,
+        "strict-extent": 144000,
+        "strict-order-extent": 144000,
+        "strict-snapshot": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "guest_instructions": 6386370.0,
+          "fixed_worker_instructions": 871896.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 401257216.5,
+          "child_cpu_ns": 397289000.0
+        },
+        "strict-selected": {
+          "guest_instructions": 6307038.0,
+          "fixed_worker_instructions": 792564.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 396251695.5,
+          "child_cpu_ns": 394848500.0
+        },
+        "strict-ordinary": {
+          "guest_instructions": 6307602.0,
+          "fixed_worker_instructions": 793128.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 395562394.5,
+          "child_cpu_ns": 394970000.0
+        },
+        "strict-direct": {
+          "guest_instructions": 6386934.0,
+          "fixed_worker_instructions": 871896.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 396200713.0,
+          "child_cpu_ns": 395302000.0
+        },
+        "strict-extent": {
+          "guest_instructions": 6243780.0,
+          "fixed_worker_instructions": 729306.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 393228215.5,
+          "child_cpu_ns": 392594000.0
+        },
+        "strict-order-extent": {
+          "guest_instructions": 6238986.0,
+          "fixed_worker_instructions": 724512.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 393039564.5,
+          "child_cpu_ns": 392448000.0
+        },
+        "strict-snapshot": {
+          "guest_instructions": 6313524.0,
+          "fixed_worker_instructions": 798486.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 393017032.0,
+          "child_cpu_ns": 392434500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 0.909012,
+        "strict-ordinary": 0.909659,
+        "strict-direct": 1.0,
+        "strict-extent": 0.83646,
+        "strict-order-extent": 0.830961,
+        "strict-snapshot": 0.915804
+      }
+    },
+    "git-strict-l0-resident": {
+      "reference": "strict-before",
+      "metric": "operation_ns",
+      "units": 564,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 144000,
+        "strict-selected": 144000,
+        "strict-ordinary": 144000,
+        "strict-direct": 144000,
+        "strict-extent": 144000,
+        "strict-order-extent": 144000,
+        "strict-snapshot": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "operation_ns": 2191541.5,
+          "operation_cpu_ns": 2190850.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3238664.5,
+          "child_cpu_ns": 3144000.0
+        },
+        "strict-selected": {
+          "operation_ns": 2200588.5,
+          "operation_cpu_ns": 2183850.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3246157.5,
+          "child_cpu_ns": 3140000.0
+        },
+        "strict-ordinary": {
+          "operation_ns": 2134829.5,
+          "operation_cpu_ns": 2134300.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3153784.5,
+          "child_cpu_ns": 3065000.0
+        },
+        "strict-direct": {
+          "operation_ns": 2174491.5,
+          "operation_cpu_ns": 2174000.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3193485.0,
+          "child_cpu_ns": 3102000.0
+        },
+        "strict-extent": {
+          "operation_ns": 2231596.5,
+          "operation_cpu_ns": 2215300.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3245192.0,
+          "child_cpu_ns": 3141500.0
+        },
+        "strict-order-extent": {
+          "operation_ns": 2161778.0,
+          "operation_cpu_ns": 2161150.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3180025.5,
+          "child_cpu_ns": 3090000.0
+        },
+        "strict-snapshot": {
+          "operation_ns": 2166249.0,
+          "operation_cpu_ns": 2149900.0,
+          "frames": 564.0,
+          "samples": 144000.0,
+          "digest": 74449184.0,
+          "wall_ns": 3231942.0,
+          "child_cpu_ns": 3084500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.004128,
+        "strict-ordinary": 0.974122,
+        "strict-direct": 0.99222,
+        "strict-extent": 1.018277,
+        "strict-order-extent": 0.986419,
+        "strict-snapshot": 0.988459
+      }
+    },
+    "git-strict-l12-instructions": {
+      "reference": "strict-before",
+      "metric": "guest_instructions",
+      "units": 18,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 288000,
+        "strict-selected": 288000,
+        "strict-ordinary": 288000,
+        "strict-direct": 288000,
+        "strict-extent": 288000,
+        "strict-order-extent": 288000,
+        "strict-snapshot": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 494213826.0,
+          "child_cpu_ns": 493814000.0
+        },
+        "strict-selected": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 525586743.0,
+          "child_cpu_ns": 525318500.0
+        },
+        "strict-ordinary": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 576462926.0,
+          "child_cpu_ns": 576095500.0
+        },
+        "strict-direct": {
+          "guest_instructions": 16756490.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 540974486.5,
+          "child_cpu_ns": 540664500.0
+        },
+        "strict-extent": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 508643256.5,
+          "child_cpu_ns": 508225000.0
+        },
+        "strict-order-extent": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 514828397.5,
+          "child_cpu_ns": 514505000.0
+        },
+        "strict-snapshot": {
+          "guest_instructions": 16756454.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 533261190.0,
+          "child_cpu_ns": 532947500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.0,
+        "strict-ordinary": 1.0,
+        "strict-direct": 1.000002,
+        "strict-extent": 1.0,
+        "strict-order-extent": 1.0,
+        "strict-snapshot": 1.0
+      }
+    },
+    "git-strict-l5-instructions": {
+      "reference": "strict-before",
+      "metric": "guest_instructions",
+      "units": 59,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 240000,
+        "strict-selected": 240000,
+        "strict-ordinary": 240000,
+        "strict-direct": 240000,
+        "strict-extent": 240000,
+        "strict-order-extent": 240000,
+        "strict-snapshot": 240000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 475073077.0,
+          "child_cpu_ns": 474656000.0
+        },
+        "strict-selected": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 471660899.0,
+          "child_cpu_ns": 471325500.0
+        },
+        "strict-ordinary": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 491190501.5,
+          "child_cpu_ns": 490840500.0
+        },
+        "strict-direct": {
+          "guest_instructions": 14157314.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 498310089.5,
+          "child_cpu_ns": 497935500.0
+        },
+        "strict-extent": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 467803410.5,
+          "child_cpu_ns": 467394500.0
+        },
+        "strict-order-extent": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 463463085.0,
+          "child_cpu_ns": 463095000.0
+        },
+        "strict-snapshot": {
+          "guest_instructions": 14157196.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 459058765.0,
+          "child_cpu_ns": 458733500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.0,
+        "strict-ordinary": 1.0,
+        "strict-direct": 1.000008,
+        "strict-extent": 1.0,
+        "strict-order-extent": 1.0,
+        "strict-snapshot": 1.0
+      }
+    },
+    "git-strict-l8-instructions": {
+      "reference": "strict-before",
+      "metric": "guest_instructions",
+      "units": 36,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "strict-before": 288000,
+        "strict-selected": 288000,
+        "strict-ordinary": 288000,
+        "strict-direct": 288000,
+        "strict-extent": 288000,
+        "strict-order-extent": 288000,
+        "strict-snapshot": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 476173145.5,
+          "child_cpu_ns": 475739000.0
+        },
+        "strict-selected": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 428090223.5,
+          "child_cpu_ns": 427541000.0
+        },
+        "strict-ordinary": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 455944445.0,
+          "child_cpu_ns": 455581500.0
+        },
+        "strict-direct": {
+          "guest_instructions": 9054091.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 475856282.5,
+          "child_cpu_ns": 475480500.0
+        },
+        "strict-extent": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 437910549.0,
+          "child_cpu_ns": 437521500.0
+        },
+        "strict-order-extent": {
+          "guest_instructions": 9054019.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 440186221.0,
+          "child_cpu_ns": 439506500.0
+        },
+        "strict-snapshot": {
+          "guest_instructions": 9053947.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 453140116.0,
+          "child_cpu_ns": 452768500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.0,
+        "strict-ordinary": 1.0,
+        "strict-direct": 1.000008,
+        "strict-extent": 1.0,
+        "strict-order-extent": 1.0,
+        "strict-snapshot": 0.999992
+      }
+    },
+    "official-o2-l0-instructions": {
+      "reference": "o2-stock",
+      "metric": "fixed_worker_instructions",
+      "units": 141,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "o2-stock": 144000,
+        "o2-wrapped": 144000,
+        "o2-extent": 144000,
+        "o2-order": 144000,
+        "o2-order-extent": 144000,
+        "o2-ordinary": 144000,
+        "o2-single": 144000,
+        "o2-direct": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "o2-stock": {
+          "guest_instructions": 7969657.0,
+          "fixed_worker_instructions": 2155488.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 485729273.5,
+          "child_cpu_ns": 407152500.0
+        },
+        "o2-wrapped": {
+          "guest_instructions": 7969657.0,
+          "fixed_worker_instructions": 2155488.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 400764405.5,
+          "child_cpu_ns": 400482500.0
+        },
+        "o2-extent": {
+          "guest_instructions": 7827913.0,
+          "fixed_worker_instructions": 2013744.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 397779775.5,
+          "child_cpu_ns": 397501000.0
+        },
+        "o2-order": {
+          "guest_instructions": 6607297.0,
+          "fixed_worker_instructions": 793128.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 397287161.5,
+          "child_cpu_ns": 396934000.0
+        },
+        "o2-order-extent": {
+          "guest_instructions": 6538681.0,
+          "fixed_worker_instructions": 724512.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 396044509.0,
+          "child_cpu_ns": 395783500.0
+        },
+        "o2-ordinary": {
+          "guest_instructions": 6607297.0,
+          "fixed_worker_instructions": 793128.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 397440169.0,
+          "child_cpu_ns": 397044500.0
+        },
+        "o2-single": {
+          "guest_instructions": 6608143.0,
+          "fixed_worker_instructions": 793974.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 397673625.5,
+          "child_cpu_ns": 397186500.0
+        },
+        "o2-direct": {
+          "guest_instructions": 7970221.0,
+          "fixed_worker_instructions": 2155488.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 396104811.5,
+          "child_cpu_ns": 395852000.0
+        }
+      },
+      "ratio_to_reference": {
+        "o2-stock": 1.0,
+        "o2-wrapped": 1.0,
+        "o2-extent": 0.93424,
+        "o2-order": 0.367958,
+        "o2-order-extent": 0.336124,
+        "o2-ordinary": 0.367958,
+        "o2-single": 0.36835,
+        "o2-direct": 1.0
+      }
+    },
+    "official-o2-l12-instructions": {
+      "reference": "o2-stock",
+      "metric": "guest_instructions",
+      "units": 18,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "o2-stock": 288000,
+        "o2-wrapped": 288000,
+        "o2-extent": 288000,
+        "o2-order": 288000,
+        "o2-order-extent": 288000,
+        "o2-ordinary": 288000,
+        "o2-single": 288000,
+        "o2-direct": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "o2-stock": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 467414605.0,
+          "child_cpu_ns": 467111000.0
+        },
+        "o2-wrapped": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 468674202.5,
+          "child_cpu_ns": 468350000.0
+        },
+        "o2-extent": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 468993770.0,
+          "child_cpu_ns": 468714500.0
+        },
+        "o2-order": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 467122288.5,
+          "child_cpu_ns": 466851500.0
+        },
+        "o2-order-extent": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 467988326.0,
+          "child_cpu_ns": 467674000.0
+        },
+        "o2-ordinary": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 467744930.0,
+          "child_cpu_ns": 467482000.0
+        },
+        "o2-single": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 466683346.5,
+          "child_cpu_ns": 466407500.0
+        },
+        "o2-direct": {
+          "guest_instructions": 17189374.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 465420931.5,
+          "child_cpu_ns": 464974000.0
+        }
+      },
+      "ratio_to_reference": {
+        "o2-stock": 1.0,
+        "o2-wrapped": 1.0,
+        "o2-extent": 1.0,
+        "o2-order": 1.0,
+        "o2-order-extent": 1.0,
+        "o2-ordinary": 1.0,
+        "o2-single": 1.0,
+        "o2-direct": 1.000002
+      }
+    },
+    "official-o2-l5-instructions": {
+      "reference": "o2-stock",
+      "metric": "guest_instructions",
+      "units": 59,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "o2-stock": 240000,
+        "o2-wrapped": 240000,
+        "o2-extent": 240000,
+        "o2-order": 240000,
+        "o2-order-extent": 240000,
+        "o2-ordinary": 240000,
+        "o2-single": 240000,
+        "o2-direct": 240000
+      },
+      "rounds": 2,
+      "median": {
+        "o2-stock": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 444934086.0,
+          "child_cpu_ns": 444622500.0
+        },
+        "o2-wrapped": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 442214470.0,
+          "child_cpu_ns": 441985500.0
+        },
+        "o2-extent": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 443394010.5,
+          "child_cpu_ns": 443132000.0
+        },
+        "o2-order": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 445386688.5,
+          "child_cpu_ns": 445114500.0
+        },
+        "o2-order-extent": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 446823782.5,
+          "child_cpu_ns": 446561000.0
+        },
+        "o2-ordinary": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 444473100.0,
+          "child_cpu_ns": 444229500.0
+        },
+        "o2-single": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 447213181.0,
+          "child_cpu_ns": 446881500.0
+        },
+        "o2-direct": {
+          "guest_instructions": 14520636.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 446209344.0,
+          "child_cpu_ns": 445952500.0
+        }
+      },
+      "ratio_to_reference": {
+        "o2-stock": 1.0,
+        "o2-wrapped": 1.0,
+        "o2-extent": 1.0,
+        "o2-order": 1.0,
+        "o2-order-extent": 1.0,
+        "o2-ordinary": 1.0,
+        "o2-single": 1.0,
+        "o2-direct": 1.000008
+      }
+    },
+    "official-o2-l8-instructions": {
+      "reference": "o2-stock",
+      "metric": "guest_instructions",
+      "units": 36,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "o2-stock": 288000,
+        "o2-wrapped": 288000,
+        "o2-extent": 288000,
+        "o2-order": 288000,
+        "o2-order-extent": 288000,
+        "o2-ordinary": 288000,
+        "o2-single": 288000,
+        "o2-direct": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "o2-stock": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 388567481.0,
+          "child_cpu_ns": 388249500.0
+        },
+        "o2-wrapped": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 386816022.5,
+          "child_cpu_ns": 386577500.0
+        },
+        "o2-extent": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 383944939.0,
+          "child_cpu_ns": 383677500.0
+        },
+        "o2-order": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 386896881.0,
+          "child_cpu_ns": 386662000.0
+        },
+        "o2-order-extent": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 387444406.5,
+          "child_cpu_ns": 387221000.0
+        },
+        "o2-ordinary": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 386833923.5,
+          "child_cpu_ns": 386348000.0
+        },
+        "o2-single": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 384996490.0,
+          "child_cpu_ns": 384757500.0
+        },
+        "o2-direct": {
+          "guest_instructions": 9163511.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 383995691.0,
+          "child_cpu_ns": 383758000.0
+        }
+      },
+      "ratio_to_reference": {
+        "o2-stock": 1.0,
+        "o2-wrapped": 1.0,
+        "o2-extent": 1.0,
+        "o2-order": 1.0,
+        "o2-order-extent": 1.0,
+        "o2-ordinary": 1.0,
+        "o2-single": 1.0,
+        "o2-direct": 1.000008
+      }
+    },
+    "official-private-weighted-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 1016,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 960000,
+        "private-selected": 960000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 16794348.5,
+          "operation_cpu_ns": 16775800.0,
+          "frames": 1016.0,
+          "samples": 816000.0,
+          "digest": 1031530866792.0,
+          "wall_ns": 52754965.0,
+          "child_cpu_ns": 52185500.0
+        },
+        "private-selected": {
+          "operation_ns": 18906054.0,
+          "operation_cpu_ns": 16448250.0,
+          "frames": 1016.0,
+          "samples": 816000.0,
+          "digest": 1031530866792.0,
+          "wall_ns": 56791748.5,
+          "child_cpu_ns": 51821500.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 1.125739
+      }
+    },
+    "git-o2-l0-instructions": {
+      "reference": "o2-stock",
+      "metric": "fixed_worker_instructions",
+      "units": 141,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "o2-stock": 144000,
+        "o2-wrapped": 144000,
+        "o2-extent": 144000,
+        "o2-order": 144000,
+        "o2-order-extent": 144000,
+        "o2-ordinary": 144000,
+        "o2-single": 144000,
+        "o2-direct": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "o2-stock": {
+          "guest_instructions": 7969657.0,
+          "fixed_worker_instructions": 2155488.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 426087723.5,
+          "child_cpu_ns": 399319000.0
+        },
+        "o2-wrapped": {
+          "guest_instructions": 7969657.0,
+          "fixed_worker_instructions": 2155488.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 407818694.5,
+          "child_cpu_ns": 400244500.0
+        },
+        "o2-extent": {
+          "guest_instructions": 7827913.0,
+          "fixed_worker_instructions": 2013744.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 398993669.0,
+          "child_cpu_ns": 396188500.0
+        },
+        "o2-order": {
+          "guest_instructions": 6607297.0,
+          "fixed_worker_instructions": 793128.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 399823702.5,
+          "child_cpu_ns": 398474500.0
+        },
+        "o2-order-extent": {
+          "guest_instructions": 6538681.0,
+          "fixed_worker_instructions": 724512.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 397151845.5,
+          "child_cpu_ns": 395938500.0
+        },
+        "o2-ordinary": {
+          "guest_instructions": 6607297.0,
+          "fixed_worker_instructions": 793128.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 399469285.5,
+          "child_cpu_ns": 398810500.0
+        },
+        "o2-single": {
+          "guest_instructions": 6608143.0,
+          "fixed_worker_instructions": 793974.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 400592279.5,
+          "child_cpu_ns": 399414500.0
+        },
+        "o2-direct": {
+          "guest_instructions": 7970221.0,
+          "fixed_worker_instructions": 2155488.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 398722546.0,
+          "child_cpu_ns": 397893500.0
+        }
+      },
+      "ratio_to_reference": {
+        "o2-stock": 1.0,
+        "o2-wrapped": 1.0,
+        "o2-extent": 0.93424,
+        "o2-order": 0.367958,
+        "o2-order-extent": 0.336124,
+        "o2-ordinary": 0.367958,
+        "o2-single": 0.36835,
+        "o2-direct": 1.0
+      }
+    },
+    "git-o2-l12-instructions": {
+      "reference": "o2-stock",
+      "metric": "guest_instructions",
+      "units": 18,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "o2-stock": 288000,
+        "o2-wrapped": 288000,
+        "o2-extent": 288000,
+        "o2-order": 288000,
+        "o2-order-extent": 288000,
+        "o2-ordinary": 288000,
+        "o2-single": 288000,
+        "o2-direct": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "o2-stock": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 466057934.5,
+          "child_cpu_ns": 465738000.0
+        },
+        "o2-wrapped": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 465423734.0,
+          "child_cpu_ns": 465116500.0
+        },
+        "o2-extent": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 468544232.0,
+          "child_cpu_ns": 468067500.0
+        },
+        "o2-order": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 466987445.0,
+          "child_cpu_ns": 466703500.0
+        },
+        "o2-order-extent": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 469081727.5,
+          "child_cpu_ns": 468783000.0
+        },
+        "o2-ordinary": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 469177653.0,
+          "child_cpu_ns": 468798500.0
+        },
+        "o2-single": {
+          "guest_instructions": 17189338.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 470231752.5,
+          "child_cpu_ns": 469930500.0
+        },
+        "o2-direct": {
+          "guest_instructions": 17189374.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 465573632.5,
+          "child_cpu_ns": 465271000.0
+        }
+      },
+      "ratio_to_reference": {
+        "o2-stock": 1.0,
+        "o2-wrapped": 1.0,
+        "o2-extent": 1.0,
+        "o2-order": 1.0,
+        "o2-order-extent": 1.0,
+        "o2-ordinary": 1.0,
+        "o2-single": 1.0,
+        "o2-direct": 1.000002
+      }
+    },
+    "git-o2-l5-instructions": {
+      "reference": "o2-stock",
+      "metric": "guest_instructions",
+      "units": 59,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "o2-stock": 240000,
+        "o2-wrapped": 240000,
+        "o2-extent": 240000,
+        "o2-order": 240000,
+        "o2-order-extent": 240000,
+        "o2-ordinary": 240000,
+        "o2-single": 240000,
+        "o2-direct": 240000
+      },
+      "rounds": 2,
+      "median": {
+        "o2-stock": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 446574916.5,
+          "child_cpu_ns": 446267000.0
+        },
+        "o2-wrapped": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 441993097.0,
+          "child_cpu_ns": 441753500.0
+        },
+        "o2-extent": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 443002486.5,
+          "child_cpu_ns": 442721500.0
+        },
+        "o2-order": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 444758733.5,
+          "child_cpu_ns": 444514500.0
+        },
+        "o2-order-extent": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 464753147.0,
+          "child_cpu_ns": 464495000.0
+        },
+        "o2-ordinary": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 458509507.0,
+          "child_cpu_ns": 458205500.0
+        },
+        "o2-single": {
+          "guest_instructions": 14520518.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 450796640.0,
+          "child_cpu_ns": 450175500.0
+        },
+        "o2-direct": {
+          "guest_instructions": 14520636.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 240000.0,
+          "wall_ns": 448978193.5,
+          "child_cpu_ns": 448666500.0
+        }
+      },
+      "ratio_to_reference": {
+        "o2-stock": 1.0,
+        "o2-wrapped": 1.0,
+        "o2-extent": 1.0,
+        "o2-order": 1.0,
+        "o2-order-extent": 1.0,
+        "o2-ordinary": 1.0,
+        "o2-single": 1.0,
+        "o2-direct": 1.000008
+      }
+    },
+    "git-o2-l8-instructions": {
+      "reference": "o2-stock",
+      "metric": "guest_instructions",
+      "units": 36,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "o2-stock": 288000,
+        "o2-wrapped": 288000,
+        "o2-extent": 288000,
+        "o2-order": 288000,
+        "o2-order-extent": 288000,
+        "o2-ordinary": 288000,
+        "o2-single": 288000,
+        "o2-direct": 288000
+      },
+      "rounds": 2,
+      "median": {
+        "o2-stock": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 388060767.0,
+          "child_cpu_ns": 387742000.0
+        },
+        "o2-wrapped": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 388377125.0,
+          "child_cpu_ns": 387878500.0
+        },
+        "o2-extent": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 385877785.5,
+          "child_cpu_ns": 385616000.0
+        },
+        "o2-order": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 390041832.5,
+          "child_cpu_ns": 389772000.0
+        },
+        "o2-order-extent": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 388657806.0,
+          "child_cpu_ns": 388413500.0
+        },
+        "o2-ordinary": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 386514012.0,
+          "child_cpu_ns": 386251500.0
+        },
+        "o2-single": {
+          "guest_instructions": 9163439.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 387702054.0,
+          "child_cpu_ns": 387416500.0
+        },
+        "o2-direct": {
+          "guest_instructions": 9163511.0,
+          "fixed_worker_instructions": 0.0,
+          "fixed_worker_calls": 0.0,
+          "pcm_bytes": 288000.0,
+          "wall_ns": 385840029.0,
+          "child_cpu_ns": 385407500.0
+        }
+      },
+      "ratio_to_reference": {
+        "o2-stock": 1.0,
+        "o2-wrapped": 1.0,
+        "o2-extent": 1.0,
+        "o2-order": 1.0,
+        "o2-order-extent": 1.0,
+        "o2-ordinary": 1.0,
+        "o2-single": 1.0,
+        "o2-direct": 1.000008
+      }
+    },
+    "git-private-weighted-resident": {
+      "reference": "private-before",
+      "metric": "operation_ns",
+      "units": 1016,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "private-before": 960000,
+        "private-selected": 960000
+      },
+      "rounds": 2,
+      "median": {
+        "private-before": {
+          "operation_ns": 17049633.5,
+          "operation_cpu_ns": 16689050.0,
+          "frames": 1016.0,
+          "samples": 816000.0,
+          "digest": 1031530866792.0,
+          "wall_ns": 70728993.5,
+          "child_cpu_ns": 51915000.0
+        },
+        "private-selected": {
+          "operation_ns": 16465075.0,
+          "operation_cpu_ns": 16459100.0,
+          "frames": 1016.0,
+          "samples": 816000.0,
+          "digest": 1031530866792.0,
+          "wall_ns": 146884812.0,
+          "child_cpu_ns": 51656000.0
+        }
+      },
+      "ratio_to_reference": {
+        "private-before": 1.0,
+        "private-selected": 0.965714
+      }
+    },
+    "strict-export-instructions": {
+      "reference": "strict-before",
+      "metric": "export_guest_instructions",
+      "units": 1,
+      "unit": "compiled object",
+      "output_bytes": {
+        "strict-before": 40,
+        "strict-selected": 40
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "export_guest_instructions": 899860047.0,
+          "generated_c_bytes": 70315.0,
+          "object_bytes": 19904.0,
+          "elf_text_bytes": 11347.0,
+          "size_text_bytes": 16939.0,
+          "archive_bytes": 20056.0,
+          "wall_ns": 7607945312.0,
+          "child_cpu_ns": 7602856500.0
+        },
+        "strict-selected": {
+          "export_guest_instructions": 900830741.0,
+          "generated_c_bytes": 70797.0,
+          "object_bytes": 19872.0,
+          "elf_text_bytes": 11331.0,
+          "size_text_bytes": 16907.0,
+          "archive_bytes": 20024.0,
+          "wall_ns": 7629299866.0,
+          "child_cpu_ns": 7628761000.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 1.001079
+      }
+    },
+    "strict-object-footprint": {
+      "reference": "strict-before",
+      "metric": "object_bytes",
+      "units": 1,
+      "unit": "compiled object",
+      "output_bytes": {
+        "strict-before": 144000,
+        "strict-selected": 144000,
+        "strict-ordinary": 144000,
+        "strict-direct": 144000,
+        "strict-extent": 144000,
+        "strict-order-extent": 144000,
+        "strict-snapshot": 144000,
+        "o2-stock": 144000,
+        "o2-wrapped": 144000,
+        "o2-extent": 144000,
+        "o2-order": 144000,
+        "o2-order-extent": 144000,
+        "o2-ordinary": 144000,
+        "o2-single": 144000,
+        "o2-direct": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "strict-before": {
+          "generated_c_bytes": 70315.0,
+          "object_bytes": 19904.0,
+          "elf_text_bytes": 11347.0,
+          "size_text_bytes": 16939.0,
+          "archive_bytes": 20056.0,
+          "wall_ns": 33593401.0,
+          "child_cpu_ns": 33315500.0
+        },
+        "strict-selected": {
+          "generated_c_bytes": 70797.0,
+          "object_bytes": 19872.0,
+          "elf_text_bytes": 11331.0,
+          "size_text_bytes": 16907.0,
+          "archive_bytes": 20024.0,
+          "wall_ns": 32871747.5,
+          "child_cpu_ns": 32662000.0
+        },
+        "strict-ordinary": {
+          "generated_c_bytes": 71496.0,
+          "object_bytes": 20816.0,
+          "elf_text_bytes": 11903.0,
+          "size_text_bytes": 17583.0,
+          "archive_bytes": 20968.0,
+          "wall_ns": 32550883.0,
+          "child_cpu_ns": 32357500.0
+        },
+        "strict-direct": {
+          "generated_c_bytes": 70494.0,
+          "object_bytes": 19952.0,
+          "elf_text_bytes": 11395.0,
+          "size_text_bytes": 16987.0,
+          "archive_bytes": 20104.0,
+          "wall_ns": 32493341.0,
+          "child_cpu_ns": 32218500.0
+        },
+        "strict-extent": {
+          "generated_c_bytes": 70608.0,
+          "object_bytes": 20152.0,
+          "elf_text_bytes": 11587.0,
+          "size_text_bytes": 17187.0,
+          "archive_bytes": 20304.0,
+          "wall_ns": 32522146.0,
+          "child_cpu_ns": 32280000.0
+        },
+        "strict-order-extent": {
+          "generated_c_bytes": 70944.0,
+          "object_bytes": 20544.0,
+          "elf_text_bytes": 11731.0,
+          "size_text_bytes": 17355.0,
+          "archive_bytes": 20696.0,
+          "wall_ns": 32357595.0,
+          "child_cpu_ns": 32162000.0
+        },
+        "strict-snapshot": {
+          "generated_c_bytes": 70350.0,
+          "object_bytes": 19824.0,
+          "elf_text_bytes": 11267.0,
+          "size_text_bytes": 16859.0,
+          "archive_bytes": 19976.0,
+          "wall_ns": 32338644.0,
+          "child_cpu_ns": 32121500.0
+        },
+        "o2-stock": {
+          "generated_c_bytes": 70315.0,
+          "object_bytes": 18840.0,
+          "elf_text_bytes": 10271.0,
+          "size_text_bytes": 15951.0,
+          "archive_bytes": 18992.0,
+          "wall_ns": 32455151.0,
+          "child_cpu_ns": 32191000.0
+        },
+        "o2-wrapped": {
+          "generated_c_bytes": 70539.0,
+          "object_bytes": 18840.0,
+          "elf_text_bytes": 10271.0,
+          "size_text_bytes": 15951.0,
+          "archive_bytes": 18992.0,
+          "wall_ns": 32419142.5,
+          "child_cpu_ns": 32184500.0
+        },
+        "o2-extent": {
+          "generated_c_bytes": 70608.0,
+          "object_bytes": 19176.0,
+          "elf_text_bytes": 10607.0,
+          "size_text_bytes": 16287.0,
+          "archive_bytes": 19328.0,
+          "wall_ns": 32285838.0,
+          "child_cpu_ns": 32094500.0
+        },
+        "o2-order": {
+          "generated_c_bytes": 70870.0,
+          "object_bytes": 19408.0,
+          "elf_text_bytes": 10623.0,
+          "size_text_bytes": 16311.0,
+          "archive_bytes": 19560.0,
+          "wall_ns": 32303705.5,
+          "child_cpu_ns": 32124000.0
+        },
+        "o2-order-extent": {
+          "generated_c_bytes": 70944.0,
+          "object_bytes": 19752.0,
+          "elf_text_bytes": 10943.0,
+          "size_text_bytes": 16655.0,
+          "archive_bytes": 19904.0,
+          "wall_ns": 32370099.5,
+          "child_cpu_ns": 32124500.0
+        },
+        "o2-ordinary": {
+          "generated_c_bytes": 71496.0,
+          "object_bytes": 19392.0,
+          "elf_text_bytes": 10607.0,
+          "size_text_bytes": 16295.0,
+          "archive_bytes": 19544.0,
+          "wall_ns": 32379652.0,
+          "child_cpu_ns": 32161000.0
+        },
+        "o2-single": {
+          "generated_c_bytes": 70797.0,
+          "object_bytes": 18968.0,
+          "elf_text_bytes": 10399.0,
+          "size_text_bytes": 16079.0,
+          "archive_bytes": 19120.0,
+          "wall_ns": 32389169.0,
+          "child_cpu_ns": 32168500.0
+        },
+        "o2-direct": {
+          "generated_c_bytes": 70494.0,
+          "object_bytes": 18856.0,
+          "elf_text_bytes": 10287.0,
+          "size_text_bytes": 15967.0,
+          "archive_bytes": 19008.0,
+          "wall_ns": 32368231.5,
+          "child_cpu_ns": 32137500.0
+        }
+      },
+      "ratio_to_reference": {
+        "strict-before": 1.0,
+        "strict-selected": 0.998392,
+        "strict-ordinary": 1.04582,
+        "strict-direct": 1.002412,
+        "strict-extent": 1.01246,
+        "strict-order-extent": 1.032154,
+        "strict-snapshot": 0.995981,
+        "o2-stock": 0.946543,
+        "o2-wrapped": 0.946543,
+        "o2-extent": 0.963424,
+        "o2-order": 0.97508,
+        "o2-order-extent": 0.992363,
+        "o2-ordinary": 0.974277,
+        "o2-single": 0.952974,
+        "o2-direct": 0.947347
+      }
+    },
+    "official-native-l0-fixed-worker": {
+      "reference": "native",
+      "metric": "fixed_worker_instructions",
+      "units": 141,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "native": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 3777059.0,
+          "fixed_worker_instructions": 339276.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 433849959.0,
+          "child_cpu_ns": 379799500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "git-native-l0-fixed-worker": {
+      "reference": "native",
+      "metric": "fixed_worker_instructions",
+      "units": 141,
+      "unit": "decoded frame",
+      "output_bytes": {
+        "native": 144000
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 3777059.0,
+          "fixed_worker_instructions": 339276.0,
+          "fixed_worker_calls": 282.0,
+          "pcm_bytes": 144000.0,
+          "wall_ns": 379142611.0,
+          "child_cpu_ns": 375840000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    }
+  },
+  "empty_shared_cache_cohort": {
+    "family": "flac-fixed-order",
+    "fresh_build_status": 0,
+    "fresh_build_seconds": 437.3235847260803,
+    "cpu_affinity": "48-55",
+    "default_status": 0,
+    "default_seconds": 1.898204991593957,
+    "initial_default_status": 0,
+    "prepared_default_seconds": 1.8310438431799412
+  }
+}

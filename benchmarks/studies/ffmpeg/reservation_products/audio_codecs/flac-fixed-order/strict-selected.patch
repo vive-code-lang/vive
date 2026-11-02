@@ -1,0 +1,29 @@
+--- a/ports/ffmpeg/flac_subframe.vive
++++ b/ports/ffmpeg/flac_subframe.vive
+@@ -180,7 +180,7 @@
+ 
+ # Fixed predictions integrate successive differences. The order selects how
+ # many running differences must be added before the next sample is known.
+-private proc flac_fixed in samples:owner count:word order:word bias:word span_size:word ok = err =
++private proc flac_fixed_body in samples:owner count:word order:word bias:word span_size:word ok = err =
+   locals i:word j:word last:word d1:word d2:word d3:word b:word c:word d:word old1:word old2:word
+   locals value:word shifted:word
+   set i order
+@@ -245,6 +245,17 @@
+   return ok
+ end
+ 
++# This call boundary lets Clang specialize the reconstruction loop for order two.
++private proc flac_fixed in samples:owner count:word order:word bias:word span_size:word ok = err =
++  eq order 2 -> second other
++second:
++  call flac_fixed_body samples count 2 bias span_size ?
++  return ok
++other:
++  call flac_fixed_body samples count order bias span_size ?
++  return ok
++end
++
+ # A 32-bit stereo stream can have a 33-bit side plane. Even at 32 taps
+ # with 15-bit signed coefficients the dot product fits in a signed word.
+ private proc flac_lpc_order1 in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =

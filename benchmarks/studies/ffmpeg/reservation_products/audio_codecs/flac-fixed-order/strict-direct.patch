@@ -1,0 +1,60 @@
+--- a/ports/ffmpeg/flac_subframe.vive
++++ b/ports/ffmpeg/flac_subframe.vive
+@@ -180,7 +180,7 @@
+ 
+ # Fixed predictions integrate successive differences. The order selects how
+ # many running differences must be added before the next sample is known.
+-private proc flac_fixed_body in samples:owner count:word order:word bias:word span_size:word ok = err =
++private proc flac_fixed in samples:owner count:word order:word bias:word span_size:word ok = err =
+   locals i:word j:word last:word d1:word d2:word d3:word b:word c:word d:word old1:word old2:word
+   locals value:word shifted:word
+   set i order
+@@ -245,36 +245,6 @@
+   return ok
+ end
+ 
+-private proc flac_fixed in samples:owner count:word order:word bias:word span_size:word ok = err =
+-  eq order 0 -> order_0 next_0
+-next_0:
+-  eq order 1 -> order_1 next_1
+-next_1:
+-  eq order 2 -> order_2 next_2
+-next_2:
+-  eq order 3 -> order_3 next_3
+-next_3:
+-  eq order 4 -> order_4 next_4
+-next_4:
+-  call flac_fixed_body samples count order bias span_size ?
+-  return ok
+-order_0:
+-  call flac_fixed_body samples count 0 bias span_size ?
+-  return ok
+-order_1:
+-  call flac_fixed_body samples count 1 bias span_size ?
+-  return ok
+-order_2:
+-  call flac_fixed_body samples count 2 bias span_size ?
+-  return ok
+-order_3:
+-  call flac_fixed_body samples count 3 bias span_size ?
+-  return ok
+-order_4:
+-  call flac_fixed_body samples count 4 bias span_size ?
+-  return ok
+-end
+-
+ # A 32-bit stereo stream can have a 33-bit side plane. Even at 32 taps
+ # with 15-bit signed coefficients the dot product fits in a signed word.
+ private proc flac_lpc_order1 in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =
+@@ -507,6 +477,11 @@
+   le order count ?
+   call flac_read_samples src p order bits samples ?
+   call flac_residual src p count order samples ?
++  eq order 2 -> fixed_second fixed_other
++fixed_second:
++  call flac_fixed samples count 2 bias span_size ?
++  jump restore
++fixed_other:
+   call flac_fixed samples count order bias span_size ?
+   jump restore
+ check_lpc:

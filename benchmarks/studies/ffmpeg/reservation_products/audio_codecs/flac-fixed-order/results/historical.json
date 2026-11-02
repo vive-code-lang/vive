@@ -1,0 +1,1363 @@
+{
+  "scope": "Original developer measurements and qualification records. Fresh measurements are in xeon-8573c.json. Historical timing groups are summarized at the original receiver boundary.",
+  "records": {
+    "flac-fixed/programs.json": {
+      "cold": {
+        "origins": {
+          "official": {
+            "before": {
+              "file_calls": 70,
+              "registered_calls": 70,
+              "timed_calls": 4,
+              "film_pcm": 972072,
+              "packet_pcm": 972072,
+              "packets": 321,
+              "timed_samples": {
+                "fate-200828-l0-256-s16": {
+                  "frames": 282,
+                  "samples": 72000,
+                  "digest": 37224592
+                },
+                "fate-200828-l5-1024-s16": {
+                  "frames": 118,
+                  "samples": 120000,
+                  "digest": 15072590
+                },
+                "fate-200828-l12-4096-s16": {
+                  "frames": 36,
+                  "samples": 144000,
+                  "digest": 4453974
+                },
+                "fate-200828-l8-1024-s32": {
+                  "frames": 72,
+                  "samples": 72000,
+                  "digest": 515708682240
+                }
+              }
+            },
+            "selected": {
+              "file_calls": 70,
+              "registered_calls": 70,
+              "timed_calls": 4,
+              "film_pcm": 972072,
+              "packet_pcm": 972072,
+              "packets": 321,
+              "timed_samples": {
+                "fate-200828-l0-256-s16": {
+                  "frames": 282,
+                  "samples": 72000,
+                  "digest": 37224592
+                },
+                "fate-200828-l5-1024-s16": {
+                  "frames": 118,
+                  "samples": 120000,
+                  "digest": 15072590
+                },
+                "fate-200828-l12-4096-s16": {
+                  "frames": 36,
+                  "samples": 144000,
+                  "digest": 4453974
+                },
+                "fate-200828-l8-1024-s32": {
+                  "frames": 72,
+                  "samples": 72000,
+                  "digest": 515708682240
+                }
+              }
+            }
+          },
+          "git": {
+            "before": {
+              "file_calls": 70,
+              "registered_calls": 70,
+              "timed_calls": 4,
+              "film_pcm": 972072,
+              "packet_pcm": 972072,
+              "packets": 321,
+              "timed_samples": {
+                "fate-200828-l0-256-s16": {
+                  "frames": 282,
+                  "samples": 72000,
+                  "digest": 37224592
+                },
+                "fate-200828-l5-1024-s16": {
+                  "frames": 118,
+                  "samples": 120000,
+                  "digest": 15072590
+                },
+                "fate-200828-l12-4096-s16": {
+                  "frames": 36,
+                  "samples": 144000,
+                  "digest": 4453974
+                },
+                "fate-200828-l8-1024-s32": {
+                  "frames": 72,
+                  "samples": 72000,
+                  "digest": 515708682240
+                }
+              }
+            },
+            "selected": {
+              "file_calls": 70,
+              "registered_calls": 70,
+              "timed_calls": 4,
+              "film_pcm": 972072,
+              "packet_pcm": 972072,
+              "packets": 321,
+              "timed_samples": {
+                "fate-200828-l0-256-s16": {
+                  "frames": 282,
+                  "samples": 72000,
+                  "digest": 37224592
+                },
+                "fate-200828-l5-1024-s16": {
+                  "frames": 118,
+                  "samples": 120000,
+                  "digest": 15072590
+                },
+                "fate-200828-l12-4096-s16": {
+                  "frames": 36,
+                  "samples": 144000,
+                  "digest": 4453974
+                },
+                "fate-200828-l8-1024-s32": {
+                  "frames": 72,
+                  "samples": 72000,
+                  "digest": 515708682240
+                }
+              }
+            }
+          }
+        }
+      },
+      "isolation": {
+        "landlock_abi": 3
+      },
+      "archive": {
+        "file_count": 382,
+        "logical_bytes": 299282887,
+        "compressed_bytes": 134350070,
+        "logical_path": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/payloads/r48-flac-fixed-order-planes"
+      },
+      "private_clocks": {
+        "official": {
+          "eligible": 12,
+          "cases": {
+            "weighted": {
+              "before_ns": 18825.665846456694,
+              "selected_ns": 19023.84730253445,
+              "paired_change_percent": 1.1605676495705652,
+              "selected_wins": 0
+            },
+            "fate-200828-l0-256-s16": {
+              "before_ns": 6044.62849069149,
+              "selected_ns": 6104.73282358156,
+              "paired_change_percent": 0.9980630895042419,
+              "selected_wins": 0
+            },
+            "fate-200828-l5-1024-s16": {
+              "before_ns": 24202.9108845339,
+              "selected_ns": 24372.157905190677,
+              "paired_change_percent": 0.7391644919899298,
+              "selected_wins": 1
+            },
+            "fate-200828-l12-4096-s16": {
+              "before_ns": 90644.49175347222,
+              "selected_ns": 91940.35329861111,
+              "paired_change_percent": 1.4962028656559712,
+              "selected_wins": 0
+            },
+            "fate-200828-l8-1024-s32": {
+              "before_ns": 24106.21169704861,
+              "selected_ns": 24315.084852430555,
+              "paired_change_percent": 0.7755476131528383,
+              "selected_wins": 1
+            }
+          }
+        },
+        "git": {
+          "eligible": 12,
+          "cases": {
+            "weighted": {
+              "before_ns": 19351.737742987203,
+              "selected_ns": 19738.916184793306,
+              "paired_change_percent": 1.9474831314106211,
+              "selected_wins": 1
+            },
+            "fate-200828-l0-256-s16": {
+              "before_ns": 6177.116245567377,
+              "selected_ns": 6324.935616134751,
+              "paired_change_percent": 2.509535506287619,
+              "selected_wins": 1
+            },
+            "fate-200828-l5-1024-s16": {
+              "before_ns": 24909.36235434322,
+              "selected_ns": 25334.08613612288,
+              "paired_change_percent": 1.712695426344446,
+              "selected_wins": 1
+            },
+            "fate-200828-l12-4096-s16": {
+              "before_ns": 93331.05729166666,
+              "selected_ns": 95234.40364583334,
+              "paired_change_percent": 1.9971049231882532,
+              "selected_wins": 1
+            },
+            "fate-200828-l8-1024-s32": {
+              "before_ns": 24878.538953993055,
+              "selected_ns": 25260.986653645836,
+              "paired_change_percent": 1.4590518456721102,
+              "selected_wins": 0
+            }
+          }
+        }
+      },
+      "private_instructions": {
+        "official": {
+          "fate-200828-l0-256-s16": {
+            "before": 5573000,
+            "selected": 5504243,
+            "delta": -68757
+          },
+          "fate-200828-l12-4096-s16": {
+            "before": 15861413,
+            "selected": 15717395,
+            "delta": -144018
+          },
+          "fate-200828-l5-1024-s16": {
+            "before": 13385461,
+            "selected": 13265402,
+            "delta": -120059
+          },
+          "fate-200828-l8-1024-s32": {
+            "before": 8357925,
+            "selected": 8285817,
+            "delta": -72108
+          }
+        },
+        "git": {
+          "fate-200828-l0-256-s16": {
+            "before": 5573000,
+            "selected": 5504243,
+            "delta": -68757
+          },
+          "fate-200828-l12-4096-s16": {
+            "before": 15861413,
+            "selected": 15717395,
+            "delta": -144018
+          },
+          "fate-200828-l5-1024-s16": {
+            "before": 13385461,
+            "selected": 13265402,
+            "delta": -120059
+          },
+          "fate-200828-l8-1024-s32": {
+            "before": 8357925,
+            "selected": 8285817,
+            "delta": -72108
+          }
+        }
+      }
+    },
+    "flac-fixed/offer-operators/offer/final.json": {
+      "donor": "4217aa001954834445045d3a1011a06891512b61",
+      "tree": "25be548f94d416e3a3b458336441aacc4abd73cf",
+      "parent": "9b137a2dad95eae74555d3df499df3ffcb45b052",
+      "issued": {
+        "flac_frame.c": 70797,
+        "flac_frame.o": 19872,
+        "libvive_flac.a": 20024
+      },
+      "registered": {
+        "official": {
+          "literal_measured_ELF": true,
+          "bytes": 18028648,
+          "clips": 70,
+          "frames": 321,
+          "PCM_bytes": 972072,
+          "link": [
+            "-Llibavcodec",
+            "-Llibavdevice",
+            "-Llibavfilter",
+            "-Llibavformat",
+            "-Llibavutil",
+            "-Llibswscale",
+            "-Llibswresample",
+            "-Wl,--as-needed",
+            "-Wl,-z,noexecstack",
+            "-Wl,-rpath-link=:libswresample:libswscale:libavfilter:libavdevice:libavformat:libavcodec:libavutil",
+            "-Qunused-arguments",
+            "-o",
+            "-lavdevice",
+            "-lavfilter",
+            "-lavformat",
+            "-lavcodec",
+            "-lswresample",
+            "-lswscale",
+            "-lavutil",
+            "-lm",
+            "-latomic",
+            "-pthread",
+            "-lm",
+            "-latomic",
+            "-lz",
+            "-lm",
+            "-latomic",
+            "-lz",
+            "-pthread",
+            "-lm",
+            "-latomic",
+            "-lz",
+            "-lm",
+            "-latomic",
+            "-lm",
+            "-latomic",
+            "-lm",
+            "-lz",
+            "-latomic",
+            "-pthread"
+          ]
+        },
+        "git": {
+          "literal_measured_ELF": true,
+          "bytes": 18041936,
+          "clips": 70,
+          "frames": 321,
+          "PCM_bytes": 972072,
+          "link": [
+            "-Llibavcodec",
+            "-Llibavdevice",
+            "-Llibavfilter",
+            "-Llibavformat",
+            "-Llibavutil",
+            "-Llibswscale",
+            "-Llibswresample",
+            "-Wl,--as-needed",
+            "-Wl,-z,noexecstack",
+            "-Wl,-rpath-link=:libswresample:libswscale:libavfilter:libavdevice:libavformat:libavcodec:libavutil",
+            "-Qunused-arguments",
+            "-o",
+            "-lavdevice",
+            "-lavfilter",
+            "-lavformat",
+            "-lavcodec",
+            "-lswresample",
+            "-lswscale",
+            "-lavutil",
+            "-lm",
+            "-latomic",
+            "-pthread",
+            "-lm",
+            "-latomic",
+            "-lz",
+            "-lm",
+            "-latomic",
+            "-ldvdnav",
+            "-lpthread",
+            "-ldvdread",
+            "-lz",
+            "-pthread",
+            "-lm",
+            "-latomic",
+            "-lz",
+            "-lm",
+            "-latomic",
+            "-lm",
+            "-latomic",
+            "-lm",
+            "-lz",
+            "-latomic",
+            "-pthread"
+          ]
+        }
+      },
+      "compiler": {
+        "stock": {
+          "Ir": 882358958
+        },
+        "offer": {
+          "Ir": 883312361
+        }
+      }
+    },
+    "flac-fixed/offer-operators/actual-o3/matrix.json": {
+      "stock": {
+        "object_bytes": 19904,
+        "text": 16939,
+        "registered": {
+          "official": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          },
+          "git": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          }
+        }
+      },
+      "ordinary": {
+        "object_bytes": 20816,
+        "text": 17583,
+        "registered": {
+          "official": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          },
+          "git": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          }
+        }
+      },
+      "single": {
+        "object_bytes": 19872,
+        "text": 16907,
+        "registered": {
+          "official": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          },
+          "git": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          }
+        }
+      },
+      "extent": {
+        "object_bytes": 20152,
+        "text": 17187,
+        "registered": {
+          "official": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          },
+          "git": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          }
+        }
+      },
+      "order-extent": {
+        "object_bytes": 20544,
+        "text": 17355,
+        "registered": {
+          "official": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          },
+          "git": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          }
+        }
+      },
+      "snapshot": {
+        "object_bytes": 19824,
+        "text": 16859,
+        "registered": {
+          "official": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          },
+          "git": {
+            "clips": 70,
+            "frames": 321,
+            "bytes": 972072
+          }
+        }
+      }
+    },
+    "flac-fixed/offer-operators/actual-o3/profiles.json": [
+      {
+        "arm": "stock",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6376666,
+        "fixed_Ir": 871896,
+        "calls": 282
+      },
+      {
+        "arm": "stock",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14149891,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "stock",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 16755614,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "stock",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9053658,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "ordinary",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6297898,
+        "fixed_Ir": 793128,
+        "calls": 282
+      },
+      {
+        "arm": "ordinary",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14149891,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "ordinary",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 16755614,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "ordinary",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9053658,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "single",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6297334,
+        "fixed_Ir": 792564,
+        "calls": 282
+      },
+      {
+        "arm": "single",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14149891,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "single",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 16755614,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "single",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9053658,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "extent",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6234076,
+        "fixed_Ir": 729306,
+        "calls": 282
+      },
+      {
+        "arm": "extent",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14149891,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "extent",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 16755614,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "extent",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9053658,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "order-extent",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6229282,
+        "fixed_Ir": 724512,
+        "calls": 282
+      },
+      {
+        "arm": "order-extent",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14149891,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "order-extent",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 16755614,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "order-extent",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9053658,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "snapshot",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6303820,
+        "fixed_Ir": 798486,
+        "calls": 282
+      },
+      {
+        "arm": "snapshot",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14149891,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "snapshot",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 16755614,
+        "fixed_Ir": 0,
+        "calls": 0
+      },
+      {
+        "arm": "snapshot",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9053586,
+        "fixed_Ir": 0,
+        "calls": 0
+      }
+    ],
+    "flac-fixed/offer-operators/output/counts.json": [
+      {
+        "arm": "stock",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 7959953,
+        "fixed_Ir": 2155488,
+        "calls": 282,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 141 36000 18612296\n"
+      },
+      {
+        "arm": "wrapped",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 7959953,
+        "fixed_Ir": 2155488,
+        "calls": 282,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 141 36000 18612296\n"
+      },
+      {
+        "arm": "extent",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 7818209,
+        "fixed_Ir": 2013744,
+        "calls": 282,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 141 36000 18612296\n"
+      },
+      {
+        "arm": "order",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6597593,
+        "fixed_Ir": 793128,
+        "calls": 282,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 141 36000 18612296\n"
+      },
+      {
+        "arm": "order-extent",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6528977,
+        "fixed_Ir": 724512,
+        "calls": 282,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 141 36000 18612296\n"
+      },
+      {
+        "arm": "ordinary",
+        "fixture": "fate-200828-l0-256-s16",
+        "root_Ir": 6597593,
+        "fixed_Ir": 793128,
+        "calls": 282,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 141 36000 18612296\n"
+      },
+      {
+        "arm": "stock",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14513213,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 59 60000 7536295\n"
+      },
+      {
+        "arm": "wrapped",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14513213,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 59 60000 7536295\n"
+      },
+      {
+        "arm": "extent",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14513213,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 59 60000 7536295\n"
+      },
+      {
+        "arm": "order",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14513213,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 59 60000 7536295\n"
+      },
+      {
+        "arm": "order-extent",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14513213,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 59 60000 7536295\n"
+      },
+      {
+        "arm": "ordinary",
+        "fixture": "fate-200828-l5-1024-s16",
+        "root_Ir": 14513213,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 59 60000 7536295\n"
+      },
+      {
+        "arm": "stock",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 17188498,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 18 72000 2226987\n"
+      },
+      {
+        "arm": "wrapped",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 17188498,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 18 72000 2226987\n"
+      },
+      {
+        "arm": "extent",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 17188498,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 18 72000 2226987\n"
+      },
+      {
+        "arm": "order",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 17188498,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 18 72000 2226987\n"
+      },
+      {
+        "arm": "order-extent",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 17188498,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 18 72000 2226987\n"
+      },
+      {
+        "arm": "ordinary",
+        "fixture": "fate-200828-l12-4096-s16",
+        "root_Ir": 17188498,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s16",
+          "1"
+        ],
+        "output": "0 18 72000 2226987\n"
+      },
+      {
+        "arm": "stock",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9163078,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s32",
+          "1"
+        ],
+        "output": "0 36 36000 257854341120\n"
+      },
+      {
+        "arm": "wrapped",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9163078,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s32",
+          "1"
+        ],
+        "output": "0 36 36000 257854341120\n"
+      },
+      {
+        "arm": "extent",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9163078,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s32",
+          "1"
+        ],
+        "output": "0 36 36000 257854341120\n"
+      },
+      {
+        "arm": "order",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9163078,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s32",
+          "1"
+        ],
+        "output": "0 36 36000 257854341120\n"
+      },
+      {
+        "arm": "order-extent",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9163078,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s32",
+          "1"
+        ],
+        "output": "0 36 36000 257854341120\n"
+      },
+      {
+        "arm": "ordinary",
+        "fixture": "fate-200828-l8-1024-s32",
+        "root_Ir": 9163078,
+        "fixed_Ir": 0,
+        "calls": 0,
+        "cmd": [
+          "valgrind",
+          "--tool=callgrind",
+          "--cache-sim=no",
+          "--branch-sim=no",
+          "--collect-atstart=no",
+          "--toggle-collect=vive_flac_frame",
+          "s32",
+          "1"
+        ],
+        "output": "0 36 36000 257854341120\n"
+      }
+    ],
+    "flac-fixed/offer-operators/output/llvm.json": [
+      {
+        "arm": "single",
+        "link": [
+          "-Llibavcodec",
+          "-Llibavdevice",
+          "-Llibavfilter",
+          "-Llibavformat",
+          "-Llibavutil",
+          "-Llibswscale",
+          "-Llibswresample",
+          "-Wl,--as-needed",
+          "-Wl,-z,noexecstack",
+          "-Wl,-rpath-link=:libswresample:libswscale:libavfilter:libavdevice:libavformat:libavcodec:libavutil",
+          "-Qunused-arguments",
+          "-o",
+          "-lavdevice",
+          "-lavfilter",
+          "-lavformat",
+          "-lavcodec",
+          "-lswresample",
+          "-lswscale",
+          "-lavutil",
+          "-lm",
+          "-latomic",
+          "-pthread",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-pthread",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-lm",
+          "-latomic",
+          "-lm",
+          "-latomic",
+          "-lm",
+          "-lz",
+          "-latomic",
+          "-pthread"
+        ],
+        "object_bytes": 18968,
+        "all_pcm_bytes": 972072,
+        "fate": {
+          "fate-200828-l0-256-s16": {
+            "root_Ir": 6598439,
+            "fixed_Ir": 793974,
+            "calls": 282
+          },
+          "fate-200828-l5-1024-s16": {
+            "root_Ir": 14513213,
+            "fixed_Ir": 0,
+            "calls": 0
+          },
+          "fate-200828-l12-4096-s16": {
+            "root_Ir": 17188498,
+            "fixed_Ir": 0,
+            "calls": 0
+          },
+          "fate-200828-l8-1024-s32": {
+            "root_Ir": 9163078,
+            "fixed_Ir": 0,
+            "calls": 0
+          }
+        }
+      },
+      {
+        "arm": "unswitch",
+        "link": [
+          "-Llibavcodec",
+          "-Llibavdevice",
+          "-Llibavfilter",
+          "-Llibavformat",
+          "-Llibavutil",
+          "-Llibswscale",
+          "-Llibswresample",
+          "-Wl,--as-needed",
+          "-Wl,-z,noexecstack",
+          "-Wl,-rpath-link=:libswresample:libswscale:libavfilter:libavdevice:libavformat:libavcodec:libavutil",
+          "-Qunused-arguments",
+          "-o",
+          "-lavdevice",
+          "-lavfilter",
+          "-lavformat",
+          "-lavcodec",
+          "-lswresample",
+          "-lswscale",
+          "-lavutil",
+          "-lm",
+          "-latomic",
+          "-pthread",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-pthread",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-lm",
+          "-latomic",
+          "-lm",
+          "-latomic",
+          "-lm",
+          "-lz",
+          "-latomic",
+          "-pthread"
+        ],
+        "object_bytes": 19720,
+        "all_pcm_bytes": 972072,
+        "fate": {
+          "fate-200828-l0-256-s16": {
+            "root_Ir": 6486913,
+            "fixed_Ir": 871896,
+            "calls": 282
+          },
+          "fate-200828-l5-1024-s16": {
+            "root_Ir": 14211327,
+            "fixed_Ir": 0,
+            "calls": 0
+          },
+          "fate-200828-l12-4096-s16": {
+            "root_Ir": 16828048,
+            "fixed_Ir": 0,
+            "calls": 0
+          },
+          "fate-200828-l8-1024-s32": {
+            "root_Ir": 9018340,
+            "fixed_Ir": 0,
+            "calls": 0
+          }
+        }
+      },
+      {
+        "arm": "unswitch200",
+        "link": [
+          "-Llibavcodec",
+          "-Llibavdevice",
+          "-Llibavfilter",
+          "-Llibavformat",
+          "-Llibavutil",
+          "-Llibswscale",
+          "-Llibswresample",
+          "-Wl,--as-needed",
+          "-Wl,-z,noexecstack",
+          "-Wl,-rpath-link=:libswresample:libswscale:libavfilter:libavdevice:libavformat:libavcodec:libavutil",
+          "-Qunused-arguments",
+          "-o",
+          "-lavdevice",
+          "-lavfilter",
+          "-lavformat",
+          "-lavcodec",
+          "-lswresample",
+          "-lswscale",
+          "-lavutil",
+          "-lm",
+          "-latomic",
+          "-pthread",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-pthread",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-lm",
+          "-latomic",
+          "-lm",
+          "-latomic",
+          "-lm",
+          "-lz",
+          "-latomic",
+          "-pthread"
+        ],
+        "object_bytes": 20320,
+        "all_pcm_bytes": 972072,
+        "fate": {
+          "fate-200828-l0-256-s16": {
+            "root_Ir": 6335285,
+            "fixed_Ir": 869358,
+            "calls": 282
+          },
+          "fate-200828-l5-1024-s16": {
+            "root_Ir": 13972172,
+            "fixed_Ir": 0,
+            "calls": 0
+          },
+          "fate-200828-l12-4096-s16": {
+            "root_Ir": 16539536,
+            "fixed_Ir": 0,
+            "calls": 0
+          },
+          "fate-200828-l8-1024-s32": {
+            "root_Ir": 8874831,
+            "fixed_Ir": 0,
+            "calls": 0
+          }
+        }
+      },
+      {
+        "arm": "o3",
+        "link": [
+          "-Llibavcodec",
+          "-Llibavdevice",
+          "-Llibavfilter",
+          "-Llibavformat",
+          "-Llibavutil",
+          "-Llibswscale",
+          "-Llibswresample",
+          "-Wl,--as-needed",
+          "-Wl,-z,noexecstack",
+          "-Wl,-rpath-link=:libswresample:libswscale:libavfilter:libavdevice:libavformat:libavcodec:libavutil",
+          "-Qunused-arguments",
+          "-o",
+          "-lavdevice",
+          "-lavfilter",
+          "-lavformat",
+          "-lavcodec",
+          "-lswresample",
+          "-lswscale",
+          "-lavutil",
+          "-lm",
+          "-latomic",
+          "-pthread",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-pthread",
+          "-lm",
+          "-latomic",
+          "-lz",
+          "-lm",
+          "-latomic",
+          "-lm",
+          "-latomic",
+          "-lm",
+          "-lz",
+          "-latomic",
+          "-pthread"
+        ],
+        "object_bytes": 19904,
+        "all_pcm_bytes": 972072,
+        "fate": {
+          "fate-200828-l0-256-s16": {
+            "root_Ir": 6376666,
+            "fixed_Ir": 871896,
+            "calls": 282
+          },
+          "fate-200828-l5-1024-s16": {
+            "root_Ir": 14149891,
+            "fixed_Ir": 0,
+            "calls": 0
+          },
+          "fate-200828-l12-4096-s16": {
+            "root_Ir": 16755614,
+            "fixed_Ir": 0,
+            "calls": 0
+          },
+          "fate-200828-l8-1024-s32": {
+            "root_Ir": 9053658,
+            "fixed_Ir": 0,
+            "calls": 0
+          }
+        }
+      }
+    ]
+  }
+}
