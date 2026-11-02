@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "bench.hpp"
+#include "corpus.hpp"
 #include <array>
 #include <cstddef>
-#include <random>
 #include <vector>
 
 namespace {
@@ -147,7 +147,7 @@ bench::Sample bench::exercise(void *symbol, const Settings &settings) {
     check(read, &last, 1, 9, 0, {0, 1, 9});
     check(read, &last, 1, UINT64_MAX, 0, {0, 1, UINT64_MAX});
 
-    std::shuffle(batches.begin(), batches.end(), std::mt19937_64(settings.seed));
+    bench::shuffle_corpus(batches, settings.seed);
     return measure(settings, [&](Word i) {
         const auto &batch = batches[i % batches.size()];
         Result r{};

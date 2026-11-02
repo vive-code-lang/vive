@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "bench.hpp"
+#include "corpus.hpp"
 #include <array>
-#include <random>
 
 namespace {
 using Byte = std::uint8_t;
@@ -77,7 +77,7 @@ bench::Sample bench::exercise(void *symbol, const Settings &settings) {
         verify(compare, pair.left.data(), pair.left.size(), pair.right.data(), pair.right.size(), expected);
         require(pair.left == originals.left && pair.right == originals.right, "borrowed DocID changed");
     }
-    std::shuffle(pairs.begin(), pairs.end(), std::mt19937_64(settings.seed));
+    bench::shuffle_corpus(pairs, settings.seed);
     return measure(settings, [&](std::uint64_t i) {
         const auto &pair = pairs[i % pairs.size()];
         Word order = UINT64_MAX;
