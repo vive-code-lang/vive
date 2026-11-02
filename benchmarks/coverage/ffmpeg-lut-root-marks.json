@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ffmpeg-lut-retained-root-instructions",
+    "source": "3cab5ec8103c83094e5532ee0e3a1697aa0284f4:ports/ffmpeg/results/h264-idct/streams/baseline.h264",
+    "title": "Compact RGB24 and RGBA64 LUT roots with an FFmpeg split and retained frame",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "registered guest instructions",
+      "separate-output row calls",
+      "complete transformed and retained frames"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/lut_root_marks/README.md",
+      "benchmarks/studies/ffmpeg/lut_root_marks/original.json",
+      "benchmarks/studies/ffmpeg/lut_root_marks/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Four real decoded frames enter split, LUT and hstack. The named slice counter observes only the checked or stock packed transform, and the independent oracle grades both output halves.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/lut_root_marks/run.py"
+      ]
+    }
+  }
+]

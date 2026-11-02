@@ -1,0 +1,26 @@
+[
+  {
+    "pixel": "rgb24",
+    "role": "base",
+    "pid": 493870,
+    "guest_Ir": 760300
+  },
+  {
+    "pixel": "rgb24",
+    "role": "w35",
+    "pid": 494728,
+    "guest_Ir": 660428
+  },
+  {
+    "pixel": "rgba64le",
+    "role": "base",
+    "pid": 496659,
+    "guest_Ir": 1244780
+  },
+  {
+    "pixel": "rgba64le",
+    "role": "w35",
+    "pid": 498081,
+    "guest_Ir": 1144932
+  }
+]

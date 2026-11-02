@@ -1,0 +1,1331 @@
+diff --git a/core/Vive/Values/CLayout.lean b/core/Vive/Values/CLayout.lean
+index 1555b58ec2..ade35e7e51 100644
+--- a/core/Vive/Values/CLayout.lean
++++ b/core/Vive/Values/CLayout.lean
+@@ -143,7 +143,7 @@ private def emitDrop (p : Checked) (l : Layout) (t : Ty) : Result String := do
+          "for (size_t i = p->kept; i-- > 0;) { " ++ d ++ " }"]) ++ [l.storeFree e false "&p->storage"]
+     | .slots e =>
+       let d := l.drop e (l.typedCell e "(*p)" "i")
+-      pure <| (if d.isEmpty then [] else ["for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { " ++ d ++ " }"]) ++
++      pure <| (if d.isEmpty then [] else ["if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { " ++ d ++ " } }"]) ++
+         [l.storeFree e true "p"]
+     | _ => throw "unexpected native drop type"
+   return head ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
+diff --git a/core/Vive/Values/CopyBytes.lean b/core/Vive/Values/CopyBytes.lean
+index cf339a1612..894f028c77 100644
+--- a/core/Vive/Values/CopyBytes.lean
++++ b/core/Vive/Values/CopyBytes.lean
+@@ -1,67 +1,10 @@
++import Vive.Values.CopyBytes.Fields
+ import Vive.Values.CopyBytes.Writes
+ 
+-/-! Byte identity and the committed prefix of a checked copy loop. -/
++/-! Field stores and the committed prefix of a checked copy loop. -/
+ namespace Vive.Values.CopyBytes
+ open Reference
+ 
+-set_option maxHeartbeats 4000000 in
+-/-- A load followed by a store in the same layout preserves each source byte. -/
+-theorem lane_roundtrip (view : ByteView) (m : Memory) (i lane : Nat) (layout : ByteLayout)
+-    (inside : lane < layout.bytes) :
+-    (view.wordAt m i layout >>> (layout.shiftAt lane).toUInt64).toUInt8 =
+-      m.regions[view.region]![view.start + i + lane]! := by
+-  have small : lane < 8 := by cases layout <;> simp [ByteLayout.bytes] at inside <;> omega
+-  have choices : lane = 0 ∨ lane = 1 ∨ lane = 2 ∨ lane = 3 ∨ lane = 4 ∨ lane = 5 ∨ lane = 6 ∨ lane = 7 := by omega
+-  rcases choices with h | h | h | h | h | h | h | h <;> subst lane <;> cases layout <;>
+-    simp [ByteLayout.bytes] at inside
+-  all_goals simp [ByteView.wordAt,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes,
+-    Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
+-  all_goals apply UInt8.toBitVec_inj.mp
+-  all_goals simp only [UInt64.toBitVec_toUInt8, UInt8.toBitVec_toUInt64, UInt64.toBitVec_or, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight, UInt8.toBitVec_or]
+-  all_goals apply BitVec.eq_of_getLsbD_eq; intro bit bound
+-  all_goals
+-    have bits : bit=0 ∨ bit=1 ∨ bit=2 ∨ bit=3 ∨ bit=4 ∨ bit=5 ∨ bit=6 ∨ bit=7 := by omega
+-    rcases bits with h|h|h|h|h|h|h|h <;> subst bit <;>
+-      simp [BitVec.ushiftRight_eq',BitVec.shiftLeft_eq',BitVec.getLsbD_setWidth,← BitVec.getLsbD_eq_getElem]
+-
+-private theorem shifted_lt (b : UInt8) {shift bits : Nat} (inside : 8+shift ≤ bits) :
+-    (b.toNat <<< shift) % 2^64 < 2^bits := by
+-  apply Nat.lt_of_le_of_lt (Nat.mod_le ..)
+-  rw [Nat.shiftLeft_eq]
+-  calc
+-    b.toNat * 2^shift < 2^8 * 2^shift := Nat.mul_lt_mul_of_pos_right (UInt8.toNat_lt _) (Nat.two_pow_pos _)
+-    _ = 2^(8+shift) := (Nat.pow_add ..).symm
+-    _ ≤ 2^bits := Nat.pow_le_pow_right (by decide) inside
+-
+-private theorem unshifted_lt (b : UInt8) {bits : Nat} (inside : 8 ≤ bits) : b.toNat < 2^bits :=
+-  Nat.lt_of_lt_of_le (UInt8.toNat_lt _) (Nat.pow_le_pow_right (by decide) inside)
+-
+-theorem value_fits (view : ByteView) (m : Memory) (i : Nat) (layout : ByteLayout) :
+-    view.wordAt m i layout ≤ layout.maxValue := by
+-  have max : layout.maxValue.toNat + 1 = 2^(8*layout.bytes) := by cases layout <;> decide
+-  apply UInt64.le_iff_toNat_le.mpr
+-  suffices (view.wordAt m i layout).toNat < 2^(8*layout.bytes) by omega
+-  cases layout
+-  case u64le => exact UInt64.toNat_lt _
+-  case u64be => exact UInt64.toNat_lt _
+-  all_goals simp [ByteView.wordAt,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes,
+-    Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
+-  case u8 => exact UInt8.toNat_lt _
+-  case u16le => exact Nat.or_lt_two_pow (unshifted_lt (bits := 16) _ (by decide)) (shifted_lt _ (by decide))
+-  case u16be => exact Nat.or_lt_two_pow (shifted_lt (bits := 16) _ (by decide)) (unshifted_lt _ (by decide))
+-  case u24le => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (unshifted_lt (bits := 24) _ (by decide))
+-    (shifted_lt _ (by decide))) (shifted_lt _ (by decide))
+-  case u24be => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (shifted_lt (bits := 24) _ (by decide))
+-    (shifted_lt _ (by decide))) (unshifted_lt _ (by decide))
+-  case u32le => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow
+-    (unshifted_lt (bits := 32) _ (by decide)) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))
+-  case u32be => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow
+-    (shifted_lt (bits := 32) _ (by decide)) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))) (unshifted_lt _ (by decide))
+-  case u48le | u48be =>
+-    refine Nat.or_lt_two_pow (n := 48) (Nat.or_lt_two_pow (Nat.or_lt_two_pow
+-      (Nat.or_lt_two_pow (Nat.or_lt_two_pow ?_ ?_) ?_) ?_) ?_) ?_
+-    all_goals first | exact shifted_lt (bits := 48) _ (by decide) | exact unshifted_lt (bits := 48) _ (by decide)
+-
+ /-- The reference store of the word just read has the same byte effect as a
+     field copy. If the destination is short, that entire field stays untouched. -/
+ theorem store_field (src dst : ByteView) (get : readByteView s owner = .ok dst)
+diff --git a/core/Vive/Values/CopyBytes/Fields.lean b/core/Vive/Values/CopyBytes/Fields.lean
+new file mode 100644
+index 0000000000..316a9bfe26
+--- /dev/null
++++ b/core/Vive/Values/CopyBytes/Fields.lean
+@@ -0,0 +1,65 @@
++import Vive.Values.Reference.Operations
++
++/-! Byte identity and value bounds for reads in each field layout. -/
++namespace Vive.Values.CopyBytes
++open Reference
++
++set_option maxHeartbeats 4000000 in
++/-- A load followed by a store in the same layout preserves each source byte. -/
++theorem lane_roundtrip (view : ByteView) (m : Memory) (i lane : Nat) (layout : ByteLayout)
++    (inside : lane < layout.bytes) :
++    (view.wordAt m i layout >>> (layout.shiftAt lane).toUInt64).toUInt8 =
++      m.regions[view.region]![view.start + i + lane]! := by
++  have small : lane < 8 := by cases layout <;> simp [ByteLayout.bytes] at inside <;> omega
++  have choices : lane = 0 ∨ lane = 1 ∨ lane = 2 ∨ lane = 3 ∨ lane = 4 ∨ lane = 5 ∨ lane = 6 ∨ lane = 7 := by omega
++  rcases choices with h | h | h | h | h | h | h | h <;> subst lane <;> cases layout <;>
++    simp [ByteLayout.bytes] at inside
++  all_goals simp [ByteView.wordAt,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes,
++    Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
++  all_goals apply UInt8.toBitVec_inj.mp
++  all_goals simp only [UInt64.toBitVec_toUInt8, UInt8.toBitVec_toUInt64, UInt64.toBitVec_or, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight, UInt8.toBitVec_or]
++  all_goals apply BitVec.eq_of_getLsbD_eq; intro bit bound
++  all_goals
++    have bits : bit=0 ∨ bit=1 ∨ bit=2 ∨ bit=3 ∨ bit=4 ∨ bit=5 ∨ bit=6 ∨ bit=7 := by omega
++    rcases bits with h|h|h|h|h|h|h|h <;> subst bit <;>
++      simp [BitVec.ushiftRight_eq',BitVec.shiftLeft_eq',BitVec.getLsbD_setWidth,← BitVec.getLsbD_eq_getElem]
++
++private theorem shifted_lt (b : UInt8) {shift bits : Nat} (inside : 8+shift ≤ bits) :
++    (b.toNat <<< shift) % 2^64 < 2^bits := by
++  apply Nat.lt_of_le_of_lt (Nat.mod_le ..)
++  rw [Nat.shiftLeft_eq]
++  calc
++    b.toNat * 2^shift < 2^8 * 2^shift := Nat.mul_lt_mul_of_pos_right (UInt8.toNat_lt _) (Nat.two_pow_pos _)
++    _ = 2^(8+shift) := (Nat.pow_add ..).symm
++    _ ≤ 2^bits := Nat.pow_le_pow_right (by decide) inside
++
++private theorem unshifted_lt (b : UInt8) {bits : Nat} (inside : 8 ≤ bits) : b.toNat < 2^bits :=
++  Nat.lt_of_lt_of_le (UInt8.toNat_lt _) (Nat.pow_le_pow_right (by decide) inside)
++
++theorem value_fits (view : ByteView) (m : Memory) (i : Nat) (layout : ByteLayout) :
++    view.wordAt m i layout ≤ layout.maxValue := by
++  have max : layout.maxValue.toNat + 1 = 2^(8*layout.bytes) := by cases layout <;> decide
++  apply UInt64.le_iff_toNat_le.mpr
++  suffices (view.wordAt m i layout).toNat < 2^(8*layout.bytes) by omega
++  cases layout
++  case u64le => exact UInt64.toNat_lt _
++  case u64be => exact UInt64.toNat_lt _
++  all_goals simp [ByteView.wordAt,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes,
++    Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
++  case u8 => exact UInt8.toNat_lt _
++  case u16le => exact Nat.or_lt_two_pow (unshifted_lt (bits := 16) _ (by decide)) (shifted_lt _ (by decide))
++  case u16be => exact Nat.or_lt_two_pow (shifted_lt (bits := 16) _ (by decide)) (unshifted_lt _ (by decide))
++  case u24le => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (unshifted_lt (bits := 24) _ (by decide))
++    (shifted_lt _ (by decide))) (shifted_lt _ (by decide))
++  case u24be => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (shifted_lt (bits := 24) _ (by decide))
++    (shifted_lt _ (by decide))) (unshifted_lt _ (by decide))
++  case u32le => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow
++    (unshifted_lt (bits := 32) _ (by decide)) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))
++  case u32be => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow
++    (shifted_lt (bits := 32) _ (by decide)) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))) (unshifted_lt _ (by decide))
++  case u48le | u48be =>
++    refine Nat.or_lt_two_pow (n := 48) (Nat.or_lt_two_pow (Nat.or_lt_two_pow
++      (Nat.or_lt_two_pow (Nat.or_lt_two_pow ?_ ?_) ?_) ?_) ?_) ?_
++    all_goals first | exact shifted_lt (bits := 48) _ (by decide) | exact unshifted_lt (bits := 48) _ (by decide)
++
++end Vive.Values.CopyBytes
+diff --git a/core/Vive/Values/FieldSlice.lean b/core/Vive/Values/FieldSlice.lean
+index 735fa9ff3c..187b1a59eb 100644
+--- a/core/Vive/Values/FieldSlice.lean
++++ b/core/Vive/Values/FieldSlice.lean
+@@ -1,4 +1,4 @@
+-import Vive.Values.CopyBytes
++import Vive.Values.CopyBytes.Fields
+ 
+ /-! Packed fields are storage representations of one machine word. -/
+ namespace Vive.Values.FieldSlice
+diff --git a/core/Vive/Values/FixedGroupBounds.lean b/core/Vive/Values/FixedGroupBounds.lean
+new file mode 100644
+index 0000000000..042466c6a5
+--- /dev/null
++++ b/core/Vive/Values/FixedGroupBounds.lean
+@@ -0,0 +1,310 @@
++import Vive.Values.Optimize.FixedGroups
++import Vive.Values.WordUpdateBounds
++import Vive.Values.RangeReference
++import Vive.Values.StripLoopBounds
++
++namespace Vive.Values.FixedGroups
++
++open Reference
++
++variable {control : Nat}
++
++/-- At group j, a field within its stride fits the established extent. -/
++theorem field_fits (j count stride phase width extent : Nat) (inside : j < count)
++    (field : phase + width ≤ stride) (bounded : count * stride ≤ extent) :
++    j * stride + phase + width ≤ extent := by
++  have lap := Nat.mul_le_mul_right stride (show j + 1 ≤ count from inside)
++  simp only [Nat.add_mul, Nat.one_mul] at lap
++  omega
++
++theorem word_address (j count stride phase width extent : Nat) (inside : j < count)
++    (field : phase + width ≤ stride) (bounded : count * stride ≤ extent)
++    (representable : extent < 2^64) :
++    (UInt64.ofNat phase + UInt64.ofNat j * UInt64.ofNat stride).toNat = j*stride+phase := by
++  have enough := field_fits j count stride phase width extent inside field bounded
++  have fits : phase + j*stride < 2^64 := by omega
++  simpa [Nat.add_comm] using StripLoop.word_index fits
++
++theorem quotient_extent (count stride len : Nat) (fits : count ≤ len / stride) :
++    count * stride ≤ len :=
++  Nat.le_trans (Nat.mul_le_mul_right stride fits) (Nat.div_mul_le_self len stride)
++
++private theorem word_index_present {s : Slots} (read : readArg s (.reg i) = .ok w) : i < s.size := by
++  by_cases inside : i < s.size
++  · exact inside
++  have absent : s[i]? = none := by simp [getElem?_eq_none_iff, Nat.le_of_not_gt inside]
++  simp [readArg,liveAt,absent,bind,Except.bind,pure,Except.pure] at read
++
++private theorem word_after_set {s : Slots} (inside : i < s.size) :
++    readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
++  simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
++    bind,Except.bind,pure,Except.pure]
++
++private theorem word_after_frame {s t : Slots} (same : t[i]? = s[i]?) :
++    readArg t (.reg i) = readArg s (.reg i) := by
++  simp [readArg,liveAt,same]
++
++/-- The selected delta is exactly what the actual Reference operation does,
++    including operations that leave this slot alone on their refusal edge. -/
++theorem Change.run_word (effect : Change i op out.ok delta)
++    (read : readArg s (.reg i) = .ok x) (raw : runOp policy s m op = .ok out) :
++    readArg out.slots (.reg i) = .ok (x + delta) := by
++  cases effect with
++  | update matched =>
++    rw [matched.runOp_eq] at raw
++    have literal : readArg s (.lit delta) = .ok delta := rfl
++    simp [runOp,read,literal,Bin.eval,bind,Except.bind,pure,Except.pure] at raw
++    cases raw
++    exact word_after_set (word_index_present read)
++  | unchanged known apart =>
++    have same := Range.reference_writes raw known i apart
++    simpa [word_after_frame same] using read
++
++/-- Ordinary call writeback can only change its actual argument slots. -/
++theorem Change.call_word (effect : Change i (.call name tys args windows) ok delta)
++    (read : readArg s (.reg i) = .ok x) :
++    readArg (restoreArgs (moveArgs s args) args returned) (.reg i) = .ok (x + delta) := by
++  cases effect with
++  | update matched => cases matched
++  | unchanged known apart =>
++    simp [Range.writtenSlots] at known
++    have outside : i ∉ args := by rw [known]; exact apart
++    rw [word_after_frame (Range.call_other s returned args i outside)]
++    simpa using read
++
++
++private theorem Describes.at_jump (h : Describes proc pc slot ok target delta)
++    (hit : proc.code[pc]? = some (.jump dst)) : target = dst ∧ delta = 0 := by
++  cases h with
++  | jump atPC => rw [hit] at atPC; cases atPC; exact ⟨rfl,rfl⟩
++  | step atPC _ => rw [hit] at atPC; cases atPC
++
++private theorem Describes.at_step (h : Describes proc pc slot ok target delta)
++    (hit : proc.code[pc]? = some (.step op yes no)) :
++    target = (if ok then yes else no) ∧ Change slot op ok delta := by
++  cases h with
++  | jump atPC => rw [hit] at atPC; cases atPC
++  | step atPC change => rw [hit] at atPC; cases atPC; exact ⟨rfl,change⟩
++
++private theorem Change.call_delta (h : Change i (.call name tys args windows) ok delta) : delta = 0 := by
++  cases h with
++  | update matched => cases matched
++  | unchanged _ _ => rfl
++
++private theorem untouched_step (atPC : proc.code[pc]? = some (.step op yes no))
++    (clear : untouched proc pc i ok = true) : ∃ written, Range.writtenSlots ok op = some written ∧ i ∉ written := by
++  cases h : Range.writtenSlots ok op with
++  | none => simp [untouched,atPC,h] at clear
++  | some written => exact ⟨written,rfl,by simpa [untouched,atPC,h,List.contains_iff_mem] using clear⟩
++
++/-- Both cursors use the actual outcome of this machine transition, even when
++    success and refusal have the same program counter. -/
++theorem raw_edge (raw : Range.RawStep proc policy pc s dst t) :
++    ∃ ok : Bool, (dst,ok) ∈ targets proc pc ∧ (∀ i, untouched proc pc i ok = true → t[i]? = s[i]?) ∧
++      ∀ {i x}, readArg s (.reg i) = .ok x → ∀ e : Edge proc pc i ok,
++      e.target = dst ∧ readArg t (.reg i) = .ok (x + e.delta) := by
++  cases raw with
++  | jump atPC =>
++    refine ⟨true,by simp [targets,atPC],fun _ _ => rfl,fun read e => ?_⟩
++    obtain ⟨target,zero⟩ := e.source.at_jump atPC
++    exact ⟨target,by simpa [zero] using read⟩
++  | @op m op out yes no atPC exec =>
++    refine ⟨out.ok,by cases h : out.ok <;> simp [targets,atPC,h],?_,fun read e => ?_⟩
++    · intro i clear
++      obtain ⟨_,known,apart⟩ := untouched_step atPC clear
++      exact Range.reference_writes exec known i apart
++    obtain ⟨target,change⟩ := e.source.at_step atPC
++    exact ⟨target,change.run_word read exec⟩
++  | windowRefused atPC =>
++    refine ⟨false,by simp [targets,atPC],fun _ _ => rfl,fun read e => ?_⟩
++    obtain ⟨target,change⟩ := e.source.at_step atPC
++    exact ⟨target,by simpa [change.call_delta] using read⟩
++  | call atPC ok returned =>
++    refine ⟨ok,by cases ok <;> simp [targets,atPC],?_,fun read e => ?_⟩
++    · intro i clear
++      obtain ⟨written,known,apart⟩ := untouched_step atPC clear
++      simp [Range.writtenSlots] at known
++      apply Range.call_other
++      rw [known]
++      exact apart
++    obtain ⟨target,change⟩ := e.source.at_step atPC
++    exact ⟨target,change.call_word read⟩
++
++private theorem Lap.agrees_at (lap : Lap proc head finish slot) (after : head < pc) (before : pc < finish)
++    (phaseAt : (lap.phases[pc]?).join = some phase) (edge : pair ∈ targets proc pc) :
++    agrees proc head finish slot lap.stride lap.phases pc phase pair = true := by
++  have membership : pc ∈ List.range' (head+1) (finish-(head+1)) := by
++    apply List.mem_range'_1.mpr
++    omega
++  have allPC := List.all_eq_true.mp lap.checked pc membership
++  simp only [phaseAt, Option.map_some, Option.getD_some] at allPC
++  exact List.all_eq_true.mp allPC pair edge
++
++/-- A body edge continues at its inferred offset or returns to the header
++    having advanced one full stride. The equality is modular, as in Core. -/
++theorem Lap.body_step (lap : Lap proc head finish slot) (after : head < pc) (before : pc < finish)
++    (phaseAt : (lap.phases[pc]?).join = some phase)
++    (read : readArg s (.reg slot) = .ok (UInt64.ofNat (base+phase)))
++    (raw : Range.RawStep proc policy pc s dst t) (continues : dst = head ∨ head < dst ∧ dst < finish) :
++    ∃ next, readArg t (.reg slot) = .ok (UInt64.ofNat (base+next)) ∧
++      (if dst = head then next = lap.stride else (lap.phases[dst]?).join = some next) := by
++  obtain ⟨ok,member,_,effect⟩ := raw_edge raw
++  have valid := lap.agrees_at after before phaseAt member
++  have continuing : (dst == head || inside head finish dst) = true := by
++    rcases continues with same | ⟨lower,upper⟩
++    · simp [same]
++    · simp [inside,lower,upper]
++  simp only [agrees,continuing,if_true] at valid
++  cases h : edge? proc pc slot ok with
++  | none => simp [h] at valid
++  | some e =>
++    simp only [h,Option.any] at valid
++    have checked := (Bool.and_eq_true_iff.mp valid).2
++    refine ⟨phase + e.delta.toNat,?_,?_⟩
++    · simpa [← Nat.add_assoc] using (effect read e).2
++    · by_cases same : dst = head
++      · simpa [same] using checked
++      · simp [same] at checked ⊢
++        exact checked.2
++
++theorem stable_step (frame : stable proc head finish slot = true) (after : head < pc) (before : pc < finish)
++    (raw : Range.RawStep proc policy pc s dst t) (continues : dst = head ∨ head < dst ∧ dst < finish) :
++    t[slot]? = s[slot]? := by
++  obtain ⟨ok,member,framed,_⟩ := raw_edge raw
++  have membership : pc ∈ List.range' (head+1) (finish-(head+1)) := by apply List.mem_range'_1.mpr; omega
++  have valid := List.all_eq_true.mp (List.all_eq_true.mp frame pc membership) (dst,ok) member
++  apply framed
++  rcases continues with same | ⟨lower,upper⟩
++  · simpa [same] using valid
++  · simpa [inside,lower,upper] using valid
++
++/-- The header's successful comparison preserves the frame and exposes the
++    actual unsigned word inequality used to decide the branch. -/
++theorem header_step (atPC : proc.code[head]? = some (.step (.cmp .lt (.reg control) (.reg stop)) (head+1) finish))
++    (controlAt : readArg s (.reg control) = .ok x) (stopAt : readArg s (.reg stop) = .ok y)
++    (raw : Range.RawStep proc policy head s dst t) (inLoop : dst = head ∨ head < dst ∧ dst < finish)
++    (nonempty : head+1 < finish) : dst = head+1 ∧ t = s ∧ x.toNat < y.toNat := by
++  cases raw with
++  | jump hit => rw [atPC] at hit; cases hit
++  | windowRefused hit => rw [atPC] at hit; cases hit
++  | call hit _ _ => rw [atPC] at hit; cases hit
++  | op hit ran =>
++    rw [atPC] at hit
++    cases hit
++    simp [runOp,controlAt,stopAt,bind,Except.bind,pure,Except.pure] at ran
++    cases ran
++    by_cases lt : x < y
++    · simp [Cmp.eval,lt,UInt64.lt_iff_toNat_lt.mp lt]
++    · simp [Cmp.eval,lt] at inLoop
++      omega
++
++def Lap.Aligned (lap : Lap proc head finish slot) (pc : Nat) (s : Slots) (j : Nat) : Prop :=
++  ∃ phase, (if pc = head then some 0 else (lap.phases[pc]?).join) = some phase ∧
++    readArg s (.reg slot) = .ok (UInt64.ofNat (j*lap.stride+phase))
++
++private theorem Lap.aligned_header (lap : Lap proc head finish slot) :
++    lap.Aligned head s j ↔ readArg s (.reg slot) = .ok (UInt64.ofNat (j*lap.stride)) := by
++  simp [Lap.Aligned]
++
++private theorem Lap.aligned_first (lap : Lap proc head finish slot) :
++    lap.Aligned (head+1) s j ↔ readArg s (.reg slot) = .ok (UInt64.ofNat (j*lap.stride)) := by
++  unfold Lap.Aligned
++  rw [if_neg (show head+1 ≠ head by omega),lap.first]
++  simp
++
++theorem Lap.next_aligned (lap : Lap proc head finish slot) (after : head < pc) (before : pc < finish)
++    (aligned : lap.Aligned pc s j) (raw : Range.RawStep proc policy pc s dst t)
++    (continues : dst = head ∨ head < dst ∧ dst < finish) :
++    lap.Aligned dst t (if dst = head then j+1 else j) := by
++  obtain ⟨phase,atPC,read⟩ := aligned
++  rw [if_neg (Nat.ne_of_gt after)] at atPC
++  obtain ⟨next,updated,atDst⟩ := lap.body_step after before atPC read raw continues
++  by_cases latch : dst = head
++  · subst dst
++    have stepIs : next = lap.stride := by simpa using atDst
++    rw [stepIs] at updated
++    simp only [if_pos rfl]
++    apply lap.aligned_header.mpr
++    simpa [Nat.add_mul] using updated
++  · simp only [if_neg latch] at atDst ⊢
++    exact ⟨next,by simpa [latch] using atDst,updated⟩
++
++structure FieldLoop (proc : CheckedProc) (head finish control stop index view : Nat) where
++  header : proc.code[head]? = some (.step (.cmp .lt (.reg control) (.reg stop)) (head+1) finish)
++  room : head+1 < finish
++  counter : Lap proc head finish control
++  address : Lap proc head finish index
++  stopFrame : stable proc head finish stop = true
++  viewFrame : stable proc head finish view = true
++
++/-- An arbitrary number of actual transitions from first entry to an in-loop
++    visit. Calls and both outcomes are the ones in the Reference machine. -/
++inductive Walk (proc : CheckedProc) (policy : RunPolicy) (head finish : Nat) (entry : Slots) :
++    Nat → Slots → Prop where
++  | start : Walk proc policy head finish entry head entry
++  | next : Walk proc policy head finish entry pc s → Range.RawStep proc policy pc s dst t →
++      (dst = head ∨ head < dst ∧ dst < finish) → Walk proc policy head finish entry dst t
++
++private theorem Walk.region (walk : Walk proc policy head finish entry pc s) : pc = head ∨ head < pc ∧ pc < finish := by
++  cases walk with
++  | start => exact Or.inl rfl
++  | next _ _ inRegion => exact inRegion
++
++structure FieldLoop.Facts (loop : FieldLoop proc head finish control stop index view)
++    (count j pc : Nat) (s : Slots) : Prop where
++  within : j ≤ count
++  entered : pc ≠ head → j < count
++  limit : readArg s (.reg stop) = .ok (UInt64.ofNat (count*loop.counter.stride))
++  space : count*loop.address.stride ≤ Range.extent s view
++  controlAt : loop.counter.Aligned pc s j
++  indexAt : loop.address.Aligned pc s j
++
++theorem FieldLoop.walk_facts (loop : FieldLoop proc head finish control stop index view)
++    (initial : loop.Facts count 0 head entry) (representable : count*loop.counter.stride < 2^64)
++    (walk : Walk proc policy head finish entry pc s) : ∃ j, loop.Facts count j pc s := by
++  induction walk with
++  | start => exact ⟨0,initial⟩
++  | @next pc s dst t prior raw inRegion ih =>
++    obtain ⟨j,facts⟩ := ih
++    rcases prior.region with atHead | ⟨after,before⟩
++    · subst pc
++      obtain ⟨rfl,rfl,less⟩ := header_step loop.header (loop.counter.aligned_header.mp facts.controlAt)
++        facts.limit raw inRegion loop.room
++      have fits := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right loop.counter.stride facts.within) representable
++      rw [UInt64.toNat_ofNat_of_lt' fits,UInt64.toNat_ofNat_of_lt' representable] at less
++      have entered : j < count := by
++        by_cases reached : count ≤ j
++        · exact False.elim ((Nat.not_lt_of_ge (Nat.mul_le_mul_right _ reached)) less)
++        · omega
++      exact ⟨j,⟨facts.within,fun _ => entered,facts.limit,facts.space,
++        loop.counter.aligned_first.mpr (loop.counter.aligned_header.mp facts.controlAt),
++        loop.address.aligned_first.mpr (loop.address.aligned_header.mp facts.indexAt)⟩⟩
++    · have unchanged := stable_step loop.stopFrame after before raw inRegion
++      have capacity := stable_step loop.viewFrame after before raw inRegion
++      have entered := facts.entered (Nat.ne_of_gt after)
++      refine ⟨if dst = head then j+1 else j,⟨?_,?_,?_,?_,?_,?_⟩⟩
++      · split <;> omega
++      · intro interior
++        simpa [interior] using entered
++      · simpa [word_after_frame unchanged] using facts.limit
++      · simpa [Range.extent_eq capacity] using facts.space
++      · exact loop.counter.next_aligned after before facts.controlAt raw inRegion
++      · exact loop.address.next_aligned after before facts.indexAt raw inRegion
++
++theorem FieldLoop.in_bounds (loop : FieldLoop proc head finish control stop index view)
++    (initial : loop.Facts count 0 head entry) (controlFits : count*loop.counter.stride < 2^64)
++    (addressFits : count*loop.address.stride < 2^64) (walk : Walk proc policy head finish entry pc s)
++    (interior : pc ≠ head) (site : (loop.address.phases[pc]?).join = some phase)
++    (field : phase + width ≤ loop.address.stride) (indexAt : readArg s (.reg index) = .ok value) :
++    value.toNat + width ≤ Range.extent s view := by
++  obtain ⟨j,facts⟩ := loop.walk_facts initial controlFits walk
++  obtain ⟨offset,known,read⟩ := facts.indexAt
++  rw [if_neg interior,site] at known
++  cases known
++  rw [indexAt] at read
++  cases read
++  have below := field_fits j count loop.address.stride phase width _ (facts.entered interior) field (Nat.le_refl _)
++  rw [UInt64.toNat_ofNat_of_lt' (show j*loop.address.stride+phase < 2^64 by omega)]
++  exact Nat.le_trans below facts.space
++
++end Vive.Values.FixedGroups
+diff --git a/core/Vive/Values/FixedGroups/PreflightBounds.lean b/core/Vive/Values/FixedGroups/PreflightBounds.lean
+new file mode 100644
+index 0000000000..9295eccf31
+--- /dev/null
++++ b/core/Vive/Values/FixedGroups/PreflightBounds.lean
+@@ -0,0 +1,454 @@
++import Vive.Values.Optimize.FixedGroups.Preflight
++import Vive.Values.FixedGroupBounds
++import Vive.Values.RangeHistory
++
++namespace Vive.Values.FixedGroups.Preflight
++open Reference
++
++def Word.eval (start : Slots) : Word → Option UInt64
++  | .literal w => some w
++  | .input i => (readArg start (.reg i)).toOption
++  | .length v => (readLength start {} v).toOption.map (·.toUInt64)
++  | .shift a bits => (a.eval start).map fun x => Bin.shl.eval x bits
++  | .quotient a d => (a.eval start).map fun x => x / d
++  | .remainder a d => (a.eval start).map fun x => x % d
++
++def Test.holds (start : Slots) (t : Test) : Prop :=
++  let (cmp,a,b) := match t with
++    | .equal a b => (Cmp.eq,a,b)
++    | .below a b => (Cmp.lt,a,b)
++    | .atMost a b => (Cmp.le,a,b)
++  ∃ x y, a.eval start = some x ∧ b.eval start = some y ∧ cmp.eval x y = true
++
++def Cell.matches (c : Cell) (start s : Slots) (i : Nat) : Prop :=
++  (c.original = true → s[i]? = start[i]?) ∧
++  ∀ term, c.word = some term → (readArg s (.reg i)).toOption = term.eval start
++
++structure Valid (start s : Slots) (env : Env) : Prop where
++  size : s.size = env.cells.size
++  cell : ∀ (i : Nat) (c : Cell), env.cells[i]? = some c → c.matches start s i
++  tests : ∀ t ∈ env.tests, t.holds start
++
++variable {start s t : Slots} {env next : Env} {term : Word}
++
++private theorem read_frame (same : s[i]? = t[i]?) : readArg s (.reg i) = readArg t (.reg i) := by
++  simp [readArg,liveAt,same]
++
++private theorem read_set (present : i < s.size) :
++    readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
++  simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt present,
++    bind,Except.bind,pure,Except.pure]
++
++private theorem length_frame (same : s[i]? = t[i]?) : readLength s m i = readLength t n i := by
++  simp [readLength,liveAt,same]
++
++theorem Valid.arg (valid : Valid start s env) (known : env.arg a = some term) :
++    (readArg s a).toOption = term.eval start := by
++  cases a with
++  | lit w => simp [Env.arg] at known; subst term; rfl
++  | reg i =>
++    cases atI : env.cells[i]? with
++    | none => simp [Env.arg,atI] at known
++    | some c => exact (valid.cell i c atI).2 term (by simpa [Env.arg,atI] using known)
++
++theorem Valid.original (valid : Valid start s env) (old : env.original i = true) : s[i]? = start[i]? := by
++  cases atI : env.cells[i]? with
++  | none => simp [Env.original,atI] at old
++  | some c => exact (valid.cell i c atI).1 (by simpa [Env.original,atI] using old)
++
++theorem Valid.put (valid : Valid start s env) (recorded : ∀ term, chosen = some term → term.eval start = some w) :
++    Valid start (s.set! dst (some (.word w))) (env.put dst chosen) := by
++  refine ⟨by simpa [Env.put] using valid.size,?_,valid.tests⟩
++  intro i c hit
++  by_cases same : dst = i
++  · subst i
++    have inside : dst < env.cells.size := by
++      have := (Array.getElem?_eq_some_iff.mp hit).1
++      simpa [Env.put] using this
++    have current : dst < s.size := valid.size ▸ inside
++    rw [show (env.put dst chosen).cells[dst]? = some ⟨chosen,false⟩ from by
++      simp [Env.put,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]] at hit
++    cases hit
++    refine ⟨by simp,fun term known => ?_⟩
++    rw [read_set current,recorded term known]
++    rfl
++  · have oldCell : env.cells[i]? = some c := by simpa [Env.put,Array.set!_eq_setIfInBounds,same] using hit
++    have oldSlot := Range.set_other (s := s) dst (some (.word w)) i (by simpa using Ne.symm same)
++    obtain ⟨original,word⟩ := valid.cell i c oldCell
++    exact ⟨fun h => oldSlot.trans (original h),fun term known => by rw [read_frame oldSlot]; exact word term known⟩
++
++theorem Valid.test (valid : Valid start s env) (left : readArg s a = .ok x) (right : readArg s b = .ok y)
++    (yes : cmp.eval x y = true) : Valid start s (env.test cmp a b) := by
++  unfold Env.test
++  cases ax : env.arg a with
++  | none => exact valid
++  | some u =>
++    cases bx : env.arg b with
++    | none => exact valid
++    | some v =>
++      refine ⟨valid.size,valid.cell,?_⟩
++      intro t member
++      rcases List.mem_cons.mp member with rfl | old
++      · have xval := valid.arg ax
++        have yval := valid.arg bx
++        rw [left] at xval
++        rw [right] at yval
++        cases cmp <;> exact ⟨x,y,xval.symm,yval.symm,yes⟩
++      · exact valid.tests t old
++
++theorem initial_valid (size : start.size = n) : Valid start start (initial n) := by
++  refine ⟨by simpa [initial] using size,?_,by simp [initial]⟩
++  intro i c hit
++  have present : i < n := by
++    have := (Array.getElem?_eq_some_iff.mp hit).1
++    simpa [initial] using this
++  have atI : (initial n).cells[i]? = some ⟨some (.input i),true⟩ := by
++    simp [initial,Array.getElem?_range,present]
++  rw [atI] at hit
++  cases hit
++  refine ⟨fun _ => rfl,?_⟩
++  intro term same
++  cases same
++  rfl
++
++private theorem Valid.map_arg (valid : Valid start s env) (read : readArg s a = .ok w)
++    (f : Word → Word) (g : UInt64 → UInt64) (eval : ∀ term, (f term).eval start = (term.eval start).map g)
++    (known : (env.arg a).map f = some term) : term.eval start = some (g w) := by
++  cases atArg : env.arg a with
++  | none => simp [atArg] at known
++  | some origin =>
++    have same : f origin = term := by simpa [atArg] using known
++    rw [← same,eval,← valid.arg atArg,read]
++    rfl
++
++theorem advance_run (valid : Valid start s env) (accepted : advance? env op observed = some next)
++    (raw : runOp policy s mem op = .ok out) (learned : observed = true → out.ok = true) :
++    Valid start out.slots next := by
++  cases op <;> try (simp [advance?] at accepted)
++  case set d a =>
++    subst next
++    obtain ⟨w,read,done⟩ := bind_ok raw
++    cases done
++    apply valid.put
++    intro term atArg
++    rw [← valid.arg atArg,read]
++    rfl
++  case len d view =>
++    subst next
++    obtain ⟨n,read,done⟩ := bind_ok raw
++    cases done
++    apply valid.put
++    intro term known
++    by_cases orig : env.original view = true
++    · simp [orig] at known
++      subst term
++      have measured : readLength start {} view = .ok n := (length_frame (valid.original orig)).symm.trans read
++      simp [Word.eval,measured,Except.toOption]
++    · simp [orig] at known
++  case cmp cmp a b =>
++    subst next
++    obtain ⟨same,x,y,left,right,truth⟩ := Range.cmp_values raw
++    rw [same]
++    split
++    · rename_i observed
++      exact valid.test left right (truth.symm.trans (learned observed))
++    · exact valid
++  case bin fn d a b =>
++    cases fn <;> try (simp [advance?] at accepted)
++    case shl =>
++      cases b <;> try (simp [advance?] at accepted)
++      case lit bits =>
++        by_cases bounded : bits < 64
++        · simp [advance?,bounded] at accepted
++          subst next
++          obtain ⟨w,read,more⟩ := bind_ok raw
++          have literal : readArg s (.lit bits) = .ok bits := rfl
++          simp [literal,bind,Except.bind,pure,Except.pure] at more
++          cases more
++          apply valid.put
++          intro term known
++          exact valid.map_arg read _ _ (fun _ => rfl) known
++        · simp [advance?,bounded] at accepted
++  case divmod q r a b =>
++    cases b <;> try (simp [advance?] at accepted)
++    case lit divisor =>
++      by_cases zero : divisor = 0
++      · simp [advance?,zero] at accepted
++      · simp [advance?,zero] at accepted
++        subst next
++        obtain ⟨w,read,more⟩ := bind_ok raw
++        have literal : readArg s (.lit divisor) = .ok divisor := rfl
++        simp [literal,zero,bind,Except.bind,pure,Except.pure] at more
++        cases more
++        apply Valid.put
++        · apply valid.put
++          intro term known
++          exact valid.map_arg read _ _ (fun _ => rfl) known
++        · intro term known
++          exact valid.map_arg read _ _ (fun _ => rfl) known
++
++private theorem source_present (raw : Range.RawStep proc policy pc s dst t) : pc < proc.code.size := by
++  cases raw with
++  | jump hit | op hit _ | windowRefused hit | call hit _ _ => exact (Array.getElem?_eq_some_iff.mp hit).1
++
++theorem ordered_hit (boundary : ordered proc head finish = true) (raw : Range.RawStep proc policy pc s dst t) :
++    orderedEdge head finish pc dst = true := by
++  obtain ⟨ok,member,_⟩ := raw_edge raw
++  have pcValid := List.all_eq_true.mp boundary pc (List.mem_range.mpr (source_present raw))
++  exact List.all_eq_true.mp pcValid (dst,ok) member
++
++theorem next_valid (valid : Valid start s env) (accepted : next? proc pc env = some next)
++    (raw : Range.RawStep proc policy pc s dst t) (forward : dst = pc+1) : Valid start t next := by
++  cases raw with
++  | jump hit =>
++    simp [next?,hit,forward] at accepted
++    subst next
++    exact valid
++  | windowRefused hit => simp [next?,hit,advance?] at accepted
++  | call hit _ _ => simp [next?,hit,advance?] at accepted
++  | @op m op out yes no hit executed =>
++    by_cases yesPC : yes = pc+1
++    · have accepted' : advance? env op (yes != no) = some next := by simpa [next?,hit,yesPC] using accepted
++      apply advance_run valid accepted' executed
++      intro observed
++      cases h : out.ok
++      · simp [h] at forward
++        simp [yesPC,forward] at observed
++      · rfl
++    · simp [next?,hit,yesPC] at accepted
++
++private theorem next_env (known : run? proc (pc+1) = some result) :
++    ∃ env, run? proc pc = some env ∧ next? proc pc env = some result := by
++  cases prior : run? proc pc with
++  | none => simp [run?,prior,bind,Option.bind] at known
++  | some env => exact ⟨env,rfl,by simpa [run?,prior,bind,Option.bind] using known⟩
++
++theorem prefix_valid (boundary : ordered proc head finish = true) (shape : start.size = proc.decl.slots.length)
++    (visit : Optimize.Visit (Range.RawStep proc policy) start pc s) (before : pc < head)
++    (envAt : run? proc pc = some env) : Valid start s env := by
++  induction visit generalizing env with
++  | entry =>
++    simp [run?] at envAt
++    subst env
++    exact initial_valid shape
++  | @next pc s dst t prior raw ih =>
++    have order := ordered_hit boundary raw
++    simp [orderedEdge,before] at order
++    obtain ⟨beforeSrc,rfl⟩ := order
++    obtain ⟨old,atOld,updated⟩ := next_env envAt
++    exact next_valid (ih beforeSrc atOld) updated raw rfl
++
++/-- A reachable body point has one real entry from the checked prefix. Later
++    iterations reuse the same entry, and outside edges cannot create one. -/
++theorem entered_from_prefix (boundary : ordered proc head finish = true)
++    (nonempty : 0 < head ∧ head < finish) (shape : start.size = proc.decl.slots.length)
++    (computed : run? proc head = some env) (visit : Optimize.Visit (Range.RawStep proc policy) start pc s)
++    (region : pc = head ∨ head < pc ∧ pc < finish) :
++    ∃ entry, Valid start entry env ∧ Walk proc policy head finish entry pc s := by
++  induction visit with
++  | entry => rcases region with same | interior <;> omega
++  | @next pc s dst t prior raw ih =>
++    have edge := ordered_hit boundary raw
++    by_cases pre : pc < head
++    · rcases region with atHead | ⟨lower,upper⟩
++      · subst dst
++        have advance : pc+1 = head := by simpa [orderedEdge,pre,Nat.not_lt_of_ge (Nat.le_of_lt pre)] using edge
++        have computed' : run? proc (pc+1) = some env := advance ▸ computed
++        obtain ⟨before,atOld,updated⟩ := next_env computed'
++        exact ⟨t,next_valid (prefix_valid boundary shape prior pre atOld) updated raw advance.symm,.start⟩
++      · simp [orderedEdge,inside,lower,upper,Nat.ne_of_gt lower,Nat.not_lt_of_ge (Nat.le_of_lt lower),
++          Nat.not_le_of_gt pre] at edge
++    · by_cases before : pc < finish
++      · have src : pc = head ∨ head < pc ∧ pc < finish := by omega
++        obtain ⟨entry,valid,previous⟩ := ih src
++        exact ⟨entry,valid,.next previous raw region⟩
++      · rcases region with same | ⟨lower,upper⟩
++        · simp [orderedEdge,same,pre,before] at edge
++        · simp [orderedEdge,inside,lower,upper,Nat.ne_of_gt lower,Nat.not_lt_of_ge (Nat.le_of_lt lower),before] at edge
++
++private theorem extent_sound (length : (Word.length view).eval start = some word) :
++    word.toNat ≤ Range.extent start view := by
++  cases raw : readLength start {} view with
++  | error _ => simp [Word.eval,raw,Except.toOption] at length
++  | ok n =>
++    have same : n.toUInt64 = word := by simpa [Word.eval,raw,Except.toOption] using length
++    exact same ▸ Range.measured_le raw
++
++private theorem atMost_sound (held : (Test.atMost a b).holds start) :
++    ∃ x y, a.eval start = some x ∧ b.eval start = some y ∧ x.toNat ≤ y.toNat := by
++  obtain ⟨x,y,left,right,le⟩ := held
++  exact ⟨x,y,left,right,by simpa [Cmp.eval,UInt64.le_iff_toNat_le] using le⟩
++
++private theorem equal_sound (held : (Test.equal a b).holds start) :
++    ∃ x, a.eval start = some x ∧ b.eval start = some x := by
++  obtain ⟨x,y,left,right,eq⟩ := held
++  have same : x = y := by simpa [Cmp.eval] using eq
++  exact ⟨x,left,same ▸ right⟩
++
++variable {tests : List Test} {count stop scaled : Word} {stride : Nat}
++
++private theorem cap_sound (truth : ∀ test ∈ tests, Test.holds start test)
++    (hit : tests.any (capFits count stride) = true) :
++    ∃ x, count.eval start = some x ∧ x.toNat * stride < 2^64 := by
++  obtain ⟨t,member,fit⟩ := List.any_eq_true.mp hit
++  cases t <;> try (simp [capFits] at fit)
++  case atMost a b =>
++    cases b <;> try (simp [capFits] at fit)
++    case literal cap =>
++      obtain ⟨same,bound⟩ := fit
++      subst a
++      obtain ⟨x,y,left,right,le⟩ := atMost_sound (truth _ member)
++      have capEq : cap = y := by simpa [Word.eval] using right
++      subst y
++      exact ⟨x,left,Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ le) bound⟩
++
++theorem product_sound (truth : ∀ test ∈ tests, Test.holds start test)
++    (hit : product tests count stride scaled = true) :
++    ∃ x, count.eval start = some x ∧ scaled.eval start = some (UInt64.ofNat (x.toNat*stride)) ∧
++      x.toNat * stride < 2^64 := by
++  cases scaled <;> try (simp [product] at hit)
++  case shift a bits =>
++    obtain ⟨⟨⟨same,small⟩,factor⟩,bound⟩ := hit
++    subst a
++    obtain ⟨x,left,fit⟩ := cap_sound truth (List.any_eq_true.mpr bound)
++    have value : Bin.shl.eval x bits = UInt64.ofNat (x.toNat*stride) := by
++      apply UInt64.toNat_inj.mp
++      rw [Bin.eval,← UInt64.shiftLeft_eq_shiftLeft_mod,UInt64.toNat_shiftLeft,Nat.mod_eq_of_lt small,
++        Nat.shiftLeft_eq,factor,Nat.mod_eq_of_lt fit,UInt64.toNat_ofNat_of_lt' fit]
++    exact ⟨x,left,by simp [Word.eval,left,value],fit⟩
++
++private theorem whole_sound (truth : ∀ test ∈ tests, Test.holds start test) (hit : whole tests stop stride = true) :
++    ∃ x, (Word.quotient stop (UInt64.ofNat stride)).eval start = some x ∧
++      stop.eval start = some (UInt64.ofNat (x.toNat*stride)) ∧ x.toNat*stride < 2^64 := by
++  obtain ⟨_,fits,present⟩ := (show 0 < stride ∧ stride < 2^64 ∧ _ from by simpa [whole,and_assoc] using hit)
++  obtain ⟨r,remainder,zero⟩ := equal_sound (truth _ present)
++  have zeroR : r = 0 := by simpa [Word.eval] using zero.symm
++  subst r
++  cases limit : stop.eval start with
++  | none => simp [Word.eval,limit] at remainder
++  | some w =>
++    have rem : w % UInt64.ofNat stride = 0 := by simpa [Word.eval,limit] using remainder
++    have natRem := congrArg UInt64.toNat rem
++    simp [UInt64.toNat_ofNat_of_lt' fits] at natRem
++    have total : (w / UInt64.ofNat stride).toNat * stride = w.toNat := by
++      rw [UInt64.toNat_div,UInt64.toNat_ofNat_of_lt' fits]
++      have full := Nat.mod_add_div w.toNat stride
++      simpa [natRem,Nat.mul_comm] using full
++    refine ⟨w / UInt64.ofNat stride,by simp [Word.eval,limit],?_,?_⟩
++    · rw [total,UInt64.ofNat_toNat]
++    · rw [total]
++      exact w.toNat_lt
++
++theorem count_sound (truth : ∀ test ∈ tests, Test.holds start test) (found : count? tests stop stride = some count) :
++    ∃ x, count.eval start = some x ∧ stop.eval start = some (UInt64.ofNat (x.toNat*stride)) ∧
++      x.toNat * stride < 2^64 := by
++  unfold count? at found
++  split at found
++  · split at found
++    · rename_i hit
++      cases found
++      exact product_sound truth hit
++    · cases found
++  · split at found
++    · rename_i hit
++      cases found
++      exact whole_sound truth hit
++    · cases found
++
++theorem storage_sound (truth : ∀ test ∈ tests, Test.holds start test) (countAt : count.eval start = some n)
++    (stopAt : stop.eval start = some (UInt64.ofNat (n.toNat*controlStride)))
++    (controlFits : n.toNat*controlStride < 2^64) (hit : storageFits tests stop count controlStride view stride = true) :
++    n.toNat*stride < 2^64 ∧ n.toNat*stride ≤ Range.extent start view := by
++  rcases Bool.or_eq_true_iff.mp hit with simple | scaled
++  · rcases Bool.or_eq_true_iff.mp simple with shared | divided
++    · obtain ⟨length,same⟩ := Bool.and_eq_true_iff.mp shared
++      have sameStop : stop = .length view := beq_iff_eq.mp length
++      have sameStride : stride = controlStride := beq_iff_eq.mp same
++      subst stop stride
++      exact ⟨controlFits,by simpa only [UInt64.toNat_ofNat_of_lt' controlFits] using extent_sound stopAt⟩
++    · obtain ⟨sizes,member⟩ := Bool.and_eq_true_iff.mp divided
++      have fit : stride < 2^64 := of_decide_eq_true (Bool.and_eq_true_iff.mp sizes).2
++      obtain ⟨x,y,left,right,le⟩ := atMost_sound (truth _ (List.contains_iff_mem.mp member))
++      rw [countAt] at left
++      cases left
++      change ((Word.length view).eval start).map (fun x => x / UInt64.ofNat stride) = some y at right
++      cases len : (Word.length view).eval start with
++      | none => simp [len] at right
++      | some room =>
++        rw [len] at right
++        have quotient : room / UInt64.ofNat stride = y := Option.some.inj right
++        rw [← quotient,UInt64.toNat_div,UInt64.toNat_ofNat_of_lt' fit] at le
++        have enough := quotient_extent n.toNat stride room.toNat le
++        exact ⟨Nat.lt_of_le_of_lt enough room.toNat_lt,Nat.le_trans enough (extent_sound len)⟩
++  · obtain ⟨t,member,hit⟩ := List.any_eq_true.mp scaled
++    cases t <;> try (simp [measuredProduct] at hit)
++    case atMost a b =>
++      cases b <;> try (simp [measuredProduct] at hit)
++      case length v =>
++        obtain ⟨same,productHit⟩ := hit
++        subst v
++        obtain ⟨x,left,scaledAt,fit⟩ := product_sound truth productHit
++        rw [countAt] at left
++        cases left
++        obtain ⟨word,room,actual,measured,le⟩ := atMost_sound (truth _ member)
++        rw [scaledAt] at actual
++        cases actual
++        rw [UInt64.toNat_ofNat_of_lt' fit] at le
++        exact ⟨fit,Nat.le_trans le (extent_sound measured)⟩
++
++private theorem Valid.read (valid : Valid start s env) (known : env.arg a = some expression)
++    (value : expression.eval start = some w) : readArg s a = .ok w := by
++  have same := (valid.arg known).trans value
++  cases raw : readArg s a with
++  | error _ => simp [raw,Except.toOption] at same
++  | ok found => congr; simpa [raw,Except.toOption] using same
++
++/-- Every accepted byte field is within the actual view on any Reference
++    history from a normal frame. The source's own preflight supplies the
++    complete-group and no-wrap facts. -/
++theorem Field.reference_bound {view index : Nat} (field : Field proc) (shape : start.size = proc.decl.slots.length)
++    (trace : History prog policy proc start pc s) (selected : field.admits pc view index width = true)
++    (read : readArg s (.reg index) = .ok word) : word.toNat + width ≤ Range.extent s view := by
++  obtain ⟨before,offset⟩ := Bool.and_eq_true_iff.mp selected
++  obtain ⟨roles,interior⟩ := Bool.and_eq_true_iff.mp before
++  obtain ⟨v,i⟩ := Bool.and_eq_true_iff.mp roles
++  have sameView : view = field.view := beq_iff_eq.mp v
++  have sameIndex : index = field.index := beq_iff_eq.mp i
++  subst view index
++  obtain ⟨lower,upper⟩ := (show field.head < pc ∧ pc < field.finish from by simpa [inside] using interior)
++  let loop : FieldLoop proc field.head field.finish field.control field.stop field.index field.view :=
++    ⟨field.setup.source,field.setup.room.2,field.setup.counter,field.address,field.setup.stopFrame,field.viewFrame⟩
++  obtain ⟨entry,valid,walk⟩ := entered_from_prefix field.setup.ordered
++    ⟨field.setup.room.1,Nat.lt_trans (Nat.lt_succ_self _) field.setup.room.2⟩ shape field.setup.computed
++    (Range.history_visit trace) (Or.inr ⟨lower,upper⟩)
++  obtain ⟨n,countAt,stopAt,controlFits⟩ := count_sound valid.tests field.setup.resolved
++  obtain ⟨addressFits,storage⟩ := storage_sound valid.tests countAt stopAt controlFits field.room
++  have framed := Range.extent_eq (valid.original field.original)
++  have initial : loop.Facts n.toNat 0 field.head entry := by
++    refine ⟨Nat.zero_le _,fun atHead => False.elim (atHead rfl),valid.read field.setup.limitAt stopAt,?_,?_,?_⟩
++    · rw [framed]
++      exact storage
++    · refine ⟨0,by simp,?_⟩
++      simpa using valid.read field.setup.zero (show (Word.literal 0).eval start = some 0 from rfl)
++    · refine ⟨0,by simp,?_⟩
++      simpa using valid.read field.zero (show (Word.literal 0).eval start = some 0 from rfl)
++  cases ph : (field.address.phases[pc]?).join with
++  | none => rw [ph] at offset; cases offset
++  | some phase =>
++    rw [ph] at offset
++    exact loop.in_bounds initial controlFits addressFits walk (Nat.ne_of_gt lower) ph (of_decide_eq_true offset) read
++
++/-- The native worker's incoming-arity gate supplies the normal frame size.
++    On a live byte view, its extent is precisely the descriptor length. -/
++theorem Field.byte_fits {view index : Nat} {initial : Memory} (field : Field proc)
++    (reach : Reachable prog policy root args initial proc pc s)
++    (rootMember : root ∈ prog.procs) (rootShape : args.size = root.decl.args.length)
++    (arity : incomingArity prog proc = true) (selected : field.admits pc view index width = true)
++    (descriptor : liveAt s view = .ok (.byteView bytes)) (read : readArg s (.reg index) = .ok word) :
++    word.toNat + width ≤ bytes.length := by
++  obtain ⟨start,trace⟩ := reach.history
++  have shape := trace.frame_size.symm.trans (reach.frame_size rootMember rootShape arity)
++  simpa [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,descriptor,Except.toOption] using
++    field.reference_bound shape trace selected read
++
++end Vive.Values.FixedGroups.Preflight
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index d844cf718a..e43feec485 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -48,7 +48,7 @@ private def procName (namePrefix : String) (names : List String) (name : String)
+ private def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :=
+   match index with
+   | .lit i => e.fixedBytes.admits pc view (i.toNat+width)
+-  | .reg _ => e.remaining.admits pc view index width
++  | .reg i => e.remaining.admits pc view index width || e.fixedGroups.any (·.admits pc view i width)
+ 
+ private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
+   let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
+@@ -482,7 +482,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
+         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
+       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
+           widths.any (fun width => signedName namePrefix width == symbol) ||
+-          generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
++          (symbol.startsWith namePrefix && generated.any fun (w, base) => usesGeneratedSymbol w base symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+       let shape := proc.decl.args.map Foreign.param
+       if let some prior := shapes.lookup symbol then
+diff --git a/core/Vive/Values/Native/Workers.lean b/core/Vive/Values/Native/Workers.lean
+index 2768ed2922..fef2948288 100644
+--- a/core/Vive/Values/Native/Workers.lean
++++ b/core/Vive/Values/Native/Workers.lean
+@@ -2,6 +2,7 @@ import Vive.Values.CLayout
+ import Vive.Values.ReferenceHistory
+ import Vive.Values.RemainingPlan
+ import Vive.Values.FixedBytePlan
++import Vive.Values.Optimize.FixedGroups.Preflight
+ import Vive.Values.StoredWordPlan
+ import Vive.Values.SignedProductPlan
+ import Vive.Values.LowWordPlan
+@@ -27,6 +28,7 @@ structure Emitter where
+   strips : List (StripLoop.Loop proc) := []
+   remaining : Remaining.Plan proc := []
+   fixedBytes : FixedBytes.Plan proc := []
++  fixedGroups : List (FixedGroups.Preflight.Field proc) := []
+   storedWords : StoredWord.Plan proc := []
+   signedProducts : SignedProduct.Plan proc := none
+   direct : List Nat := []
+@@ -41,10 +43,12 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
+   workers.map fun w =>
+     let narrow := WordNarrow.select p w.proc
+     let cursors := CursorBounds.select w.proc
+-    let arity := (!narrow.isEmpty || !cursors.isEmpty) && Reference.incomingArity p w.proc
++    let groups := FixedGroups.Preflight.analyze w.proc
++    let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
+     let low := LowWord.select w.proc
+     ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
+-       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
++       fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
++       storedWords := StoredWord.analyze w.proc,
+        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
+        direct := direct.getD w.proc.decl.name [],
+        narrowWords := if arity then narrow else [],
+diff --git a/core/Vive/Values/Optimize/FixedGroups.lean b/core/Vive/Values/Optimize/FixedGroups.lean
+new file mode 100644
+index 0000000000..0b43cafe9b
+--- /dev/null
++++ b/core/Vive/Values/Optimize/FixedGroups.lean
+@@ -0,0 +1,113 @@
++import Vive.Values.Optimize.WordUpdate
++import Vive.Values.RangeFacts
++
++/-! Checked cursor changes used to follow byte fields within a fixed-size group. -/
++namespace Vive.Values.FixedGroups
++
++inductive Change (slot : Nat) (op : Op) (ok : Bool) : UInt64 → Prop where
++  | update (matched : WordUpdate.Matches op slot delta) : Change slot op ok delta
++  | unchanged (known : Range.writtenSlots ok op = some writes) (apart : slot ∉ writes) :
++      Change slot op ok 0
++
++private theorem matchesAt (update : WordUpdate.Step proc pc)
++    (atPC : proc.code[pc]? = some (.step op yes no)) :
++    WordUpdate.Matches op update.slot update.delta := by
++  obtain ⟨actual, same, matched⟩ := update.atPC
++  rw [atPC] at same
++  cases same
++  exact matched
++
++/-- A known modular update or an unchanged slot on this particular outcome. -/
++def change? (proc : CheckedProc) (pc slot : Nat) (op : Op) (yes no : Nat)
++    (atPC : proc.code[pc]? = some (.step op yes no)) (ok : Bool) :
++    Option { delta : UInt64 // Change slot op ok delta } := do
++  if let some update := WordUpdate.read? proc pc then
++    if same : update.slot = slot then
++      return ⟨update.delta,.update (same ▸ matchesAt update atPC)⟩
++  match known : Range.writtenSlots ok op with
++  | some writes =>
++    if apart : slot ∉ writes then return ⟨0,.unchanged known apart⟩
++    else none
++  | none => none
++
++
++inductive Describes (proc : CheckedProc) (pc slot : Nat) (ok : Bool) : Nat → UInt64 → Prop where
++  | jump (atPC : proc.code[pc]? = some (.jump dst)) : Describes proc pc slot ok dst 0
++  | step (atPC : proc.code[pc]? = some (.step op yes no)) (change : Change slot op ok delta) :
++      Describes proc pc slot ok (if ok then yes else no) delta
++
++structure Edge (proc : CheckedProc) (pc slot : Nat) (ok : Bool) where
++  target : Nat
++  delta : UInt64
++  source : Describes proc pc slot ok target delta
++
++def edge? (proc : CheckedProc) (pc slot : Nat) (ok : Bool) : Option (Edge proc pc slot ok) :=
++  match atPC : proc.code[pc]? with
++  | some (.jump dst) => some ⟨dst,0,.jump atPC⟩
++  | some (.step op yes no) => do
++    let change ← change? proc pc slot op yes no atPC ok
++    return ⟨if ok then yes else no, change.val,.step atPC change.property⟩
++  | _ => none
++
++
++def targets (proc : CheckedProc) (pc : Nat) : List (Nat × Bool) :=
++  ((proc.code[pc]?).map fun i => i.mapEdges true fun ok _ => ok).getD []
++
++abbrev Phases := Array (Option Nat)
++
++def inside (head finish pc : Nat) := head < pc && pc < finish
++
++def untouched (proc : CheckedProc) (pc slot : Nat) (ok : Bool) : Bool :=
++  match proc.code[pc]? with
++  | some (.jump _) => true
++  | some (.step op ..) => (Range.writtenSlots ok op).any fun written => !written.contains slot
++  | _ => false
++
++def stable (proc : CheckedProc) (head finish slot : Nat) : Bool :=
++  (List.range' (head+1) (finish-(head+1))).all fun pc =>
++    (targets proc pc).all fun pair =>
++      !(pair.1 == head || inside head finish pair.1) || untouched proc pc slot pair.2
++
++def agrees (proc : CheckedProc) (head finish slot stride : Nat) (phases : Phases)
++    (pc phase : Nat) (pair : Nat × Bool) : Bool :=
++  if pair.1 == head || inside head finish pair.1 then
++    (edge? proc pc slot pair.2).any fun e =>
++      e.target == pair.1 && (if pair.1 == head then phase + e.delta.toNat == stride
++        else pc < pair.1 && (phases[pair.1]?).join == some (phase + e.delta.toNat))
++  else true
++
++def closed (proc : CheckedProc) (head finish slot stride : Nat) (phases : Phases) :=
++  (List.range' (head+1) (finish-(head+1))).all fun pc =>
++    ((phases[pc]?).join.map fun phase => (targets proc pc).all (agrees proc head finish slot stride phases pc phase)).getD true
++
++structure Lap (proc : CheckedProc) (head finish slot : Nat) where
++  stride : Nat
++  phases : Phases
++  first : (phases[head+1]?).join = some 0
++  checked : closed proc head finish slot stride phases = true
++
++/-- Straight-line regions may branch and rejoin. Every continuing path must
++    give the same offset at a join and the same total advance at the latch. -/
++def readLap? (proc : CheckedProc) (head finish slot : Nat) : Option (Lap proc head finish slot) := do
++  guard (head+1 < finish && finish ≤ proc.code.size)
++  let mut phases := (Array.replicate proc.code.size none).set! (head+1) (some 0)
++  let mut stride := none
++  for pc in [head+1:finish] do
++    let some phase := (phases[pc]?).join | continue
++    for (dst,ok) in targets proc pc do
++      if dst == head || inside head finish dst then
++        let e ← edge? proc pc slot ok
++        let next := phase + e.delta.toNat
++        if dst == head then
++          if let some k := stride then guard (k == next)
++          stride := some next
++        else
++          guard (pc < dst)
++          if let some k := (phases[dst]?).join then guard (k == next)
++          phases := phases.set! dst (some next)
++  let some total := stride | none
++  if first : (phases[head+1]?).join = some 0 then
++    if valid : closed proc head finish slot total phases = true then return ⟨total,phases,first,valid⟩
++  none
++
++end Vive.Values.FixedGroups
+diff --git a/core/Vive/Values/Optimize/FixedGroups/Preflight.lean b/core/Vive/Values/Optimize/FixedGroups/Preflight.lean
+new file mode 100644
+index 0000000000..a9b727cef4
+--- /dev/null
++++ b/core/Vive/Values/Optimize/FixedGroups/Preflight.lean
+@@ -0,0 +1,205 @@
++import Vive.Values.Optimize.FixedGroups
++
++/-! Word expressions established by an ordinary straight-line preheader. -/
++namespace Vive.Values.FixedGroups.Preflight
++
++inductive Word where
++  | literal (value : UInt64)
++  | input (slot : Nat)
++  | length (view : Nat)
++  | shift (base : Word) (bits : UInt64)
++  | quotient (base : Word) (divisor : UInt64)
++  | remainder (base : Word) (divisor : UInt64)
++  deriving DecidableEq, Inhabited, Repr
++
++inductive Test where
++  | equal (a b : Word)
++  | below (a b : Word)
++  | atMost (a b : Word)
++  deriving DecidableEq, Inhabited, Repr
++
++def Test.ofCmp (cmp : Cmp) : Word → Word → Test :=
++  match cmp with | .eq => .equal | .lt => .below | .le => .atMost
++
++structure Cell where
++  word : Option Word
++  original : Bool
++  deriving Inhabited
++
++structure Env where
++  cells : Array Cell
++  tests : List Test := []
++
++def initial (slots : Nat) : Env :=
++  ⟨(List.range slots).toArray.map fun i => ⟨some (.input i),true⟩,[]⟩
++
++def Env.arg (env : Env) : Arg → Option Word
++  | .lit v => some (.literal v)
++  | .reg i => env.cells[i]?.bind (·.word)
++
++def Env.original (env : Env) (i : Nat) := env.cells[i]?.any (·.original)
++
++def Env.put (env : Env) (i : Nat) (term : Option Word) : Env :=
++  {env with cells := env.cells.set! i ⟨term,false⟩}
++
++def Env.test (env : Env) (cmp : Cmp) (a b : Arg) : Env :=
++  match env.arg a, env.arg b with
++  | some x,some y => {env with tests := Test.ofCmp cmp x y :: env.tests}
++  | _,_ => env
++
++/-- Only a comparison with a distinct failure target contributes a new fact. -/
++def advance? (env : Env) (op : Op) (observed : Bool) : Option Env :=
++  match op with
++  | .set d a => some (env.put d (env.arg a))
++  | .len d view =>
++    some (env.put d (if env.original view then some (.length view) else none))
++  | .bin .shl d a (.lit bits) =>
++    if bits < 64 then some (env.put d ((env.arg a).map fun v => .shift v bits)) else none
++  | .divmod q r a (.lit divisor) =>
++    if divisor = 0 then none else
++      let base := env.arg a
++      some ((env.put q (base.map fun v => .quotient v divisor)).put r (base.map fun v => .remainder v divisor))
++  | .cmp cmp a b => some (if observed then env.test cmp a b else env)
++  | _ => none
++
++/-- Only the immediately preceding prefix PC can enter another prefix PC.
++    The suffix cannot reenter a loop after the preflight has ceased to hold. -/
++def orderedEdge (head finish pc dst : Nat) : Bool :=
++  if dst < head then pc < head && pc+1 == dst
++  else if dst == head then (pc < head && pc+1 == head) || (head < pc && pc < finish)
++  else if inside head finish dst then head ≤ pc && pc < finish
++  else true
++
++def ordered (proc : CheckedProc) (head finish : Nat) :=
++  (List.range proc.code.size).all fun pc => (targets proc pc).all fun e => orderedEdge head finish pc e.1
++
++def next? (proc : CheckedProc) (pc : Nat) (env : Env) : Option Env :=
++  match proc.code[pc]? with
++  | some (.step op yes no) =>
++    if yes == pc+1 then advance? env op (yes != no) else none
++  | some (.jump dst) => if dst == pc+1 then some env else none
++  | _ => none
++
++def run? (proc : CheckedProc) : Nat → Option Env
++  | 0 => some (initial proc.decl.slots.length)
++  | pc+1 => do next? proc pc (← run? proc pc)
++
++def capFits (n : Word) (stride : Nat) : Test → Bool
++  | .atMost a (.literal cap) => a == n && cap.toNat * stride < 2^64
++  | _ => false
++
++/-- A word shift denotes a natural product only after an actual unsigned
++    comparison has ruled out wrap for the source word and this stride. -/
++def product (tests : List Test) (count : Word) (stride : Nat) : Word → Bool
++  | .shift a bits => a == count && bits.toNat < 64 && 2^bits.toNat == stride && tests.any (capFits count stride)
++  | _ => false
++
++def whole (tests : List Test) (stop : Word) (stride : Nat) : Bool :=
++  0 < stride && stride < 2^64 && tests.contains (.equal (.remainder stop (UInt64.ofNat stride)) (.literal 0))
++
++def count? (tests : List Test) (stop : Word) (stride : Nat) : Option Word :=
++  match stop with
++  | .shift a _ => if product tests a stride stop then some a else none
++  | _ => if whole tests stop stride then some (.quotient stop (UInt64.ofNat stride)) else none
++
++def measuredProduct (tests : List Test) (count : Word) (view stride : Nat) : Test → Bool
++  | .atMost scaled (.length v) => v == view && product tests count stride scaled
++  | _ => false
++
++def storageFits (tests : List Test) (stop count : Word) (controlStride view stride : Nat) : Bool :=
++  (stop == .length view && stride == controlStride) ||
++  (0 < stride && stride < 2^64 && tests.contains (.atMost count (.quotient (.length view) (UInt64.ofNat stride)))) ||
++  tests.any (measuredProduct tests count view stride)
++
++structure Header (p : CheckedProc) (head finish control stop : Nat) where
++  source : p.code[head]? = some (.step (.cmp .lt (.reg control) (.reg stop)) (head+1) finish)
++  room : 0 < head ∧ head+1 < finish
++  ordered : Preflight.ordered p head finish = true
++  stopFrame : stable p head finish stop = true
++  counter : Lap p head finish control
++  env : Env
++  computed : run? p head = some env
++  zero : env.arg (.reg control) = some (.literal 0)
++  limit : Word
++  limitAt : env.arg (.reg stop) = some limit
++  count : Word
++  resolved : count? env.tests limit counter.stride = some count
++
++structure Field (p : CheckedProc) where
++  head : Nat
++  finish : Nat
++  control : Nat
++  stop : Nat
++  index : Nat
++  view : Nat
++  setup : Header p head finish control stop
++  address : Lap p head finish index
++  zero : setup.env.arg (.reg index) = some (.literal 0)
++  original : setup.env.original view = true
++  viewFrame : stable p head finish view = true
++  room : storageFits setup.env.tests setup.limit setup.count setup.counter.stride view address.stride = true
++
++def header? (p : CheckedProc) (head finish control stop : Nat)
++    (source : p.code[head]? = some (.step (.cmp .lt (.reg control) (.reg stop)) (head+1) finish)) :
++    Option (Header p head finish control stop) := do
++  if room : 0 < head ∧ head+1 < finish then
++    let counter ← readLap? p head finish control
++    match computed : run? p head with
++    | some env =>
++      match limitAt : env.arg (.reg stop) with
++      | some limit =>
++        match resolved : count? env.tests limit counter.stride with
++        | some count =>
++          if good : env.arg (.reg control) = some (.literal 0) ∧ ordered p head finish = true ∧
++              stable p head finish stop = true then
++            return ⟨source,room,good.2.1,good.2.2,counter,env,computed,good.1,limit,limitAt,count,resolved⟩
++        | none => pure ()
++      | none => pure ()
++    | none => pure ()
++  none
++
++def field? {control : Nat} (setup : Header p head finish control stop) (view index : Nat) (address : Lap p head finish index) :
++    Option (Field p) :=
++  if good : setup.env.arg (.reg index) = some (.literal 0) ∧ setup.env.original view = true ∧
++      stable p head finish view = true ∧
++      storageFits setup.env.tests setup.limit setup.count setup.counter.stride view address.stride = true then
++    some ⟨head,finish,control,stop,index,view,setup,address,good.1,good.2.1,good.2.2.1,good.2.2.2⟩
++  else none
++
++def Field.admits (field : Field p) (pc view index width : Nat) :=
++  view == field.view && index == field.index && inside field.head field.finish pc &&
++    (field.address.phases[pc]?).join.any fun phase => phase + width ≤ field.address.stride
++
++private def bytePair : Instr → Option (Nat × Nat)
++  | .step (.byteLoad _ view (.reg index) _) .. | .step (.byteStore view (.reg index) _ _) .. => some (view,index)
++  | _ => none
++
++private def fromHeader? (p : CheckedProc) (head : Nat) : Option (List (Field p)) := do
++  match hit : p.code[head]? with
++  | some (.step (.cmp .lt (.reg control) (.reg stop)) yes finish) =>
++    if next : yes = head+1 then
++      guard (head ≤ 64 && finish ≤ p.code.size && finish-head ≤ 128)
++      let pairs := ((List.range' (head+1) (finish-(head+1))).filterMap fun pc => p.code[pc]?.bind bytePair).eraseDups
++      guard (!pairs.isEmpty)
++      let setup ← header? p head finish control stop (next ▸ hit)
++      let mut fields := []
++      for index in (pairs.map Prod.snd).eraseDups do
++        let address ← if same : control = index then some (same ▸ setup.counter) else readLap? p head finish index
++        for (view,i) in pairs do
++          if i == index then
++            if let some field := field? setup view index address then fields := field :: fields
++      return fields
++    else none
++  | _ => none
++
++/-- Consider a checked strict header reached by an actual backward jump.
++    Unsupported preheaders and disagreeing cursor joins retain ordinary checks. -/
++def analyze (p : CheckedProc) : List (Field p) := Id.run do
++  if !p.decl.args.any (·.ty.isByteView) then return []
++  let mut heads := []
++  for h : pc in [:p.code.size] do
++    if let .jump head := p.code[pc] then
++      if head < pc then heads := heads.insert head
++  return heads.flatMap fun head => (fromHeader? p head).getD []
++
++end Vive.Values.FixedGroups.Preflight
