@@ -1,11 +1,8 @@
 # Surface-to-Core interface
 
-The current paired connector uses the unchanged **Core C82** interface reviewed
-at `6a7b7a56`. The bounded standalone marked-loop admission adds no Core
-instruction, ABI or provider grant. Tools rebuilt from `a9a2756d` qualify the
-normal loop through actual Core/Reference/native execution; the
-[guide](tests/resources/failure-scope/loops/admission/README.md) retains exact
-source/tool pins and limits. The broader Surface syntax remains a candidate.
+Surface emits Core procedures with named slots, explicit call outcomes and the grants required by each operation. Core checks the linked module once. Its reference executor, optimizer and native lowering consume the same procedure graph. The [paired specifications](../docs/spec/README.md) and [reviewed sources](../docs/spec/sources.lock.json) identify the supported language and host boundaries.
+
+The bounded standalone marked-loop qualification used Core C82 and tools built from `a9a2756d`. The [qualification guide](tests/resources/failure-scope/loops/admission/README.md) retains those source and tool revisions. The broader Surface syntax remains a candidate.
 
 The preceding C81 reconciliation remains historical. The shared-call review at
 `50d8b1fc` is preserved in `896e924d`; later review `b093fda7` and composition
@@ -34,13 +31,13 @@ The initial connector emits Core `.vive` source and invokes its existing tools. 
 
 Lean clients can pass parsed modules to `Vive.Compiler.check`, or a single source string to `Vive.Compiler.fromSource`. File clients use `Vive.Compiler.load`. Each entry resolves names and returns the same checked procedure graph. Surface retains responsibility for its own domain, visibility and source-location rules.
 
-`Vive.Core.Checked.checkExecutable` admits the selected `main` as a closed service or a scalar entry. A library export selects its root and checks the public argument and exit declarations. The selected root, its reachable helpers and their source locations remain in the checked graph.
+`Vive.Compiler.checkExecutable` admits the selected `main` as a closed service or a scalar entry. A library export selects its root and checks the public argument and exit declarations. The selected root, its reachable helpers and their source locations remain in the checked graph.
 
 `lake exe nativeRust export FILE PROCEDURE` admits a read-only Rust entry from that graph. The same module may contain host projections, scalar helpers and storage procedures. Surface can use only capabilities it lowers and its host adapter can supply.
 
 ## Development connector
 
-The scalar-0 Surface development compiler emits a partitioned Core entry for standalone `run`/`build` and a typed-slot Core entry for direct runtime scalar exports. The Core linker resolves either declaration by name. Both use the existing public admission/reference/native-C tools for bounded nonnegative domains and booleans. Standalone `main` binds inputs during emission; the direct entry receives word parameters at call time. Both preserve explicit range guards and scalar traps. This does not integrate the root numeric prototype, general resource/typed-storage programs, Rust-host views or traversal. See the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) and [independent integration report](../docs/spec/results/surface-scalar.json).
+Surface emits ordinary Core procedures for standalone programs and callable exports. A standalone `main` binds its input during emission. A callable root receives word arguments at runtime and names its result slots. Both preserve explicit range guards and scalar traps and use the same Core admission, reference execution and native lowering. The [profile limits](spec/SPEC.md#implemented-scalar-development-profile) define the admitted Surface operations. The [integration report](../docs/spec/results/surface-scalar.json) records their independent outcomes.
 
 ### Direct runtime scalar export
 
@@ -92,7 +89,7 @@ lake exe nativeC export bench/defradb-ordering/ordering.vive can_be_ordered_by_i
 clang -O3 -std=c11 -fPIC -shared -pthread -Iruntime /tmp/vive-ordering.c runtime/runtime.c -o /tmp/libvive-ordering.so
 ```
 
-This is the Linux C-emission path. Target availability and ABI details require their own checks. The reviewed native CLI uses `BufferExport.check` before `Native.emitExport`; a library export is not the same admission path as a closed `main`.
+This is the Linux C-emission path. Target availability and ABI details require their own checks. The native CLI loads the checked graph and selects the library root through `Vive.Compiler.exporter`. The exported signature defines its host arguments and outcomes. A closed `main` has its own executable-entry requirements.
 
 The implemented pilot accepts a host-owned word buffer, copies it into Core-owned storage, releases the copy and returns a status plus result. Its checked behavior does not imply zero-copy or zero-cost interoperability. Read the [callable ABI](../core/bench/native/README.md#calling-a-core-procedure-from-c-or-rust) and [pilot evidence](../core/bench/defradb-ordering/README.md).
 
@@ -150,7 +147,7 @@ Core's typed-storage Range fallback may pass a proved-unchanged live word by val
 
 Typed nominal equality includes every ordered type argument through nested records, buffers, slots and references. `Ty.beq_iff` proves the comparison exact; `checkCallArgs_named` uses the resolver's slot-list correspondence to prove the full declared type and exactly one occurrence of that actual slot. The pending-read `ReadJob` phases demonstrate this existing admission rule with phantom arguments. Family-wide disposal and provider behavior retain their existing limits.
 
-The common System source elaborator rejects duplicate explicit live-field layouts within one frame, including reordered or unused state declarations. `Frame.checkLayouts_ok_iff` covers exactly that declaration check. Implicit full/empty layouts, a single explicit alias and raw cleanup remain structural; this rule supplies neither nominal custody nor terminal-action enforcement. A Surface resource connector must preserve its own phase and instance obligations through the selected admitted Core mechanism.
+The Core frontend rejects duplicate explicit live-field layouts within one frame, including reordered or unused state declarations. `Frame.checkLayouts_ok_iff` covers exactly that declaration check. Implicit full/empty layouts, a single explicit alias and raw cleanup remain structural; this rule supplies neither nominal custody nor terminal-action enforcement. A Surface resource connector must preserve its own phase and instance obligations through the selected admitted Core mechanism.
 
 Typed `owner.grow` and `slots.reserve` reuse the checked reserve effect. They preserve old words or occupied sparse indices, initialize added words to zero or slots to vacant, and retain the old storage on refusal. Active read loans reject the operation before runtime. The reference array-extension lemmas and native relocation tests are separate evidence; neither adds a Surface container connector. The fork-outcome study is also separate: its two-bit adapter does not change the production fork ABI.
 

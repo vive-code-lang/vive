@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a6e1dd226cb0fc0dfdcfd481ddb34576034828cf`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ec736c4dbcc0439be3094081557b37f1daff1a67`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1967,6 +1967,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/slice_rotate.vive](../std/slice_rotate.vive) |
 | [core/bench/typed-slice-loans/lexical/end_exchanges.vive](../bench/typed-slice-loans/lexical/end_exchanges.vive) |
 | [core/Vive/Core/Native/WorkerBody.lean](../Vive/Core/Native/WorkerBody.lean) |
+| [core/Vive/Core/Native/WorkerPrototype.lean](../Vive/Core/Native/WorkerPrototype.lean) |
 | [core/std/slice_edit.vive](../std/slice_edit.vive) |
 | [core/spec/examples/storage-resident-edit.vive](examples/storage-resident-edit.vive) |
 | [core/bench/slice-edit/rejected/discard.vive](../bench/slice-edit/rejected/discard.vive) |

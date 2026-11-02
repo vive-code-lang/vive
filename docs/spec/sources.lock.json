@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a6e1dd226cb0fc0dfdcfd481ddb34576034828cf",
+  "reviewed_commit": "ec736c4dbcc0439be3094081557b37f1daff1a67",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1231,6 +1231,9 @@
       "path": "core/Vive/Core/Native/WorkerBody.lean"
     },
     {
+      "path": "core/Vive/Core/Native/WorkerPrototype.lean"
+    },
+    {
       "path": "core/std/slice_edit.vive"
     },
     {
@@ -2227,5 +2230,5 @@
       "path": "core/spec/storage/replay.py"
     }
   ],
-  "review_reason": "Reviewed the shared Core grammar, checked procedure graph, optimizer, frame lowering, C and Rust exports, and their integration fixtures."
+  "review_reason": "Reviewed checked worker prototypes, foreign provider argument binding, name collisions and exit publication for C87. Surface emits the same Core signatures."
 }

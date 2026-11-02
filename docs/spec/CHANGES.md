@@ -6,6 +6,8 @@ VC-002 and VC-005 define the same operand binding for data and protocol procedur
 
 Core native lowering specializes each procedure’s frame before C emission. The same worker implementation serves closed services and callable host ABIs. Copied-word-buffer exports link the Core runtime. Surface’s scalar and byte bindings retain their existing argument and result conventions, so the paired language contracts keep revision 87.
 
+Trusted foreign provider bodies take their parameter names and types from the same lowered worker prototype. The C87 argument, grant and outcome rules cover this binding. The reviewed inventory includes the prototype renderer and its provider-name collision fixture.
+
 ## 0.1-draft.75 - linked Core procedures
 
 VC-002 admits partitioned and typed-slot declarations in one module graph. A caller can use a word-only leaf in either frame convention when its entry, both exits and operations are representable. Visibility and host grants still belong to the authored declaration. Surface syntax and host ABIs retain their existing contracts. The mixed-call integration checks both call directions, both C ABIs, refusal and private visibility.
@@ -1826,3 +1828,5 @@ Interface review at `c8910768f30ffa5263e71ea4bf93d88b5a962e56`: Reviewed checked
 Interface review at `14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd`: Reviewed the checked-IR pass pipeline, width and slot-footprint proofs, guarded loop plans, saved-bank reachability and C and Rust consumers. Surface supplies the same Core slots and success and refusal edges.
 
 Interface review at `a6e1dd226cb0fc0dfdcfd481ddb34576034828cf`: Reviewed the shared Core grammar, checked procedure graph, optimizer, frame lowering, C and Rust exports, and their integration fixtures.
+
+Interface review at `ec736c4dbcc0439be3094081557b37f1daff1a67`: Reviewed checked worker prototypes, foreign provider argument binding, name collisions and exit publication for C87. Surface emits the same Core signatures.
