@@ -182,5 +182,40 @@
         "port-loco-predictors"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-rpza-encoder",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/rpza-encoder/study.json",
+    "title": "Complete default and palette-heavy QuickTime RPZA encoder commands",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "MOV bytes",
+      "encoded packet bytes, frame count and full decoded RGB555"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/rpza-encoder/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/rpza-encoder.json.gz"
+    ],
+    "cases": [
+      "film-default",
+      "film-palette"
+    ],
+    "scope": "Run the two original encoder option sets on all 146 real RPZA movie frames. Verify the complete seekable MOV and the original packet count before measuring whole-child wall and CPU.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build rpza-encoder --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-rpza-encoder"
+      ]
+    }
   }
 ]

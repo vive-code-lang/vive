@@ -1,0 +1,1631 @@
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,24 +9,11 @@
+ #include <string.h>
+ #include "allocation.h"
+ 
++/* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+-#define VV_HAS_BUILTIN(op) __has_builtin(op)
+-#else
+-#define VV_HAS_BUILTIN(op) 0
+-#endif
+-
+-/* x86 rotates byte, halfword and word lanes directly. AArch64 starts at 32 bits. */
+-#if defined(__i386__) || defined(__x86_64__)
+-#define VV_DIRECT_ROTATE(width) 1
+-#elif defined(__aarch64__)
+-#define VV_DIRECT_ROTATE(width) ((width) == 32)
+-#else
+-#define VV_DIRECT_ROTATE(width) 0
+-#endif
+-
+-/* A fixed-size memcpy can use a host word when its byte order is known. */
+-#if VV_HAS_BUILTIN(__builtin_bswap16) && VV_HAS_BUILTIN(__builtin_bswap32) && VV_HAS_BUILTIN(__builtin_bswap64)
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+ #define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
+ #endif
+ #if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+ #define VV_LITTLE_WORD(bits, value) (value)
+@@ -39,22 +26,6 @@
+ #define VV_LITTLE_WORD VV_SWAP_WORD
+ #endif
+ #endif
+-
+-typedef struct { uint64_t hi, lo; } vv_product_words;
+-
+-static inline vv_product_words vv_word_product(uint64_t a, uint64_t b) {
+-#if defined(__SIZEOF_INT128__)
+-    const __uint128_t full = (__uint128_t)a * b;
+-    return (vv_product_words){(uint64_t)(full >> 64), (uint64_t)full};
+-#else
+-    const uint64_t al = (uint32_t)a, bl = (uint32_t)b;
+-    const uint64_t ah = a >> 32, bh = b >> 32;
+-    const uint64_t ll = al * bl, hl = ah * bl, lh = al * bh;
+-    const uint64_t carry = (ll >> 32) + (uint32_t)hl + (uint32_t)lh;
+-    return (vv_product_words){ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32),
+-                              (carry << 32) | (uint32_t)ll};
+-#endif
+-}
+ 
+ static inline uint64_t vv_clz64(uint64_t word) {
+     if (!word) return 64;
+@@ -92,33 +63,6 @@
+ #endif
+ }
+ 
+-/* If one operand fits, clipping its peer to the lane maximum preserves min. */
+-static inline uint64_t vv_word_min(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_min)
+-    if (__builtin_constant_p(x <= UINT16_MAX) && x <= UINT16_MAX) {
+-        uint16_t right = y < UINT16_MAX ? (uint16_t)y : UINT16_MAX;
+-        return __builtin_elementwise_min((uint16_t)x, right);
+-    }
+-    if (__builtin_constant_p(y <= UINT16_MAX) && y <= UINT16_MAX) {
+-        uint16_t left = x < UINT16_MAX ? (uint16_t)x : UINT16_MAX;
+-        return __builtin_elementwise_min(left, (uint16_t)y);
+-    }
+-#endif
+-#endif
+-    return vv_select(x < y, x, y);
+-}
+-
+-static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_max)
+-    if (__builtin_constant_p((x | y) <= UINT16_MAX) && (x | y) <= UINT16_MAX)
+-        return __builtin_elementwise_max((uint16_t)x, (uint16_t)y);
+-#endif
+-#endif
+-    return vv_select(x < y, y, x);
+-}
+-
+ /* Untimed tests can supply allocators with the same signatures as libc. */
+ #ifndef VV_MALLOC
+ #define VV_MALLOC malloc
+@@ -162,26 +106,6 @@
+    address ranges before entering Vive, without forming past-the-end pointers. */
+ static inline bool vv_byte_range_valid(const void *data, size_t len) {
+     return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
+-}
+-
+-typedef struct vv_addr_range {
+-    uintptr_t first, last;
+-} vv_addr_range;
+-
+-/* Nonempty live objects start above zero. The reversed empty interval thus
+-   misses even a live object whose last byte is UINTPTR_MAX. */
+-static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, size_t len) {
+-    if (!len) {
+-        *range = (vv_addr_range){ UINTPTR_MAX, 0 };
+-        return true;
+-    }
+-    range->first = (uintptr_t)data;
+-    range->last = range->first + (len - 1);
+-    return range->first && range->first <= range->last;
+-}
+-
+-static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
+-    return a.first <= b.last && b.first <= a.last;
+ }
+ 
+ /* Word spans use element counts internally and byte extents for host alias checks. */
+@@ -211,12 +135,6 @@
+                                           const void *b, size_t m) {
+     if (!n || !m) return false;
+     uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+-#ifdef __clang__
+-    /* Two equal power-of-two ranges aligned to their size overlap only at
+-       the same address. Keep the general path for unknown caller addresses. */
+-    bool aligned_peers = n == m && !(n & (n - 1)) && !((x | y) & (n - 1));
+-    if (__builtin_constant_p(aligned_peers) && aligned_peers) return a == b;
+-#endif
+     uintptr_t tail = m - 1, width = n + tail;
+     return width < n || y + tail - x < width;
+ }
+@@ -231,6 +149,69 @@
+     if (n == 1) *dst = *src;
+ }
+ 
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
+@@ -245,34 +226,6 @@
+     out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
+     out->len = (size_t)count;
+     return true;
+-}
+-
+-/* Return the view length when no octet matches. The backward search uses
+-   bounded memchr blocks, then selects the last hit in the matching block. */
+-static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
+-    const uint8_t *data = view->data;
+-    size_t remaining = view->len;
+-    while (remaining) {
+-        size_t maximum = reverse ? 2048 : (size_t)PTRDIFF_MAX;
+-        size_t width = remaining < maximum ? remaining : maximum;
+-        size_t start = reverse ? remaining - width : view->len - remaining;
+-        if (reverse && data[start + width - 1] == needle) return start + width - 1;
+-        const uint8_t *hit = memchr(data + start, needle, width);
+-        if (hit) {
+-            if (!reverse) return start + (size_t)(hit - (data + start));
+-            size_t at = start + width;
+-            do { --at; } while (data[at] != needle);
+-            return at;
+-        }
+-        remaining -= width;
+-    }
+-    return view->len;
+-}
+-
+-/* Both views contain initialized uint64_t elements and may overlap. */
+-static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
+-    return left->len == right->len &&
+-        (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
+ }
+ 
+ typedef struct vv_buffer {
+@@ -353,127 +306,11 @@
+     size_t read;
+ } vv_compact;
+ 
+-static inline size_t vv_compact_unread(const vv_compact *cursor) {
+-    return cursor->storage.len - cursor->read;
+-}
+-
+-/* Slice indices are relative to the contiguous unread interval. */
+-static inline bool vv_compact_slice_open(vv_slice *out, const vv_compact *cursor,
+-                                         uint64_t start, uint64_t count, size_t stride) {
+-    if (start > vv_compact_unread(cursor)) return false;
+-    return vv_slice_open(out, cursor->storage.data, cursor->storage.len,
+-                         cursor->read + (size_t)start, count, stride);
+-}
+-
+ /* The caller has already dropped the initialized prefix. */
+ static inline void vv_buffer_free(vv_buffer *buf) {
+     VV_FREE(buf->data);
+     buf->data = NULL;
+     buf->len = buf->cap = 0;
+-}
+-
+-/* The source ends at or before the uninitialized tail. The reservation has
+-   already checked cap * stride, and length changes only after the copy. */
+-static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
+-                                            uint64_t stop, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first > buf->cap - buf->len)
+-        return false;
+-    size_t count = (size_t)(stop - first);
+-    if (count) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + buf->len * stride, bytes + (size_t)first * stride, count * stride);
+-        buf->len += count;
+-    }
+-    return true;
+-}
+-
+-/* Reverse complete blocks from opposite ends. The caller exchanges the
+-   remaining elements with its normal typed operation. */
+-static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride) {
+-#if VV_HAS_BUILTIN(__builtin_shufflevector) && (defined(__x86_64__) || defined(__aarch64__)) && !defined(__CHERI_PURE_CAPABILITY__)
+-    if (stride != 8 && stride != 16) return 0;
+-    typedef uint64_t block __attribute__((vector_size(64)));
+-    unsigned char *bytes = start;
+-    const size_t width = sizeof(block) / stride;
+-    size_t k = 0;
+-    for (; count / 2 - k >= width; k += width) {
+-        unsigned char *front = bytes + k * stride;
+-        unsigned char *back = bytes + (count - k - width) * stride;
+-        block a, b;
+-        memcpy(&a, front, sizeof(a));
+-        memcpy(&b, back, sizeof(b));
+-        if (stride == 8) {
+-            a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
+-            b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
+-        } else {
+-            a = __builtin_shufflevector(a,a,6,7,4,5,2,3,0,1);
+-            b = __builtin_shufflevector(b,b,6,7,4,5,2,3,0,1);
+-        }
+-        memcpy(front, &b, sizeof(b));
+-        memcpy(back, &a, sizeof(a));
+-    }
+-    return k;
+-#else
+-    (void)start;
+-    (void)count;
+-    (void)stride;
+-    return 0;
+-#endif
+-}
+-
+-/* Only scalar elements may be copied. Validate both extents even for a no-op. */
+-static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
+-                                         uint64_t stop, uint64_t dest, size_t stride) {
+-    if (first > stop || stop > buf->len || dest > buf->len || stop - first > buf->len - dest)
+-        return false;
+-    if (first != stop && first != dest) {
+-        unsigned char *bytes = buf->data;
+-        memmove(bytes + (size_t)dest * stride, bytes + (size_t)first * stride,
+-                (size_t)(stop - first) * stride);
+-    }
+-    return true;
+-}
+-
+-/* The initialized range and disjoint source are checked before the first write. */
+-static inline bool vv_buffer_copy_from_slice(vv_buffer *buf, uint64_t first, uint64_t stop,
+-                                              const vv_slice *source, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first != source->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + (size_t)first * stride, source->data, source->len * stride);
+-    }
+-    return true;
+-}
+-
+-/* Admission excludes any source view of the exclusive destination. */
+-static inline bool vv_buffer_append_slice(vv_buffer *buf, const vv_slice *source, size_t stride) {
+-    if (source->len > buf->cap - buf->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + buf->len * stride, source->data, source->len * stride);
+-        buf->len += source->len;
+-    }
+-    return true;
+-}
+-
+-/* The live prefix owns every element. The floor never enlarges the buffer. */
+-static inline size_t vv_buffer_shrink_target(const vv_buffer *buf, uint64_t floor) {
+-    if (floor >= buf->cap) return buf->cap;
+-    return floor > buf->len ? (size_t)floor : buf->len;
+-}
+-
+-static inline bool vv_buffer_shrink_to(vv_buffer *buf, uint64_t floor, size_t stride) {
+-    size_t target = vv_buffer_shrink_target(buf, floor);
+-    if (target == buf->cap) return true;
+-    if (!target) {
+-        vv_buffer_free(buf);
+-        return true;
+-    }
+-    void *data = vv_allocation_result(VV_REALLOC(buf->data, target * stride));
+-    if (!data) return false;
+-    buf->data = data;
+-    buf->cap = target;
+-    return true;
+ }
+ 
+ typedef struct vv_slots {
+@@ -551,81 +388,6 @@
+     return i < s->cap && !s->used[i];
+ }
+ 
+-/* Move opaque residents without copying their custody. The overlapping
+-   portion remains occupied and only the two exposed ends change flags. */
+-static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t stop,
+-                                       uint64_t dest, size_t stride) {
+-    if (first > stop || stop > s->cap || dest > s->cap || stop - first > s->cap - dest)
+-        return false;
+-    size_t count = (size_t)(stop - first);
+-    if (!count) return true;
+-    if (memchr(s->used + first, 0, count)) return false;
+-    if (first == dest) return true;
+-    size_t distance = first < dest ? dest - first : first - dest;
+-    size_t exposed = distance < count ? distance : count;
+-    size_t incoming = dest < first ? dest : dest + count - exposed;
+-    size_t outgoing = dest < first ? stop - exposed : first;
+-    if (memchr(s->used + incoming, 1, exposed)) return false;
+-    unsigned char *data = s->data;
+-    memmove(data + dest * stride, data + first * stride, count * stride);
+-    memset(s->used + outgoing, 0, exposed);
+-    memset(s->used + incoming, 1, exposed);
+-    return true;
+-}
+-
+-/* The ranges are disjoint and have equal size. Copying fixed-size blocks
+-   lets the compiler exchange several opaque residents at a time. */
+-static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char *restrict b, size_t n) {
+-    unsigned char temp[256];
+-    while (n >= sizeof(temp)) {
+-        memcpy(temp, a, sizeof(temp));
+-        memcpy(a, b, sizeof(temp));
+-        memcpy(b, temp, sizeof(temp));
+-        a += sizeof(temp);
+-        b += sizeof(temp);
+-        n -= sizeof(temp);
+-    }
+-    if (n) {
+-        memcpy(temp, a, n);
+-        memcpy(a, b, n);
+-        memcpy(b, temp, n);
+-    }
+-}
+-
+-/* Rotate two initialized runs. Occupancy and owner identities stay with
+-   the same backing, and all refusal checks precede the first byte move. */
+-static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
+-                                   uint64_t stop, size_t stride) {
+-    if (first > cut || cut > stop || stop > s->cap) return false;
+-    if (first == stop) return true;
+-    if (memchr(s->used + first, 0, stop-first)) return false;
+-    if (cut == first || cut == stop) return true;
+-    unsigned char *start = (unsigned char *)s->data + first * stride;
+-    size_t left = (cut-first) * stride, right = (stop-cut) * stride;
+-    unsigned char temp[256];
+-    while (left > sizeof(temp) && right > sizeof(temp)) {
+-        if (left <= right) {
+-            vv_swap_byte_blocks(start, start + left, left);
+-            start += left;
+-            right -= left;
+-        } else {
+-            vv_swap_byte_blocks(start + left - right, start + left, right);
+-            left -= right;
+-        }
+-    }
+-    if (!left || !right) return true;
+-    if (left <= right) {
+-        memcpy(temp, start, left);
+-        memmove(start, start + left, right);
+-        memcpy(start + right, temp, left);
+-    } else {
+-        memcpy(temp, start + left, right);
+-        memmove(start + right, start, left);
+-        memcpy(start, temp, right);
+-    }
+-    return true;
+-}
+-
+ /* Generated typed moves call these after checking the source or destination. */
+ static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+     s->used[i] = 1;
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,33 +2,28 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+     for name in ('values.h', 'allocation.h'):
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+diff --git a/ports/ffmpeg/bsf/annexb_build.py b/ports/ffmpeg/bsf/annexb_build.py
+--- a/ports/ffmpeg/bsf/annexb_build.py
++++ b/ports/ffmpeg/bsf/annexb_build.py
+@@ -13,9 +13,10 @@
+           "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le", "--enable-filter=scale,format,anull,null"]
+ 
+ 
+-def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, extra_headers=()):
++def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, component=None, extra_headers=()):
+     out.mkdir(exist_ok=True, parents=True)
+-    adapter = here.name + "_adapter.h"
++    component = component or here.name
++    adapter = component + "_adapter.h"
+     for name in (header, adapter):
+         shutil.copyfile(here/name, out/name)
+     for dependency in extra_headers:
+@@ -35,7 +36,7 @@
+             subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", core/"runtime",
+                             "-include", here/header, "-c", unit, "-o", obj], check=True)
+             objects.append(obj)
+-    archive = out/("libvive_" + here.name + ".a")
++    archive = out/("libvive_" + component + ".a")
+     subprocess.run(["ar", "rcs", archive, *objects], check=True)
+     return archive
+ 
+@@ -51,7 +52,7 @@
+ 
+ 
+ def registered(a, here, components, build_library, *, unit=None, groups=None,
+-               programs=("ffprobe", "ffmpeg"), version3=True):
++               programs=("ffprobe", "ffmpeg"), component=None, prerequisites=(), version3=True):
+     out, core = a.out.resolve(), a.core.resolve()
+     out.mkdir(exist_ok=True, parents=True)
+     src, target = out/("src-" + a.mode), out/a.mode
+@@ -64,12 +65,16 @@
+     if a.mode == "vive":
+         link = out/"link"
+         build_library(link, core, a.native or core/".lake/build/bin/nativeC", a.cc, san, a.local_exports)
+-        patch = here/"ffmpeg.patch"
+-        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
+-            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        # The feature patch can change the lines used to recognize its prerequisites.
++        feature = here/"ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", feature], cwd=src, env=env, capture_output=True).returncode:
++            for patch in prerequisites:
++                if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++                    subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++            subprocess.run(["git", "apply", feature], cwd=src, env=env, check=True)
+         if version3:
+             flags.append("--enable-version3")
+-        flags.append("--enable-libvive-" + here.name.replace("_","-"))
++        flags.append("--enable-libvive-" + (component or here.name).replace("_","-"))
+         cflags += ["-I" + str(link)]
+         ldflags += ["-L" + str(link)]
+     if cflags:
+@@ -89,7 +94,7 @@
+     p.add_argument("--archive", type=Path, required=True)
+     p.add_argument("--core", type=Path, default=Path(__file__).resolve().parents[3]/"core")
+     p.add_argument("--native", type=Path)
+-    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
++    p.add_argument("--cc", default="cc")
+     p.add_argument("--sanitize", action="store_true")
+     p.add_argument("--local-exports", action="store_true",
+                    help="compile checked functions in the registered FFmpeg translation unit")
+diff --git a/ports/ffmpeg/rpza_encoder/build.py b/ports/ffmpeg/rpza_encoder/build.py
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/build.py
+@@ -0,0 +1,21 @@
++"""Build the registered QuickTime RPZA encoder with checked packet and previous-frame storage."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from bsf import annexb_build
++
++ROOTS = {"encode.vive": ("rpza_enc_bound", "rpza_enc_frame"), "stream.vive": ("rpza_enc_stream",)}
++FLAGS = ["--enable-demuxer=mov,rawvideo", "--enable-decoder=rpza,rawvideo", "--enable-encoder=rpza,rawvideo",
++         "--enable-muxer=mov,data,rawvideo,framecrc", "--enable-filter=scale,format"]
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                ROOTS, "rpza_encoder.h", "VIVE_RPZA_ENCODER_LOCAL")
++
++
++if __name__ == "__main__":
++    opts = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(opts, HERE, FLAGS, library, unit="rpzaenc", groups=ROOTS, version3=False)
+diff --git a/ports/ffmpeg/rpza_encoder/colors.vive b/ports/ffmpeg/rpza_encoder/colors.vive
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/colors.vive
+@@ -0,0 +1,122 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Adapted from FFmpeg's RPZA four-color encoder.
++import ../../../core/std/byte_io.vive
++
++# The fitted endpoints are ordered separately in all three channels.
++# Each color occupies three byte lanes in native channel index order.
++private proc shades in minimum:word maximum:word one?:word two?:word ok = one two err =
++  locals shift:word lo:word hi:word d:word step:word rem:word p:word q:word lower:word upper:word
++  set lower 0
++  set upper 0
++  set shift 0
++channel: shr lo minimum shift
++  and lo lo 255
++  shr hi maximum shift
++  and hi hi 255
++  sub d hi lo
++  add d d 1
++  divmod step rem d 3 ?
++  add p lo step
++  sub q hi step
++  shl p p shift
++  shl q q shift
++  or lower lower p
++  or upper upper q
++  add shift shift 8
++  lt shift 24 -> channel done
++done: set one lower
++  set two upper
++  return ok
++end
++
++private proc color_word in a:word out?:word ok = out err =
++  locals x:word y:word z:word
++  and x a 255
++  shl x x 10
++  shr y a 8
++  and y y 255
++  shl y y 5
++  shr z a 16
++  or x x y
++  or out x z
++  return ok
++end
++
++private proc distance in pixel:word target:word out?:word ok = out err =
++  locals a:word b:word d:word sum:word shift:word i:word channels:word
++  set channels pixel
++  set sum 0
++  set shift 0
++  set i 0
++channel: and a channels 31
++  shr b target shift
++  and b b 255
++  sub d a b
++  mul d d d
++  add sum sum d
++  shr channels channels 5
++  add shift shift 8
++  add i i 1
++  lt i 3 -> channel done
++done: set out sum
++  return ok
++end
++
++# Strict improvement retains the first palette entry on equal distance.
++private proc nearest in pixel:word a:word b:word c:word d:word index?:word ok = index err =
++  locals best:word x:word y:word z:word key:word
++  call distance pixel a best ?
++  call distance pixel b x ?
++  call distance pixel c y ?
++  call distance pixel d z ?
++  select.lt key x best 1 0
++  select.lt best x best x best
++  select.lt key y best 2 key
++  select.lt best y best y best
++  select.lt index z best 3 key
++  return ok
++end
++
++# RPZA repeats the last valid palette index on the right and writes zero rows
++# at the bottom. The row stride is signed and the source view owns the pixels.
++proc rpza_enc_four in pixels:bytes origin:word stride:word width:word height:word big:word minimum:word maximum:word endpoints?:word indexes?:word ok = endpoints indexes err =
++  locals one:word two:word low:word high:word bits:word row:word column:word at:word value:word index:word rest:word start:word
++  call shades minimum maximum one two ?
++  call color_word minimum low ?
++  call color_word maximum high ?
++  and high high 0x7fff
++  shl high high 16
++  and low low 0xffff
++  or low low 0x8000
++  set bits 0
++  set row 0
++  set start origin
++  set index 0
++line: lt row height else tail
++  set column 0
++  set at start
++pixel: lt column width else pad
++  call read_u16_order pixels at big value ?
++  drop index
++  call nearest value minimum one two maximum index ?
++  drop value
++  shl bits bits 2
++  or bits bits index
++  add at at 2
++  add column column 1
++  jump pixel
++pad: lt column 4 else next
++  shl bits bits 2
++  or bits bits index
++  add column column 1
++  jump pad
++next: add start start stride
++  add row row 1
++  jump line
++tail: sub rest 4 height
++  shl rest rest 3
++  shl bits bits rest
++  or endpoints high low
++  set indexes bits
++  return ok
++end
+diff --git a/ports/ffmpeg/rpza_encoder/encode.vive b/ports/ffmpeg/rpza_encoder/encode.vive
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/encode.vive
+@@ -0,0 +1,33 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Adapted from FFmpeg's RPZA encoder by Todd Kirby and David Adler.
++import ../../../core/std/byte_io.vive
++
++proc rpza_enc_bound in width:word height:word size?:word ok = size err =
++  locals w:word h:word
++  select.lt w width 4 4 width
++  select.lt h height 4 4 height
++  mul w w h
++  mul w w 6
++  add size w 4
++  return ok
++end
++
++private foreign trusted nounwind proc allocate c ff_vive_rpza_enc_allocate in job:word size:word status?:word ok = status err =
++private foreign trusted nounwind proc needs_previous c ff_vive_rpza_enc_needs_previous in job:word first?:word ok = first err =
++private foreign trusted nounwind proc previous c ff_vive_rpza_enc_previous in job:word status?:word ok = status err =
++private foreign trusted nounwind proc stream c ff_vive_rpza_enc_stream in job:word first:word status?:word ok = status err =
++
++proc rpza_enc_frame in job:word size:word status?:word ok = status err =
++  locals first?:word code?:word
++  call allocate job size code ?
++  eq code 0 else done
++  call needs_previous job first ?
++  eq first 0 -> encode prepare
++prepare: drop code
++  call previous job code ?
++  eq code 0 else done
++encode: drop code
++  call stream job first code ?
++done: set status code
++  return ok
++end
+diff --git a/ports/ffmpeg/rpza_encoder/ffmpeg.patch b/ports/ffmpeg/rpza_encoder/ffmpeg.patch
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/ffmpeg.patch
+@@ -0,0 +1,57 @@
++--- a/configure
+++++ b/configure
++@@ -239,4 +239,5 @@
++   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
++   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+++  --enable-libvive-rpza-encoder enable checked QuickTime RPZA encoding [no]
++   --enable-libgme          enable Game Music Emu via libgme [no]
++   --enable-libgsm          enable GSM de/encoding via libgsm [no]
++@@ -2051,4 +2052,5 @@
++     libharfbuzz
++     libglslang
+++    libvive_rpza_encoder
++     libgme
++     libgsm
++@@ -7275,4 +7277,6 @@
++                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
++ fi
+++enabled libvive_rpza_encoder && { require libvive_rpza_encoder rpza_encoder.h vive_rpza_enc_bound -lvive_rpza_encoder;
+++    avcodec_extralibs="$avcodec_extralibs libvive_rpza_encoder_extralibs"; }
++ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
++                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++--- a/libavcodec/rpzaenc.c
+++++ b/libavcodec/rpzaenc.c
++@@ -24,4 +24,5 @@
++  */
++ 
+++#include "config.h"
++ #include "libavutil/avassert.h"
++ #include "libavutil/common.h"
++@@ -52,4 +53,7 @@
++ } RpzaContext;
++ 
+++#if CONFIG_LIBVIVE_RPZA_ENCODER
+++#include <rpza_encoder_adapter.h>
+++#else
++ typedef enum channel_offset {
++     RED = 2,
++@@ -789,4 +793,6 @@
++ }
++ 
+++#endif
+++
++ static av_cold int rpza_encode_init(AVCodecContext *avctx)
++ {
++@@ -803,4 +809,5 @@
++ }
++ 
+++#if !CONFIG_LIBVIVE_RPZA_ENCODER
++ static int rpza_encode_frame(AVCodecContext *avctx, AVPacket *pkt,
++                              const AVFrame *pict, int *got_packet)
++@@ -847,4 +854,6 @@
++     return 0;
++ }
+++
+++#endif
++ 
++ static av_cold int rpza_encode_end(AVCodecContext *avctx)
+diff --git a/ports/ffmpeg/rpza_encoder/fit.vive b/ports/ffmpeg/rpza_encoder/fit.vive
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/fit.vive
+@@ -0,0 +1,182 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Fit the two other components against the widest channel of an RGB555 block.
++import ../../../core/std/byte_io.vive
++import ../../../core/std/signed_divmod.vive
++
++private proc clip_byte in value:word out?:word ok = out err =
++  locals sign:word capped:word
++  shr sign value 63
++  select.lt capped 255 value 255 value
++  select.eq out sign 0 capped 0
++  return ok
++end
++
++# The original RPZA fit divides its signed intercept toward zero.
++private proc fit_endpoints in count:word sx:word sy:word sxy:word variance:word lo:word hi:word lower?:word upper?:word ok = lower upper err =
++  locals n:word slope:word rem:word intercept:word a:word b:word clipped:word top:word
++  mul n sx sy
++  sub n n sxy
++  divmod slope rem n variance ?
++  mul n slope sx
++  sub n sy n
++  drop rem
++  call signed_divmod n count intercept rem ?
++  add intercept intercept 1
++  mul a lo slope
++  add a a intercept
++  mul b hi slope
++  add b b intercept
++  call clip_byte a clipped ?
++  call clip_byte b top ?
++  set lower clipped
++  set upper top
++  return ok
++end
++
++private proc line_value in low:word high:word index:word result?:word ok = result err =
++  locals range:word q:word r:word
++  sub range high low
++  mul range range index
++  divmod q r range 3 ?
++  add q q low
++  add result q 1
++  return ok
++end
++
++private proc difference in a:word b:word result?:word ok = result err =
++  locals ab:word ba:word
++  sub ab a b
++  sub ba b a
++  select.lt result a b ba ab
++  return ok
++end
++
++# The native fitter adds an excessive axis error to the previous maximum.
++private proc fit_error in actual:word low:word high:word index:word axis_error:word prior:word result?:word ok = result err =
++  locals value:word distance:word peak:word accumulated:word
++  call line_value low high index value ?
++  call difference value actual distance ?
++  select.lt peak prior distance distance prior
++  add accumulated peak axis_error
++  select.lt result peak axis_error accumulated peak
++  return ok
++end
++
++private proc fit_color in axis:word a:word b:word x:word y:word z:word color?:word ok = color err =
++  locals shift:word component:word bits:word
++  shl shift axis 3
++  shl bits x shift
++  shl shift a 3
++  shl component y shift
++  or bits bits component
++  shl shift b 3
++  shl component z shift
++  or color bits component
++  return ok
++end
++
++proc rpza_enc_fit in pixels:bytes origin:word stride:word width:word height:word big:word axis:word lo:word hi:word minimum?:word maximum?:word error?:word ok = minimum maximum error err =
++  locals row:word col:word start:word at:word a:word b:word xs:word ys:word zs:word x:word y:word z:word sx:word sy:word sz:word sxx:word sxy:word sxz:word v:word n:word count:word variance:word first_y:word first_z:word ly:word hy:word lz:word hz:word ey:word ez:word peak:word range:word index:word rem:word linear:word dx:word next_y:word next_z:word packed_low:word packed_high:word
++  add a axis 1
++  select.eq a a 3 0 a
++  add b a 1
++  select.eq b b 3 0 b
++  mul xs axis 5
++  mul ys a 5
++  mul zs b 5
++  set sx 0
++  set sy 0
++  set sz 0
++  set sxx 0
++  set sxy 0
++  set sxz 0
++  set row 0
++  set start origin
++moment_row: lt row height else endpoints
++  set col 0
++  set at start
++moment: lt col width else next_moment_row
++  call read_u16_order pixels at big v ?
++  shr x v xs
++  and x x 31
++  shr y v ys
++  and y y 31
++  shr z v zs
++  and z z 31
++  add sx sx x
++  add sy sy y
++  add sz sz z
++  mul n x x
++  add sxx sxx n
++  mul n x y
++  add sxy sxy n
++  mul n x z
++  add sxz sxz n
++  drop v
++  add at at 2
++  add col col 1
++  jump moment
++next_moment_row: add start start stride
++  add row row 1
++  jump moment_row
++endpoints: mul count width height
++  mul variance count sxx
++  mul n sx sx
++  sub variance variance n
++  set ey 0
++  set ez 0
++  eq variance 0 -> constant fit
++constant: call read_u16_order pixels origin big v ?
++  shr first_y v ys
++  and ly first_y 31
++  set hy ly
++  shr first_z v zs
++  and lz first_z 31
++  set hz lz
++  jump pack
++fit: call fit_endpoints count sx sy sxy variance lo hi ly hy ?
++  call fit_endpoints count sx sz sxz variance lo hi lz hz ?
++  sub range hi lo
++  set start origin
++  set row 0
++error_row: lt row height else pack
++  set col 0
++  set at start
++errors: lt col width else next_error_row
++  call read_u16_order pixels at big v ?
++  shr x v xs
++  and x x 31
++  shr y v ys
++  and y y 31
++  shr z v zs
++  and z z 31
++  sub n x lo
++  mul n n 3
++  divmod index rem n range ?
++  add index index 1
++  select.lt index 3 index 3 index
++  call line_value lo hi index linear ?
++  call difference linear x dx ?
++  call fit_error y ly hy index dx ey next_y ?
++  call fit_error z lz hz index dx ez next_z ?
++  set ey next_y
++  set ez next_z
++  drop next_y
++  drop next_z
++  drop linear
++  drop dx
++  drop v
++  add at at 2
++  add col col 1
++  jump errors
++next_error_row: add start start stride
++  add row row 1
++  jump error_row
++pack: call fit_color axis a b lo ly lz packed_low ?
++  call fit_color axis a b hi hy hz packed_high ?
++  select.lt peak ey ez ez ey
++  set minimum packed_low
++  set maximum packed_high
++  set error peak
++  return ok
++end
+diff --git a/ports/ffmpeg/rpza_encoder/rows.vive b/ports/ffmpeg/rpza_encoder/rows.vive
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/rows.vive
+@@ -0,0 +1,139 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Raw RPZA blocks contain sixteen big-endian RGB555 words, padded on the right and bottom.
++import ../../../core/std/byte_io.vive
++import ../../../core/std/byte_copy.vive
++
++private proc raw_row in pixels:bytes start:word width:word big:word row?:word ok = row err =
++  locals value:word hi:word lo:word bits:word column:word rest:word at:word
++  eq width 4 -> full short
++full: bytes.read value pixels start u64be ?
++  eq big 0 -> swap host_big
++host_big: and row value 0x7fff7fff7fff7fff
++  return ok
++swap: and hi value 0x007f007f007f007f
++  shl hi hi 8
++  shr lo value 8
++  and lo lo 0x00ff00ff00ff00ff
++  or row hi lo
++  return ok
++short: set at start
++  set bits 0
++  set column 0
++pixel: lt column width else pad
++  call read_u16_order pixels at big value ?
++  and value value 0x7fff
++  shl bits bits 16
++  or bits bits value
++  drop value
++  add at at 2
++  add column column 1
++  jump pixel
++pad: sub rest 4 width
++  shl rest rest 4
++  shl row bits rest
++  return ok
++end
++
++proc rpza_enc_raw in src:bytes dst:mutbytes origin:word stride:word width:word height:word big:word ok = err =
++  locals y:word pos:word row:word start:word
++  set y 0
++  set pos 0
++  set start origin
++line: lt y height else bottom
++  call raw_row src start width big row ?
++  bytes.write dst pos u64be row ?
++  drop row
++  add pos pos 8
++  add start start stride
++  add y y 1
++  jump line
++bottom: lt y 4 else done
++  bytes.write dst pos u64be 0 ?
++  add pos pos 8
++  add y y 1
++  jump bottom
++done: return ok
++end
++
++# The upstream comparison treats a channel difference equal to the threshold
++# as changed. At threshold one all three five-bit channels must match.
++private proc pixel_near in first:word second:word tolerance:word limit:word same?:word ok = same err =
++  locals a:word b:word bias:word count:word shift:word
++  set count 0
++  set shift 0
++channel: shr a first shift
++  and a a 31
++  shr b second shift
++  and b b 31
++  sub bias a b
++  add bias bias tolerance
++  le bias limit else changed
++  add shift shift 5
++  add count count 1
++  lt count 3 -> channel equal
++equal: set same 1
++  return ok
++changed: set same 0
++  return ok
++end
++
++proc rpza_enc_skip in src:bytes previous:bytes origin:word old:word stride:word prev_stride:word width:word height:word big:word threshold:word skip?:word ok = skip err =
++  locals y:word x:word at:word prior:word a:word b:word same:word mask:word tolerance:word limit:word start:word prev:word
++  eq threshold 0 -> changed start
++start: sub tolerance threshold 1
++  shl limit tolerance 1
++  select.eq mask big 0 0x7fff7fff7fff7fff 0xff7fff7fff7fff7f
++  set y 0
++  set start origin
++  set prev old
++row: lt y height else equal
++  eq width 4 -> test_full scalar
++test_full: eq threshold 1 else scalar
++  bytes.read a src start u64le ?
++  bytes.read b previous prev u64le ?
++  xor a a b
++  and a a mask
++  eq a 0 -> fast_equal changed
++fast_equal: drop a
++  drop b
++  jump advance
++scalar: set at start
++  set prior prev
++  set x 0
++pixel: lt x width else advance
++  call read_u16_order src at big a ?
++  call read_u16_order previous prior big b ?
++  call pixel_near a b tolerance limit same ?
++  eq same 0 -> changed next
++next: drop same
++  drop a
++  drop b
++  add at at 2
++  add prior prior 2
++  add x x 1
++  jump pixel
++advance: add start start stride
++  add prev prev prev_stride
++  add y y 1
++  jump row
++equal: set skip 1
++  return ok
++changed: set skip 0
++  return ok
++end
++
++proc rpza_enc_copy in src:bytes previous:mutbytes origin:word old:word stride:word prev_stride:word width:word height:word ok = err =
++  locals bytes:word y:word copied:word start:word prev:word
++  shl bytes width 1
++  set y 0
++  set start origin
++  set prev old
++row: lt y height else done
++  call byte_copy src[start,bytes] previous[prev,bytes] copied ?
++  drop copied
++  add start start stride
++  add prev prev prev_stride
++  add y y 1
++  jump row
++done: return ok
++end
+diff --git a/ports/ffmpeg/rpza_encoder/rpza_encoder.h b/ports/ffmpeg/rpza_encoder/rpza_encoder.h
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/rpza_encoder.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_RPZA_ENCODER_H
++#define VIVE_RPZA_ENCODER_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_rpza_enc_bound(uint64_t, uint64_t, uint64_t *);
++bool vive_rpza_enc_frame(uint64_t, uint64_t, uint64_t *);
++bool vive_rpza_enc_stream(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++bool ff_vive_rpza_enc_allocate(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_rpza_enc_needs_previous(uint64_t, uint64_t *);
++bool ff_vive_rpza_enc_previous(uint64_t, uint64_t *);
++bool ff_vive_rpza_enc_stream(uint64_t, uint64_t, uint64_t *);
++#endif
+diff --git a/ports/ffmpeg/rpza_encoder/rpza_encoder_adapter.h b/ports/ffmpeg/rpza_encoder/rpza_encoder_adapter.h
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/rpza_encoder_adapter.h
+@@ -0,0 +1,75 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_RPZA_ENCODER_LOCAL
++#include VIVE_RPZA_ENCODER_LOCAL
++#else
++#include <rpza_encoder.h>
++#endif
++
++typedef struct RpzaEncodeJob {
++    AVCodecContext *ctx;
++    AVPacket *packet;
++    const AVFrame *frame;
++} RpzaEncodeJob;
++
++bool ff_vive_rpza_enc_allocate(uint64_t job, uint64_t size, uint64_t *status)
++{
++    RpzaEncodeJob *j = (void *)(uintptr_t)job;
++    *status = (int64_t)ff_alloc_packet(j->ctx, j->packet, size);
++    return true;
++}
++
++bool ff_vive_rpza_enc_needs_previous(uint64_t job, uint64_t *first)
++{
++    RpzaEncodeJob *j = (void *)(uintptr_t)job;
++    RpzaContext *s = j->ctx->priv_data;
++    *first = !s->prev_frame->data[0];
++    return true;
++}
++
++bool ff_vive_rpza_enc_previous(uint64_t job, uint64_t *status)
++{
++    RpzaEncodeJob *j = (void *)(uintptr_t)job;
++    RpzaContext *s = j->ctx->priv_data;
++    s->prev_frame->format = j->frame->format;
++    s->prev_frame->width = j->frame->width;
++    s->prev_frame->height = j->frame->height;
++    *status = (int64_t)av_frame_get_buffer(s->prev_frame, 0);
++    return true;
++}
++
++bool ff_vive_rpza_enc_stream(uint64_t job, uint64_t first, uint64_t *status)
++{
++    RpzaEncodeJob *j = (void *)(uintptr_t)job;
++    RpzaContext *s = j->ctx->priv_data;
++    const AVBufferRef *src = av_frame_get_plane_buffer(j->frame, 0);
++    const AVBufferRef *prev = av_frame_get_plane_buffer(s->prev_frame, 0);
++    uint8_t run[32];
++    uint64_t written;
++    if (!src || !prev ||
++        !vive_rpza_enc_stream(src->data, src->size, prev->data, prev->size,
++                              j->packet->data, j->packet->size, run, sizeof(run),
++                              (uintptr_t)j->frame->data[0] - (uintptr_t)src->data,
++                              (uintptr_t)s->prev_frame->data[0] - (uintptr_t)prev->data,
++                              (int64_t)j->frame->linesize[0], (int64_t)s->prev_frame->linesize[0],
++                              s->frame_width, s->frame_height, HAVE_BIGENDIAN, first,
++                              s->skip_frame_thresh, s->start_one_color_thresh,
++                              s->continue_one_color_thresh, s->sixteen_color_thresh, &written)) {
++        *status = (int64_t)AVERROR_INVALIDDATA;
++        return true;
++    }
++    av_shrink_packet(j->packet, written);
++    *status = 0;
++    return true;
++}
++
++static int rpza_encode_frame(AVCodecContext *ctx, AVPacket *packet, const AVFrame *frame, int *got_packet)
++{
++    RpzaEncodeJob job = { ctx, packet, frame };
++    uint64_t size, status;
++    if (!vive_rpza_enc_bound(ctx->width, ctx->height, &size) ||
++        !vive_rpza_enc_frame((uintptr_t)&job, size, &status))
++        return AVERROR_BUG;
++    if (!status)
++        *got_packet = 1;
++    return (int)status;
++}
+diff --git a/ports/ffmpeg/rpza_encoder/statistics.vive b/ports/ffmpeg/rpza_encoder/statistics.vive
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/statistics.vive
+@@ -0,0 +1,149 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# RPZA solid runs contain up to 32 blocks of 16 RGB555 pixels. Their channel
++# totals fit independent 16-bit lanes, including across a full run.
++import ../../../core/std/byte_io.vive
++
++private proc color_lanes in b:word g:word r:word shift:word packed?:word ok = packed err =
++  locals gv:word rv:word wide:word
++  shl gv g shift
++  shl rv r shift
++  shl wide rv shift
++  or gv gv b
++  or packed gv wide
++  return ok
++end
++
++# Preserve the native choice among tied channel ranges: blue, green, then red.
++private proc dominant in low:word high:word range?:word ok = range err =
++  locals span:word best:word index:word shift:word lo:word hi:word width:word
++  sub span high low
++  and best span 255
++  set index 0
++  set shift 0
++  shr width span 8
++  and width width 255
++  lt best width else red
++  set index 1
++  set best width
++  set shift 8
++red: shr width span 16
++  lt best width else pack
++  set index 2
++  set shift 16
++pack: shr lo low shift
++  and lo lo 255
++  shr hi high shift
++  and hi hi 255
++  shl lo lo 8
++  shl hi hi 16
++  or lo lo index
++  or range hi lo
++  return ok
++end
++
++proc rpza_enc_solid in pixels:bytes run:mutbytes origin:word stride:word width:word height:word big:word first:word threshold:word fits?:word rgb?:word range?:word ok = fits rgb range err =
++  locals start:word at:word y:word x:word value:word b:word g:word r:word min_b:word min_g:word min_r:word max_b:word max_g:word max_r:word low:word high:word sums:word count:word shift:word sum_shift:word n:word prev_low:word prev_high:word prev_sum:word prev_count:word merged_low:word merged_high:word avg:word remainder:word lo:word hi:word val:word bits:word color:word capacity:word diff:word axis:word
++  set start origin
++  set y 0
++  set min_b 31
++  set min_g 31
++  set min_r 31
++  set max_b 0
++  set max_g 0
++  set max_r 0
++  set sums 0
++row: lt y height else combine
++  set x 0
++  set at start
++pixel: lt x width else next_row
++  call read_u16_order pixels at big value ?
++  and b value 31
++  shr g value 5
++  and g g 31
++  shr r value 10
++  and r r 31
++  select.lt min_b b min_b b min_b
++  select.lt min_g g min_g g min_g
++  select.lt min_r r min_r r min_r
++  select.lt max_b max_b b b max_b
++  select.lt max_g max_g g g max_g
++  select.lt max_r max_r r r max_r
++  call color_lanes b g r 16 val ?
++  add sums sums val
++  drop val
++  drop value
++  add at at 2
++  add x x 1
++  jump pixel
++next_row: add start start stride
++  add y y 1
++  jump row
++combine: call color_lanes min_b min_g min_r 8 low ?
++  call color_lanes max_b max_g max_r 8 high ?
++  mul count width height
++  eq first 0 -> previous initial
++initial: set prev_low 0x1f1f1f
++  set prev_high 0
++  jump average
++previous: bytes.read prev_low run 0 u64le ?
++  bytes.read prev_high run 8 u64le ?
++  bytes.read prev_sum run 16 u64le ?
++  bytes.read prev_count run 24 u64le ?
++  add sums sums prev_sum
++  add count count prev_count
++average: set shift 0
++  set sum_shift 0
++  set bits 0
++  set n 0
++  set color 0
++  set capacity 0
++  set merged_low 0
++  set merged_high 0
++channel: shr val sums sum_shift
++  and val val 65535
++  divmod avg remainder val count ?
++  shr lo low shift
++  and lo lo 255
++  shr val prev_low shift
++  and val val 255
++  select.lt lo lo val lo val
++  shr hi high shift
++  and hi hi 255
++  shr val prev_high shift
++  and val val 255
++  select.lt hi val hi hi val
++  sub diff hi avg
++  select.lt capacity capacity diff diff capacity
++  sub diff avg lo
++  select.lt capacity capacity diff diff capacity
++  shl val lo shift
++  or merged_low merged_low val
++  shl val hi shift
++  or merged_high merged_high val
++  shl val avg bits
++  or color color val
++  add shift shift 8
++  add sum_shift sum_shift 16
++  add bits bits 5
++  add n n 1
++  lt n 3 -> channel decide
++decide: le capacity threshold else outside
++  bytes.write run 0 u64le merged_low ?
++  bytes.write run 8 u64le merged_high ?
++  bytes.write run 16 u64le sums ?
++  bytes.write run 24 u64le count ?
++  set fits 1
++  set rgb color
++  set range 0
++  return ok
++outside: eq first 0 -> continued palette
++continued: set fits 0
++  set rgb 0
++  set range 0
++  return ok
++palette: call dominant low high axis ?
++  set fits 0
++  set rgb 0
++  set range axis
++  return ok
++end
+diff --git a/ports/ffmpeg/rpza_encoder/stream.vive b/ports/ffmpeg/rpza_encoder/stream.vive
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/rpza_encoder/stream.vive
+@@ -0,0 +1,182 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Encode QuickTime RPZA runs into FFmpeg's packet. The previous-frame plane
++# retains the source pixels of encoded blocks; a skipped block stays untouched.
++import rows.vive
++import statistics.vive
++import fit.vive
++import colors.vive
++
++private proc block_position in block:word across:word width:word height:word origin:word old:word stride:word prev_stride:word current?:word previous?:word w?:word h?:word ok = current previous w h err =
++  locals row:word col:word x:word y:word left:word top:word a:word b:word
++  divmod row col block across ?
++  shl x col 2
++  shl y row 2
++  sub left width x
++  sub top height y
++  select.lt w left 4 left 4
++  select.lt h top 4 top 4
++  shl x x 1
++  mul a y stride
++  add a a x
++  add current origin a
++  mul b y prev_stride
++  add b b x
++  add previous old b
++  return ok
++end
++
++# Upstream ends a run only on a forward gap of more than 12 RGB555 pixels.
++# Its signed comparison also applies when a frame has bottom-up storage.
++private proc row_break in current:word prior:word stop?:word ok = stop err =
++  locals delta:word sign:word far:word
++  sub delta current prior
++  shr sign delta 63
++  select.lt far 24 delta 1 0
++  select.eq stop sign 0 far 0
++  return ok
++end
++
++private proc emit_skip in packet:mutbytes pos:word count:word ok = err =
++  locals tag:word
++  sub tag count 1
++  or tag tag 0x80
++  bytes.write packet pos u8 tag ?
++  return ok
++end
++
++private proc emit_solid in packet:mutbytes pos:word count:word rgb:word ok = err =
++  locals tag:word at:word
++  sub tag count 1
++  or tag tag 0xa0
++  bytes.write packet pos u8 tag ?
++  add at pos 1
++  bytes.write packet at u16be rgb ?
++  return ok
++end
++
++private proc emit_palette in pixels:bytes packet:mutbytes pos:word current:word stride:word w:word h:word big:word range:word threshold:word size?:word ok = size err =
++  locals axis:word lo:word hi:word minimum:word maximum:word error:word endpoints:word indexes:word bits:word
++  and axis range 255
++  shr lo range 8
++  and lo lo 255
++  shr hi range 16
++  call rpza_enc_fit pixels current stride w h big axis lo hi minimum maximum error ?
++  le error threshold else raw
++  call rpza_enc_four pixels current stride w h big minimum maximum endpoints indexes ?
++  shl bits endpoints 32
++  or bits bits indexes
++  bytes.write packet pos u64be bits ?
++  set size 8
++  return ok
++raw: call rpza_enc_raw pixels packet[pos,32] current stride w h big ?
++  set size 32
++  return ok
++end
++
++# Leave skipped blocks unchanged in the retained frame. In particular an
++# approximate skip on one frame must not become the next frame's baseline.
++private proc skip_run in pixels:bytes previous:bytes block:word total:word across:word width:word height:word origin:word old:word stride:word prev_stride:word big:word threshold:word length?:word ok = length err =
++  locals n:word last:word candidate:word cur:word prior:word w:word h:word stop:word skip:word
++  set n 0
++  set last origin
++next: lt n 32 else done
++  add candidate block n
++  lt candidate total else done
++  call block_position candidate across width height origin old stride prev_stride cur prior w h ?
++  eq last origin -> compare check_row
++check_row: call row_break cur last stop ?
++  eq stop 0 else done
++  drop stop
++compare: call rpza_enc_skip pixels previous cur prior stride prev_stride w h big threshold skip ?
++  eq skip 0 -> done advance
++advance: set last cur
++  drop skip
++  drop cur
++  drop prior
++  drop w
++  drop h
++  add n n 1
++  jump next
++done: set length n
++  return ok
++end
++
++private proc emit_run in pixels:bytes previous:mutbytes packet:mutbytes run:mutbytes block:word total:word pos:word across:word width:word height:word origin:word old:word stride:word prev_stride:word big:word start_threshold:word continue_threshold:word palette_threshold:word blocks?:word size?:word ok = blocks size err =
++  locals cur:word prior:word w:word h:word last:word stop:word fits:word rgb:word range:word n:word average:word candidate:word emitted:word
++  call block_position block across width height origin old stride prev_stride cur prior w h ?
++  call rpza_enc_solid pixels run cur stride w h big 1 start_threshold fits rgb range ?
++  eq fits 0 -> palette solid
++palette: call emit_palette pixels packet pos cur stride w h big range palette_threshold emitted ?
++  call rpza_enc_copy pixels previous cur prior stride prev_stride w h ?
++  set blocks 1
++  set size emitted
++  return ok
++solid: set n 1
++copy: set average rgb
++  drop rgb
++  drop fits
++  drop range
++  call rpza_enc_copy pixels previous cur prior stride prev_stride w h ?
++  set last cur
++  drop cur
++  drop prior
++  drop w
++  drop h
++  lt n 32 else done
++  add candidate block n
++  lt candidate total else done
++  call block_position candidate across width height origin old stride prev_stride cur prior w h ?
++  call row_break cur last stop ?
++  eq stop 0 else done
++  drop stop
++  call rpza_enc_solid pixels run cur stride w h big 0 continue_threshold fits rgb range ?
++  eq fits 0 -> done extend
++extend: add n n 1
++  jump copy
++done: call emit_solid packet pos n average ?
++  set blocks n
++  set size 3
++  return ok
++end
++
++# Frame linesizes enter as signed bytes. FFmpeg truncates each to complete
++# RGB555 words before stepping between rows. All packet writes use its true extent.
++proc rpza_enc_stream in pixels:bytes previous:mutbytes packet:mutbytes run:mutbytes origin:word old:word line:word prev_line:word width:word height:word big:word first:word skip_threshold:word start_threshold:word continue_threshold:word palette_threshold:word written?:word ok = written err =
++  locals stride:word prev_stride:word sign:word across:word total:word block:word pos:word count:word size:word prev_n:word header:word
++  shr sign line 63
++  add stride line sign
++  and stride stride 0xfffffffffffffffe
++  shr sign prev_line 63
++  add prev_stride prev_line sign
++  and prev_stride prev_stride 0xfffffffffffffffe
++  add across width 3
++  shr across across 2
++  add total height 3
++  shr total total 2
++  mul total total across
++  bytes.len prev_n previous
++  bytes.write packet 0 u32be 0 ?
++  set block 0
++  set pos 4
++outer: lt block total else finish
++  eq first 0 else encode
++  call skip_run pixels previous[0,prev_n] block total across width height origin old stride prev_stride big skip_threshold count ?
++  eq count 0 -> changed skipped
++skipped: call emit_skip packet pos count ?
++  add pos pos 1
++  add block block count
++  drop count
++  jump outer
++changed: drop count
++encode: call emit_run pixels previous packet run block total pos across width height origin old stride prev_stride big start_threshold continue_threshold palette_threshold count size ?
++  add pos pos size
++  add block block count
++  drop count
++  drop size
++  jump outer
++finish: and header pos 0xffffff
++  or header header 0xe1000000
++  bytes.write packet 0 u32be header ?
++  set written pos
++  return ok
++end
+diff --git a/ports/ffmpeg/upstream/avclient.py b/ports/ffmpeg/upstream/avclient.py
+--- a/ports/ffmpeg/upstream/avclient.py
++++ b/ports/ffmpeg/upstream/avclient.py
+@@ -3,8 +3,8 @@
+ import subprocess
+ 
+ 
+-def client_link(build):
+-    version = subprocess.check_output([build / "ffprobe", "-version"], text=True).splitlines()[0]
++def client_link(build, runner=()):
++    version = subprocess.check_output([*runner, build / "ffprobe", "-version"], text=True).splitlines()[0]
+     if not version.startswith("ffprobe version 8.1.1 "):
+         raise ValueError(f"expected the pinned FFmpeg 8.1.1 build, found {version}")
+     lines = subprocess.check_output(["make", "-snW", "libavformat/libavformat.a", "V=1", "ffprobe_g"],
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
