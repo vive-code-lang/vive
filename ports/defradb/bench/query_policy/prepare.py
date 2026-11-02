@@ -116,7 +116,7 @@ def native_policy(source, ports, core, compiler, cc, ar, run):
         sources.append(generated)
         rust = plan / f"{module}.rs"
         rust.rename(plan / f"{module}_scalar.rs")
-        rust.write_text(f"pub(super) use crate::plan::vive_query_native::{adapter}::{{evaluate, Host}};\n")
+        rust.write_text(f"pub(super) use crate::plan::vive_query_native::{adapter}::evaluate;\n")
     objects = []
     for source_file in [*sources, core / "runtime/runtime.c"]:
         obj = native / f"{source_file.stem}.o"

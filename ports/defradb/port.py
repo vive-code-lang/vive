@@ -130,7 +130,7 @@ def install_native_query(checkout: Path, core: Path) -> None:
     for scalar, adapter in [("vive_limit_action", "limit"), ("vive_cursor_backward_next", "backward_next")]:
         rust = plan / f"{scalar}.rs"
         rust.rename(plan / f"{scalar}_scalar.rs")
-        rust.write_text(f"pub(super) use crate::plan::vive_query_native::{adapter}::{{evaluate, Host}};\n")
+        rust.write_text(f"pub(super) use crate::plan::vive_query_native::{adapter}::evaluate;\n")
 
     selection = query / "src/planner/index_selection"
     shutil.copyfile(HERE / "index_ranker/binding.rs", selection / "vive_index_ranker_binding.rs")
