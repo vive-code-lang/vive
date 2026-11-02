@@ -1,0 +1,22 @@
+source = "core/bench/optimizer/holdout/compact.vive"
+procedure = "compact"
+description = "Copy an owned word buffer, compact adjacent runs, and digest the survivors in reverse."
+evidence = "core/bench/optimizer/holdout/README.md"
+legacy_storage = false
+cpp = "core/bench/optimizer/holdout/compact.cpp"
+rust = "core/bench/optimizer/holdout/compact.rs"
+support = ["core/bench/optimizer/holdout/control.c"]
+
+[[cases]]
+name = "compact-mixed"
+shape = "mixed"
+unit = "payload word"
+units_per_call = 4096
+probe_calls = 256
+
+[[cases]]
+name = "compact-long"
+shape = "long"
+unit = "payload word"
+units_per_call = 4096
+probe_calls = 256

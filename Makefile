@@ -152,3 +152,7 @@ test-defradb-bindings:
 test-defradb-upstream:
 	@test -n "$(DEFRA_ORIGINAL)" && test -n "$(DEFRA_CANDIDATE)" || { echo "Set DEFRA_ORIGINAL and DEFRA_CANDIDATE to the matched defra binaries." >&2; exit 2; }
 	PYTHONPATH=ports/defradb/tests/upstream $(PYTHON) ports/defradb/tests/upstream/cursor_pages.py "$(DEFRA_ORIGINAL)" "$(DEFRA_CANDIDATE)"
+
+.PHONY: test-bench-unit
+test-bench-unit:
+	PYTHONPATH=. $(PYTHON) -m unittest discover -s benchmarks/tests
