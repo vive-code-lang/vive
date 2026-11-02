@@ -1,0 +1,104 @@
+[
+  {
+    "id": "stdlib-byte-suffix-instructions",
+    "source": "benchmarks/studies/stdlib/byte_suffix/run.py",
+    "title": "Trailing-byte scan across checked, Clang++ and Rust algorithms",
+    "metrics": [
+      "marked guest instructions",
+      "retained prefix bytes",
+      "native procedure time"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/byte_suffix/README.md",
+      "benchmarks/studies/stdlib/byte_suffix/originals.json.gz",
+      "benchmarks/studies/stdlib/byte_suffix/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/byte-suffix/comparators.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/byte-suffix/native-m5.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/byte-suffix/native-xeon.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/byte-suffix/native-abi-control.json.gz"
+    ],
+    "cases": [
+      "byte-trim-d10-suffix",
+      "byte-trim-ordinary-packet"
+    ],
+    "scope": "Original 64-call marked interval on two packets. Count the checked routine and the genuine reverse-iterator and eight-byte word scans in Clang++ and Rust. Portable inputs also enable the pre- and post-unification checked entries.",
+    "requires": [
+      "Linux x86-64 and prepared products as described in benchmarks/studies/stdlib/byte_suffix/README.md"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/byte_suffix/run.py",
+        "run",
+        "comparators"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-byte-suffix-bounds",
+    "source": "benchmarks/studies/stdlib/byte_suffix/run.py",
+    "title": "Wide and scalar trailing-byte load checks",
+    "metrics": [
+      "marked guest instructions",
+      "retained prefix bytes",
+      "native procedure time"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/byte_suffix/README.md",
+      "benchmarks/studies/stdlib/byte_suffix/originals.json.gz",
+      "benchmarks/studies/stdlib/byte_suffix/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/byte-suffix/bounds.json.gz"
+    ],
+    "cases": [
+      "byte-trim-d10-suffix",
+      "byte-trim-ordinary-packet"
+    ],
+    "scope": "Original four generated-C treatments of the same checked routine. Remove only the eight-byte access check, only the scalar checks, both or neither. Each qualified binary also passes the original protected-page client.",
+    "requires": [
+      "Linux x86-64 and prepared products as described in benchmarks/studies/stdlib/byte_suffix/README.md"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/byte_suffix/run.py",
+        "run",
+        "bounds"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-byte-suffix-loop",
+    "source": "benchmarks/studies/stdlib/byte_suffix/run.py",
+    "title": "Trailing-byte loop latch under the byte-view proof",
+    "metrics": [
+      "marked guest instructions",
+      "retained prefix bytes",
+      "native procedure time"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/byte_suffix/README.md",
+      "benchmarks/studies/stdlib/byte_suffix/originals.json.gz",
+      "benchmarks/studies/stdlib/byte_suffix/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/byte-suffix/loop.json.gz"
+    ],
+    "cases": [
+      "byte-trim-d10-suffix",
+      "byte-trim-ordinary-packet"
+    ],
+    "scope": "Two actual issuer revisions and the public shared latch versus the experimental split latch. Each marked interval scans the original 150,000-byte D-10 or 5,986-byte ordinary packet 64 times.",
+    "requires": [
+      "Linux x86-64 and prepared products as described in benchmarks/studies/stdlib/byte_suffix/README.md"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/byte_suffix/run.py",
+        "run",
+        "loop"
+      ]
+    }
+  }
+]
