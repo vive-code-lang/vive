@@ -11,9 +11,15 @@ supplemental	m5	rust	465	70	176	1	218
 supplemental	xeon	before	465	4	17	4	440
 supplemental	xeon	cpp	465	139	233	1	92
 supplemental	xeon	rust	465	109	271	0	85
+stock-standing	m5	before	1633	16	19	3	1595
+stock-standing	m5	cpp	1633	724	320	0	589
+stock-standing	m5	rust	1633	419	498	1	715
+stock-standing	xeon	before	1633	24	53	2	1554
+stock-standing	xeon	cpp	1633	784	551	1	297
+stock-standing	xeon	rust	1633	531	688	0	414
 all	m5	before	2098	20	19	4	2055
 all	m5	cpp	2098	827	474	6	791
-all	m5	rust	2098	490	674	2	932
+all	m5	rust	2098	489	674	2	933
 all	xeon	before	2098	28	70	6	1994
-all	xeon	cpp	2098	922	784	2	390
+all	xeon	cpp	2098	923	784	2	389
 all	xeon	rust	2098	640	959	0	499

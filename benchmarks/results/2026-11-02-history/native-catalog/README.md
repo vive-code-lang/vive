@@ -10,9 +10,9 @@ Post-unification elapsed time is compared separately against pre-unification Cor
 |---|---|---:|---:|---:|---:|
 | M5 Max | Pre-unification | 20 | 19 | 4 | 2055 |
 | M5 Max | Clang++ | 827 | 474 | 6 | 791 |
-| M5 Max | Rust | 490 | 674 | 2 | 932 |
+| M5 Max | Rust | 489 | 674 | 2 | 933 |
 | Xeon | Pre-unification | 28 | 70 | 6 | 1994 |
-| Xeon | Clang++ | 922 | 784 | 2 | 390 |
+| Xeon | Clang++ | 923 | 784 | 2 | 389 |
 | Xeon | Rust | 640 | 959 | 0 | 499 |
 
 All 851 supplemental slower comparisons, covering 347 inputs, link to a live GitHub issue.
@@ -25,9 +25,9 @@ The original BMP palette receipt used a byte-oriented Rust control. The standing
 
 The six mutable adjacent-group cases have 24 slower host/comparator rows. Each routes to the measured checked-range interventions in [issue #144](https://github.com/vive-code-lang/vive/issues/144#issuecomment-6577814460).
 
-The 2,092-case standing inventory is preserved separately. Its 4,184 case/host observations and 2,754 supplemental comparisons are unchanged in this extension. The six added B-tree map/set retain shapes produced five slower comparisons on keep-only traversals. Both checked issuers have identical executable sections for this kernel on both hosts. [Previous comparison counts](prior-2092-comparison-counts.tsv) · [Original keep, remove and half-retain controls](../evidence/stdlib/stable-retain/native-code.json.gz) · [Ordered retain issue #151](https://github.com/vive-code-lang/vive/issues/151)
+The 2,092-case standing inventory is preserved separately. Its 4,184 case/host observations and 2,754 supplemental comparisons were unchanged when six B-tree inputs extended the roster to 2,098. The six added B-tree map/set retain shapes produced five slower comparisons on keep-only traversals. Both checked issuers have identical executable sections for this kernel on both hosts. [Previous comparison counts](prior-2092-comparison-counts.tsv) · [Original keep, remove and half-retain controls](../evidence/stdlib/stable-retain/native-code.json.gz) · [Ordered retain issue #151](https://github.com/vive-code-lang/vive/issues/151)
 
-The full comparison ledger has 12,588 unique case/host/baseline rows and links each seed to its published raw cohort. Each of its 2,980 slower rows also includes the stock or supplemental route disposition and evidence. The standing catalog is pinned to `2647dff3de18a3bd98064aba0bfdeceda92bc9d8`. [All paired comparisons and routes](native-paired.tsv.gz)
+The full comparison ledger has 12,588 unique case/host/baseline rows and links each seed to its published raw cohort. Each of its 2,980 slower rows also includes the stock or supplemental route disposition and evidence. The 2,098-case roster was frozen at `2647dff3d`. The seven PCM inputs use the corrected Rust control at `02ebe3ec1`. [All paired comparisons and routes](native-paired.tsv.gz)
 
 ## Native inputs by module
 
@@ -53,3 +53,11 @@ The table counts pre/post slowdowns that met the two-seed threshold on the named
 | `stdlib/vectors` | 45 | 127 | 0 | 0 |
 | `surface` | 1 | 1 | 0 | 0 |
 | **Total** | **477** | **2,098** | **19** | **70** |
+
+## DAUD Rust control
+
+The corrected safe Rust DAUD encoder shares a binary with six other PCM inputs. Both hosts reissued all four arms and ran two complete seeds for all seven inputs. The standing ledger replaces their 14 case/host rows and 42 comparisons. All 12,546 comparisons outside that cohort retain their original values and routes. The original 1,633-case stock table is retained separately.
+
+M5 DAUD encode moves from 0.293×/0.295× to 1.569×/1.647× the Rust control. Xeon moves from 5.651×/5.670× to 12.205×/12.123×. Both standing rows route to #90. M5 u32be bias/Rust becomes unresolved because the second seed’s paired interval spans 0.937–2.535×. Xeon s8 bias/Clang++ becomes faster at 0.828× in each seed. The other 39 classifications are unchanged. [Original and standing PCM comparisons](daud-control-change.tsv.gz) · [Corrected raw cohorts](../evidence/ffmpeg/pcm-rust-wire.json.gz) · [DAUD issue #90](https://github.com/vive-code-lang/vive/issues/90)
+
+The 21 cohort labels refer to 84 host/seed records in 30 distinct raw files. The four original stock files supply 1,626 standing cases per host. The corrected seven supply 224 four-arm blocks and 896 timed observations across both hosts. The full standing matrix contains 74,816 four-arm blocks and 299,264 observations. [Original 2,098-case matrix](https://github.com/vive-code-lang/vive/blob/b244af0ca15e2c37e449a66f3cad1acdeaf6a9a3/benchmarks/results/2026-11-02-history/native-catalog/native-paired.tsv.gz) · [Independent block and source readback](daud-readback.json)
