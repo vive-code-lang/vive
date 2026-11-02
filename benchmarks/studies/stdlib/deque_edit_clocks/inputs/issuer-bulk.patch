@@ -1,0 +1,253 @@
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index 3401fb603..4b23e1ac8 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -187,6 +187,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
+   | .stake cells idx elem => unchanged do
+     need cells; word idx; requireState d s elem false; pure (mark s elem true)
++  | .sslide table hole last => unchanged do need table; word hole; word last; pure s
+   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
+   | .hashRef dst key => unchanged do fresh dst; read key; pure (mark s dst true)
+   | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)
+diff --git a/core/Vive/Values/Check/Resolve.lean b/core/Vive/Values/Check/Resolve.lean
+index 99d45d386..dd33eec4d 100644
+--- a/core/Vive/Values/Check/Resolve.lean
++++ b/core/Vive/Values/Check/Resolve.lean
+@@ -642,6 +642,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
+   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
+   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
+   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
++  | ["slots.slide", table, hole, last] => return .sslide (← indexed table) (← w hole) (← w last)
+   | ["slots.move", source, srcIndex, target, dstIndex] =>
+     let src ← indexed source; let dst ← indexed target
+     expectTy (slotAt d dst) (slotAt d src).ty
+diff --git a/core/Vive/Values/IR.lean b/core/Vive/Values/IR.lean
+index 487d42896..9835c7714 100644
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -402,6 +402,7 @@ inductive Op where
+   | shas (table : Nat) (index : Arg)
+   | sput (table : Nat) (index : Arg) (elem : Nat)
+   | stake (table : Nat) (index : Arg) (elem : Nat)
++  | sslide (table : Nat) (hole last : Arg)
+   | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
+   | hash (dst key : Nat) | hashRef (dst key : Nat) | equal (a b : Nat) | compareKeys (dst a b : Nat)
+   | call (name : String) (types : List Ty) (args : List Nat) (windows : List CallWindow := [])
+@@ -415,7 +416,7 @@ def Op.mayFail : Op → Bool
+   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
+   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+-  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
++  | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .sslide .. | .equal .. | .call .. => true
+   | _ => false
+ 
+ /-- A reflexive key comparison lowers directly to its success edge. The
+diff --git a/core/Vive/Values/IndexedBuffer.lean b/core/Vive/Values/IndexedBuffer.lean
+index 326ce9b1b..1a70bcfa2 100644
+--- a/core/Vive/Values/IndexedBuffer.lean
++++ b/core/Vive/Values/IndexedBuffer.lean
+@@ -117,6 +117,130 @@ theorem swap_perm {cells updated : Array α} (step : swap cells i j = some updat
+   cases step
+   apply Array.swap_perm
+ 
++private def shiftOne (cells : Array (Option α)) (src dst : Nat) : Option (Array (Option α)) :=
++  if cells[src]?.join.isSome && (cells[dst]? matches some none) then swap cells src dst else none
++
++private def shiftAlong (cells : Array (Option α)) (path : Nat → Nat) : Nat → Option (Array (Option α))
++  | 0 => some cells
++  | k+1 => do
++    let moved ← shiftAlong cells path k
++    shiftOne moved (path (k+1)) (path k)
++
++/-- Move the consecutive occupied cells between a vacancy and the last index one
++    position toward the vacancy. A hole inside the run refuses the entire move. -/
++def slide (cells : Array (Option α)) (hole last : Nat) : Option (Array (Option α)) := do
++  let some none := cells[hole]? | none
++  if last ≥ cells.size then none
++  else if hole ≤ last then shiftAlong cells (hole + ·) (last-hole)
++  else shiftAlong cells (hole - ·) (hole-last)
++
++private theorem shiftOne_perm {cells after : Array (Option α)} (ran : shiftOne cells src dst = some after) :
++    after.Perm cells := by
++  by_cases ready : (cells[src]?.join.isSome && (cells[dst]? matches some none)) = true
++  · exact swap_perm (by simpa only [shiftOne, if_pos ready] using ran)
++  · simp only [shiftOne, if_neg ready] at ran
++    contradiction
++
++private theorem shiftAlong_perm {cells after : Array (Option α)} {path : Nat → Nat}
++    (ran : shiftAlong cells path n = some after) : after.Perm cells := by
++  induction n generalizing after with
++  | zero =>
++    simp [shiftAlong] at ran
++    subst after
++    exact Array.Perm.refl cells
++  | succ k ih =>
++    cases prev : shiftAlong cells path k with
++    | none => simp [shiftAlong, prev] at ran
++    | some moved =>
++      simp [shiftAlong, prev] at ran
++      exact (shiftOne_perm ran).trans (ih prev)
++
++/-- Every successful slide retains the same owners, including all empty cells. -/
++theorem slide_perm {cells after : Array (Option α)} (ran : slide cells hole last = some after) :
++    after.Perm cells := by
++  unfold slide at ran
++  split at ran <;> try contradiction
++  split at ran <;> try contradiction
++  split at ran <;> exact shiftAlong_perm ran
++
++private theorem shiftOne_cells {cells : Array (Option α)}
++    (resident : cells[src]? = some (some item)) (hole : cells[dst]? = some none) :
++    ∃ moved, shiftOne cells src dst = some moved ∧ moved[src]? = some none ∧
++      moved[dst]? = some (some item) ∧ ∀ i, i ≠ src → i ≠ dst → moved[i]? = cells[i]? := by
++  have different : src ≠ dst := by
++    rintro rfl
++    rw [resident] at hole
++    simp at hole
++  obtain ⟨hs, sv⟩ := Array.getElem?_eq_some_iff.mp resident
++  obtain ⟨hd, dv⟩ := Array.getElem?_eq_some_iff.mp hole
++  refine ⟨cells.swap src dst hs hd, ?_, ?_, ?_, ?_⟩
++  · simp [shiftOne, resident, hole, swap, hs, hd]
++  · simp [Array.getElem?_swap, Ne.symm different, dv]
++  · simp [Array.getElem?_swap, sv]
++  · intro i ns nd
++    simp [Array.getElem?_swap, Ne.symm ns, Ne.symm nd]
++
++private theorem shiftAlong_prefix (cells : Array (Option α)) (path : Nat → Nat) (item : Nat → α)
++    (unique : ∀ i j, i ≤ n → j ≤ n → path i = path j → i = j)
++    (hole : cells[path 0]? = some none)
++    (live : ∀ i, i < n → cells[path (i+1)]? = some (some (item i)))
++    (k : Nat) (bound : k ≤ n) :
++    ∃ moved, shiftAlong cells path k = some moved ∧ moved[path k]? = some none ∧
++      (∀ i, i < k → moved[path i]? = some (some (item i))) ∧
++      (∀ j, (∀ i, i ≤ k → j ≠ path i) → moved[j]? = cells[j]?) := by
++  induction k with
++  | zero => exact ⟨cells, rfl, hole, by omega, fun _ _ => rfl⟩
++  | succ k ih =>
++    obtain ⟨before, ran, vacancy, done, frame⟩ := ih (by omega)
++    have distinct (a b : Nat) (ha : a ≤ n) (hb : b ≤ n) (ne : a ≠ b) :
++        path a ≠ path b := fun same => ne (unique a b ha hb same)
++    have next : before[path (k+1)]? = some (some (item k)) := by
++      rw [frame _ (fun i hi => distinct (k+1) i bound (by omega) (by omega))]
++      exact live k (by omega)
++    obtain ⟨moved, step, empty, filled, apart⟩ := shiftOne_cells next vacancy
++    refine ⟨moved, ?_, empty, ?_, ?_⟩
++    · simpa [shiftAlong, ran] using step
++    · intro i hi
++      by_cases same : i = k
++      · subst i; exact filled
++      · rw [apart _ (distinct i (k+1) (by omega) bound (by omega))
++                    (distinct i k (by omega) (by omega) same)]
++        exact done i (by omega)
++    · intro j outside
++      rw [apart _ (outside (k+1) (by omega)) (outside k (by omega))]
++      exact frame j (fun i hi => outside i (by omega))
++
++/-- An ascending slide puts each original resident in the preceding cell.
++    All other positions remain unchanged and the final cell is vacant. -/
++theorem slide_forward (cells : Array (Option α)) (hole count : Nat) (item : Nat → α)
++    (fits : hole+count < cells.size) (vacant : cells[hole]? = some none)
++    (live : ∀ i, i < count → cells[hole+(i+1)]? = some (some (item i))) :
++    ∃ moved, slide cells hole (hole+count) = some moved ∧ moved[hole+count]? = some none ∧
++      (∀ i, i < count → moved[hole+i]? = some (some (item i))) ∧
++      (∀ k, k < hole ∨ hole+count < k → moved[k]? = cells[k]?) := by
++  obtain ⟨moved, step, empty, done, frame⟩ := shiftAlong_prefix cells (hole + ·) item
++    (fun i j _ _ same => by simpa using same) (by simpa using vacant) live count (Nat.le_refl _)
++  refine ⟨moved, ?_, empty, done, fun k outside => frame k (fun i hi => by omega)⟩
++  simpa [slide, vacant, Nat.not_le_of_gt fits, show hole+count-hole = count by omega] using step
++
++/-- A descending slide puts each original resident in the following cell.
++    The vacancy arrives at the lower endpoint without crossing an unrelated cell. -/
++theorem slide_backward (cells : Array (Option α)) (last count : Nat) (item : Nat → α)
++    (fits : last+count < cells.size) (vacant : cells[last+count]? = some none)
++    (live : ∀ i, i < count → cells[last+count-(i+1)]? = some (some (item i))) :
++    ∃ moved, slide cells (last+count) last = some moved ∧ moved[last]? = some none ∧
++      (∀ i, i < count → moved[last+count-i]? = some (some (item i))) ∧
++      (∀ k, k < last ∨ last+count < k → moved[k]? = cells[k]?) := by
++  obtain ⟨moved, step, empty, done, frame⟩ := shiftAlong_prefix cells (last+count - ·) item
++    (fun i j hi hj same => by change last+count-i = last+count-j at same; omega) (by simpa using vacant) live count (Nat.le_refl _)
++  refine ⟨moved, ?_, by simpa using empty, done, fun k outside => frame k (fun i hi => by omega)⟩
++  by_cases zero : count = 0
++  · subst count
++    simp only [Nat.add_zero] at vacant
++    simpa [slide, vacant, Nat.not_le_of_gt (by omega : last < cells.size), shiftAlong] using step
++  · have back : ¬ last+count ≤ last := by omega
++    simpa [slide, vacant, Nat.not_le_of_gt (by omega : last < cells.size), back, show last+count-last = count by omega] using step
++
+ /-- Insert only into allocated room at a boundary of the live prefix. -/
+ def insert (cells : Array α) (cap i : Nat) (item : α) : Option (Array α) :=
+   if i ≤ cells.size ∧ cells.size < cap then
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index e340cbe7d..1a6be1934 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -372,6 +372,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
+     return guarded ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
+       (e.layout.transfer (← elemType e i) (r elem) cell ++ " vv_slots_vacate(&" ++ r i ++ ", " ++ a idx ++ ");")
++  | .sslide table hole last =>
++    let elem ← elemType e table
++    return cond ("vv_slots_slide(&" ++ r table ++ ", " ++ a hole ++ ", " ++ a last ++
++      ", sizeof(" ++ e.layout.ctype elem ++ "))") yes no
+   | .smove src fromIdx dst toIdx =>
+     let t ← elemType e src
+     let cell := e.layout.typedCell t
+diff --git a/core/Vive/Values/Reference/Operations.lean b/core/Vive/Values/Reference/Operations.lean
+index 5606954d0..a283a8835 100644
+--- a/core/Vive/Values/Reference/Operations.lean
++++ b/core/Vive/Values/Reference/Operations.lean
+@@ -371,6 +371,12 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
+     let some v := cells[i]?.join | return ⟨false, slots, mem⟩
+     let table := Value.indexed (n-1) (cells.set! i none)
+     return ⟨true, (slots.set! arr table).set! elem v, mem⟩
++  | .sslide table hole last => do
++    let (n, cells) ← readIndexed slots table
++    let h ← readArg slots hole
++    let l ← readArg slots last
++    let some updated := IndexedBuffer.slide cells h.toNat l.toNat | return ⟨false, slots, mem⟩
++    return ⟨true, slots.set! table (some (.indexed n updated)), mem⟩
+   | .smove source fromIndex target toIndex => do
+     let (srcCount, src) ← readIndexed slots source
+     let (dstCount, dst) ← readIndexed slots target
+diff --git a/core/Vive/Values/SlotUse.lean b/core/Vive/Values/SlotUse.lean
+index a1c2a03b9..282789f95 100644
+--- a/core/Vive/Values/SlotUse.lean
++++ b/core/Vive/Values/SlotUse.lean
+@@ -26,7 +26,7 @@ def footprint (i : Nat) : Op → Option Bool
+   | .load d s a | .byteLoad d s a _ | .borrowCell d s a => some (d == i || s == i || argUses i a)
+   | .openSpan d s a b | .openSlice d s a b => some (d == i || s == i || argUses i a || argUses i b)
+   | .exchange s a e => some (s == i || e == i || argUses i a)
+-  | .swap s a b => some (s == i || argUses i a || argUses i b)
++  | .swap s a b | .sslide s a b => some (s == i || argUses i a || argUses i b)
+   | .releaseEmpty s => some (s == i)
+   | .shas s a => some (s == i || argUses i a)
+   | .sput s a e | .stake s a e => some (s == i || e == i || argUses i a)
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index 3b3c97683..970889051 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -357,6 +357,23 @@ static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+     return i < s->cap && !s->used[i];
+ }
+ 
++/* A checked slide shifts a consecutive occupied run into a single vacant cell.
++   All checks precede writes. Intermediate flags and the occupied count stay fixed. */
++static inline bool vv_slots_slide(vv_slots *s, uint64_t hole, uint64_t last, size_t stride) {
++    if (!vv_slots_vacant(s, hole) || last >= s->cap) return false;
++    if (hole == last) return true;
++    bool forward = hole < last;
++    size_t count = forward ? last - hole : hole - last;
++    size_t src = forward ? hole + 1 : last;
++    size_t dst = forward ? hole : last + 1;
++    if (memchr(s->used + src, 0, count)) return false;
++    unsigned char *data = s->data;
++    memmove(data + dst * stride, data + src * stride, count * stride);
++    s->used[hole] = 1;
++    s->used[last] = 0;
++    return true;
++}
++
+ /* Generated typed moves call these after checking the source or destination. */
+ static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+     s->used[i] = 1;

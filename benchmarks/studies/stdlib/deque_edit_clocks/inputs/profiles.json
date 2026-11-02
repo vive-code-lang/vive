@@ -1,0 +1,150 @@
+{
+  "sources": {
+    "swap-source": {
+      "original": "d6bf6ecb580bf24ef4e38051a8a021929cec4794",
+      "base": "481c48eaec3a1f73b0641a95e9d1466bfbb25f15",
+      "paths": [
+        "core/bench/algorithms/measure.py",
+        "core/bench/btree-into/sample_clear.py",
+        "core/bench/deque-swap/clock.rs",
+        "core/bench/deque-swap/measure.py",
+        "core/bench/deque-swap/workload.vive",
+        "core/bench/owned-vector/driver.c",
+        "core/bench/owned-vector/paired_lifecycle.py",
+        "core/std/owned_deque.vive"
+      ],
+      "patch": "swap-source.patch",
+      "family": "deque-swap",
+      "entry": "core/bench/deque-swap/workload.vive"
+    },
+    "swap-occupied": {
+      "original": "78399705e836b7a15626cff5628335afa54f13f1",
+      "base": "481c48eaec3a1f73b0641a95e9d1466bfbb25f15",
+      "paths": [
+        "core/bench/algorithms/measure.py",
+        "core/bench/btree-into/sample_clear.py",
+        "core/bench/deque-swap/clock.rs",
+        "core/bench/deque-swap/measure.py",
+        "core/bench/deque-swap/workload.vive",
+        "core/bench/owned-vector/driver.c",
+        "core/bench/owned-vector/paired_lifecycle.py",
+        "core/std/owned_deque.vive"
+      ],
+      "patch": "swap-occupied.patch",
+      "family": "deque-swap",
+      "entry": "core/bench/deque-swap/workload.vive"
+    },
+    "range": {
+      "original": "44a62a6c2ec18a8ef42642bb5e282cb7cd4df3fb",
+      "base": "d2fe942da7699f51f2a217a1b18c31dd83025e39",
+      "paths": [
+        "core/bench/algorithms/measure.py",
+        "core/bench/btree-into/sample_clear.py",
+        "core/bench/deque-range/resident/fixture.c",
+        "core/bench/deque-range/resident/measure.py",
+        "core/bench/deque-range/resident/stock.rs",
+        "core/bench/deque-range/resident/workload.vive",
+        "core/bench/owned-vector/driver.c",
+        "core/bench/owned-vector/paired_lifecycle.py",
+        "core/bench/slice-chunks/traversal/measure.py",
+        "core/bench/slice-match/query-only/Worker.lean",
+        "core/bench/slice-match/query-only/bridge.c",
+        "core/std/owned_deque.vive"
+      ],
+      "patch": "range.patch",
+      "family": "deque-range/resident",
+      "entry": "core/bench/deque-range/resident/workload.vive"
+    },
+    "remove": {
+      "original": "57dc27389a461b96bcb31cb892bb0b78ee6e00f8",
+      "base": "57dc27389a461b96bcb31cb892bb0b78ee6e00f8",
+      "paths": [
+        "core/bench/algorithms/measure.py",
+        "core/bench/btree-into/sample_clear.py",
+        "core/bench/deque-index-shifts/clock.rs",
+        "core/bench/deque-index-shifts/measure.py",
+        "core/bench/deque-index-shifts/workload.vive",
+        "core/bench/owned-vector/driver.c",
+        "core/bench/owned-vector/paired_lifecycle.py",
+        "core/std/owned_deque.vive"
+      ],
+      "family": "deque-index-shifts",
+      "entry": "core/bench/deque-index-shifts/workload.vive"
+    },
+    "slide-scalar": {
+      "original": "d6a843a82dc85edd5e195fa00ca99fe686963e91",
+      "base": "3db204011fbcc2b459d20c19da71659bcfff233c",
+      "paths": [
+        "core/bench/algorithms/measure.py",
+        "core/bench/btree-into/sample_clear.py",
+        "core/bench/deque-index-shifts/clock.rs",
+        "core/bench/deque-index-shifts/measure.py",
+        "core/bench/deque-index-shifts/workload.vive",
+        "core/bench/owned-vector/driver.c",
+        "core/bench/owned-vector/paired_lifecycle.py",
+        "core/std/owned_deque.vive"
+      ],
+      "family": "deque-index-shifts",
+      "entry": "core/bench/deque-index-shifts/workload.vive"
+    },
+    "slide-bulk": {
+      "original": "b40ae4215f016a44d5e4b81efa82dd61189548f5",
+      "base": "3db204011fbcc2b459d20c19da71659bcfff233c",
+      "paths": [
+        "core/bench/algorithms/measure.py",
+        "core/bench/btree-into/sample_clear.py",
+        "core/bench/deque-index-shifts/clock.rs",
+        "core/bench/deque-index-shifts/measure.py",
+        "core/bench/deque-index-shifts/workload.vive",
+        "core/bench/owned-vector/driver.c",
+        "core/bench/owned-vector/paired_lifecycle.py",
+        "core/std/owned_deque.vive"
+      ],
+      "patch": "slide-bulk.patch",
+      "family": "deque-index-shifts",
+      "entry": "core/bench/deque-index-shifts/workload.vive"
+    },
+    "slide-library": {
+      "original": "8011d188c5fa401d0bfa31ed7c0b9d05d63a8adf",
+      "base": "3db204011fbcc2b459d20c19da71659bcfff233c",
+      "paths": [
+        "core/bench/algorithms/measure.py",
+        "core/bench/btree-into/sample_clear.py",
+        "core/bench/deque-index-shifts/clock.rs",
+        "core/bench/deque-index-shifts/measure.py",
+        "core/bench/deque-index-shifts/workload.vive",
+        "core/bench/owned-vector/driver.c",
+        "core/bench/owned-vector/paired_lifecycle.py",
+        "core/std/owned_deque.vive",
+        "core/std/slot_move_run.vive"
+      ],
+      "patch": "slide-library.patch",
+      "family": "deque-index-shifts",
+      "entry": "core/bench/deque-index-shifts/workload.vive"
+    }
+  },
+  "issuers": {
+    "early": {
+      "original": "d6bf6ecb580bf24ef4e38051a8a021929cec4794",
+      "base": "402005d79839454a97bdf8f41bf1d59afe6db8f6"
+    },
+    "occupied": {
+      "original": "78399705e836b7a15626cff5628335afa54f13f1",
+      "base": "08f18c817b05c8e56c0b43846547ab64e95849d7",
+      "patch": "issuer-occupied.patch"
+    },
+    "scalar": {
+      "original": "d6a843a82dc85edd5e195fa00ca99fe686963e91",
+      "base": "1444c7dff6a9d497e92bab914da83b4713dc632f"
+    },
+    "bulk": {
+      "original": "b40ae4215f016a44d5e4b81efa82dd61189548f5",
+      "base": "1444c7dff6a9d497e92bab914da83b4713dc632f",
+      "patch": "issuer-bulk.patch"
+    },
+    "provider": {
+      "original": "beb100080224ec84f4f02ae4d5ec1b83355dd6c4",
+      "base": "48eb22d0f9d159e660419390af89504534b18230"
+    }
+  }
+}

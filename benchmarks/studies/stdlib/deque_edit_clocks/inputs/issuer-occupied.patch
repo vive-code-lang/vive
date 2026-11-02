@@ -1,0 +1,91 @@
+diff --git a/core/Vive/Values/Check/Resolve.lean b/core/Vive/Values/Check/Resolve.lean
+index 99d45d386..397ba175e 100644
+--- a/core/Vive/Values/Check/Resolve.lean
++++ b/core/Vive/Values/Check/Resolve.lean
+@@ -640,6 +640,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
+     let (src, elem) ← readableSlots b
+     return .borrowCell (← localRef d a elem) src (← w index)
+   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
++  | ["slots.swap", a, left, right] => return .swap (← indexed a) (← w left) (← w right)
+   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
+   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
+   | ["slots.move", source, srcIndex, target, dstIndex] =>
+diff --git a/core/Vive/Values/IndexedBuffer.lean b/core/Vive/Values/IndexedBuffer.lean
+index 326ce9b1b..730ad9527 100644
+--- a/core/Vive/Values/IndexedBuffer.lean
++++ b/core/Vive/Values/IndexedBuffer.lean
+@@ -117,6 +117,29 @@ theorem swap_perm {cells updated : Array α} (step : swap cells i j = some updat
+   cases step
+   apply Array.swap_perm
+ 
++/-- Swap two occupied sparse cells. A hole or an out-of-range index refuses
++    before either position changes, including when the indices coincide. -/
++def swapOccupied (cells : Array (Option α)) (i j : Nat) : Option (Array (Option α)) :=
++  if cells[i]?.join.isSome && cells[j]?.join.isSome then swap cells i j else none
++
++theorem swapOccupied_perm {cells updated : Array (Option α)}
++    (step : swapOccupied cells i j = some updated) : updated.Perm cells := by
++  unfold swapOccupied at step
++  split at step
++  · exact swap_perm step
++  · contradiction
++
++theorem swapOccupied_read {cells updated : Array (Option α)}
++    (step : swapOccupied cells i j = some updated) (k : Nat) :
++    updated[k]? = (if j = k then cells[i]? else if i = k then cells[j]? else cells[k]?) := by
++  unfold swapOccupied swap at step
++  split at step <;> try contradiction
++  split at step <;> try contradiction
++  split at step <;> try contradiction
++  cases step
++  rw [Array.getElem?_swap]
++  simp_all
++
+ /-- Insert only into allocated room at a boundary of the live prefix. -/
+ def insert (cells : Array α) (cap i : Nat) (item : α) : Option (Array α) :=
+   if i ≤ cells.size ∧ cells.size < cap then
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index e340cbe7d..92bc919b4 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -351,8 +351,13 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+     let t ← elemType e i
+     let cell := e.layout.typedCell t (r i)
+     let x := cell (a left); let y := cell (a right)
+-    return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
+-      (← e.layout.exchange p t x y)
++    let valid ← match ← e.typeAt i with
++      | .buf _ => pure (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
++      | .slots _ =>
++        let has := fun index => "vv_slots_has(&" ++ r i ++ ", " ++ a index ++ ")"
++        pure (has left ++ " && " ++ has right)
++      | _ => throw "expected native element storage"
++    return guarded valid (← e.layout.exchange p t x y)
+   | .releaseEmpty i =>
+     let free ← match ← e.typeAt i with
+       | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))
+diff --git a/core/Vive/Values/Reference/Operations.lean b/core/Vive/Values/Reference/Operations.lean
+index 5606954d0..0a87427b6 100644
+--- a/core/Vive/Values/Reference/Operations.lean
++++ b/core/Vive/Values/Reference/Operations.lean
+@@ -323,11 +323,16 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
+     let i := (← readArg slots index).toNat
+     let some (updated, old) := IndexedBuffer.exchange live i (← liveAt slots elem) | return ⟨false, slots, mem⟩
+     return ⟨true, (slots.set! buf (.some (.buffer cap updated))).set! elem old, mem⟩
+-  | .swap buf left right => do
+-    let (cap, live) ← readBuffer slots buf
++  | .swap storage left right => do
++    let swapAt : Nat → Nat → Option Value ← match ← liveAt slots storage with
++      | .buffer cap live | .reference (.buffer cap live) =>
++        pure fun i j => (IndexedBuffer.swap live i j).map (.buffer cap)
++      | .indexed count cells =>
++        pure fun i j => (IndexedBuffer.swapOccupied cells i j).map (.indexed count)
++      | _ => throw "reference: expected buffer"
+     let i := (← readArg slots left).toNat; let j := (← readArg slots right).toNat
+-    let some updated := IndexedBuffer.swap live i j | return ⟨false, slots, mem⟩
+-    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
++    let some updated := swapAt i j | return ⟨false, slots, mem⟩
++    return ⟨true, slots.set! storage (.some updated), mem⟩
+   | .releaseEmpty src => do
+     let (count, capacity) ← match ← liveAt slots src with
+       | .buffer cap live => pure (live.size, cap)

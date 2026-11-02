@@ -1,0 +1,47 @@
+diff --git a/core/std/owned_deque.vive b/core/std/owned_deque.vive
+index 7b0b57a51..e797ecd5a 100644
+--- a/core/std/owned_deque.vive
++++ b/core/std/owned_deque.vive
+@@ -763,8 +763,31 @@ end
+ 
+ # Walk a vacancy through an occupied run and return its final position in hole.
+ private proc deque_shift_hole<T> in cells:slots<T> hole:word step:word count:word mask:word ok = err =
+-  locals source:word
+-next:
++  locals source:word target:word edge:word reach:word
++  lt count 2 -> scalar prepare
++prepare:
++  sub reach mask hole
++  select.eq reach step 1 reach hole
++  select.eq edge step 1 mask 0
++  le count reach -> straight wrap
++wrap:
++  slots.slide cells hole edge -> cross scalar
++cross:
++  select.eq source step 1 0 mask
++  slots.move cells source cells edge -> more more
++more:
++  set hole source
++  sub count count reach
++  sub count count 1
++straight:
++  mul target count step
++  add target hole target
++  slots.slide cells hole target -> finish scalar
++finish:
++  set hole target
++  set count 0
++  return ok
++scalar:
+   eq count 0 -> done advance
+ advance:
+   add source hole step
+@@ -773,7 +796,7 @@ advance:
+ moved:
+   set hole source
+   sub count count 1
+-  jump next
++  jump scalar
+ done:
+   return ok
+ end

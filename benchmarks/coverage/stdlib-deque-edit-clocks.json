@@ -1,0 +1,162 @@
+[
+  {
+    "id": "stdlib-deque-indexed-swap-clock",
+    "source": "d6bf6ecb580bf24ef4e38051a8a021929cec4794:core/bench/deque-swap/measure.py",
+    "title": "Indexed deque swap and removal source policies",
+    "metrics": [
+      "operation_elapsed_ns",
+      "child_process_wall_ns",
+      "child_cpu_wall",
+      "sibling_busy_ticks",
+      "accepted_groups"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/profiles.json",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/swap/strategies-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/swap/strategies-groups.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/swap/strategies-protocol.json.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/swap/strategies-ratios.tsv.gz"
+    ],
+    "cases": [
+      "deque-swap-word-opposite",
+      "deque-swap-owner-remove-alternating"
+    ],
+    "scope": "Replay the ordinary source, occupied-slot exchange and stock Rust on words and owners in both original link placements. Regrade the 64 original cells and run a bounded representative default or the full source schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_edit_clocks/run.py",
+        "swap"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-resident-range-clock",
+    "source": "44a62a6c2ec18a8ef42642bb5e282cb7cd4df3fb:core/bench/deque-range/resident/measure.py",
+    "title": "Resident deque range and held-pivot traversal",
+    "metrics": [
+      "operation_elapsed_ns",
+      "child_process_wall_ns",
+      "child_cpu_wall",
+      "sibling_busy_ticks",
+      "accepted_groups"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/profiles.json",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/range/range-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/range/range-groups.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/range/range-protocol.json.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/range/range-ratios.tsv.gz"
+    ],
+    "cases": [
+      "deque-range-word-index-straight",
+      "deque-range-owner-index-straight"
+    ],
+    "scope": "Replay the checked resident range and Rust VecDeque range on words and owners in both original link placements. Regrade the 128 original cells and run a bounded representative default or the full source schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_edit_clocks/run.py",
+        "range"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-stable-removal-clock",
+    "source": "57dc27389a461b96bcb31cb892bb0b78ee6e00f8:core/bench/deque-index-shifts/measure.py",
+    "title": "Stable indexed deque removal",
+    "metrics": [
+      "operation_elapsed_ns",
+      "child_process_wall_ns",
+      "child_cpu_wall",
+      "sibling_busy_ticks",
+      "accepted_groups"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/profiles.json",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/remove/shift-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/remove/shift-groups.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/remove/shift-protocol.json.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/remove/shift-ratios.tsv.gz"
+    ],
+    "cases": [
+      "deque-index-shifts-word-remove-near-front",
+      "deque-index-shifts-owner-remove-middle"
+    ],
+    "scope": "Replay the checked removal and stock Rust on words and owners in both original link placements. Regrade the 48 original cells and run a bounded representative default or the full source schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_edit_clocks/run.py",
+        "remove"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-scalar-bulk-slide-clock",
+    "source": "b40ae4215f016a44d5e4b81efa82dd61189548f5:core/bench/deque-index-shifts/measure.py",
+    "title": "Scalar and checked bulk deque slides",
+    "metrics": [
+      "operation_elapsed_ns",
+      "child_process_wall_ns",
+      "child_cpu_wall",
+      "sibling_busy_ticks",
+      "accepted_groups"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/profiles.json",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/slide/strategies-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/slide/strategies-groups.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/slide/strategies-protocol.json.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/slide/strategies-ratios.tsv.gz"
+    ],
+    "cases": [
+      "deque-index-shifts-word-remove-near-front",
+      "deque-index-shifts-owner-remove-middle"
+    ],
+    "scope": "Replay the scalar shift, checked bulk slide and stock Rust on words and owners in both original link placements. Regrade the 96 original cells and run a bounded representative default or the full source schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_edit_clocks/run.py",
+        "slide"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-matched-slide-helper-clock",
+    "source": "8011d188c5fa401d0bfa31ed7c0b9d05d63a8adf:core/bench/deque-index-shifts/measure.py",
+    "title": "Matched public helper and checked bulk deque slides",
+    "metrics": [
+      "operation_elapsed_ns",
+      "child_process_wall_ns",
+      "child_cpu_wall",
+      "sibling_busy_ticks",
+      "accepted_groups"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/profiles.json",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/helper/strategies-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/helper/strategies-groups.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/helper/strategies-protocol.json.gz",
+      "benchmarks/studies/stdlib/deque_edit_clocks/inputs/helper/strategies-ratios.tsv.gz"
+    ],
+    "cases": [
+      "deque-index-shifts-word-remove-near-front",
+      "deque-index-shifts-owner-remove-middle"
+    ],
+    "scope": "Replay the public helper, checked bulk slide and stock Rust on words and owners in both original link placements. Regrade the 96 original cells and run a bounded representative default or the full source schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_edit_clocks/run.py",
+        "helper"
+      ]
+    }
+  }
+]
