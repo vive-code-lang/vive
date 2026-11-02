@@ -114,7 +114,8 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
             return key, {"source": k.source, "procedure": k.procedure, "description": k.description,
                          "evidence": k.evidence, "support": [p.name for p in k.support],
                          "providers": [p.name for p in k.providers], "runtime_sources": list(k.runtime_sources),
-                         "symbols": k.symbols, "cpp_standard": k.cpp_standard, "rust_cfg": list(k.rust_cfg)}
+                         "symbols": k.symbols, "cpp_standard": k.cpp_standard, "rust_cfg": list(k.rust_cfg),
+                         "rust_static_host": k.rust_static_host}
         meta["kernels"] = parallel_kernels(emit, keys, jobs, out)
     (out / "manifest.json").write_text(json.dumps(meta, indent=2) + "\n")
     return meta
@@ -182,9 +183,18 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
             obj, lib = folder / (arm + ".o"), folder / (arm + suffix)
             if arm == "rust":
                 cfg = [arg for feature in spec.get("rust_cfg", []) for arg in ("--cfg", feature)]
-                command([rustc, *rust_flags, *cfg, "--crate-name", "bench_" + key, inputs / "baseline.rs",
-                         "--emit", f"obj={obj},link={lib}", *(f"-Clink-arg={o}" for o in support),
-                         "-Clink-arg=-pthread"], log=log)
+                if spec.get("rust_static_host"):
+                    # A C host can supply the measured entry point for a Rust worker.
+                    archive = folder / "rust-worker.a"
+                    static_flags = ["--crate-type=staticlib" if f == "--crate-type=cdylib" else f for f in rust_flags]
+                    command([rustc, *static_flags, *cfg, "--crate-name", "bench_" + key, inputs / "baseline.rs",
+                             "--emit", f"obj={obj},link={archive}"], log=log)
+                    command([cc, libflag, *support, archive, "-pthread", "-lm", *([] if darwin else ["-ldl"]),
+                             "-o", lib], log=log)
+                else:
+                    command([rustc, *rust_flags, *cfg, "--crate-name", "bench_" + key, inputs / "baseline.rs",
+                             "--emit", f"obj={obj},link={lib}", *(f"-Clink-arg={o}" for o in support),
+                             "-Clink-arg=-pthread"], log=log)
             elif arm == "cpp":
                 command([cxx, *flags, standard, "-c", inputs / "baseline.cpp", "-o", obj], log=log)
                 command([cxx, libflag, "-pthread", obj, *support, "-o", lib], log=log)

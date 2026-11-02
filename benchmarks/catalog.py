@@ -35,6 +35,7 @@ class Kernel:
     symbols: dict[str, str]
     cpp_standard: str
     rust_cfg: tuple[str, ...]
+    rust_static_host: bool
     trusted_modules: tuple[str, ...]
     runtime_sources: tuple[str, ...]
     providers: tuple[Path, ...]
@@ -59,6 +60,7 @@ def load_catalog():
             source_builder=folder / data["source_builder"] if "source_builder" in data else None,
             symbols={arm: data.get(arm + "_symbol", arm + "_" + key) for arm in ("cpp", "rust")},
             cpp_standard=data.get("cpp_standard", "c++17"), rust_cfg=tuple(data.get("rust_cfg", [])),
+            rust_static_host=data.get("rust_static_host", False),
             trusted_modules=tuple(data.get("trusted_modules", [])),
             runtime_sources=tuple(data.get("runtime_sources", [])),
             providers=tuple(ROOT / p for p in data.get("providers", [])),
