@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Count the magnitude once for both minimum width and the backward digit stores.
+private proc framehash_field in dst:mutbytes at:word value:word width:word ok = err =
+  locals negative:word digits:word rest:word digit:word pad:word walk:word end:word
+  shr negative value 63
+  eq negative 0 -> count negate
+negate:
+  sub value 0 value
+count:
+  add digits negative 1
+  set rest value
+count_more:
+  lt rest 10 -> padded next
+next:
+  divmod rest digit rest 10 ?
+  add digits digits 1
+  jump count_more
+padded:
+  le width digits -> sign need_spaces
+need_spaces:
+  sub pad width digits
+spaces:
+  bytes.write dst at u8 32 ?
+  add at at 1
+  sub pad pad 1
+  eq pad 0 -> sign spaces
+sign:
+  eq negative 0 -> prepare write_sign
+write_sign:
+  bytes.write dst at u8 45 ?
+  add at at 1
+prepare:
+  add end at digits
+  sub end end negative
+  set walk end
+  set rest value
+write:
+  divmod rest digit rest 10 ?
+  sub walk walk 1
+  add digit digit 48
+  bytes.write dst walk u8 digit ?
+  eq rest 0 -> delimiter write
+delimiter:
+  bytes.write dst end u16be 0x2c20 ?
+  add at end 2
+  return ok
+end
