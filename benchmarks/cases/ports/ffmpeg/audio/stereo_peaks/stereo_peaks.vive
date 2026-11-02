@@ -1,0 +1,42 @@
+# Reduce two PCM planes to an eight-bit peak level for each stereo frame.
+proc stereo_peaks in samples:bytes peaks:mutbytes left:word right:word width:word frames:word ok = err =
+  locals i:word at:word l:word r:word x:word y:word sign:word level:word
+  eq width 2 -> valid other
+other: eq width 4 else refused
+valid:
+  set i 0
+  eq frames 0 -> done frame
+frame:
+  mul at i width
+  add l left at
+  add r right at
+  eq width 2 -> s16 s32
+s16:
+  bytes.read x samples l u16le ?
+  bytes.read y samples r u16le ?
+  sext x x 16
+  sext y y 16
+  shl x x 16
+  shl y y 16
+  jump level_of_pair
+s32:
+  bytes.read x samples l u32le ?
+  bytes.read y samples r u32le ?
+  sext x x 32
+  sext y y 32
+level_of_pair:
+  sar sign x 63 64
+  xor x x sign
+  sub x x sign
+  sar sign y 63 64
+  xor y y sign
+  sub y y sign
+  select.lt level x y y x
+  shr level level 23
+  select.lt level level 255 level 255
+  bytes.store peaks i level ?
+  add i i 1
+  lt i frames -> frame done
+done: return ok
+refused: return err
+end

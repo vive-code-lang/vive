@@ -1,0 +1,54 @@
+[
+  {
+    "id": "core-affine-stereo-peaks",
+    "source": "benchmarks/cases/ports/ffmpeg/audio/stereo_peaks/stereo_peaks.vive",
+    "title": "Affine PCM loads and select/store bounds in the stereo peak meter",
+    "metrics": [
+      "nanoseconds per completed stereo frame",
+      "complete peak bytes, canaries and refusal"
+    ],
+    "evidence": [
+      "benchmarks/cases/ports/ffmpeg/audio/stereo_peaks/case.toml",
+      "benchmarks/studies/core/scoped_history/audio/README.md"
+    ],
+    "cases": [
+      "audio-stereo-peaks-s16-prefix",
+      "audio-stereo-peaks-s16-fragment",
+      "audio-stereo-peaks-s16-plain",
+      "audio-stereo-peaks-s16-offset",
+      "audio-stereo-peaks-s16-short",
+      "audio-stereo-peaks-s32-prefix",
+      "audio-stereo-peaks-s32-fragment",
+      "audio-stereo-peaks-s32-plain",
+      "audio-stereo-peaks-s32-offset",
+      "audio-stereo-peaks-s32-short"
+    ],
+    "scope": "The original S16 and S32 planar resampler output at 44.1 kHz is prepared before timing. The two full planes, swapped misaligned planes, 127-frame fragment and capacity-limited call preserve their recorded byte and refusal behavior. A 1,024-frame prefix uses the same PCM."
+  },
+  {
+    "id": "core-stereo-peak-vectorization",
+    "source": "benchmarks/studies/core/scoped_history/audio/controls.py",
+    "title": "Stereo peak prefix checks and Clang vectorization",
+    "metrics": [
+      "paired native time per completed stereo frame",
+      "Clang vectorization remarks"
+    ],
+    "cases": [
+      "audio-stereo-peaks-s16-plain",
+      "audio-stereo-peaks-s16-short",
+      "audio-stereo-peaks-s32-plain",
+      "audio-stereo-peaks-s32-short"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/audio/README.md"
+    ],
+    "scope": "Use the original four full/short PCM shapes to cross prefix fitting with per-frame checking and enabled/disabled vectorization. All controls use the same Clang pixel arithmetic and check the complete output and refusal.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/audio/controls.py"
+      ]
+    }
+  }
+]

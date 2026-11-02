@@ -1,0 +1,77 @@
+source = "benchmarks/cases/ports/ffmpeg/audio/stereo_peaks/stereo_peaks.vive"
+source_builder = "source.py"
+procedure = "stereo_peaks"
+cpp_standard = "c++20"
+description = "Checked stereo peak extraction on the two original 44.1 kHz planar PCM outputs."
+evidence = "benchmarks/studies/core/scoped_history/audio/README.md"
+
+[[cases]]
+name = "audio-stereo-peaks-s16-prefix"
+shape = "s16-prefix"
+unit = "completed stereo frame"
+units_per_call = 1024
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s16-fragment"
+shape = "s16-fragment"
+unit = "completed stereo frame"
+units_per_call = 127
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s16-plain"
+shape = "s16-plain"
+unit = "completed stereo frame"
+units_per_call = 44100
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s16-offset"
+shape = "s16-offset"
+unit = "completed stereo frame"
+units_per_call = 44100
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s16-short"
+shape = "s16-short"
+unit = "completed stereo frame"
+units_per_call = 4087
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s32-prefix"
+shape = "s32-prefix"
+unit = "completed stereo frame"
+units_per_call = 1024
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s32-fragment"
+shape = "s32-fragment"
+unit = "completed stereo frame"
+units_per_call = 127
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s32-plain"
+shape = "s32-plain"
+unit = "completed stereo frame"
+units_per_call = 44100
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s32-offset"
+shape = "s32-offset"
+unit = "completed stereo frame"
+units_per_call = 44100
+probe_calls = 2
+
+[[cases]]
+name = "audio-stereo-peaks-s32-short"
+shape = "s32-short"
+unit = "completed stereo frame"
+units_per_call = 4087
+probe_calls = 2
+
