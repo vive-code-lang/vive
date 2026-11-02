@@ -188,7 +188,7 @@ def main():
     parser.add_argument('family', choices=KINDS)
     arguments(parser)
     parser.add_argument('--profile', choices=('quick', 'original', 'recorded', 'qualify', 'controls', 'controls-qualify', 'histories', 'attribution', 'placement'), default='quick')
-    parser.add_argument('--cpu', type=int, default=next(iter(sorted(os.sched_getaffinity(0)))))
+    parser.add_argument('--cpu', type=int)
     parser.add_argument('--before-core', type=Path, help='Prebuilt Core at the frozen before revision')
     parser.add_argument('--after-core', type=Path, help='Prebuilt Core at the frozen after revision')
     parser.add_argument('--cxx', default='clang++-18')
@@ -197,6 +197,8 @@ def main():
     parser.add_argument('--original', type=Path, help='Original uncompressed producer directory')
     parser.add_argument('--artifacts', type=Path)
     args = parser.parse_args()
+    if args.profile != 'recorded' and args.cpu is None:
+        args.cpu = min(os.sched_getaffinity(0))
     args.cache, args.repo = args.cache.resolve(), args.repo.resolve()
     sources = restore(args.repo, args.cache)
     source, lifecycle = operator(sources / 'preserve')

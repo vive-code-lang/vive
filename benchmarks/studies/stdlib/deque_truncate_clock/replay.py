@@ -178,7 +178,7 @@ def main():
                         choices=('quick', 'original', 'recorded', 'qualify', 'histories', 'controls',
                                  'controls-qualify', 'word-diagnostic'))
     parser.add_argument('--artifacts', type=Path)
-    parser.add_argument('--cpu', type=int, default=min(os.sched_getaffinity(0)))
+    parser.add_argument('--cpu', type=int)
     parser.add_argument('--seed', type=int)
     parser.add_argument('--target-ms', type=int)
     parser.add_argument('--instructions', action='store_true', help='collect native Callgrind regions in the word diagnostic')
@@ -186,6 +186,8 @@ def main():
     parser.add_argument('--after-core', type=Path)
     parser.add_argument('--cxx', default='clang++-18')
     args = parser.parse_args()
+    if args.profile != 'recorded' and args.cpu is None:
+        args.cpu = min(os.sched_getaffinity(0))
     args.repo, args.cache = args.repo.resolve(), args.cache.resolve()
     out = (args.artifacts or Path(tempfile.mkdtemp(prefix='vive-deque-truncation-'))).resolve()
     out.mkdir(parents=True, exist_ok=True)
