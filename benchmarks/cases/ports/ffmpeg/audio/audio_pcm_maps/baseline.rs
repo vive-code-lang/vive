@@ -13,7 +13,9 @@ pub unsafe extern "C" fn rust_audio_pcm_maps(src:*const u8,bytes:usize,dst:*mut 
         4=>for (x,y) in src.chunks_exact(4).zip(dst.chunks_exact_mut(4)){y.copy_from_slice(&(u32::from_le_bytes(x.try_into().unwrap())^0x80000000).to_be_bytes());},
         5=>for (x,y) in src.chunks_exact(2).zip(dst.chunks_exact_mut(3)){
             let word=u32::from(u16::from_le_bytes(x.try_into().unwrap()).reverse_bits())<<4;
-            y.copy_from_slice(&word.to_be_bytes()[1..]);},
+            y[0] = (word >> 16) as u8;
+            y[1] = (word >> 8) as u8;
+            y[2] = word as u8;},
         _=>for (x,y) in src.chunks_exact(3).zip(dst.chunks_exact_mut(2)){
             let word=u32::from_be_bytes([0,x[0],x[1],x[2]])>>4;
             y.copy_from_slice(&(word as u16).reverse_bits().to_le_bytes());},

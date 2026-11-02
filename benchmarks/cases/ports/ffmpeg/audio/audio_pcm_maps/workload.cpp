@@ -6,7 +6,8 @@ bench::Sample bench::exercise(void *symbol,const Settings &settings){
     using Fn=bool(*)(const B*,size_t,B*,size_t,W,W*);
     auto run=reinterpret_cast<Fn>(symbol);W mode=std::stoul(std::string(settings.shape));
     constexpr unsigned input[]={1,2,2,2,4,2,3},output[]={1,2,2,2,4,3,2};
-    constexpr size_t samples=1024;
+    // The zero-call DAUD check visits every input word in the odd-stride sequence.
+    const size_t samples = mode == 5 && settings.calls == 0 ? 65536 : 1024;
     std::vector<B> src(samples*input[mode]),expected(samples*output[mode]),out(expected.size()+1,0xca);
     for(size_t i=0;i<samples;++i){
         unsigned sample=(i*40503+19)&65535;
