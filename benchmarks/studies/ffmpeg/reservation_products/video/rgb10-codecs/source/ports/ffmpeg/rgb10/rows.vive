@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg r210dec.c by Reimar Doeffinger and r210enc.c by FFmpeg.
+import ../../../core/std/byte_io.vive
+import ../../../core/std/strided_range.vive
+
+# R210 and AVrp pad encoded rows to 64 pixels. R10k rows end at width.
+proc rgb10_geometry in width:word height:word r10k:word pitch?:word size?:word ok = pitch size err =
+  locals pixels:word row:word total:word
+  lt 0 width ?
+  lt 0 height ?
+  le width 0x7fffffff ?
+  le height 0x7fffffff ?
+  set pixels width
+  eq r10k 0 -> pad measure
+pad: add pixels pixels 63
+  and pixels pixels 0xffffffffffffffc0
+measure: shl row pixels 2
+  le row 0x7fffffff ?
+  mul total row height
+  le total 0x7fffffff ?
+  set pitch row
+  set size total
+  return ok
+end
+
+# Plane offsets follow the actual signed AVFrame linesize and AVBuffer extent.
+proc rgb10_plane_offset in origin:word cap:word stride:word y:word at?:word ok = at err =
+  call byte_row_offset origin cap stride y 0 0 at ?
+  return ok
+end
+
+# Return network byte order and the bit position of each channel.
+# kind 0 = R210, 1 = R10k, 2 = AVrp. The lowercase r10 tag swaps red and blue.
+proc rgb10_decode_mode in kind:word tag:word extra:bytes big?:word red?:word green?:word blue?:word ok = big red green blue err =
+  locals low:word size:word marker:word flag:word network:word
+  and low tag 0xffffff
+  set network 1
+  eq kind 2 -> little tag_order
+tag_order: eq low 0x303172 -> little dpx
+dpx: eq tag 0x6b303152 else channels
+  bytes.len size extra
+  le 12 size else channels
+  bytes.read marker extra 4 u32be ?
+  eq marker 0x44707845 else channels
+  bytes.load flag extra 11 ?
+  eq flag 0 else channels
+little: set network 0
+channels: set big network
+  eq kind 0 -> r210 legacy
+r210: set red 20
+  set green 10
+  set blue 0
+  return ok
+legacy: eq low 0x303172 -> reversed high
+reversed: set red 0
+  set green 10
+  set blue 20
+  return ok
+high: set red 22
+  set green 12
+  set blue 2
+  return ok
+end
+
+proc rgb10_decode_row in src:bytes r:mutbytes g:mutbytes b:mutbytes width:word big:word host:word rs:word gs:word bs:word ok = err =
+  locals wire:word span:word
+  le width 0x7fffffff ?
+  shl wire width 2
+  shl span width 1
+  call decode_samples src[0,wire] r[0,span] g[0,span] b[0,span] width big host rs gs bs ?
+  return ok
+end
+
+private proc decode_samples in src:bytes r:mutbytes g:mutbytes b:mutbytes width:word big:word host:word rs:word gs:word bs:word ok = err =
+  locals i:word pos:word at:word raw:word px:word lo:word hi:word sample:word tmp:word swap:word
+  set i 0
+  set pos 0
+  set at 0
+next: lt i width else done
+  bytes.read raw src pos u32le ?
+  # Reverse adjacent bytes, then halfwords when the packet is in network order.
+  and lo raw 0xff00ff
+  shl lo lo 8
+  shr hi raw 8
+  and hi hi 0xff00ff
+  or tmp lo hi
+  shl lo tmp 16
+  shr hi tmp 16
+  or swap lo hi
+  and swap swap 0xffffffff
+  select.eq px big 0 raw swap
+  # Every plane uses a fixed-width store. Swap its ten-bit sample only on a
+  # big-endian output host.
+  shr sample px rs
+  and sample sample 1023
+  shl tmp sample 8
+  shr swap sample 8
+  or swap swap tmp
+  and swap swap 65535
+  select.eq sample host 0 sample swap
+  bytes.write r at u16le sample ?
+  shr sample px gs
+  and sample sample 1023
+  shl tmp sample 8
+  shr swap sample 8
+  or swap swap tmp
+  and swap swap 65535
+  select.eq sample host 0 sample swap
+  bytes.write g at u16le sample ?
+  shr sample px bs
+  and sample sample 1023
+  shl tmp sample 8
+  shr swap sample 8
+  or swap swap tmp
+  and swap swap 65535
+  select.eq sample host 0 sample swap
+  bytes.write b at u16le sample ?
+  add pos pos 4
+  add at at 2
+  add i i 1
+  jump next
+done: return ok
+end
+
+proc rgb10_encode_row in r:bytes g:bytes b:bytes dst:mutbytes width:word kind:word host:word ok = err =
+  locals wire:word span:word
+  le width 0x7fffffff ?
+  shl wire width 2
+  shl span width 1
+  call encode_samples r[0,span] g[0,span] b[0,span] dst[0,wire] width kind host ?
+  return ok
+end
+
+private proc encode_samples in r:bytes g:bytes b:bytes dst:mutbytes width:word kind:word host:word ok = err =
+  locals rs:word gs:word bs:word big:word i:word at:word pos:word red:word green:word blue:word pixel:word
+  set rs 22
+  set gs 12
+  set bs 2
+  eq kind 0 -> r210 order
+r210: set rs 20
+  set gs 10
+  set bs 0
+order: select.eq big kind 2 0 1
+  set i 0
+next: lt i width else done
+  shl at i 1
+  shl pos i 2
+  call read_u16_order r at host red ?
+  call read_u16_order g at host green ?
+  call read_u16_order b at host blue ?
+  shl red red rs
+  shl green green gs
+  shl blue blue bs
+  or pixel red green
+  or pixel pixel blue
+  and pixel pixel 0xffffffff
+  drop red
+  drop green
+  drop blue
+  call write_u32_order dst pos big pixel ?
+  add i i 1
+  jump next
+done: return ok
+end
+
+# The overlapping-row adapter borrows one sample at a time in the original
+# read/store order. This copy also handles subword-aligned planes.
+proc rgb10_copy_sample in src:bytes at:word dst:mutbytes to:word ok = err =
+  locals value:word
+  bytes.read value src at u16be ?
+  bytes.write dst to u16be value ?
+  return ok
+end

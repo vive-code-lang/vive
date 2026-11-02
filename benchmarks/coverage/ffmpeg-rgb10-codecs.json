@@ -1,0 +1,150 @@
+[
+  {
+    "id": "ffmpeg-rgb10-registered",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/README.md",
+    "title": "Registered R210, R10k and AVrp decode and encode",
+    "metrics": [
+      "registered thread and wall ns per frame",
+      "paired after/stock and before/after",
+      "marked send/receive guest Ir",
+      "complete plane and packet bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/original-measurements.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/original-witnesses.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Three original FATE frames through real AVCodec registrations from official and Git FFmpeg. Current checked compact rows run under both Core issuers, alongside stock and a C numeric row behind the same checked outer calls. Bounded crops retain all three packet layouts.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/run.py",
+        "--study",
+        "matched"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/run.py",
+        "--study",
+        "matched"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-rgb10-row-placement",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/README.md",
+    "title": "Historical RGB10 helper placement and compact-row compiler trials",
+    "metrics": [
+      "registered send/receive guest Ir",
+      "warmed R210 CPU and wall ns per frame",
+      "changed archive member",
+      "historical executable counter and clock replay"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/original-measurements.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/original-witnesses.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original film covers the released external and locally embedded rows, literal, paired and view loops, compact and two-helper rows, two-pixel, mapped and layout trials, and replacement of one decoder member. The 12-block original elapsed study timed R210 decoding.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/run.py",
+        "--study",
+        "placement"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/run.py",
+        "--study",
+        "placement"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-rgb10-owners",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/README.md",
+    "title": "Registered RGB10 held packets, plane ownership and protected ranges",
+    "metrics": [
+      "complete callback wires",
+      "short-owner statuses",
+      "protected return and release counts",
+      "odd-width packet bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/original-measurements.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/original-witnesses.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Original AVCodec tag, overlap, read-only, short-owner and held-resource histories cover 330 actor inputs and 24 protected cases per arm. The 65-by-5 film replays R10k tight packing and R210/AVrp 64-pixel row padding.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/run.py",
+        "--study",
+        "owners"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/run.py",
+        "--study",
+        "owners"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-rgb10-row-control",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/README.md",
+    "title": "Controlled RGB10 numeric word loads and channel layout selection",
+    "metrics": [
+      "registered thread and wall ns per frame",
+      "marked send/receive guest Ir",
+      "complete planes and packets",
+      "same-admission C row replacements"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/original-measurements.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/original-witnesses.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Two incremental source controls replace unaligned byte arithmetic with fixed-width native loads/stores, then dispatch the three FFmpeg channel layouts before decoding a row. The original generated public wrapper, span bounds, frame adapter, packet padding and allocator stay in each arm.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/run.py",
+        "--study",
+        "row-control"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/rgb10-codecs/run.py",
+        "--study",
+        "row-control"
+      ]
+    }
+  }
+]

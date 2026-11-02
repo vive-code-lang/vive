@@ -1,0 +1,110 @@
+import byte_copy.vive
+
+# The parent call split the same buffer at a shared boundary. The two
+# disjoint windows can use the normal checked bulk-copy implementation.
+private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
+  locals written:word
+  call byte_copy src[a,count] dst[b,count] written ?
+  return ok
+end
+
+# Move within a single mutable view. Validate both complete ranges before
+# writing, including when their starts coincide or the length is zero.
+proc byte_move in data:mutbytes src:word dst:word count:word ok = err =
+  locals n:word room:word gap:word a:word b:word left:word value:word zero:word
+  bytes.len n data
+  le src n else invalid
+  sub room n src
+  le count room else invalid
+  le dst n else invalid
+  sub room n dst
+  le count room else invalid
+  eq src dst -> done separate
+separate:
+  eq count 0 -> done short_word
+short_word:
+  eq count 8 -> word short_half
+short_half:
+  eq count 4 -> half direction
+word:
+  bytes.read value data src u64le ?
+  bytes.write data dst u64le value ?
+  return ok
+half:
+  bytes.read value data src u32le ?
+  bytes.write data dst u32le value ?
+  return ok
+direction:
+  set zero 0
+  set left count
+  lt src dst -> right leftward
+right:
+  sub gap dst src
+  lt gap count -> backward disjoint_right
+disjoint_right:
+  call byte_move_disjoint data[0,dst] data[dst,count] src zero count ?
+  return ok
+leftward:
+  sub gap src dst
+  lt gap count -> forward disjoint_left
+disjoint_left:
+  call byte_move_disjoint data[src,count] data[0,src] zero dst count ?
+  return ok
+forward:
+  set a src
+  set b dst
+front:
+  eq left 0 -> done front_byte
+front_byte:
+  bytes.load value data a ?
+  bytes.store data b value ?
+  add a a 1
+  add b b 1
+  sub left left 1
+  jump front
+backward:
+  add a src count
+  add b dst count
+back:
+  eq left 0 -> done back_byte
+back_byte:
+  sub a a 1
+  sub b b 1
+  bytes.load value data a ?
+  bytes.store data b value ?
+  sub left left 1
+  jump back
+done:
+  return ok
+invalid:
+  return err
+end
+
+private proc byte_fill_view in data:mutbytes value:word ok = err =
+  locals n:word i:word tile:word
+  bytes.len n data
+  eq n 8 -> word scalar
+word:
+  mul tile value 0x0101010101010101
+  bytes.write data 0 u64le tile ?
+  return ok
+scalar:
+  set i 0
+loop:
+  lt i n else done
+  bytes.store data i value ?
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+
+# Fill a checked subwindow with one byte. A bad value or range leaves all
+# bytes untouched. The implementation does not read the existing contents.
+proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+  le value 255 else invalid
+  call byte_fill_view data[first,count] value ?
+  return ok
+invalid:
+  return err
+end
