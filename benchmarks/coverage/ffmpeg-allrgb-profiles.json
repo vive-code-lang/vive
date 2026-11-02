@@ -1,0 +1,89 @@
+[
+  {
+    "id": "ffmpeg-allrgb-registered-row-instructions",
+    "source": "611f3aca:ports/ffmpeg/avfilter/testsrc/rows.vive",
+    "title": "Count the checked AllRGB and AllYUV row calls",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/allrgb_profiles/originals.json",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/registered.json",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/issued-c.json.gz",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md"
+    ],
+    "cases": [],
+    "metrics": [
+      "Callgrind guest instructions for the row region",
+      "complete frame, allocation, no-demand and end-of-stream outputs"
+    ],
+    "scope": "The original checked row mark spans all 4,096 invocations in one registered 4096-by-4096 image. The default compares two original AllRGB actors. --all runs all 16 historical marks for this region. --edition shipping compares frozen Core issuers and the native stock graph where the original mark includes it.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/allrgb_profiles/run.py",
+        "row"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-allrgb-registered-paint-instructions",
+    "source": "611f3aca:ports/ffmpeg/avfilter/testsrc/registered.c",
+    "title": "Count the registered AllRGB and AllYUV paint callbacks",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/allrgb_profiles/originals.json",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/registered.json",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/issued-c.json.gz",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md"
+    ],
+    "cases": [],
+    "metrics": [
+      "Callgrind guest instructions for the paint region",
+      "complete frame, allocation, no-demand and end-of-stream outputs"
+    ],
+    "scope": "The paint mark encloses the selected upstream fill-picture callback and its checked provider, once per complete image. The default compares two original AllRGB actors. --all runs all 18 historical marks for this region. --edition shipping compares frozen Core issuers and the native stock graph where the original mark includes it.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/allrgb_profiles/run.py",
+        "paint"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-allrgb-registered-whole-instructions",
+    "source": "611f3aca:ports/ffmpeg/avfilter/testsrc/registered.c",
+    "title": "Count the complete registered AllRGB and AllYUV graph",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/allrgb_profiles/originals.json",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/registered.json",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/issued-c.json.gz",
+      "benchmarks/studies/ffmpeg/allrgb_profiles/README.md"
+    ],
+    "cases": [],
+    "metrics": [
+      "Callgrind guest instructions for the whole region",
+      "complete frame, allocation, no-demand and end-of-stream outputs"
+    ],
+    "scope": "The whole process includes graph setup, an allocator with padding, a retained and writable frame, exhaustive byte checks and end of stream. The default compares two original AllRGB actors. --all runs all 18 historical marks for this region. --edition shipping compares frozen Core issuers and the native stock graph where the original mark includes it.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/allrgb_profiles/run.py",
+        "whole"
+      ]
+    }
+  }
+]

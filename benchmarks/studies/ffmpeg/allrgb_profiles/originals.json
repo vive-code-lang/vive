@@ -1,0 +1,1187 @@
+{
+  "provider_sources": {
+    "joined": {
+      "post": 26831,
+      "source": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+      "issuer": "655f462be4f4059a01a676010ef80a18957ecc55",
+      "path": "allrgb/joined",
+      "members": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "issued": "joined",
+      "runtime": {
+        "core/runtime/values.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        },
+        "core/runtime/allocation.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        }
+      },
+      "project": "historical"
+    },
+    "widen": {
+      "post": 26971,
+      "source": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+      "issuer": "994abaee3b081b05f8758007b19c0b22958a0aaa",
+      "path": "word-bounds/widen-provider",
+      "members": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "issued": "widen",
+      "runtime": {
+        "core/runtime/values.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        },
+        "core/runtime/allocation.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        }
+      },
+      "project": "historical"
+    },
+    "counted": {
+      "post": 27048,
+      "source": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+      "issuer": "6e0bd65d8dce164b8c7bdb4e8844a8b8e454ed21",
+      "path": "counted-access/final-provider",
+      "members": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "issued": "counted",
+      "runtime": {
+        "core/runtime/values.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        },
+        "core/runtime/allocation.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        }
+      },
+      "project": "historical"
+    },
+    "prior": {
+      "post": 27600,
+      "source": "992ac09b0e9e6e945ef088f0d85ece64cfb0e9ca",
+      "issuer": "d9ca995bcdc684997f221f0eece42e17dcf146cf",
+      "path": "ffmpeg/held",
+      "members": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "issued": "prior",
+      "runtime": {
+        "core/runtime/values.h": {
+          "revision": "852ad1d10c4ef00f776f8a970812657ebfe0a120"
+        },
+        "core/runtime/allocation.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        }
+      },
+      "project": "historical"
+    },
+    "selected": {
+      "post": 27600,
+      "source": "992ac09b0e9e6e945ef088f0d85ece64cfb0e9ca",
+      "issuer": "992ac09b0e9e6e945ef088f0d85ece64cfb0e9ca",
+      "path": "ffmpeg/new",
+      "members": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "issued": "selected",
+      "runtime": {
+        "core/runtime/values.h": {
+          "revision": "852ad1d10c4ef00f776f8a970812657ebfe0a120"
+        },
+        "core/runtime/allocation.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        }
+      },
+      "project": "historical"
+    },
+    "carry-prior": {
+      "post": 27944,
+      "source": "a280dd87834c828cead397825f400266ddb99f7d",
+      "issuer": "1c997111d493cf842ca6adff31e147d299a52107",
+      "path": "held-ffmpeg/held",
+      "members": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "issued": "prior",
+      "objects_equal": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "runtime": {
+        "core/runtime/values.h": {
+          "revision": "852ad1d10c4ef00f776f8a970812657ebfe0a120"
+        },
+        "core/runtime/allocation.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        }
+      },
+      "project": "carry"
+    },
+    "carry-selected": {
+      "post": 27944,
+      "source": "a280dd87834c828cead397825f400266ddb99f7d",
+      "issuer": "a280dd87834c828cead397825f400266ddb99f7d",
+      "path": "ffmpeg/new",
+      "members": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "issued": "selected",
+      "objects_equal": [
+        "allrgb_row",
+        "allyuv_row",
+        "allrgb_init",
+        "allrgb_config",
+        "allrgb_activate",
+        "allrgb_paint",
+        "allrgb_uninit"
+      ],
+      "runtime": {
+        "core/runtime/values.h": {
+          "revision": "852ad1d10c4ef00f776f8a970812657ebfe0a120"
+        },
+        "core/runtime/allocation.h": {
+          "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda"
+        }
+      },
+      "project": "carry"
+    }
+  },
+  "profiles": [
+    {
+      "post": 26971,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "row",
+      "original_ir": 318844928,
+      "pid": "2626014",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-current/archive/joined/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!word-bounds/widen-guest/allrgb-held.cg"
+    },
+    {
+      "post": 26971,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "row",
+      "original_ir": 318844928,
+      "pid": "2635545",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-widen/archive/widened/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!word-bounds/widen-guest/allrgb-new.cg"
+    },
+    {
+      "post": 26971,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "row",
+      "original_ir": 256409600,
+      "pid": "2642192",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-current/archive/joined/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!word-bounds/widen-guest/allyuv-held.cg"
+    },
+    {
+      "post": 26971,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "row",
+      "original_ir": 256409600,
+      "pid": "2654713",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-widen/archive/widened/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!word-bounds/widen-guest/allyuv-new.cg"
+    },
+    {
+      "post": 27048,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "row",
+      "original_ir": 318844928,
+      "pid": "2879864",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-widen/archive/widened/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/guest/allrgb-held.cg"
+    },
+    {
+      "post": 27048,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "row",
+      "original_ir": 117530624,
+      "pid": "2890844",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-preflight/archive/preflight/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/guest/allrgb-new.cg"
+    },
+    {
+      "post": 27048,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "row",
+      "original_ir": 256409600,
+      "pid": "2897621",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-widen/archive/widened/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/guest/allyuv-held.cg"
+    },
+    {
+      "post": 27048,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "row",
+      "original_ir": 155762688,
+      "pid": "2925352",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-preflight/archive/preflight/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/guest/allyuv-new.cg"
+    },
+    {
+      "post": 27048,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 318918675,
+      "pid": "3040203",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-widen/archive/widened/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/held-allrgb-paint.cg"
+    },
+    {
+      "post": 27048,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 680474835,
+      "pid": "3048956",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-widen/archive/widened/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/held-allrgb-whole.cg"
+    },
+    {
+      "post": 27048,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 256507932,
+      "pid": "3102901",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-widen/archive/widened/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/held-allyuv-paint.cg"
+    },
+    {
+      "post": 27048,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1464320758,
+      "pid": "3111493",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-widen/archive/widened/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/held-allyuv-whole.cg"
+    },
+    {
+      "post": 27048,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 117604371,
+      "pid": "3061832",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-preflight/archive/preflight/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/new-allrgb-paint.cg"
+    },
+    {
+      "post": 27048,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 479160469,
+      "pid": "3070785",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-preflight/archive/preflight/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/new-allrgb-whole.cg"
+    },
+    {
+      "post": 27048,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 155861020,
+      "pid": "3121273",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-preflight/archive/preflight/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/new-allyuv-paint.cg"
+    },
+    {
+      "post": 27048,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1363673831,
+      "pid": "3134540",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-preflight/archive/preflight/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/new-allyuv-whole.cg"
+    },
+    {
+      "post": 27048,
+      "role": "stock",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 92315653,
+      "pid": "3025867",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/counted-access/stock-graph/stock-registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/stock-allrgb-paint.cg"
+    },
+    {
+      "post": 27048,
+      "role": "stock",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 453871340,
+      "pid": "3031460",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/counted-access/stock-graph/stock-registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/stock-allrgb-whole.cg"
+    },
+    {
+      "post": 27048,
+      "role": "stock",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 171106327,
+      "pid": "3081094",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/counted-access/stock-graph/stock-registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/stock-allyuv-paint.cg"
+    },
+    {
+      "post": 27048,
+      "role": "stock",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1378919060,
+      "pid": "3089257",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/counted-access/stock-graph/stock-registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualified-evidence.tar.gz!counted-access/stock-graph/stock-allyuv-whole.cg"
+    },
+    {
+      "post": 27600,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "row",
+      "original_ir": 318844928,
+      "pid": "1833918",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/held/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/row/allrgb-held.cg"
+    },
+    {
+      "post": 27600,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "row",
+      "original_ir": 117530624,
+      "pid": "1844245",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/new/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/row/allrgb-new.cg"
+    },
+    {
+      "post": 27600,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "row",
+      "original_ir": 294129664,
+      "pid": "1854067",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/held/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/row/allyuv-held.cg"
+    },
+    {
+      "post": 27600,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "row",
+      "original_ir": 189296640,
+      "pid": "1868488",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/new/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/row/allyuv-new.cg"
+    },
+    {
+      "post": 27600,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 318918675,
+      "pid": "1877672",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/held/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/held-allrgb-paint.cg"
+    },
+    {
+      "post": 27600,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 680477440,
+      "pid": "1886043",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/held/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/held-allrgb-whole.cg"
+    },
+    {
+      "post": 27600,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 294227996,
+      "pid": "1917654",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/held/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/held-allyuv-paint.cg"
+    },
+    {
+      "post": 27600,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1502043427,
+      "pid": "1926554",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/held/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/held-allyuv-whole.cg"
+    },
+    {
+      "post": 27600,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 117604371,
+      "pid": "1893495",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/new/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/new-allrgb-paint.cg"
+    },
+    {
+      "post": 27600,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 479163113,
+      "pid": "1896714",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/new/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/new-allrgb-whole.cg"
+    },
+    {
+      "post": 27600,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 189394972,
+      "pid": "1938979",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/new/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/new-allyuv-paint.cg"
+    },
+    {
+      "post": 27600,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1397210394,
+      "pid": "1953615",
+      "argv": [
+        "/tmp/vive-predicate-recovery/registered-w42-counted/archive/new/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/new-allyuv-whole.cg"
+    },
+    {
+      "post": 27600,
+      "role": "stock",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 92315653,
+      "pid": "1861886",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/actual-w42-counted/ffmpeg/stock-graph/stock-registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/stock-allrgb-paint.cg"
+    },
+    {
+      "post": 27600,
+      "role": "stock",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 453873971,
+      "pid": "1869208",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/actual-w42-counted/ffmpeg/stock-graph/stock-registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/stock-allrgb-whole.cg"
+    },
+    {
+      "post": 27600,
+      "role": "stock",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 171106327,
+      "pid": "1902500",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/actual-w42-counted/ffmpeg/stock-graph/stock-registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/stock-allyuv-paint.cg"
+    },
+    {
+      "post": 27600,
+      "role": "stock",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1378921708,
+      "pid": "1908545",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/actual-w42-counted/ffmpeg/stock-graph/stock-registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/stock-allyuv-whole.cg"
+    },
+    {
+      "post": 27944,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "row",
+      "original_ir": 318844928,
+      "pid": "2996113",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/held-registered/archive/held/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/row/allrgb-held.cg"
+    },
+    {
+      "post": 27944,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "row",
+      "original_ir": 117530624,
+      "pid": "3003673",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/registered/archive/new/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/row/allrgb-new.cg"
+    },
+    {
+      "post": 27944,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "row",
+      "original_ir": 294129664,
+      "pid": "3006405",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/held-registered/archive/held/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/row/allyuv-held.cg"
+    },
+    {
+      "post": 27944,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "row",
+      "original_ir": 189296640,
+      "pid": "3015104",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/registered/archive/new/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/row/allyuv-new.cg"
+    },
+    {
+      "post": 27944,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 318918675,
+      "pid": "3005731",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/held-registered/archive/held/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/held-allrgb-paint.cg"
+    },
+    {
+      "post": 27944,
+      "role": "held",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 680478012,
+      "pid": "3009547",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/held-registered/archive/held/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/held-allrgb-whole.cg"
+    },
+    {
+      "post": 27944,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 294227996,
+      "pid": "3027859",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/held-registered/archive/held/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/held-allyuv-paint.cg"
+    },
+    {
+      "post": 27944,
+      "role": "held",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1502044049,
+      "pid": "3031528",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/held-registered/archive/held/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/held-allyuv-whole.cg"
+    },
+    {
+      "post": 27944,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 117604371,
+      "pid": "3014854",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/registered/archive/new/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/new-allrgb-paint.cg"
+    },
+    {
+      "post": 27944,
+      "role": "new",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 479163547,
+      "pid": "3017173",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/registered/archive/new/registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/new-allrgb-whole.cg"
+    },
+    {
+      "post": 27944,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 189394972,
+      "pid": "3038110",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/registered/archive/new/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/new-allyuv-paint.cg"
+    },
+    {
+      "post": 27944,
+      "role": "new",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1397210866,
+      "pid": "3048438",
+      "argv": [
+        "/tmp/vive-predicate-recovery/public-w43-counted-clients/registered/archive/new/registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/new-allyuv-whole.cg"
+    },
+    {
+      "post": 27944,
+      "role": "stock",
+      "filter": "allrgb",
+      "region": "paint",
+      "original_ir": 92315653,
+      "pid": "2996781",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/actual-w43-counted/ffmpeg/stock-graph/stock-registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/stock-allrgb-paint.cg"
+    },
+    {
+      "post": 27944,
+      "role": "stock",
+      "filter": "allrgb",
+      "region": "whole",
+      "original_ir": 453874111,
+      "pid": "3003076",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/actual-w43-counted/ffmpeg/stock-graph/stock-registered",
+        "allrgb",
+        "rgb24",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/stock-allrgb-whole.cg"
+    },
+    {
+      "post": 27944,
+      "role": "stock",
+      "filter": "allyuv",
+      "region": "paint",
+      "original_ir": 171106327,
+      "pid": "3021249",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/actual-w43-counted/ffmpeg/stock-graph/stock-registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/stock-allyuv-paint.cg"
+    },
+    {
+      "post": 27944,
+      "role": "stock",
+      "filter": "allyuv",
+      "region": "whole",
+      "original_ir": 1378921865,
+      "pid": "3024144",
+      "argv": [
+        "/root/code/jeffniu-codex-workdir/work/2026-10-26/01a175c3-vive-scoped-loans/optimizer/recovery-20261028/actual-w43-counted/ffmpeg/stock-graph/stock-registered",
+        "allyuv",
+        "yuv444p",
+        "5",
+        "0.2",
+        "1",
+        "1",
+        "1"
+      ],
+      "member": "qualification.tar.zst!ffmpeg/stock-graph/stock-allyuv-whole.cg"
+    }
+  ]
+}
