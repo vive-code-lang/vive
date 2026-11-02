@@ -31,6 +31,8 @@ Choose a persistent output directory with `--out`. The first call builds the pin
 
 The 16 direct names encode sample width, byte order, interpolation and tap count. The eight stream names encode sample width, tap count and interpolation. The stream uses two planar channels, 48 kHz to 44.1 kHz, and the original 257/691/384/773-frame input cadence. Its short receiver checks the entire flushed output against stock FFmpeg and the interior of each plane against the original full stream. The direct receiver checks every returned byte.
 
+`core-select-store-issuer` profiles the CID text encoder once for each supplied compiler, using up to four available CPUs. Each issuer produces its own complete C unit and whole-process Callgrind tape. `--original` selects all seven roots twice and runs them serially by default. `--jobs N` sets the maximum concurrent profiles for either schedule.
+
 The original stream has seven arms. `parent` is the pre-affine compiler’s FIR. `production` is the adjacent affine-window compiler. `null` repeats the identical production binary. `vive`, `rust` and `cpp` supply independent workers behind the same checked callback wrapper. `stock` uses FFmpeg’s native implementation. The frozen `before` and `after` providers are exported afresh from the same pinned application. The direct receiver uses the same implementations and the original multi-operation measurement driver.
 
 ```sh

@@ -2,6 +2,7 @@
 """Measure ordinary Core compiler processes on recovered source graphs and public ports."""
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import filecmp
 from fnmatch import fnmatchcase
 import json
@@ -24,6 +25,7 @@ FAST = {'clang-copies': ('utf8',), 'ordinary-bindings': ('existing-policy', 'wid
         'foreign-parameters': ('read',), 'foreign-slots': ('read',), 'worker-functions': ('encode',)}
 SAME_ARGV = {'foreign-parameters', 'foreign-slots', 'worker-functions'}
 COUNTERS = {'clang-copies', 'label-conditions', 'resource-equations', 'foreign-worker', 'reference-memory'} | SAME_ARGV
+PARALLEL_PROFILES = {'label-conditions', 'resource-equations', 'foreign-worker'}
 
 
 def execute(argv, env, stdout, stderr, status):
@@ -149,7 +151,8 @@ def run(args, out):
                 select_paths(bindings[name,spec.name])
                 obs = execute(argv, env, stdout, stderr, spec.status)
                 raw.append(dict(case=spec.name, arm=name, block=block, position=position, **obs))
-    for spec in selected:
+    def profile_case(spec):
+        case_counts, case_footprints, case_pairs = [], [], []
         reference = None
         for name, core in arms.items():
             if (name,spec.name) not in inputs:
@@ -162,8 +165,8 @@ def run(args, out):
                     vg = ['valgrind', '--tool=callgrind', '--cache-sim=no', '--branch-sim=no',
                           '--callgrind-out-file=' + str(profile), '--log-file=' + str(dest / f'valgrind-{sample}.log')]
                     execute([*vg, *argv], env, stdout, stderr, spec.status)
-                    counts.append(dict(arm=name, case=spec.name, sample=sample,
-                                       **observe_ir(profile, args.study == 'label-conditions')))
+                    case_counts.append(dict(arm=name, case=spec.name, sample=sample,
+                                            **observe_ir(profile, args.study == 'label-conditions')))
             objects = []
             for unit in ([] if spec.local else units):
                 obj = dest / (unit.stem + '.o')
@@ -171,16 +174,26 @@ def run(args, out):
                     subprocess.run([args.cc, '-O3', '-std=c11', '-fPIC', '-I', core / 'runtime', '-x', 'c', '-', '-c', '-o', obj],
                                    stdin=stream, check=True)
                 objects.append(obj)
-            footprints.append(dict(arm=name, case=spec.name, status=spec.status, generated_c_bytes=sum(p.stat().st_size for p in units),
-                                   object_file_bytes=sum(p.stat().st_size for p in objects) if not spec.local else None, diagnostic_bytes=stderr.stat().st_size,
-                                   exported_units=len(units)))
+            case_footprints.append(dict(arm=name, case=spec.name, status=spec.status, generated_c_bytes=sum(p.stat().st_size for p in units),
+                                        object_file_bytes=sum(p.stat().st_size for p in objects) if not spec.local else None,
+                                        diagnostic_bytes=stderr.stat().st_size, exported_units=len(units)))
             if reference:
                 first, earlier, old_objects = reference
-                pairs.append(dict(case=spec.name, left=first, right=name,
-                                  equal_c=sum(filecmp.cmp(x,y,shallow=False) for x,y in zip(earlier,units)),
-                                  equal_objects=None if spec.local else sum(filecmp.cmp(x,y,shallow=False) for x,y in zip(old_objects,objects))))
+                case_pairs.append(dict(case=spec.name, left=first, right=name,
+                                       equal_c=sum(filecmp.cmp(x,y,shallow=False) for x,y in zip(earlier,units)),
+                                       equal_objects=None if spec.local else sum(filecmp.cmp(x,y,shallow=False) for x,y in zip(old_objects,objects))))
             else:
                 reference = name, units, objects
+        return case_counts, case_footprints, case_pairs
+
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else os.cpu_count() or 1
+    parallel = args.study in PARALLEL_PROFILES and not args.full and not args.check_only
+    jobs = args.jobs if args.jobs is not None else (4 if parallel else 1)
+    with ThreadPoolExecutor(max_workers=min(jobs, cpus, len(selected))) as pool:
+        for case_counts, case_footprints, case_pairs in pool.map(profile_case, selected):
+            counts.extend(case_counts)
+            footprints.extend(case_footprints)
+            pairs.extend(case_pairs)
     closure_counts = {}
     if args.closure_census:
         for spec in selected:
@@ -205,6 +218,7 @@ def main():
     ap.add_argument('--samples', type=int, default=4)
     ap.add_argument('--seed', type=int, default=22913)
     ap.add_argument('--counter-repeats', type=int, default=1)
+    ap.add_argument('--jobs', type=int, help='concurrent independent profiles after the serial process-clock samples')
     ap.add_argument('--closure-census', action='store_true', help='count shared concrete checked bodies in multi-root selections')
     ap.add_argument('--lake', help='Lake executable for the optional post-unification closure census')
     ap.add_argument('--check-only', action='store_true')

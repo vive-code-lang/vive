@@ -20,15 +20,17 @@ def main():
     p.add_argument("--application",type=Path,help="reuse the 88de1b37b application source")
     p.add_argument("--original",action="store_true",help="run all seven original roots twice per issuer")
     p.add_argument("--compilers", type=Path, default=DEFAULT_COMPILERS)
-    p.add_argument("--jobs",type=int,default=1)
+    p.add_argument("--jobs",type=int,help="concurrent issuer processes, capped by the available CPUs; --original defaults to one")
     p.add_argument("--out",type=Path,default=Path(tempfile.gettempdir())/"vive-selected-issuer")
     args=p.parse_args()
+    cpus=len(os.sched_getaffinity(0)) if hasattr(os,"sched_getaffinity") else os.cpu_count() or 1
+    workers=min(args.jobs if args.jobs is not None else (1 if args.original else 4),cpus)
     work=args.out.resolve();work.mkdir(parents=True,exist_ok=True)
     app=application(work,args.application)
     roles={name:(Path(binary).resolve(),app)for name,binary in (s.split("=",1) for s in args.issuer)}
     cores={name:core.resolve()for name,core in (("before",args.before_core),("after",args.after_core))if core}
     if args.original and not roles:
-        roles.update({name:(binary,app)for name,binary in historical_compilers(args.compilers, args.jobs).items()})
+        roles.update({name:(binary,app)for name,binary in historical_compilers(args.compilers, workers).items()})
     if not roles and not cores:
         cores["after"]=ROOT/"core"
     for name,core in cores.items():
@@ -49,7 +51,7 @@ def main():
         return dict(issuer=name,source=operand["file"],root=operand["root"],repeat=repeat,
                     guest_instructions=ir,emitted_c_bytes=unit.stat().st_size)
     jobs=[(name,role,operand,n)for name,role in roles.items()for operand in operands for n in range(2 if args.original else 1)]
-    with ThreadPoolExecutor(args.jobs)as pool:
+    with ThreadPoolExecutor(workers)as pool:
         rows=list(pool.map(collect,jobs))
     dump(work/"result.json",dict(application=PINS["application"],rows=rows))
     print(work/"result.json")
