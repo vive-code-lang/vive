@@ -1,0 +1,87 @@
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index 359c7d8bd..1095a1af7 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -1,6 +1,7 @@
+ import Vive.Values.Aliases
+ import Vive.Values.LayoutFamilies
+ import Vive.Values.LiteralTable
++import Vive.Values.Syntax.CallResults
+ 
+ /-! Source declarations for checked values. Imports and nominal names are resolved
+     across the linked files before instruction checking. -/
+@@ -131,11 +132,12 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
+   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
+            isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList, anchor }
+ 
+-private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
+-  if let "call" :: target :: _ := ln.words then
++private def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
++  if let "call" :: target :: args := ln.words then
+     let (_, spellings) ← nameArg target
+-    return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
+-  return ln
++    let line := { ln with resolvedCall := some (← spellings.mapM (resolve p.params)) }
++    return ← Syntax.appendCall p line target args
++  return { p with body := p.body.push ln }
+ 
+ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
+   match ln.words with
+@@ -159,9 +161,9 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc
+       if p.labels.any (fun l => l.1 == label) then throw s!"duplicate label '{label}' in {p.name}"
+       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
+       if rest.isEmpty then return p
+-      return { p with body := p.body.push (← instruction resolve p.params { ln with words := rest }) }
++      return ← appendInstruction resolve p { ln with words := rest }
+     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
+-    return { p with body := p.body.push (← instruction resolve p.params ln) }
++    return ← appendInstruction resolve p ln
+   | [] => return p
+ 
+ private structure RawProc where
+diff --git a/core/Vive/Values/Syntax/CallResults.lean b/core/Vive/Values/Syntax/CallResults.lean
+new file mode 100644
+index 000000000..3eae7f861
+--- /dev/null
++++ b/core/Vive/Values/Syntax/CallResults.lean
+@@ -0,0 +1,40 @@
++import Vive.Values.IR
++
++namespace Vive.Values.Syntax
++
++private def resultArguments : List String → Result (List (String × Option String))
++  | [] => return []
++  | "=>" :: _ | [_, "=>"] => throw "expected a word on each side of '=>'"
++  | src :: "=>" :: dst :: rest => do
++    if dst == "=>" then throw "expected a result word after '=>'"
++    return (src, some dst) :: (← resultArguments rest)
++  | arg :: rest => return (arg, none) :: (← resultArguments rest)
++
++/-- Pass an input through a private word, then publish the result on success.
++    Source labels are bound before the copies and after all writebacks. -/
++def appendCall (p : Proc) (line : Line) (callee : String) (rest : List String) : Result Proc := do
++  unless rest.contains "=>" do return { p with body := p.body.push line }
++  let (args, edge) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
++  let plain := fun words => ({ location := line.location, words } : Line)
++  let mut body := p.body
++  let mut locals := #[]
++  let mut actuals := #[]
++  let mut results : Array (String × String) := #[]
++  for (src, dst?) in ← resultArguments args do
++    if let some dst := dst? then
++      if results.any (fun result => result.1 == dst) then throw s!"duplicate scalar call result '{dst}'"
++      let word := s!"(call result {p.body.size} {actuals.size})"
++      locals := locals.push ({ name := word, ty := .word, location := some line.location } : Slot)
++      body := body.push (plain ["set", word, src])
++      actuals := actuals.push word
++      results := results.push (dst, word)
++    else actuals := actuals.push src
++  let (suffix, success) := match edge with
++    | ["->", yes, no] => (["else", no], some yes)
++    | _ => (edge, none)
++  body := body.push { line with words := "call" :: callee :: (actuals.toList ++ suffix) }
++  for (dst, word) in results do body := body.push (plain ["set", dst, word])
++  if let some label := success then body := body.push (plain ["jump", label])
++  return { p with body, locals := p.locals ++ locals.toList }
++
++end Vive.Values.Syntax

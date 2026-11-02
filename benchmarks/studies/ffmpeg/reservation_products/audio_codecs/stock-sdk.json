@@ -1,0 +1,43 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "flags": [
+    "--disable-autodetect",
+    "--disable-doc",
+    "--disable-debug",
+    "--enable-demuxer=sdp,rtp",
+    "--enable-protocol=udp,rtp",
+    "--enable-muxer=rtp",
+    "--enable-demuxer=ogg",
+    "--enable-decoder=vorbis,theora",
+    "--enable-demuxer=ivf,matroska",
+    "--enable-decoder=vp8",
+    "--enable-decoder=vp9",
+    "--enable-decoder=av1",
+    "--enable-demuxer=aac,mov",
+    "--enable-decoder=aac",
+    "--enable-demuxer=h263,avi",
+    "--enable-muxer=h263",
+    "--enable-decoder=h263",
+    "--enable-parser=h263",
+    "--enable-demuxer=h261",
+    "--enable-muxer=h261",
+    "--enable-decoder=h261",
+    "--enable-parser=h261",
+    "--enable-demuxer=mjpeg",
+    "--enable-muxer=mjpeg",
+    "--enable-decoder=mjpeg",
+    "--enable-parser=mjpeg",
+    "--enable-version3",
+    "--enable-zlib",
+    "--enable-sdl2",
+    "--enable-ffplay",
+    "--enable-filter=ashowinfo,showinfo"
+  ],
+  "profiles": {
+    "game": [
+      "--enable-gpl",
+      "--enable-decoder=adpcm_n64,adpcm_ima_hvqm2,adpcm_ima_hvqm4,adpcm_ima_magix,adpcm_ima_dat4,adpcm_ima_mtf"
+    ]
+  }
+}
