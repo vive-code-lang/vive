@@ -1,0 +1,90 @@
+import storage
+
+# Apply the same mask to each little-endian 16-bit element of a mutable span.
+proc byte_xor_u16le in data:mutbytes mask:word ok = err =
+  locals left:word at:word pattern:word bits:word value:word
+  le mask 65535 ?
+  bytes.len left data
+  and bits left 1
+  eq bits 0 ?
+  mul pattern mask 0x0001000100010001
+  set at 0
+words: lt left 8 -> tail wide
+wide: bytes.read value data at u64le ?
+  xor value value pattern
+  bytes.write data at u64le value ?
+  add at at 8
+  sub left left 8
+  jump words
+tail: eq left 0 -> done half
+half: bytes.read value data at u16le ?
+  xor value value mask
+  bytes.write data at u16le value ?
+  add at at 2
+  sub left left 2
+  jump tail
+done: return ok
+end
+
+# Copy little-endian 16-bit elements into the destination prefix and xor each
+# with the mask. All size checks precede the first write.
+proc byte_xor_copy_u16le in src:bytes dst:mutbytes mask:word count?:word ok = count err =
+  locals size:word room:word left:word at:word pattern:word bits:word value:word
+  le mask 65535 ?
+  bytes.len size src
+  bytes.len room dst
+  le size room ?
+  and bits size 1
+  eq bits 0 ?
+  mul pattern mask 0x0001000100010001
+  set left size
+  set at 0
+words: lt left 8 -> tail wide
+wide: bytes.read value src at u64le ?
+  xor value value pattern
+  bytes.write dst at u64le value ?
+  add at at 8
+  sub left left 8
+  jump words
+tail: eq left 0 -> done half
+half: bytes.read value src at u16le ?
+  xor value value mask
+  bytes.write dst at u16le value ?
+  add at at 2
+  sub left left 2
+  jump tail
+done: set count size
+  return ok
+end
+
+# Repeat a byte mask, including a trailing byte on an odd-length span.
+proc byte_xor in data:mutbytes mask:word ok = err =
+  locals size:word pairs:word pair_mask:word value:word
+  le mask 255 ?
+  bytes.len size data
+  and pairs size 0xfffffffffffffffe
+  mul pair_mask mask 257
+  call byte_xor_u16le data[0,pairs] pair_mask ?
+  eq pairs size -> done tail
+tail: bytes.read value data pairs u8 ?
+  xor value value mask
+  bytes.write data pairs u8 value ?
+done: return ok
+end
+
+proc byte_xor_copy in src:bytes dst:mutbytes mask:word count?:word ok = count err =
+  locals size:word room:word pairs:word pair_mask:word written?:word value:word
+  le mask 255 ?
+  bytes.len size src
+  bytes.len room dst
+  le size room ?
+  and pairs size 0xfffffffffffffffe
+  mul pair_mask mask 257
+  call byte_xor_copy_u16le src[0,pairs] dst[0,pairs] pair_mask written ?
+  eq pairs size -> done tail
+tail: bytes.read value src pairs u8 ?
+  xor value value mask
+  bytes.write dst pairs u8 value ?
+done: set count size
+  return ok
+end

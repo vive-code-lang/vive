@@ -1,0 +1,2933 @@
+{
+  "receiver": "fits-signed16",
+  "measured": "2026-11-02",
+  "platform": "Intel Xeon Platinum 8573C, Linux x86_64, Clang 18",
+  "cpu": 79,
+  "ffmpeg": [
+    "8.1.1 official release",
+    "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  ],
+  "runs": {
+    "smoke": {
+      "cpu": 79,
+      "elapsed_seconds": 1.66,
+      "warmups": 0,
+      "jobs": [
+        {
+          "name": "row-instructions-and-branches",
+          "units": 524288,
+          "unit": "marked pixel",
+          "reference": "scalar",
+          "rounds": 1,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "fixed": 524288,
+            "quad": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "marked_pixels": 524288,
+              "guest_instructions": 6843392,
+              "conditional_branches": 528384,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "r56": {
+              "marked_pixels": 524288,
+              "guest_instructions": 24736768,
+              "conditional_branches": 5258240,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "fixed": {
+              "marked_pixels": 524288,
+              "guest_instructions": 9477120,
+              "conditional_branches": 1583104,
+              "conditional_mispredictions": 1030,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "quad": {
+              "marked_pixels": 524288,
+              "guest_instructions": 7946240,
+              "conditional_branches": 802816,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "candidate": {
+              "marked_pixels": 524288,
+              "guest_instructions": 8985600,
+              "conditional_branches": 1588224,
+              "conditional_mispredictions": 1036,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            }
+          }
+        }
+      ]
+    },
+    "default": {
+      "cpu": 79,
+      "elapsed_seconds": 9.719,
+      "warmups": 0,
+      "jobs": [
+        {
+          "name": "official-signed16-row",
+          "units": 16,
+          "unit": "frame",
+          "reference": "scalar",
+          "rounds": 2,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 192664.1875
+            },
+            "r56": {
+              "paired_operation_ratio": 3.750457,
+              "operation_ns_per_unit": 722463.6875
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.379383,
+              "operation_ns_per_unit": 265743.3125
+            }
+          }
+        },
+        {
+          "name": "official-signed16-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 288963.6875
+            },
+            "r56": {
+              "paired_operation_ratio": 2.546219,
+              "operation_ns_per_unit": 735768.6875
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.86432,
+              "operation_ns_per_unit": 249756.4375
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.035928,
+              "operation_ns_per_unit": 299345.9375
+            }
+          }
+        },
+        {
+          "name": "official-signed16-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 4519778.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.419994,
+              "operation_ns_per_unit": 6519804.5
+            },
+            "matched-c": {
+              "paired_operation_ratio": 1.190936,
+              "operation_ns_per_unit": 5477395.0
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.15769,
+              "operation_ns_per_unit": 5325205.5
+            }
+          }
+        },
+        {
+          "name": "official-signed16-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 4080135.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.212514,
+              "operation_ns_per_unit": 4947087.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.958481,
+              "operation_ns_per_unit": 3910596.0
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.006684,
+              "operation_ns_per_unit": 4107618.5
+            }
+          }
+        },
+        {
+          "name": "git-signed16-row",
+          "units": 16,
+          "unit": "frame",
+          "reference": "scalar",
+          "rounds": 2,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 195365.84375
+            },
+            "r56": {
+              "paired_operation_ratio": 3.529616,
+              "operation_ns_per_unit": 689565.65625
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.380742,
+              "operation_ns_per_unit": 269749.84375
+            }
+          }
+        },
+        {
+          "name": "git-signed16-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 281402.1875
+            },
+            "r56": {
+              "paired_operation_ratio": 2.589062,
+              "operation_ns_per_unit": 728567.125
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.867909,
+              "operation_ns_per_unit": 244229.8125
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.06658,
+              "operation_ns_per_unit": 300137.75
+            }
+          }
+        },
+        {
+          "name": "git-signed16-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 4497492.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.200685,
+              "operation_ns_per_unit": 5399053.5
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.949832,
+              "operation_ns_per_unit": 4270317.0
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.019364,
+              "operation_ns_per_unit": 4606236.0
+            }
+          }
+        },
+        {
+          "name": "git-signed16-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 4124744.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.247209,
+              "operation_ns_per_unit": 5125901.5
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.94588,
+              "operation_ns_per_unit": 3888501.5
+            },
+            "candidate": {
+              "paired_operation_ratio": 0.964124,
+              "operation_ns_per_unit": 3966432.0
+            }
+          }
+        },
+        {
+          "name": "row-variants",
+          "units": 16,
+          "unit": "frame",
+          "reference": "scalar",
+          "rounds": 2,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "fixed": 524288,
+            "quad": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 198918.0
+            },
+            "r56": {
+              "paired_operation_ratio": 3.531783,
+              "operation_ns_per_unit": 702411.3125
+            },
+            "fixed": {
+              "paired_operation_ratio": 1.405522,
+              "operation_ns_per_unit": 279562.78125
+            },
+            "quad": {
+              "paired_operation_ratio": 1.462238,
+              "operation_ns_per_unit": 290868.09375
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.326909,
+              "operation_ns_per_unit": 263945.96875
+            }
+          }
+        },
+        {
+          "name": "row-instructions-and-branches",
+          "units": 524288,
+          "unit": "marked pixel",
+          "reference": "scalar",
+          "rounds": 2,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "fixed": 524288,
+            "quad": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "marked_pixels": 524288,
+              "guest_instructions": 6843392,
+              "conditional_branches": 528384,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "r56": {
+              "marked_pixels": 524288,
+              "guest_instructions": 24736768,
+              "conditional_branches": 5258240,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "fixed": {
+              "marked_pixels": 524288,
+              "guest_instructions": 9477120,
+              "conditional_branches": 1583104,
+              "conditional_mispredictions": 1030,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "quad": {
+              "marked_pixels": 524288,
+              "guest_instructions": 7946240,
+              "conditional_branches": 802816,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "candidate": {
+              "marked_pixels": 524288,
+              "guest_instructions": 8985600,
+              "conditional_branches": 1588224,
+              "conditional_mispredictions": 1036,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2603.0625
+            },
+            "r56": {
+              "paired_operation_ratio": 0.890278,
+              "operation_ns_per_unit": 2317.5625
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 2880,
+            "r56": 2880
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 474.25
+            },
+            "r56": {
+              "paired_operation_ratio": 1.103276,
+              "operation_ns_per_unit": 523.1875
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 2880,
+            "r56": 2880
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 442.625
+            },
+            "r56": {
+              "paired_operation_ratio": 1.101499,
+              "operation_ns_per_unit": 487.5625
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1650152.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.99705,
+              "operation_ns_per_unit": 1645255.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1598200.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.000889,
+              "operation_ns_per_unit": 1599026.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 5708.75
+            },
+            "r56": {
+              "paired_operation_ratio": 0.80834,
+              "operation_ns_per_unit": 4614.375
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 5760,
+            "r56": 5760
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1648.0625
+            },
+            "r56": {
+              "paired_operation_ratio": 0.569398,
+              "operation_ns_per_unit": 938.4375
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 5760,
+            "r56": 5760
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1640.4375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.592673,
+              "operation_ns_per_unit": 972.125
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1649179.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.005966,
+              "operation_ns_per_unit": 1658583.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1657636.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.972954,
+              "operation_ns_per_unit": 1609676.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-float-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2902.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.00508,
+              "operation_ns_per_unit": 2917.0625
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-float-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1562362.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.958295,
+              "operation_ns_per_unit": 1497187.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-float-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1576647.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.972801,
+              "operation_ns_per_unit": 1533772.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 48076.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.119602,
+              "operation_ns_per_unit": 5750.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2483.75
+            },
+            "r56": {
+              "paired_operation_ratio": 1.035428,
+              "operation_ns_per_unit": 2571.6875
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2493.125
+            },
+            "r56": {
+              "paired_operation_ratio": 0.642877,
+              "operation_ns_per_unit": 1602.9375
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1817336.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.959645,
+              "operation_ns_per_unit": 1743971.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1893138.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.935693,
+              "operation_ns_per_unit": 1770101.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 325602.6875
+            },
+            "r56": {
+              "paired_operation_ratio": 0.541953,
+              "operation_ns_per_unit": 176450.4375
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 133550.375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.268697,
+              "operation_ns_per_unit": 35871.3125
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 121291.9375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.353484,
+              "operation_ns_per_unit": 42769.375
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3599368.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.92262,
+              "operation_ns_per_unit": 3320881.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3898476.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.892181,
+              "operation_ns_per_unit": 3477893.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-float-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 105534.125
+            },
+            "r56": {
+              "paired_operation_ratio": 1.175847,
+              "operation_ns_per_unit": 123742.6875
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-float-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2196423.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.970903,
+              "operation_ns_per_unit": 2132451.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-float-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2270140.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.067434,
+              "operation_ns_per_unit": 2423450.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2611.6875
+            },
+            "r56": {
+              "paired_operation_ratio": 0.880679,
+              "operation_ns_per_unit": 2299.375
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 2880,
+            "r56": 2880
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 449.3125
+            },
+            "r56": {
+              "paired_operation_ratio": 1.138617,
+              "operation_ns_per_unit": 511.375
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 2880,
+            "r56": 2880
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 453.9375
+            },
+            "r56": {
+              "paired_operation_ratio": 1.099494,
+              "operation_ns_per_unit": 498.4375
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1620175.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.994171,
+              "operation_ns_per_unit": 1610746.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1625107.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.972492,
+              "operation_ns_per_unit": 1579080.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 5758.625
+            },
+            "r56": {
+              "paired_operation_ratio": 0.824153,
+              "operation_ns_per_unit": 4745.9375
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 5760,
+            "r56": 5760
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1648.5625
+            },
+            "r56": {
+              "paired_operation_ratio": 0.56345,
+              "operation_ns_per_unit": 928.9375
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 5760,
+            "r56": 5760
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1652.6875
+            },
+            "r56": {
+              "paired_operation_ratio": 0.54188,
+              "operation_ns_per_unit": 895.5625
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1689354.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.973337,
+              "operation_ns_per_unit": 1642542.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1597540.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.007052,
+              "operation_ns_per_unit": 1608806.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-float-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2912.25
+            },
+            "r56": {
+              "paired_operation_ratio": 0.999952,
+              "operation_ns_per_unit": 2912.1875
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-float-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1585507.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.999827,
+              "operation_ns_per_unit": 1583942.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-float-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1567568.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.023166,
+              "operation_ns_per_unit": 1603795.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 47475.25
+            },
+            "r56": {
+              "paired_operation_ratio": 0.119008,
+              "operation_ns_per_unit": 5646.9375
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2486.875
+            },
+            "r56": {
+              "paired_operation_ratio": 1.05852,
+              "operation_ns_per_unit": 2632.1875
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2466.9375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.651606,
+              "operation_ns_per_unit": 1606.8125
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1821750.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.965135,
+              "operation_ns_per_unit": 1758154.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1844657.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.953286,
+              "operation_ns_per_unit": 1758319.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 322504.375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.557922,
+              "operation_ns_per_unit": 179944.875
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 140508.25
+            },
+            "r56": {
+              "paired_operation_ratio": 0.28143,
+              "operation_ns_per_unit": 39540.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 135778.875
+            },
+            "r56": {
+              "paired_operation_ratio": 0.315697,
+              "operation_ns_per_unit": 42787.3125
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3495647.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.906584,
+              "operation_ns_per_unit": 3168315.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3790282.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.945012,
+              "operation_ns_per_unit": 3582465.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-float-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 100205.625
+            },
+            "r56": {
+              "paired_operation_ratio": 1.227967,
+              "operation_ns_per_unit": 123035.8125
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-float-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2181595.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.031812,
+              "operation_ns_per_unit": 2250810.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-float-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 2,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2366600.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.024398,
+              "operation_ns_per_unit": 2424170.0
+            }
+          }
+        }
+      ]
+    },
+    "full": {
+      "cpu": 79,
+      "elapsed_seconds": 38.422,
+      "warmups": 1,
+      "jobs": [
+        {
+          "name": "official-signed16-row",
+          "units": 16,
+          "unit": "frame",
+          "reference": "scalar",
+          "rounds": 9,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 191926.625
+            },
+            "r56": {
+              "paired_operation_ratio": 3.587278,
+              "operation_ns_per_unit": 689488.4375
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.351435,
+              "operation_ns_per_unit": 259736.5625
+            }
+          }
+        },
+        {
+          "name": "official-signed16-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 280585.875
+            },
+            "r56": {
+              "paired_operation_ratio": 2.60812,
+              "operation_ns_per_unit": 733095.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.849527,
+              "operation_ns_per_unit": 237371.125
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.067154,
+              "operation_ns_per_unit": 300819.125
+            }
+          }
+        },
+        {
+          "name": "official-signed16-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3881278.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.26102,
+              "operation_ns_per_unit": 4860753.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 1.003467,
+              "operation_ns_per_unit": 3877193.0
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.032122,
+              "operation_ns_per_unit": 3967423.0
+            }
+          }
+        },
+        {
+          "name": "official-signed16-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 4321730.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.206128,
+              "operation_ns_per_unit": 5198841.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.952598,
+              "operation_ns_per_unit": 4156601.0
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.014384,
+              "operation_ns_per_unit": 4389965.0
+            }
+          }
+        },
+        {
+          "name": "git-signed16-row",
+          "units": 16,
+          "unit": "frame",
+          "reference": "scalar",
+          "rounds": 9,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 191681.8125
+            },
+            "r56": {
+              "paired_operation_ratio": 3.60521,
+              "operation_ns_per_unit": 690942.0625
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.358187,
+              "operation_ns_per_unit": 260297.875
+            }
+          }
+        },
+        {
+          "name": "git-signed16-registered",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 280140.375
+            },
+            "r56": {
+              "paired_operation_ratio": 2.618024,
+              "operation_ns_per_unit": 731430.25
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.837196,
+              "operation_ns_per_unit": 233934.0
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.065197,
+              "operation_ns_per_unit": 297500.5
+            }
+          }
+        },
+        {
+          "name": "git-signed16-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3882806.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.244818,
+              "operation_ns_per_unit": 4824155.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.982915,
+              "operation_ns_per_unit": 3851938.0
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.017019,
+              "operation_ns_per_unit": 3947676.0
+            }
+          }
+        },
+        {
+          "name": "git-signed16-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 524288,
+            "r56": 524288,
+            "matched-c": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 4104695.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.217186,
+              "operation_ns_per_unit": 5082677.0
+            },
+            "matched-c": {
+              "paired_operation_ratio": 0.97955,
+              "operation_ns_per_unit": 4039631.0
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.005016,
+              "operation_ns_per_unit": 4041807.0
+            }
+          }
+        },
+        {
+          "name": "row-variants",
+          "units": 16,
+          "unit": "frame",
+          "reference": "scalar",
+          "rounds": 9,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "fixed": 524288,
+            "quad": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 191718.5
+            },
+            "r56": {
+              "paired_operation_ratio": 3.595695,
+              "operation_ns_per_unit": 689930.5625
+            },
+            "fixed": {
+              "paired_operation_ratio": 1.424342,
+              "operation_ns_per_unit": 272117.375
+            },
+            "quad": {
+              "paired_operation_ratio": 1.470497,
+              "operation_ns_per_unit": 281921.5625
+            },
+            "candidate": {
+              "paired_operation_ratio": 1.360671,
+              "operation_ns_per_unit": 259647.6875
+            }
+          }
+        },
+        {
+          "name": "row-instructions-and-branches",
+          "units": 524288,
+          "unit": "marked pixel",
+          "reference": "scalar",
+          "rounds": 9,
+          "qualified_bytes": {
+            "scalar": 524288,
+            "r56": 524288,
+            "fixed": 524288,
+            "quad": 524288,
+            "candidate": 524288
+          },
+          "arms": {
+            "scalar": {
+              "marked_pixels": 524288,
+              "guest_instructions": 6843392,
+              "conditional_branches": 528384,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "r56": {
+              "marked_pixels": 524288,
+              "guest_instructions": 24736768,
+              "conditional_branches": 5258240,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "fixed": {
+              "marked_pixels": 524288,
+              "guest_instructions": 9477120,
+              "conditional_branches": 1583104,
+              "conditional_mispredictions": 1030,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "quad": {
+              "marked_pixels": 524288,
+              "guest_instructions": 7946240,
+              "conditional_branches": 802816,
+              "conditional_mispredictions": 1045,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            },
+            "candidate": {
+              "marked_pixels": 524288,
+              "guest_instructions": 8985600,
+              "conditional_branches": 1588224,
+              "conditional_mispredictions": 1036,
+              "indirect_branches": 0,
+              "indirect_mispredictions": 0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2658.125
+            },
+            "r56": {
+              "paired_operation_ratio": 0.855308,
+              "operation_ns_per_unit": 2297.75
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 2880,
+            "r56": 2880
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 453.25
+            },
+            "r56": {
+              "paired_operation_ratio": 1.183476,
+              "operation_ns_per_unit": 518.75
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 2880,
+            "r56": 2880
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 456.375
+            },
+            "r56": {
+              "paired_operation_ratio": 1.107003,
+              "operation_ns_per_unit": 529.75
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1534678.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.99724,
+              "operation_ns_per_unit": 1543157.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gray-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1514755.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.008984,
+              "operation_ns_per_unit": 1534593.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 5821.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.809539,
+              "operation_ns_per_unit": 4707.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 5760,
+            "r56": 5760
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1640.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.596569,
+              "operation_ns_per_unit": 973.75
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 5760,
+            "r56": 5760
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1637.375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.583744,
+              "operation_ns_per_unit": 961.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1580179.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.014842,
+              "operation_ns_per_unit": 1589764.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-gbrap16be-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1544478.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.983475,
+              "operation_ns_per_unit": 1524584.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-float-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2918.625
+            },
+            "r56": {
+              "paired_operation_ratio": 1.025873,
+              "operation_ns_per_unit": 2947.75
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-float-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1544564.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.009315,
+              "operation_ns_per_unit": 1574488.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-31-float-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1568194.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.036024,
+              "operation_ns_per_unit": 1592835.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 46510.25
+            },
+            "r56": {
+              "paired_operation_ratio": 0.125199,
+              "operation_ns_per_unit": 5920.75
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2495.75
+            },
+            "r56": {
+              "paired_operation_ratio": 1.056596,
+              "operation_ns_per_unit": 2624.875
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2492.25
+            },
+            "r56": {
+              "paired_operation_ratio": 0.644227,
+              "operation_ns_per_unit": 1613.5
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1815589.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.974999,
+              "operation_ns_per_unit": 1734128.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gray-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1843807.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.963339,
+              "operation_ns_per_unit": 1780823.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 324246.75
+            },
+            "r56": {
+              "paired_operation_ratio": 0.541386,
+              "operation_ns_per_unit": 175696.875
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 134781.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.341422,
+              "operation_ns_per_unit": 41122.625
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 134992.875
+            },
+            "r56": {
+              "paired_operation_ratio": 0.316747,
+              "operation_ns_per_unit": 42880.25
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3295047.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.909586,
+              "operation_ns_per_unit": 2988636.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-gbrap16be-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3486160.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.920005,
+              "operation_ns_per_unit": 3154935.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-float-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 99467.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.233443,
+              "operation_ns_per_unit": 124506.875
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-float-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1970321.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.020978,
+              "operation_ns_per_unit": 2013727.0
+            }
+          }
+        },
+        {
+          "name": "official-r56-general-320-float-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2120089.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.019729,
+              "operation_ns_per_unit": 2171131.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2617.375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.88684,
+              "operation_ns_per_unit": 2336.125
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 2880,
+            "r56": 2880
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 446.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.090426,
+              "operation_ns_per_unit": 486.875
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 2880,
+            "r56": 2880
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 448.375
+            },
+            "r56": {
+              "paired_operation_ratio": 1.176667,
+              "operation_ns_per_unit": 529.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1553025.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.013531,
+              "operation_ns_per_unit": 1566191.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gray-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 527,
+            "r56": 527
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1561796.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.990352,
+              "operation_ns_per_unit": 1563694.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 5798.375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.809857,
+              "operation_ns_per_unit": 4686.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 5760,
+            "r56": 5760
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1661.75
+            },
+            "r56": {
+              "paired_operation_ratio": 0.580561,
+              "operation_ns_per_unit": 963.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 5760,
+            "r56": 5760
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1657.5
+            },
+            "r56": {
+              "paired_operation_ratio": 0.586427,
+              "operation_ns_per_unit": 963.875
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1614970.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.992007,
+              "operation_ns_per_unit": 1608665.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-gbrap16be-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 4216,
+            "r56": 4216
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1563835.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.018968,
+              "operation_ns_per_unit": 1613083.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-float-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2922.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.998871,
+              "operation_ns_per_unit": 2962.875
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-float-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1479846.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.018286,
+              "operation_ns_per_unit": 1507310.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-31-float-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 1054,
+            "r56": 1054
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1555302.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.989647,
+              "operation_ns_per_unit": 1532847.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 46418.375
+            },
+            "r56": {
+              "paired_operation_ratio": 0.123111,
+              "operation_ns_per_unit": 5754.75
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2487.5
+            },
+            "r56": {
+              "paired_operation_ratio": 1.044322,
+              "operation_ns_per_unit": 2605.625
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2493.75
+            },
+            "r56": {
+              "paired_operation_ratio": 0.647316,
+              "operation_ns_per_unit": 1614.375
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1753220.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.962697,
+              "operation_ns_per_unit": 1687498.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gray-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 57600,
+            "r56": 57600
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 1810250.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.960532,
+              "operation_ns_per_unit": 1741519.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 324044.75
+            },
+            "r56": {
+              "paired_operation_ratio": 0.541616,
+              "operation_ns_per_unit": 175379.5
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-encode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 116589.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.333982,
+              "operation_ns_per_unit": 38556.25
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-encode-stride1",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 123271.625
+            },
+            "r56": {
+              "paired_operation_ratio": 0.346222,
+              "operation_ns_per_unit": 42762.75
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3243003.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.915044,
+              "operation_ns_per_unit": 3003900.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-gbrap16be-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 460800,
+            "r56": 460800
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 3527954.0
+            },
+            "r56": {
+              "paired_operation_ratio": 0.917587,
+              "operation_ns_per_unit": 3224329.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-float-decode-stride0",
+          "units": 8,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 99508.875
+            },
+            "r56": {
+              "paired_operation_ratio": 1.242233,
+              "operation_ns_per_unit": 122994.75
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-float-file",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2003923.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.058274,
+              "operation_ns_per_unit": 2138458.0
+            }
+          }
+        },
+        {
+          "name": "git-r56-general-320-float-stdin",
+          "units": 1,
+          "unit": "frame",
+          "reference": "stock",
+          "rounds": 9,
+          "qualified_bytes": {
+            "stock": 115200,
+            "r56": 115200
+          },
+          "arms": {
+            "stock": {
+              "paired_operation_ratio": 1.0,
+              "operation_ns_per_unit": 2174604.0
+            },
+            "r56": {
+              "paired_operation_ratio": 1.026952,
+              "operation_ns_per_unit": 2268430.0
+            }
+          }
+        }
+      ]
+    }
+  }
+}

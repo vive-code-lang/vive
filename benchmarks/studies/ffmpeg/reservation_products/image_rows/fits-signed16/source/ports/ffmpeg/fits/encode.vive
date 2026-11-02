@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+import ../../../core/std/byte_xor.vive
+import ../../../core/std/strided_range.vive
+
+# The packet has an integral number of 2880-byte FITS records. AVPacket
+# reserves an additional AV_INPUT_BUFFER_PADDING_SIZE bytes after its size.
+proc fits_image_extent in w:word h:word planes:word depth:word row?:word plane?:word used?:word padded?:word ok = row plane used padded err =
+  locals blocks:word tail:word
+  stage results
+  lt 0 w ?
+  lt 0 h ?
+  eq depth 1 -> shape two
+two: eq depth 2 ?
+shape: eq planes 1 -> size rgb
+rgb: eq planes 3 -> size rgba
+rgba: eq planes 4 ?
+size: call byte_extent w depth 2147483583 row ?
+  call byte_extent h row 2147483583 plane ?
+  call byte_extent planes plane 2147483583 used ?
+  add blocks used 2879
+  divmod blocks tail blocks 2880 ?
+  mul padded blocks 2880
+  le padded 2147483583 ?
+  return ok
+end
+
+# first is the offset of the top display row in the owner's interval.
+# FITS serializes scanlines bottom first. A negative frame pitch makes
+# consecutive file rows consecutive in memory.
+proc fits_encode_plane in src:bytes dst:mutbytes first:word pitch:word row:word height:word depth:word ok = err =
+  locals n:word size:word ok_rows?:word count?:word at:word inpos:word outpos:word packed:word reverse:word
+  bytes.len n src
+  bytes.len size dst
+  call byte_extent height row size packed ?
+  eq size packed ?
+  lt 0 height ?
+  call byte_rows_within first n row height pitch ok_rows ?
+  eq ok_rows 1 ?
+  sub reverse 0 row
+  eq pitch reverse -> whole setup
+whole: sub at height 1
+  mul inpos at row
+  sub inpos first inpos
+  eq depth 1 -> bulk flip
+bulk: call byte_copy_into src[inpos,packed] dst ?
+  return ok
+flip: call byte_xor_copy_u16le src[inpos,packed] dst 128 count ?
+  return ok
+setup: sub at height 1
+  mul inpos at pitch
+  add inpos first inpos
+  set outpos 0
+  eq depth 1 -> move sign
+move: call byte_copy_into src[inpos,row] dst[outpos,row] ?
+  add outpos outpos row
+  eq outpos size -> done next_move
+next_move: sub inpos inpos pitch
+  jump move
+sign: call byte_xor_copy_u16le src[inpos,row] dst[outpos,row] 128 count ?
+  drop count
+  add outpos outpos row
+  eq outpos size -> done next_sign
+next_sign: sub inpos inpos pitch
+  jump sign
+done: return ok
+end
+
+proc fits_zero_tail in dst:mutbytes used:word ok = err =
+  locals n:word count:word
+  bytes.len n dst
+  le used n ?
+  sub count n used
+  call byte_fill dst used count 0 ?
+  return ok
+end

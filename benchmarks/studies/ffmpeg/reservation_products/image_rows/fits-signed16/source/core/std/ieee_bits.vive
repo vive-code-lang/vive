@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Classify the low 32 bits as a binary32 encoding. The upper word bits are ignored.
+proc f32_bits_is_finite in bits:word yes?:word ok = yes err =
+  locals exponent:word
+  and exponent bits 2139095040
+  select.eq yes exponent 2139095040 0 1
+  return ok
+end
+
+# The all-ones binary64 exponent covers both infinities and all NaN payloads.
+proc f64_bits_is_finite in bits:word yes?:word ok = yes err =
+  locals exponent:word
+  and exponent bits 9218868437227405312
+  select.eq yes exponent 9218868437227405312 0 1
+  return ok
+end
+
+# Finite magnitudes are ordered as unsigned words. Negative encodings reverse
+# that order. Both zero encodings compare equal and neither NaN compares true.
+proc f64_bits_ge in left:word right:word yes?:word ok = yes err =
+  locals a:word b:word
+  and a left 0x7fffffffffffffff
+  lt 0x7ff0000000000000 a -> miss right_nan
+right_nan: and b right 0x7fffffffffffffff
+  lt 0x7ff0000000000000 b -> miss zeros
+zeros: or a a b
+  eq a 0 -> hit sign
+sign: lt left 0x8000000000000000 -> positive negative
+positive: lt right 0x8000000000000000 -> ascending hit
+negative: lt right 0x8000000000000000 -> miss descending
+ascending: lt left right -> miss hit
+descending: lt right left -> miss hit
+hit: set yes 1
+  return ok
+miss: set yes 0
+  return ok
+end

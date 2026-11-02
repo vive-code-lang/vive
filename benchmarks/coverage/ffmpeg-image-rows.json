@@ -23,5 +23,34 @@
         "port-dpx-rows"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-fits-signed16",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/image_rows/fits-signed16/study.json",
+    "title": "FITS image-row specialization, registered frames and file/stdin commands",
+    "metrics": [
+      "row_ns_per_frame",
+      "registered_ns_per_frame",
+      "whole_process_wall_ns",
+      "marked_guest_instructions",
+      "conditional_branches",
+      "conditional_mispredictions",
+      "output_bytes",
+      "floating_exception_flags"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/image_rows/fits-signed16/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/image_rows/fits-signed16/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "The 512×512 signed-16 FATE image crosses the original checked row, a warmed AVCodec decoder and whole FFmpeg commands on file and stdin. The scalar, general, fixed-tag, four-way and candidate rows have marked Callgrind instruction and branch profiles. The earlier R56 general-image jobs retain 31×17 and 320×180 gray, four-plane and floating-point fixtures at the registered and command boundaries.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-fits-signed16"
+      ]
+    }
   }
 ]
