@@ -13,6 +13,7 @@ from av1 import media, products
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--full", action="store_true", help="measure all four marked regions with bounded inputs")
     p.add_argument("--events", choices=("build", "headers", "registered", "cli", "instructions", "time", "all"), default="all")
     p.add_argument("--original", action="store_true", help="use all original streams, histories, clock denominators and routes")
     p.add_argument("--issuers", type=Path, default=DEFAULT)

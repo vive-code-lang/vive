@@ -76,11 +76,14 @@ def observe(args, valid, frozen, historical):
     groups = {"r210": [p for p in valid if p.stem == "r210-source"], "fate": [p for p in valid if p.stem != "r210-source"]}
     rng = random.Random(args.seed)
     result = {"cpu": cpu, "sibling": sibling, "instructions": {}, "time": {}}
-    for context in (c for c in args.contexts if c in PRIMARY):
+    contexts = [c for c in args.contexts if c in PRIMARY]
+    all_marks = args.original or args.full or args.events == "instructions"
+    for context in contexts:
         root = args.build / "issued" / context
         for group, movies in groups.items():
             key = context + "/" + group
-            if args.events in ("instructions", "all"):
+            selected_mark = all_marks or (context == contexts[0] and group == "r210")
+            if args.events in ("instructions", "all") and selected_mark:
                 rows = {}
                 count = 16 if args.original else 2
                 for role in ("stock", "external", "local", "grouped", *frozen):

@@ -1,0 +1,143 @@
+{
+  "baseline_revision": "d29972927c8a8903f5a6def2b43d3eadb4a0a3b3",
+  "host": "INTEL(R) XEON(R) PLATINUM 8573C, Linux x86-64",
+  "cpu": 94,
+  "parked_sibling": 95,
+  "prepared_build": "original official/Git builtin/DVD SDKs with frozen b5df8260c and c6014b6e7 providers",
+  "seed": 20261102,
+  "normal_command_seconds": {
+    "first_broad_observation": 19.836364990100265,
+    "default": 3.318780821748078,
+    "full_bounded": 8.054025443270802
+  },
+  "warm_broad_phases_seconds": {
+    "resolve_issuer": 5.4e-05,
+    "prepare_media": 0.00025,
+    "direct_headers": 0.123949,
+    "registered": 0.465399,
+    "complete_commands": 0.468823,
+    "marked_callgrind_children": 6.304118,
+    "elapsed_cohorts": 0.330248,
+    "build_products": 0.0
+  },
+  "warm_broad_total_seconds": 7.701833350583911,
+  "warm_broad_remaining_seconds": 0.008992758579552174,
+  "measurement_note": "The first broad invocation recorded an outer wall only. The later phase measurements reused the previously built manifest and launched no compiler or linker.",
+  "complete_observations": {
+    "headers": 1685,
+    "accepted_headers": 809,
+    "refused_headers": 876,
+    "registered_calls": 288,
+    "cli_calls": 224,
+    "sdk_contexts": [
+      "official/builtin",
+      "git/dvd",
+      "official/dvd",
+      "git/builtin"
+    ],
+    "normal_marks": {
+      "official/builtin/r210": {
+        "stock": {
+          "guest_instructions": 2283,
+          "wire": [
+            3,
+            14,
+            2192,
+            2162,
+            50
+          ],
+          "repeats": 2,
+          "original_instructions": null
+        },
+        "external": {
+          "guest_instructions": 2341,
+          "wire": [
+            3,
+            14,
+            2192,
+            2162,
+            50
+          ],
+          "repeats": 2,
+          "original_instructions": null
+        },
+        "local": {
+          "guest_instructions": 1963,
+          "wire": [
+            3,
+            14,
+            2192,
+            2162,
+            50
+          ],
+          "repeats": 2,
+          "original_instructions": null
+        },
+        "grouped": {
+          "guest_instructions": 2383,
+          "wire": [
+            3,
+            14,
+            2192,
+            2162,
+            50
+          ],
+          "repeats": 2,
+          "original_instructions": null
+        },
+        "before": {
+          "guest_instructions": 1963,
+          "wire": [
+            3,
+            14,
+            2192,
+            2162,
+            50
+          ],
+          "repeats": 2,
+          "original_instructions": null
+        },
+        "after": {
+          "guest_instructions": 1963,
+          "wire": [
+            3,
+            14,
+            2192,
+            2162,
+            50
+          ],
+          "repeats": 2,
+          "original_instructions": null
+        }
+      }
+    },
+    "full_marked_regions": [
+      "official/builtin/r210",
+      "official/builtin/fate",
+      "git/dvd/r210",
+      "git/dvd/fate"
+    ],
+    "normal_accepted_blocks": {
+      "official/builtin/r210": {
+        "original": 3,
+        "frozen": 3
+      },
+      "official/builtin/fate": {
+        "original": 3,
+        "frozen": 3
+      },
+      "git/dvd/r210": {
+        "original": 3,
+        "frozen": 3
+      },
+      "git/dvd/fate": {
+        "original": 3,
+        "frozen": 3
+      }
+    },
+    "headers_registered_and_cli_outputs_equal": true,
+    "six_default_marked_ir_and_wire_equal_to_full": true,
+    "full_bounded_marks_equal_to_preceding_public_grid": true
+  },
+  "kernel": "6.2.0-1019-azure"
+}
