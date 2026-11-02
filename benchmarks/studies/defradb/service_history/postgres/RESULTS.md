@@ -26,7 +26,7 @@ The next table gives separate per-arm medians. Each pair is the first and second
 | Long grouped response, µs | 1,288 / 1,278 | 494 / 496 | 496 / 495 | 1,294 / 1,287 |
 | Long loopback SQL, µs | 609 / 607 | 540 / 540 | 541 / 540 | 607 / 608 |
 
-The two causal SQL cohorts measured another 4,320 requests each. The generic marked post program with the selected scanner used 3,071 guest instructions. Putting the post scanner in the selected program restored the original 57,648. [Reproduction commands](README.md)
+The two causal SQL cohorts measured another 4,320 requests each. The generic marked post program with the selected scanner used 3,071 guest instructions. Putting the post scanner in the selected program restored the original 57,648. The Rust lowering work is tracked in issue #181. [Reproduction commands](README.md) [Issue #181](https://github.com/vive-code-lang/vive/issues/181)
 
 ## Short-input placement
 
