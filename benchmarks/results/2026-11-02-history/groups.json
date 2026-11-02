@@ -58,5 +58,25 @@
       "signed-lane": "after.c",
       "hoisted-signed": "after.c"
     }
+  },
+  {
+    "key": "format_jfif",
+    "name": "jfif-cached",
+    "cases": [
+      "mjpeg-jfif-cached"
+    ],
+    "variants": {
+      "restore-copy": "after.c"
+    }
+  },
+  {
+    "key": "format_jfif_header",
+    "name": "jfif-header",
+    "cases": [
+      "mjpeg-jfif-build-header"
+    ],
+    "variants": {
+      "restore-copy": "after.c"
+    }
   }
 ]

@@ -1,0 +1,11 @@
+--- after.c
++++ restore-copy.c
+@@ -112,7 +112,7 @@
+ L5: if (s4 <= s10) goto L6; goto L23;
+ L6: s6 = UINT64_C(0); goto L7;
+ L7: s7 = UINT64_C(0); goto L8;
+-L8: if (s6 < s3) goto L9; goto L21;
++L8: if (s6 == 0 && s7 == 0 && s3 == a0.len && s3 <= a1.len) { vv_copy_disjoint(a1.data, a0.data, s3); s6 = s3; s7 = s3; goto L21; } if (s6 < s3) goto L9; goto L21;
+ L9: s8 = UINT64_C(0); goto L10;
+ L10: s9 = a0.data[s6]; goto L11;
+ L11: s9 = s9; goto L12;
