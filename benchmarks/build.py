@@ -60,7 +60,7 @@ def freeze_kernel(kernel, dest, source_dir, *, lake=None):
     if kernel.source_builder:
         # Historical generators sometimes import sibling modules with identical names.
         # Run each generator in its own interpreter, and keep its input common to all arms.
-        command([sys.executable, "-I", MODULE / "source_builder.py",
+        command([sys.executable, "-I", "-S", MODULE / "source_builder.py",
                  kernel.source_builder, ROOT, source_dir, dest],
                 env={**os.environ, "VIVE_BENCH_LAKE": str(lake)} if lake else None)
         entry = Path((source_dir / ".entry").read_text())

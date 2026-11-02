@@ -155,6 +155,6 @@ test-defradb-upstream:
 
 .PHONY: test-bench-unit
 test-bench-unit:
-	PYTHONPATH=. $(PYTHON) -m unittest discover -s benchmarks/tests
-	PYTHONPATH=. $(PYTHON) -m unittest discover -s benchmarks/studies/surface -p 'test_studies.py'
-	$(PYTHON) -I benchmarks/studies/ffmpeg/test_products.py
+	$(PYTHON) -E -S -m unittest discover -s benchmarks/tests
+	$(PYTHON) -E -S -m unittest discover -s benchmarks/studies/surface -p 'test_studies.py'
+	$(PYTHON) -I -S benchmarks/studies/ffmpeg/test_products.py
