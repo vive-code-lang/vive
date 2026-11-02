@@ -1,0 +1,533 @@
+{
+  "platform": "Linux x86-64 Intel Xeon Platinum 8573C",
+  "observer": "valgrind-3.22.0",
+  "source_and_held_issuer": "75888df90246ffdc046e7697d1ec7f1a38b68503",
+  "changed_issuer": "bd74b079933a3e71ae32c24660e84d95e992ab6d",
+  "runs": {
+    "quick-1": {
+      "outer_wall_seconds": 4.108480179,
+      "cpus": [
+        84,
+        86,
+        88,
+        90
+      ],
+      "workers": 4,
+      "rows": [
+        {
+          "case": "usage",
+          "role": "syntax-stock",
+          "argv": [
+            "nativeC"
+          ],
+          "pid": 3459510,
+          "status": 2,
+          "guest_ir": 5835037,
+          "original_guest_ir": 6364224,
+          "stdout_bytes": 0,
+          "stderr_bytes": 267,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 0,
+            "inclusive_ir": 0
+          },
+          "original_template_parse_calls": 0,
+          "profile_process": {
+            "wall_ns": 2181351378,
+            "child_user_ns": 1731711000,
+            "child_system_ns": 51991000
+          }
+        },
+        {
+          "case": "usage",
+          "role": "syntax-current",
+          "argv": [
+            "nativeC"
+          ],
+          "pid": 3459512,
+          "status": 2,
+          "guest_ir": 5836067,
+          "original_guest_ir": 6365273,
+          "stdout_bytes": 0,
+          "stderr_bytes": 267,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 0,
+            "inclusive_ir": 0
+          },
+          "original_template_parse_calls": 0,
+          "profile_process": {
+            "wall_ns": 2579707018,
+            "child_user_ns": 1795892000,
+            "child_system_ns": 40086000
+          }
+        },
+        {
+          "case": "multi16",
+          "role": "syntax-stock",
+          "argv": [
+            "nativeC",
+            "export-local",
+            "core/bench/derived-keys/keys.vive",
+            "word_alias",
+            "vive_concurrent_key_0",
+            "packet_hash",
+            "vive_concurrent_key_1",
+            "empty_record",
+            "vive_concurrent_key_2",
+            "packet_equal",
+            "vive_concurrent_key_3",
+            "word_order",
+            "vive_concurrent_key_4",
+            "phantom",
+            "vive_concurrent_key_5",
+            "empty_owners",
+            "vive_concurrent_key_6",
+            "triple",
+            "vive_concurrent_key_7",
+            "word_alias",
+            "vive_concurrent_key_8",
+            "packet_hash",
+            "vive_concurrent_key_9",
+            "empty_record",
+            "vive_concurrent_key_10",
+            "packet_equal",
+            "vive_concurrent_key_11",
+            "word_order",
+            "vive_concurrent_key_12",
+            "phantom",
+            "vive_concurrent_key_13",
+            "empty_owners",
+            "vive_concurrent_key_14",
+            "triple",
+            "vive_concurrent_key_15"
+          ],
+          "pid": 3459511,
+          "status": 0,
+          "guest_ir": 53114618,
+          "original_guest_ir": 53451763,
+          "stdout_bytes": 64096,
+          "stderr_bytes": 0,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 1,
+            "inclusive_ir": 4492488
+          },
+          "original_template_parse_calls": 1,
+          "profile_process": {
+            "wall_ns": 3466548525,
+            "child_user_ns": 2660953000,
+            "child_system_ns": 72134000
+          }
+        },
+        {
+          "case": "multi16",
+          "role": "syntax-current",
+          "argv": [
+            "nativeC",
+            "export-local",
+            "core/bench/derived-keys/keys.vive",
+            "word_alias",
+            "vive_concurrent_key_0",
+            "packet_hash",
+            "vive_concurrent_key_1",
+            "empty_record",
+            "vive_concurrent_key_2",
+            "packet_equal",
+            "vive_concurrent_key_3",
+            "word_order",
+            "vive_concurrent_key_4",
+            "phantom",
+            "vive_concurrent_key_5",
+            "empty_owners",
+            "vive_concurrent_key_6",
+            "triple",
+            "vive_concurrent_key_7",
+            "word_alias",
+            "vive_concurrent_key_8",
+            "packet_hash",
+            "vive_concurrent_key_9",
+            "empty_record",
+            "vive_concurrent_key_10",
+            "packet_equal",
+            "vive_concurrent_key_11",
+            "word_order",
+            "vive_concurrent_key_12",
+            "phantom",
+            "vive_concurrent_key_13",
+            "empty_owners",
+            "vive_concurrent_key_14",
+            "triple",
+            "vive_concurrent_key_15"
+          ],
+          "pid": 3459513,
+          "status": 0,
+          "guest_ir": 52685329,
+          "original_guest_ir": 53472660,
+          "stdout_bytes": 64096,
+          "stderr_bytes": 0,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 1,
+            "inclusive_ir": 4492332
+          },
+          "original_template_parse_calls": 1,
+          "profile_process": {
+            "wall_ns": 3671532058,
+            "child_user_ns": 2688350000,
+            "child_system_ns": 71795000
+          }
+        }
+      ]
+    },
+    "quick-2": {
+      "outer_wall_seconds": 4.05908534,
+      "cpus": [
+        84,
+        86,
+        88,
+        90
+      ],
+      "workers": 4,
+      "rows": [
+        {
+          "case": "usage",
+          "role": "syntax-stock",
+          "argv": [
+            "nativeC"
+          ],
+          "pid": 3459643,
+          "status": 2,
+          "guest_ir": 5835037,
+          "original_guest_ir": 6364224,
+          "stdout_bytes": 0,
+          "stderr_bytes": 267,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 0,
+            "inclusive_ir": 0
+          },
+          "original_template_parse_calls": 0,
+          "profile_process": {
+            "wall_ns": 1945341335,
+            "child_user_ns": 1736376000,
+            "child_system_ns": 84018000
+          }
+        },
+        {
+          "case": "usage",
+          "role": "syntax-current",
+          "argv": [
+            "nativeC"
+          ],
+          "pid": 3459644,
+          "status": 2,
+          "guest_ir": 5832461,
+          "original_guest_ir": 6365273,
+          "stdout_bytes": 0,
+          "stderr_bytes": 267,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 0,
+            "inclusive_ir": 0
+          },
+          "original_template_parse_calls": 0,
+          "profile_process": {
+            "wall_ns": 2693019525,
+            "child_user_ns": 1773713000,
+            "child_system_ns": 72069000
+          }
+        },
+        {
+          "case": "multi16",
+          "role": "syntax-stock",
+          "argv": [
+            "nativeC",
+            "export-local",
+            "core/bench/derived-keys/keys.vive",
+            "word_alias",
+            "vive_concurrent_key_0",
+            "packet_hash",
+            "vive_concurrent_key_1",
+            "empty_record",
+            "vive_concurrent_key_2",
+            "packet_equal",
+            "vive_concurrent_key_3",
+            "word_order",
+            "vive_concurrent_key_4",
+            "phantom",
+            "vive_concurrent_key_5",
+            "empty_owners",
+            "vive_concurrent_key_6",
+            "triple",
+            "vive_concurrent_key_7",
+            "word_alias",
+            "vive_concurrent_key_8",
+            "packet_hash",
+            "vive_concurrent_key_9",
+            "empty_record",
+            "vive_concurrent_key_10",
+            "packet_equal",
+            "vive_concurrent_key_11",
+            "word_order",
+            "vive_concurrent_key_12",
+            "phantom",
+            "vive_concurrent_key_13",
+            "empty_owners",
+            "vive_concurrent_key_14",
+            "triple",
+            "vive_concurrent_key_15"
+          ],
+          "pid": 3459645,
+          "status": 0,
+          "guest_ir": 54019416,
+          "original_guest_ir": 53451763,
+          "stdout_bytes": 64096,
+          "stderr_bytes": 0,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 1,
+            "inclusive_ir": 4492488
+          },
+          "original_template_parse_calls": 1,
+          "profile_process": {
+            "wall_ns": 3321039919,
+            "child_user_ns": 2680994000,
+            "child_system_ns": 152056000
+          }
+        },
+        {
+          "case": "multi16",
+          "role": "syntax-current",
+          "argv": [
+            "nativeC",
+            "export-local",
+            "core/bench/derived-keys/keys.vive",
+            "word_alias",
+            "vive_concurrent_key_0",
+            "packet_hash",
+            "vive_concurrent_key_1",
+            "empty_record",
+            "vive_concurrent_key_2",
+            "packet_equal",
+            "vive_concurrent_key_3",
+            "word_order",
+            "vive_concurrent_key_4",
+            "phantom",
+            "vive_concurrent_key_5",
+            "empty_owners",
+            "vive_concurrent_key_6",
+            "triple",
+            "vive_concurrent_key_7",
+            "word_alias",
+            "vive_concurrent_key_8",
+            "packet_hash",
+            "vive_concurrent_key_9",
+            "empty_record",
+            "vive_concurrent_key_10",
+            "packet_equal",
+            "vive_concurrent_key_11",
+            "word_order",
+            "vive_concurrent_key_12",
+            "phantom",
+            "vive_concurrent_key_13",
+            "empty_owners",
+            "vive_concurrent_key_14",
+            "triple",
+            "vive_concurrent_key_15"
+          ],
+          "pid": 3459646,
+          "status": 0,
+          "guest_ir": 52547083,
+          "original_guest_ir": 53472660,
+          "stdout_bytes": 64096,
+          "stderr_bytes": 0,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 1,
+            "inclusive_ir": 4492418
+          },
+          "original_template_parse_calls": 1,
+          "profile_process": {
+            "wall_ns": 3654771154,
+            "child_user_ns": 2667419000,
+            "child_system_ns": 111975000
+          }
+        }
+      ]
+    },
+    "serial": {
+      "outer_wall_seconds": 21.85361953,
+      "cpus": [
+        84
+      ],
+      "workers": 1,
+      "rows": [
+        {
+          "case": "usage",
+          "role": "syntax-stock",
+          "argv": [
+            "nativeC"
+          ],
+          "pid": 3459863,
+          "status": 2,
+          "guest_ir": 5835023,
+          "original_guest_ir": 6364224,
+          "stdout_bytes": 0,
+          "stderr_bytes": 267,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 0,
+            "inclusive_ir": 0
+          },
+          "original_template_parse_calls": 0,
+          "profile_process": {
+            "wall_ns": 3617532452,
+            "child_user_ns": 2597299000,
+            "child_system_ns": 124062000
+          }
+        },
+        {
+          "case": "usage",
+          "role": "syntax-current",
+          "argv": [
+            "nativeC"
+          ],
+          "pid": 3459972,
+          "status": 2,
+          "guest_ir": 5836115,
+          "original_guest_ir": 6365273,
+          "stdout_bytes": 0,
+          "stderr_bytes": 267,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 0,
+            "inclusive_ir": 0
+          },
+          "original_template_parse_calls": 0,
+          "profile_process": {
+            "wall_ns": 4143545030,
+            "child_user_ns": 2670616000,
+            "child_system_ns": 91405000
+          }
+        },
+        {
+          "case": "multi16",
+          "role": "syntax-stock",
+          "argv": [
+            "nativeC",
+            "export-local",
+            "core/bench/derived-keys/keys.vive",
+            "word_alias",
+            "vive_concurrent_key_0",
+            "packet_hash",
+            "vive_concurrent_key_1",
+            "empty_record",
+            "vive_concurrent_key_2",
+            "packet_equal",
+            "vive_concurrent_key_3",
+            "word_order",
+            "vive_concurrent_key_4",
+            "phantom",
+            "vive_concurrent_key_5",
+            "empty_owners",
+            "vive_concurrent_key_6",
+            "triple",
+            "vive_concurrent_key_7",
+            "word_alias",
+            "vive_concurrent_key_8",
+            "packet_hash",
+            "vive_concurrent_key_9",
+            "empty_record",
+            "vive_concurrent_key_10",
+            "packet_equal",
+            "vive_concurrent_key_11",
+            "word_order",
+            "vive_concurrent_key_12",
+            "phantom",
+            "vive_concurrent_key_13",
+            "empty_owners",
+            "vive_concurrent_key_14",
+            "triple",
+            "vive_concurrent_key_15"
+          ],
+          "pid": 3460093,
+          "status": 0,
+          "guest_ir": 53082146,
+          "original_guest_ir": 53451763,
+          "stdout_bytes": 64096,
+          "stderr_bytes": 0,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 1,
+            "inclusive_ir": 4492488
+          },
+          "original_template_parse_calls": 1,
+          "profile_process": {
+            "wall_ns": 5488896220,
+            "child_user_ns": 4137485000,
+            "child_system_ns": 136180000
+          }
+        },
+        {
+          "case": "multi16",
+          "role": "syntax-current",
+          "argv": [
+            "nativeC",
+            "export-local",
+            "core/bench/derived-keys/keys.vive",
+            "word_alias",
+            "vive_concurrent_key_0",
+            "packet_hash",
+            "vive_concurrent_key_1",
+            "empty_record",
+            "vive_concurrent_key_2",
+            "packet_equal",
+            "vive_concurrent_key_3",
+            "word_order",
+            "vive_concurrent_key_4",
+            "phantom",
+            "vive_concurrent_key_5",
+            "empty_owners",
+            "vive_concurrent_key_6",
+            "triple",
+            "vive_concurrent_key_7",
+            "word_alias",
+            "vive_concurrent_key_8",
+            "packet_hash",
+            "vive_concurrent_key_9",
+            "empty_record",
+            "vive_concurrent_key_10",
+            "packet_equal",
+            "vive_concurrent_key_11",
+            "word_order",
+            "vive_concurrent_key_12",
+            "phantom",
+            "vive_concurrent_key_13",
+            "empty_owners",
+            "vive_concurrent_key_14",
+            "triple",
+            "vive_concurrent_key_15"
+          ],
+          "pid": 3460250,
+          "status": 0,
+          "guest_ir": 54034983,
+          "original_guest_ir": 53472660,
+          "stdout_bytes": 64096,
+          "stderr_bytes": 0,
+          "matches_original_output": true,
+          "template_parse": {
+            "calls": 1,
+            "inclusive_ir": 4492418
+          },
+          "original_template_parse_calls": 1,
+          "profile_process": {
+            "wall_ns": 5739378918,
+            "child_user_ns": 4239247000,
+            "child_system_ns": 219546000
+          }
+        }
+      ]
+    }
+  }
+}

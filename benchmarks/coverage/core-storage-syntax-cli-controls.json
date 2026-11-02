@@ -1,0 +1,30 @@
+[
+  {
+    "id": "core-storage-syntax-cli-controls",
+    "source": "75888df9:core/bench/derived-keys/keys.vive",
+    "title": "Storage-syntax compiler startup refusals and sixteen-root local C export",
+    "metrics": [
+      "whole compiler guest instructions",
+      "complete emitted C and usage diagnostics",
+      "storage-key library parser calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/storage_syntax_cli/original.json.gz",
+      "benchmarks/studies/core/storage_syntax_cli/run.py",
+      "benchmarks/studies/core/storage_syntax_cli/qualification-linux.json",
+      "benchmarks/studies/core/storage_syntax_cli/README.md"
+    ],
+    "cases": [],
+    "scope": "Two real compiler revisions each emit the same 16 local roots and run the no-argument usage path. The two successful emissions and the two status-2 refusals are measured separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/storage_syntax_cli/run.py"
+      ]
+    }
+  }
+]
