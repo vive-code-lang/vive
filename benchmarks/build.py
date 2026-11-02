@@ -28,7 +28,7 @@ def revision(root):
 
 
 def lake_for(core, requested):
-    requested = requested or shutil.which("lake")
+    requested = requested or os.environ.get("VIVE_BENCH_LAKE") or shutil.which("lake")
     if requested:
         return requested
     version = (core / "lean-toolchain").read_text().strip().split(":v")[-1]
@@ -42,7 +42,7 @@ def lake_for(core, requested):
     raise ValueError(f"Install Lean {version} with elan or pass --lake /path/to/lake")
 
 
-def freeze_kernel(kernel, dest, source_dir):
+def freeze_kernel(kernel, dest, source_dir, *, lake=None):
     dest.mkdir(parents=True, exist_ok=True)
     source_dir.mkdir()
     (source_dir / "repo").symlink_to(ROOT, target_is_directory=True)
@@ -61,7 +61,8 @@ def freeze_kernel(kernel, dest, source_dir):
         # Historical generators sometimes import sibling modules with identical names.
         # Run each generator in its own interpreter, and keep its input common to all arms.
         command([sys.executable, "-I", MODULE / "source_builder.py",
-                 kernel.source_builder, ROOT, source_dir, dest])
+                 kernel.source_builder, ROOT, source_dir, dest],
+                env={**os.environ, "VIVE_BENCH_LAKE": str(lake)} if lake else None)
         entry = Path((source_dir / ".entry").read_text())
     shutil.copyfile(entry, dest / "program.vive")
     return entry
@@ -76,10 +77,11 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
     meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"]))
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
     checkouts = {"before": before, "after": after} if before else {"after": after}
+    lakes = {arm: lake_for(checkout.resolve() / "core", lake) for arm, checkout in checkouts.items()}
     compilers = {}
     for arm, checkout in checkouts.items():
         core = checkout.resolve() / "core"
-        executable = lake_for(core, lake)
+        executable = lakes[arm]
         env = os.environ.copy()
         if os.path.dirname(executable):
             env["PATH"] = str(Path(executable).resolve().parent) + os.pathsep + env["PATH"]
@@ -100,7 +102,7 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
         def emit(key):
             k = kernels[key]
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
-            entry = freeze_kernel(k, dest, directory)
+            entry = freeze_kernel(k, dest, directory, lake=lakes["after"])
             trusted = [arg for p in k.trusted_modules for arg in ("--trust-foreign-module", ROOT / p)]
             for arm, (compiler, directive) in compilers.items():
                 unit = entry
