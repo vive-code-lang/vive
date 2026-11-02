@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ffmpeg-avi-opendml-allocation",
+    "source": "29203fb2a:ports/ffmpeg/avi/macos-public.json",
+    "title": "AVI/OpenDML stock AVIO and checked writer physical allocation",
+    "metrics": ["stock and checked st_blocks times 512 per file", "logical bytes compared", "registered packet and index observations"],
+    "evidence": ["ports/ffmpeg/avi/macos-public.json", "ports/ffmpeg/avi/macos-qualification.json", "benchmarks/studies/ffmpeg/avi_sparse/README.md", "benchmarks/studies/ffmpeg/avi_sparse/qualification-m5.json"],
+    "cases": [],
+    "scope": "A stock registered AVI muxer with the original sparse AVIO sink and both genuine checked command registrations write the complete 1 GiB logical rollover. The receiver compares every logical byte, observes file-system allocation independently and retains both historical stock/checked pairs.",
+    "replay": {"cwd": ".", "argv": ["python3", "-I", "-S", "-B", "benchmarks/studies/ffmpeg/avi_sparse/run.py"]}
+  }
+]

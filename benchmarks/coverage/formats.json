@@ -521,7 +521,8 @@
     "title": "Interleaved AVI and OpenDML indexes and stream copy",
     "metrics": [
       "correctness",
-      "authoring"
+      "authoring",
+      "physical file allocation"
     ],
     "evidence": [
       "ports/ffmpeg/avi/README.md",
@@ -530,9 +531,10 @@
       "ports/ffmpeg/avi/source-cost.json"
     ],
     "cases": [],
-    "scope": "Conformance and source cost. Public commands, complete media and source cost are retained separately from elapsed time. The bounded authoring study recounts all 11 AVI files and the original group totals in bytes, lines and both tokenizers.",
+    "scope": "The standalone and integrated public AVI commands wrote the same 1 GiB OpenDML logical output as the registered stock sparse AVIO writer. The original reports measured four physical file allocations. The allocation study reruns both writers, checks the complete logical bytes and observes st_blocks. The authoring study separately recounts all 11 AVI files and their group totals in bytes, lines and both tokenizers.",
     "studies": [
-      "ffmpeg-authoring-container-source"
+      "ffmpeg-authoring-container-source",
+      "ffmpeg-avi-opendml-allocation"
     ]
   },
   {
