@@ -131,5 +131,32 @@
         "port-masked-minmax"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-software-overlay",
+    "source": "work/2026-10-30/overlay-video-f89-ffmpeg-software-overlay",
+    "title": "Software overlay registered slice, graph and 12-frame film",
+    "metrics": [
+      "registered_slice_ns_per_blended_pixel",
+      "registered_graph_ns_per_blended_pixel",
+      "12_frame_cli_wall_ns",
+      "complete_framecrc"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/software-overlay/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/software-overlay/driver.py",
+      "42b4eb66d598f9ab44fc4e96e5c21d1abbfc3bad:ports/ffmpeg/avfilter/overlay/planar.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-graphs-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original x86 dispatched and repaired C and checked registrations blend the ten original software-overlay shapes. The wrapped ff_filter_execute and graph pull are timed separately. Optional 12-frame commands reconstruct the original FATE overlay stamp.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-software-overlay"
+      ]
+    }
   }
 ]
