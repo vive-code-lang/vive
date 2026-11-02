@@ -1,0 +1,107 @@
+diff --git a/core/std/strided_disjoint.vive b/core/std/strided_disjoint.vive
+--- a/core/std/strided_disjoint.vive
++++ b/core/std/strided_disjoint.vive
+@@ -1,29 +1,20 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import strided_range.vive
+ 
+-# The half-open address range covering rows in increasing address order.
+-# A read may have overlapping rows. Empty views touch no address.
+-proc byte_rows_end in base:word width:word rows:word pitch:word end?:word ok = end err =
++# Rows are described in increasing address order, by their lowest byte and
++# nonnegative pitch. Their half-open endpoint must fit in one machine word.
++private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+   locals limit:word valid?:word last:word span:word
+-  eq rows 0 -> empty bytes
+-bytes: eq width 0 -> empty bound
+-bound: lt pitch 0x8000000000000000 ?
+-  set limit 0xffffffffffffffff
++  lt pitch 0x8000000000000000 ?
++  le rows 1 -> extent separated
++separated: le width pitch ?
++extent: set limit 0xffffffffffffffff
+   call byte_rows_within base limit width rows pitch valid ?
+   eq valid 1 ?
+   sub last rows 1
+   mul span last pitch
+   add span span width
+   add end base span
+-  return ok
+-empty: set end base
+-  return ok
+-end
+-
+-private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+-  le rows 1 -> extent separated
+-separated: le width pitch ?
+-extent: call byte_rows_end base width rows pitch end ?
+   return ok
+ end
+ 
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,33 +2,28 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+     for name in ('values.h', 'allocation.h'):
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
