@@ -13,6 +13,12 @@ python3 benchmarks/studies/ffmpeg/reservation_products/prepare.py build FAMILY -
     --rounds 6 --cpu 4 --artifacts "$OUT"
 ```
 
+### Source and product directories
+
+Run the commands from a Git checkout of the suite. The runner records that checkout's revision. Staging writes under `$SOURCES/reservation-products`. Individual port sources go in `FAMILY/ROLE`, shared port sources in `shared/NAME` and compiler sources in `issuers/NAME`. Building writes the executables under `$CACHE/historical/reservation-products/FAMILY`, at the relative paths listed in the family's `study.json`.
+
+Use the same `--cache` and `--sources` paths when building and running. The runner defaults to `.research-cache/ffmpeg` in the parent of the common Git directory, so linked worktrees share a cache. Its default source directory is `$CACHE/historical/sources`. When a registered video, AVFilter or FFplay builder finds a skipped member patch, it preserves the old files and writes the repaired actor under `source-reissues/registered` beside them. The normal run finds that actor. Use `--arm NAME=/absolute/path` for an explicitly supplied executable and `--artifacts DIRECTORY` to retain the observations.
+
 A source role specifies a public Git `base`, the original `revision`, the required `files`, and an optional relative Git `patch`. A role may also supply a retained `directory` with the original project sources and notices when the original commit is unavailable in a public checkout. Keep each source revision and any recovered or substituted inputs explicit. Store source snapshots under `SOURCES/reservation-products/FAMILY/ROLE`. Build products under `CACHE/historical/reservation-products/FAMILY/`. The common stager preserves the repository and FFmpeg license notices. Source roles and shared issuer records can specify an ordered `patches` list to reuse an earlier source change. The stager applies each listed patch inside the same temporary checkout before installing the result.
 
 ```json
