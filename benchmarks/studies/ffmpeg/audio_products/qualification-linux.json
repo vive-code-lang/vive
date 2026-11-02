@@ -1,0 +1,1903 @@
+{
+  "platform": "Linux x86_64, Intel Xeon Platinum 8573C, Ubuntu Clang 18.1.3",
+  "process_cpu": 80,
+  "smt_peer": 81,
+  "issuance_cpu": 48,
+  "studies": {
+    "ffmpeg-registered-disc-pcm": {
+      "original_checked_cells": 32,
+      "cohorts": {
+        "bounded": {
+          "cells": 8,
+          "timed_processes": 160,
+          "warmup_processes": 32,
+          "rows": [
+            {
+              "name": "dvd-2ch-s16-65536-encode",
+              "output_bytes": 67584,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 1628896,
+                  "child_cpu_ns": 1499000
+                },
+                "owned": {
+                  "wall_ns": 1629670,
+                  "child_cpu_ns": 1512000
+                },
+                "reordered": {
+                  "wall_ns": 1637760,
+                  "child_cpu_ns": 1523000
+                },
+                "checked": {
+                  "wall_ns": 1653421,
+                  "child_cpu_ns": 1521000
+                }
+              }
+            },
+            {
+              "name": "dvd-2ch-s16-65536-decode",
+              "output_bytes": 65536,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 1718717,
+                  "child_cpu_ns": 1598000
+                },
+                "owned": {
+                  "wall_ns": 1741054,
+                  "child_cpu_ns": 1626000
+                },
+                "reordered": {
+                  "wall_ns": 1784518,
+                  "child_cpu_ns": 1667000
+                },
+                "checked": {
+                  "wall_ns": 1729690,
+                  "child_cpu_ns": 1614000
+                }
+              }
+            },
+            {
+              "name": "bluray-2ch-s16-65536-encode",
+              "output_bytes": 86016,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 1765551,
+                  "child_cpu_ns": 1648000
+                },
+                "owned": {
+                  "wall_ns": 1827211,
+                  "child_cpu_ns": 1715000
+                },
+                "reordered": {
+                  "wall_ns": 1803365,
+                  "child_cpu_ns": 1683000
+                },
+                "checked": {
+                  "wall_ns": 1824366,
+                  "child_cpu_ns": 1701000
+                }
+              }
+            },
+            {
+              "name": "bluray-2ch-s16-65536-decode",
+              "output_bytes": 66240,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 2295394,
+                  "child_cpu_ns": 2179000
+                },
+                "owned": {
+                  "wall_ns": 2369850,
+                  "child_cpu_ns": 2250000
+                },
+                "reordered": {
+                  "wall_ns": 2357954,
+                  "child_cpu_ns": 2239000
+                },
+                "checked": {
+                  "wall_ns": 2389942,
+                  "child_cpu_ns": 2266000
+                }
+              }
+            },
+            {
+              "name": "dvd-6ch-s24-65536-encode",
+              "output_bytes": 303104,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 4554395,
+                  "child_cpu_ns": 4297000
+                },
+                "owned": {
+                  "wall_ns": 4483727,
+                  "child_cpu_ns": 4361000
+                },
+                "reordered": {
+                  "wall_ns": 4517476,
+                  "child_cpu_ns": 4388000
+                },
+                "checked": {
+                  "wall_ns": 4483080,
+                  "child_cpu_ns": 4360000
+                }
+              }
+            },
+            {
+              "name": "dvd-6ch-s24-65536-decode",
+              "output_bytes": 393216,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 3111167,
+                  "child_cpu_ns": 2959000
+                },
+                "owned": {
+                  "wall_ns": 3183483,
+                  "child_cpu_ns": 3066000
+                },
+                "reordered": {
+                  "wall_ns": 3266232,
+                  "child_cpu_ns": 3132000
+                },
+                "checked": {
+                  "wall_ns": 3231199,
+                  "child_cpu_ns": 3102000
+                }
+              }
+            },
+            {
+              "name": "bluray-6ch-s24-65536-encode",
+              "output_bytes": 325632,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 1993200,
+                  "child_cpu_ns": 1864000
+                },
+                "owned": {
+                  "wall_ns": 2151322,
+                  "child_cpu_ns": 2018000
+                },
+                "reordered": {
+                  "wall_ns": 2105802,
+                  "child_cpu_ns": 1982000
+                },
+                "checked": {
+                  "wall_ns": 2134311,
+                  "child_cpu_ns": 2007000
+                }
+              }
+            },
+            {
+              "name": "bluray-6ch-s24-65536-decode",
+              "output_bytes": 397440,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 2422083,
+                  "child_cpu_ns": 2306000
+                },
+                "owned": {
+                  "wall_ns": 2533730,
+                  "child_cpu_ns": 2417000
+                },
+                "reordered": {
+                  "wall_ns": 2586534,
+                  "child_cpu_ns": 2469000
+                },
+                "checked": {
+                  "wall_ns": 2598884,
+                  "child_cpu_ns": 2454000
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ffmpeg-registered-s302m": {
+      "original_checked_cells": 48,
+      "cohorts": {
+        "bounded": {
+          "cells": 4,
+          "timed_processes": 60,
+          "warmup_processes": 12,
+          "rows": [
+            {
+              "name": "s302m-2ch-s16-65536-encode",
+              "output_bytes": 85916,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 1529060,
+                  "child_cpu_ns": 1412000
+                },
+                "owned": {
+                  "wall_ns": 1592206,
+                  "child_cpu_ns": 1456000
+                },
+                "checked": {
+                  "wall_ns": 1590061,
+                  "child_cpu_ns": 1467000
+                }
+              }
+            },
+            {
+              "name": "s302m-2ch-s16-65536-decode",
+              "output_bytes": 65536,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 2015310,
+                  "child_cpu_ns": 1900000
+                },
+                "owned": {
+                  "wall_ns": 2061763,
+                  "child_cpu_ns": 1943000
+                },
+                "checked": {
+                  "wall_ns": 2044949,
+                  "child_cpu_ns": 1927000
+                }
+              }
+            },
+            {
+              "name": "s302m-6ch-s24-65536-encode",
+              "output_bytes": 356636,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 1902926,
+                  "child_cpu_ns": 1778000
+                },
+                "owned": {
+                  "wall_ns": 2039859,
+                  "child_cpu_ns": 1915000
+                },
+                "checked": {
+                  "wall_ns": 2048514,
+                  "child_cpu_ns": 1928000
+                }
+              }
+            },
+            {
+              "name": "s302m-6ch-s24-65536-decode",
+              "output_bytes": 393216,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 3283949,
+                  "child_cpu_ns": 3165000
+                },
+                "owned": {
+                  "wall_ns": 3504341,
+                  "child_cpu_ns": 3328000
+                },
+                "checked": {
+                  "wall_ns": 3498798,
+                  "child_cpu_ns": 3360000
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ffmpeg-registered-daud": {
+      "original_checked_cells": 4,
+      "cohorts": {
+        "bounded": {
+          "cells": 2,
+          "timed_processes": 30,
+          "warmup_processes": 6,
+          "rows": [
+            {
+              "name": "daud-6ch-s16-65536-encode",
+              "output_bytes": 294948,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 1699138,
+                  "child_cpu_ns": 1577000
+                },
+                "previous": {
+                  "wall_ns": 1819192,
+                  "child_cpu_ns": 1695000
+                },
+                "checked": {
+                  "wall_ns": 1741118,
+                  "child_cpu_ns": 1614000
+                }
+              }
+            },
+            {
+              "name": "daud-6ch-s16-65536-decode",
+              "output_bytes": 196608,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 1744392,
+                  "child_cpu_ns": 1627000
+                },
+                "previous": {
+                  "wall_ns": 1846623,
+                  "child_cpu_ns": 1731000
+                },
+                "checked": {
+                  "wall_ns": 1779780,
+                  "child_cpu_ns": 1660000
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ffmpeg-wavpack-decode-corpus": {
+      "original_checked_cells": 12,
+      "cohorts": {
+        "bounded": {
+          "cells": 12,
+          "timed_processes": 216,
+          "warmup_processes": 72,
+          "rows": [
+            {
+              "name": "git/stereo17s",
+              "output_bytes": 176400,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 5974282,
+                  "child_cpu_ns": 5786000
+                },
+                "baseline": {
+                  "wall_ns": 6477504,
+                  "child_cpu_ns": 6360000
+                },
+                "range": {
+                  "wall_ns": 6574520,
+                  "child_cpu_ns": 6391000
+                },
+                "view": {
+                  "wall_ns": 6325267,
+                  "child_cpu_ns": 6190000
+                },
+                "channel": {
+                  "wall_ns": 6311364,
+                  "child_cpu_ns": 6197000
+                },
+                "flags": {
+                  "wall_ns": 6196109,
+                  "child_cpu_ns": 6064000
+                }
+              }
+            },
+            {
+              "name": "git/num_channels/mono_16bit_int.wv",
+              "output_bytes": 192000,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 11605961,
+                  "child_cpu_ns": 11435000
+                },
+                "baseline": {
+                  "wall_ns": 14992423,
+                  "child_cpu_ns": 14863000
+                },
+                "range": {
+                  "wall_ns": 14592596,
+                  "child_cpu_ns": 14430000
+                },
+                "view": {
+                  "wall_ns": 15639027,
+                  "child_cpu_ns": 15467000
+                },
+                "channel": {
+                  "wall_ns": 15664045,
+                  "child_cpu_ns": 15498000
+                },
+                "flags": {
+                  "wall_ns": 15398781,
+                  "child_cpu_ns": 15229000
+                }
+              }
+            },
+            {
+              "name": "git/lossy/4.0_24-bit.wv",
+              "output_bytes": 384000,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 12015096,
+                  "child_cpu_ns": 11845000
+                },
+                "baseline": {
+                  "wall_ns": 17201058,
+                  "child_cpu_ns": 17033000
+                },
+                "range": {
+                  "wall_ns": 16186510,
+                  "child_cpu_ns": 16014000
+                },
+                "view": {
+                  "wall_ns": 15066498,
+                  "child_cpu_ns": 14896000
+                },
+                "channel": {
+                  "wall_ns": 15006560,
+                  "child_cpu_ns": 14829000
+                },
+                "flags": {
+                  "wall_ns": 14910890,
+                  "child_cpu_ns": 14755000
+                }
+              }
+            },
+            {
+              "name": "git/lossy/2.0_32-bit_float.wv",
+              "output_bytes": 192000,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 6987313,
+                  "child_cpu_ns": 6822000
+                },
+                "baseline": {
+                  "wall_ns": 9330515,
+                  "child_cpu_ns": 9163000
+                },
+                "range": {
+                  "wall_ns": 9241688,
+                  "child_cpu_ns": 9110000
+                },
+                "view": {
+                  "wall_ns": 8682859,
+                  "child_cpu_ns": 8502000
+                },
+                "channel": {
+                  "wall_ns": 8572318,
+                  "child_cpu_ns": 8384000
+                },
+                "flags": {
+                  "wall_ns": 8450503,
+                  "child_cpu_ns": 8286000
+                }
+              }
+            },
+            {
+              "name": "git/special/false_stereo.wv",
+              "output_bytes": 176400,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 4240292,
+                  "child_cpu_ns": 4123000
+                },
+                "baseline": {
+                  "wall_ns": 4868832,
+                  "child_cpu_ns": 4753000
+                },
+                "range": {
+                  "wall_ns": 4873210,
+                  "child_cpu_ns": 4755000
+                },
+                "view": {
+                  "wall_ns": 4626999,
+                  "child_cpu_ns": 4504000
+                },
+                "channel": {
+                  "wall_ns": 4634174,
+                  "child_cpu_ns": 4471000
+                },
+                "flags": {
+                  "wall_ns": 4480405,
+                  "child_cpu_ns": 4363000
+                }
+              }
+            },
+            {
+              "name": "git/special/zero_lsbs.wv",
+              "output_bytes": 352800,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 15896156,
+                  "child_cpu_ns": 15705000
+                },
+                "baseline": {
+                  "wall_ns": 21046380,
+                  "child_cpu_ns": 20875000
+                },
+                "range": {
+                  "wall_ns": 21046653,
+                  "child_cpu_ns": 20869000
+                },
+                "view": {
+                  "wall_ns": 19236315,
+                  "child_cpu_ns": 19052000
+                },
+                "channel": {
+                  "wall_ns": 19125117,
+                  "child_cpu_ns": 18952000
+                },
+                "flags": {
+                  "wall_ns": 18879841,
+                  "child_cpu_ns": 18692000
+                }
+              }
+            },
+            {
+              "name": "official/stereo17s",
+              "output_bytes": 176400,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 5878092,
+                  "child_cpu_ns": 5762000
+                },
+                "baseline": {
+                  "wall_ns": 6648093,
+                  "child_cpu_ns": 6441000
+                },
+                "range": {
+                  "wall_ns": 6503340,
+                  "child_cpu_ns": 6384000
+                },
+                "view": {
+                  "wall_ns": 6326978,
+                  "child_cpu_ns": 6200000
+                },
+                "channel": {
+                  "wall_ns": 6301285,
+                  "child_cpu_ns": 6174000
+                },
+                "flags": {
+                  "wall_ns": 6250811,
+                  "child_cpu_ns": 6066000
+                }
+              }
+            },
+            {
+              "name": "official/num_channels/mono_16bit_int.wv",
+              "output_bytes": 192000,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 11655844,
+                  "child_cpu_ns": 11494000
+                },
+                "baseline": {
+                  "wall_ns": 15028143,
+                  "child_cpu_ns": 14851000
+                },
+                "range": {
+                  "wall_ns": 17515990,
+                  "child_cpu_ns": 17353000
+                },
+                "view": {
+                  "wall_ns": 15640201,
+                  "child_cpu_ns": 15478000
+                },
+                "channel": {
+                  "wall_ns": 15651750,
+                  "child_cpu_ns": 15473000
+                },
+                "flags": {
+                  "wall_ns": 15442583,
+                  "child_cpu_ns": 15265000
+                }
+              }
+            },
+            {
+              "name": "official/lossy/4.0_24-bit.wv",
+              "output_bytes": 384000,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 11905259,
+                  "child_cpu_ns": 11748000
+                },
+                "baseline": {
+                  "wall_ns": 17378631,
+                  "child_cpu_ns": 17201000
+                },
+                "range": {
+                  "wall_ns": 16298220,
+                  "child_cpu_ns": 16129000
+                },
+                "view": {
+                  "wall_ns": 15114248,
+                  "child_cpu_ns": 14943000
+                },
+                "channel": {
+                  "wall_ns": 14907629,
+                  "child_cpu_ns": 14733000
+                },
+                "flags": {
+                  "wall_ns": 14745470,
+                  "child_cpu_ns": 14577000
+                }
+              }
+            },
+            {
+              "name": "official/lossy/2.0_32-bit_float.wv",
+              "output_bytes": 192000,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 7000659,
+                  "child_cpu_ns": 6858000
+                },
+                "baseline": {
+                  "wall_ns": 9340252,
+                  "child_cpu_ns": 9166000
+                },
+                "range": {
+                  "wall_ns": 9570909,
+                  "child_cpu_ns": 9415000
+                },
+                "view": {
+                  "wall_ns": 8997828,
+                  "child_cpu_ns": 8754000
+                },
+                "channel": {
+                  "wall_ns": 8576498,
+                  "child_cpu_ns": 8393000
+                },
+                "flags": {
+                  "wall_ns": 8380009,
+                  "child_cpu_ns": 8262000
+                }
+              }
+            },
+            {
+              "name": "official/special/false_stereo.wv",
+              "output_bytes": 176400,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 4253678,
+                  "child_cpu_ns": 4126000
+                },
+                "baseline": {
+                  "wall_ns": 4848231,
+                  "child_cpu_ns": 4731000
+                },
+                "range": {
+                  "wall_ns": 4938831,
+                  "child_cpu_ns": 4729000
+                },
+                "view": {
+                  "wall_ns": 4623564,
+                  "child_cpu_ns": 4507000
+                },
+                "channel": {
+                  "wall_ns": 4600888,
+                  "child_cpu_ns": 4470000
+                },
+                "flags": {
+                  "wall_ns": 4518994,
+                  "child_cpu_ns": 4399000
+                }
+              }
+            },
+            {
+              "name": "official/special/zero_lsbs.wv",
+              "output_bytes": 352800,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 15846039,
+                  "child_cpu_ns": 15673000
+                },
+                "baseline": {
+                  "wall_ns": 21011995,
+                  "child_cpu_ns": 20824000
+                },
+                "range": {
+                  "wall_ns": 21111414,
+                  "child_cpu_ns": 20941000
+                },
+                "view": {
+                  "wall_ns": 19218259,
+                  "child_cpu_ns": 19079000
+                },
+                "channel": {
+                  "wall_ns": 19176212,
+                  "child_cpu_ns": 18962000
+                },
+                "flags": {
+                  "wall_ns": 18841092,
+                  "child_cpu_ns": 18707000
+                }
+              }
+            }
+          ]
+        },
+        "original": {
+          "cells": 12,
+          "timed_processes": 216,
+          "warmup_processes": 72,
+          "rows": [
+            {
+              "name": "git/stereo17s",
+              "output_bytes": 5965376,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 37140315,
+                  "child_cpu_ns": 36955000
+                },
+                "baseline": {
+                  "wall_ns": 42633244,
+                  "child_cpu_ns": 42481000
+                },
+                "range": {
+                  "wall_ns": 42093900,
+                  "child_cpu_ns": 41933000
+                },
+                "view": {
+                  "wall_ns": 40959897,
+                  "child_cpu_ns": 40659000
+                },
+                "channel": {
+                  "wall_ns": 40812364,
+                  "child_cpu_ns": 40602000
+                },
+                "flags": {
+                  "wall_ns": 39205931,
+                  "child_cpu_ns": 39061000
+                }
+              }
+            },
+            {
+              "name": "git/num_channels/mono_16bit_int.wv",
+              "output_bytes": 4595168,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 58336310,
+                  "child_cpu_ns": 58150000
+                },
+                "baseline": {
+                  "wall_ns": 76426264,
+                  "child_cpu_ns": 76239000
+                },
+                "range": {
+                  "wall_ns": 75077027,
+                  "child_cpu_ns": 74878000
+                },
+                "view": {
+                  "wall_ns": 66975554,
+                  "child_cpu_ns": 66774000
+                },
+                "channel": {
+                  "wall_ns": 66472109,
+                  "child_cpu_ns": 66282000
+                },
+                "flags": {
+                  "wall_ns": 65784623,
+                  "child_cpu_ns": 65601000
+                }
+              }
+            },
+            {
+              "name": "git/lossy/4.0_24-bit.wv",
+              "output_bytes": 18380672,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 120393498,
+                  "child_cpu_ns": 120179000
+                },
+                "baseline": {
+                  "wall_ns": 184989407,
+                  "child_cpu_ns": 184726000
+                },
+                "range": {
+                  "wall_ns": 174986474,
+                  "child_cpu_ns": 174771000
+                },
+                "view": {
+                  "wall_ns": 160072598,
+                  "child_cpu_ns": 159854000
+                },
+                "channel": {
+                  "wall_ns": 157071182,
+                  "child_cpu_ns": 156863000
+                },
+                "flags": {
+                  "wall_ns": 155027041,
+                  "child_cpu_ns": 154812000
+                }
+              }
+            },
+            {
+              "name": "git/lossy/2.0_32-bit_float.wv",
+              "output_bytes": 9190336,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 65780594,
+                  "child_cpu_ns": 65601000
+                },
+                "baseline": {
+                  "wall_ns": 93970922,
+                  "child_cpu_ns": 93783000
+                },
+                "range": {
+                  "wall_ns": 93812433,
+                  "child_cpu_ns": 93628000
+                },
+                "view": {
+                  "wall_ns": 86445197,
+                  "child_cpu_ns": 86264000
+                },
+                "channel": {
+                  "wall_ns": 84927516,
+                  "child_cpu_ns": 84740000
+                },
+                "flags": {
+                  "wall_ns": 83787125,
+                  "child_cpu_ns": 83606000
+                }
+              }
+            },
+            {
+              "name": "git/special/false_stereo.wv",
+              "output_bytes": 8707464,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 38703753,
+                  "child_cpu_ns": 38530000
+                },
+                "baseline": {
+                  "wall_ns": 47040076,
+                  "child_cpu_ns": 46869000
+                },
+                "range": {
+                  "wall_ns": 46891068,
+                  "child_cpu_ns": 46731000
+                },
+                "view": {
+                  "wall_ns": 43254904,
+                  "child_cpu_ns": 43044000
+                },
+                "channel": {
+                  "wall_ns": 43018771,
+                  "child_cpu_ns": 42890000
+                },
+                "flags": {
+                  "wall_ns": 42323410,
+                  "child_cpu_ns": 42116000
+                }
+              }
+            },
+            {
+              "name": "git/special/zero_lsbs.wv",
+              "output_bytes": 8681088,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 92379783,
+                  "child_cpu_ns": 92170000
+                },
+                "baseline": {
+                  "wall_ns": 124006473,
+                  "child_cpu_ns": 123742000
+                },
+                "range": {
+                  "wall_ns": 123679356,
+                  "child_cpu_ns": 123453000
+                },
+                "view": {
+                  "wall_ns": 112473979,
+                  "child_cpu_ns": 112280000
+                },
+                "channel": {
+                  "wall_ns": 112066584,
+                  "child_cpu_ns": 111875000
+                },
+                "flags": {
+                  "wall_ns": 110488002,
+                  "child_cpu_ns": 110303000
+                }
+              }
+            },
+            {
+              "name": "official/stereo17s",
+              "output_bytes": 5965376,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 36521049,
+                  "child_cpu_ns": 36344000
+                },
+                "baseline": {
+                  "wall_ns": 41410485,
+                  "child_cpu_ns": 41278000
+                },
+                "range": {
+                  "wall_ns": 41715628,
+                  "child_cpu_ns": 41502000
+                },
+                "view": {
+                  "wall_ns": 40086222,
+                  "child_cpu_ns": 39955000
+                },
+                "channel": {
+                  "wall_ns": 39953700,
+                  "child_cpu_ns": 39737000
+                },
+                "flags": {
+                  "wall_ns": 38728654,
+                  "child_cpu_ns": 38595000
+                }
+              }
+            },
+            {
+              "name": "official/num_channels/mono_16bit_int.wv",
+              "output_bytes": 4595168,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 57961894,
+                  "child_cpu_ns": 57773000
+                },
+                "baseline": {
+                  "wall_ns": 76539573,
+                  "child_cpu_ns": 76362000
+                },
+                "range": {
+                  "wall_ns": 75088661,
+                  "child_cpu_ns": 74909000
+                },
+                "view": {
+                  "wall_ns": 66415322,
+                  "child_cpu_ns": 66230000
+                },
+                "channel": {
+                  "wall_ns": 66537370,
+                  "child_cpu_ns": 66352000
+                },
+                "flags": {
+                  "wall_ns": 65323826,
+                  "child_cpu_ns": 65145000
+                }
+              }
+            },
+            {
+              "name": "official/lossy/4.0_24-bit.wv",
+              "output_bytes": 18380672,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 120714380,
+                  "child_cpu_ns": 120434000
+                },
+                "baseline": {
+                  "wall_ns": 185064651,
+                  "child_cpu_ns": 184779000
+                },
+                "range": {
+                  "wall_ns": 175010359,
+                  "child_cpu_ns": 174788000
+                },
+                "view": {
+                  "wall_ns": 159909042,
+                  "child_cpu_ns": 159664000
+                },
+                "channel": {
+                  "wall_ns": 157266753,
+                  "child_cpu_ns": 157040000
+                },
+                "flags": {
+                  "wall_ns": 155494977,
+                  "child_cpu_ns": 155302000
+                }
+              }
+            },
+            {
+              "name": "official/lossy/2.0_32-bit_float.wv",
+              "output_bytes": 9190336,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 65859569,
+                  "child_cpu_ns": 65671000
+                },
+                "baseline": {
+                  "wall_ns": 93109134,
+                  "child_cpu_ns": 92916000
+                },
+                "range": {
+                  "wall_ns": 93688598,
+                  "child_cpu_ns": 93483000
+                },
+                "view": {
+                  "wall_ns": 86806712,
+                  "child_cpu_ns": 86622000
+                },
+                "channel": {
+                  "wall_ns": 85007367,
+                  "child_cpu_ns": 84820000
+                },
+                "flags": {
+                  "wall_ns": 83955659,
+                  "child_cpu_ns": 83765000
+                }
+              }
+            },
+            {
+              "name": "official/special/false_stereo.wv",
+              "output_bytes": 8707464,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 38780258,
+                  "child_cpu_ns": 38558000
+                },
+                "baseline": {
+                  "wall_ns": 47060677,
+                  "child_cpu_ns": 46884000
+                },
+                "range": {
+                  "wall_ns": 47075620,
+                  "child_cpu_ns": 46860000
+                },
+                "view": {
+                  "wall_ns": 43199722,
+                  "child_cpu_ns": 43065000
+                },
+                "channel": {
+                  "wall_ns": 43098147,
+                  "child_cpu_ns": 42934000
+                },
+                "flags": {
+                  "wall_ns": 42242824,
+                  "child_cpu_ns": 42062000
+                }
+              }
+            },
+            {
+              "name": "official/special/zero_lsbs.wv",
+              "output_bytes": 8681088,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 91339666,
+                  "child_cpu_ns": 91151000
+                },
+                "baseline": {
+                  "wall_ns": 123979402,
+                  "child_cpu_ns": 123795000
+                },
+                "range": {
+                  "wall_ns": 123738697,
+                  "child_cpu_ns": 123543000
+                },
+                "view": {
+                  "wall_ns": 112499616,
+                  "child_cpu_ns": 112312000
+                },
+                "channel": {
+                  "wall_ns": 111942988,
+                  "child_cpu_ns": 111760000
+                },
+                "flags": {
+                  "wall_ns": 110240135,
+                  "child_cpu_ns": 110050000
+                }
+              }
+            }
+          ]
+        }
+      },
+      "fresh_public_build_checked_cells": 6
+    },
+    "ffmpeg-wavpack-contextual": {
+      "original_checked_cells": 8,
+      "cohorts": {
+        "bounded": {
+          "cells": 8,
+          "timed_processes": 72,
+          "warmup_processes": 24,
+          "rows": [
+            {
+              "name": "git/8cd/encode",
+              "output_bytes": 310941,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 7117881,
+                  "child_cpu_ns": 6930000
+                },
+                "2b90": {
+                  "wall_ns": 8430755,
+                  "child_cpu_ns": 8308000
+                },
+                "807e": {
+                  "wall_ns": 7309503,
+                  "child_cpu_ns": 7120000
+                }
+              }
+            },
+            {
+              "name": "git/8cd/decode",
+              "output_bytes": 372836,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 6945915,
+                  "child_cpu_ns": 6769000
+                },
+                "2b90": {
+                  "wall_ns": 9166272,
+                  "child_cpu_ns": 9020000
+                },
+                "807e": {
+                  "wall_ns": 9039054,
+                  "child_cpu_ns": 8873000
+                }
+              }
+            },
+            {
+              "name": "git/0e829/encode",
+              "output_bytes": 310941,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 7104026,
+                  "child_cpu_ns": 6909000
+                },
+                "2b90": {
+                  "wall_ns": 8501895,
+                  "child_cpu_ns": 8332000
+                },
+                "807e": {
+                  "wall_ns": 7303688,
+                  "child_cpu_ns": 7175000
+                }
+              }
+            },
+            {
+              "name": "git/0e829/decode",
+              "output_bytes": 372836,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 6843587,
+                  "child_cpu_ns": 6726000
+                },
+                "2b90": {
+                  "wall_ns": 7791278,
+                  "child_cpu_ns": 7614000
+                },
+                "807e": {
+                  "wall_ns": 7760170,
+                  "child_cpu_ns": 7575000
+                }
+              }
+            },
+            {
+              "name": "official/8cd/encode",
+              "output_bytes": 310941,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 7047599,
+                  "child_cpu_ns": 6909000
+                },
+                "2b90": {
+                  "wall_ns": 8507941,
+                  "child_cpu_ns": 8370000
+                },
+                "807e": {
+                  "wall_ns": 7404916,
+                  "child_cpu_ns": 7230000
+                }
+              }
+            },
+            {
+              "name": "official/8cd/decode",
+              "output_bytes": 372836,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 6938631,
+                  "child_cpu_ns": 6758000
+                },
+                "2b90": {
+                  "wall_ns": 9171404,
+                  "child_cpu_ns": 9030000
+                },
+                "807e": {
+                  "wall_ns": 9065800,
+                  "child_cpu_ns": 8867000
+                }
+              }
+            },
+            {
+              "name": "official/0e829/encode",
+              "output_bytes": 310941,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 7009076,
+                  "child_cpu_ns": 6886000
+                },
+                "2b90": {
+                  "wall_ns": 8526892,
+                  "child_cpu_ns": 8319000
+                },
+                "807e": {
+                  "wall_ns": 7244619,
+                  "child_cpu_ns": 7104000
+                }
+              }
+            },
+            {
+              "name": "official/0e829/decode",
+              "output_bytes": 372836,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 6988048,
+                  "child_cpu_ns": 6805000
+                },
+                "2b90": {
+                  "wall_ns": 7766346,
+                  "child_cpu_ns": 7626000
+                },
+                "807e": {
+                  "wall_ns": 7724008,
+                  "child_cpu_ns": 7604000
+                }
+              }
+            }
+          ]
+        },
+        "original": {
+          "cells": 8,
+          "timed_processes": 72,
+          "warmup_processes": 24,
+          "rows": [
+            {
+              "name": "git/8cd/encode",
+              "output_bytes": 2498751,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 36438873,
+                  "child_cpu_ns": 36206000
+                },
+                "2b90": {
+                  "wall_ns": 47020495,
+                  "child_cpu_ns": 46882000
+                },
+                "807e": {
+                  "wall_ns": 37475620,
+                  "child_cpu_ns": 37326000
+                }
+              }
+            },
+            {
+              "name": "git/8cd/decode",
+              "output_bytes": 2982688,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 35735049,
+                  "child_cpu_ns": 35595000
+                },
+                "2b90": {
+                  "wall_ns": 50973401,
+                  "child_cpu_ns": 50758000
+                },
+                "807e": {
+                  "wall_ns": 49772932,
+                  "child_cpu_ns": 49555000
+                }
+              }
+            },
+            {
+              "name": "git/0e829/encode",
+              "output_bytes": 2498751,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 36441074,
+                  "child_cpu_ns": 36209000
+                },
+                "2b90": {
+                  "wall_ns": 47020996,
+                  "child_cpu_ns": 46855000
+                },
+                "807e": {
+                  "wall_ns": 37628568,
+                  "child_cpu_ns": 37457000
+                }
+              }
+            },
+            {
+              "name": "git/0e829/decode",
+              "output_bytes": 2982688,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 35654433,
+                  "child_cpu_ns": 35523000
+                },
+                "2b90": {
+                  "wall_ns": 41545326,
+                  "child_cpu_ns": 41327000
+                },
+                "807e": {
+                  "wall_ns": 41491856,
+                  "child_cpu_ns": 41314000
+                }
+              }
+            },
+            {
+              "name": "official/8cd/encode",
+              "output_bytes": 2498751,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 36358887,
+                  "child_cpu_ns": 36156000
+                },
+                "2b90": {
+                  "wall_ns": 47329102,
+                  "child_cpu_ns": 47098000
+                },
+                "807e": {
+                  "wall_ns": 37494401,
+                  "child_cpu_ns": 37362000
+                }
+              }
+            },
+            {
+              "name": "official/8cd/decode",
+              "output_bytes": 2982688,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 35726654,
+                  "child_cpu_ns": 35577000
+                },
+                "2b90": {
+                  "wall_ns": 50981732,
+                  "child_cpu_ns": 50809000
+                },
+                "807e": {
+                  "wall_ns": 49859060,
+                  "child_cpu_ns": 49683000
+                }
+              }
+            },
+            {
+              "name": "official/0e829/encode",
+              "output_bytes": 2498751,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 36446408,
+                  "child_cpu_ns": 36308000
+                },
+                "2b90": {
+                  "wall_ns": 47181254,
+                  "child_cpu_ns": 46947000
+                },
+                "807e": {
+                  "wall_ns": 37786964,
+                  "child_cpu_ns": 37634000
+                }
+              }
+            },
+            {
+              "name": "official/0e829/decode",
+              "output_bytes": 2982688,
+              "medians_ns": {
+                "stock": {
+                  "wall_ns": 35944412,
+                  "child_cpu_ns": 35748000
+                },
+                "2b90": {
+                  "wall_ns": 41597803,
+                  "child_cpu_ns": 41462000
+                },
+                "807e": {
+                  "wall_ns": 41658460,
+                  "child_cpu_ns": 41434000
+                }
+              }
+            }
+          ]
+        }
+      },
+      "fresh_public_build_checked_cells": 4
+    },
+    "ffmpeg-wavpack-encoder-issuance": {
+      "cpu": 48,
+      "rows": [
+        {
+          "port": "8cd",
+          "issuer": "2b90",
+          "c_bytes": 42690,
+          "object_bytes": 5336,
+          "original_object_equal": true,
+          "samples": 7,
+          "median_nativeC_ns": {
+            "wall_ns": 9805769,
+            "child_cpu_ns": 9387000
+          },
+          "median_clang_ns": {
+            "wall_ns": 95159309,
+            "child_cpu_ns": 94812000
+          }
+        },
+        {
+          "port": "8cd",
+          "issuer": "807e",
+          "c_bytes": 43801,
+          "object_bytes": 7048,
+          "original_object_equal": true,
+          "samples": 7,
+          "median_nativeC_ns": {
+            "wall_ns": 9418964,
+            "child_cpu_ns": 8997000
+          },
+          "median_clang_ns": {
+            "wall_ns": 130006572,
+            "child_cpu_ns": 129686000
+          }
+        },
+        {
+          "port": "0e829",
+          "issuer": "2b90",
+          "c_bytes": 42690,
+          "object_bytes": 5336,
+          "original_object_equal": true,
+          "samples": 7,
+          "median_nativeC_ns": {
+            "wall_ns": 9243884,
+            "child_cpu_ns": 8826000
+          },
+          "median_clang_ns": {
+            "wall_ns": 94293895,
+            "child_cpu_ns": 93922000
+          }
+        },
+        {
+          "port": "0e829",
+          "issuer": "807e",
+          "c_bytes": 43801,
+          "object_bytes": 7048,
+          "original_object_equal": true,
+          "samples": 7,
+          "median_nativeC_ns": {
+            "wall_ns": 9691413,
+            "child_cpu_ns": 9264000
+          },
+          "median_clang_ns": {
+            "wall_ns": 130278317,
+            "child_cpu_ns": 129945000
+          }
+        }
+      ]
+    },
+    "ffmpeg-wavpack-dsd": {
+      "original_checked_inputs": 7,
+      "cohorts": {
+        "bounded": {
+          "cells": 6,
+          "accepted_groups_per_cell": 3,
+          "rows": [
+            {
+              "name": "copy-65536.wv",
+              "method": "resident",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 32,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0006243105422,
+                  "wall_ns": 1.0014274328347164
+                },
+                "dsd": {
+                  "cpu_ns": 0.9965595287739784,
+                  "wall_ns": 0.9971673135441682
+                }
+              }
+            },
+            {
+              "name": "copy-65536.wv",
+              "method": "cli",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0069215505306877,
+                  "wall_ns": 1.0089731307393772
+                },
+                "dsd": {
+                  "cpu_ns": 1.0087678818643286,
+                  "wall_ns": 1.0156427277282405
+                }
+              }
+            },
+            {
+              "name": "fast-65536.wv",
+              "method": "resident",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 32,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0179922042386225,
+                  "wall_ns": 1.0172259214193444
+                },
+                "dsd": {
+                  "cpu_ns": 1.3854270712983645,
+                  "wall_ns": 1.3842044981295067
+                }
+              }
+            },
+            {
+              "name": "fast-65536.wv",
+              "method": "cli",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0734007552513571,
+                  "wall_ns": 1.0747663067541946
+                },
+                "dsd": {
+                  "cpu_ns": 1.2629216426717016,
+                  "wall_ns": 1.2515457057775754
+                }
+              }
+            },
+            {
+              "name": "high-65536.wv",
+              "method": "resident",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 32,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0079240250367978,
+                  "wall_ns": 1.008113158536112
+                },
+                "dsd": {
+                  "cpu_ns": 1.1434710965339558,
+                  "wall_ns": 1.1432386175781748
+                }
+              }
+            },
+            {
+              "name": "high-65536.wv",
+              "method": "cli",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0774427020506634,
+                  "wall_ns": 1.0888528095681134
+                },
+                "dsd": {
+                  "cpu_ns": 1.1096500603136308,
+                  "wall_ns": 1.107839110266511
+                }
+              }
+            }
+          ]
+        },
+        "original": {
+          "cells": 14,
+          "accepted_groups_per_cell": 3,
+          "rows": [
+            {
+              "name": "copy-65536.wv",
+              "method": "resident",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 32,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 0.9866954414191419,
+                  "wall_ns": 0.9830136927043263
+                },
+                "dsd": {
+                  "cpu_ns": 0.9896206967423697,
+                  "wall_ns": 0.9821830906482173
+                }
+              }
+            },
+            {
+              "name": "copy-65536.wv",
+              "method": "cli",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0013703202604203,
+                  "wall_ns": 0.9977208200782786
+                },
+                "dsd": {
+                  "cpu_ns": 1.0086758030483118,
+                  "wall_ns": 1.0056595654119094
+                }
+              }
+            },
+            {
+              "name": "fast-65536.wv",
+              "method": "resident",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 32,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0154934669214482,
+                  "wall_ns": 1.014848500927102
+                },
+                "dsd": {
+                  "cpu_ns": 1.3851677730994756,
+                  "wall_ns": 1.383690710056011
+                }
+              }
+            },
+            {
+              "name": "fast-65536.wv",
+              "method": "cli",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0005012537612838,
+                  "wall_ns": 0.9965810024191651
+                },
+                "dsd": {
+                  "cpu_ns": 1.228564364048944,
+                  "wall_ns": 1.2225986196416134
+                }
+              }
+            },
+            {
+              "name": "high-65536.wv",
+              "method": "resident",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 32,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.040037863805316,
+                  "wall_ns": 1.0398041019016158
+                },
+                "dsd": {
+                  "cpu_ns": 1.1390191554921585,
+                  "wall_ns": 1.138899418694984
+                }
+              }
+            },
+            {
+              "name": "high-65536.wv",
+              "method": "cli",
+              "dsd_bytes": 65536,
+              "float_bytes": 262144,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0323266390822066,
+                  "wall_ns": 1.0372796023042377
+                },
+                "dsd": {
+                  "cpu_ns": 1.103456640388114,
+                  "wall_ns": 1.0994087540387758
+                }
+              }
+            },
+            {
+              "name": "copy-16777216.wv",
+              "method": "resident",
+              "dsd_bytes": 16777216,
+              "float_bytes": 67108864,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 0.9995282831244662,
+                  "wall_ns": 0.9993839787657622
+                },
+                "dsd": {
+                  "cpu_ns": 0.9920662213520672,
+                  "wall_ns": 0.9921921074889546
+                }
+              }
+            },
+            {
+              "name": "copy-16777216.wv",
+              "method": "cli",
+              "dsd_bytes": 16777216,
+              "float_bytes": 67108864,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0012548388390947,
+                  "wall_ns": 1.0011965176357691
+                },
+                "dsd": {
+                  "cpu_ns": 0.9970664080058672,
+                  "wall_ns": 0.9974972440829609
+                }
+              }
+            },
+            {
+              "name": "fast-16777216.wv",
+              "method": "resident",
+              "dsd_bytes": 16777216,
+              "float_bytes": 67108864,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 0.9987434966092192,
+                  "wall_ns": 0.998622044110842
+                },
+                "dsd": {
+                  "cpu_ns": 1.3790550092570761,
+                  "wall_ns": 1.378479062827003
+                }
+              }
+            },
+            {
+              "name": "fast-16777216.wv",
+              "method": "cli",
+              "dsd_bytes": 16777216,
+              "float_bytes": 67108864,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 0.9904498466821787,
+                  "wall_ns": 0.9903029318230308
+                },
+                "dsd": {
+                  "cpu_ns": 1.3747131131039005,
+                  "wall_ns": 1.3740918034299696
+                }
+              }
+            },
+            {
+              "name": "high-16777216.wv",
+              "method": "resident",
+              "dsd_bytes": 16777216,
+              "float_bytes": 67108864,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0073515975916016,
+                  "wall_ns": 1.0073122010973918
+                },
+                "dsd": {
+                  "cpu_ns": 1.1559002941698302,
+                  "wall_ns": 1.1558465089731556
+                }
+              }
+            },
+            {
+              "name": "high-16777216.wv",
+              "method": "cli",
+              "dsd_bytes": 16777216,
+              "float_bytes": 67108864,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 0.9995236377431795,
+                  "wall_ns": 0.9994872559482025
+                },
+                "dsd": {
+                  "cpu_ns": 1.1344167377095766,
+                  "wall_ns": 1.1344156103866523
+                }
+              }
+            },
+            {
+              "name": "dsd.wv",
+              "method": "resident",
+              "dsd_bytes": 3528000,
+              "float_bytes": 14112000,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0062820867726432,
+                  "wall_ns": 1.0063953198383606
+                },
+                "dsd": {
+                  "cpu_ns": 1.1643356925180988,
+                  "wall_ns": 1.1642323414622264
+                }
+              }
+            },
+            {
+              "name": "dsd.wv",
+              "method": "cli",
+              "dsd_bytes": 3528000,
+              "float_bytes": 14112000,
+              "resident_repeats": 1,
+              "median_ratios": {
+                "stock": {
+                  "cpu_ns": 1.0,
+                  "wall_ns": 1.0
+                },
+                "envelope": {
+                  "cpu_ns": 1.0078898149053566,
+                  "wall_ns": 1.0080000546032062
+                },
+                "dsd": {
+                  "cpu_ns": 1.1749718363539143,
+                  "wall_ns": 1.1746457758597562
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "public_builds": {
+    "ffmpeg_git_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "concurrent_products": 3,
+    "jobs_per_product": 2,
+    "products": {
+      "stock": {
+        "ffmpeg_bytes": 2223496,
+        "build_wall_ns": 63945916175
+      },
+      "flags": {
+        "ffmpeg_bytes": 2276744,
+        "build_wall_ns": 69326668336
+      },
+      "0e829": {
+        "ffmpeg_bytes": 2276744,
+        "build_wall_ns": 69056158218
+      }
+    },
+    "complete_media_equal": true,
+    "binary_equal_to_recovered_products": false
+  }
+}
