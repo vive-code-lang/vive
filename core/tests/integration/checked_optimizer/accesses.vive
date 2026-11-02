@@ -1,0 +1,57 @@
+import storage
+
+private proc replace in source:word target:word ok = err =
+  set target source
+  return ok
+end
+
+proc kept in data:bytes index:word marker:word out?:word ok = out err =
+  locals length:word
+  bytes.len length data
+  lt index length ?
+  call replace with marker length ?
+  bytes.load out data index ?
+  return ok
+end
+
+proc changed in data:bytes index:word replacement:word out?:word ok = out err =
+  locals length:word
+  bytes.len length data
+  lt index length ?
+  call replace with replacement index ?
+  bytes.load out data index ?
+  return ok
+end
+
+proc joined in data:bytes index:word initial:word out?:word ok = out err =
+  locals seen:word
+  set seen initial
+  bytes.load seen data index -> use use
+use:
+  bytes.load out data index ?
+  return ok
+end
+
+proc widths in data:mutbytes index:word value:word out?:word ok = out err =
+  locals seen:word
+  bytes.read seen data index u16le ?
+  bytes.read seen data index u16be ?
+  bytes.store data index value ?
+  bytes.read out data index u32le ?
+  return ok
+end
+
+proc owner_reads in data:owner index:word marker:word out?:word ok = out err =
+  locals seen:word
+  load seen data index ?
+  call replace with marker seen ?
+  load out data index ?
+  return ok
+end
+
+proc banked in input:word out?:word ok = out err =
+  locals saved:word
+  save saved input
+  restore out saved ?
+  return ok
+end
