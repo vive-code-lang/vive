@@ -1,0 +1,66 @@
+source = "core/bench/btree-retain/cost.vive"
+source_builder = "source.py"
+procedure = "retain_region"
+description = "Retain, mutate or remove selected ranks from a resident ordered collection, timing only its traversal."
+evidence = "core/bench/btree-retain/README.md"
+trusted_modules = ["benchmarks/cases/stdlib/queues/std_queue_common/region.vive"]
+support = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c", "benchmarks/cases/stdlib/ordered/std_btree_retain_region/markers.c"]
+providers = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+cpp_symbol = "vive_bench_std_btree_retain_region"
+rust_symbol = "vive_bench_std_btree_retain_region"
+cpp_standard = "c++20"
+
+[files]
+"cost.cpp" = "core/bench/btree-retain/cost.cpp"
+"cost.rs" = "core/bench/btree-retain/cost.rs"
+"region.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/stdlib/queues/std_queue_common/region.rs"
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "btree-retain-region-map-keep"
+shape = "map-keep"
+unit = "input resident"
+units_per_call = 1024
+probe_calls = 4
+max_calls = 32
+
+[[cases]]
+name = "btree-retain-region-map-remove"
+shape = "map-remove"
+unit = "input resident"
+units_per_call = 1024
+probe_calls = 4
+max_calls = 32
+
+[[cases]]
+name = "btree-retain-region-map-half"
+shape = "map-half"
+unit = "input resident"
+units_per_call = 1024
+probe_calls = 4
+max_calls = 32
+
+[[cases]]
+name = "btree-retain-region-set-keep"
+shape = "set-keep"
+unit = "input resident"
+units_per_call = 1024
+probe_calls = 4
+max_calls = 32
+
+[[cases]]
+name = "btree-retain-region-set-remove"
+shape = "set-remove"
+unit = "input resident"
+units_per_call = 1024
+probe_calls = 4
+max_calls = 32
+
+[[cases]]
+name = "btree-retain-region-set-half"
+shape = "set-half"
+unit = "input resident"
+units_per_call = 1024
+probe_calls = 4
+max_calls = 32
