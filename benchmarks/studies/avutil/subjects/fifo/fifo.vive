@@ -1,0 +1,313 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ring and growth rules of FFmpeg libavutil/fifo.c, Fabrice Bellard and Roman Shaposhnik.
+import ../../../../../core/std/byte_io.vive
+import ../ring_ranges.vive
+
+proc fifo_init in width:word limit?:word ok = limit err =
+  locals rem:word
+  divmod limit rem 1048576 width ?
+  eq limit 0 -> one done
+one:
+  set limit 1
+done:
+  return ok
+end
+
+# Extend with headroom only when the explicit auto-grow limit allows it.
+proc fifo_growth in cap:word used:word limit:word flags:word request:word inc?:word ok = inc err =
+  locals space:word need:word room:word half:word allow:word
+  sub space cap used
+  le request space -> fits growing
+fits:
+  set inc 0
+  return ok
+growing:
+  and allow flags 1
+  eq allow 0 -> refused enabled
+enabled:
+  lt cap limit else refused
+  sub room limit cap
+  sub need request space
+  le need room else refused
+  shr half room 1
+  lt need half -> double maximum
+double:
+  add inc need need
+  return ok
+maximum:
+  set inc room
+  return ok
+refused:
+  return err
+end
+
+proc fifo_capacity in cap:word inc:word max:word next?:word ok = next err =
+  locals room:word
+  sub room max cap
+  le inc room else refused
+  add next cap inc
+  return ok
+refused:
+  return err
+end
+
+# Growth appends as much of the wrapped prefix as will fit at the old end.
+# The remaining prefix shifts left in place, so forward copying is correct.
+private proc fifo_copy_forward in ring:mutbytes from:word to:word count:word ok = err =
+  locals v:word read:word write:word left:word
+  set read from
+  set write to
+  set left count
+wide:
+  le 8 left else tail
+  bytes.read v ring read u64le ?
+  bytes.write ring write u64le v ?
+  add read read 8
+  add write write 8
+  sub left left 8
+  jump wide
+tail:
+  eq left 0 -> done byte
+byte:
+  bytes.load v ring read ?
+  bytes.store ring write v ?
+  add read read 1
+  add write write 1
+  sub left left 1
+  jump tail
+done:
+  return ok
+end
+
+proc fifo_relocate in ring:mutbytes width:word old:word next:word head:word tail:word empty:word end?:word ok = end err =
+  locals inc:word copy:word appended:word shifted:word dst:word zero:word
+  eq old next -> done occupied
+occupied:
+  eq empty 0 -> positioning done
+positioning:
+  le tail head else done
+  sub inc next old
+  select.lt copy inc tail inc tail
+  mul appended copy width
+  mul dst old width
+  set zero 0
+  call fifo_copy_forward ring zero dst appended ?
+  sub shifted tail copy
+  mul shifted shifted width
+  call fifo_copy_forward ring appended zero shifted ?
+  lt copy tail -> remains moved
+remains:
+  sub end tail copy
+  return ok
+moved:
+  eq copy inc -> wrapped extended
+wrapped:
+  set end 0
+  return ok
+extended:
+  add end old copy
+  return ok
+done:
+  set end tail
+  return ok
+end
+
+map fifo_bytes u8 u8 word_identity
+
+private proc fifo_copy in src:bytes dst:mutbytes width:word cap:word at:word need:word writing:word end?:word ok = end err =
+  locals left:word pos:word external:word window:word part?:word wrap?:word off:word n:word start:word dest:word wrote?:word next?:word
+  set left need
+  set pos at
+  set external 0
+again:
+  eq left 0 -> done span
+span:
+  eq cap 0 -> refused split
+split:
+  select.lt window left cap left cap
+  call ring_split cap pos window part wrap ?
+  drop wrap
+  mul off pos width
+  mul n part width
+  eq writing 0 -> read write
+read:
+  set start off
+  set dest external
+  jump copy
+write:
+  set start external
+  set dest off
+copy:
+  call fifo_bytes src[start,n] dst[dest,n] wrote ?
+  call ring_advance cap pos part next ?
+  set pos next
+  add external external n
+  sub left left part
+  drop next
+  drop part
+  drop wrote
+  jump again
+done:
+  set end pos
+  return ok
+refused:
+  return err
+end
+
+# A nested zero-progress write can publish a saved cursor before the live head.
+# In that state FFmpeg exposes unsigned counts beyond a single revolution. Its
+# logical seek subtracts capacity at most once. Each physical copy is checked
+# independently against ring_split's actual allocation.
+private proc fifo_seek in cap:word pos:word n:word next?:word ok = next err =
+  locals room:word
+  le n cap else logical
+  lt pos cap else logical
+  call ring_advance cap pos n next ?
+  return ok
+logical:
+  sub room cap n
+  lt pos room -> forward wrap
+forward:
+  add next pos n
+  return ok
+wrap:
+  sub next pos room
+  return ok
+end
+
+private proc fifo_peek_start in cap:word head:word used:word skip:word need:word at?:word ok = at err =
+  locals available:word
+  le skip used else refused
+  sub available used skip
+  le need available else refused
+  call fifo_seek cap head skip at ?
+  return ok
+refused:
+  return err
+end
+
+proc fifo_write_data in src:bytes ring:mutbytes width:word cap:word at:word used:word need:word end?:word ok = end err =
+  locals space:word writing:word next?:word
+  sub space cap used
+  le need space else refused
+  set writing 1
+  call fifo_copy src ring width cap at need writing next ?
+  set end next
+  return ok
+refused:
+  return err
+end
+
+proc fifo_peek_data in ring:bytes dst:mutbytes width:word cap:word head:word used:word skip:word need:word end?:word ok = end err =
+  locals at?:word writing:word
+  call fifo_peek_start cap head used skip need at ?
+  set writing 0
+  call fifo_copy ring dst width cap at need writing end ?
+  return ok
+end
+
+# A synchronous callback may pass its granted bytes to another public FIFO
+# operation. Both ranges then belong to one allocation, even when the actual
+# copies are disjoint. Borrow the allocation once and use physical offsets.
+private proc fifo_internal_part in ring:mutbytes slot:word buf:word bytes:word writing:word ok = err =
+  eq writing 0 -> read write
+read:
+  call fifo_copy_forward ring slot buf bytes ?
+  return ok
+write:
+  call fifo_copy_forward ring buf slot bytes ?
+  return ok
+end
+
+proc fifo_internal_data in ring:mutbytes width:word cap:word head:word write_pos:word used:word skip:word need:word buf:word writing:word end?:word ok = end err =
+  locals at?:word part?:word tail?:word space:word pos:word size:word total:word n:word next:word
+  eq writing 0 -> read write
+read:
+  call fifo_peek_start cap head used skip need at ?
+  jump copy
+write:
+  sub space cap used
+  le need space else refused
+  set at write_pos
+copy:
+  bytes.len size ring
+  le buf size else refused
+  sub space size buf
+  mul total need width
+  le total space else refused
+  call ring_split cap at need part tail ?
+  mul pos at width
+  mul n part width
+  call fifo_internal_part ring pos buf n writing ?
+  eq tail 0 -> finish wrap
+wrap:
+  add next buf n
+  mul n tail width
+  set pos 0
+  call fifo_internal_part ring pos next n writing ?
+finish:
+  call ring_advance cap at need end ?
+  return ok
+refused:
+  return err
+end
+
+proc fifo_drain in cap:word head:word used:word n:word next?:word ok = next err =
+  le n used else refused
+  call fifo_seek cap head n next ?
+  return ok
+refused:
+  return err
+end
+
+# Synchronous public C callback, granted the exact contiguous span in elements.
+private foreign trusted nounwind proc fifo_call c vive_fifo_call in context:word offset:word offer:word done?:word status?:word cap?:word ok = done status cap err =
+
+proc fifo_callback in context:word width:word cap:word head:word write_pos:word used:word skip:word need:word writing:word done?:word status?:word end?:word ok = done status end err =
+  locals at?:word part?:word prefix?:word actual?:word code?:word cap2?:word pos:word bytes:word space:word left:word ret:word next?:word capacity:word window:word
+  eq writing 0 -> reading starting
+reading:
+  call fifo_peek_start cap head used skip need at ?
+  jump ready
+starting:
+  sub space cap used
+  le need space else refused
+  set at write_pos
+ready:
+  set pos at
+  set left need
+  set ret 0
+  set capacity cap
+again:
+  eq left 0 -> finish offer
+offer:
+  eq capacity 0 -> refused split
+split:
+  select.lt window left capacity left capacity
+  call ring_split capacity pos window part prefix ?
+  drop prefix
+  mul bytes pos width
+  call fifo_call context bytes part actual code cap2 ?
+  set ret code
+  set capacity cap2
+  lt ret 0x8000000000000000 else finish
+  eq actual 0 -> finish advance
+advance:
+  le actual part else refused
+  call ring_advance capacity pos actual next ?
+  set pos next
+  sub left left actual
+  drop next
+  drop part
+  drop code
+  drop actual
+  drop cap2
+  jump again
+finish:
+  set status ret
+  sub done need left
+  set end pos
+  return ok
+refused:
+  return err
+end

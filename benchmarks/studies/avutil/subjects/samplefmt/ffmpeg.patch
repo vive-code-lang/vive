@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -278,4 +278,5 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-samplefmt  use checked Vive audio sample buffers [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+@@ -2085,4 +2086,5 @@
+     libsmbclient
+     libsnappy
++    libvive_samplefmt
+     libsoxr
+     libspeex
+@@ -4310,4 +4312,5 @@
+ avcodec_extralibs="pthreads_extralibs iconv_extralibs dxva2_extralibs liblcevc_dec_extralibs lcms2_extralibs"
+ avfilter_extralibs="pthreads_extralibs"
++avutil_suggest="$avutil_suggest libvive_samplefmt"
+ avutil_extralibs="d3d11va_extralibs d3d12va_extralibs mediacodec_extralibs nanosleep_extralibs pthreads_extralibs vaapi_drm_extralibs vaapi_x11_extralibs vaapi_win32_extralibs vdpau_x11_extralibs"
+ 
+@@ -7371,4 +7374,5 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_samplefmt && require libvive_samplefmt vive_samplefmt.h vive_sample_layout -lvive_samplefmt
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+--- a/libavutil/samplefmt.c
++++ b/libavutil/samplefmt.c
+@@ -26,4 +26,9 @@
+ #include <string.h>
+ 
++#include "config.h"
++
++#if CONFIG_LIBVIVE_SAMPLEFMT
++#include <samplefmt_vive.h>
++#else
+ typedef struct SampleFmtInfo {
+     char name[8];
+@@ -262,2 +267,3 @@
+     return 0;
+ }
++#endif

@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg audio FIFO, Justin Ruggles. Each occupied slot owns one public AVFifo.
+
+resource AudioPlane handle:word
+
+private foreign trusted nounwind proc plane_alloc c vive_audio_plane_alloc in capacity:word handle?:word ok = handle err =
+private foreign trusted nounwind proc plane_free c vive_audio_plane_free in handle:word ok - err -
+private foreign trusted nounwind proc plane_capacity c vive_audio_plane_capacity in handle:word capacity?:word ok = capacity err =
+private foreign trusted nounwind proc plane_grow c vive_audio_plane_grow in handle:word inc:word status?:word ok = status err =
+private foreign trusted nounwind proc plane_transfer c vive_audio_plane_transfer in handle:word data:word index:word op:word bytes:word skip:word status?:word ok = status err =
+private foreign trusted nounwind proc request_grow c vive_audio_request_grow in fifo:word samples:word status?:word ok = status err =
+
+private proc plane_new in capacity:word plane?:AudioPlane ok = plane err =
+  locals handle?:word
+  call plane_alloc capacity handle else refused
+  pack plane handle
+  return ok
+refused:
+  return err
+end
+
+private proc plane_dispose in plane:AudioPlane ok - err -
+  locals handle:word
+  unpack plane handle
+  call plane_free handle -> done done
+done:
+  return ok
+end
+
+# Only this module can move a plane into a vacant slot or take it out.
+private proc plane_put in slots:mutbytes index:word plane:AudioPlane ok slots index err slots index plane
+  locals off:word old:word handle:word
+  mul off index 8
+  bytes.read old slots off u64le else refused
+  eq old 0 else refused
+  unpack plane handle
+  bytes.write slots off u64le handle else restore
+  return ok
+restore:
+  pack plane handle
+refused:
+  return err
+end
+
+private proc plane_take in slots:mutbytes index:word plane?:AudioPlane ok = plane err =
+  locals off:word handle:word zero:word
+  mul off index 8
+  bytes.read handle slots off u64le else absent
+  eq handle 0 -> absent present
+present:
+  set zero 0
+  bytes.write slots off u64le zero else absent
+  pack plane handle
+  return ok
+absent:
+  return err
+end
+
+private proc plane_handle in slots:bytes index:word handle?:word ok = handle err =
+  locals off:word raw:word
+  mul off index 8
+  bytes.read raw slots off u64le ?
+  eq raw 0 -> absent present
+present:
+  set handle raw
+  return ok
+absent:
+  return err
+end
+
+private proc table_extent in bytes:word count:word ok = err =
+  locals capacity:word
+  shr capacity bytes 3
+  le count capacity -> valid short
+valid:
+  return ok
+short:
+  return err
+end
+
+proc audio_layout in channels:word planar:word line:word samples:word planes?:word width?:word ok = planes width err =
+  locals remainder:word unit:word
+  divmod unit remainder line samples ?
+  select.eq planes planar 0 1 channels
+  set width unit
+  return ok
+end
+
+proc audio_planes_new in slots:mutbytes count:word capacity:word made?:word ok = made err =
+  locals i:word bytes:word plane:AudioPlane
+  bytes.len bytes slots
+  call table_extent bytes count ?
+  set i 0
+again:
+  lt i count else done
+  call plane_new capacity plane else failed
+  call plane_put slots i plane else drop_new
+  add i i 1
+  jump again
+drop_new:
+  call plane_dispose plane -> failed failed
+failed:
+  return err
+done:
+  set made i
+  return ok
+end
+
+proc audio_planes_free in slots:mutbytes count:word released?:word ok = released err =
+  locals i:word live:word bytes:word plane:AudioPlane
+  bytes.len bytes slots
+  call table_extent bytes count ?
+  set i 0
+  set live 0
+again:
+  lt i count else done
+  call plane_take slots i plane else step
+  add live live 1
+  call plane_dispose plane -> step step
+step:
+  add i i 1
+  jump again
+done:
+  set released live
+  return ok
+end
+
+proc audio_planes_grow in slots:bytes count:word requested:word status?:word ok = status err =
+  locals i:word zero:word handle?:word current?:word inc:word code?:word bytes:word
+  bytes.len bytes slots
+  call table_extent bytes count ?
+  set zero 0
+  call plane_handle slots zero handle ?
+  call plane_capacity handle current ?
+  drop handle
+  le requested current -> done grow
+grow:
+  sub inc requested current
+  set i 0
+again:
+  lt i count else done
+  call plane_handle slots i handle ?
+  call plane_grow handle inc code ?
+  drop handle
+  lt code 0x8000000000000000 else failed
+  drop code
+  add i i 1
+  jump again
+failed:
+  set status code
+  return ok
+done:
+  set status 0
+  return ok
+end
+
+# Public operations over borrowed channels. FFmpeg supplies the actual plane
+# addresses and primitive AVFifo operations at its native pointer ABI.
+private proc audio_apply in slots:bytes planes:word data:word op:word bytes:word skip:word status?:word ok = status err =
+  locals i:word handle?:word code?:word extent:word
+  bytes.len extent slots
+  call table_extent extent planes ?
+  set i 0
+again:
+  lt i planes else done
+  call plane_handle slots i handle ?
+  call plane_transfer handle data i op bytes skip code ?
+  drop handle
+  lt code 0x8000000000000000 else failed
+  drop code
+  add i i 1
+  jump again
+failed:
+  set status code
+  return ok
+done:
+  set status 0
+  return ok
+end
+
+proc audio_write in slots:bytes planes:word fifo:word data:word used:word allocated:word width:word count:word after?:word result?:word ok = after result err =
+  locals room:word ordered:word limit:word next:word bytes:word zero:word op:word code?:word
+  sub room allocated used
+  xor room room 0x8000000000000000
+  xor ordered count 0x8000000000000000
+  lt room ordered -> growing write
+growing:
+  sub limit 1073741823 used
+  xor limit limit 0x8000000000000000
+  lt limit ordered -> invalid resize
+resize:
+  add next used count
+  shl next next 1
+  call request_grow fifo next code ?
+  lt code 0x8000000000000000 else failed
+  drop code
+write:
+  set op 0
+  set zero 0
+  mul bytes count width
+  call audio_apply slots planes data op bytes zero code ?
+  lt code 0x8000000000000000 else failed
+  set result count
+  add after used count
+  return ok
+failed:
+  set result code
+  set after used
+  return ok
+invalid:
+  return err
+end
+
+# op 1 reads, 2 peeks, 3 drains. A peek validates its offset before accepting
+# even a zero-sized request. Reads and drains permit an empty FIFO.
+proc audio_read in slots:bytes planes:word data:word used:word width:word count:word offset:word op:word after?:word result?:word ok = after result err =
+  locals take:word available:word bytes:word skip:word code?:word
+  eq op 2 -> peek count_ok
+peek:
+  lt offset used else invalid
+count_ok:
+  lt count 0x8000000000000000 else invalid
+  select.lt take count used count used
+  eq take 0 -> empty nonempty
+nonempty:
+  sub available used take
+  le offset available else invalid
+  mul bytes take width
+  mul skip offset width
+  call audio_apply slots planes data op bytes skip code ?
+  lt code 0x8000000000000000 else failed
+  eq op 2 -> peeked consumed
+peeked:
+  set after used
+  set result take
+  return ok
+consumed:
+  sub after used take
+  select.eq result op 3 0 take
+  return ok
+failed:
+  set after used
+  set result code
+  return ok
+empty:
+  set after used
+  set result 0
+  return ok
+invalid:
+  return err
+end
+
+proc audio_reset in slots:bytes planes:word after?:word ok = after err =
+  locals data:word size:word offset:word op:word result?:word
+  set data 0
+  set size 0
+  set offset 0
+  set op 4
+  call audio_apply slots planes data op size offset result ?
+  eq result 0 -> done failed
+done:
+  set after 0
+  return ok
+failed:
+  return err
+end

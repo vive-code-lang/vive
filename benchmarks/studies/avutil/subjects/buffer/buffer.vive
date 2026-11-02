@@ -1,0 +1,354 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg AVBuffer lifecycle. Raw FFmpeg storage and callback invocation cross
+# a private native boundary; pending allocations and references are linear here.
+
+resource PendingAllocation handle:word
+resource BufferHold handle:word
+
+private foreign trusted nounwind proc mem_new c vive_buf_mem_new in kind:word size:word handle?:word ok = handle err =
+private foreign trusted nounwind proc mem_free c vive_buf_mem_free in handle:word ok - err -
+private foreign trusted nounwind proc header_init c vive_buf_header_init in hdr:word data:word size:word callback:word opaque:word flags:word ok = err =
+private foreign trusted nounwind proc ref_init c vive_buf_ref_init in ref:word hdr:word data:word size:word ok = err =
+private foreign trusted nounwind proc ref_clone c vive_buf_ref_clone in dst:word src:word hdr?:word ok = hdr err =
+private foreign trusted nounwind proc ref_view c vive_buf_ref_view in ref:word hdr?:word data?:word size?:word ok = hdr data size err =
+private foreign trusted nounwind proc header_view c vive_buf_header_view in hdr:word data?:word flags?:word internal?:word ok = data flags internal err =
+private foreign trusted nounwind proc ref_count c vive_buf_ref_count in hdr:word count?:word ok = count err =
+private foreign trusted nounwind proc acquire_ref c vive_buf_acquire in hdr:word ok = err =
+private foreign trusted nounwind proc release_ref c vive_buf_release in hdr:word before?:word ok = before err =
+private foreign trusted nounwind proc invoke_free c vive_buf_invoke_free in hdr:word ok - err -
+private foreign trusted nounwind proc exchange_ref c vive_buf_exchange in slot:word incoming:word hdr?:word ok = hdr err =
+private foreign trusted nounwind proc slot_load c vive_buf_slot_load in slot:word ref?:word ok = ref err =
+private foreign trusted nounwind proc slot_store c vive_buf_slot_store in slot:word ref:word ok = err =
+private foreign trusted nounwind proc permit_realloc c vive_buf_permit_realloc in ref:word ok = err =
+private foreign trusted nounwind proc resize_owned c vive_buf_resize_owned in ref:word size:word ok = err =
+private foreign trusted nounwind proc copy_data c vive_buf_copy_data in dst:word src:word count:word ok = err =
+private foreign trusted nounwind proc zero_data c vive_buf_zero_data in data:word size:word ok = err =
+private foreign trusted nounwind proc match_view c vive_buf_match_view in dst:word src:word ok = err =
+
+private proc pending_new in kind:word size:word block?:PendingAllocation ok = block err =
+  locals p?:word
+  call mem_new kind size p else failed
+  pack block p
+  return ok
+failed:
+  return err
+end
+private proc pending_address in block:PendingAllocation address?:word ok block address err block
+  locals raw:word
+  unpack block raw
+  set address raw
+  pack block raw
+  return ok
+end
+private proc pending_dispose in block:PendingAllocation ok - err -
+  locals raw:word
+  unpack block raw
+  call mem_free raw -> done done
+done:
+  return ok
+end
+private proc held_address in item:BufferHold address?:word ok item address err item
+  locals raw:word
+  unpack item raw
+  set address raw
+  pack item raw
+  return ok
+end
+
+# This entry also serves the embedded header reused by FFmpeg's buffer pool.
+proc buffer_attach in hdr:word data:word size:word callback:word opaque:word flags:word ref?:word ok = ref err =
+  locals header:word base:word length:word kind:word zero:word slot:PendingAllocation addr?:word
+  set header hdr
+  set base data
+  set length size
+  call header_init hdr data size callback opaque flags ?
+  set kind 3
+  set zero 0
+  call pending_new kind zero slot else absent
+  call pending_address slot addr else dispose
+  call ref_init addr header base length else dispose
+  unpack slot ref
+  return ok
+dispose:
+  call pending_dispose slot -> absent absent
+absent:
+  set ref 0
+  return ok
+end
+
+# Failure to create the native header or handle leaves caller-owned data alone.
+private proc create_hold in data:word size:word callback:word opaque:word flags:word hold?:BufferHold ok = hold err =
+  locals kind:word zero:word head:PendingAllocation addr?:word raw?:word
+  set kind 2
+  set zero 0
+  call pending_new kind zero head else failed
+  call pending_address head addr else dispose
+  call buffer_attach addr data size callback opaque flags raw else dispose
+  eq raw 0 -> dispose attached
+attached:
+  unpack head addr
+  pack hold raw
+  return ok
+dispose:
+  call pending_dispose head -> failed failed
+failed:
+  return err
+end
+
+proc buffer_create in data:word size:word callback:word opaque:word flags:word ref?:word ok = ref err =
+  locals hold:BufferHold
+  call create_hold data size callback opaque flags hold else absent
+  unpack hold ref
+  return ok
+absent:
+  set ref 0
+  return ok
+end
+
+# Increment only after the successfully allocated handle copies the source view.
+private proc clone_hold in src:word hold?:BufferHold ok = hold err =
+  locals kind:word zero:word slot:PendingAllocation addr?:word hdr?:word raw:word
+  set kind 3
+  set zero 0
+  call pending_new kind zero slot else failed
+  call pending_address slot addr else dispose
+  call ref_clone addr src hdr else dispose
+  call acquire_ref hdr else dispose
+  unpack slot raw
+  pack hold raw
+  return ok
+dispose:
+  call pending_dispose slot -> failed failed
+failed:
+  return err
+end
+proc buffer_clone in src:word ref?:word ok = ref err =
+  locals hold:BufferHold
+  call clone_hold src hold else absent
+  unpack hold ref
+  return ok
+absent:
+  set ref 0
+  return ok
+end
+
+# A pooled callback can free the object containing hdr. Read its ownership
+# flags first, and carry an explicit header owner only in the independent case.
+private proc retire_header in hdr:word ok = err =
+  locals before?:word base?:word flags?:word internal?:word saved:word action:word p:word head:PendingAllocation
+  set saved hdr
+  call release_ref hdr before ?
+  eq before 1 else done
+  set p saved
+  call header_view p base flags internal ?
+  and action internal 2
+  eq action 0 -> independent embedded
+independent:
+  set p saved
+  pack head p
+  call invoke_free saved -> free free
+free:
+  call pending_dispose head -> done done
+embedded:
+  call invoke_free saved -> done done
+done:
+  return ok
+end
+
+# Clear the public slot before its last callback can observe it.
+private proc drop_slot in slot:word ok = err =
+  locals where:word ref?:word old?:word zero:word
+  eq slot 0 -> done present
+present:
+  set where slot
+  call slot_load slot ref ?
+  eq ref 0 -> done retire
+retire:
+  set zero 0
+  call exchange_ref where zero old ?
+  call retire_header old ?
+done:
+  return ok
+end
+proc buffer_unref in slot:word released?:word ok = released err =
+  call drop_slot slot ?
+  set released 0
+  return ok
+end
+
+private proc replace_hold in slot:word hold:BufferHold ok slot err slot
+  locals ptr:word old?:word
+  unpack hold ptr
+  call exchange_ref slot ptr old ?
+  call retire_header old ?
+  return ok
+end
+
+proc buffer_writable in ref:word writable?:word ok = writable err =
+  locals hdr?:word base?:word size?:word storage?:word flags?:word internal?:word save:word count?:word bit:word
+  call ref_view ref hdr base size ?
+  set save hdr
+  call header_view hdr storage flags internal ?
+  and bit flags 1
+  eq bit 0 else no
+  call ref_count save count ?
+  select.eq writable count 1 1 0
+  return ok
+no:
+  set writable 0
+  return ok
+end
+
+private proc drop_hold in hold:BufferHold ok - err -
+  locals ref:word old?:word zero:word
+  unpack hold ref
+  set zero 0
+  call exchange_ref zero ref old else failed
+  call retire_header old -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+# Mode zero uses FFmpeg's aligned malloc, one additionally clears the data,
+# and two creates a reallocatable payload through av_realloc(NULL, size).
+private proc alloc_hold in size:word mode:word hold?:BufferHold ok = hold err =
+  locals kind:word callback:word opaque:word flags:word length:word payload:PendingAllocation ptr?:word data:word address?:word fresh:BufferHold
+  select.eq kind mode 2 1 0
+  set length size
+  call pending_new kind size payload else failed
+  call pending_address payload ptr else drop_data
+  set data ptr
+  set callback 0
+  set opaque 0
+  set flags 0
+  call create_hold ptr length callback opaque flags fresh else drop_data
+  unpack payload ptr
+  eq mode 1 -> clear flag
+clear:
+  call zero_data data length else drop_new
+  jump done
+flag:
+  eq mode 2 else done
+  call held_address fresh address else drop_new
+  call permit_realloc address else drop_new
+done:
+  move fresh hold
+  return ok
+drop_new:
+  call drop_hold fresh -> failed failed
+drop_data:
+  call pending_dispose payload -> failed failed
+failed:
+  return err
+end
+
+proc buffer_alloc in size:word zeroed:word ref?:word ok = ref err =
+  locals hold:BufferHold
+  call alloc_hold size zeroed hold else absent
+  unpack hold ref
+  return ok
+absent:
+  set ref 0
+  return ok
+end
+
+private proc copied_replace in slot:word src:word size:word count:word mode:word ok = err =
+  locals fresh:BufferHold incoming?:word
+  call alloc_hold size mode fresh else failed
+  call held_address fresh incoming else drop_new
+  call copy_data incoming src count else drop_new
+  call replace_hold slot fresh -> done failed
+drop_new:
+  call drop_hold fresh -> failed failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc buffer_make_writable in slot:word result?:word ok = result err =
+  locals ref?:word writable?:word hdr?:word base?:word size?:word mode:word count:word
+  call slot_load slot ref ?
+  call buffer_writable ref writable ?
+  eq writable 1 -> done copy
+copy:
+  call ref_view ref hdr base size ?
+  set count size
+  set mode 0
+  call copied_replace slot ref size count mode else no_memory
+done:
+  set result 0
+  return ok
+no_memory:
+  set result 1
+  return ok
+end
+
+proc buffer_resize in slot:word size:word result?:word ok = result err =
+  locals ref?:word hdr?:word base?:word oldsize?:word storage?:word flags?:word internal?:word reallocatable:word writable?:word count:word mode:word fresh:BufferHold ptr:word
+  call slot_load slot ref ?
+  set mode 2
+  eq ref 0 -> create existing
+create:
+  call alloc_hold size mode fresh else no_memory
+  unpack fresh ptr
+  call slot_store slot ptr ?
+  jump done
+existing:
+  call ref_view ref hdr base oldsize ?
+  eq oldsize size -> done admission
+admission:
+  call header_view hdr storage flags internal ?
+  and reallocatable internal 1
+  eq reallocatable 0 -> copy writable_check
+writable_check:
+  call buffer_writable ref writable ?
+  eq writable 0 -> copy root_check
+root_check:
+  eq base storage else copy
+  call resize_owned ref size else no_memory
+  jump done
+copy:
+  select.lt count size oldsize size oldsize
+  call copied_replace slot ref size count mode else no_memory
+done:
+  set result 0
+  return ok
+no_memory:
+  set result 1
+  return ok
+end
+
+# Unlike an internal COW swap, public replace clears and drops the old handle
+# before publishing the successful clone. Its release callback may observe NULL.
+proc buffer_replace in slot:word src:word result?:word ok = result err =
+  locals dst?:word old?:word olddata?:word oldsize?:word new?:word newdata?:word newsize?:word fresh:BufferHold ptr:word
+  eq src 0 -> remove present
+remove:
+  call drop_slot slot ?
+  jump done
+present:
+  call slot_load slot dst ?
+  eq dst 0 -> clone compare
+compare:
+  call ref_view dst old olddata oldsize ?
+  call ref_view src new newdata newsize ?
+  eq old new else clone
+  call match_view dst src ?
+  jump done
+clone:
+  call clone_hold src fresh else no_memory
+  call drop_slot slot else drop_new
+  unpack fresh ptr
+  call slot_store slot ptr ?
+done:
+  set result 0
+  return ok
+drop_new:
+  call drop_hold fresh -> no_memory no_memory
+no_memory:
+  set result 1
+  return ok
+end

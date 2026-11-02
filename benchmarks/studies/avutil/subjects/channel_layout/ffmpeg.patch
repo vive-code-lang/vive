@@ -1,0 +1,199 @@
+--- a/configure
++++ b/configure
+@@ -247,4 +247,5 @@
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
++  --enable-libvive-channels enable checked AVChannel names and descriptions [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+@@ -2059,4 +2060,5 @@
+     libklvanc
+     libkvazaar
++    libvive_channels
+     liblc3
+     liblcevc_dec
+@@ -7285,4 +7287,6 @@
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
++enabled libvive_channels   && { require libvive_channels vive_channels.h vive_channel_parse -lvive_channels;
++                                avutil_extralibs="$avutil_extralibs libvive_channels_extralibs"; }
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+ enabled liblensfun        && require_pkg_config liblensfun lensfun lensfun.h lf_db_create
+--- a/libavutil/channel_layout.c
++++ b/libavutil/channel_layout.c
+@@ -28,4 +28,5 @@
+ #include <string.h>
+ 
++#include "config.h"
+ #include "avassert.h"
+ #include "channel_layout.h"
+@@ -41,6 +42,11 @@
+ 
+ struct channel_name {
++#if CONFIG_LIBVIVE_CHANNELS
++    char name[5];
++    char description[24];
++#else
+     const char *name;
+     const char *description;
++#endif
+ };
+ 
+@@ -84,6 +90,13 @@
+ };
+ 
++#if CONFIG_LIBVIVE_CHANNELS
++#include <vive_channels_adapter.h>
++#endif
++
+ void av_channel_name_bprint(AVBPrint *bp, enum AVChannel channel_id)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    vive_channel_print(bp, channel_id, 0);
++#else
+     if (channel_id >= AV_CHAN_AMBISONIC_BASE &&
+         channel_id <= AV_CHAN_AMBISONIC_END)
+@@ -100,4 +113,5 @@
+     else
+         av_bprintf(bp, "USR%d", channel_id);
++#endif
+ }
+ 
+@@ -119,4 +133,7 @@
+ void av_channel_description_bprint(AVBPrint *bp, enum AVChannel channel_id)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    vive_channel_print(bp, channel_id, offsetof(struct channel_name, description));
++#else
+     if (channel_id >= AV_CHAN_AMBISONIC_BASE &&
+         channel_id <= AV_CHAN_AMBISONIC_END)
+@@ -133,4 +150,5 @@
+     else
+         av_bprintf(bp, "user %d", channel_id);
++#endif
+ }
+ 
+@@ -152,4 +170,7 @@
+ enum AVChannel av_channel_from_string(const char *str)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    return vive_channel_id(str);
++#else
+     int i;
+     char *endptr = (char *)str;
+@@ -180,4 +201,5 @@
+ 
+     return AV_CHAN_NONE;
++#endif
+ }
+ 
+@@ -485,4 +507,8 @@
+ int av_channel_layout_ambisonic_order(const AVChannelLayout *channel_layout)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    uint64_t degree;
++    return vive_channel_ambi_order(VIVE_LAYOUT(channel_layout), &degree) ? (int32_t)degree : AVERROR(EINVAL);
++#else
+     int i, highest_ambi, order;
+ 
+@@ -523,4 +549,5 @@
+ 
+     return order;
++#endif
+ }
+ 
+@@ -674,4 +701,8 @@
+                                      unsigned int idx)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    uint64_t id;
++    return vive_channel_at(VIVE_LAYOUT(channel_layout), idx, &id) ? (enum AVChannel)(int32_t)id : AV_CHAN_NONE;
++#else
+     int i;
+ 
+@@ -697,4 +728,5 @@
+         return AV_CHAN_NONE;
+     }
++#endif
+ }
+ 
+@@ -714,4 +746,8 @@
+                                          enum AVChannel channel)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    uint64_t index;
++    return vive_channel_index(VIVE_LAYOUT(channel_layout), (uint32_t)channel, &index) ? (int32_t)index : AVERROR(EINVAL);
++#else
+     int i;
+ 
+@@ -743,4 +779,5 @@
+         return AVERROR(EINVAL);
+     }
++#endif
+ }
+ 
+@@ -748,4 +785,14 @@
+                                         const char *str)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    uint64_t index, range;
++    if (!vive_channel_index_string(VIVE_LAYOUT(channel_layout), (const uint8_t *)str, str ? strlen(str) : 0,
++                                   (const uint8_t *)channel_names, sizeof(channel_names), sizeof(*channel_names),
++                                   LONG_MAX, offsetof(AVChannelCustom, name), &index, &range))
++        return AVERROR(EINVAL);
++    if (range)
++        errno = ERANGE;
++    return (int32_t)index;
++#else
+     char *chname;
+     enum AVChannel ch = AV_CHAN_NONE;
+@@ -779,8 +826,13 @@
+ 
+     return AVERROR(EINVAL);
++#endif
+ }
+ 
+ int av_channel_layout_check(const AVChannelLayout *channel_layout)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    uint64_t valid;
++    return vive_channel_valid(VIVE_LAYOUT(channel_layout), &valid) && valid;
++#else
+     if (channel_layout->nb_channels <= 0)
+         return 0;
+@@ -805,8 +857,14 @@
+         return 0;
+     }
++#endif
+ }
+ 
+ int av_channel_layout_compare(const AVChannelLayout *chl, const AVChannelLayout *chl1)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    uint64_t different;
++    return !vive_channel_compare(VIVE_LAYOUT_PART(chl), VIVE_LAYOUT_PART(chl1), sizeof(AVChannelCustom),
++                                 HAVE_BIGENDIAN, &different) || different;
++#else
+     int i;
+ 
+@@ -835,4 +893,5 @@
+             return 1;
+     return 0;
++#endif
+ }
+ 
+@@ -866,4 +925,8 @@
+                                   uint64_t mask)
+ {
++#if CONFIG_LIBVIVE_CHANNELS
++    uint64_t result;
++    return vive_channel_subset(VIVE_LAYOUT(channel_layout), mask, &result) ? result : 0;
++#else
+     uint64_t ret = 0;
+     int i;
+@@ -881,4 +944,5 @@
+ 
+     return ret;
++#endif
+ }
+ 

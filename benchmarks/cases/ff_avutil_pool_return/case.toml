@@ -1,0 +1,26 @@
+source = "benchmarks/studies/avutil/subjects/buffer_pool/pool.vive"
+procedure = "pool_return"
+description = "Return a held entry to the mutex-protected cache, or finish the last reference after pool close and flush every cached payload."
+evidence = "benchmarks/studies/avutil/evidence/buffer_pool/local-stages-samples.tsv.gz"
+cpp_symbol = "put"
+rust_symbol = "put"
+cpp_standard = "c++20"
+trusted_modules = ["benchmarks/studies/avutil/subjects/buffer_pool/pool.vive"]
+providers = ["benchmarks/cases/ff_avutil_pool_return/provider.c"]
+
+[files]
+"pool.h" = "benchmarks/cases/ff_avutil_pool_return/pool.h"
+
+[[cases]]
+name = "avutil-pool-return-cached"
+shape = "cached"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 32
+
+[[cases]]
+name = "avutil-pool-return-last"
+shape = "last"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 32

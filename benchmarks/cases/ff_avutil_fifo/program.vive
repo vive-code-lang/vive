@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../studies/avutil/subjects/fifo/fifo.vive
+
+proc exchange_part in source:bytes target:mutbytes width:word cap:word pos:word used:word count:word writing:word end?:word ok = end err =
+  locals skip:word
+  eq writing 0 -> read write
+read:
+  set skip 0
+  call fifo_peek_data source target width cap pos used skip count end ?
+  return ok
+write:
+  call fifo_write_data source target width cap pos used count end ?
+  return ok
+end

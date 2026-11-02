@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../../core/std/byte_ranges.vive
+
+proc buffer_copy in src:bytes dst:mutbytes count:word written?:word ok = written err =
+  call byte_copy src[0,count] dst[0,count] written ?
+  return ok
+end
+
+proc buffer_zero in dst:mutbytes written?:word ok = written err =
+  locals size:word first:word value:word
+  bytes.len size dst
+  set first 0
+  set value 0
+  call byte_fill dst first size value ?
+  set written size
+  return ok
+end

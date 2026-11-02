@@ -1,0 +1,38 @@
+source = "benchmarks/studies/avutil/subjects/channel_layout/names.vive"
+procedure = "channel_text"
+description = "Use the sixteen IDs or strings from each archived public channel-name cohort, with the original inline name and description table."
+evidence = "benchmarks/studies/avutil/evidence/channel_layout/linux-names-timing.json.gz"
+cpp_symbol = "render"
+rust_symbol = "render"
+cpp_standard = "c++20"
+
+[files]
+"channel_table.hpp" = "benchmarks/studies/avutil/channel_table.hpp"
+
+[[cases]]
+name = "avutil-channel-render-known"
+shape = "render-known"
+unit = "channel"
+units_per_call = 1
+probe_calls = 1024
+
+[[cases]]
+name = "avutil-channel-render-other"
+shape = "render-other"
+unit = "channel"
+units_per_call = 1
+probe_calls = 1024
+
+[[cases]]
+name = "avutil-channel-describe-known"
+shape = "describe-known"
+unit = "channel"
+units_per_call = 1
+probe_calls = 1024
+
+[[cases]]
+name = "avutil-channel-describe-other"
+shape = "describe-other"
+unit = "channel"
+units_per_call = 1
+probe_calls = 1024

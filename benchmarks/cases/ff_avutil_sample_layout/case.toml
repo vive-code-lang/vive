@@ -1,0 +1,14 @@
+source = "ports/ffmpeg/avutil/samplefmt/format.vive"
+procedure = "sample_layout"
+description = "Compute actual packed/planar sizes, alignment and plane count from the sample-format registry."
+evidence = "benchmarks/studies/avutil/evidence/samplefmt/linux-timing.json.gz"
+cpp_symbol = "layout"
+rust_symbol = "layout"
+cpp_standard = "c++20"
+
+[[cases]]
+name = "avutil-sample-format-layout"
+shape = "layouts"
+unit = "layout"
+units_per_call = 1
+probe_calls = 1024

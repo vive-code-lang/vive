@@ -1,0 +1,292 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg keeps the intrusive cache and C11 refcount in native objects. The
+# local lock, new reference, and detached entry each have one checked owner.
+
+resource PoolStorage handle:word
+resource PoolLock handle:word
+resource PoolReference handle:word
+resource PoolEntry handle:word
+
+private foreign trusted nounwind proc shell_new c vive_pool_shell_new in ptr?:word ok = ptr err =
+private foreign trusted nounwind proc shell_abandon c vive_pool_shell_abandon in ptr:word ok - err -
+private foreign trusted nounwind proc init_mutex c vive_pool_init_mutex in pool:word ok = err =
+private foreign trusted nounwind proc configure c vive_pool_configure in pool:word size:word opaque:word simple:word contextual:word done:word ok = err =
+private foreign trusted nounwind proc lock_native c vive_pool_lock in pool:word ok = err =
+private foreign trusted nounwind proc unlock_native c vive_pool_unlock in pool:word ok - err -
+private foreign trusted nounwind proc cache_head c vive_pool_cache_head in pool:word entry?:word ok = entry err =
+private foreign trusted nounwind proc cache_pop c vive_pool_cache_pop in pool:word entry?:word ok = entry err =
+private foreign trusted nounwind proc free_data c vive_pool_free_data in entry:word ok = err =
+private foreign trusted nounwind proc free_entry c vive_pool_free_entry in entry:word ok - err -
+private foreign trusted nounwind proc destroy_mutex c vive_pool_destroy_mutex in pool:word ok = err =
+private foreign trusted nounwind proc finalize c vive_pool_finalize in pool:word ok = err =
+private foreign trusted nounwind proc free_shell c vive_pool_free_shell in pool:word ok - err -
+private foreign trusted nounwind proc count_down c vive_pool_count_down in pool:word old?:word ok = old err =
+private foreign trusted nounwind proc count_up c vive_pool_count_up in pool:word ok = err =
+private foreign trusted nounwind proc claim_slot c vive_pool_claim_slot in slot:word pool?:word ok = pool err =
+private foreign trusted nounwind proc entry_pool c vive_pool_entry_pool in entry:word pool?:word ok = pool err =
+private foreign trusted nounwind proc cache_push c vive_pool_cache_push in pool:word entry:word ok = err =
+private foreign trusted nounwind proc allocator_kind c vive_pool_allocator_kind in pool:word contextual?:word ok = contextual err =
+private foreign trusted nounwind proc alloc_simple c vive_pool_alloc_simple in pool:word ref?:word ok = ref err =
+private foreign trusted nounwind proc alloc_context c vive_pool_alloc_context in pool:word ref?:word ok = ref err =
+private foreign trusted nounwind proc entry_new c vive_pool_entry_new in entry?:word ok = entry err =
+private foreign trusted nounwind proc bind_entry c vive_pool_bind_entry in pool:word entry:word ref:word ok = err =
+private foreign trusted nounwind proc discard_ref c vive_pool_discard_ref in ref:word ok - err -
+private foreign trusted nounwind proc attach_cached c vive_pool_attach_cached in pool:word entry:word ref?:word ok = ref err =
+private foreign trusted nounwind proc commit_cached c vive_pool_commit_cached in pool:word entry:word ok = err =
+private foreign trusted nounwind proc ref_entry c vive_pool_ref_entry in ref:word entry?:word ok = entry err =
+private foreign trusted nounwind proc user_data c vive_pool_user_data in entry:word opaque?:word ok = opaque err =
+
+proc pool_init in size:word opaque:word simple:word contextual:word done:word result?:word ok = result err =
+  locals ptr?:word shell:PoolStorage p:word
+  call shell_new ptr else absent
+  set p ptr
+  pack shell ptr
+  call init_mutex p else abandon
+  call configure p size opaque simple contextual done -> published published
+published:
+  unpack shell result
+  return ok
+abandon:
+  unpack shell p
+  call shell_abandon p -> absent absent
+absent:
+  set result 0
+  return ok
+end
+
+private proc acquire_lock in pool:word guard?:PoolLock ok = guard err =
+  locals saved:word
+  set saved pool
+  call lock_native pool ?
+  pack guard saved
+  return ok
+end
+private proc release_lock in guard:PoolLock ok - err -
+  locals ptr:word
+  unpack guard ptr
+  call unlock_native ptr -> done done
+done:
+  return ok
+end
+private proc locked_address in guard:PoolLock address?:word ok guard address err guard
+  locals ptr:word
+  unpack guard ptr
+  set address ptr
+  pack guard ptr
+  return ok
+end
+
+# The native pop removes the head before the original allocation callback.
+private proc dispose_entry in entry:PoolEntry ok - err -
+  locals raw:word saved:word
+  unpack entry raw
+  set saved raw
+  call free_data raw -> release release
+release:
+  call free_entry saved -> done done
+done:
+  return ok
+end
+private proc flush in pool:word ok = err =
+  locals saved:word p:word ptr?:word entry:PoolEntry
+  set saved pool
+loop:
+  set p saved
+  call cache_pop p ptr ?
+  eq ptr 0 -> done release
+release:
+  pack entry ptr
+  call dispose_entry entry -> loop loop
+done:
+  return ok
+end
+
+private proc destroy in shell:PoolStorage ok - err -
+  locals pool:word p:word
+  unpack shell pool
+  set p pool
+  call flush p -> unlocked unlocked
+unlocked:
+  set p pool
+  call destroy_mutex p -> notify notify
+notify:
+  set p pool
+  call finalize p -> release release
+release:
+  call free_shell pool -> done done
+done:
+  return ok
+end
+
+proc pool_last_release in prior:word last?:word ok = last err =
+  select.eq last prior 1 1 0
+  return ok
+end
+private proc release_pool in pool:word ok = err =
+  locals saved:word old?:word last?:word shell:PoolStorage
+  set saved pool
+  call count_down pool old ?
+  call pool_last_release old last ?
+  eq last 1 else done
+  pack shell saved
+  call destroy shell -> done done
+done:
+  return ok
+end
+
+proc pool_uninit in slot:word result?:word ok = result err =
+  locals pool?:word saved:word addr?:word guard:PoolLock
+  call claim_slot slot pool ?
+  eq pool 0 -> done close
+close:
+  set saved pool
+  call acquire_lock pool guard ?
+  call locked_address guard addr else unlock
+  call flush addr -> unlock unlock
+unlock:
+  call release_lock guard -> release release
+release:
+  call release_pool saved ?
+done:
+  set result 0
+  return ok
+end
+
+private proc put_entry in guard:PoolLock entry:PoolEntry ok guard err guard
+  locals pool:word keep:word ptr:word
+  unpack guard pool
+  set keep pool
+  pack guard keep
+  unpack entry ptr
+  call cache_push pool ptr -> done done
+done:
+  return ok
+end
+
+# A buffer callback returns its entry to the head before releasing the pool.
+# That last release may free the same entry immediately.
+proc pool_return in entry:word result?:word ok = result err =
+  locals ptr:word pool?:word saved:word guard:PoolLock back:PoolEntry
+  set ptr entry
+  call entry_pool entry pool ?
+  set saved pool
+  call acquire_lock pool guard ?
+  pack back ptr
+  call put_entry guard back -> unlock unlock
+unlock:
+  call release_lock guard -> release release
+release:
+  call release_pool saved ?
+  set result 0
+  return ok
+end
+
+private proc acquire_new in pool:word held?:PoolReference ok = held err =
+  locals saved:word context?:word ptr?:word
+  set saved pool
+  call allocator_kind pool context ?
+  eq context 0 -> simple contextual
+simple:
+  call alloc_simple saved ptr else absent
+  jump own
+contextual:
+  call alloc_context saved ptr else absent
+own:
+  pack held ptr
+  return ok
+absent:
+  return err
+end
+
+private proc drop_ref in held:PoolReference ok - err -
+  locals ptr:word
+  unpack held ptr
+  call discard_ref ptr -> done done
+done:
+  return ok
+end
+
+private proc new_entry in fresh?:PoolEntry ok = fresh err =
+  locals ptr?:word
+  call entry_new ptr ?
+  pack fresh ptr
+  return ok
+end
+private proc install_entry in pool:word fresh:PoolEntry held:PoolReference ok pool held err pool held
+  locals ref:word raw:word
+  unpack fresh raw
+  unpack held ref
+  call bind_entry pool raw ref -> bound bound
+bound:
+  pack held ref
+  return ok
+end
+private proc fresh_ref in pool:word held?:PoolReference ok = held err =
+  locals saved:word fresh:PoolEntry
+  set saved pool
+  call acquire_new pool held else absent
+  call new_entry fresh else drop
+  call install_entry saved fresh held -> ready ready
+ready:
+  return ok
+drop:
+  call drop_ref held -> absent absent
+absent:
+  return err
+end
+
+private proc reused_ref in pool:word entry:word held?:PoolReference ok = held err =
+  locals saved:word node:word ptr?:word
+  set saved pool
+  set node entry
+  call attach_cached pool entry ptr else absent
+  pack held ptr
+  call commit_cached saved node -> done done
+done:
+  return ok
+absent:
+  return err
+end
+
+private proc get_locked in guard:PoolLock held?:PoolReference ok guard held err guard
+  locals pool?:word saved:word entry?:word
+  call locked_address guard pool ?
+  set saved pool
+  call cache_head pool entry ?
+  eq entry 0 -> fresh cached
+fresh:
+  call fresh_ref saved held ?
+  return ok
+cached:
+  call reused_ref saved entry held ?
+  return ok
+end
+
+proc pool_get in pool:word result?:word ok = result err =
+  locals saved:word guard:PoolLock held:PoolReference
+  set saved pool
+  call acquire_lock pool guard else absent
+  call get_locked guard held else unlock_empty
+  call release_lock guard -> acquire acquire
+acquire:
+  call count_up saved -> publish publish
+publish:
+  unpack held result
+  return ok
+unlock_empty:
+  call release_lock guard -> absent absent
+absent:
+  set result 0
+  return ok
+end
+
+proc pool_opaque in ref:word result?:word ok = result err =
+  locals entry?:word
+  call ref_entry ref entry ?
+  eq entry 0 -> invalid present
+present:
+  call user_data entry result ?
+  return ok
+invalid:
+  return err
+end

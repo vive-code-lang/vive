@@ -1,0 +1,535 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVFrame ownership. FFmpeg supplies its public struct layout, native buffers,
+# side-data and channel-layout operations. Vive owns publication and rollback.
+
+resource FrameShell handle:word
+resource FrameUpdate handle:word
+resource MovedFrame source:word
+resource FrameBuffer handle:word
+
+private foreign trusted nounwind proc shell_new c vive_f_shell_new in frame?:word ok = frame err =
+private foreign trusted nounwind proc free_shell c vive_f_free_shell in frame:word ok = err =
+private foreign trusted nounwind proc slot_load c vive_f_slot_load in slot:word ptr?:word ok = ptr err =
+private foreign trusted nounwind proc free_slot c vive_f_free_slot in slot:word ok = err =
+private foreign trusted nounwind proc defaults c vive_f_defaults in frame:word ok = err =
+private foreign trusted nounwind proc shape c vive_f_shape in frame:word fixed?:word extra?:word array?:word ok = fixed extra array err =
+private foreign trusted nounwind proc plane_slot c vive_f_plane_slot in frame:word i:word slot?:word ok = slot err =
+private foreign trusted nounwind proc hw_slot c vive_f_hw_slot in frame:word slot?:word ok = slot err =
+private foreign trusted nounwind proc opaque_slot c vive_f_opaque_slot in frame:word slot?:word ok = slot err =
+private foreign trusted nounwind proc retain c vive_f_retain in ref:word held?:word ok = held err =
+private foreign trusted nounwind proc store c vive_f_store in slot:word held:word ok = err =
+private foreign trusted nounwind proc release c vive_f_release in ref:word ok = err =
+private foreign trusted nounwind proc drop_slot c vive_f_drop_slot in slot:word ok = err =
+private foreign trusted nounwind proc replace_slot c vive_f_replace_slot in slot:word ref:word status?:word ok = status err =
+private foreign trusted nounwind proc drop_sides c vive_f_drop_sides in frame:word ok = err =
+private foreign trusted nounwind proc drop_meta c vive_f_drop_meta in frame:word ok = err =
+private foreign trusted nounwind proc drop_private c vive_f_drop_private in frame:word ok = err =
+private foreign trusted nounwind proc drop_layout c vive_f_drop_layout in frame:word ok = err =
+private foreign trusted nounwind proc free_extra c vive_f_free_extra in frame:word ok = err =
+private foreign trusted nounwind proc clear_count c vive_f_clear_count in frame:word ok = err =
+private foreign trusted nounwind proc external_data c vive_f_external_data in frame:word external?:word ok = external err =
+private foreign trusted nounwind proc free_data c vive_f_free_data in frame:word ok = err =
+private foreign trusted nounwind proc set_inline c vive_f_set_inline in frame:word ok = err =
+private foreign trusted nounwind proc copy_basic c vive_f_copy_basic in dst:word src:word ok = err =
+private foreign trusted nounwind proc copy_meta c vive_f_copy_meta in dst:word src:word ok = err =
+private foreign trusted nounwind proc side_count c vive_f_side_count in src:word count?:word ok = count err =
+private foreign trusted nounwind proc side_info c vive_f_side_info in dst:word src:word i:word side?:word panscan?:word equal?:word buf?:word ok = side panscan equal buf err =
+private foreign trusted nounwind proc add_side c vive_f_add_side in dst:word side:word ref:word attached?:word ok = attached err =
+private foreign trusted nounwind proc side_meta c vive_f_side_meta in dst:word src:word ok = err =
+private foreign trusted nounwind proc copy_private c vive_f_copy_private in dst:word src:word ok = err =
+private foreign trusted nounwind proc copy_layout c vive_f_copy_layout in dst:word src:word status?:word ok = status err =
+private foreign trusted nounwind proc get_buffer c vive_f_get_buffer in frame:word status?:word ok = status err =
+private foreign trusted nounwind proc copy_pixels c vive_f_copy_pixels in dst:word src:word status?:word ok = status err =
+private foreign trusted nounwind proc has_data c vive_f_has_data in frame:word present?:word ok = present err =
+private foreign trusted nounwind proc alloc_extra c vive_f_alloc_extra in frame:word count:word ok = err =
+private foreign trusted nounwind proc resize_extra c vive_f_resize_extra in frame:word count:word kept:word ok = err =
+private foreign trusted nounwind proc channel_extent c vive_f_channel_extent in frame:word channels?:word limit?:word ok = channels limit err =
+private foreign trusted nounwind proc dup_data c vive_f_dup_data in dst:word src:word count:word ok = err =
+private foreign trusted nounwind proc copy_views c vive_f_copy_views in dst:word src:word ok = err =
+private foreign trusted nounwind proc move_fields c vive_f_move_fields in dst:word src:word ok = err =
+private foreign trusted nounwind proc error_code c vive_f_error in invalid:word status?:word ok = status err =
+
+# Pure configure probe and exact shared span when replacing an extended array.
+proc frame_extent_overlap in a:word b:word common?:word ok = common err =
+  lt a b -> smaller other
+smaller:
+  set common a
+  return ok
+other:
+  set common b
+  return ok
+end
+
+private proc shell_address in shell:FrameShell ptr?:word ok shell ptr err shell
+  locals raw:word
+  unpack shell raw
+  set ptr raw
+  pack shell raw
+  return ok
+end
+private proc new_frame in shell?:FrameShell ok shell err -
+  locals raw?:word saved:word
+  call shell_new raw else refused
+  set saved raw
+  call defaults raw else dispose
+  pack shell saved
+  return ok
+dispose:
+  call free_shell saved -> refused refused
+refused:
+  return err
+end
+proc frame_alloc in frame?:word ok = frame err =
+  locals shell:FrameShell
+  call new_frame shell else absent
+  unpack shell frame
+  return ok
+absent:
+  set frame 0
+  return ok
+end
+
+# Plane indices first address AVFrame.buf and then its separately owned array.
+private proc release_planes in frame:word first:word end:word ok = err =
+  locals i:word slot?:word
+  set i first
+loop:
+  lt i end else done
+  call plane_slot frame i slot ?
+  call drop_slot slot ?
+  drop slot
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+# A native buffer finalizer can observe the public frame. Re-read its live
+# extended table after each release, as the original AVFrame loop does.
+private proc release_extra in frame:word fixed:word first:word ok = err =
+  locals i:word at:word current?:word count?:word array?:word slot?:word
+  set i first
+loop:
+  call shape frame current count array ?
+  eq array 0 -> done occupied
+occupied:
+  lt i count else done
+  add at fixed i
+  call plane_slot frame at slot ?
+  call drop_slot slot ?
+  drop slot
+  drop current
+  drop count
+  drop array
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+proc frame_unref in frame:word result?:word ok = result err =
+  locals zero:word fixed?:word extra?:word array?:word slot?:word ext?:word
+  eq frame 0 -> done active
+active:
+  call drop_sides frame ?
+  call shape frame fixed extra array ?
+  set zero 0
+  call release_planes frame zero fixed ?
+  call release_extra frame fixed zero ?
+  call free_extra frame ?
+  call drop_meta frame ?
+  call hw_slot frame slot ?
+  call drop_slot slot ?
+  drop slot
+  call opaque_slot frame slot ?
+  call drop_slot slot ?
+  call drop_private frame ?
+  call external_data frame ext ?
+  eq ext 0 -> layout table
+table:
+  call free_data frame ?
+layout:
+  call drop_layout frame ?
+  call defaults frame ?
+done:
+  set result 0
+  return ok
+end
+proc frame_free in slot:word result?:word ok = result err =
+  locals frame?:word ignored?:word
+  eq slot 0 -> done load
+load:
+  call slot_load slot frame ?
+  eq frame 0 -> done drop
+drop:
+  call frame_unref frame ignored ?
+  call free_slot slot ?
+done:
+  set result 0
+  return ok
+end
+private proc reset_moved in transfer:MovedFrame ok - err -
+  locals source:word
+  unpack transfer source
+  call defaults source -> done done
+done:
+  return ok
+end
+proc frame_move in dst:word src:word result?:word ok = result err =
+  locals ext?:word raw:word transfer:MovedFrame
+  call external_data src ext ?
+  call move_fields dst src ?
+  set raw src
+  pack transfer raw
+  eq ext 0 -> inline reset
+inline:
+  call set_inline dst -> reset reset
+reset:
+  call reset_moved transfer -> done done
+done:
+  set result 0
+  return ok
+end
+
+private proc new_hold in ref:word held?:FrameBuffer ok = held err =
+  locals raw?:word
+  call retain ref raw else absent
+  pack held raw
+  return ok
+absent:
+  return err
+end
+private proc release_hold in held:FrameBuffer ok - err -
+  locals raw:word
+  unpack held raw
+  call release raw -> done done
+done:
+  return ok
+end
+private proc attach_side in dst:word src:word held:FrameBuffer attached?:word ok dst src attached err dst src
+  locals raw:word restore:word
+  unpack held raw
+  set restore raw
+  call add_side dst src raw attached else refused
+  return ok
+refused:
+  pack held restore
+  call release_hold held -> failed failed
+failed:
+  return err
+end
+private proc copy_side in dst:word src:word i:word ok = err =
+  locals side?:word panscan?:word equal?:word ref?:word held:FrameBuffer attached?:word
+  call side_info dst src i side panscan equal ref ?
+  eq panscan 0 -> trying dimensions
+dimensions:
+  eq equal 0 -> done trying
+trying:
+  call new_hold ref held else refused
+  call attach_side dst side held attached else refused
+  call side_meta attached side ?
+done:
+  return ok
+refused:
+  return err
+end
+private proc copy_properties in dst:word src:word status?:word ok = status err =
+  locals i:word count?:word ref?:word slot?:word srcslot?:word
+  call copy_meta dst src ?
+  set i 0
+loop:
+  call side_count src count ?
+  lt i count else fields
+  drop count
+  call copy_side dst src i else refused
+  add i i 1
+  jump loop
+fields:
+  call copy_private dst src ?
+  call opaque_slot dst slot ?
+  call opaque_slot src srcslot ?
+  call slot_load srcslot ref ?
+  call replace_slot slot ref status ?
+  return ok
+refused:
+  call drop_sides dst ?
+  set i 0
+  call error_code i status ?
+  return ok
+end
+
+# New frame slots acquire a checked hold. Existing slots use AVBuffer replace,
+# whose original public ABI owns the same-header and callback cases.
+private proc copy_slot in dst:word src:word changing:word status?:word ok = status err =
+  locals ref?:word held:FrameBuffer raw:word kind:word
+  call slot_load src ref ?
+  eq changing 0 -> creating replacing
+replacing:
+  call replace_slot dst ref status ?
+  return ok
+creating:
+  eq ref 0 -> done acquire
+acquire:
+  call new_hold ref held else refused
+  unpack held raw
+  call store dst raw ?
+done:
+  set status 0
+  return ok
+refused:
+  set kind 0
+  call error_code kind status ?
+  return ok
+end
+private proc copy_planes in dst:word src:word first:word end:word changing:word status?:word ok = status err =
+  locals i:word to?:word from?:word s?:word
+  set i first
+loop:
+  lt i end else done
+  call plane_slot dst i to ?
+  call plane_slot src i from ?
+  call copy_slot to from changing s ?
+  eq s 0 else failed
+  drop s
+  drop to
+  drop from
+  add i i 1
+  jump loop
+done:
+  set status 0
+  return ok
+failed:
+  set status s
+  return ok
+end
+private proc copy_extended in dst:word src:word fixed:word count:word present:word changing:word status?:word ok = status err =
+  locals current?:word extra?:word array?:word keep?:word first:word end:word kind:word
+  eq changing 0 -> create update
+create:
+  eq present 0 -> done allocate
+allocate:
+  call alloc_extra dst count else refused
+  jump planes
+update:
+  call shape dst current extra array ?
+  eq present 0 -> remove compare
+compare:
+  eq extra count -> planes resize
+resize:
+  call frame_extent_overlap extra count keep ?
+  call release_extra dst fixed keep ?
+  call resize_extra dst count keep else refused
+planes:
+  add end fixed count
+  call copy_planes dst src fixed end changing status ?
+  return ok
+remove:
+  eq array 0 -> done retire
+retire:
+  set first 0
+  call release_extra dst fixed first ?
+  call free_extra dst ?
+  call clear_count dst ?
+done:
+  set status 0
+  return ok
+refused:
+  set kind 0
+  call error_code kind status ?
+  return ok
+end
+private proc copy_pointer_table in dst:word src:word changing:word status?:word ok = status err =
+  locals old_ext?:word ext?:word count?:word limit?:word kind:word
+  eq changing 0 -> source old
+old:
+  call external_data dst old_ext ?
+  eq old_ext 0 -> source release_old
+release_old:
+  call free_data dst ?
+source:
+  call external_data src ext ?
+  eq ext 0 -> inline table
+table:
+  call channel_extent dst count limit ?
+  eq count 0 -> invalid check_limit
+check_limit:
+  lt limit count -> invalid duplicate
+duplicate:
+  call dup_data dst src count else refused
+  jump views
+inline:
+  call set_inline dst ?
+views:
+  call copy_views dst src ?
+  set status 0
+  return ok
+invalid:
+  set kind 1
+  call error_code kind status ?
+  return ok
+refused:
+  set kind 0
+  call error_code kind status ?
+  return ok
+end
+private proc copy_buffers in dst:word src:word changing:word status?:word ok = status err =
+  locals zero:word fixed?:word count?:word array?:word to?:word from?:word s?:word
+  set zero 0
+  call shape src fixed count array ?
+  call copy_planes dst src zero fixed changing s ?
+  eq s 0 else failed
+  drop s
+  call copy_extended dst src fixed count array changing s ?
+  eq s 0 else failed
+  drop s
+  call hw_slot dst to ?
+  call hw_slot src from ?
+  call copy_slot to from changing s ?
+  eq s 0 else failed
+  call copy_pointer_table dst src changing status ?
+  return ok
+failed:
+  set status s
+  return ok
+end
+
+private proc ref_body in dst:word src:word status?:word ok = status err =
+  locals zero:word slot?:word ref?:word s?:word
+  call copy_basic dst src ?
+  call copy_properties dst src s ?
+  eq s 0 else failed
+  drop s
+  call copy_layout dst src s ?
+  eq s 0 else failed
+  drop s
+  set zero 0
+  call plane_slot src zero slot ?
+  call slot_load slot ref ?
+  eq ref 0 -> borrowed referenced
+borrowed:
+  call get_buffer dst s ?
+  eq s 0 else failed
+  call copy_pixels dst src status ?
+  return ok
+referenced:
+  call copy_buffers dst src zero status ?
+  return ok
+failed:
+  set status s
+  return ok
+end
+private proc replace_body in dst:word src:word first:word status?:word ok = status err =
+  locals s?:word changing:word
+  eq first 0 -> dimensions empty_properties
+empty_properties:
+  call copy_properties dst src s ?
+  eq s 0 else failed
+  drop s
+dimensions:
+  call copy_basic dst src ?
+  call copy_layout dst src s ?
+  eq s 0 else failed
+  drop s
+  call drop_sides dst ?
+  call drop_meta dst ?
+  call copy_properties dst src s ?
+  eq s 0 else failed
+  set changing 1
+  call copy_buffers dst src changing status ?
+  return ok
+failed:
+  set status s
+  return ok
+end
+
+# Ownership of a partially populated caller-owned destination is linear until
+# either publication or the original error path resets it to frame defaults.
+private proc apply_update in dst:word src:word replace:word first:word status?:word ok = status err =
+  locals tx:FrameUpdate token:word addr:word s?:word ignored?:word kind:word
+  set addr dst
+  set token dst
+  pack tx token
+  eq replace 0 -> reference updating
+reference:
+  call ref_body addr src s else refused
+  jump complete
+updating:
+  call replace_body addr src first s else refused
+complete:
+  eq s 0 -> commit abort
+commit:
+  unpack tx addr
+  set status 0
+  return ok
+abort:
+  unpack tx addr
+  call frame_unref addr ignored -> report report
+report:
+  set status s
+  return ok
+refused:
+  unpack tx addr
+  call frame_unref addr ignored -> code code
+code:
+  set kind 0
+  call error_code kind status ?
+  return ok
+end
+proc frame_ref in dst:word src:word status?:word ok = status err =
+  locals zero:word first:word
+  set zero 0
+  set first 0
+  call apply_update dst src zero first status ?
+  return ok
+end
+proc frame_replace in dst:word src:word status?:word ok = status err =
+  locals zero:word changing:word first:word slot?:word ref?:word pixels?:word ignored?:word
+  eq dst src -> invalid start
+invalid:
+  set changing 1
+  call error_code changing status ?
+  return ok
+start:
+  set zero 0
+  call plane_slot src zero slot ?
+  call slot_load slot ref ?
+  eq ref 0 -> empty normal
+empty:
+  call frame_unref dst ignored ?
+  call has_data src pixels ?
+  eq pixels 0 -> empty_properties borrowed
+borrowed:
+  call frame_ref dst src status ?
+  return ok
+empty_properties:
+  set first 1
+  jump update
+normal:
+  set first 0
+update:
+  set changing 1
+  call apply_update dst src changing first status ?
+  return ok
+end
+private proc dispose_shell in shell:FrameShell ok - err -
+  locals raw:word saved:word ignored?:word
+  unpack shell raw
+  set saved raw
+  call frame_unref raw ignored -> free free
+free:
+  call free_shell saved -> done done
+done:
+  return ok
+end
+proc frame_clone in src:word result?:word ok = result err =
+  locals shell:FrameShell frame?:word status?:word
+  call new_frame shell else absent
+  call shell_address shell frame else dispose
+  call frame_ref frame src status else dispose
+  eq status 0 else dispose
+  unpack shell result
+  return ok
+dispose:
+  call dispose_shell shell -> absent absent
+absent:
+  set result 0
+  return ok
+end

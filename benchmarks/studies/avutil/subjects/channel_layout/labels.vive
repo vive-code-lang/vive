@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import layout.vive
+import names.vive
+
+# Match the complete name in a public AVChannelCustom record. Its name field
+# is 16 bytes including the NUL, independently of the record's ABI stride.
+private proc channel_label_equal in src:bytes start:word map:bytes at:word yes:word ok = err =
+  locals n:word pos:word i:word a:word b:word length:word
+  bytes.len n src
+  sub length n start
+  lt length 16 -> begin no
+begin: set i 0
+loop: add pos at i
+  bytes.read a map pos u8 ?
+  eq i length -> term read
+read: add pos start i
+  bytes.read b src pos u8 ?
+  eq a b -> advance no
+advance: add i i 1
+  jump loop
+term: eq a 0 -> match no
+match: set yes 1
+  return ok
+no: set yes 0
+  return ok
+end
+
+proc channel_index_string in map:bytes order:word count:word mask:word stride:word big:word src:bytes names:bytes catalogStride:word limit:word nameOffset:word result?:word range?:word ok = result range err =
+  locals n:word pos:word c:word start:word width:word id?:word large?:word raised:word i:word at:word yes:word candidate:word index?:word
+  set raised 0
+  bytes.len n src
+  eq order 2 -> custom supported
+supported: eq order 1 -> full ambi
+ambi: eq order 3 -> full missing
+custom: set pos 0
+find: lt pos n -> read full
+read: bytes.read c src pos u8 ?
+  eq c 64 -> prefix advance
+advance: add pos pos 1
+  jump find
+prefix: select.lt width pos 15 pos 15
+  call channel_parse src[0,width] names catalogStride limit id large ?
+  set raised large
+  eq id 0xffffffff -> empty label
+empty: eq width 0 -> label missing
+label: add start pos 1
+  lt start n -> scan_begin drop_prefix
+scan_begin: set i 0
+  set yes 0
+  set candidate 0
+  lt count 0x80000000 -> scan drop_prefix
+scan: lt i count -> entry drop_prefix
+entry: mul at i stride
+  add at at nameOffset
+  call channel_label_equal src start map at yes ?
+  eq yes 0 -> next restrict_id
+restrict_id: eq id 0xffffffff -> found compare
+compare: call channel_custom_id map stride big i candidate ?
+  eq candidate id -> found next
+next: add i i 1
+  jump scan
+found: set result i
+  set range raised
+  return ok
+drop_prefix: drop id
+  drop large
+full: call channel_parse src names catalogStride limit id large ?
+  or raised raised large
+  eq id 0xffffffff -> missing resolve
+resolve: call channel_index map order count mask stride big id index ?
+  set result index
+  set range raised
+  return ok
+missing: set result 0xffffffea
+  set range raised
+  return ok
+end

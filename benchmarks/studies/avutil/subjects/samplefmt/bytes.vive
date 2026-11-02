@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../../core/std/byte_copy.vive
+import ../../../../../core/std/byte_ranges.vive
+
+proc sample_disjoint in src:bytes dst:mutbytes count?:word ok = count err =
+  call byte_copy src dst count ?
+  return ok
+end
+
+proc sample_within in buf:mutbytes src:word dst:word count:word moved?:word ok = moved err =
+  call byte_move buf src dst count ?
+  set moved count
+  return ok
+end
+
+proc sample_paint in buf:mutbytes value:word filled?:word ok = filled err =
+  locals length:word first:word
+  bytes.len length buf
+  set first 0
+  call byte_fill buf first length value ?
+  set filled length
+  return ok
+end
+
+# Only the live samples are initialized. Alignment padding keeps its bytes.
+proc sample_initialize in buf:mutbytes planes:word line:word active:word silence:word filled?:word ok = filled err =
+  locals size:word capacity:word remainder:word off:word i:word
+  le active line ?
+  bytes.len size buf
+  eq line 0 -> done bound
+bound:
+  divmod capacity remainder size line ?
+  le planes capacity ?
+  set off 0
+  set i 0
+loop:
+  lt i planes else done
+  call byte_fill buf off active silence ?
+  add off off line
+  add i i 1
+  jump loop
+done:
+  mul filled active planes
+  return ok
+end

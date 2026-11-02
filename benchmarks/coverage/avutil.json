@@ -1,0 +1,482 @@
+[
+  {
+    "id": "avutil-fifo-resident",
+    "source": "99965a595:ports/ffmpeg/avutil/fifo/benchmark/run.py",
+    "title": "FIFO and audio FIFO resident exchange",
+    "metrics": [
+      "runtime_ns_per_exchange",
+      "thread_cpu_ns_per_exchange",
+      "byte_checksum"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/resident.tsv.gz",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/linux.json.gz"
+    ],
+    "cases": [
+      "avutil-fifo-stream",
+      "avutil-fifo-frame",
+      "avutil-fifo-s16-97",
+      "avutil-fifo-s16-1024",
+      "avutil-fifo-fltp-97",
+      "avutil-fifo-fltp-1024"
+    ],
+    "scope": "A live AVFifo or AVAudioFifo retains four elements across writes and reads. The native cases time its checked two-span data path for bytes, frames and packed or planar PCM at 97 and 1,024 samples. The public registered client retains the complete AVUtil operation, including FIFO bookkeeping and independent planes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/registered.py",
+        "fifo"
+      ]
+    }
+  },
+  {
+    "id": "avutil-fifo-command",
+    "source": "99965a595:ports/ffmpeg/avutil/fifo/benchmark/cli.py",
+    "title": "FIFO probe and complete FFmpeg command timing",
+    "metrics": [
+      "process_wall_ns",
+      "thread_cpu_ns",
+      "resident_exchange_ns"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/cli.tsv.gz",
+      "benchmarks/studies/avutil/evidence/fifo/benchmark/resident.tsv.gz"
+    ],
+    "cases": [
+      "avutil-fifo-stream",
+      "avutil-fifo-frame"
+    ],
+    "scope": "Recalculate the archived fresh-process CLI samples alongside resident exchange samples. The two boundaries retain separate clocks and inputs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/replay.py",
+        "fifo"
+      ]
+    }
+  },
+  {
+    "id": "avutil-audio-fifo-command",
+    "source": "99965a595:ports/ffmpeg/avutil/audio_fifo/measure.py",
+    "title": "Audio FIFO public PCM command timing",
+    "metrics": [
+      "process_wall_ns",
+      "output_bytes",
+      "output_media_time"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/audio_fifo/timing-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/audio_fifo/linux-timing.json.gz"
+    ],
+    "cases": [
+      "avutil-fifo-s16-97",
+      "avutil-fifo-s16-1024",
+      "avutil-fifo-fltp-97",
+      "avutil-fifo-fltp-1024"
+    ],
+    "scope": "Original Xiph and bounded PCM process cohorts preserve output byte counts and duration. The native packed and planar exchange cases isolate the data path exercised by the public audio FIFO.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/replay.py",
+        "audio_fifo"
+      ]
+    }
+  },
+  {
+    "id": "avutil-buffer-lifetime",
+    "source": "90b5795e4:ports/ffmpeg/avutil/buffer/measure.py",
+    "title": "AVBuffer allocation, resize, replacement and reference lifetime",
+    "metrics": [
+      "runtime_ns_per_operation",
+      "payload_copy_bytes",
+      "atomic_references",
+      "release_callback_count"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/buffer/linux-timing.json.gz",
+      "benchmarks/studies/avutil/evidence/buffer/timing-samples.tsv.gz"
+    ],
+    "cases": [
+      "avutil-buffer-clone",
+      "avutil-buffer-cow",
+      "avutil-buffer-allocate",
+      "avutil-buffer-allocate-zero",
+      "avutil-buffer-mask-gated",
+      "avutil-buffer-mask-ungated",
+      "avutil-buffer-resize-unique",
+      "avutil-buffer-resize-shared",
+      "avutil-buffer-replace"
+    ],
+    "scope": "The native programs exercise checked allocation, shared/unique resize, replacement, atomic clone/release, detachment and a sparse ref mask. The registered client repeats these through FFmpeg public AVBuffer APIs and checks aliasing, full byte images, last-release callbacks and the resulting reference slots.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/registered.py",
+        "buffer"
+      ]
+    }
+  },
+  {
+    "id": "avutil-buffer-dispatch",
+    "source": "90b5795e4:ports/ffmpeg/avutil/buffer/linux-timing.json",
+    "title": "AVBuffer empty-slot masks and component traces",
+    "metrics": [
+      "process_wall_ns",
+      "public_symbol_calls",
+      "empty_unref_slots",
+      "present_unref_slots",
+      "clone_size_histogram"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/buffer/timing-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer/linux-timing.json.gz"
+    ],
+    "cases": [
+      "avutil-buffer-mask-gated",
+      "avutil-buffer-mask-ungated"
+    ],
+    "scope": "Recalculate archived process timings and read the original symbol-call, unref occupancy and clone-size counts. Native mask controls perform six live unrefs among 64 slots, downscoped from 443 present slots among 4,630 video unrefs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/replay.py",
+        "buffer"
+      ]
+    }
+  },
+  {
+    "id": "avutil-frame-stage",
+    "source": "64e5a9889:ports/ffmpeg/avutil/frame/measure.py",
+    "title": "AVFrame public allocation, references and teardown",
+    "metrics": [
+      "stage_ns",
+      "process_wall_ns",
+      "frame_count",
+      "byte_checksum",
+      "terminal_refcount"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/frame/results/stages.tsv.gz",
+      "benchmarks/studies/avutil/evidence/frame/results/timing.json.gz"
+    ],
+    "cases": [
+      "avutil-frame-unref-empty",
+      "avutil-frame-unref-video",
+      "avutil-frame-unref-audio"
+    ],
+    "scope": "Run the original public AVFrame stage for 32 audio or video frames. Its observed extents, count and payload checksum gate every timing. Three four-arm native cases isolate the checked unref sequence with zero, three or ten live planes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/registered.py",
+        "frame"
+      ]
+    }
+  },
+  {
+    "id": "avutil-frame-command",
+    "source": "64e5a9889:ports/ffmpeg/avutil/frame/codec.py",
+    "title": "AVFrame complete decoder and encoder commands",
+    "metrics": [
+      "process_wall_ns",
+      "frame_stage_ns",
+      "output_bytes",
+      "output_media_time"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/frame/results/commands.tsv.gz",
+      "benchmarks/studies/avutil/evidence/frame/results/stages.tsv.gz",
+      "benchmarks/studies/avutil/evidence/frame/results/timing.json.gz"
+    ],
+    "cases": [
+      "avutil-frame-unref-empty",
+      "avutil-frame-unref-video",
+      "avutil-frame-unref-audio"
+    ],
+    "scope": "Replay original per-process encoder and decoder observations and the separately marked frame stage. Native cleanup timings exclude codecs and process startup.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/replay.py",
+        "frame"
+      ]
+    }
+  },
+  {
+    "id": "avutil-pool-stage",
+    "source": "53e31974f:ports/ffmpeg/avutil/buffer_pool/frame_cost.py",
+    "title": "Buffer pool checkout, cache reuse and final callbacks",
+    "metrics": [
+      "frame_pool_ns",
+      "process_wall_ns",
+      "video_payload_allocations",
+      "live_frame_count",
+      "plane_visits",
+      "last_owner_callbacks"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/buffer_pool/frame-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/resource-counts.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/linux-timing.json.gz"
+    ],
+    "cases": [
+      "avutil-pool-return-cached",
+      "avutil-pool-return-last"
+    ],
+    "scope": "The real FFFramePool client retains eight live video frames or ten-channel planar audio frames, then checks final release. Native pool_return cases separately exercise a live cache and destruction after the last owner releases its buffer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/registered.py",
+        "pool"
+      ]
+    }
+  },
+  {
+    "id": "avutil-pool-callbacks",
+    "source": "64e5a9889:ports/ffmpeg/avutil/buffer_pool/resource_trace.py",
+    "title": "AVBufferPool public symbol and resource counts",
+    "metrics": [
+      "public_symbol_calls",
+      "successful_calls",
+      "nonzero_result_count",
+      "last_result_one",
+      "frame_pool_ns",
+      "process_wall_ns"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/buffer_pool/resource-counts.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/frame-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/command-samples.tsv.gz"
+    ],
+    "cases": [
+      "avutil-pool-return-cached",
+      "avutil-pool-return-last"
+    ],
+    "scope": "Read the original symbol interposition and callback receipts for standalone and combined registrations. Timing replay preserves public frame stage, process and compiler cohorts separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/replay.py",
+        "buffer_pool"
+      ]
+    }
+  },
+  {
+    "id": "avutil-pool-linkage",
+    "source": "64e5a9889:ports/ffmpeg/avutil/buffer_pool/compiler-linkage.json",
+    "title": "AVBufferPool external object and LLVM link layouts",
+    "metrics": [
+      "frame_pool_ns",
+      "process_wall_ns",
+      "object_bytes",
+      "undefined_checked_exports"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/buffer_pool/compiler-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/compiler-linkage.json.gz"
+    ],
+    "cases": [
+      "avutil-pool-return-cached",
+      "avutil-pool-return-last"
+    ],
+    "scope": "Build the retained pool registrations as separate O2/O3 objects, LLVM LTO and locally embedded checked C. Run balanced stock and registered FFFramePool stages and report undefined checked symbols when the native object tool can inspect the format.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/registered.py",
+        "pool",
+        "--linkage",
+        "external",
+        "--linkage",
+        "external-o3",
+        "--linkage",
+        "lto",
+        "--linkage",
+        "local"
+      ]
+    }
+  },
+  {
+    "id": "avutil-combined-frame-pool",
+    "source": "64e5a9889:ports/ffmpeg/avutil/buffer_pool/local_cost.py",
+    "title": "Combined frame, ordinary buffer and pool registrations",
+    "metrics": [
+      "frame_pool_ns",
+      "frame_stage_ns",
+      "process_wall_ns",
+      "object_bytes",
+      "undefined_checked_exports"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/buffer_pool/local-stages-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/local-commands-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/local-exports-timing.json.gz"
+    ],
+    "cases": [
+      "avutil-frame-unref-empty",
+      "avutil-frame-unref-video",
+      "avutil-frame-unref-audio",
+      "avutil-pool-return-cached",
+      "avutil-pool-return-last",
+      "avutil-buffer-clone",
+      "avutil-buffer-cow",
+      "avutil-buffer-allocate",
+      "avutil-buffer-allocate-zero",
+      "avutil-buffer-mask-gated",
+      "avutil-buffer-mask-ungated",
+      "avutil-buffer-resize-unique",
+      "avutil-buffer-resize-shared",
+      "avutil-buffer-replace"
+    ],
+    "scope": "Rebuild the frame, ordinary AVBuffer and pool exports into the real upstream host and run both original public clients. The native cases separate cleanup, pool-return and reference work. Use the retained command cohort to inspect full-program behavior.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/registered.py",
+        "combined"
+      ]
+    }
+  },
+  {
+    "id": "avutil-channel-public",
+    "source": "53e31974f:ports/ffmpeg/avutil/channel_layout/bench.py",
+    "title": "Symbolic channel parse, name and description",
+    "metrics": [
+      "runtime_ns_per_public_call",
+      "lookup_receipt",
+      "output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/channel_layout/linux-names-timing.json.gz"
+    ],
+    "cases": [
+      "avutil-channel-parse-known",
+      "avutil-channel-parse-numeric",
+      "avutil-channel-render-known",
+      "avutil-channel-render-other",
+      "avutil-channel-describe-known",
+      "avutil-channel-describe-other"
+    ],
+    "scope": "Use the original six public operation modes and FFmpeg 8.1.1 vocabulary. Native controls include USR/AMBI base-zero forms, overflow and ERANGE, unknown IDs, short output buffers and unchanged refused destinations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/registered.py",
+        "channels"
+      ]
+    }
+  },
+  {
+    "id": "avutil-channel-command",
+    "source": "53e31974f:ports/ffmpeg/avutil/channel_layout/linux-names-timing.json",
+    "title": "Symbolic channel-map command CPU and elapsed time",
+    "metrics": [
+      "process_cpu_s",
+      "process_wall_s",
+      "runtime_ns_per_public_call"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/channel_layout/linux-names-timing.json.gz"
+    ],
+    "cases": [
+      "avutil-channel-parse-known",
+      "avutil-channel-parse-numeric",
+      "avutil-channel-render-known",
+      "avutil-channel-render-other",
+      "avutil-channel-describe-known",
+      "avutil-channel-describe-other"
+    ],
+    "scope": "Recalculate the captured standalone public-operation medians and complete FFmpeg channelmap CPU/wall medians directly from their separate raw samples.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/replay.py",
+        "channel_layout"
+      ]
+    }
+  },
+  {
+    "id": "avutil-sample-public",
+    "source": "0cd9cc70f:ports/ffmpeg/avutil/samplefmt/measure.py",
+    "title": "Sample format layout, plane copy and silence",
+    "metrics": [
+      "runtime_ns_per_layout",
+      "runtime_ns_per_plane_operation",
+      "stage_ns",
+      "process_wall_ns",
+      "sample_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/samplefmt/timing-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/samplefmt/linux-timing.json.gz"
+    ],
+    "cases": [
+      "avutil-sample-format-layout",
+      "avutil-sample-packed-copy",
+      "avutil-sample-overlap-right",
+      "avutil-sample-overlap-left",
+      "avutil-sample-u8-silence",
+      "avutil-sample-s32p-silence"
+    ],
+    "scope": "Check packed and planar geometry, alignment, overflow/refusal, overlapping left/right copies and unsigned/signed silence fills. The registered client uses FFmpeg allocation, copy and silence APIs and inspects the complete output image.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/registered.py",
+        "samplefmt"
+      ]
+    }
+  },
+  {
+    "id": "avutil-sample-placement",
+    "source": "0cd9cc70f:ports/ffmpeg/avutil/samplefmt/residual-linux.json",
+    "title": "Sample format process, call attribution and binary placement",
+    "metrics": [
+      "process_wall_ns",
+      "output_bytes",
+      "output_media_time",
+      "call_counts",
+      "elf_symbol_addresses",
+      "binary_placement_ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/samplefmt/timing-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/samplefmt/residual-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/samplefmt/linux-timing.json.gz",
+      "benchmarks/studies/avutil/evidence/samplefmt/residual-linux.json.gz"
+    ],
+    "cases": [
+      "avutil-sample-format-layout",
+      "avutil-sample-packed-copy",
+      "avutil-sample-overlap-right",
+      "avutil-sample-overlap-left",
+      "avutil-sample-u8-silence",
+      "avutil-sample-s32p-silence"
+    ],
+    "scope": "Recalculate the retained timing and placement cohorts, including same-stock relinks and control placement. The archived report supplies ELF addresses and whole/call counts. The native plane operations isolate the relevant data work, while process and binary-placement measurements retain their original boundary.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/replay.py",
+        "samplefmt"
+      ]
+    }
+  }
+]

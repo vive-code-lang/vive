@@ -1,0 +1,24 @@
+source = "benchmarks/studies/avutil/subjects/channel_layout/names.vive"
+procedure = "channel_parse"
+description = "Use the sixteen IDs or strings from each archived public channel-name cohort, with the original inline name and description table."
+evidence = "benchmarks/studies/avutil/evidence/channel_layout/linux-names-timing.json.gz"
+cpp_symbol = "parse"
+rust_symbol = "parse"
+cpp_standard = "c++20"
+
+[files]
+"channel_table.hpp" = "benchmarks/studies/avutil/channel_table.hpp"
+
+[[cases]]
+name = "avutil-channel-parse-known"
+shape = "known"
+unit = "channel"
+units_per_call = 1
+probe_calls = 1024
+
+[[cases]]
+name = "avutil-channel-parse-numeric"
+shape = "numeric"
+unit = "channel"
+units_per_call = 1
+probe_calls = 1024

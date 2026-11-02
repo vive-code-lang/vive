@@ -1,0 +1,41 @@
+
+# Positions and lengths are in elements. A zero-capacity ring has one valid
+# empty interval at position zero. Otherwise start must be a physical index.
+private proc ring_suffix in cap:word start:word count:word room?:word ok = room err =
+  le count cap else invalid
+  lt start cap -> valid empty
+empty:
+  eq cap 0 else invalid
+  eq start 0 else invalid
+valid:
+  sub room cap start
+  return ok
+invalid:
+  return err
+end
+
+# [start, start+first) and [0, second) cover count elements in logical order.
+proc ring_split in cap:word start:word count:word first?:word second?:word ok = first second err =
+  locals room:word
+  call ring_suffix cap start count room else invalid
+  select.lt first count room count room
+  sub second count first
+  return ok
+invalid:
+  return err
+end
+
+# Advance by at most one revolution. The nonwrapping sum is less than cap.
+proc ring_advance in cap:word start:word count:word next?:word ok = next err =
+  locals room:word
+  call ring_suffix cap start count room else invalid
+  lt count room -> inside wrap
+inside:
+  add next start count
+  return ok
+wrap:
+  sub next count room
+  return ok
+invalid:
+  return err
+end

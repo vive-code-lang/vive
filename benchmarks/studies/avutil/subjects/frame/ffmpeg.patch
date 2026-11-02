@@ -1,0 +1,55 @@
+--- a/configure
++++ b/configure
+@@ -237,2 +237,3 @@
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-frame   use checked Vive AVFrame ownership [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2049,2 +2050,3 @@
+     libfreetype
++    libvive_frame
+     libfribidi
+@@ -4308,2 +4310,3 @@
+ shader_compression_suggest="zlib"
++avutil_suggest="$avutil_suggest libvive_frame"
+ 
+@@ -7264,2 +7267,3 @@
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_frame     && require libvive_frame vive_frame.h vive_frame_extent_overlap -lvive_frame
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavutil/frame.c
++++ b/libavutil/frame.c
+@@ -18,2 +18,3 @@
+ 
++#include "config.h"
+ #include "channel_layout.h"
+@@ -51,2 +52,3 @@
+ 
++#if !CONFIG_LIBVIVE_FRAME
+ AVFrame *av_frame_alloc(void)
+@@ -71,2 +73,3 @@
+ }
++#endif
+ 
+@@ -219,3 +222,3 @@
+ 
+-static int frame_copy_props(AVFrame *dst, const AVFrame *src, int force_copy)
++static void frame_copy_metadata(AVFrame *dst, const AVFrame *src)
+ {
+@@ -246,2 +249,7 @@
+     av_dict_copy(&dst->metadata, src->metadata, 0);
++}
++
++static int frame_copy_props(AVFrame *dst, const AVFrame *src, int force_copy)
++{
++    frame_copy_metadata(dst, src);
+ 
+@@ -277,2 +285,5 @@
+ 
++#if CONFIG_LIBVIVE_FRAME
++#include <frame_vive.h>
++#else
+ int av_frame_ref(AVFrame *dst, const AVFrame *src)
+@@ -533,2 +544,3 @@
+ }
++#endif
+ 

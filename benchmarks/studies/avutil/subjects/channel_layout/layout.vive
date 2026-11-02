@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavutil/channel_layout.c
+import ../../../../../core/std/bit_count.vive
+
+# AVChannelCustom begins with its signed channel ID. C supplies the complete
+# checked record view, FFmpeg's ABI stride, and the host byte order.
+proc channel_custom_id in map:bytes stride:word big:word index:word id:word ok = err =
+  locals at:word
+  mul at index stride
+  eq big 0 -> little native_big
+little: bytes.read id map at u32le ?
+  return ok
+native_big: bytes.read id map at u32be ?
+  return ok
+end
+
+proc channel_at in map:bytes order:word channels:word mask:word stride:word big:word index:word id?:word ok = id err =
+  locals skip:word bits:word left:word custom:word normal?:word ambi:word
+  lt index channels -> choose missing
+choose: eq order 2 -> mapped native
+mapped: set custom 0
+  call channel_custom_id map stride big index custom ?
+  set id custom
+  return ok
+native: set skip index
+  set bits mask
+  eq order 1 -> select ambisonic
+ambisonic: eq order 3 -> extra missing
+extra: call bits_count_ones mask normal ?
+  sub ambi channels normal
+  and ambi ambi 0xffffffff
+  lt index ambi -> component ordinal
+component: add id index 1024
+  return ok
+ordinal: sub skip index ambi
+select: eq bits 0 -> missing member
+member: eq skip 0 -> found advance
+advance: sub left bits 1
+  and bits bits left
+  sub skip skip 1
+  jump select
+found: ctz id bits
+  return ok
+missing: set id 0xffffffff
+  return ok
+end
+
+proc channel_index in map:bytes order:word channels:word mask:word stride:word big:word id:word result?:word ok = result err =
+  locals index:word other:word normal?:word ambi:word offset:word bit:word low:word below?:word
+  eq id 0xffffffff -> missing choose
+choose: eq order 2 -> custom native
+custom: set index 0
+  lt channels 0x80000000 -> scan missing
+scan: lt index channels -> read missing
+read: set other 0
+  call channel_custom_id map stride big index other ?
+  eq id other -> found advance
+advance: add index index 1
+  jump scan
+found: set result index
+  return ok
+native: eq order 1 -> count is_ambi
+is_ambi: eq order 3 -> count missing
+count: call bits_count_ones mask normal ?
+  sub ambi channels normal
+  eq order 3 -> component normal_channel
+component: lt id 1024 -> normal_channel high
+high: lt id 0x80000000 -> ambi_id missing
+ambi_id: sub offset id 1024
+  lt ambi 0x80000000 -> within missing
+within: lt offset ambi -> match_ambi missing
+match_ambi: set result offset
+  return ok
+normal_channel: lt id 64 -> test missing
+test: shl bit 1 id
+  and low mask bit
+  eq low 0 -> missing rank
+rank: sub low bit 1
+  and low mask low
+  call bits_count_ones low below ?
+  add result below ambi
+  return ok
+missing: set result 0xffffffea
+  return ok
+end
+
+proc channel_valid in map:bytes order:word channels:word mask:word stride:word big:word valid?:word ok = valid err =
+  locals normal?:word index:word id:word size:word
+  eq channels 0 -> no positive
+positive: lt channels 0x80000000 -> choose no
+choose: eq order 0 -> yes custom
+custom: eq order 2 -> present counted
+present: bytes.len size map
+  eq size 0 -> no begin
+begin: set index 0
+  set id 0
+scan: lt index channels -> read yes
+read: call channel_custom_id map stride big index id ?
+  eq id 0xffffffff -> no next
+next: add index index 1
+  jump scan
+counted: call bits_count_ones mask normal ?
+  eq order 1 -> native ambisonic
+native: eq channels normal -> yes no
+ambisonic: eq order 3 -> extra no
+extra: lt normal channels -> yes no
+yes: set valid 1
+  return ok
+no: set valid 0
+  return ok
+end
+
+proc channel_subset in map:bytes order:word channels:word mask:word stride:word big:word wanted:word result?:word ok = result err =
+  locals index:word id:word bit:word found:word
+  eq order 1 -> native ambisonic
+ambisonic: eq order 3 -> native custom
+native: and result mask wanted
+  return ok
+custom: set found 0
+  set index 0
+  set id 0
+  eq order 2 -> positive done
+positive: lt channels 0x80000000 -> scan done
+scan: lt index channels -> read done
+read: call channel_custom_id map stride big index id ?
+  lt id 64 -> admit next
+admit: shl bit 1 id
+  and bit bit wanted
+  or found found bit
+next: add index index 1
+  jump scan
+done: set result found
+  return ok
+end
+
+proc channel_compare in a:bytes order:word count:word mask:word b:bytes other:word otherCount:word otherMask:word stride:word big:word result?:word ok = result err =
+  locals i:word left?:word right?:word
+  eq count otherCount -> orders different
+orders: eq order other -> same_order mixed
+same_order: eq order 0 -> same native
+native: eq order 1 -> masks ambisonic
+ambisonic: eq order 3 -> masks begin
+masks: eq mask otherMask -> same different
+mixed: eq order 0 -> different other_known
+other_known: eq other 0 -> different begin
+begin: set i 0
+  lt count 0x80000000 -> scan same
+scan: lt i count -> pair same
+pair: call channel_at a order count mask stride big i left ?
+  call channel_at b other otherCount otherMask stride big i right ?
+  eq left right -> next different
+next: drop left
+  drop right
+  add i i 1
+  jump scan
+same: set result 0
+  return ok
+different: set result 1
+  return ok
+end
+
+proc channel_ambi_order in map:bytes order:word channels:word mask:word stride:word big:word result?:word ok = result err =
+  locals index:word ambi:word id:word offset:word normal?:word lo:word hi:word mid:word square:word
+  lt channels 0x80000000 -> choose invalid
+choose: eq order 3 -> native custom
+native: call bits_count_ones mask normal ?
+  lt normal channels -> extra invalid
+extra: sub ambi channels normal
+  jump root
+custom: eq order 2 -> begin invalid
+begin: set ambi 0
+  set index 0
+  set id 0
+scan: lt index channels -> read root
+read: call channel_custom_id map stride big index id ?
+  sub offset id 1024
+  lt offset 1024 -> ordered next
+ordered: eq ambi index -> numbered invalid
+numbered: eq offset index -> harmonic invalid
+harmonic: add ambi ambi 1
+next: add index index 1
+  jump scan
+root: eq ambi 0 -> invalid range
+range: set lo 1
+  set hi 46340
+search: le lo hi -> midpoint invalid
+midpoint: add mid lo hi
+  shr mid mid 1
+  mul square mid mid
+  eq square ambi -> exact compare
+compare: lt square ambi -> higher lower
+higher: add lo mid 1
+  jump search
+lower: sub hi mid 1
+  jump search
+exact: sub result mid 1
+  return ok
+invalid: set result 0xffffffea
+  return ok
+end

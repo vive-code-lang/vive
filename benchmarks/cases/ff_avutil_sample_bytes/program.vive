@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../studies/avutil/subjects/samplefmt/bytes.vive
+
+proc sample_bytes in source:bytes target:mutbytes op:word a:word b:word c:word value:word wrote?:word ok = wrote err =
+  eq op 0 -> copy moving
+moving:
+  eq op 1 -> within init
+copy:
+  call sample_disjoint source target wrote ?
+  return ok
+within:
+  call sample_within target a b c wrote ?
+  return ok
+init:
+  eq op 2 else refused
+  call sample_initialize target a b c value wrote ?
+  return ok
+refused:
+  return err
+end
