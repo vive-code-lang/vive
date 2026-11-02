@@ -1,0 +1,121 @@
+{
+  "id": "subtitle-movtext-ambient",
+  "title": "MOV Text encoder ambient floating-point behavior",
+  "scope": "The original registered mOV Text encoder ambient floating-point behavior. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls.",
+  "arms": {
+    "native": "native/resident",
+    "previous": "previous/resident",
+    "pristine": "pristine/resident",
+    "selected": "selected/resident"
+  },
+  "default_jobs": [
+    "tx3g"
+  ],
+  "compiler": "compiler",
+  "sources": {
+    "compiler": {
+      "issuer": "9b503186"
+    },
+    "movtext-encoder": {
+      "shared": "subtitles/movtext-encoder-movtext",
+      "port": "movtext"
+    },
+    "movtext-ambient": {
+      "shared": "subtitles/movtext-ambient-movtext",
+      "port": "movtext"
+    }
+  },
+  "original_clients": {
+    "official": {
+      "pristine": {
+        "resident": "official/pristine/resident"
+      },
+      "native": {
+        "resident": "official/native/resident"
+      },
+      "previous": {
+        "resident": "official/previous/resident"
+      },
+      "selected": {
+        "resident": "official/selected/resident"
+      }
+    },
+    "git": {
+      "pristine": {
+        "resident": "git/pristine/resident"
+      },
+      "native": {
+        "resident": "git/native/resident"
+      },
+      "previous": {
+        "resident": "git/previous/resident"
+      },
+      "selected": {
+        "resident": "git/selected/resident"
+      }
+    }
+  },
+  "registration": {
+    "clients": {
+      "resident": {
+        "file": "movtext-ambient.c"
+      }
+    },
+    "profiles": {
+      "native": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextenc"
+            ],
+            "patches": [
+              "../bindings/movtext-ambient-native-movtextenc.patch"
+            ]
+          }
+        ]
+      },
+      "previous": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextenc"
+            ],
+            "patches": [
+              "../bindings/movtext-encoder-movtextenc.patch"
+            ],
+            "providers": [
+              "movtext-encoder"
+            ]
+          }
+        ]
+      },
+      "pristine": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextenc"
+            ]
+          }
+        ]
+      },
+      "selected": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextenc"
+            ],
+            "patches": [
+              "../bindings/movtext-encoder-movtextenc.patch"
+            ],
+            "providers": [
+              "movtext-ambient"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "default_counters": [
+    "tx3g"
+  ]
+}
