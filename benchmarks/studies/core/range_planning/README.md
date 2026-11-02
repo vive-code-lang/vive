@@ -1,0 +1,74 @@
+# Range planning costs
+
+The indexed pass records memory-access sites in a checked procedure and
+solves a byte-range rule only when it can justify an access. The whole-compiler clock includes process
+startup, loading imports, checking the input, all compiler passes, C
+generation and process exit. The pass clock checks the input before its timer
+and measures repeated calls to `Range.select` on those checked procedures.
+A third observer uses GDB to count actual calls to `Range.Rule.solve` during
+ordinary exports and compares their C output with an uninstrumented run.
+
+Run the small comparison with a prepared Lean 4.19.0 toolchain on Linux.
+
+```sh
+./benchmarks/bench study core-indexed-range-planning
+./benchmarks/bench study core-indexed-range-planning -- --list-cases
+./benchmarks/bench study core-indexed-range-planning -- --stage shipping --phase pass --case png_crc
+./benchmarks/bench study core-indexed-range-planning -- --phase solves --all-cases
+./benchmarks/bench study core-indexed-range-planning -- --stage first --phase all --full
+./benchmarks/bench study core-indexed-range-planning -- --stage indexed --phase all --full
+./benchmarks/bench study core-indexed-range-planning -- --stage shipping --phase all --full
+./benchmarks/bench study core-indexed-range-planning -- --history
+```
+
+The default exports DefraDB's real byte comparator and times the eight-scan
+pass input. It starts one warm-up process and two measured processes per
+arm for each operation. The short pass retains the full checked program and
+runs 32 rounds. The full comparison restores all original round counts,
+22 compiler inputs with 24 pairs each and eight pass inputs with 16 pairs
+each. There are 60 warm-up and 1,312 measured children in each original
+capture. Select a writable `--cache`, add `--prepare-only` to build the two
+compiler and pass programs in advance, and use `--cpu` to select a physical
+core. The optional GDB observer uses the Linux x86-64 exit ABI. Use
+`--artifacts DIR --report FILE` to retain its console traces and the complete
+process/semantic witnesses.
+
+Both original treatments use the exact `c2220fc0a8` compiler. The first
+patch filters out unusable proofs and numbers every instruction. The indexed
+patch gathers only memory accesses, tests backedges on the instruction array
+and skips a solver call when that storage/index pair has no eligible site. The source-built pass observer and
+scan generator come from `05d439b83`. For `--stage shipping`, the same
+source roots go through the pre- and post-unification compilers at
+`b5df8260c` and `c6014b6e7`. Twenty complete compiler inputs keep the historical
+source and omit the retired storage import where present. The DefraDB
+cursor and limit exports use their published c601 typed call-frame wrappers
+and matching imported helpers. Their old wrappers reuse a moved-out owner
+slot as an integer, which the unified checker refuses. Supply prepared compiler trees with `--before-core` and `--core`.
+Each tree needs its Lean sources, matching runtime, `.lake/build/lib/lean`
+and `nativeC` executable to link the pass observer.
+
+`--history` regrades both original 1,372-child captures, including every
+published table quantity for all 60 compiler/pass cells. The original
+median paired candidate/parent ratio across the eight pass inputs was
+0.5685 for the first treatment and 0.4965 for the indexed treatment. Across
+the 22 complete compiler processes it was 1.0090 and 0.9987. For the
+32-procedure generated scan, indexing reduced actual solve entries from 64
+to 32 with byte-identical emitted C. The original records capture initial
+process affinity. Fresh rows also record sibling CPU ticks. The pass timer,
+whole-process clock and debugger count answer separate questions.
+
+## Diagnosing complete exports
+
+`--phase instructions` measures the entire nativeC child, a no-argument
+startup control and named checker/optimizer entries with Callgrind. The
+`slot-mask` stage compares post-unification Core with a source control
+that collects presence bits in a UInt64 for frames up to 64 slots. Use
+`--seed` for an independent case order within each balanced AB/BA trial.
+
+```sh
+./benchmarks/bench study core-indexed-range-planning -- --stage shipping --phase instructions --case owned_set
+./benchmarks/bench study core-indexed-range-planning -- --stage slot-mask --phase instructions --case owned_set
+./benchmarks/bench study core-indexed-range-planning -- --stage slot-mask --phase compiler --full --seed 7112026
+```
+
+[Complete original and frozen comparisons](../../../results/2026-11-02-history/evidence/optimizer/indexed-range-planning.md)

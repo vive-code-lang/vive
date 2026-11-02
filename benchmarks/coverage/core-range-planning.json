@@ -1,0 +1,46 @@
+[
+  {
+    "id": "core-indexed-range-planning",
+    "source": "Core first and indexed range planning compiler/pass costs, October 26",
+    "title": "Whole compiler, isolated range proof selection and actual solver entries",
+    "metrics": [
+      "fresh nativeC wall ns",
+      "wait4 user/system/child CPU ns",
+      "peak RSS KiB",
+      "native Lean Range.select ns",
+      "certificate score and procedures",
+      "GDB Range.Rule.solve entries",
+      "emitted C bytes",
+      "whole nativeC Callgrind Ir",
+      "named checker and optimizer inclusive Ir",
+      "per-PC occupied slots"
+    ],
+    "evidence": [
+      "05d439b83:core/bench/optimizer/value-ranges/planning/Pass.lean",
+      "05d439b83:core/bench/optimizer/value-ranges/planning/generate.py",
+      "core/bench/optimizer/value-ranges/planning/cells.tsv",
+      "core/bench/optimizer/value-ranges/planning/solves.tsv",
+      "benchmarks/studies/core/range_planning/first.patch",
+      "benchmarks/studies/core/range_planning/indexed.patch",
+      "benchmarks/studies/core/range_planning/history.json.gz",
+      "benchmarks/studies/core/range_planning/occupied-small.patch",
+      "benchmarks/results/2026-11-02-history/evidence/optimizer/indexed-range-planning.json.gz"
+    ],
+    "cases": [],
+    "scope": "The default compares a complete DefraDB byte-comparison export and Range.select on eight independent byte scans. First, indexed and pre/post-unification source roles retain the 22 compiler roots, eight pass geometries and eight exported-root solver counts. Full mode restores all 1,372 original child slots per compiler treatment.",
+    "requires": [
+      "Linux",
+      "Git history",
+      "Lean/Lake 4.19.0",
+      "GDB on x86-64 for --phase solves/all",
+      "Valgrind Callgrind for --phase instructions"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/range_planning/run.py"
+      ]
+    }
+  }
+]

@@ -1,0 +1,287 @@
+{
+  "compiler": {
+    "heap": {
+      "path": "core/bench/algorithms/heap.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "heap_run",
+        "vive_check"
+      ]
+    },
+    "md5_final": {
+      "path": "core/std/md5.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "md5_final",
+        "vive_check"
+      ]
+    },
+    "scan_8": {
+      "path": "generated/scan-8.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "run",
+        "vive_check"
+      ]
+    },
+    "search_slice": {
+      "path": "core/bench/algorithms/search.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "search_slice",
+        "vive_check"
+      ]
+    },
+    "core_walk": {
+      "path": "core/bench/ordinary/walk.vive",
+      "prefix": [],
+      "suffix": []
+    },
+    "window_walk": {
+      "path": "core/bench/optimizer/span-window/walk.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "run",
+        "vive_check"
+      ]
+    },
+    "png_header": {
+      "path": "ports/ffmpeg/png_file.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "png_file_header",
+        "vive_check"
+      ]
+    },
+    "clamped_weave": {
+      "path": "core/bench/optimizer/call-bounds/weave.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "run",
+        "vive_check"
+      ]
+    },
+    "range_walk": {
+      "path": "core/bench/optimizer/value-ranges/walk.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "run",
+        "vive_check"
+      ]
+    },
+    "search_run": {
+      "path": "core/bench/algorithms/search.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "search_run",
+        "vive_check"
+      ]
+    },
+    "fill_range": {
+      "path": "core/bench/optimizer/byte-loops/loops.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "fill_range",
+        "vive_check"
+      ]
+    },
+    "split": {
+      "path": "core/bench/optimizer/value-ranges/split.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "run",
+        "vive_check"
+      ]
+    },
+    "byte_compare": {
+      "path": "ports/defradb/unique_index/compare.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "byte_compare",
+        "vive_check"
+      ]
+    },
+    "weave": {
+      "path": "core/bench/optimizer/value-ranges/interleave.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "run",
+        "vive_check"
+      ]
+    },
+    "query_limit": {
+      "path": "ports/defradb/limit/native.vive",
+      "after_source": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "limit_export",
+        "vive_check"
+      ]
+    },
+    "md5_init": {
+      "path": "core/std/md5.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "md5_init",
+        "vive_check"
+      ]
+    },
+    "owned_set": {
+      "path": "core/bench/owned-collections/set.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "set_run",
+        "vive_check"
+      ]
+    },
+    "query_cursor": {
+      "path": "ports/defradb/cursor/native.vive",
+      "after_source": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "backward_next_export",
+        "vive_check"
+      ]
+    },
+    "stable": {
+      "path": "core/bench/algorithms/stable.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "stable_run",
+        "vive_check"
+      ]
+    },
+    "scan_32": {
+      "path": "generated/scan-32.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "run",
+        "vive_check"
+      ]
+    },
+    "owned_map": {
+      "path": "core/bench/owned-collections/map.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "map_run",
+        "vive_check"
+      ]
+    },
+    "scan_1": {
+      "path": "generated/scan-1.vive",
+      "prefix": [
+        "export"
+      ],
+      "suffix": [
+        "run",
+        "vive_check"
+      ]
+    }
+  },
+  "pass": {
+    "png_table_no_rule": {
+      "path": "ports/ffmpeg/png_file.vive",
+      "prefix": [],
+      "suffix": [
+        "png_file_crc_entry",
+        "8192"
+      ]
+    },
+    "png_crc": {
+      "path": "ports/ffmpeg/png_file.vive",
+      "prefix": [],
+      "suffix": [
+        "png_file_crc",
+        "1536"
+      ]
+    },
+    "scan_8": {
+      "path": "generated/scan-8.vive",
+      "prefix": [],
+      "suffix": [
+        "*",
+        "384"
+      ]
+    },
+    "fill": {
+      "path": "core/bench/optimizer/byte-loops/loops.vive",
+      "prefix": [],
+      "suffix": [
+        "fill",
+        "3072"
+      ]
+    },
+    "scan_1": {
+      "path": "generated/scan-1.vive",
+      "prefix": [],
+      "suffix": [
+        "*",
+        "2048"
+      ]
+    },
+    "md5_zero": {
+      "path": "core/std/md5.vive",
+      "prefix": [],
+      "suffix": [
+        "md5_zero",
+        "3072"
+      ]
+    },
+    "byte_compare": {
+      "path": "ports/defradb/unique_index/compare.vive",
+      "prefix": [],
+      "suffix": [
+        "byte_compare",
+        "1024"
+      ]
+    },
+    "scan_32": {
+      "path": "generated/scan-32.vive",
+      "prefix": [],
+      "suffix": [
+        "*",
+        "96"
+      ]
+    }
+  }
+}

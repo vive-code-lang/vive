@@ -1756,6 +1756,9 @@
       "core/bench/optimizer/value-ranges/planning/Pass.lean",
       "core/bench/optimizer/value-ranges/planning/generate.py"
     ],
+    "studies": [
+      "core-indexed-range-planning"
+    ],
     "cases": [],
     "scope": "Use the original source generator to compile one, eight and 32 independent checked scans. The retained Lean pass separates dataflow solves from end-to-end compiler costs.",
     "replay": {
