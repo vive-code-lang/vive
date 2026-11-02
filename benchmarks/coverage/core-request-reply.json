@@ -1,0 +1,37 @@
+[
+  {
+    "id": "core-request-reply-products",
+    "source": "benchmarks/studies/core/request_reply/README.md",
+    "title": "C82 and open-policy request/reply procedures in a linked pthread application",
+    "metrics": [
+      "bytes of the paired and query generated C units",
+      "stripped ELF bytes and .text bytes for Clang -O3 and -Oz -flto",
+      "whole nativeC executable bytes and sections",
+      "byte equality of original and selected source units and complete linked products"
+    ],
+    "evidence": [
+      "224169b907dbce076cf9795de34240feb191de7a:core/std/owned_channel.vive",
+      "benchmarks/studies/core/request_reply/history/open-methods.patch",
+      "benchmarks/studies/core/request_reply/history/reply-library.patch",
+      "benchmarks/studies/core/request_reply/README.md",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-request-reply-products.md",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-request-reply-products.json.gz"
+    ],
+    "cases": [],
+    "scope": "Restore C82 224169b9 and the eac1f676 open-method compiler. Issue the original paired/roundtrip library and link both into one real uninstrumented pthread process. Run the successful and refused original controls on each O3 and Oz/LTO executable. The default builds both original products. --unification or selected --before-core/--core paths add the matched before/after comparison. The separate wrapped 68 schedules and 12 query cases are retained in the original check.py. The original compiler and library topic commits are restored from checked-in Git diffs over public C82. --explain-size substitutes each generated unit independently and retains both link maps and each O3 input section.",
+    "requires": [
+      "Linux x86-64",
+      "Lean 4.19.0 or built nativeC issuers",
+      "Clang 18 with LTO",
+      "GNU binutils",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/request_reply/run.py"
+      ]
+    }
+  }
+]

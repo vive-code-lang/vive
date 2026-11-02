@@ -1,0 +1,358 @@
+diff --git a/core/Vive/Values/CallEffects.lean b/core/Vive/Values/CallEffects.lean
+index 41fd07b3d..5552da567 100644
+--- a/core/Vive/Values/CallEffects.lean
++++ b/core/Vive/Values/CallEffects.lean
+@@ -44,7 +44,8 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
+     let d := proc.decl
+     if workers && d.foreignSymbol.isSome && !d.threadSafeForeign then direct := d.name :: direct
+     if let some bindings := p.methods.lookup d.name then
+-      if !bindings.hasDefault && bindings.targets.isEmpty then openMethods := d.name :: openMethods
++      if !bindings.hasDefault && bindings.targets.isEmpty && (workers || d.methodKind != .noFault) then
++        openMethods := d.name :: openMethods
+       for (_, target) in bindings.targets do edges := (d.name, target) :: edges
+     let sites ← proc.filterMapReachable fun ins _ => match ins with
+       | .step (.call name ..) .. => if workers then none else some (Site.call name)
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index ca20502eb..e925e388e 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -7,6 +7,7 @@ import Vive.Values.ScalarOutputs
+ import Vive.Values.Parallel
+ import Vive.Values.TableCheck
+ import Vive.Values.Methods
++import Vive.Values.MethodEffects
+ import Vive.Values.KeyLower.Concrete
+ import Vive.Values.AdmissionInstances
+ 
+@@ -83,6 +84,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
+   unless specialized do ScalarInputs.checkCalls checked p.procs
+   finiteNativeInstantiations checked
+   let instances ← checked.methodInstances
++  checked.checkMethodEffects
+   let (safety, instances) ← if specialized then do
+     let (safety, visits, sources) ← AdmissionInstances.prepare checked instances p.procs
+     ScalarInputs.checkCalls safety sources
+diff --git a/core/Vive/Values/Declarations/Projection.lean b/core/Vive/Values/Declarations/Projection.lean
+index 3838832d3..7699f46af 100644
+--- a/core/Vive/Values/Declarations/Projection.lean
++++ b/core/Vive/Values/Declarations/Projection.lean
+@@ -48,6 +48,7 @@ structure Procedure where
+   floatParam? : Option String := none
+   /-- An abstract method lists its concrete type tuples without exposing private bodies. -/
+   methodBindings? : Option (List (List Ty)) := none
++  noFault? : Option Bool := none
+   deriving Repr
+ 
+ structure ReadableField where
+@@ -92,7 +93,7 @@ instance : Encode Procedure := ⟨fun p => object <|
+   [("name", encode p.name), ("params", encode p.params), ("keyParams", encode p.keyParams),
+    ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
+   optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
+-  optional "methodBindings" p.methodBindings?⟩
++  optional "methodBindings" p.methodBindings? ++ optional "noFault" p.noFault?⟩
+ 
+ instance : Encode ReadableField := ⟨fun f => object [("name", encode f.name), ("ty", encode f.ty)]⟩
+ 
+@@ -118,6 +119,7 @@ instance : Encode Interface := ⟨fun i => object <|
+ private def procedure (name : String) (d : Proc) (methods : MethodTable) : Procedure :=
+   { name, params := d.params, keyParams := d.keyParams, orderParams := d.orderParams
+     floatParam? := if d.floatFamily then d.params.head? else none
++    noFault? := if d.methodKind == .noFault then some true else none
+     methodBindings? := if d.isMethod then (methods.lookup d.name).map fun b => b.targets.reverse.map (·.1) else none
+     formals := d.args.map fun a =>
+       let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
+diff --git a/core/Vive/Values/Disposal/SourceAdmission.lean b/core/Vive/Values/Disposal/SourceAdmission.lean
+index 1a72a4462..291860d92 100644
+--- a/core/Vive/Values/Disposal/SourceAdmission.lean
++++ b/core/Vive/Values/Disposal/SourceAdmission.lean
+@@ -23,8 +23,8 @@ private theorem intern_methods (p : Checked) : (ByteLiterals.intern p).methods =
+   split <;> rfl
+ 
+ /-- A source accepted by the ordinary checker has an actual disposal and parallel safety image. -/
+-theorem checked_safety_image {program : Program} {checked : Checked} (accepted : check program = .ok checked) :
+-    ∃ safe visits, SafetyImage checked safe visits := by
++theorem checked_effects_and_safety {program : Program} {checked : Checked} (accepted : check program = .ok checked) :
++    checked.checkMethodEffects = .ok () ∧ ∃ safe visits, SafetyImage checked safe visits := by
+   unfold check withChecked withCheckedBindings at accepted
+   obtain ⟨sources,_,h⟩ := bind_success accepted
+   obtain ⟨⟨expanded,workers,authored,residents⟩,_,h⟩ := bind_success h
+@@ -45,16 +45,18 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
+       obtain ⟨_,_,h⟩ := bind_success h
+       obtain ⟨_,_,h⟩ := bind_success h
+       obtain ⟨instances,enumerated,h⟩ := bind_success h
++      obtain ⟨⟨⟩,effects,h⟩ := bind_success h
+       obtain ⟨_,disposed,h⟩ := bind_success h
+       obtain ⟨_,parallel,h⟩ := bind_success h
+       obtain ⟨_,_,returned⟩ := bind_success h
+       have output : raw = checked := Except.ok.inj returned
+       subst checked
+-      exact ⟨raw,instances,bodies.reverse,instances,enumerated,by simp [aligned,use],disposed,parallel⟩
++      exact ⟨effects,raw,instances,bodies.reverse,instances,enumerated,by simp [aligned,use],disposed,parallel⟩
+     | true =>
+       simp only [use,if_true,pure_bind] at h
+       obtain ⟨_,_,h⟩ := bind_success h
+       obtain ⟨instances,enumerated,h⟩ := bind_success h
++      obtain ⟨⟨⟩,effects,h⟩ := bind_success h
+       obtain ⟨⟨safe,visits,origins⟩,prepared,h⟩ := bind_success h
+       obtain ⟨_,_,h⟩ := bind_success h
+       obtain ⟨_,disposed,h⟩ := bind_success h
+@@ -62,7 +64,12 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
+       obtain ⟨_,_,returned⟩ := bind_success h
+       have output : raw = checked := Except.ok.inj returned
+       subst checked
+-      exact ⟨safe,visits,bodies.reverse,instances,enumerated,by simpa [aligned,use] using Exists.intro origins prepared,disposed,parallel⟩
++      exact ⟨effects,safe,visits,bodies.reverse,instances,enumerated,by simpa [aligned,use] using Exists.intro origins prepared,disposed,parallel⟩
++
++theorem checked_safety_image {program : Program} {checked : Checked} (accepted : check program = .ok checked) :
++    ∃ safe visits, SafetyImage checked safe visits :=
++  (checked_effects_and_safety accepted).2
++
+ 
+ /-- With a method default, the ordinary source checker used the concrete prepared graph. -/
+ theorem checked_prepared_image {program : Program} {checked : Checked}
+diff --git a/core/Vive/Values/ExclusiveSlices.lean b/core/Vive/Values/ExclusiveSlices.lean
+index 62dc69292..f0977ea17 100644
+--- a/core/Vive/Values/ExclusiveSlices.lean
++++ b/core/Vive/Values/ExclusiveSlices.lean
+@@ -195,7 +195,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
+   let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
+     resolvedCall := some (d.params.map Ty.var)}
+   let wrapper := {d with
+-    name := name++"_split", isPrivate := true, isMethod := false, args := splitHead++ordinary
++    name := name++"_split", isPrivate := true, methodKind := .ordinary, args := splitHead++ordinary
+     locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
+     yes := outputs splitHead d.yes, no := outputs splitHead d.no
+     labels := [(n.refusal,5)], valueInputs := [], stagedResults := [], tabulate := none, byteMap := none
+diff --git a/core/Vive/Values/IR/Declarations.lean b/core/Vive/Values/IR/Declarations.lean
+index 7272b7365..6a503b9ed 100644
+--- a/core/Vive/Values/IR/Declarations.lean
++++ b/core/Vive/Values/IR/Declarations.lean
+@@ -310,6 +310,10 @@ structure ChildWindow where
+   count : Nat
+   deriving Repr, Inhabited
+ 
++inductive MethodKind where
++  | ordinary | abstractMethod | noFault
++  deriving BEq, Repr, Inhabited
++
+ structure Proc where
+   name : String
+   params : List String
+@@ -337,7 +341,7 @@ structure Proc where
+   /-- Its sole type parameter ranges over the two IEEE precisions. -/
+   floatFamily : Bool := false
+   /-- A source signature whose implementation is selected by concrete type arguments. -/
+-  isMethod : Bool := false
++  methodKind : MethodKind := .ordinary
+   childWindows : List ChildWindow := []
+   deriving Repr, Inhabited
+ 
+@@ -354,6 +358,8 @@ def Proc.floatInstanceName (d : Proc) (precision : IEEE.Precision) : String :=
+ /-- Initially vacant formals keep their original parameter indices. -/
+ def vacantParams (args : List (Slot × Nat)) := args.filter fun (s, _) => !s.live
+ 
++def Proc.isMethod (d : Proc) : Bool := d.methodKind != .ordinary
++
+ def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
+   (if ok then d.yes else d.no).contains s.name
+ 
+diff --git a/core/Vive/Values/MethodEffects.lean b/core/Vive/Values/MethodEffects.lean
+new file mode 100644
+index 000000000..053dae4cd
+--- /dev/null
++++ b/core/Vive/Values/MethodEffects.lean
+@@ -0,0 +1,41 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.CallEffects
++import Vive.Values.Instantiation
++
++namespace Vive.Values.MethodEffects
++
++def canFault (entry : Instr × Nat) : Bool := (entry.1.faultArgs []).isSome
++
++/-- Check instructions on the admitted CFG. Calls are checked at their selected
++    concrete targets, including generic forwarding and recursive cycles. -/
++def checkInstances (p : Checked) (method target : String) : List ProcInstance → Result Unit
++  | [] => .ok ()
++  | inst :: rest => do
++    let some proc := p.findProc? inst.name | throw s!"unknown procedure '{inst.name}'"
++    let instructions ← proc.reachable
++    if let some (_, pc) := instructions.find? canFault then
++      throw s!"{proc.decl.body[pc]!.location}: implementation '{target}' of nofault method '{method}' can fault in '{inst.name}'"
++    checkInstances p method target rest
++
++def checkBinding (p : Checked) (method target : String) : Result Unit := do
++  let found ← ProcInstance.reachableFromRoots [⟨target, []⟩] p.methodCallees
++  checkInstances p method target found
++
++end Vive.Values.MethodEffects
++
++namespace Vive.Values
++
++/-- Closed implementations of explicitly marked abstract declarations. -/
++def Checked.noFaultBindings (p : Checked) : List (String × String) :=
++  p.procs.flatMap fun proc =>
++    if proc.decl.methodKind != .noFault then [] else
++      match p.methods.lookup proc.decl.name with
++      | none => []
++      | some bindings => bindings.targets.map fun (_,target) => (proc.decl.name,target)
++
++/-- An abstract promise is available to the generic caller. Each implementation
++    supplied at link time must satisfy it on its actual selected call graph. -/
++def Checked.checkMethodEffects (p : Checked) : Result Unit :=
++  p.noFaultBindings.forM fun (method,target) => MethodEffects.checkBinding p method target
++
++end Vive.Values
+diff --git a/core/Vive/Values/MethodEffectsProofs.lean b/core/Vive/Values/MethodEffectsProofs.lean
+new file mode 100644
+index 000000000..41e039aac
+--- /dev/null
++++ b/core/Vive/Values/MethodEffectsProofs.lean
+@@ -0,0 +1,85 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.MethodEffects
++import Vive.Values.Disposal.InstanceReach
++
++namespace Vive.Values.MethodEffects
++
++private theorem checkedInstructions (accepted : checkInstances p method target nodes = .ok ())
++    (inNodes : inst ∈ nodes) :
++    ∃ proc instructions, p.findProc? inst.name = some proc ∧ proc.reachable = .ok instructions ∧
++      ∀ entry ∈ instructions, canFault entry = false := by
++  induction nodes with
++  | nil => cases inNodes
++  | cons head tail ih =>
++    cases lookup : p.findProc? head.name with
++    | none => simp only [checkInstances,lookup,Bind.bind,Except.bind,Pure.pure,Except.pure] at accepted <;> cases accepted
++    | some proc =>
++      cases reached : proc.reachable with
++      | error e => simp only [checkInstances,lookup,reached,Bind.bind,Except.bind] at accepted <;> cases accepted
++      | ok instructions =>
++        cases bad : instructions.find? canFault with
++        | some entry =>
++          rcases entry with ⟨ins,pc⟩
++          simp only [checkInstances,lookup,reached,bad,Bind.bind,Except.bind,Pure.pure,Except.pure] at accepted <;> cases accepted
++        | none =>
++          have safeTail : checkInstances p method target tail = .ok () := by
++            simpa only [checkInstances,lookup,reached,bad,Bind.bind,Except.bind,Pure.pure,Except.pure] using accepted
++          rcases List.mem_cons.mp inNodes with equal | later
++          · subst inst
++            exact ⟨proc,instructions,lookup,reached,fun entry mem => Bool.eq_false_iff.mpr (List.find?_eq_none.mp bad entry mem)⟩
++          · exact ih safeTail later
++
++/-- Every finite path through the actual method selections from an accepted
++    implementation ends in a procedure with no reachable direct fault site. -/
++theorem accepted_binding_path (accepted : checkBinding p method target = .ok ())
++    (path : ProcInstance.Reach [⟨target, []⟩] p.methodCallees inst) :
++    ∃ proc instructions, p.findProc? inst.name = some proc ∧ proc.reachable = .ok instructions ∧
++      ∀ entry ∈ instructions, (entry.1.faultArgs []).isNone := by
++  cases walk : ProcInstance.reachableFromRoots [⟨target, []⟩] p.methodCallees with
++  | error e => simp only [checkBinding,walk,Bind.bind,Except.bind] at accepted <;> cases accepted
++  | ok found =>
++    have checked : checkInstances p method target found = .ok () := by
++      simpa only [checkBinding,walk,Bind.bind,Except.bind] using accepted
++    have member := ((ProcInstance.reachableFromRoots_exact walk).2.1 inst).mpr path
++    obtain ⟨proc,code,lookup,reached,noFault⟩ := checkedInstructions checked member
++    refine ⟨proc,code,lookup,reached,?_⟩
++    intro entry live
++    have h := noFault entry live
++    simpa [canFault] using h
++
++private theorem eachBinding {p : Checked} {pairs : List (String × String)} {row : String × String}
++    (accepted : pairs.forM (fun (method,target) => checkBinding p method target) = .ok ())
++    (member : row ∈ pairs) : checkBinding p row.1 row.2 = .ok () := by
++  induction pairs with
++  | nil => cases member
++  | cons next tail ih =>
++    rcases next with ⟨method,target⟩
++    change (checkBinding p method target >>= fun _ =>
++      tail.forM (fun (name,impl) => checkBinding p name impl)) = .ok () at accepted
++    cases checked : checkBinding p method target with
++    | error e => simp only [checked,Bind.bind,Except.bind] at accepted <;> cases accepted
++    | ok u =>
++      cases u
++      rcases List.mem_cons.mp member with same | more
++      · subst row; exact checked
++      · apply ih _ more
++        simpa only [checked,Bind.bind,Except.bind] using accepted
++
++/-- The ordinary source checker establishes the promise for every implementation
++    advertised by a no-fault method, even when no concrete client calls it yet. -/
++theorem accepted_source_path (accepted : check program = .ok p)
++    (declared : proc ∈ p.procs) (marked : proc.decl.methodKind = .noFault)
++    (binding : p.methods.lookup proc.decl.name = some implementations)
++    (selected : (types,target) ∈ implementations.targets)
++    (path : ProcInstance.Reach [⟨target, []⟩] p.methodCallees inst) :
++    ∃ callee instructions, p.findProc? inst.name = some callee ∧ callee.reachable = .ok instructions ∧
++      ∀ entry ∈ instructions, (entry.1.faultArgs []).isNone := by
++  have member : (proc.decl.name,target) ∈ p.noFaultBindings := by
++    apply List.mem_flatMap.mpr
++    refine ⟨proc,declared,?_⟩
++    simp only [marked,ne_self_iff_false,Bool.false_eq_true,if_false,binding]
++    exact List.mem_map.mpr ⟨(types,target),selected,rfl⟩
++  have all := (Disposal.checked_effects_and_safety accepted).1
++  exact accepted_binding_path (eachBinding all member) path
++
++end Vive.Values.MethodEffects
+diff --git a/core/Vive/Values/Proofs.lean b/core/Vive/Values/Proofs.lean
+index a40ff3662..703de3367 100644
+--- a/core/Vive/Values/Proofs.lean
++++ b/core/Vive/Values/Proofs.lean
+@@ -50,6 +50,7 @@ import Vive.Values.Disposal.Admission
+ import Vive.Values.Disposal.SourceAdmission
+ import Vive.Values.Disposal.Issued
+ import Vive.Values.Disposal.InstanceReach
++import Vive.Values.MethodEffectsProofs
+ import Vive.Values.Reference.ReleaseProof
+ import Vive.Values.Reference.ReturnInventory
+ import Vive.Values.Reference.WorkerExecution
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index 87c030e0e..b971bfa2f 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -293,10 +293,10 @@ private def parseFile (path : String) (source : String) : Result Source := do
+       | "private" :: "foreign" :: args =>
+         let decl ← problemAt loc (RawProc.foreign ln args)
+         doc := { doc with procs := doc.procs ++ [decl] }
+-      | "method" :: name :: sig =>
+-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := false, isMethod := true }] }
+-      | "private" :: "method" :: name :: sig =>
+-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, isMethod := true }] }
++      | "method" :: args =>
++        doc := { doc with procs := doc.procs ++ [← problemAt loc (RawProc.methodDecl ln false args)] }
++      | "private" :: "method" :: args =>
++        doc := { doc with procs := doc.procs ++ [← problemAt loc (RawProc.methodDecl ln true args)] }
+       | "bind" :: _ => doc := { doc with bindings := doc.bindings ++ [ln] }
+       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
+       | "private" :: "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := true }
+@@ -351,7 +351,7 @@ private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (records
+   if let some spec := raw.byteMap then return mapProcedure spec raw.name file loc raw.isPrivate
+   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
+   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
+-  if raw.isMethod then return { p with isMethod := true }
++  if raw.methodKind != .ordinary then return { p with methodKind := raw.methodKind }
+   if let some symbol := raw.foreignSymbol then
+     return { p with foreignSymbol := some symbol, foreignMode := raw.foreignMode }
+   if fields.isEmpty then
+diff --git a/core/Vive/Values/Syntax/RawProc.lean b/core/Vive/Values/Syntax/RawProc.lean
+index 870bf1041..1b42b30a8 100644
+--- a/core/Vive/Values/Syntax/RawProc.lean
++++ b/core/Vive/Values/Syntax/RawProc.lean
+@@ -20,9 +20,16 @@ structure RawProc where
+   tableWidth : Option WordWidth := none
+   foreignSymbol : Option String := none
+   foreignMode : ForeignMode := .localCall
+-  isMethod : Bool := false
++  methodKind : MethodKind := .ordinary
+   deriving Inhabited
+ 
++def RawProc.methodDecl (line : Line) (isPrivate : Bool) (words : List String) : Result RawProc := do
++  let (kind, header) := match words with
++    | "nofault" :: rest => (MethodKind.noFault, rest)
++    | rest => (.abstractMethod, rest)
++  let name :: sig := header | throw "expected a method name and signature"
++  return {header := line, name, sig, isPrivate, methodKind := kind}
++
+ def RawProc.expandMap (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+   let message := "expected 'map name [reverse] input-layout output-layout procedure' or 'map name inplace layout procedure'"
+   let name :: layouts := args | throw message

@@ -1,0 +1,705 @@
+diff --git a/core/bench/concurrency/request-reply/README.md b/core/bench/concurrency/request-reply/README.md
+new file mode 100644
+index 000000000..d604fc893
+--- /dev/null
++++ b/core/bench/concurrency/request-reply/README.md
+@@ -0,0 +1,40 @@
++# A reply belongs to its request
++
++A worker receives one `ReplyWork<I,O>`. The library pairs the input with the only sender for that request. The worker’s compute policy takes an `I` and can produce a `buffer<O>`. It never receives a sender. Only the library can open the work or its prepared reply. The implementation is in [std/reply.vive](../../../std/reply.vive).
++
++| Operation | Success | Ordinary refusal |
++| --- | --- | --- |
++| `request_open` | Work and its matching receiver | Input |
++| `request_prepare` | Policy and prepared reply | Policy and work containing the returned input |
++| `request_reply` | Sender at its terminal state | Same prepared reply, ready to retry |
++| `request_withdraw` | Input | Work |
++| `response_withdraw` | Prepared output | Prepared reply |
++| `request_receive` | Output and receiver at its terminal state | Receiver |
++
++A caller can retry a refused send without repeating the computation. It can also withdraw the work before preparation or recover the prepared result after a refused send. The caller still owns terminal handles and chooses when to close them. Two requests may have the same types and result bytes. The sealed sender identifies the destination. An application that stores its receivers in a collection still chooses which receiver to read.
++
++## One declaration
++
++The separately checked library needs one promise, `method nofault compute_reply<P,I,O>`. Visible ordinary helpers already infer their effects. Implementations, forwarders and call sites need zero effect annotations. A concrete call without a binding reports `no implementation for 'action<Good>'` in the method example.
++
++At source checking and linking, Core walks each marked implementation’s selected concrete calls. This follows generic forwarding and the applicable specialization. An unrelated faulting specialization can coexist with an accepted binding. A selected one fails even if its caller holds no resources. The [Lean theorem](../../../Vive/Values/MethodEffectsProofs.lean) starts from ordinary source admission and covers the reachable instruction sites of every finite such path. The guarantee concerns modeled Core faults. Ordinary refusal still uses its declared output occupancy and may return changed values. Foreign provider promises, host abort, cancellation and scheduling have their own boundaries.
++
++## Reproduce
++
++From the repository root, with Core built, run
++
++```sh
++python3 core/bench/concurrency/request-reply/admission.py /tmp/reply-admission
++python3 core/bench/concurrency/request-reply/check.py /tmp/reply-native
++```
++
++The 68 paired schedules exercise two workers with equal payloads on separate channels. The observer checks which channel receives each backing allocation, the value at disposal, send attempts, endpoint closure and worker joins. It injects allocation, open, launch and send refusals. The 12 nominal cases exercise `Query` input and `Answer` output, including a policy that increments a refused query before returning it and an allocation refusal that preserves the seed. The native runner supports `--cc` and repeated `--cflag` for additional toolchains.
++
++In the original x86-64 comparison, public C82 compiled both clients with their concrete policy bound and the qualifier removed. The candidate also admitted the open, unbound generic library. Both generated C units were byte-identical to C82 (12,916 and 10,599 bytes). A real pthread application linking both entries was byte-identical with Clang 18 at both settings below. Each executable ran successful delivery and policy refusal.
++
++| Build | Stripped ELF | Executable .text |
++| --- | ---: | ---: |
++| `-O3` | 14,640 B | 3,453 B |
++| `-Oz -flto` | 14,632 B | 2,278 B |
++
++The compiler executable grew from 40,316,416 to 40,339,152 bytes. These size results concern these two clients on this host.
+diff --git a/core/bench/concurrency/request-reply/admission.py b/core/bench/concurrency/request-reply/admission.py
+new file mode 100644
+index 000000000..f540ff2af
+--- /dev/null
++++ b/core/bench/concurrency/request-reply/admission.py
+@@ -0,0 +1,87 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import argparse
++import os
++from pathlib import Path
++import subprocess
++
++HERE = Path(__file__).resolve().parent
++CORE = HERE.parents[2]
++
++
++def main():
++    parser = argparse.ArgumentParser(description="Check method selection and custody at library boundaries.")
++    parser.add_argument("out", type=Path)
++    parser.add_argument("--bin", type=Path, default=CORE / ".lake/build/bin")
++    args = parser.parse_args()
++    out = args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    channel = "import " + os.path.relpath(CORE / "std/owned_channel.vive", out) + "\n"
++    reply = "import " + os.path.relpath(CORE / "std/reply.vive", out) + "\n"
++
++    def check(name, source, error=None):
++        path = out / (name + ".vive")
++        path.write_text(source)
++        result = subprocess.run([args.bin / "vive", "check", path], capture_output=True, text=True)
++        if (result.returncode != (1 if error else 0)) or (error and error not in result.stderr):
++            raise RuntimeError(f"{name} ({result.returncode}): {result.stdout}{result.stderr}")
++        (out / (name + ".log")).write_text(result.stderr or result.stdout)
++
++    selected = (HERE / "methods.vive").read_text()
++    check("selected", selected)
++    check("faulty-selection", selected.replace("state:Good", "state:Bad").replace("forward<Good>", "forward<Bad>"),
++          "implementation 'apply_policy' of nofault method 'action' can fault in 'faulty'")
++    check("missing", selected + """
++proc missing in policy:Good x:word ok = err =
++  call action<Good> policy x ?
++  return ok
++end
++""", "no implementation for 'action<Good>'")
++    visible = channel + """
++private proc read in x:word ok = err =
++  eq x 7 ?
++  return ok
++end
++proc preserve in sender:WireSender<WireEnd> x:word ok = err =
++  call read x ?
++  return ok
++end
++"""
++    check("inferred", visible)
++    check("inferred-fault", visible.replace("eq x 7 ?\n  return ok", "eq x 7 else broken\n  return ok\nbroken: fault"),
++          "has no implicit disposer")
++    unmarked = (CORE / "std/reply.vive").read_text().replace("import owned_channel.vive", channel.strip())
++    check("unmarked-library", unmarked.replace("method nofault compute_reply", "method compute_reply"),
++          "has no implicit disposer")
++    check("reroute", reply + """
++proc reroute in work:ReplyWork<word,word> replacement:WireSender<ReplyRoute<word>> ok = err =
++  locals destination:WireSender<ReplyRoute<word>> input:word
++  unpack work destination input
++  return ok
++end
++""", "record 'ReplyWork' is private to its module")
++    check("double-reply", reply + """
++proc repeat in work:ReplyReady<word> a?:WireSender<WireEnd> b?:WireSender<WireEnd> ok a b err work
++  call request_reply<word> work a ?
++  call request_reply<word> work b ?
++  return ok
++end
++""", "'work' is not definitely live")
++    check("local-socket", reply + """
++resource LocalSocket descriptor:word
++private proc keep in work:ReplyWork<LocalSocket,word> ok = err =
++  return ok
++end
++private proc idle in val n:word ok = err =
++  return ok
++end
++proc dispatch in work:ReplyWork<LocalSocket,word> n:word ok = err =
++  parallel keep work | idle n -> done done done done done
++done: return ok
++end
++""", "is not mobile")
++    print("9 checked source cases passed")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/core/bench/concurrency/request-reply/check.py b/core/bench/concurrency/request-reply/check.py
+new file mode 100644
+index 000000000..8e8e1591b
+--- /dev/null
++++ b/core/bench/concurrency/request-reply/check.py
+@@ -0,0 +1,51 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import argparse
++import itertools
++import json
++from pathlib import Path
++import subprocess
++
++HERE = Path(__file__).resolve().parent
++CORE = HERE.parents[2]
++CHANNEL = CORE / "std/owned_channel.vive"
++
++
++def run(*args):
++    return subprocess.run(args, capture_output=True, text=True, check=True, timeout=30).stdout
++
++
++def main():
++    parser = argparse.ArgumentParser(description="Run two typed request/reply clients against the pthread channel.")
++    parser.add_argument("out", type=Path)
++    parser.add_argument("--bin", type=Path, default=CORE / ".lake/build/bin")
++    parser.add_argument("--cc", default="clang-18")
++    parser.add_argument("--cflag", action="append", default=[])
++    args = parser.parse_args()
++    out = args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    run(args.bin / "vive", "check", CORE / "std/reply.vive")
++    wrappers = ["vv_owned_channel_" + name for name in ("new", "send", "receive", "end_send", "end_receive")]
++    wrappers += ["pthread_create", "pthread_join"]
++    for name, entry in [("paired", "paired"), ("query", "roundtrip")]:
++        generated = out / (name + ".generated.c")
++        generated.write_text(run(args.bin / "nativeC", "export", HERE / (name + ".vive"), entry,
++                                 "vive_" + entry, "--trust-foreign-module", CHANNEL))
++        flags = ["-Wl,--wrap=" + symbol for symbol in wrappers] if name == "paired" else []
++        run(args.cc, "-std=c11", "-pthread", "-O3", *args.cflag, "-I", CORE / "runtime",
++            "-include", HERE.parent / "owned-channel/audit.h", generated, HERE / (name + "_host.c"),
++            CORE / "runtime/owned_channel.c", *flags, "-o", out / name)
++
++    cases = [(*choices, 0, 0) for choices in itertools.product(range(2), range(2), range(8), range(2))]
++    cases += [(0, 0, 0, 0, 1, 0), (0, 0, 0, 0, 2, 0), (0, 0, 0, 0, 0, 1), (0, 0, 0, 0, 0, 2)]
++    rows = []
++    for case in cases:
++        raw = run(out / "paired", *map(str, case))
++        rows.append({"input": case, "observed": list(map(int, raw.split()))})
++    run(out / "query")
++    (out / "paired.json").write_text(json.dumps(rows, indent=2) + "\n")
++    print(f"{len(rows)} paired schedules and 12 nominal query cases passed")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/core/bench/concurrency/request-reply/methods.vive b/core/bench/concurrency/request-reply/methods.vive
+new file mode 100644
+index 000000000..6c6ed58aa
+--- /dev/null
++++ b/core/bench/concurrency/request-reply/methods.vive
+@@ -0,0 +1,35 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++record Good
++record Bad
++record Policy
++
++method nofault action<P> in policy:P x:word ok = err =
++
++private proc read<P> in state:P x:word ok = err =
++  eq x 7 ?
++  return ok
++end
++
++private proc faulty in state:Bad x:word ok = err =
++  fault
++end
++bind read<Bad> faulty
++
++private proc forward<P> in state:P x:word ok = err =
++  call read<P> state x ?
++  return ok
++end
++
++private proc apply_policy in policy:Policy x:word ok = err =
++  locals state:Good
++  pack state
++  call forward<Good> state x else refused
++  drop state
++  return ok
++refused:
++  drop state
++  return err
++end
++bind action<Policy> apply_policy
+diff --git a/core/bench/concurrency/request-reply/paired.vive b/core/bench/concurrency/request-reply/paired.vive
+new file mode 100644
+index 000000000..8bf4ca325
+--- /dev/null
++++ b/core/bench/concurrency/request-reply/paired.vive
+@@ -0,0 +1,123 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import ../../../std/reply.vive
++
++private proc make in value?:buffer<word> ok value err -
++  locals n:word
++  buffer.init value 1 ?
++  set n 11
++  buffer.put value n else undo
++  return ok
++undo:
++  drop value
++  return err
++end
++
++private proc discard_work in work:ReplyWork<buffer<word>,word> ok - err -
++  locals value:buffer<word>
++withdraw:
++  call request_withdraw<buffer<word>,word> work value else withdraw
++  drop value
++  return ok
++end
++
++record Twice flag:word
++
++private proc twice in policy:Twice input:buffer<word> value?:buffer<word> ok policy value err policy input
++  locals view:ref<word> n:word reject:word
++  unpack policy reject
++  eq reject 0 else decline
++  pack policy reject
++  buffer.borrow view input 0 ?
++  ref.word n view
++  drop view
++  add n n n
++  buffer.exchange input 0 n ?
++  move input value
++  return ok
++decline:
++  pack policy reject
++  return err
++end
++
++bind compute_reply<Twice,buffer<word>,word> twice
++
++private proc fulfill in work:ReplyWork<buffer<word>,word> reject:word ok reject err reject
++  locals ready:ReplyReady<word> closed:WireSender<WireEnd> unsent:buffer<word> policy:Twice flag:word
++  set flag reject
++  pack policy flag
++  call request_prepare<Twice,buffer<word>,word> work policy ready else decline
++  drop policy
++  call request_reply<word> ready closed -> close retry
++retry:
++  call request_reply<word> ready closed else withdraw_prepared
++close:
++  call wire_abort_sender<WireEnd> closed else close
++  return ok
++withdraw_prepared:
++  call response_withdraw<word> ready unsent else withdraw_prepared
++  drop unsent
++  return err
++decline:
++  drop policy
++  call discard_work work -> denied denied
++denied:
++  return err
++end
++
++private proc collect in reader:WireReceiver<ReplyRoute<word>> n?:word ok n err n
++  locals value:buffer<word> closed:WireReceiver<WireEnd>
++  call request_receive<word> reader value closed else no_message
++close:
++  call wire_abort_receiver<WireEnd> closed else close
++  buffer.take value n else empty
++  drop value
++  return ok
++empty:
++  drop value
++  set n 0
++  return err
++no_message:
++  call wire_abort_receiver<ReplyRoute<word>> reader else no_message
++  set n 0
++  return err
++end
++
++proc paired in left:word right:word outcome?:word a?:word b?:word ok = outcome a b err =
++  locals raw_a:buffer<word> raw_b:buffer<word> work_a:ReplyWork<buffer<word>,word> work_b:ReplyWork<buffer<word>,word> a_rx:WireReceiver<ReplyRoute<word>> b_rx:WireReceiver<ReplyRoute<word>> ignored:word
++  call make raw_a ?
++  call make raw_b else first
++  call request_open<buffer<word>,word> raw_a work_a a_rx else raw
++  call request_open<buffer<word>,word> raw_b work_b b_rx else first_pair
++  parallel fulfill work_a left | fulfill work_b right -> sent a_only b_only neither unsent
++sent: set outcome 0
++  jump get_b
++a_only: set outcome 1
++  jump get_b
++b_only: set outcome 2
++  jump get_b
++neither: set outcome 3
++  jump get_b
++unsent:
++  call discard_work work_a -> lose_b lose_b
++lose_b:
++  call discard_work work_b -> unlaunched unlaunched
++unlaunched:
++  set outcome 4
++get_b:
++  call collect b_rx b -> get_a get_a
++get_a:
++  call collect a_rx a -> done done
++done:
++  return ok
++first_pair:
++  drop raw_b
++  call discard_work work_a -> empty_first empty_first
++empty_first:
++  call collect a_rx ignored -> refuse refuse
++raw:
++  drop raw_b
++first:
++  drop raw_a
++refuse:
++  return err
++end
+diff --git a/core/bench/concurrency/request-reply/paired_host.c b/core/bench/concurrency/request-reply/paired_host.c
+new file mode 100644
+index 000000000..94ba3c5d9
+--- /dev/null
++++ b/core/bench/concurrency/request-reply/paired_host.c
+@@ -0,0 +1,140 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#include "values.h"
++#include <assert.h>
++#include <errno.h>
++#include <pthread.h>
++#include <stdatomic.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++extern bool vive_paired(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++extern bool __real_vv_owned_channel_new(uint64_t *);
++extern bool __real_vv_owned_channel_send(uint64_t, vv_buffer, uint64_t);
++extern bool __real_vv_owned_channel_receive(uint64_t, vv_buffer *, uint64_t);
++extern bool __real_vv_owned_channel_end_send(uint64_t);
++extern bool __real_vv_owned_channel_end_receive(uint64_t);
++extern int __real_pthread_create(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *);
++extern int __real_pthread_join(pthread_t, void **);
++
++typedef struct {
++    uintptr_t payload;
++    uint64_t channel, expected;
++    atomic_uint drops, attempts, sends, receives, tx_closes, rx_closes;
++} route;
++
++static route routes[2];
++static unsigned allocations, opens, grants, starts, joins;
++static unsigned deny_allocation, deny_open, deny_launch, deny_send;
++
++static route *by_channel(uint64_t id) {
++    if (id == routes[0].channel) return &routes[0];
++    assert(id == routes[1].channel);
++    return &routes[1];
++}
++
++void *audit_realloc(void *old, size_t size) {
++    unsigned i = allocations++;
++    assert(!old && size == sizeof(uint64_t) && i < 2);
++    if (deny_allocation == i + 1) return NULL;
++    void *p = malloc(size);
++    assert(p);
++    routes[i].payload = (uintptr_t)p;
++    return p;
++}
++
++void audit_free(void *p) {
++    if (!p) return;
++    route *r = (uintptr_t)p == routes[0].payload ? &routes[0] : &routes[1];
++    assert((uintptr_t)p == r->payload && *(uint64_t *)p == r->expected);
++    unsigned previous = atomic_fetch_add(&r->drops, 1);
++    assert(previous == 0);
++    free(p);
++}
++
++bool __wrap_vv_owned_channel_new(uint64_t *id) {
++    unsigned i = opens++;
++    assert(i < 2);
++    if (deny_open == i + 1 || !__real_vv_owned_channel_new(id)) return false;
++    routes[i].channel = *id;
++    grants++;
++    return true;
++}
++
++bool __wrap_vv_owned_channel_send(uint64_t id, vv_buffer data, uint64_t wait) {
++    route *r = by_channel(id);
++    assert((uintptr_t)data.data == r->payload && data.len == 1 && *(uint64_t *)data.data == 22);
++    unsigned attempt = atomic_fetch_add(&r->attempts, 1);
++    unsigned bit = 1u << (r - routes);
++    if ((deny_send & bit) && (!(deny_send & 4) || attempt == 0)) return false;
++    bool ok = __real_vv_owned_channel_send(id, data, wait);
++    if (ok) atomic_fetch_add(&r->sends, 1);
++    return ok;
++}
++
++bool __wrap_vv_owned_channel_receive(uint64_t id, vv_buffer *data, uint64_t wait) {
++    bool ok = __real_vv_owned_channel_receive(id, data, wait);
++    if (ok) {
++        route *r = by_channel(id);
++        assert((uintptr_t)data->data == r->payload);
++        atomic_fetch_add(&r->receives, 1);
++    }
++    return ok;
++}
++
++bool __wrap_vv_owned_channel_end_send(uint64_t id) {
++    bool ok = __real_vv_owned_channel_end_send(id);
++    if (ok) atomic_fetch_add(&by_channel(id)->tx_closes, 1);
++    return ok;
++}
++
++bool __wrap_vv_owned_channel_end_receive(uint64_t id) {
++    bool ok = __real_vv_owned_channel_end_receive(id);
++    if (ok) atomic_fetch_add(&by_channel(id)->rx_closes, 1);
++    return ok;
++}
++
++int __wrap_pthread_create(pthread_t *thread, const pthread_attr_t *attr,
++                          void *(*worker)(void *), void *arg) {
++    if (deny_launch) return EAGAIN;
++    int rc = __real_pthread_create(thread, attr, worker, arg);
++    if (!rc) starts++;
++    return rc;
++}
++
++int __wrap_pthread_join(pthread_t thread, void **result) {
++    int rc = __real_pthread_join(thread, result);
++    if (!rc) joins++;
++    return rc;
++}
++
++int main(int argc, char **argv) {
++    assert(argc == 7);
++    unsigned decline[] = {atoi(argv[1]), atoi(argv[2])};
++    deny_send = atoi(argv[3]);
++    deny_launch = atoi(argv[4]);
++    deny_allocation = atoi(argv[5]);
++    deny_open = atoi(argv[6]);
++    bool setup = !deny_allocation && !deny_open;
++    uint64_t outcome = 999, value[] = {999, 999};
++    bool prepared[2], delivered[2];
++    for (unsigned i = 0; i < 2; i++) {
++        prepared[i] = setup && !deny_launch && !decline[i];
++        delivered[i] = prepared[i] && (!(deny_send & (1u << i)) || (deny_send & 4));
++        routes[i].expected = prepared[i] ? 22 : 11;
++    }
++    bool ok = vive_paired(decline[0], decline[1], &outcome, &value[0], &value[1]);
++    assert(ok == setup);
++    assert(outcome == (!setup ? 999 : deny_launch ? 4 : 2 * !delivered[0] + !delivered[1]));
++    assert(starts == joins && starts == (unsigned)(setup && !deny_launch));
++    for (unsigned i = 0; i < 2; i++) {
++        route *r = &routes[i];
++        unsigned attempts = prepared[i] ? 1 + !!(deny_send & (1u << i)) : 0;
++        assert(r->attempts == attempts && r->sends == delivered[i] && r->receives == r->sends);
++        assert(value[i] == (!setup ? 999 : delivered[i] ? 22 : 0));
++        assert(r->drops == (unsigned)(r->payload != 0));
++        assert(r->tx_closes == (unsigned)(i < grants) && r->rx_closes == r->tx_closes);
++    }
++    printf("%llu %llu %llu %u %u %u %u %u\n", (unsigned long long)outcome,
++           (unsigned long long)value[0], (unsigned long long)value[1],
++           allocations, grants, starts, routes[0].attempts, routes[1].attempts);
++}
+diff --git a/core/bench/concurrency/request-reply/query.vive b/core/bench/concurrency/request-reply/query.vive
+new file mode 100644
+index 000000000..f0a090e87
+--- /dev/null
++++ b/core/bench/concurrency/request-reply/query.vive
+@@ -0,0 +1,72 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import ../../../std/reply.vive
++
++record Query seed:word
++record Answer seed:word doubled:word
++record Lookup decline:word
++
++private proc lookup in policy:Lookup query:Query answers?:buffer<Answer> ok policy answers err policy query
++  locals seed:word doubled:word answer:Answer decline:word
++  unpack policy decline
++  eq decline 0 else refused
++  pack policy decline
++  buffer.init answers 1 ?
++  unpack query seed
++  add doubled seed seed
++  pack answer seed doubled
++  buffer.put answers answer else full
++  return ok
++full:
++  drop answers
++  unpack answer seed doubled
++  pack query seed
++  return err
++refused:
++  pack policy decline
++  unpack query seed
++  add seed seed 1
++  pack query seed
++  return err
++end
++
++bind compute_reply<Lookup,Query,Answer> lookup
++
++proc roundtrip in seed:word decline:word delivered?:word observed?:word doubled?:word ok = delivered observed doubled err =
++  locals copy:word policy:Lookup query:Query work:ReplyWork<Query,Answer> ready:ReplyReady<Answer> reader:WireReceiver<ReplyRoute<Answer>> sent:WireSender<WireEnd> done:WireReceiver<WireEnd> answers:buffer<Answer> answer:Answer
++  set copy seed
++  pack query copy
++  call request_open<Query,Answer> query work reader else unopened
++  set copy decline
++  pack policy copy
++  call request_prepare<Lookup,Query,Answer> work policy ready else refused
++  drop policy
++send:
++  call request_reply<Answer> ready sent else send
++close_writer:
++  call wire_abort_sender<WireEnd> sent else close_writer
++receive:
++  call request_receive<Answer> reader answers done else receive
++close_reader:
++  call wire_abort_receiver<WireEnd> done else close_reader
++  buffer.take answers answer else empty
++  drop answers
++  unpack answer observed doubled
++  set delivered 1
++  return ok
++empty:
++  drop answers
++  return err
++refused:
++  drop policy
++withdraw:
++  call request_withdraw<Query,Answer> work query else withdraw
++close_empty:
++  call wire_abort_receiver<ReplyRoute<Answer>> reader else close_empty
++  unpack query observed
++  set doubled 0
++  set delivered 0
++  return ok
++unopened:
++  drop query
++  return err
++end
+diff --git a/core/bench/concurrency/request-reply/query_host.c b/core/bench/concurrency/request-reply/query_host.c
+new file mode 100644
+index 000000000..9d06fa71c
+--- /dev/null
++++ b/core/bench/concurrency/request-reply/query_host.c
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#include "values.h"
++#include <assert.h>
++#include <stdlib.h>
++
++extern bool vive_roundtrip(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++static unsigned attempts, drops;
++static bool deny;
++
++void *audit_realloc(void *old, size_t size) {
++    assert(!old && size == 2 * sizeof(uint64_t));
++    attempts++;
++    return deny ? NULL : malloc(size);
++}
++
++void audit_free(void *ptr) {
++    if (ptr) drops++;
++    free(ptr);
++}
++
++int main(void) {
++    const uint64_t seeds[] = {0, 11, UINT64_MAX};
++    for (unsigned i = 0; i < 3; i++) {
++        for (unsigned decline = 0; decline < 2; decline++) {
++            for (unsigned fail = 0; fail < 2; fail++) {
++                uint64_t seed = seeds[i], delivered = 9, observed = 9, doubled = 9;
++                deny = fail;
++                attempts = drops = 0;
++                bool ok = vive_roundtrip(seed, decline, &delivered, &observed, &doubled);
++                assert(ok && delivered == (!decline && !deny));
++                assert(observed == seed + decline && doubled == (delivered ? seed + seed : 0));
++                assert(attempts == !decline && drops == delivered);
++            }
++        }
++    }
++}
+diff --git a/core/std/reply.vive b/core/std/reply.vive
+new file mode 100644
+index 000000000..6217696bd
+--- /dev/null
++++ b/core/std/reply.vive
+@@ -0,0 +1,67 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import owned_channel.vive
++
++record ReplyTag
++type ReplyRoute<T> = WireStep<ReplyTag,T,WireEnd>
++# Only this module can separate a destination from its work or prepared reply.
++mobile resource ReplyWork<I,O> destination:WireSender<ReplyRoute<O>> input:I
++mobile resource ReplyReady<O> destination:WireSender<ReplyRoute<O>> value:buffer<O>
++
++# The policy may refuse and return an updated input. It never receives the sender.
++method nofault compute_reply<P,I,O> in policy:P input:I value?:buffer<O> ok policy value err policy input
++
++proc request_open<I,O> in input:I work?:ReplyWork<I,O> reader?:WireReceiver<ReplyRoute<O>> ok work reader err input
++  locals writer:WireSender<ReplyRoute<O>>
++  call wire_open<ReplyRoute<O>> writer reader ?
++  pack work writer input
++  return ok
++end
++
++proc request_prepare<P,I,O> in work:ReplyWork<I,O> policy:P response?:ReplyReady<O> ok policy response err work policy
++  locals writer:WireSender<ReplyRoute<O>> input:I value:buffer<O>
++  unpack work writer input
++  call compute_reply<P,I,O> policy input value else refused
++  pack response writer value
++  return ok
++refused:
++  pack work writer input
++  return err
++end
++
++proc request_reply<O> in response:ReplyReady<O> terminal?:WireSender<WireEnd> ok terminal err response
++  locals writer:WireSender<ReplyRoute<O>> value:buffer<O> wait:word
++  unpack response writer value
++  set wait 0
++  call wire_send<ReplyTag,O,WireEnd> writer value wait terminal else refused
++  return ok
++refused:
++  pack response writer value
++  return err
++end
++
++proc request_withdraw<I,O> in work:ReplyWork<I,O> input?:I ok input err work
++  locals writer:WireSender<ReplyRoute<O>>
++  unpack work writer input
++  call wire_abort_sender<ReplyRoute<O>> writer else refused
++  return ok
++refused:
++  pack work writer input
++  return err
++end
++
++proc response_withdraw<O> in response:ReplyReady<O> value?:buffer<O> ok value err response
++  locals writer:WireSender<ReplyRoute<O>>
++  unpack response writer value
++  call wire_abort_sender<ReplyRoute<O>> writer else refused
++  return ok
++refused:
++  pack response writer value
++  return err
++end
++
++proc request_receive<O> in reader:WireReceiver<ReplyRoute<O>> result?:buffer<O> terminal?:WireReceiver<WireEnd> ok result terminal err reader
++  locals wait:word
++  set wait 0
++  call wire_receive<ReplyTag,O,WireEnd> reader wait terminal result ?
++  return ok
++end
