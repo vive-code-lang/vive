@@ -1,0 +1,68 @@
+{
+  "cursor": {
+    "source": "7c795efee7a1beef10e2243cca9dd86b3d186374",
+    "public": "7c795efee7a1beef10e2243cca9dd86b3d186374",
+    "tree": "b300946858feb87d601e23f6ae02b376727ad15f",
+    "issuer": "7c795efee7a1beef10e2243cca9dd86b3d186374",
+    "producer": "resident-counted-cost"
+  },
+  "reverse-counter": {
+    "source": "e79db75a8c7ea5ced30a529cf627bdaacc4cdf85",
+    "public": "e79db75a8c7ea5ced30a529cf627bdaacc4cdf85",
+    "tree": "97548b0288b6bb535530f3353f308cbb1bec1721",
+    "issuer": "7c795efee7a1beef10e2243cca9dd86b3d186374",
+    "producer": "resident-reverse-cost"
+  },
+  "direct-prototype": {
+    "source": "ff1410231d5e98ded3b98247d57cee242b95a6ec",
+    "public": "94ee2cffb36edfa77a6ad0071b25caabe7fb3836",
+    "tree": "ba994fb475ec2f876df2155a520c3fe150f918a4",
+    "issuer": "7c795efee7a1beef10e2243cca9dd86b3d186374",
+    "producer": "direct-resident-experiment"
+  },
+  "release": {
+    "source": "f80ab64a07b508098afba5210d36cf8cdace7109",
+    "public": "5cd6a68eef79c8e2e1110dc1fb41069fa5f8f76f",
+    "tree": "ef0037c716d3ec1dfb346d5b9b3a0af9669eaf18",
+    "issuer": "5cd6a68eef79c8e2e1110dc1fb41069fa5f8f76f",
+    "producer": "resident-release-cost"
+  },
+  "selected": {
+    "source": "7a32dd4aeb54d787a7c17919c043c4afe859313d",
+    "public": "faf3b4c73f41e67bd89fc5b5c68f4e2fb0b223ed",
+    "tree": "3864fdd45405b74cfe1b74811f3a9efe0c153936",
+    "issuer": "faf3b4c73f41e67bd89fc5b5c68f4e2fb0b223ed",
+    "producer": "resident-838-cost"
+  },
+  "scope-control": {
+    "public": "dbed45c9b5a3f0a496fce99460de76349473bd24",
+    "issuer": "e0751001bfa8bf0e72c65bf0f86a14e46df5a0eb",
+    "private_handler": "edit_resident",
+    "producer": "td-callback-counts.json"
+  },
+  "scope-collision": {
+    "public": "dbed45c9b5a3f0a496fce99460de76349473bd24",
+    "issuer": "afbee02f09ba8450cc85d22f7e94e60d3b7a5f2a",
+    "private_handler": "edit_resident",
+    "producer": "td-callback-counts.json"
+  },
+  "scope-renamed": {
+    "public": "dbed45c9b5a3f0a496fce99460de76349473bd24",
+    "issuer": "afbee02f09ba8450cc85d22f7e94e60d3b7a5f2a",
+    "private_handler": "unused_resident",
+    "producer": "td-callback-counts.json"
+  },
+  "scope-corrected": {
+    "public": "dbed45c9b5a3f0a496fce99460de76349473bd24",
+    "issuer": "6713d8ddae690ca22cb54c919014505731d00b72",
+    "private_handler": "edit_resident",
+    "producer": "td-callback-counts.json"
+  },
+  "joined": {
+    "source": "5072b2f8ea947ffef544a7352cc050171d1be1ca",
+    "public": "5072b2f8ea947ffef544a7352cc050171d1be1ca",
+    "tree": "9af1ac62ea7db8b629e722f1f5323c753d5f16fb",
+    "issuer": "5072b2f8ea947ffef544a7352cc050171d1be1ca",
+    "producer": "public-joined-resident-cost"
+  }
+}

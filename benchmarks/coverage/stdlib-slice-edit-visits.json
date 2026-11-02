@@ -1,0 +1,69 @@
+[
+  {
+    "id": "stdlib-slice-edit-marked-visits",
+    "source": "7b9ab7807:core/bench/slice-edit/README.md",
+    "title": "Original marked forward, reverse and stride-17 mutable resident visits",
+    "metrics": [
+      "Callgrind guest instructions between the original marks",
+      "complete word and owning-record result digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_edit_visits/sources.json",
+      "benchmarks/studies/stdlib/slice_edit_visits/original.json.gz",
+      "benchmarks/studies/stdlib/slice_edit_visits/products.py",
+      "benchmarks/studies/stdlib/slice_edit_visits/run.py",
+      "7c795efee:core/bench/slice-edit/measure.vive",
+      "faf3b4c73:core/bench/slice-edit/measure.rs",
+      "5072b2f8e:core/bench/slice-edit/profile.py",
+      "benchmarks/studies/stdlib/slice_edit_visits/owner_controls.py",
+      "benchmarks/studies/stdlib/slice_edit_visits/qualification-linux.json",
+      "benchmarks/studies/stdlib/slice_edit_visits/README.md"
+    ],
+    "cases": [
+      "std-slice-edit-words-forward",
+      "std-slice-edit-words-reverse",
+      "std-slice-edit-words-permuted",
+      "std-slice-edit-owners-forward",
+      "std-slice-edit-owners-permuted"
+    ],
+    "scope": "The outer split and every resident visit execute inside the original marked region. Six historical source roles cover 4,096/65,536 words or owners, whole/half ranges, three directions and both Vive and Rust. Allocation, initialization, final root digest and destruction are outside the marks. The original post-export direct prototype uses the retained C delta. The neighboring modern leaf cases time whole exported calls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_edit_visits/run.py",
+        "visits"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-slice-edit-private-handler",
+    "source": "ed3895abf:core/bench/slice-edit/README.md",
+    "title": "Private resident callback selection across three Core issuers",
+    "metrics": [
+      "Callgrind guest instructions for the scoped word callback",
+      "complete root digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_edit_visits/sources.json",
+      "benchmarks/studies/stdlib/slice_edit_visits/original.json.gz",
+      "benchmarks/studies/stdlib/slice_edit_visits/products.py",
+      "benchmarks/studies/stdlib/slice_edit_visits/run.py",
+      "dbed45c9b:core/bench/slice-edit/check.py",
+      "afbee02f0:core/Vive/Values/Native.lean",
+      "6713d8dda:core/Vive/Values/Native.lean",
+      "benchmarks/studies/stdlib/slice_edit_visits/qualification-linux.json",
+      "benchmarks/studies/stdlib/slice_edit_visits/README.md"
+    ],
+    "cases": [],
+    "scope": "A sibling module provides a same-named or renamed private procedure while the original measured word visitor runs. Control, intermediate collision, intermediate rename and corrected treatments replay five original shapes at the original Clang -O3 target. The eight-cell default selects the two full-size half-root observations from every treatment.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_edit_visits/run.py",
+        "private"
+      ]
+    }
+  }
+]
