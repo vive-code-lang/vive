@@ -1,0 +1,18 @@
+source = "ports/ffmpeg/png.vive"
+procedure = "png_unfilter"
+description = "PNG reconstruction of ordinary RGBA8 scanlines from the repeating-color 512×384 packed-profile image"
+evidence = "ports/ffmpeg/results/png/packed/README.md"
+
+[[cases]]
+name = "png-up"
+shape = "rgba8-512x384-up"
+unit = "byte"
+units_per_call = 2048
+probe_calls = 32768
+
+[[cases]]
+name = "png-paeth"
+shape = "rgba8-512x384-paeth"
+unit = "byte"
+units_per_call = 2048
+probe_calls = 4096
