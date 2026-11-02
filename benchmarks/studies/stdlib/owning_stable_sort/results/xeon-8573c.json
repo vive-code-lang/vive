@@ -1,0 +1,888 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64-v3, Rust 1.88.0, Clang 18.1.3",
+  "interval": "Complete public Words::stable_child or prepared native suffix sort. Vector preparation and complete tagged drain are outside.",
+  "original_frames": 84,
+  "original_language_marks": 168,
+  "profiles": {
+    "historical": {
+      "marks": 168,
+      "study_seconds": 243.36618320085108,
+      "rows": 28,
+      "functional": {
+        "direct": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths"
+        },
+        "indirect": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths"
+        },
+        "natural": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths"
+        }
+      },
+      "cpu": 80
+    },
+    "recovered": {
+      "marks": 168,
+      "study_seconds": 233.2431583441794,
+      "rows": 28,
+      "functional": {},
+      "cpu": 80
+    },
+    "shipping": {
+      "marks": 112,
+      "study_seconds": 140.18396141193807,
+      "rows": 28,
+      "functional": {
+        "before": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths"
+        },
+        "after": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths"
+        }
+      },
+      "cpu": 80
+    },
+    "bounded-direct": {
+      "marks": 12,
+      "study_seconds": 2.5986807281151414,
+      "rows": 2,
+      "functional": {
+        "direct": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths"
+        },
+        "before": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths"
+        },
+        "after": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths"
+        }
+      },
+      "cpu": 80
+    },
+    "bounded-indirect": {
+      "marks": 12,
+      "study_seconds": 2.5796868670731783,
+      "rows": 2,
+      "functional": {
+        "indirect": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths"
+        },
+        "before": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths"
+        },
+        "after": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths"
+        }
+      },
+      "cpu": 80
+    },
+    "bounded-natural": {
+      "marks": 12,
+      "study_seconds": 2.6392692402005196,
+      "rows": 2,
+      "functional": {
+        "natural": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; two cross-thread owning paths"
+        },
+        "before": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths"
+        },
+        "after": {
+          "release": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths",
+          "fatal": "312 Rust/Vive child-sort histories; 2180 rank selections; 780 stable sorts; 780 cached-key sorts; two cross-thread owning paths"
+        }
+      },
+      "cpu": 80
+    }
+  },
+  "reproduction": {
+    "historical": {
+      "vive": {
+        "total": 84,
+        "exact": 84,
+        "max_absolute_delta": 0,
+        "max_relative_delta": 0
+      },
+      "rust": {
+        "total": 84,
+        "exact": 62,
+        "max_absolute_delta": 152,
+        "max_relative_delta": 0.00017161673692226836
+      }
+    },
+    "recovered": {
+      "vive": {
+        "total": 84,
+        "exact": 84,
+        "max_absolute_delta": 0,
+        "max_relative_delta": 0
+      },
+      "rust": {
+        "total": 84,
+        "exact": 66,
+        "max_absolute_delta": 32,
+        "max_relative_delta": 0.00017161673692226836
+      }
+    }
+  },
+  "provider_objects": {
+    "direct": {
+      "geometry": [
+        "Words 24 8",
+        "@word 8 8",
+        "@loan 8 8"
+      ],
+      "stable_object_bytes": 4224
+    },
+    "indirect": {
+      "geometry": [
+        "Words 24 8",
+        "@word 8 8",
+        "@loan 8 8"
+      ],
+      "stable_object_bytes": 6512
+    },
+    "natural": {
+      "geometry": [
+        "Words 24 8",
+        "@word 8 8",
+        "@loan 8 8"
+      ],
+      "stable_object_bytes": 9568
+    },
+    "before": {
+      "geometry": [
+        "Words 24 8",
+        "@word 8 8",
+        "@loan 8 8"
+      ],
+      "stable_object_bytes": 9648
+    },
+    "after": {
+      "geometry": [
+        "Words 24 8",
+        "@word 8 8",
+        "@loan 8 8"
+      ],
+      "stable_object_bytes": 9648
+    },
+    "matched_stable_object": {
+      "object_identical": true,
+      "before_text_bytes": 5978,
+      "after_text_bytes": 5978,
+      "text_identical": true
+    }
+  },
+  "source_roles": {
+    "direct": {
+      "source": "f58da2b91d03aa7f27fcd95bb3c7494d1a1327d7",
+      "issuer": "5689bb2c5cbfc8cd3a33f2904d714e06a43a965b",
+      "compiler_witness": "258d5e6309df03956df58446a8d6661fde73c5d7"
+    },
+    "indirect": {
+      "source": "eb093c87e66e85e75a162a649c714fb7a6d0b4b0",
+      "issuer": "eb093c87e66e85e75a162a649c714fb7a6d0b4b0",
+      "compiler_witness": "258d5e6309df03956df58446a8d6661fde73c5d7"
+    },
+    "natural": {
+      "source": "af53ac17d080d7f8de9f7b7f9a0dbd1b13f3999a",
+      "issuer": "af53ac17d080d7f8de9f7b7f9a0dbd1b13f3999a",
+      "compiler_witness": "258d5e6309df03956df58446a8d6661fde73c5d7"
+    },
+    "before": {
+      "source": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "compiler_witness": "b5df8260c36f9208b1617c1a51c9fc84aace0bed"
+    },
+    "after": {
+      "source": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "compiler_witness": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+    }
+  },
+  "issue_routes": {
+    "97": "Current public prepared tagged-word stable sorting reaches the same scoped slice_sort_by implementation as the standing owning stable-sort issue. This study measures guest instructions."
+  },
+  "nonzero_rust_differences": {
+    "occurrences": 40,
+    "affected_self_instruction_functions": {
+      "__memcpy_avx_unaligned_erms": 40
+    },
+    "frames": [
+      {
+        "series": "historical",
+        "frame": "direct/4096-4-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 16
+        },
+        "accounted": 16
+      },
+      {
+        "series": "historical",
+        "frame": "direct/4096-3-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -96
+        },
+        "accounted": -96
+      },
+      {
+        "series": "historical",
+        "frame": "direct/4096-3-2048-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -24
+        },
+        "accounted": -24
+      },
+      {
+        "series": "historical",
+        "frame": "direct/4096-2-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "historical",
+        "frame": "direct/4096-3-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -152
+        },
+        "accounted": -152
+      },
+      {
+        "series": "historical",
+        "frame": "direct/4096-4-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 16
+        },
+        "accounted": 16
+      },
+      {
+        "series": "historical",
+        "frame": "direct/4096-3-2048-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -48
+        },
+        "accounted": -48
+      },
+      {
+        "series": "historical",
+        "frame": "direct/4096-2-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -84
+        },
+        "accounted": -84
+      },
+      {
+        "series": "historical",
+        "frame": "indirect/4096-4-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 32
+        },
+        "accounted": 32
+      },
+      {
+        "series": "historical",
+        "frame": "indirect/4096-3-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "historical",
+        "frame": "indirect/4096-3-2048-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "historical",
+        "frame": "indirect/4096-3-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "historical",
+        "frame": "indirect/4096-4-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 32
+        },
+        "accounted": 32
+      },
+      {
+        "series": "historical",
+        "frame": "indirect/4096-2-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "historical",
+        "frame": "natural/4096-4-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 16
+        },
+        "accounted": 16
+      },
+      {
+        "series": "historical",
+        "frame": "natural/4096-3-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -96
+        },
+        "accounted": -96
+      },
+      {
+        "series": "historical",
+        "frame": "natural/4096-3-2048-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -24
+        },
+        "accounted": -24
+      },
+      {
+        "series": "historical",
+        "frame": "natural/4096-2-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "historical",
+        "frame": "natural/4096-3-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -152
+        },
+        "accounted": -152
+      },
+      {
+        "series": "historical",
+        "frame": "natural/4096-4-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 16
+        },
+        "accounted": 16
+      },
+      {
+        "series": "historical",
+        "frame": "natural/4096-3-2048-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -48
+        },
+        "accounted": -48
+      },
+      {
+        "series": "historical",
+        "frame": "natural/4096-2-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -84
+        },
+        "accounted": -84
+      },
+      {
+        "series": "recovered",
+        "frame": "direct/4096-4-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 32
+        },
+        "accounted": 32
+      },
+      {
+        "series": "recovered",
+        "frame": "direct/4096-3-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "direct/4096-3-2048-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "direct/4096-3-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "direct/4096-4-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 32
+        },
+        "accounted": 32
+      },
+      {
+        "series": "recovered",
+        "frame": "direct/4096-2-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "indirect/4096-4-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 32
+        },
+        "accounted": 32
+      },
+      {
+        "series": "recovered",
+        "frame": "indirect/4096-3-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "indirect/4096-3-2048-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "indirect/4096-3-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "indirect/4096-4-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 32
+        },
+        "accounted": 32
+      },
+      {
+        "series": "recovered",
+        "frame": "indirect/4096-2-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "natural/4096-4-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 32
+        },
+        "accounted": 32
+      },
+      {
+        "series": "recovered",
+        "frame": "natural/4096-3-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "natural/4096-3-2048-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "natural/4096-3-0-0-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      },
+      {
+        "series": "recovered",
+        "frame": "natural/4096-4-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": 32
+        },
+        "accounted": 32
+      },
+      {
+        "series": "recovered",
+        "frame": "natural/4096-2-0-1-rust.callgrind",
+        "functions": {
+          "__memcpy_avx_unaligned_erms": -32
+        },
+        "accounted": -32
+      }
+    ]
+  },
+  "shipping_frames": [
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 0,
+      "reverse": 0,
+      "before": 73834,
+      "after": 73834,
+      "rust": 45607,
+      "cpp": 829356,
+      "after_over_rust": 1.618918148529831,
+      "after_over_cpp": 0.08902570186988458
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 0,
+      "reverse": 1,
+      "before": 77436,
+      "after": 77436,
+      "rust": 48698,
+      "cpp": 761242,
+      "after_over_rust": 1.5901269045956712,
+      "after_over_cpp": 0.10172323650035074
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 1,
+      "reverse": 0,
+      "before": 77436,
+      "after": 77436,
+      "rust": 48697,
+      "cpp": 761242,
+      "after_over_rust": 1.5901595580836603,
+      "after_over_cpp": 0.10172323650035074
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 1,
+      "reverse": 1,
+      "before": 73834,
+      "after": 73834,
+      "rust": 45608,
+      "cpp": 829356,
+      "after_over_rust": 1.6188826521662867,
+      "after_over_cpp": 0.08902570186988458
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 2,
+      "reverse": 0,
+      "before": 2025642,
+      "after": 2025642,
+      "rust": 705498,
+      "cpp": 1332691,
+      "after_over_rust": 2.8712228808586273,
+      "after_over_cpp": 1.5199637425329653
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 2,
+      "reverse": 1,
+      "before": 2030257,
+      "after": 2030257,
+      "rust": 705668,
+      "cpp": 1319746,
+      "after_over_rust": 2.877071087253496,
+      "after_over_cpp": 1.5383695044349444
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 3,
+      "reverse": 0,
+      "before": 2060466,
+      "after": 2060466,
+      "rust": 1102448,
+      "cpp": 1368346,
+      "after_over_rust": 1.8689915533431056,
+      "after_over_cpp": 1.5058077416092128
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 3,
+      "reverse": 1,
+      "before": 2059709,
+      "after": 2059709,
+      "rust": 1076548,
+      "cpp": 1368271,
+      "after_over_rust": 1.913253287359226,
+      "after_over_cpp": 1.5053370275332885
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 4,
+      "reverse": 0,
+      "before": 442047,
+      "after": 442047,
+      "rust": 186536,
+      "cpp": 844381,
+      "after_over_rust": 2.3697677660076337,
+      "after_over_cpp": 0.5235160431132392
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 4,
+      "reverse": 1,
+      "before": 434759,
+      "after": 434759,
+      "rust": 186481,
+      "cpp": 844421,
+      "after_over_rust": 2.3313849668330824,
+      "after_over_cpp": 0.5148604783632809
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 5,
+      "reverse": 0,
+      "before": 73834,
+      "after": 73834,
+      "rust": 45607,
+      "cpp": 829356,
+      "after_over_rust": 1.618918148529831,
+      "after_over_cpp": 0.08902570186988458
+    },
+    {
+      "n": 4096,
+      "cut": 0,
+      "shape": 5,
+      "reverse": 1,
+      "before": 73834,
+      "after": 73834,
+      "rust": 45608,
+      "cpp": 829356,
+      "after_over_rust": 1.6188826521662867,
+      "after_over_cpp": 0.08902570186988458
+    },
+    {
+      "n": 4096,
+      "cut": 2048,
+      "shape": 3,
+      "reverse": 0,
+      "before": 953868,
+      "after": 953868,
+      "rust": 502234,
+      "cpp": 599978,
+      "after_over_rust": 1.899250150328333,
+      "after_over_cpp": 1.5898382940707827
+    },
+    {
+      "n": 4096,
+      "cut": 2048,
+      "shape": 3,
+      "reverse": 1,
+      "before": 954179,
+      "after": 954179,
+      "rust": 488715,
+      "cpp": 598708,
+      "after_over_rust": 1.952424214521756,
+      "after_over_cpp": 1.593730165623309
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 0,
+      "reverse": 0,
+      "before": 1179754,
+      "after": 1179754,
+      "rust": 721497,
+      "cpp": 18281088,
+      "after_over_rust": 1.635147478090692,
+      "after_over_cpp": 0.06453412400837412
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 0,
+      "reverse": 1,
+      "before": 1237116,
+      "after": 1237116,
+      "rust": 770668,
+      "cpp": 17179716,
+      "after_over_rust": 1.6052515480077023,
+      "after_over_cpp": 0.07201027071693153
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 1,
+      "reverse": 0,
+      "before": 1237116,
+      "after": 1237116,
+      "rust": 770667,
+      "cpp": 17179716,
+      "after_over_rust": 1.6052536309456613,
+      "after_over_cpp": 0.07201027071693153
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 1,
+      "reverse": 1,
+      "before": 1179754,
+      "after": 1179754,
+      "rust": 721498,
+      "cpp": 18281088,
+      "after_over_rust": 1.6351452117677387,
+      "after_over_cpp": 0.06453412400837412
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 2,
+      "reverse": 0,
+      "before": 41137746,
+      "after": 41137746,
+      "rust": 11292858,
+      "cpp": 29223784,
+      "after_over_rust": 3.6428108810010715,
+      "after_over_cpp": 1.4076803332518473
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 2,
+      "reverse": 1,
+      "before": 41210553,
+      "after": 41210553,
+      "rust": 11289669,
+      "cpp": 29016113,
+      "after_over_rust": 3.650288861436062,
+      "after_over_cpp": 1.4202644234257014
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 3,
+      "reverse": 0,
+      "before": 41738786,
+      "after": 41738786,
+      "rust": 23222660,
+      "cpp": 29811932,
+      "after_over_rust": 1.797330107748208,
+      "after_over_cpp": 1.4000698109736733
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 3,
+      "reverse": 1,
+      "before": 41742165,
+      "after": 41742165,
+      "rust": 23071159,
+      "cpp": 29821759,
+      "after_over_rust": 1.809279065694099,
+      "after_over_cpp": 1.399721760208712
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 4,
+      "reverse": 0,
+      "before": 6011716,
+      "after": 6011716,
+      "rust": 2974418,
+      "cpp": 18516780,
+      "after_over_rust": 2.0211402701301564,
+      "after_over_cpp": 0.32466314337590013
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 4,
+      "reverse": 1,
+      "before": 5919420,
+      "after": 5919420,
+      "rust": 2974363,
+      "cpp": 18516820,
+      "after_over_rust": 1.9901471340249997,
+      "after_over_cpp": 0.31967800086623943
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 5,
+      "reverse": 0,
+      "before": 1179754,
+      "after": 1179754,
+      "rust": 721497,
+      "cpp": 18281088,
+      "after_over_rust": 1.635147478090692,
+      "after_over_cpp": 0.06453412400837412
+    },
+    {
+      "n": 65536,
+      "cut": 0,
+      "shape": 5,
+      "reverse": 1,
+      "before": 1179754,
+      "after": 1179754,
+      "rust": 721498,
+      "cpp": 18281088,
+      "after_over_rust": 1.6351452117677387,
+      "after_over_cpp": 0.06453412400837412
+    },
+    {
+      "n": 65536,
+      "cut": 32768,
+      "shape": 3,
+      "reverse": 0,
+      "before": 19642598,
+      "after": 19642598,
+      "rust": 10837057,
+      "cpp": 13659617,
+      "after_over_rust": 1.8125398805229131,
+      "after_over_cpp": 1.4380050333768508
+    },
+    {
+      "n": 65536,
+      "cut": 32768,
+      "shape": 3,
+      "reverse": 1,
+      "before": 19645343,
+      "after": 19645343,
+      "rust": 10892431,
+      "cpp": 13662928,
+      "after_over_rust": 1.8035774566761085,
+      "after_over_cpp": 1.4378574636417611
+    }
+  ],
+  "matched_shipping_instruction_totals": 28,
+  "cold_sanitizer": "The original fatal C and Rust host link used the matching Ubuntu libclang-rt-18-dev 18.1.3-1ubuntu1 package in a task-local SDK. Release products used the original Clang 18.1.3 recipe.",
+  "fresh_guest_observations": 484
+}
