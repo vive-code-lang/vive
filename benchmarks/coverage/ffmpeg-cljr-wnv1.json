@@ -87,5 +87,44 @@
         "port-wnv1-readers"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-wnv1-stripped",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/wnv1-stripped/study.json",
+    "title": "Matched upstream-strip Winnov WNV1 file and stdin movie decodes",
+    "metrics": [
+      "registered operation_ns",
+      "complete child wall_ns",
+      "user_ns",
+      "system_ns",
+      "minor_faults",
+      "major_faults",
+      "voluntary_switches",
+      "involuntary_switches",
+      "complete packet/pixel bytes",
+      "balanced ordered group ratios",
+      "sibling busy/idle jiffies"
+    ],
+    "evidence": [
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/wnv1-stripped.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/qualification-cljr-wnv1.json"
+    ],
+    "cases": [
+      "movie-file",
+      "movie-pipe"
+    ],
+    "scope": "All six ordinary release/Git native, individual and grouped FFmpeg programs use the same upstream strip policy. Two fresh children per arm decode the complete real 86-frame movie from file or stdin.",
+    "requires": [
+      "FFmpeg release and Git 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build wnv1-stripped --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-wnv1-stripped"
+      ]
+    }
   }
 ]
