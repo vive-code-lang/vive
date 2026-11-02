@@ -1,0 +1,15 @@
+{
+  "observer": "9d808e02243bb2beb8f05fbad50ce2ed31273228",
+  "scalar": {
+    "issuer": "943f4c94ac3f81b201289ef0a77371a2e84fe7ff",
+    "source": "753bc61a92c0d94ee79f845673c3b1e200629acb"
+  },
+  "word-only": {
+    "issuer": "a591dcb19ee6e2a69e988008250e3baee18926cb",
+    "source": "84aa06ddb33228b1a0c7f1cc311dde5702ae0d4e"
+  },
+  "general-scalar": {
+    "issuer": "72d9d919e69a25801bc1441d54d7b41fabdf702b",
+    "source": "6ef1dd68c49eada51ee8072bf51da599b931563e"
+  }
+}

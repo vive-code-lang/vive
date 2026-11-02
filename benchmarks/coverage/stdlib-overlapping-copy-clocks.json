@@ -1,0 +1,96 @@
+[
+  {
+    "id": "stdlib-overlapping-word-copy-clock",
+    "source": "benchmarks/studies/stdlib/word_copy_clock/originals.json.gz",
+    "title": "Checked word-only overlapping copy in both link orders",
+    "metrics": [
+      "operation elapsed ns per 32,768-word move",
+      "paired elapsed ratio and inclusive quartiles",
+      "child CPU/wall and sibling busy ticks",
+      "linked function bytes and entry residues"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/word_copy_clock/README.md",
+      "benchmarks/studies/stdlib/word_copy_clock/sources.json",
+      "benchmarks/studies/stdlib/word_copy_clock/originals.json.gz",
+      "benchmarks/studies/stdlib/word_copy_clock/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/overlapping-copy-clocks.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "word-only",
+      "copy-right-overlap",
+      "copy-left-overlap",
+      "clock-first",
+      "kernel-first",
+      "scalar",
+      "clang"
+    ],
+    "scope": "Fresh 65,536-word owner, 32,768 overlapping words, both directions, both linked placements, original checked scalar and Clang++ controls. The copy operation excludes setup and complete-owner folding.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/word_copy_clock/run.py",
+        "--treatment",
+        "word-only"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/word_copy_clock/run.py",
+        "--treatment",
+        "word-only"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-overlapping-scalar-copy-clock",
+    "source": "core/bench/slice-range-transforms/results/scalar-copy-elapsed.tsv",
+    "title": "General scalar overlapping word copy in both link orders",
+    "metrics": [
+      "operation elapsed ns per 32,768-word move",
+      "paired elapsed ratio and inclusive quartiles",
+      "child CPU/wall and sibling busy ticks",
+      "linked function bytes and entry residues"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/word_copy_clock/README.md",
+      "benchmarks/studies/stdlib/word_copy_clock/sources.json",
+      "benchmarks/studies/stdlib/word_copy_clock/originals.json.gz",
+      "benchmarks/studies/stdlib/word_copy_clock/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/overlapping-copy-clocks.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "general-scalar",
+      "copy-right-overlap",
+      "copy-left-overlap",
+      "clock-first",
+      "kernel-first",
+      "scalar",
+      "clang"
+    ],
+    "scope": "Fresh 65,536-word owner, 32,768 overlapping words, both directions, both linked placements, original checked scalar and Clang++ controls. The copy operation excludes setup and complete-owner folding.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/word_copy_clock/run.py",
+        "--treatment",
+        "general-scalar"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/word_copy_clock/run.py",
+        "--treatment",
+        "general-scalar"
+      ]
+    }
+  }
+]
