@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ffmpeg-port-mpeg-layers",
+    "source": "2f77ae2aebbd636d42ee094a4f80cd3ae3fe7d83:ports/ffmpeg/mpaudio/layers/build.py",
+    "title": "MPEG Layer I and II registered decoders and FFmpeg file commands",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "paired_wall_ratio",
+      "qualification_bytes",
+      "original_stream_copies"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio/mpeg-layers/history.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio/mpeg-layers/study.json",
+      "workdir:2026-10-31/mpa-layers-f89-ffmpeg-mpeg-audio-layers/README.md"
+    ],
+    "cases": [],
+    "scope": "Three original streams, fixed and floating decoders, the direct registered parser and complete FFmpeg process, and both upstream distributions. The bounded parser uses 64 ISO or 16 Layer II copies. The bounded FFmpeg command uses eight ISO or 16 Layer II copies. Explicit full jobs use the original 256 or 64 copies. Every arm compares decoded PCM before timing.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-mpeg-layers"
+      ]
+    }
+  }
+]

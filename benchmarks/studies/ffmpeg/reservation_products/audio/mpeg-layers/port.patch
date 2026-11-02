@@ -1,0 +1,746 @@
+diff --git a/core/runtime/ambient_f32.h b/core/runtime/ambient_f32.h
+index 7244866..d45e4c7 100644
+--- a/core/runtime/ambient_f32.h
++++ b/core/runtime/ambient_f32.h
+@@ -11,6 +11,15 @@ static inline bool vv_ambient_f32_from_u32(uint64_t value, uint64_t *result)
+     return true;
+ }
+ 
++static inline bool vv_ambient_f32_from_i32(uint64_t value, uint64_t *result)
++{
++    const uint32_t bits = (uint32_t)value;
++    int32_t integer;
++    memcpy(&integer, &bits, sizeof integer);
++    *result = vv_ieee_bits32((float)integer);
++    return true;
++}
++
+ static inline bool vv_ambient_f32_mul(uint64_t left, uint64_t right, uint64_t *result)
+ {
+     *result = vv_ieee_bits32(vv_ieee_f32(left) * vv_ieee_f32(right));
+diff --git a/core/std/ambient_f32.vive b/core/std/ambient_f32.vive
+index 92aabb2..7dd29ef 100644
+--- a/core/std/ambient_f32.vive
++++ b/core/std/ambient_f32.vive
+@@ -1,6 +1,8 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ private foreign trusted nounwind proc from_u32 c vv_ambient_f32_from_u32 in x:word result?:word ok = result err =
++private foreign trusted nounwind proc from_i32 c vv_ambient_f32_from_i32 in x:word result?:word ok = result err =
+ private foreign trusted nounwind proc multiply c vv_ambient_f32_mul in x:word y:word result?:word ok = result err =
+ private foreign trusted nounwind proc truncate c vv_ambient_f32_trunc_i32 in x:word result?:word ok = result err =
+ 
+@@ -13,6 +15,16 @@ proc ambient_f32_from_u32 in x:word result?:f32 ok = result err =
+   return ok
+ end
+ 
++# Convert a sign-extended i32 in the caller's rounding mode.
++proc ambient_f32_from_i32 in x:word result?:f32 ok = result err =
++  locals signed:word encoded?:word
++  sext signed x 32
++  eq signed x ?
++  call from_i32 x encoded ?
++  fp.from_bits result encoded ?
++  return ok
++end
++
+ proc ambient_f32_mul in x:f32 y:f32 result?:f32 ok = result err =
+   locals left:word right:word encoded?:word
+   fp.bits left x
+diff --git a/core/std/bit_reader.vive b/core/std/bit_reader.vive
+index 5451a5f..5d7cc33 100644
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Peek one to eight MSB-first bits. If the view ends inside the field,
+ # the error arm returns its available prefix padded with low zeroes.
+ proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+@@ -119,14 +121,18 @@ proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word o
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9..ed9bee7 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -40,6 +42,14 @@ network: bytes.read value src offset u16be ?
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -72,9 +82,23 @@ proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
++  call write_u16_order dst offset big bits ?
++  return ok
++end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
+   eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
++little: bytes.write dst offset u64le value ?
+   return ok
+-network: bytes.write dst offset u16be bits ?
++network: bytes.write dst offset u64be value ?
+   return ok
+ end
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+index 2ca45f5..e6eaf19 100644
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -8,11 +9,13 @@ from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=(), *, procedures=None, value_roots=(), inline_private=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
++        if source in inline_private:
++            trust.append('--inline-private')
+         for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+                                 value_roots=value_roots, grants=trust):
+             obj = c.with_suffix('.o')
+@@ -28,11 +31,9 @@ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, heade
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +44,18 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+diff --git a/ports/ffmpeg/mpaudio/layers/allocation.vive b/ports/ffmpeg/mpaudio/layers/allocation.vive
+new file mode 100644
+index 0000000..68c01b2
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/layers/allocation.vive
+@@ -0,0 +1,99 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Adapted from FFmpeg 8.1.1 mpegaudio.c and mpegaudiodec_template.c.
++import tables.vive
++import bits.vive
++
++private proc mpa_profile in layer:word channels:word rate_kbps:word frequency:word low:word profile?:word ok = profile err =
++  locals rate:word unused:word
++  eq layer 1 -> first second
++first: set profile 5
++  return ok
++second: eq layer 2 ?
++  eq low 0 -> mpeg1 mpeg2
++mpeg2: set profile 4
++  return ok
++mpeg1: divmod rate unused rate_kbps channels ?
++  lt rate 56 -> reduced normal
++normal: eq frequency 48000 -> a remaining
++remaining: le rate 80 -> a high
++high: le 96 rate -> b d
++reduced: eq frequency 32000 -> d low_rate
++low_rate: le rate 48 -> c d
++a: set profile 0
++  return ok
++b: set profile 1
++  return ok
++c: set profile 2
++  return ok
++d: set profile 3
++  return ok
++end
++
++# Plan is band-major, with two channel slots per band. The first 64 bytes
++# hold quantizers. The next 64 hold Layer II scalefactor selection codes.
++# The returned cursor is exactly the end of the protected Layer II section.
++proc mpa_layer_alloc in src:bytes plan:mutbytes start:word layer:word channels:word mode:word ext:word rate_kbps:word frequency:word low:word next?:word bands?:word bound?:word ok = next bands bound err =
++  locals pos:word limit:word joint_bound:word
++  locals profile:word sb:word at:word row:word width:word slot:word n:word ch:word raw:word code:word reg:word
++  le 1 channels ?
++  le channels 2 ?
++  call mpa_profile layer channels rate_kbps frequency low profile ?
++  set limit profile
++  call mpa_profile_bands limit ?
++  set joint_bound limit
++  eq mode 1 -> joint start_bands
++joint: eq channels 2 ?
++  le ext 3 ?
++  add joint_bound ext 1
++  shl joint_bound joint_bound 2
++  select.lt joint_bound joint_bound limit joint_bound limit
++start_bands: set pos start
++  shl profile profile 5
++  set sb 0
++band: lt sb limit -> allocate selections
++allocate: add row profile sb
++  call mpa_band_classes row ?
++  shl row row 4
++  set width row
++  call mpa_class_codes width ?
++  select.lt n sb joint_bound channels 1
++  set ch 0
++channel: call mpa_read src pos width raw ?
++  set code 0
++  eq raw 0 -> store classify
++classify: add code row raw
++  call mpa_class_codes code ?
++store: drop raw
++  shl slot sb 1
++  add slot slot ch
++  bytes.store plan slot code ?
++  add ch ch 1
++  lt ch n -> channel shared
++shared: lt sb joint_bound -> next_band copy
++copy: add slot slot 1
++  bytes.store plan slot code ?
++next_band: add sb sb 1
++  jump band
++selections: eq layer 1 -> done factors
++factors: set sb 0
++select_band: lt sb limit -> select_channels done
++select_channels: set ch 0
++select_ch: shl slot sb 1
++  add slot slot ch
++  bytes.load code plan slot ?
++  eq code 0 -> advance read_code
++read_code: set width 2
++  call mpa_read src pos width reg ?
++  add at slot 64
++  bytes.store plan at reg ?
++  drop reg
++advance: add ch ch 1
++  lt ch channels -> select_ch advance_band
++advance_band: add sb sb 1
++  jump select_band
++done:
++  set next pos
++  set bands limit
++  set bound joint_bound
++  return ok
++end
+diff --git a/ports/ffmpeg/mpaudio/layers/bits.vive b/ports/ffmpeg/mpaudio/layers/bits.vive
+new file mode 100644
+index 0000000..63496fb
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/layers/bits.vive
+@@ -0,0 +1,26 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/bit_reader.vive
++
++# The MPEG decoder's safe GetBitContext conceals truncated fields with zero
++# bits, clamping its cursor one byte past EOF. Never load padding from the
++# caller's packet. Ordinary fields use the shared checked reader directly.
++proc mpa_read in src:bytes pos:word width:word result?:word ok = result err =
++  locals n:word limit:word end:word available:word missing:word partial:word cursor:word
++  call bits_read src pos width result else short
++  return ok
++short: bytes.len n src
++  shl limit n 3
++  add end pos width
++  add n limit 8
++  select.lt end end n end n
++  lt pos limit -> prefix zero
++prefix: sub available limit pos
++  sub missing width available
++  set cursor pos
++  call bits_read src cursor available partial ?
++  shl result partial missing
++  jump commit
++zero: set result 0
++commit: set pos end
++  return ok
++end
+diff --git a/ports/ffmpeg/mpaudio/layers/build.py b/ports/ffmpeg/mpaudio/layers/build.py
+new file mode 100644
+index 0000000..27b9c32
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/layers/build.py
+@@ -0,0 +1,25 @@
++"""Build the checked MPEG Audio Layer I/II subband decoder."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports
++
++HERE = Path(__file__).resolve().parent
++SOURCES = {
++    'allocation.vive': 'mpa_layer_alloc',
++    'scales.vive': 'mpa_layer_scales',
++    'samples.vive': 'mpa_layer_samples',
++}
++ROOTS = tuple(SOURCES.values())
++
++
++def library(out, native, cc, runtime):
++    out.mkdir(parents=True, exist_ok=True)
++    header = 'vive_mpa_layers.h'
++    copyfile(HERE / header, out / header)
++    ambient = (HERE.parents[3] / 'core/std/ambient_f32.vive',)
++    groups = [(HERE / source, (root,), ambient if source == 'samples.vive' else ())
++              for source, root in SOURCES.items()]
++    return archive_exports(out, native, runtime, cc, header, 'libvive_mpa_layers.a', groups,
++                           flags=('-O3', '-include', 'ambient_f32.h'), value_roots=ROOTS,
++                           inline_private=tuple(src for src, _, _ in groups))
+diff --git a/ports/ffmpeg/mpaudio/layers/ffmpeg.patch b/ports/ffmpeg/mpaudio/layers/ffmpeg.patch
+new file mode 100644
+index 0000000..a363811
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/layers/ffmpeg.patch
+@@ -0,0 +1,80 @@
++--- a/configure
+++++ b/configure
++@@ -251,4 +251,5 @@
++   --enable-liblensfun      enable lensfun lens correction [no]
++   --enable-libmodplug      enable ModPlug via libmodplug [no]
+++  --enable-libvive-mpa-layers use checked MPEG Layer I/II subband decoding [no]
++   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
++   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
++@@ -2062,4 +2063,5 @@
++     liblcevc_dec
++     libmodplug
+++    libvive_mpa_layers
++     libmp3lame
++     libmysofa
++@@ -7323,4 +7325,6 @@
++ 
++ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+++enabled libvive_mpa_layers && { require libvive_mpa_layers value-results/vive_mpa_layer_samples.h vive_mpa_layer_samples -lvive_mpa_layers;
+++                                avcodec_extralibs="$avcodec_extralibs libvive_mpa_layers_extralibs"; }
++ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
++ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++--- a/libavcodec/mpegaudiodec_template.c
+++++ b/libavcodec/mpegaudiodec_template.c
++@@ -395,4 +395,50 @@
++ 
++ /* return the number of decoded frames */
+++#if CONFIG_LIBVIVE_MPA_LAYERS
+++#include <value-results/vive_mpa_layer_alloc.h>
+++#include <value-results/vive_mpa_layer_scales.h>
+++#include <value-results/vive_mpa_layer_samples.h>
+++
+++static int mp_decode_layers(MPADecodeContext *s, int layer)
+++{
+++    uint8_t plan[2 * MPA_MAX_CHANNELS * SBLIMIT];
+++    uint8_t scales[3 * MPA_MAX_CHANNELS * SBLIMIT * 8];
+++    const size_t len = s->gb.size_in_bits / 8;
+++    const int start = get_bits_count(&s->gb);
+++    struct vive_mpa_layer_alloc_result alloc;
+++    struct vive_mpa_layer_scales_result factors;
+++    struct vive_mpa_layer_samples_result samples;
+++    int ret;
+++
+++    if (layer == 1 && (ret = handle_crc(s, s->nb_channels * 128)) < 0)
+++        return ret;
+++    alloc = vive_mpa_layer_alloc(s->gb.buffer, len, plan, sizeof(plan), start,
+++                                 layer, s->nb_channels, s->mode, s->mode_ext,
+++                                 s->bit_rate / 1000, s->sample_rate, s->lsf);
+++    if (!alloc.ok)
+++        return AVERROR_INVALIDDATA;
+++    if (layer == 2 && (ret = handle_crc(s, (int)alloc.out_next - 16)) < 0)
+++        return ret;
+++    factors = vive_mpa_layer_scales(s->gb.buffer, len, plan, sizeof(plan),
+++                                    (const uint8_t *)scale_factor_mult, sizeof(scale_factor_mult),
+++                                    (const uint8_t *)scale_factor_mult2, sizeof(scale_factor_mult2),
+++                                    scales, sizeof(scales), alloc.out_next, layer,
+++                                    s->nb_channels, alloc.out_bands, HAVE_BIGENDIAN);
+++    if (!factors.ok)
+++        return AVERROR_INVALIDDATA;
+++    samples = vive_mpa_layer_samples(s->gb.buffer, len, plan, sizeof(plan), scales,
+++                                     sizeof(scales), (uint8_t *)s->sb_samples,
+++                                     sizeof(s->sb_samples), factors.out_next, layer,
+++                                     s->nb_channels, alloc.out_bands, alloc.out_bound,
+++                                     USE_FLOATS, HAVE_BIGENDIAN);
+++    if (!samples.ok)
+++        return AVERROR_INVALIDDATA;
+++    skip_bits_long(&s->gb, samples.out_next - start);
+++    return layer == 1 ? 12 : 36;
+++}
+++
+++#define mp_decode_layer1(s) mp_decode_layers((s), 1)
+++#define mp_decode_layer2(s) mp_decode_layers((s), 2)
+++#else
++ static int mp_decode_layer1(MPADecodeContext *s)
++ {
++@@ -656,4 +702,5 @@
++     return 3 * 12;
++ }
+++#endif
++ 
++ #define SPLIT(dst,sf,n)             \
+diff --git a/ports/ffmpeg/mpaudio/layers/samples.vive b/ports/ffmpeg/mpaudio/layers/samples.vive
+new file mode 100644
+index 0000000..c9f3027
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/layers/samples.vive
+@@ -0,0 +1,137 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Layer I/II samples from FFmpeg 8.1.1 libavcodec/mpegaudiodec_template.c.
++import bits.vive
++import ../../../../core/std/ambient_f32.vive
++import ../../../../core/std/byte_io.vive
++
++# Read a Layer I mantissa or one Layer II triplet. An ungrouped triplet is
++# one continuous MSB-first field. Grouped triplets are least-digit-first.
++private proc mpa_mantissas in src:bytes pos:word code:word span:word a?:word b?:word c?:word ok = a b c err =
++  locals v0:word v1:word v2:word
++  locals width:word bits:word packed:word mask:word radix:word quotient:word
++  lt code 32 -> ungrouped grouped
++ungrouped: mul width code span
++  call mpa_read src pos width packed ?
++  eq span 1 -> one split
++one: set v0 packed
++  set v1 0
++  set v2 0
++  jump publish
++split: shl mask 1 code
++  sub mask mask 1
++  and v2 packed mask
++  shr packed packed code
++  and v1 packed mask
++  shr v0 packed code
++  jump publish
++grouped: and bits code 15
++  call mpa_read src pos bits packed ?
++  shr radix code 4
++  divmod quotient v0 packed radix ?
++  divmod v2 v1 quotient radix ?
++publish: set a v0
++  set b v1
++  set c v2
++  return ok
++end
++
++# Quantized values and coefficients fit signed 32 and 64 bits respectively.
++# Even shifts of zero use the same nearest rounding expression.
++private proc mpa_store_sample in dst:mutbytes at:word mant:word gain:word center:word shift:word floating:word big:word ok = err =
++  locals value:word bias:word converted:f32
++  sub value mant center
++  mul value value gain
++  shl bias 1 shift
++  shr bias bias 1
++  add value value bias
++  sar value value shift 64
++  eq floating 0 -> integer float
++float: sext value value 32
++  call ambient_f32_from_i32 value converted ?
++  fp.bits value converted
++integer: and value value 0xffffffff
++  call write_u32_order dst at big value ?
++  return ok
++end
++
++private proc mpa_emit in work:bytes dst:mutbytes entry:word at:word a:word b:word c:word span:word floating:word big:word ok = err =
++  locals gain:word center:word shift:word field:word out:word
++  shl field entry 3
++  bytes.read gain work field u32le ?
++  add field field 4
++  bytes.read center work field u16le ?
++  add field field 2
++  bytes.load shift work field ?
++  call mpa_store_sample dst at a gain center shift floating big ?
++  eq span 1 -> done triplet
++triplet: add out at 128
++  call mpa_store_sample dst out b gain center shift floating big ?
++  add out out 128
++  call mpa_store_sample dst out c gain center shift floating big ?
++done: return ok
++end
++
++private proc mpa_clear_plane in dst:mutbytes start:word length:word ok = err =
++  locals offset:word
++  set offset 0
++clear: lt offset length -> pair done
++pair: bytes.write dst start u64le 0 ?
++  add start start 8
++  add offset offset 8
++  jump clear
++done: return ok
++end
++
++# The destination is FFmpeg's two channel-major 36 x 32 filterbank planes.
++# Layer I uses 12 rows per channel, Layer II uses 36. The synthesis function
++# selected by the host continues to consume this exact native layout.
++proc mpa_layer_samples in src:bytes plan:bytes work:bytes dst:mutbytes start:word layer:word channels:word bands:word bound:word floating:word big:word next?:word ok = next err =
++  locals pos:word
++  locals span:word length:word tick:word segment:word sb:word ch:word n:word slot:word code:word entry:word at:word row:word a:word b:word c:word
++  set pos start
++  select.eq span layer 1 1 3
++  mul length span 1536
++  set at 0
++  call mpa_clear_plane dst at length ?
++  eq channels 2 -> right begin
++right: set at 4608
++  call mpa_clear_plane dst at length ?
++begin: set tick 0
++time: lt tick 12 -> time_row done
++time_row: shr segment tick 2
++  select.eq segment layer 1 0 segment
++  shl segment segment 6
++  mul row tick span
++  shl row row 7
++  set sb 0
++band: lt sb bands -> init advance_time
++init: select.lt n sb bound channels 1
++  set ch 0
++channel: shl slot sb 1
++  add slot slot ch
++  bytes.load code plan slot ?
++  eq code 0 -> advance decode
++decode: call mpa_mantissas src pos code span a b c ?
++  add entry segment slot
++  shl at sb 2
++  add at at row
++  mul slot ch 4608
++  add at at slot
++  call mpa_emit work dst entry at a b c span floating big ?
++  lt sb bound -> release shared
++shared: add entry entry 1
++  add at at 4608
++  call mpa_emit work dst entry at a b c span floating big ?
++release: drop a
++  drop b
++  drop c
++advance: add ch ch 1
++  lt ch n -> channel advance_band
++advance_band: add sb sb 1
++  jump band
++advance_time: add tick tick 1
++  jump time
++done:
++  set next pos
++  return ok
++end
+diff --git a/ports/ffmpeg/mpaudio/layers/scales.vive b/ports/ffmpeg/mpaudio/layers/scales.vive
+new file mode 100644
+index 0000000..527ac01
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/layers/scales.vive
+@@ -0,0 +1,80 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Layer I/II requantizer setup from FFmpeg 8.1.1 mpegaudiodec_template.c.
++import bits.vive
++import ../../../../core/std/byte_io.vive
++
++# One eight-byte entry holds gain, mantissa midpoint and rounding shift.
++# FFmpeg's float template initializes a slightly different ungrouped gain
++# table. Preserve the exact table of the calling decoder.
++private proc mpa_prepare_gain in gains:bytes grouped:bytes work:mutbytes entry:word code:word scale:word big:word ok = err =
++  locals shift:word mod:word at:word center:word n:word gain:word
++  divmod shift mod scale 3 ?
++  lt code 32 -> ungrouped group
++ungrouped: sub n code 1
++  add shift shift n
++  shl center 1 n
++  sub center center 1
++  sub at n 1
++  mul at at 3
++  add at at mod
++  shl at at 2
++  call read_u32_order gains at big gain ?
++  jump save
++group: shr n code 4
++  shr center n 1
++  shr at n 2
++  mul at at 3
++  add at at mod
++  shl at at 2
++  call read_u32_order grouped at big gain ?
++save: shl at entry 3
++  bytes.write work at u32le gain ?
++  add at at 4
++  bytes.write work at u16le center ?
++  add at at 2
++  bytes.store work at shift ?
++  return ok
++end
++
++proc mpa_layer_scales in src:bytes plan:bytes gains:bytes grouped:bytes work:mutbytes start:word layer:word channels:word bands:word big:word next?:word ok = next err =
++  locals pos:word
++  locals sb:word ch:word slot:word at:word code:word how:word width:word a:word b:word c:word
++  set pos start
++  set width 6
++  set sb 0
++band: lt sb bands -> init done
++init: set ch 0
++channel: shl slot sb 1
++  add slot slot ch
++  bytes.load code plan slot ?
++  eq code 0 -> advance first
++first: call mpa_read src pos width a ?
++  call mpa_prepare_gain gains grouped work slot code a big ?
++  eq layer 1 -> release_a select
++select: add at slot 64
++  bytes.load how plan at ?
++  eq how 0 -> independent grouped_factors
++independent: call mpa_read src pos width b ?
++  call mpa_read src pos width c ?
++  jump remaining
++grouped_factors: eq how 2 -> repeat last
++repeat: set b a
++  set c a
++  jump remaining
++last: call mpa_read src pos width c ?
++  select.eq b how 1 a c
++remaining: add at slot 64
++  call mpa_prepare_gain gains grouped work at code b big ?
++  add at at 64
++  call mpa_prepare_gain gains grouped work at code c big ?
++  drop b
++  drop c
++release_a: drop a
++advance: add ch ch 1
++  lt ch channels -> channel advance_band
++advance_band: add sb sb 1
++  jump band
++done:
++  set next pos
++  return ok
++end
+diff --git a/ports/ffmpeg/mpaudio/layers/tables.vive b/ports/ffmpeg/mpaudio/layers/tables.vive
+new file mode 100644
+index 0000000..6c0aa07
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/layers/tables.vive
+@@ -0,0 +1,33 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# ISO/IEC 11172-3 / 13818-3 allocation classes, derived from FFmpeg 8.1.1
++# libavcodec/mpegaudiodata.c. Copyright Fabrice Bellard and FFmpeg contributors.
++import storage
++
++# A class starts with its bit-allocation width. A nonzero allocation selects
++# one of the following descriptors. Ungrouped descriptors are sample widths.
++# Grouped ones encode (radix << 4) | width of the three-sample codeword.
++table mpa_class_codes u8
++  4 53 3 4 5 6 7 8 9 10 11 12 13 14 15 16
++  4 53 87 3 154 4 5 6 7 8 9 10 11 12 13 16
++  3 53 87 3 154 4 5 16 0 0 0 0 0 0 0 0
++  2 53 87 16 0 0 0 0 0 0 0 0 0 0 0 0
++  4 53 87 154 4 5 6 7 8 9 10 11 12 13 14 15
++  3 53 87 154 4 5 6 7 0 0 0 0 0 0 0 0
++  4 53 87 3 154 4 5 6 7 8 9 10 11 12 13 14
++  2 53 87 154 0 0 0 0 0 0 0 0 0 0 0 0
++  4 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
++end
++
++# Subband classes for the five Layer II tables, followed by Layer I.
++table mpa_band_classes u8
++  0 0 0 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 3 3 3 3 0 0 0 0 0
++  0 0 0 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 3 3 3 3 3 3 3 0 0
++  4 4 5 5 5 5 5 5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
++  4 4 5 5 5 5 5 5 5 5 5 5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
++  6 6 6 6 5 5 5 5 5 5 5 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 0 0
++  8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8
++end
++
++table mpa_profile_bands u8
++  27 30 8 12 30 32
++end
+diff --git a/ports/ffmpeg/mpaudio/layers/vive_mpa_layers.h b/ports/ffmpeg/mpaudio/layers/vive_mpa_layers.h
+new file mode 100644
+index 0000000..89bf473
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/layers/vive_mpa_layers.h
+@@ -0,0 +1,7 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MPA_LAYERS_H
++#define VIVE_MPA_LAYERS_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#endif
+diff --git a/ports/ffmpeg/native_exports.py b/ports/ffmpeg/native_exports.py
+index 7033a50..cf67c29 100644
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@ def export_sources(native, out, groups, *, procedures=None, value_roots=(), gran
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated

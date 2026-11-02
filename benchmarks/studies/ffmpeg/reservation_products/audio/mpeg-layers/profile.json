@@ -1,0 +1,34 @@
+{
+  "job": "git-iso-layer1-mp1float-avcodec",
+  "stream_copies": 64,
+  "complete_pcm_bytes": {
+    "stock": 9633792,
+    "checked": 9633792
+  },
+  "regions": {
+    "avcodec_send_packet": {
+      "stock": {
+        "guest_instructions": 177603721,
+        "checked_root_self_instructions": {}
+      },
+      "checked": {
+        "guest_instructions": 331292937,
+        "checked_root_self_instructions": {
+          "vive_mpa_layer_alloc": 11178304,
+          "vive_mpa_layer_scales": 18721024,
+          "vive_mpa_layer_samples": 230814976
+        }
+      }
+    },
+    "avcodec_receive_frame": {
+      "stock": {
+        "guest_instructions": 3534972,
+        "checked_root_self_instructions": {}
+      },
+      "checked": {
+        "guest_instructions": 3534972,
+        "checked_root_self_instructions": {}
+      }
+    }
+  }
+}

@@ -1,0 +1,1280 @@
+{
+  "family": "mpeg-layers",
+  "cpu": "Intel Xeon Platinum 8573C",
+  "logical_cpu": 68,
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "core": "f4507d327",
+  "groups": {
+    "retained": {
+      "warmups": 0,
+      "jobs": 24,
+      "paired_process_samples": 96,
+      "rows": [
+        {
+          "job": "git-iso-layer1-mp1-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 4816896,
+          "rounds": 2,
+          "selected_ns_per_unit": 490570.5,
+          "selected_over_control": {
+            "stock": 1.261476
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 600576,
+          "rounds": 2,
+          "selected_ns_per_unit": 1180768.6,
+          "selected_over_control": {
+            "stock": 1.156635
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1float-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 9633792,
+          "rounds": 2,
+          "selected_ns_per_unit": 343452.9,
+          "selected_over_control": {
+            "stock": 1.536178
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1float-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 1201152,
+          "rounds": 2,
+          "selected_ns_per_unit": 965842.9,
+          "selected_over_control": {
+            "stock": 1.116502
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 2,
+          "selected_ns_per_unit": 909043.2,
+          "selected_over_control": {
+            "stock": 1.072471
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 2,
+          "selected_ns_per_unit": 1617534.4,
+          "selected_over_control": {
+            "stock": 1.014082
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 2,
+          "selected_ns_per_unit": 544010.7,
+          "selected_over_control": {
+            "stock": 1.120886
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 2,
+          "selected_ns_per_unit": 1091523.5,
+          "selected_over_control": {
+            "stock": 1.063249
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 2,
+          "selected_ns_per_unit": 2327571.8,
+          "selected_over_control": {
+            "stock": 1.135523
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 2,
+          "selected_ns_per_unit": 4323192.7,
+          "selected_over_control": {
+            "stock": 1.054951
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 2,
+          "selected_ns_per_unit": 1289955.0,
+          "selected_over_control": {
+            "stock": 1.219138
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 2,
+          "selected_ns_per_unit": 3189538.5,
+          "selected_over_control": {
+            "stock": 1.11186
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 4816896,
+          "rounds": 2,
+          "selected_ns_per_unit": 489942.4,
+          "selected_over_control": {
+            "stock": 1.321307
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 600576,
+          "rounds": 2,
+          "selected_ns_per_unit": 1183689.9,
+          "selected_over_control": {
+            "stock": 1.153144
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1float-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 9633792,
+          "rounds": 2,
+          "selected_ns_per_unit": 354330.5,
+          "selected_over_control": {
+            "stock": 1.548061
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1float-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 1201152,
+          "rounds": 2,
+          "selected_ns_per_unit": 976554.9,
+          "selected_over_control": {
+            "stock": 1.104075
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 2,
+          "selected_ns_per_unit": 924659.5,
+          "selected_over_control": {
+            "stock": 1.037311
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 2,
+          "selected_ns_per_unit": 1615327.8,
+          "selected_over_control": {
+            "stock": 1.035088
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 2,
+          "selected_ns_per_unit": 543547.1,
+          "selected_over_control": {
+            "stock": 1.098534
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 2,
+          "selected_ns_per_unit": 1321876.7,
+          "selected_over_control": {
+            "stock": 1.145164
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 2,
+          "selected_ns_per_unit": 2744671.4,
+          "selected_over_control": {
+            "stock": 1.118934
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 2,
+          "selected_ns_per_unit": 4616732.4,
+          "selected_over_control": {
+            "stock": 1.040477
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 2,
+          "selected_ns_per_unit": 1472267.2,
+          "selected_over_control": {
+            "stock": 1.216244
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 2,
+          "selected_ns_per_unit": 3222429.1,
+          "selected_over_control": {
+            "stock": 1.11852
+          }
+        }
+      ]
+    },
+    "quick-a": {
+      "warmups": 1,
+      "jobs": 24,
+      "paired_process_samples": 192,
+      "rows": [
+        {
+          "job": "git-iso-layer1-mp1-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 4816896,
+          "rounds": 4,
+          "selected_ns_per_unit": 484892.0,
+          "selected_over_control": {
+            "stock": 1.332428
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 600576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1151012.2,
+          "selected_over_control": {
+            "stock": 1.144046
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1float-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 9633792,
+          "rounds": 4,
+          "selected_ns_per_unit": 334765.7,
+          "selected_over_control": {
+            "stock": 1.527369
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1float-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 1201152,
+          "rounds": 4,
+          "selected_ns_per_unit": 972663.8,
+          "selected_over_control": {
+            "stock": 1.141845
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 4,
+          "selected_ns_per_unit": 909363.8,
+          "selected_over_control": {
+            "stock": 1.067849
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1633775.0,
+          "selected_over_control": {
+            "stock": 1.066213
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 4,
+          "selected_ns_per_unit": 539326.8,
+          "selected_over_control": {
+            "stock": 1.150931
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 4,
+          "selected_ns_per_unit": 1089042.3,
+          "selected_over_control": {
+            "stock": 1.098677
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 4,
+          "selected_ns_per_unit": 2299490.4,
+          "selected_over_control": {
+            "stock": 1.120063
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 4,
+          "selected_ns_per_unit": 4256116.1,
+          "selected_over_control": {
+            "stock": 1.054128
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 4,
+          "selected_ns_per_unit": 1269576.3,
+          "selected_over_control": {
+            "stock": 1.23239
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 4,
+          "selected_ns_per_unit": 3184088.7,
+          "selected_over_control": {
+            "stock": 1.092102
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 4816896,
+          "rounds": 4,
+          "selected_ns_per_unit": 492797.1,
+          "selected_over_control": {
+            "stock": 1.344066
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 600576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1175646.1,
+          "selected_over_control": {
+            "stock": 1.167459
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1float-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 9633792,
+          "rounds": 4,
+          "selected_ns_per_unit": 353562.3,
+          "selected_over_control": {
+            "stock": 1.508192
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1float-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 1201152,
+          "rounds": 4,
+          "selected_ns_per_unit": 998207.8,
+          "selected_over_control": {
+            "stock": 1.150325
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 4,
+          "selected_ns_per_unit": 917196.6,
+          "selected_over_control": {
+            "stock": 1.088185
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1601727.9,
+          "selected_over_control": {
+            "stock": 1.069064
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 4,
+          "selected_ns_per_unit": 538646.1,
+          "selected_over_control": {
+            "stock": 1.134323
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 4,
+          "selected_ns_per_unit": 1085194.1,
+          "selected_over_control": {
+            "stock": 1.095887
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 4,
+          "selected_ns_per_unit": 2364171.6,
+          "selected_over_control": {
+            "stock": 1.151081
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 4,
+          "selected_ns_per_unit": 4290773.1,
+          "selected_over_control": {
+            "stock": 1.053917
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 4,
+          "selected_ns_per_unit": 1283678.5,
+          "selected_over_control": {
+            "stock": 1.220543
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 4,
+          "selected_ns_per_unit": 3096691.8,
+          "selected_over_control": {
+            "stock": 1.098066
+          }
+        }
+      ]
+    },
+    "quick-b": {
+      "warmups": 1,
+      "jobs": 24,
+      "paired_process_samples": 192,
+      "rows": [
+        {
+          "job": "git-iso-layer1-mp1-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 4816896,
+          "rounds": 4,
+          "selected_ns_per_unit": 484028.4,
+          "selected_over_control": {
+            "stock": 1.319287
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 600576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1169154.1,
+          "selected_over_control": {
+            "stock": 1.139421
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1float-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 9633792,
+          "rounds": 4,
+          "selected_ns_per_unit": 341583.7,
+          "selected_over_control": {
+            "stock": 1.531019
+          }
+        },
+        {
+          "job": "git-iso-layer1-mp1float-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 1201152,
+          "rounds": 4,
+          "selected_ns_per_unit": 1081472.2,
+          "selected_over_control": {
+            "stock": 1.150014
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1068994.8,
+          "selected_over_control": {
+            "stock": 1.081607
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1582995.1,
+          "selected_over_control": {
+            "stock": 1.034549
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 4,
+          "selected_ns_per_unit": 574011.9,
+          "selected_over_control": {
+            "stock": 1.177392
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 4,
+          "selected_ns_per_unit": 1179768.6,
+          "selected_over_control": {
+            "stock": 1.132195
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 4,
+          "selected_ns_per_unit": 2354746.0,
+          "selected_over_control": {
+            "stock": 1.137916
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 4,
+          "selected_ns_per_unit": 4246364.4,
+          "selected_over_control": {
+            "stock": 1.026289
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 4,
+          "selected_ns_per_unit": 1324967.3,
+          "selected_over_control": {
+            "stock": 1.220054
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 4,
+          "selected_ns_per_unit": 3091540.1,
+          "selected_over_control": {
+            "stock": 1.099706
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 4816896,
+          "rounds": 4,
+          "selected_ns_per_unit": 492466.3,
+          "selected_over_control": {
+            "stock": 1.352074
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 600576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1156244.2,
+          "selected_over_control": {
+            "stock": 1.124126
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1float-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 9633792,
+          "rounds": 4,
+          "selected_ns_per_unit": 336559.3,
+          "selected_over_control": {
+            "stock": 1.547394
+          }
+        },
+        {
+          "job": "official-iso-layer1-mp1float-ffmpeg",
+          "units": 8,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 1201152,
+          "rounds": 4,
+          "selected_ns_per_unit": 974955.9,
+          "selected_over_control": {
+            "stock": 1.13516
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 4,
+          "selected_ns_per_unit": 918196.4,
+          "selected_over_control": {
+            "stock": 1.048553
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 3096576,
+          "rounds": 4,
+          "selected_ns_per_unit": 1582742.1,
+          "selected_over_control": {
+            "stock": 1.041206
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 4,
+          "selected_ns_per_unit": 558077.1,
+          "selected_over_control": {
+            "stock": 1.1537
+          }
+        },
+        {
+          "job": "official-fate-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 4,
+          "selected_ns_per_unit": 1089410.2,
+          "selected_over_control": {
+            "stock": 1.109807
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 4,
+          "selected_ns_per_unit": 2486670.1,
+          "selected_over_control": {
+            "stock": 1.118665
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 4,
+          "selected_ns_per_unit": 4790935.2,
+          "selected_over_control": {
+            "stock": 1.055162
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2float-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 4,
+          "selected_ns_per_unit": 1351543.2,
+          "selected_over_control": {
+            "stock": 1.183417
+          }
+        },
+        {
+          "job": "official-encoder-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 16957440,
+          "rounds": 4,
+          "selected_ns_per_unit": 3189175.6,
+          "selected_over_control": {
+            "stock": 1.104197
+          }
+        }
+      ]
+    },
+    "full": {
+      "warmups": 0,
+      "jobs": 24,
+      "paired_process_samples": 96,
+      "rows": [
+        {
+          "job": "git-full-iso-layer1-mp1-avcodec",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 19267584,
+          "rounds": 2,
+          "selected_ns_per_unit": 466527.7,
+          "selected_over_control": {
+            "stock": 1.348151
+          }
+        },
+        {
+          "job": "git-full-iso-layer1-mp1-ffmpeg",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 19266048,
+          "rounds": 2,
+          "selected_ns_per_unit": 1288163.7,
+          "selected_over_control": {
+            "stock": 1.107527
+          }
+        },
+        {
+          "job": "git-full-iso-layer1-mp1float-avcodec",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 38535168,
+          "rounds": 2,
+          "selected_ns_per_unit": 316371.5,
+          "selected_over_control": {
+            "stock": 1.582545
+          }
+        },
+        {
+          "job": "git-full-iso-layer1-mp1float-ffmpeg",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 38532096,
+          "rounds": 2,
+          "selected_ns_per_unit": 1126274.1,
+          "selected_over_control": {
+            "stock": 1.123441
+          }
+        },
+        {
+          "job": "git-full-fate-layer2-mp2-avcodec",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 49545216,
+          "rounds": 2,
+          "selected_ns_per_unit": 830472.5,
+          "selected_over_control": {
+            "stock": 1.07839
+          }
+        },
+        {
+          "job": "git-full-fate-layer2-mp2-ffmpeg",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 49545216,
+          "rounds": 2,
+          "selected_ns_per_unit": 1565621.3,
+          "selected_over_control": {
+            "stock": 1.041404
+          }
+        },
+        {
+          "job": "git-full-fate-layer2-mp2float-avcodec",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 99090432,
+          "rounds": 2,
+          "selected_ns_per_unit": 464576.6,
+          "selected_over_control": {
+            "stock": 1.176381
+          }
+        },
+        {
+          "job": "git-full-fate-layer2-mp2float-ffmpeg",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 99090432,
+          "rounds": 2,
+          "selected_ns_per_unit": 1183153.1,
+          "selected_over_control": {
+            "stock": 1.062615
+          }
+        },
+        {
+          "job": "git-full-encoder-layer2-mp2-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 33914880,
+          "rounds": 2,
+          "selected_ns_per_unit": 2206904.9,
+          "selected_over_control": {
+            "stock": 1.12018
+          }
+        },
+        {
+          "job": "git-full-encoder-layer2-mp2-ffmpeg",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 33914880,
+          "rounds": 2,
+          "selected_ns_per_unit": 4188738.4,
+          "selected_over_control": {
+            "stock": 1.055651
+          }
+        },
+        {
+          "job": "git-full-encoder-layer2-mp2float-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 67829760,
+          "rounds": 2,
+          "selected_ns_per_unit": 1205519.8,
+          "selected_over_control": {
+            "stock": 1.242397
+          }
+        },
+        {
+          "job": "git-full-encoder-layer2-mp2float-ffmpeg",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 67829760,
+          "rounds": 2,
+          "selected_ns_per_unit": 3336646.7,
+          "selected_over_control": {
+            "stock": 1.089105
+          }
+        },
+        {
+          "job": "official-full-iso-layer1-mp1-avcodec",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 19267584,
+          "rounds": 2,
+          "selected_ns_per_unit": 466888.6,
+          "selected_over_control": {
+            "stock": 1.342157
+          }
+        },
+        {
+          "job": "official-full-iso-layer1-mp1-ffmpeg",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 19266048,
+          "rounds": 2,
+          "selected_ns_per_unit": 1305870.6,
+          "selected_over_control": {
+            "stock": 1.108399
+          }
+        },
+        {
+          "job": "official-full-iso-layer1-mp1float-avcodec",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 38535168,
+          "rounds": 2,
+          "selected_ns_per_unit": 324626.5,
+          "selected_over_control": {
+            "stock": 1.603417
+          }
+        },
+        {
+          "job": "official-full-iso-layer1-mp1float-ffmpeg",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 38532096,
+          "rounds": 2,
+          "selected_ns_per_unit": 1125146.1,
+          "selected_over_control": {
+            "stock": 1.127159
+          }
+        },
+        {
+          "job": "official-full-fate-layer2-mp2-avcodec",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 49545216,
+          "rounds": 2,
+          "selected_ns_per_unit": 830215.1,
+          "selected_over_control": {
+            "stock": 1.087355
+          }
+        },
+        {
+          "job": "official-full-fate-layer2-mp2-ffmpeg",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 49545216,
+          "rounds": 2,
+          "selected_ns_per_unit": 1566915.5,
+          "selected_over_control": {
+            "stock": 1.041353
+          }
+        },
+        {
+          "job": "official-full-fate-layer2-mp2float-avcodec",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 99090432,
+          "rounds": 2,
+          "selected_ns_per_unit": 466777.0,
+          "selected_over_control": {
+            "stock": 1.166667
+          }
+        },
+        {
+          "job": "official-full-fate-layer2-mp2float-ffmpeg",
+          "units": 256,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 99090432,
+          "rounds": 2,
+          "selected_ns_per_unit": 1193081.9,
+          "selected_over_control": {
+            "stock": 1.067157
+          }
+        },
+        {
+          "job": "official-full-encoder-layer2-mp2-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 33914880,
+          "rounds": 2,
+          "selected_ns_per_unit": 2211855.9,
+          "selected_over_control": {
+            "stock": 1.120204
+          }
+        },
+        {
+          "job": "official-full-encoder-layer2-mp2-ffmpeg",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 33914880,
+          "rounds": 2,
+          "selected_ns_per_unit": 4172523.1,
+          "selected_over_control": {
+            "stock": 1.051811
+          }
+        },
+        {
+          "job": "official-full-encoder-layer2-mp2float-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 67829760,
+          "rounds": 2,
+          "selected_ns_per_unit": 1205425.1,
+          "selected_over_control": {
+            "stock": 1.242033
+          }
+        },
+        {
+          "job": "official-full-encoder-layer2-mp2float-ffmpeg",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 67829760,
+          "rounds": 2,
+          "selected_ns_per_unit": 3382329.0,
+          "selected_over_control": {
+            "stock": 1.03895
+          }
+        }
+      ]
+    },
+    "default": {
+      "warmups": 0,
+      "jobs": 3,
+      "paired_process_samples": 12,
+      "rows": [
+        {
+          "job": "git-iso-layer1-mp1-avcodec",
+          "units": 64,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 4816896,
+          "rounds": 2,
+          "selected_ns_per_unit": 486994.6,
+          "selected_over_control": {
+            "stock": 1.32655
+          }
+        },
+        {
+          "job": "git-fate-layer2-mp2float-ffmpeg",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 6193152,
+          "rounds": 2,
+          "selected_ns_per_unit": 1141871.9,
+          "selected_over_control": {
+            "stock": 1.076013
+          }
+        },
+        {
+          "job": "git-encoder-layer2-mp2-avcodec",
+          "units": 16,
+          "unit": "original stream",
+          "metric": "wall_ns",
+          "complete_bytes": 8478720,
+          "rounds": 2,
+          "selected_ns_per_unit": 2296634.5,
+          "selected_over_control": {
+            "stock": 1.090092
+          }
+        }
+      ]
+    }
+  },
+  "retained_product_scope": "Original archived actors. Other groups use freshly compiled products from the frozen project source and FFmpeg 8.1.1.",
+  "fixture_bytes": [
+    {
+      "origin": "git",
+      "name": "iso-layer1",
+      "input_bytes": 28224
+    },
+    {
+      "origin": "git",
+      "name": "fate-layer2",
+      "input_bytes": 48384
+    },
+    {
+      "origin": "git",
+      "name": "encoder-layer2",
+      "input_bytes": 48065
+    },
+    {
+      "origin": "official",
+      "name": "iso-layer1",
+      "input_bytes": 28224
+    },
+    {
+      "origin": "official",
+      "name": "fate-layer2",
+      "input_bytes": 48384
+    },
+    {
+      "origin": "official",
+      "name": "encoder-layer2",
+      "input_bytes": 48065
+    }
+  ],
+  "archived_and_fresh_complete_pcm_matches": 48,
+  "quick_copies": {
+    "iso-layer1": {
+      "avcodec": 64,
+      "ffmpeg": 8
+    },
+    "fate-layer2": {
+      "avcodec": 16,
+      "ffmpeg": 16
+    },
+    "encoder-layer2": {
+      "avcodec": 16,
+      "ffmpeg": 16
+    }
+  }
+}

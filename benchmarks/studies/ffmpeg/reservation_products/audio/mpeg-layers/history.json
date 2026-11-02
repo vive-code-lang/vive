@@ -1,0 +1,464 @@
+{
+  "summary": [
+    {
+      "source": "iso-layer1",
+      "issuer": "official",
+      "codec": "mp1",
+      "kind": "avcodec-parser",
+      "replicas": 256,
+      "bytes": 7225344,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.11140095800000001,
+        "checked": 0.145508042,
+        "ratio": 1.3061650870183719
+      },
+      "cpu_s": {
+        "stock": 0.11113800000000001,
+        "checked": 0.14518300000000006,
+        "ratio": 1.3063308679299612
+      }
+    },
+    {
+      "source": "iso-layer1",
+      "issuer": "official",
+      "codec": "mp1",
+      "kind": "ffmpeg-file",
+      "replicas": 256,
+      "bytes": 7225344,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.38602638,
+        "checked": 0.424797802,
+        "ratio": 1.100437234367247
+      },
+      "cpu_s": {
+        "stock": 0.38564,
+        "checked": 0.42436700000000016,
+        "ratio": 1.1004226739964738
+      }
+    },
+    {
+      "source": "iso-layer1",
+      "issuer": "official",
+      "codec": "mp1float",
+      "kind": "avcodec-parser",
+      "replicas": 256,
+      "bytes": 7225344,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.062323060000000007,
+        "checked": 0.097909831,
+        "ratio": 1.5710048736374624
+      },
+      "cpu_s": {
+        "stock": 0.06205699999999936,
+        "checked": 0.09764099999999942,
+        "ratio": 1.5734083181591187
+      }
+    },
+    {
+      "source": "iso-layer1",
+      "issuer": "official",
+      "codec": "mp1float",
+      "kind": "ffmpeg-file",
+      "replicas": 256,
+      "bytes": 7225344,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.33549763200000005,
+        "checked": 0.375801396,
+        "ratio": 1.1201312920146034
+      },
+      "cpu_s": {
+        "stock": 0.33511500000000005,
+        "checked": 0.37542099999999934,
+        "ratio": 1.1202751294331774
+      }
+    },
+    {
+      "source": "iso-layer1",
+      "issuer": "git",
+      "codec": "mp1",
+      "kind": "avcodec-parser",
+      "replicas": 256,
+      "bytes": 7225344,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.108275746,
+        "checked": 0.144204004,
+        "ratio": 1.3318218467873681
+      },
+      "cpu_s": {
+        "stock": 0.10798500000000111,
+        "checked": 0.14389999999999858,
+        "ratio": 1.3325924896976165
+      }
+    },
+    {
+      "source": "iso-layer1",
+      "issuer": "git",
+      "codec": "mp1",
+      "kind": "ffmpeg-file",
+      "replicas": 256,
+      "bytes": 7225344,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.38828016600000004,
+        "checked": 0.42533388600000005,
+        "ratio": 1.095430370244562
+      },
+      "cpu_s": {
+        "stock": 0.3878859999999982,
+        "checked": 0.4248919999999998,
+        "ratio": 1.095404319825933
+      }
+    },
+    {
+      "source": "iso-layer1",
+      "issuer": "git",
+      "codec": "mp1float",
+      "kind": "avcodec-parser",
+      "replicas": 256,
+      "bytes": 7225344,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.062352754,
+        "checked": 0.097839216,
+        "ratio": 1.5691242122200408
+      },
+      "cpu_s": {
+        "stock": 0.062090999999998786,
+        "checked": 0.09750499999999818,
+        "ratio": 1.5703564123625016
+      }
+    },
+    {
+      "source": "iso-layer1",
+      "issuer": "git",
+      "codec": "mp1float",
+      "kind": "ffmpeg-file",
+      "replicas": 256,
+      "bytes": 7225344,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.340088106,
+        "checked": 0.38239079000000004,
+        "ratio": 1.1243874256513988
+      },
+      "cpu_s": {
+        "stock": 0.339653000000002,
+        "checked": 0.3819800000000022,
+        "ratio": 1.1246183605032194
+      }
+    },
+    {
+      "source": "fate-layer2",
+      "issuer": "official",
+      "codec": "mp2",
+      "kind": "avcodec-parser",
+      "replicas": 256,
+      "bytes": 12386304,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.238946243,
+        "checked": 0.26110567900000003,
+        "ratio": 1.0927381645418883
+      },
+      "cpu_s": {
+        "stock": 0.2386459999999957,
+        "checked": 0.2607740000000014,
+        "ratio": 1.0927231128952763
+      }
+    },
+    {
+      "source": "fate-layer2",
+      "issuer": "official",
+      "codec": "mp2",
+      "kind": "ffmpeg-file",
+      "replicas": 256,
+      "bytes": 12386304,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.49518908400000006,
+        "checked": 0.514799412,
+        "ratio": 1.0396016968742388
+      },
+      "cpu_s": {
+        "stock": 0.4947550000000014,
+        "checked": 0.5143730000000062,
+        "ratio": 1.0396519489444367
+      }
+    },
+    {
+      "source": "fate-layer2",
+      "issuer": "official",
+      "codec": "mp2float",
+      "kind": "avcodec-parser",
+      "replicas": 256,
+      "bytes": 12386304,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.12152145,
+        "checked": 0.144330653,
+        "ratio": 1.187696929225252
+      },
+      "cpu_s": {
+        "stock": 0.12125600000000247,
+        "checked": 0.1440239999999946,
+        "ratio": 1.1877680279738048
+      }
+    },
+    {
+      "source": "fate-layer2",
+      "issuer": "official",
+      "codec": "mp2float",
+      "kind": "ffmpeg-file",
+      "replicas": 256,
+      "bytes": 12386304,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.36943779400000004,
+        "checked": 0.387488767,
+        "ratio": 1.0488606560919427
+      },
+      "cpu_s": {
+        "stock": 0.3690289999999976,
+        "checked": 0.38710499999999826,
+        "ratio": 1.0489826002834486
+      }
+    },
+    {
+      "source": "fate-layer2",
+      "issuer": "git",
+      "codec": "mp2",
+      "kind": "avcodec-parser",
+      "replicas": 256,
+      "bytes": 12386304,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.237128255,
+        "checked": 0.258622147,
+        "ratio": 1.090642475313623
+      },
+      "cpu_s": {
+        "stock": 0.23680799999999635,
+        "checked": 0.25822799999999546,
+        "ratio": 1.0904530252356315
+      }
+    },
+    {
+      "source": "fate-layer2",
+      "issuer": "git",
+      "codec": "mp2",
+      "kind": "ffmpeg-file",
+      "replicas": 256,
+      "bytes": 12386304,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.486077756,
+        "checked": 0.5058349280000001,
+        "ratio": 1.0406461142402081
+      },
+      "cpu_s": {
+        "stock": 0.4856750000000005,
+        "checked": 0.5054030000000012,
+        "ratio": 1.0406197560096786
+      }
+    },
+    {
+      "source": "fate-layer2",
+      "issuer": "git",
+      "codec": "mp2float",
+      "kind": "avcodec-parser",
+      "replicas": 256,
+      "bytes": 12386304,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.12134072600000001,
+        "checked": 0.142814392,
+        "ratio": 1.176969981208123
+      },
+      "cpu_s": {
+        "stock": 0.12106599999999901,
+        "checked": 0.14251000000000147,
+        "ratio": 1.1771265260271475
+      }
+    },
+    {
+      "source": "fate-layer2",
+      "issuer": "git",
+      "codec": "mp2float",
+      "kind": "ffmpeg-file",
+      "replicas": 256,
+      "bytes": 12386304,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.367382068,
+        "checked": 0.38797029000000005,
+        "ratio": 1.0560403563300755
+      },
+      "cpu_s": {
+        "stock": 0.36668799999999635,
+        "checked": 0.3875239999999991,
+        "ratio": 1.0568221485295481
+      }
+    },
+    {
+      "source": "encoder-layer2",
+      "issuer": "official",
+      "codec": "mp2",
+      "kind": "avcodec-parser",
+      "replicas": 64,
+      "bytes": 3076160,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.153197724,
+        "checked": 0.17178168400000002,
+        "ratio": 1.121307024117408
+      },
+      "cpu_s": {
+        "stock": 0.1528770000000037,
+        "checked": 0.17149200000000064,
+        "ratio": 1.1217645558193612
+      }
+    },
+    {
+      "source": "encoder-layer2",
+      "issuer": "official",
+      "codec": "mp2",
+      "kind": "ffmpeg-file",
+      "replicas": 64,
+      "bytes": 3076160,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.324126709,
+        "checked": 0.342703464,
+        "ratio": 1.0573132496773043
+      },
+      "cpu_s": {
+        "stock": 0.3237370000000084,
+        "checked": 0.34222699999999406,
+        "ratio": 1.057114262503159
+      }
+    },
+    {
+      "source": "encoder-layer2",
+      "issuer": "official",
+      "codec": "mp2float",
+      "kind": "avcodec-parser",
+      "replicas": 64,
+      "bytes": 3076160,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.07502101500000001,
+        "checked": 0.09289585800000001,
+        "ratio": 1.2382644782931822
+      },
+      "cpu_s": {
+        "stock": 0.07471299999998848,
+        "checked": 0.09257700000000568,
+        "ratio": 1.2391016289001908
+      }
+    },
+    {
+      "source": "encoder-layer2",
+      "issuer": "official",
+      "codec": "mp2float",
+      "kind": "ffmpeg-file",
+      "replicas": 64,
+      "bytes": 3076160,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.239147086,
+        "checked": 0.25758324,
+        "ratio": 1.0770912759522395
+      },
+      "cpu_s": {
+        "stock": 0.2387239999999906,
+        "checked": 0.25719399999999837,
+        "ratio": 1.0773696821434313
+      }
+    },
+    {
+      "source": "encoder-layer2",
+      "issuer": "git",
+      "codec": "mp2",
+      "kind": "avcodec-parser",
+      "replicas": 64,
+      "bytes": 3076160,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.15327231400000002,
+        "checked": 0.17264042300000002,
+        "ratio": 1.1263640411927232
+      },
+      "cpu_s": {
+        "stock": 0.15299199999999757,
+        "checked": 0.17231499999999755,
+        "ratio": 1.1263007216063603
+      }
+    },
+    {
+      "source": "encoder-layer2",
+      "issuer": "git",
+      "codec": "mp2",
+      "kind": "ffmpeg-file",
+      "replicas": 64,
+      "bytes": 3076160,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.32263534600000005,
+        "checked": 0.33944541100000003,
+        "ratio": 1.052102366366269
+      },
+      "cpu_s": {
+        "stock": 0.3222509999999943,
+        "checked": 0.33905199999999525,
+        "ratio": 1.0521363781648505
+      }
+    },
+    {
+      "source": "encoder-layer2",
+      "issuer": "git",
+      "codec": "mp2float",
+      "kind": "avcodec-parser",
+      "replicas": 64,
+      "bytes": 3076160,
+      "repeats": 7,
+      "wall_s": {
+        "stock": 0.07549385700000001,
+        "checked": 0.093398507,
+        "ratio": 1.23716697902983
+      },
+      "cpu_s": {
+        "stock": 0.07522500000001742,
+        "checked": 0.09309199999999862,
+        "ratio": 1.2375141242934804
+      }
+    },
+    {
+      "source": "encoder-layer2",
+      "issuer": "git",
+      "codec": "mp2float",
+      "kind": "ffmpeg-file",
+      "replicas": 64,
+      "bytes": 3076160,
+      "repeats": 5,
+      "wall_s": {
+        "stock": 0.239070571,
+        "checked": 0.25686516600000003,
+        "ratio": 1.074432394274074
+      },
+      "cpu_s": {
+        "stock": 0.23870500000001016,
+        "checked": 0.25649299999999187,
+        "ratio": 1.0745187574620596
+      }
+    }
+  ],
+  "original_trials": 288,
+  "affinity": [
+    74
+  ]
+}
