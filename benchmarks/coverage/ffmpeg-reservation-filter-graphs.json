@@ -79,5 +79,31 @@
         "port-nullsrc-graph"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-weighted-mask",
+    "source": "work/2026-10-30/ordered-float-f89-vive-ordered-comparison",
+    "title": "Three-input weighted mask callback instructions",
+    "metrics": [
+      "process_frame_guest_Ir",
+      "complete_output_plane",
+      "held_and_writable_inputs"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/weighted-mask/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/weighted-mask/driver.py",
+      "cef2e966e2e33885bed7d835376e4542edf9e936:ports/ffmpeg/avfilter/maskedmerge/pixels.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-graphs-linux.json"
+    ],
+    "cases": [],
+    "scope": "One real process_frame consumes three retained or writable video buffers. The exact signed counted and preceding checked compilers, native repair and stock run with aligned finite inputs and compare every output pixel. The original experimental widening and outlining arms are reported separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-weighted-mask"
+      ]
+    }
   }
 ]

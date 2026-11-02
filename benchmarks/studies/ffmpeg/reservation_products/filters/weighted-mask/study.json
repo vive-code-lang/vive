@@ -1,0 +1,135 @@
+{
+  "id": "weighted-mask",
+  "title": "Three-input weighted mask callback instructions",
+  "scope": "One real process_frame consumes three retained or writable video buffers. The exact signed counted and preceding checked compilers, native repair and stock run with aligned finite inputs and compare every output pixel. The original experimental widening and outlining arms are reported separately.",
+  "default_jobs": [
+    "git-gray-31x17-held1"
+  ],
+  "arms": {
+    "git-stock": "git/stock/cost",
+    "official-stock": "official/stock/cost",
+    "git-native": "git/native/cost",
+    "official-native": "official/native/cost",
+    "git-counted": "git/counted/cost",
+    "official-counted": "official/counted/cost",
+    "git-selected": "git/selected/cost",
+    "official-selected": "official/selected/cost"
+  },
+  "sources": {
+    "provider": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "cef2e966e2e33885bed7d835376e4542edf9e936",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/three_rows.h",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/maskedmerge/build.py",
+        "ports/ffmpeg/avfilter/maskedmerge/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/maskedmerge/maskedmerge_adapter.h",
+        "ports/ffmpeg/avfilter/maskedmerge/maskedmerge_vive.h",
+        "ports/ffmpeg/avfilter/maskedmerge/native.patch",
+        "ports/ffmpeg/avfilter/maskedmerge/pixels.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/blackframe-final-shared-02.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/masked-shared-12.patch",
+        "../sources/projects/weighted.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "da760129"
+    },
+    "counted": {
+      "issuer": "cef2e966"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/maskedmerge",
+    "module": "avfilter.maskedmerge.build",
+    "members": [
+      "libavfilter/vf_maskedmerge"
+    ],
+    "actors": {
+      "stock": {
+        "source": "provider",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDMERGE": 0
+        }
+      },
+      "native": {
+        "source": "provider",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDMERGE": 0
+        }
+      },
+      "counted": {
+        "source": "provider",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDMERGE": 1
+        },
+        "compiler_runtime": true,
+        "compiler": "counted"
+      },
+      "selected": {
+        "source": "provider",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDMERGE": 1
+        },
+        "compiler_runtime": true
+      }
+    },
+    "clients": {
+      "cost": {
+        "file": "cost.c",
+        "link_flags": [
+          "-Wl,--wrap=av_frame_copy_props",
+          "-Wl,--wrap=av_buffer_alloc"
+        ]
+      }
+    }
+  }
+}
