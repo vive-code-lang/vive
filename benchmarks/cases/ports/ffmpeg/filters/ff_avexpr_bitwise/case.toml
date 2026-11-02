@@ -1,0 +1,34 @@
+source = "benchmarks/cases/ports/ffmpeg/filters/ff_avexpr_bitwise/bitwise.vive"
+procedure = "avexpr_bitwise"
+description = "Admit the two actual AVExpr operands at the host long width, convert them in the caller's floating environment, and combine their bits."
+evidence = "benchmarks/studies/ffmpeg/reservation_products/filters/expressions/originals.json.gz"
+trusted_modules = ["benchmarks/cases/ports/ffmpeg/filters/ff_avexpr_bitwise/bitwise.vive"]
+providers = ["benchmarks/cases/ports/ffmpeg/filters/ff_avexpr_bitwise/native_long.c"]
+
+[[cases]]
+name = "avexpr-bitwise-integers"
+shape = "integers"
+unit = "evaluation"
+units_per_call = 1
+probe_calls = 16384
+
+[[cases]]
+name = "avexpr-bitwise-fractional"
+shape = "fractional"
+unit = "evaluation"
+units_per_call = 1
+probe_calls = 16384
+
+[[cases]]
+name = "avexpr-bitwise-wide"
+shape = "wide"
+unit = "evaluation"
+units_per_call = 1
+probe_calls = 16384
+
+[[cases]]
+name = "avexpr-bitwise-refused"
+shape = "refused"
+unit = "evaluation"
+units_per_call = 1
+probe_calls = 16384

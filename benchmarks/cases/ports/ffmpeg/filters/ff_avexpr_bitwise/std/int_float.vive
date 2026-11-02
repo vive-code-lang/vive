@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Interpret all 64 bits as a two's-complement integer and round to binary64,
+# nearest with ties to even. Integer zero produces positive zero.
+proc i64_to_f64 in value:word result?:f64 ok = result err =
+  locals magnitude:word positive:f64
+  lt value 0x8000000000000000 -> nonnegative negative
+nonnegative:
+  fp.of_word result value
+  return ok
+negative:
+  sub magnitude 0 value
+  fp.of_word positive magnitude
+  fp.neg result positive
+  return ok
+end
+
+# Truncate a finite binary64 toward zero. Values outside the signed word
+# range leave the destination vacant.
+proc f64_bits_trunc_i64 in bits:word result?:word ok = result err =
+  locals exponent:word sign:word fraction:word shift:word magnitude:word
+  shr sign bits 63
+  shr exponent bits 52
+  and exponent exponent 0x7ff
+  lt exponent 1023 -> zero integer
+integer: lt 1086 exponent -> refused mantissa
+mantissa: and fraction bits 0x000fffffffffffff
+  eq exponent 1086 -> limit within
+limit: eq sign 1 else refused
+  eq fraction 0 else refused
+  set result 0x8000000000000000
+  return ok
+within: or fraction fraction 0x0010000000000000
+  le exponent 1075 -> right left
+right: sub shift 1075 exponent
+  shr magnitude fraction shift
+  jump signed
+left: sub shift exponent 1075
+  shl magnitude fraction shift
+signed: eq sign 0 -> positive negative
+positive: set result magnitude
+  return ok
+negative: sub result 0 magnitude
+  return ok
+zero: set result 0
+  return ok
+refused: return err
+end
+
+# Use the same truncation rule for a floating-point argument.
+proc f64_trunc_i64 in value:f64 result?:word ok = result err =
+  locals bits:word
+  fp.bits bits value
+  call f64_bits_trunc_i64 bits result ?
+  return ok
+end
+
+# True when truncation toward zero fits in a signed field of 1 through 64 bits.
+# Binary64 encodings are ordered by magnitude. The negative endpoint also
+# accepts fractional magnitudes below 2^(width-1) + 1.
+proc f64_bits_fit_signed in bits:word width:word ok = err =
+  locals magnitude:word limit:word sign:word shift:word unit:word
+  lt 0 width ?
+  le width 64 ?
+  and magnitude bits 0x7fffffffffffffff
+  add limit width 1022
+  shl limit limit 52
+  lt magnitude limit -> fits edge
+edge: shr sign bits 63
+  eq sign 1 ?
+  lt width 53 -> fraction exact
+fraction: sub shift 53 width
+  shl unit 1 shift
+  add limit limit unit
+  lt magnitude limit ?
+  return ok
+exact: eq magnitude limit ?
+fits: return ok
+end
