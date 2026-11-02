@@ -1,0 +1,95 @@
+{
+  "id": "prores-family",
+  "title": "Classic ProRes four-provider AVCodec decoder",
+  "upstream": "FFmpeg 8.1.1",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "550b7895908a2ab20ce15713475b84bec3c2736c",
+      "directory": "source",
+      "files": [
+        "core/runtime/public_ffi.h",
+        "core/std/bit_count.vive",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_short.vive",
+        "core/std/bit_window_be.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/prores/alpha/alpha.vive",
+        "ports/ffmpeg/prores/alpha/build.py",
+        "ports/ffmpeg/prores/alpha/ffmpeg.patch",
+        "ports/ffmpeg/prores/alpha/prores_alpha.h",
+        "ports/ffmpeg/prores/alpha/prores_alpha_frame.h",
+        "ports/ffmpeg/prores/decoder/build.py",
+        "ports/ffmpeg/prores/decoder/decoder.vive",
+        "ports/ffmpeg/prores/decoder/ffmpeg.patch",
+        "ports/ffmpeg/prores/decoder/fields.vive",
+        "ports/ffmpeg/prores/decoder/frame.vive",
+        "ports/ffmpeg/prores/decoder/picture.vive",
+        "ports/ffmpeg/prores/decoder/prores_decoder_frame.h",
+        "ports/ffmpeg/prores/decoder/prores_decoder_slice.h",
+        "ports/ffmpeg/prores/decoder/prores_decoder_vive.h",
+        "ports/ffmpeg/prores/dsp/adapter.h",
+        "ports/ffmpeg/prores/dsp/build.py",
+        "ports/ffmpeg/prores/dsp/ffmpeg.patch",
+        "ports/ffmpeg/prores/dsp/idct.vive",
+        "ports/ffmpeg/prores/dsp/native-pitch.patch",
+        "ports/ffmpeg/prores/dsp/pixels.vive",
+        "ports/ffmpeg/prores/dsp/prores_dsp_vive.h",
+        "ports/ffmpeg/prores/entropy/build.py",
+        "ports/ffmpeg/prores/entropy/coefficients.vive",
+        "ports/ffmpeg/prores/entropy/ffmpeg.patch",
+        "ports/ffmpeg/prores/entropy/prores_coefficients.h",
+        "ports/ffmpeg/prores/entropy/prores_coefficients_vive.h"
+      ],
+      "git_files": {
+        "4ef81c9cc75843a39665447ded9d8a13667adb53": [
+          "core/std/bit_reader.vive"
+        ]
+      },
+      "patches": [
+        "../shared/stdlib/bit_reader_short.patch",
+        "../shared/stdlib/bit_window_be.patch",
+        "../shared/stdlib/byte_io.patch",
+        "../shared/stdlib/signed_arithmetic.patch",
+        "../shared/stdlib/strided_range.patch"
+      ]
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "repaired": "repaired/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "packages": {
+    "decoder": "CONFIG_LIBVIVE_PRORES_DECODER",
+    "entropy": "CONFIG_LIBVIVE_PRORES_COEFFICIENTS",
+    "alpha": "CONFIG_LIBVIVE_PRORES_ALPHA",
+    "dsp": "CONFIG_LIBVIVE_PRORES_DSP"
+  },
+  "codec_objects": [
+    "proresdec",
+    "proresdsp"
+  ],
+  "clients": {
+    "resident": "resident.c"
+  },
+  "inputs": {
+    "apch.mov": "fixtures/apch.mov",
+    "ap4h.mov": "fixtures/ap4h.mov",
+    "apco.mov": "fixtures/apco.mov",
+    "apch.bin": "fixtures/apch.bin",
+    "ap4h.bin": "fixtures/ap4h.bin",
+    "ap4h-stream.mov": "fixtures/ap4h-stream.mov",
+    "apco.bin": "fixtures/apco.bin"
+  },
+  "scope": "Three original Proxy, HQ and 4444 movies and resident packet tapes exercise the four registered frame, coefficient, alpha and DSP providers. The resident clock surrounds preloaded AVCodec packet decoding. File and stdin clocks measure complete FFmpeg commands after qualification against all output bytes."
+}

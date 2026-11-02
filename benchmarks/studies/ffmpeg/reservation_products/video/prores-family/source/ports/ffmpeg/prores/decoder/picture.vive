@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/bit_count.vive
+
+private foreign trusted nounwind proc pr_problem c ff_vive_pr_bad in job:word reason:word ok = err =
+private foreign trusted nounwind proc pr_size c ff_vive_pr_size in job:word width?:word height?:word ok = width height err =
+private foreign trusted nounwind proc pr_geometry c ff_vive_pr_geometry in job:word mbw:word mbh:word width:word count:word replace?:word ok = replace err =
+private foreign trusted nounwind proc pr_table_reset c ff_vive_pr_table_reset in job:word ok = err =
+private foreign trusted nounwind proc pr_table_alloc c ff_vive_pr_table_alloc in job:word count:word array?:word ok = array err =
+private foreign trusted nounwind proc pr_table_adopt c ff_vive_pr_table_adopt in job:word array:word count:word ok = err =
+private foreign trusted nounwind proc pr_slice c ff_vive_pr_slice in job:word index:word offset:word length:word x:word y:word count:word ok = err =
+
+resource ProresSliceTable array:word
+private proc adopt_table in job:word table:ProresSliceTable count:word ok job count err job count
+  locals array:word
+  unpack table array
+  call pr_table_adopt job array count ?
+  return ok
+end
+
+# AVCodec keeps the previous table on same-size input. If the count changes,
+# release it before allocation; on refusal a subsequent packet starts empty.
+private proc prepare_table in job:word mbw:word mbh:word width:word count:word ok = err =
+  locals replace?:word array?:word table?:ProresSliceTable
+  call pr_geometry job mbw mbh width count replace ?
+  eq replace 0 -> done allocate
+allocate:
+  call pr_table_reset job ?
+  call pr_table_alloc job count array ?
+  pack table array
+  call adopt_table job table count ?
+done:
+  return ok
+end
+
+# A picture's written slice count is advisory. Geometry determines both the
+# table length and the successive power-of-two widths at the right edge.
+proc prores_read_picture in job:word data:bytes start:word field:word extent?:word count?:word ok = extent count err =
+  locals n:word remain:word head:word where:word packed:word logw:word logh:word width?:word height?:word mbw:word mbh:word widest:word mask:word low:word tails?:word perrow:word size:word index:word payload:word i:word length:word x:word y:word current:word room:word
+  stage results
+  bytes.len n data
+  le start n ?
+  sub remain n start
+  bytes.load head data start ?
+  shr head head 3
+  le 8 head -> head_limit bad_header
+head_limit:
+  le head remain -> extent_field bad_header
+extent_field:
+  add where start 1
+  bytes.read extent data where u32be ?
+  le extent remain -> shape bad_extent
+shape:
+  add where start 7
+  bytes.load packed data where ?
+  shr logw packed 4
+  and logh packed 15
+  le logw 3 -> one_row bad_shape
+one_row:
+  eq logh 0 -> geometry bad_shape
+geometry:
+  call pr_size job width height ?
+  set widest 1
+  shl widest widest logw
+  add mbw width 15
+  shr mbw mbw 4
+  eq field 0 -> progressive interlaced
+progressive:
+  add mbh height 15
+  shr mbh mbh 4
+  jump slices
+interlaced:
+  add mbh height 31
+  shr mbh mbh 5
+slices:
+  sub mask widest 1
+  and low mbw mask
+  call bits_count_ones low tails ?
+  shr perrow mbw logw
+  add perrow perrow tails
+  mul count perrow mbh
+  call prepare_table job mbw mbh widest count ?
+  lt 0 count -> directory no_slices
+directory:
+  shl size count 1
+  add index start head
+  add payload index size
+  le payload n -> first short_table
+first:
+  set i 0
+  set x 0
+  set y 0
+  set current widest
+loop:
+  lt i count -> entry finish
+entry:
+  bytes.read length data index u16be ?
+  sub room mbw x
+adjust:
+  le current room -> record half
+half:
+  shr current current 1
+  jump adjust
+record:
+  call pr_slice job i payload length x y current ?
+  le 6 length -> bounds bad_slice
+bounds:
+  add payload payload length
+  le payload n -> advance overrun
+advance:
+  add x x current
+  eq x mbw -> newrow next
+newrow:
+  set x 0
+  add y y 1
+  set current widest
+next:
+  add i i 1
+  add index index 2
+  jump loop
+finish:
+  eq x 0 -> height_ok bad_count
+height_ok:
+  eq y mbh -> done bad_count
+done:
+  return ok
+bad_header:
+  call pr_problem job 5 ?
+  return err
+bad_extent:
+  call pr_problem job 6 ?
+  return err
+bad_shape:
+  call pr_problem job 7 ?
+  return err
+no_slices:
+  call pr_problem job 8 ?
+  return err
+short_table:
+  call pr_problem job 9 ?
+  return err
+bad_slice:
+  call pr_problem job 10 ?
+  return err
+overrun:
+  call pr_problem job 11 ?
+  return err
+bad_count:
+  call pr_problem job 12 ?
+  return err
+end

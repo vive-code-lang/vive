@@ -1632,5 +1632,69 @@
       ]
     },
     "scope": "Five real captured edge tapes exercise the six H264DSP edge helpers and motion/reference comparison. Every direct arm emits the full 1,628,672-byte response set. Three-frame registered, file and stdin jobs use eight original media regimes, with a file-only MP4 and the equivalent Annex B stream. Public before/after compile the uniquely matched pair-values source; the unchanged fast geometry export uses its retained C and original runtime header."
+  },
+  {
+    "id": "ffmpeg-port-prores-dsp",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/prores-dsp/study.json",
+    "title": "ProRes inverse transform and strided pixel dispatch",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-dsp/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-dsp/fixture-provenance.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-dsp/dsp.c"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-dsp"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-dsp"
+      ]
+    },
+    "scope": "Sixty-four records from each original portable 10-bit, portable 12-bit, Bayer and native AVX capture retain full coefficient, quantizer and expected pixel blocks. Real callback dispatch excludes coefficient restoration from the timer. Three original movies run the complete decoder through automatic and portable dispatch on files and stdin."
+  },
+  {
+    "id": "ffmpeg-port-prores-family",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/prores-family/study.json",
+    "title": "Classic ProRes four-provider AVCodec decoder",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-family/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-family/fixture-provenance.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-family/resident.c"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-family"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-family"
+      ]
+    },
+    "scope": "Three original Proxy, HQ and 4444 movies and resident packet tapes exercise the four registered frame, coefficient, alpha and DSP providers. The resident clock surrounds preloaded AVCodec packet decoding. File and stdin clocks measure complete FFmpeg commands after qualification against all output bytes."
   }
 ]

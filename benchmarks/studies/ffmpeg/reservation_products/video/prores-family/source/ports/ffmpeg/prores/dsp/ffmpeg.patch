@@ -1,0 +1,63 @@
+--- a/configure
++++ b/configure
+@@ -246,4 +246,5 @@
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
++  --enable-libvive-prores-dsp use checked portable ProRes IDCT and pixel output [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+@@ -2058,4 +2059,5 @@
+     libjxl
+     libklvanc
++    libvive_prores_dsp
+     libkvazaar
+     liblc3
+@@ -7284,4 +7286,6 @@
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
++enabled libvive_prores_dsp && { require libvive_prores_dsp prores_dsp_vive.h vive_prores_dsp_transform -lvive_prores_dsp;
++                                avcodec_extralibs="$avcodec_extralibs libvive_prores_dsp_extralibs"; }
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+--- a/libavcodec/proresdsp.c
++++ b/libavcodec/proresdsp.c
+@@ -28,4 +28,7 @@
+ #include "idctdsp.h"
+ #include "proresdsp.h"
++#if CONFIG_LIBVIVE_PRORES_DSP
++#include "prores_dsp_adapter.h"
++#endif
+ 
+ #define IN_IDCT_DEPTH 16
+@@ -121,12 +124,20 @@
+ static void prores_idct_put_10_c(uint16_t *out, ptrdiff_t linesize, int16_t *block, const int16_t *qmat)
+ {
++#if CONFIG_LIBVIVE_PRORES_DSP
++    prores_vive_put(out, linesize, block, qmat, 10, 0);
++#else
+     prores_idct_10(block, qmat);
+     put_pixels_10(out, linesize >> 1, block);
++#endif
+ }
+ 
+ static void prores_idct_put_12_c(uint16_t *out, ptrdiff_t linesize, int16_t *block, const int16_t *qmat)
+ {
++#if CONFIG_LIBVIVE_PRORES_DSP
++    prores_vive_put(out, linesize, block, qmat, 12, 0);
++#else
+     prores_idct_12(block, qmat);
+     put_pixels_12(out, linesize >> 1, block);
++#endif
+ }
+ 
+@@ -134,6 +145,10 @@
+                                        int16_t *block, const int16_t *qmat)
+ {
++#if CONFIG_LIBVIVE_PRORES_DSP
++    prores_vive_put(out, linesize, block, qmat, 12, 1);
++#else
+     prores_idct_12(block, qmat);
+     put_pixel_bayer_12(out, linesize * 2, block);
++#endif
+ }
+ 

@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/proresdec.c, adaptive DC differences and AC runs.
+import ../../../../core/std/bit_window_be.vive
+
+table prores_dc_book u8
+  4 40 40 77 77 112 112
+end
+table prores_run_book u8
+  6 6 5 5 4 41 41 41 41 40 40 40 40 40 40 76
+end
+table prores_level_book u8
+  4 10 5 6 4 40 40 40 40 76
+end
+
+# Keep up to 32 lookahead bits at the high end of the word for prefix counts.
+private proc look in src:bytes at:word limit:word tail_at:word tail:word window:word ok = err =
+  locals base:word shift:word bits:word
+  lt at limit else empty
+  lt at tail_at -> head last
+head: shr base at 3
+  bytes.read bits src base u64be ?
+  and shift at 7
+  jump align
+last: set bits tail
+  sub shift at tail_at
+align: shl bits bits shift
+  and window bits 0xffffffff00000000
+  return ok
+empty: set window 0
+  return ok
+end
+
+private proc code in window:word book:word at:word limit:word value:word ok = err =
+  locals q:word switch:word rice:word exp:word width:word shift:word suffix:word bias:word acc:word
+  lt 0 window ?
+  clz q window
+  and switch book 3
+  shr rice book 5
+  le q switch -> short long
+short: add width q 1
+  add width width rice
+  sub shift 64 width
+  shr suffix window shift
+  shl acc 1 rice
+  sub acc acc 1
+  and suffix suffix acc
+  shl acc q rice
+  add acc acc suffix
+  jump consume
+long: shr exp book 2
+  and exp exp 7
+  shl width q 1
+  add width width exp
+  sub width width switch
+  le width 31 ?
+  sub shift 64 width
+  shr acc window shift
+  shl bias 1 exp
+  sub acc acc bias
+  add bias switch 1
+  shl bias bias rice
+  add acc acc bias
+consume: sub shift limit at
+  le width shift ?
+  add at at width
+  set value acc
+  return ok
+end
+
+private proc store_coeff in out:mutbytes index:word big:word bits:word ok = err =
+  locals offset:word narrow:word
+  shl offset index 1
+  and narrow bits 0xffff
+  eq big 0 -> little network
+little: bytes.write out offset u16le narrow ?
+  return ok
+network: bytes.write out offset u16be narrow ?
+  return ok
+end
+
+proc prores_dc_coefficients in src:bytes out:mutbytes blocks:word big:word start:word limit:word next?:word ok = next err =
+  locals tail_at?:word tail?:word at:word window:word previous:word book:word value:word sign:word bit:word delta:word index:word offset:word
+  stage results
+  lt 0 blocks ?
+  le blocks 32 ?
+  call bits_tail_window_be64 src limit tail_at tail ?
+  set at start
+  set window 0
+  set value 0
+  call look src at limit tail_at tail window ?
+  call code window 184 at limit value ?
+  shr previous value 1
+  and sign value 1
+  sub sign 0 sign
+  xor previous previous sign
+  call store_coeff out 0 big previous ?
+  set index 1
+  set value 5
+  set sign 0
+loop: lt index blocks -> block done
+block: select.lt book value 6 value 6
+  call prores_dc_book book ?
+  call look src at limit tail_at tail window ?
+  call code window book at limit value ?
+  eq value 0 -> zero signed
+zero: set sign 0
+  jump append
+signed: and bit value 1
+  sub bit 0 bit
+  xor sign sign bit
+append: add delta value 1
+  shr delta delta 1
+  xor delta delta sign
+  sub delta delta sign
+  add previous previous delta
+  shl offset index 6
+  call store_coeff out offset big previous ?
+  add index index 1
+  jump loop
+done: set next at
+  return ok
+end
+
+proc prores_ac_coefficients in src:bytes scan:bytes out:mutbytes blocks:word big:word start:word limit:word next?:word damaged?:word ok = next damaged err =
+  locals tail_at?:word tail?:word at:word left:word window:word log:word mask:word maximum:word pos:word run:word level:word book:word sign:word order:word lane:word index:word value:word
+  stage results
+  lt 0 blocks ?
+  le blocks 32 ?
+  sub mask blocks 1
+  le start limit ?
+  and log blocks mask
+  eq log 0 ?
+  clz log blocks
+  sub log 63 log
+  shl maximum blocks 6
+  call bits_tail_window_be64 src limit tail_at tail ?
+  set at start
+  set pos mask
+  set run 4
+  set level 2
+  set window 0
+loop: lt at limit else done
+  call look src at limit tail_at tail window ?
+  eq window 0 -> zeros read_run
+zeros: sub left limit at
+  lt left 32 else invalid
+  jump done
+read_run: select.lt book run 15 run 15
+  call prores_run_book book ?
+  call code window book at limit run ?
+  add pos pos run
+  add pos pos 1
+  lt pos maximum else damaged_run
+  call look src at limit tail_at tail window ?
+  select.lt book level 9 level 9
+  call prores_level_book book ?
+  set order at
+  call code window book at limit level ?
+  add level level 1
+  lt at limit ?
+  sub order at order
+  shl sign window order
+  shr sign sign 63
+  add at at 1
+  sub sign 0 sign
+  xor value level sign
+  sub value value sign
+  drop sign
+  shr order pos log
+  bytes.load order scan order ?
+  lt order 64 ?
+  and lane pos mask
+  shl index lane 6
+  add index index order
+  call store_coeff out index big value ?
+  jump loop
+done: set damaged 0
+  set next at
+  return ok
+damaged_run: set damaged pos
+  set next start
+  return ok
+invalid: return err
+end

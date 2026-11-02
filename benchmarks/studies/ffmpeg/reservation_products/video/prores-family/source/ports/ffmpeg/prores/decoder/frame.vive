@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+private foreign trusted nounwind proc pr_bad c ff_vive_pr_bad in job:word reason:word ok = err =
+private foreign trusted nounwind proc pr_dimensions c ff_vive_pr_dimensions in job:word width:word height:word changed?:word ok = changed err =
+private foreign trusted nounwind proc pr_raw c ff_vive_pr_raw in job:word field:word alpha:word old?:word ok = old err =
+private foreign trusted nounwind proc pr_format c ff_vive_pr_format in job:word field:word alpha:word pixel:word force:word ok = err =
+private foreign trusted nounwind proc pr_color c ff_vive_pr_color in job:word primaries:word transfer:word matrix:word ok = err =
+private foreign trusted nounwind proc pr_quant c ff_vive_pr_quant in job:word plane:word mode:word offset:word ok = err =
+
+# Publish dimensions and raw field state at the same points that a caller can
+# observe after a later invalid alpha mode, format refusal or short matrix.
+proc prores_read_header in job:word data:bytes depth:word skip_alpha:word next?:word field?:word ok = next field err =
+  locals n:word size:word version:word width:word height:word changed?:word alpha:word flags:word old?:word full:word pixel:word transparent:word force:word prim:word trc:word matrix:word tables:word bit:word offset:word endpos:word
+  stage results
+  bytes.len n data
+  bytes.read size data ProresAtom.header ?
+  add next size 8
+  le next n -> version_ok wrong_size
+version_ok:
+  bytes.read version data ProresAtom.version ?
+  le version 1 -> dims unsupported
+dims:
+  bytes.read width data ProresAtom.width ?
+  bytes.read height data ProresAtom.height ?
+  call pr_dimensions job width height changed ?
+  bytes.read flags data ProresAtom.flags ?
+  shr field flags 2
+  and field field 3
+  bytes.read alpha data ProresAtom.alpha ?
+  and alpha alpha 15
+  call pr_raw job field alpha old ?
+  le alpha 2 -> format wrong_alpha
+format:
+  select.eq alpha skip_alpha 0 alpha 0
+  eq old field -> same changed_field
+same:
+  set force changed
+  jump pixel_fmt
+changed_field:
+  set force 1
+pixel_fmt:
+  and full flags 192
+  select.eq full full 192 2 0
+  select.eq transparent alpha 0 0 1
+  select.eq pixel depth 10 0 4
+  add pixel pixel full
+  add pixel pixel transparent
+  call pr_format job field alpha pixel force ?
+  bytes.read prim data ProresAtom.primaries ?
+  bytes.read trc data ProresAtom.transfer ?
+  bytes.read matrix data ProresAtom.matrix ?
+  call pr_color job prim trc matrix ?
+  bytes.read tables data ProresAtom.tables ?
+  set offset ProresAtom.extent
+  and bit tables 2
+  eq bit 0 -> default_luma explicit_luma
+explicit_luma:
+  add endpos offset 64
+  le endpos n -> load_luma short_matrix
+load_luma:
+  call pr_quant job 0 1 offset ?
+  set offset endpos
+  jump chroma
+default_luma:
+  call pr_quant job 0 0 offset ?
+chroma:
+  and bit tables 1
+  eq bit 0 -> default_chroma explicit_chroma
+explicit_chroma:
+  add endpos offset 64
+  le endpos n -> load_chroma short_matrix
+load_chroma:
+  call pr_quant job 1 1 offset ?
+  return ok
+default_chroma:
+  call pr_quant job 1 0 offset ?
+  return ok
+wrong_size:
+  call pr_bad job 1 ?
+  return err
+unsupported:
+  call pr_bad job 2 ?
+  return err
+wrong_alpha:
+  call pr_bad job 3 ?
+  return err
+short_matrix:
+  call pr_bad job 4 ?
+  return err
+end

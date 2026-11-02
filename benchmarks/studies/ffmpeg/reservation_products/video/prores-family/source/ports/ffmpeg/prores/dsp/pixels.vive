@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2010-2011 Maxim Poliakovski
+import storage
+import ../../../../core/std/byte_io.vive
+import ../../../../core/std/signed_arithmetic.vive
+import ../../../../core/std/strided_range.vive
+
+# Ordinary callbacks receive a byte pitch and address uint16_t samples. The
+# Bayer callback receives the raw codec's row units and skips one row and column.
+proc prores_dsp_window in stride:word bayer:word first?:word pitch?:word span?:word ok = first pitch span err =
+  locals step:word magnitude?:word width:word limit:word rem:word travel:word reversed:word
+  eq bayer 0 -> ordinary raw
+ordinary: and step stride 0xfffffffffffffffe
+  set width 16
+  jump extent
+raw: eq bayer 1 ?
+  shl step stride 2
+  sar reversed step 2 64
+  eq stride reversed ?
+  set width 30
+extent: call i64_magnitude step magnitude ?
+  sub limit 0x7fffffffffffffff width
+  divmod limit rem limit 7 ?
+  le magnitude limit ?
+  mul travel magnitude 7
+  add span travel width
+  select.lt first step 0x8000000000000000 0 travel
+  set pitch step
+  return ok
+end
+
+private proc pixel in value:word maximum:word shift:word out?:word ok = out err =
+  locals signed:word clipped?:word
+  sext signed value 16
+  call i64_clamp signed 4 maximum clipped ?
+  shl out clipped shift
+  return ok
+end
+
+private proc shape in dst:bytes first:word pitch:word depth:word bayer:word maximum?:word spacing?:word shift?:word ok = maximum spacing shift err =
+  locals capacity:word width:word fit?:word limit:word advance:word scale:word
+  eq depth 10 -> ten twelve
+ten: eq bayer 0 ?
+  set limit 1019
+  jump ordinary
+twelve: eq depth 12 ?
+  set limit 4091
+  eq bayer 0 -> ordinary raw
+raw: eq bayer 1 ?
+  set advance 4
+  set width 30
+  set scale 4
+  jump check
+ordinary: set advance 2
+  set width 16
+  set scale 0
+check: bytes.len capacity dst
+  call byte_rows_within first capacity width 8 pitch fit ?
+  eq fit 1 ?
+  set maximum limit
+  set spacing advance
+  set shift scale
+  return ok
+end
+
+private proc write_row in src:bytes dst:mutbytes spacing:word maximum:word shift:word big:word ok = err =
+  locals i:word at:word dst_at:word value?:word result?:word
+  set i 0
+sample: shl at i 1
+  mul dst_at i spacing
+  call read_u16_order src at big value ?
+  call pixel value maximum shift result ?
+  call write_u16_order dst dst_at big result ?
+  drop value
+  drop result
+  add i i 1
+  lt i 8 -> sample done
+done: return ok
+end
+
+private proc write_rows in src:bytes dst:mutbytes first:word pitch:word spacing:word width:word maximum:word shift:word big:word ok = err =
+  locals at:word
+  set at 0
+row: call write_row src[at,16] dst[first,width] spacing maximum shift big ?
+  add first first pitch
+  add at at 16
+  lt at 128 -> row done
+done: return ok
+end
+
+private proc write_selected in src:bytes dst:mutbytes first:word pitch:word depth:word bayer:word big:word ok = err =
+  eq depth 10 -> ten twelve
+ten: eq bayer 0 ?
+  call write_rows src dst first pitch 2 16 1019 0 big ?
+  return ok
+twelve: eq depth 12 ?
+  eq bayer 0 -> ordinary raw
+ordinary: call write_rows src dst first pitch 2 16 4091 0 big ?
+  return ok
+raw: eq bayer 1 ?
+  call write_rows src dst first pitch 4 30 4091 4 big ?
+  return ok
+end
+
+proc prores_dsp_write in block:bytes dst:mutbytes first:word pitch:word depth:word bayer:word big:word ok = err =
+  locals maximum?:word spacing?:word shift?:word
+  call shape dst first pitch depth bayer maximum spacing shift ?
+  eq big 0 -> little network
+little: call write_selected block[0,128] dst first pitch depth bayer 0 ?
+  return ok
+network: call write_selected block[0,128] dst first pitch depth bayer 1 ?
+  return ok
+end
+
+# The raw DSP ABI can place the output inside a just-transformed block.
+# Borrow its union once and preserve the native read-then-write sample order.
+proc prores_dsp_write_alias in data:mutbytes source:word first:word pitch:word depth:word bayer:word big:word ok = err =
+  locals n:word maximum?:word spacing?:word shift?:word value?:word result?:word y:word x:word out_at:word
+  bytes.len n data
+  le source n ?
+  sub n n source
+  le 128 n ?
+  call shape data first pitch depth bayer maximum spacing shift ?
+  set y 0
+row: set x 0
+  set out_at first
+sample: call read_u16_order data source big value ?
+  call pixel value maximum shift result ?
+  call write_u16_order data out_at big result ?
+  drop value
+  drop result
+  add source source 2
+  add out_at out_at spacing
+  add x x 1
+  lt x 8 -> sample next
+next: add first first pitch
+  add y y 1
+  lt y 8 -> row done
+done: return ok
+end

@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/proresdec.c, Copyright (c) 2011 Maxim Poliakovski.
+import ../../../../core/std/bit_reader_short.vive
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/strided_range.vive
+
+# On every supported target, scratch and exported AVFrame samples are native-endian.
+private proc prores_alpha_word in sample:word source_bits:word precision:word big:word value?:word ok = value err =
+  locals shift:word other:word
+  eq source_bits 16 -> narrow expand
+narrow:
+  sub shift 16 precision
+  shr value sample shift
+  jump order
+expand:
+  sub shift precision 8
+  shl value sample shift
+  sub shift 16 precision
+  shr other sample shift
+  or value value other
+order:
+  eq big 0 else swap
+  return ok
+swap:
+  shr other value 8
+  shl value value 8
+  and value value 0xff00
+  or value value other
+  return ok
+end
+
+private proc prores_alpha_repeat in dst:mutbytes at:word count:word value:word ok = err =
+  locals group:word
+  mul group value 0x0001000100010001
+bulk:
+  le 4 count else tail
+  bytes.write dst at u64le group ?
+  add at at 8
+  sub count count 4
+  jump bulk
+tail:
+  eq count 0 -> done sample
+sample:
+  bytes.write dst at u16le value ?
+  add at at 2
+  sub count count 1
+  jump tail
+done:
+  return ok
+end
+
+# Decode into slice-private storage. A short code cannot publish partly decoded
+# pixels to the frame. A final literal or run completes the image immediately.
+proc prores_alpha_unpack in src:bytes dst:mutbytes count:word source_bits:word precision:word big:word limit:word used?:word ok = used err =
+  locals size:word bound:word mask:word small:word sample:word pos:word index:word at:word code?:word val:word sign:word pixel?:word n:word room:word
+  eq source_bits 8 else sixteen
+  set mask 255
+  set small 4
+  jump depth
+sixteen:
+  eq source_bits 16 ?
+  set mask 65535
+  set small 7
+depth:
+  eq precision 10 -> check twelve
+twelve:
+  eq precision 12 ?
+check:
+  le count 2048 ?
+  bytes.len size dst
+  shl bound count 1
+  le bound size ?
+  bytes.len size src
+  shr bound limit 3
+  and n limit 7
+  eq n 0 -> extent tail_byte
+tail_byte:
+  add bound bound 1
+extent:
+  le bound size ?
+  set pos 0
+  set sample mask
+  set index 0
+  eq count 0 -> done literal
+literal:
+  call bits_read_16_bounded src pos limit 1 code ?
+  set val code
+  drop code
+  eq val 0 -> short full
+short:
+  call bits_read_16_bounded src pos limit small code ?
+  and sign code 1
+  shr val code 1
+  add val val 1
+  drop code
+  eq sign 0 -> delta negative
+negative:
+  sub val 0 val
+  jump delta
+full:
+  call bits_read_16_bounded src pos limit source_bits code ?
+  set val code
+  drop code
+delta:
+  add sample sample val
+  and sample sample mask
+  call prores_alpha_word sample source_bits precision big pixel ?
+  shl at index 1
+  bytes.write dst at u16le pixel ?
+  add index index 1
+  eq index count -> done continuation
+continuation:
+  call bits_read_16_bounded src pos limit 1 code ?
+  set val code
+  drop code
+  eq val 0 -> run next
+run:
+  call bits_read_16_bounded src pos limit 4 code ?
+  set n code
+  drop code
+  eq n 0 -> long repeat
+long:
+  call bits_read_16_bounded src pos limit 11 code ?
+  set n code
+  drop code
+repeat:
+  sub room count index
+  select.lt n n room n room
+  shl at index 1
+  add index index n
+  call prores_alpha_repeat dst at n pixel ?
+  eq index count -> done next
+next:
+  drop pixel
+  jump literal
+done:
+  set used pos
+  return ok
+end
+
+# Apple may end the last slice of a field after its last visible pixel. Padded
+# columns between two visible rows still advance by the coded slice width.
+private proc prores_alpha_crop in width:word height:word mb_x:word mb_y:word mbs:word interlaced:word first:word top:word x?:word y?:word row_bytes?:word rows?:word need?:word ok = x y row_bytes rows need err =
+  locals full:word shift:word field:word last:word skip:word bytes:word n:word
+  stage results
+  le 1 mbs ?
+  le mbs 8 ?
+  le width 65535 ?
+  le height 65535 ?
+  le mb_x 4095 ?
+  le mb_y 4095 ?
+  shl full mbs 5
+  shl x mb_x 5
+  shl y mb_y 4
+  set shift 0
+  eq interlaced 0 -> clip fields
+fields:
+  le first 1 ?
+  le top 1 ?
+  xor field first top
+  shl y y 1
+  add y y field
+  set shift 1
+clip:
+  shl bytes width 1
+  lt x bytes else outside
+  lt y height else outside
+  sub bytes bytes x
+  select.lt row_bytes bytes full bytes full
+  sub last height y
+  sub last last 1
+  shr n last shift
+  add n n 1
+  select.lt rows n 16 n 16
+  sub skip rows 1
+  mul skip skip full
+  add skip skip row_bytes
+  shr need skip 1
+  return ok
+outside:
+  set row_bytes 0
+  set rows 0
+  set need 0
+  return ok
+end
+
+proc prores_alpha_needed in width:word height:word mb_x:word mb_y:word mbs:word interlaced:word first:word top:word need?:word ok = need err =
+  locals x?:word y?:word area?:word rows?:word
+  call prores_alpha_crop width height mb_x mb_y mbs interlaced first top x y area rows need ?
+  return ok
+end
+
+proc prores_alpha_store in src:bytes dst:mutbytes origin:word stride:word width:word height:word mb_x:word mb_y:word mbs:word interlaced:word first:word top:word ok = err =
+  locals n:word full:word active?:word x?:word y?:word rows?:word need?:word pitch:word at:word from:word fits?:word
+  call prores_alpha_crop width height mb_x mb_y mbs interlaced first top x y active rows need ?
+  eq rows 0 -> done plane
+plane:
+  bytes.len n src
+  shl full need 1
+  le full n ?
+  shl full width 1
+  bytes.len n dst
+  call byte_rows_within origin n full height stride fits ?
+  eq fits 1 ?
+  set pitch stride
+  eq interlaced 0 -> begin fields
+fields:
+  shl pitch stride 1
+begin:
+  mul at y stride
+  add at at origin
+  add at at x
+  shl full mbs 5
+  set from 0
+row:
+  call byte_copy_into src[from,active] dst[at,active] ?
+  sub rows rows 1
+  eq rows 0 -> done advance
+advance:
+  add from from full
+  add at at pitch
+  jump row
+done:
+  return ok
+end

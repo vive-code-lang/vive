@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 classic ProRes decoder. Offsets include the eight-byte frame atom.
+import storage
+
+bytefields ProresAtom 28 magic:u32be@4 header:u16be@8 version:u16be@10 width:u16be@16 height:u16be@18 flags:u8@20 primaries:u8@22 transfer:u8@23 matrix:u8@24 alpha:u8@25 tables:u8@27
+
+proc prores_decode_profile in tag:word profile?:word depth?:word ok = profile depth err =
+  stage results
+  set depth 10
+  eq tag 0x6f637061 -> proxy lt_tag
+lt_tag:
+  eq tag 0x73637061 -> lt standard_tag
+standard_tag:
+  eq tag 0x6e637061 -> standard hq_tag
+hq_tag:
+  eq tag 0x68637061 -> hq alpha_tag
+alpha_tag:
+  eq tag 0x68347061 -> alpha xq_tag
+xq_tag:
+  eq tag 0x78347061 -> xq unknown
+proxy:
+  set profile 0
+  return ok
+lt:
+  set profile 1
+  return ok
+standard:
+  set profile 2
+  return ok
+hq:
+  set profile 3
+  return ok
+alpha:
+  set profile 4
+  set depth 12
+  return ok
+xq:
+  set profile 5
+  set depth 12
+  return ok
+unknown:
+  set profile 6
+  return ok
+end
+
+# Offsets are in bytes, including the special row stride for the alpha plane.
+proc prores_slice_layout in data:bytes mb_x:word mb_y:word field:word first:word top:word full:word ly:word cu:word cv:word al:word header?:word y?:word u?:word v?:word a?:word scale?:word lstride?:word cstride?:word yoff?:word uoff?:word voff?:word aoff?:word chroma?:word ok = header y u v a scale lstride cstride yoff uoff voff aoff chroma err =
+  locals n:word remaining:word rows:word x:word shift:word lower:word
+  stage results
+  bytes.len n data
+  bytes.load header data 0 ?
+  shr header header 3
+  le header n ?
+  bytes.load scale data 1 ?
+  select.lt scale scale 1 1 scale
+  select.lt scale 224 scale 224 scale
+  le scale 128 -> plane_sizes large_scale
+large_scale:
+  sub scale scale 96
+  shl scale scale 2
+plane_sizes:
+  bytes.read y data 2 u16be ?
+  bytes.read u data 4 u16be ?
+  sub remaining n header
+  le y remaining ?
+  sub remaining remaining y
+  le u remaining ?
+  sub remaining remaining u
+  lt 7 header -> v_explicit v_implicit
+v_explicit:
+  bytes.read v data 6 u16be ?
+  le v remaining ?
+  jump dimensions
+v_implicit:
+  set v remaining
+dimensions:
+  sub a remaining v
+  select.eq shift field 0 0 1
+  shl lstride ly shift
+  shl cstride cu shift
+  shl rows mb_y 4
+  mul yoff rows lstride
+  shl x mb_x 5
+  add yoff yoff x
+  mul uoff rows cstride
+  add chroma full 1
+  add shift full 4
+  shl x mb_x shift
+  add uoff uoff x
+  set voff uoff
+  set aoff yoff
+  eq field 0 -> done parity
+parity:
+  xor lower first top
+  eq lower 0 -> done second
+second:
+  add yoff yoff ly
+  add uoff uoff cu
+  add voff voff cv
+  add aoff aoff al
+done:
+  return ok
+end

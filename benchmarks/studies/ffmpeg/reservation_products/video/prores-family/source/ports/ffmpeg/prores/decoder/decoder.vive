@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import frame.vive
+import picture.vive
+
+private foreign trusted nounwind proc pr_begin c ff_vive_pr_begin in job:word ok = err =
+private foreign trusted nounwind proc pr_frame_buffer c ff_vive_pr_frame_buffer in job:word ok = err =
+private foreign trusted nounwind proc pr_hw_drop c ff_vive_pr_hw_drop in job:word ok = err =
+private foreign trusted nounwind proc pr_hw_alloc c ff_vive_pr_hw_alloc in job:word ok = err =
+private foreign trusted nounwind proc pr_finish_setup c ff_vive_pr_finish_setup in job:word hardware?:word ok = hardware err =
+private foreign trusted nounwind proc pr_hw_start c ff_vive_pr_hw_start in job:word ok = err =
+private foreign trusted nounwind proc pr_hw_slice c ff_vive_pr_hw_slice in job:word index:word ok = err =
+private foreign trusted nounwind proc pr_hw_end c ff_vive_pr_hw_end in job:word ok = err =
+private foreign trusted nounwind proc pr_execute c ff_vive_pr_execute in job:word ok = err =
+private foreign trusted nounwind proc pr_failed c ff_vive_pr_failed in job:word index:word failed?:word ok = failed err =
+private foreign trusted nounwind proc pr_damage c ff_vive_pr_damage in job:word total:word ok = err =
+private foreign trusted nounwind proc pr_second c ff_vive_pr_second in job:word ok = err =
+private foreign trusted nounwind proc pr_publish c ff_vive_pr_publish in job:word got:word ok = err =
+
+private proc hardware_picture in job:word count:word ok = err =
+  locals i:word
+  call pr_hw_start job ?
+  set i 0
+loop:
+  lt i count -> slice finish
+slice:
+  call pr_hw_slice job i ?
+  add i i 1
+  jump loop
+finish:
+  call pr_hw_end job ?
+  return ok
+end
+
+private proc software_picture in job:word count:word ok = err =
+  locals i:word errors:word bad?:word total:word
+  call pr_execute job ?
+  set i 0
+  set errors 0
+loop:
+  lt i count -> slice finish
+slice:
+  call pr_failed job i bad ?
+  add errors errors bad
+  drop bad
+  add i i 1
+  jump loop
+finish:
+  eq errors 0 -> done mark
+mark:
+  select.eq total errors count 1 0
+  call pr_damage job total ?
+done:
+  return ok
+end
+
+proc prores_decode_frame in job:word data:bytes depth:word skip_alpha:word discard:word ok = err =
+  locals n:word magic:word start?:word field?:word extent?:word count?:word hardware?:word first:word
+  bytes.len n data
+  le ProresAtom.extent n ?
+  bytes.read magic data ProresAtom.magic ?
+  eq magic 0x69637066 ?
+  call pr_begin job ?
+  call prores_read_header job data depth skip_alpha start field ?
+  eq discard 0 -> allocate skipped
+skipped:
+  call pr_publish job 0 ?
+  return ok
+allocate:
+  call pr_frame_buffer job ?
+  call pr_hw_drop job ?
+  call pr_hw_alloc job ?
+  call pr_finish_setup job hardware ?
+  set first 1
+picture:
+  call prores_read_picture job data start field extent count ?
+  eq hardware 0 -> software accelerated
+software:
+  call software_picture job count ?
+  jump next
+accelerated:
+  call hardware_picture job count ?
+next:
+  add start start extent
+  drop extent
+  drop count
+  eq field 0 -> publish more
+more:
+  lt start n -> maybe publish
+maybe:
+  eq first 0 -> publish bottom
+bottom:
+  set first 0
+  call pr_second job ?
+  jump picture
+publish:
+  call pr_hw_drop job ?
+  call pr_publish job 1 ?
+  return ok
+end

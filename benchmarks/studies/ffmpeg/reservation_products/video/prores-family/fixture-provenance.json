@@ -1,0 +1,33 @@
+{
+  "kit": "four-provider-550b7895",
+  "inputs": {
+    "apco-movie": {
+      "archive_member": "card/films/apco.mov",
+      "bytes": 4621
+    },
+    "apco-tape": {
+      "archive_member": "card/tapes/original-apco.bin",
+      "bytes": 3903
+    },
+    "apch-movie": {
+      "archive_member": "card/films/apch.mov",
+      "bytes": 16842
+    },
+    "apch-tape": {
+      "archive_member": "card/tapes/original-apch.bin",
+      "bytes": 16124
+    },
+    "ap4h-movie": {
+      "archive_member": "card/films/ap4h.mov",
+      "bytes": 43282
+    },
+    "ap4h-tape": {
+      "archive_member": "card/tapes/original-ap4h.bin",
+      "bytes": 42564
+    },
+    "ap4h-stream": {
+      "archive_member": "card/streams/ap4h.mov",
+      "bytes": 43802
+    }
+  }
+}

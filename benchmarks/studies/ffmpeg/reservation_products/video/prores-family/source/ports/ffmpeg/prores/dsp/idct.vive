@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2010-2011 Maxim Poliakovski
+# Copyright (c) 2001 Michael Niedermayer
+# Integer transform from FFmpeg's proresdsp.c and simple_idct_template.c.
+import storage
+import ../../../../core/std/byte_io.vive
+
+private proc dequantize in block:mutbytes matrix:bytes big:word ok = err =
+  locals at:word coefficient?:word quantizer?:word product:word
+  set at 0
+element: call read_u16_order block at big coefficient ?
+  call read_u16_order matrix at big quantizer ?
+  mul product coefficient quantizer
+  and product product 65535
+  call write_u16_order block at big product ?
+  drop coefficient
+  drop quantizer
+  add at at 2
+  lt at 128 -> element done
+done: return ok
+end
+
+# The simple IDCT uses 32-bit modular accumulators and an arithmetic shift.
+# Its row and column outputs are both stored back as signed halfwords.
+private proc outputs in block:mutbytes lo:word hi:word even:word odd:word shift:word big:word ok = err =
+  locals x:word y:word
+  add x even odd
+  sub y even odd
+  sar x x shift 32
+  sar y y shift 32
+  and x x 65535
+  and y y 65535
+  call write_u16_order block lo big x ?
+  call write_u16_order block hi big y ?
+  return ok
+end
+
+private proc line in block:mutbytes base:word step:word column:word shift:word bias:word big:word w1:word w2:word w3:word w4:word w5:word w6:word w7:word ok = err =
+  locals p1:word p2:word p3:word p4:word p5:word p6:word p7:word x0?:word x1?:word x2?:word x3?:word x4?:word x5?:word x6?:word x7?:word a0:word a1:word a2:word a3:word b0:word b1:word b2:word b3:word dc:word fourth:word even2:word even3:word product:word other:word
+  add p1 base step
+  add p2 p1 step
+  add p3 p2 step
+  add p4 p3 step
+  add p5 p4 step
+  add p6 p5 step
+  add p7 p6 step
+  call read_i16_order block base big x0 ?
+  eq column 0 -> check_row inputs
+check_row: bytes.read product block 0 u64le ?
+  and product product 0xffffffffffff0000
+  bytes.read other block 8 u64le ?
+  or other product other
+  eq other 0 -> dc_only inputs
+inputs: call read_i16_order block p1 big x1 ?
+  call read_i16_order block p2 big x2 ?
+  call read_i16_order block p3 big x3 ?
+  call read_i16_order block p4 big x4 ?
+  call read_i16_order block p5 big x5 ?
+  call read_i16_order block p6 big x6 ?
+  call read_i16_order block p7 big x7 ?
+  eq column 0 -> mixed add_level
+add_level: add x0 x0 8192
+  sext x0 x0 16
+  jump mixed
+dc_only: add dc x0 1
+  sar dc dc 1 32
+  and dc dc 65535
+  shl product dc 16
+  or dc dc product
+  shl product dc 32
+  or dc dc product
+  # The same halfword occupies every lane in either host byte order.
+  eq big 0 -> dc_le dc_be
+dc_le: bytes.write block base u64le dc ?
+  bytes.write block p4 u64le dc ?
+  return ok
+dc_be: bytes.write block base u64be dc ?
+  bytes.write block p4 u64be dc ?
+  return ok
+mixed: mul dc w4 x0
+  add dc dc bias
+  mul fourth w4 x4
+  mul even2 w2 x2
+  mul product w6 x6
+  add even2 even2 product
+  mul even3 w6 x2
+  mul product w2 x6
+  sub even3 even3 product
+  add a0 dc fourth
+  sub a1 dc fourth
+  set a3 a0
+  set a2 a1
+  add a0 a0 even2
+  sub a3 a3 even2
+  add a1 a1 even3
+  sub a2 a2 even3
+
+  mul b0 w1 x1
+  mul product w3 x3
+  add b0 b0 product
+  mul product w5 x5
+  add b0 b0 product
+  mul product w7 x7
+  add b0 b0 product
+
+  mul b1 w3 x1
+  mul product w7 x3
+  sub b1 b1 product
+  mul product w1 x5
+  sub b1 b1 product
+  mul product w5 x7
+  sub b1 b1 product
+
+  mul b2 w5 x1
+  mul product w1 x3
+  sub b2 b2 product
+  mul product w7 x5
+  add b2 b2 product
+  mul product w3 x7
+  add b2 b2 product
+
+  mul b3 w7 x1
+  mul product w5 x3
+  sub b3 b3 product
+  mul product w3 x5
+  add b3 b3 product
+  mul product w1 x7
+  sub b3 b3 product
+
+  call outputs block base p7 a0 b0 shift big ?
+  call outputs block p1 p6 a1 b1 shift big ?
+  call outputs block p2 p5 a2 b2 shift big ?
+  call outputs block p3 p4 a3 b3 shift big ?
+  return ok
+end
+
+# A block with only a DC coefficient becomes one repeated signed sample.
+# Read the two-byte DC field independently of the host's word order.
+private proc dc_block in block:mutbytes matrix:bytes big:word w4:word col_bias:word col_shift:word ready?:word ok = ready err =
+  locals at:word low:word high:word coefficient?:word quantizer?:word sample:word packed:word temp:word
+  bytes.read low block 0 u64le ?
+  and low low 0xffffffffffff0000
+  bytes.read high block 8 u64le ?
+  or low low high
+  eq low 0 -> remaining dense
+remaining: set at 16
+pair: bytes.read low block at u64le ?
+  add at at 8
+  bytes.read high block at u64le ?
+  add at at 8
+  or low low high
+  eq low 0 -> next dense
+next: lt at 128 -> pair value
+value: call read_u16_order block 0 big coefficient ?
+  call read_u16_order matrix 0 big quantizer ?
+  mul sample coefficient quantizer
+  sext sample sample 16
+  add sample sample 1
+  sar sample sample 1 32
+  add sample sample 8192
+  sext sample sample 16
+  mul sample sample w4
+  add sample sample col_bias
+  sar sample sample col_shift 32
+  and sample sample 65535
+  shl temp sample 16
+  or packed sample temp
+  shl temp packed 32
+  or packed packed temp
+  set at 0
+  eq big 0 -> little network
+little: bytes.write block at u64le packed ?
+  add at at 8
+  lt at 128 -> little filled
+network: bytes.write block at u64be packed ?
+  add at at 8
+  lt at 128 -> network filled
+filled: set ready 1
+  return ok
+dense: set ready 0
+  return ok
+end
+
+private proc transform in block:mutbytes matrix:bytes big:word row_shift:word col_shift:word row_bias:word col_bias:word w1:word w2:word w3:word w4:word w5:word w6:word w7:word ok = err =
+  locals at:word flat?:word
+  call dc_block block matrix big w4 col_bias col_shift flat ?
+  eq flat 1 -> done normal
+normal: call dequantize block matrix big ?
+  set at 0
+row: call line block[at,16] 0 2 0 row_shift row_bias big w1 w2 w3 w4 w5 w6 w7 ?
+  add at at 16
+  lt at 128 -> row columns
+columns: set at 0
+col: call line block[at,114] 0 16 1 col_shift col_bias big w1 w2 w3 w4 w5 w6 w7 ?
+  add at at 2
+  lt at 16 -> col done
+done: return ok
+end
+
+private proc selected in block:mutbytes matrix:bytes depth:word big:word ok = err =
+  eq depth 10 -> ten twelve
+ten: call transform block matrix big 15 18 16384 131072 22725 21407 19265 16384 12873 8867 4520 ?
+  return ok
+twelve: eq depth 12 ?
+  call transform block matrix big 16 17 32768 65534 45451 42813 38531 32767 25746 17734 9041 ?
+  return ok
+end
+
+proc prores_dsp_transform in block:mutbytes matrix:bytes depth:word big:word ok = err =
+  eq big 0 -> little network
+little: call selected block[0,128] matrix[0,128] depth 0 ?
+  return ok
+network: call selected block[0,128] matrix[0,128] depth 1 ?
+  return ok
+end

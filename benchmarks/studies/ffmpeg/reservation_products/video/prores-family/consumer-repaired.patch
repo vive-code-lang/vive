@@ -1,0 +1,102 @@
+--- a/libavcodec/proresdec.c
++++ b/libavcodec/proresdec.c
+@@ -26,6 +26,7 @@
+ 
+ //#define DEBUG
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+ #include "libavutil/internal.h"
+@@ -44,6 +45,9 @@
+ #include "proresdata.h"
+ #include "thread.h"
+ 
++#if 1
++#include "matched-alpha.h"
++#else
+ #define ALPHA_SHIFT_16_TO_10(alpha_val) (alpha_val >> 6)
+ #define ALPHA_SHIFT_8_TO_10(alpha_val)  ((alpha_val << 2) | (alpha_val >> 6))
+ #define ALPHA_SHIFT_16_TO_12(alpha_val) (alpha_val >> 4)
+@@ -130,6 +134,8 @@
+     }
+ }
+ 
++#endif /* 1 */
++
+ static av_cold int decode_init(AVCodecContext *avctx)
+ {
+     ProresContext *ctx = avctx->priv_data;
+@@ -162,8 +168,10 @@
+         av_log(avctx, AV_LOG_WARNING, "Unknown prores profile %d\n", avctx->codec_tag);
+     }
+ 
++#if !1
+     ctx->unpack_alpha = avctx->bits_per_raw_sample == 10 ?
+                             unpack_alpha_10 : unpack_alpha_12;
++#endif
+ 
+     av_log(avctx, AV_LOG_DEBUG,
+            "Auto bitdepth precision. Use %db decoding based on codec tag.\n",
+@@ -606,6 +614,7 @@
+ /**
+  * Decode alpha slice plane.
+  */
++#if !1
+ static void decode_slice_alpha(const ProresContext *ctx,
+                                uint16_t *dst, int dst_stride,
+                                const uint8_t *buf, int buf_size,
+@@ -635,6 +644,8 @@
+         block += 16 * blocks_per_slice;
+     }
+ }
++
++#endif
+ 
+ static int decode_slice_thread(AVCodecContext *avctx, void *arg, int jobnr, int threadnr)
+ {
+@@ -728,6 +739,13 @@
+     }
+ 
+     /* decode alpha plane if available */
++#if 1
++    if (ctx->alpha_info) {
++        ret = prores_alpha_slice(avctx, arg, slice, buf + y_data_size + u_data_size + v_data_size, a_data_size);
++        if (ret < 0)
++            return slice->ret = ret;
++    }
++#else
+     if (ctx->alpha_info && pic->data[3] && a_data_size) {
+         uint8_t *dest_a = pic->data[3] + offset;
+         decode_slice_alpha(ctx, (uint16_t*)dest_a, luma_stride,
+@@ -735,17 +753,19 @@
+                            a_data_size, slice->mb_count);
+     }
+ 
++#endif
++
+     slice->ret = 0;
+     return 0;
+ }
+ 
+-static int decode_picture(AVCodecContext *avctx)
++static int decode_picture(AVCodecContext *avctx, AVPacket *packet)
+ {
+     ProresContext *ctx = avctx->priv_data;
+     int i;
+     int error = 0;
+ 
+-    avctx->execute2(avctx, decode_slice_thread, NULL, NULL, ctx->slice_count);
++    avctx->execute2(avctx, decode_slice_thread, packet, NULL, ctx->slice_count);
+ 
+     for (i = 0; i < ctx->slice_count; i++)
+         error += ctx->slices[i].ret < 0;
+@@ -821,7 +841,7 @@
+         ret = hwaccel->end_frame(avctx);
+         if (ret < 0)
+             return ret;
+-    } else if ((ret = decode_picture(avctx)) < 0) {
++    } else if ((ret = decode_picture(avctx, avpkt)) < 0) {
+         av_log(avctx, AV_LOG_ERROR, "error decoding picture\n");
+         return ret;
+     }

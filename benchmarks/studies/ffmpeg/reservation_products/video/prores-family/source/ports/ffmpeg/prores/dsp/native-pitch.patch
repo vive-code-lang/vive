@@ -1,0 +1,9 @@
+--- a/libavcodec/proresdsp.c
++++ b/libavcodec/proresdsp.c
+@@ -135,5 +135,5 @@
+ {
+     prores_idct_12(block, qmat);
+-    put_pixel_bayer_12(out, linesize << 1, block);
++    put_pixel_bayer_12(out, linesize * 2, block);
+ }
+ 

@@ -1,0 +1,33 @@
+{
+  "kit": "prores-dsp-14dff7c7",
+  "inputs": {
+    "portable-portable10": {
+      "archive_member": "card/wide/official/portable-portable10.bin",
+      "original_records": 1600,
+      "record_bytes": 520,
+      "sampled_records": 64,
+      "selection": "midpoint of each equal-count interval"
+    },
+    "portable-portable12": {
+      "archive_member": "card/wide/official/portable-portable12.bin",
+      "original_records": 768,
+      "record_bytes": 520,
+      "sampled_records": 64,
+      "selection": "midpoint of each equal-count interval"
+    },
+    "portable-bayer12": {
+      "archive_member": "card/wide/official/portable-bayer12.bin",
+      "original_records": 12,
+      "record_bytes": 520,
+      "sampled_records": 12,
+      "selection": "midpoint of each equal-count interval"
+    },
+    "auto-avx": {
+      "archive_member": "card/wide/official/auto-avx.bin",
+      "original_records": 1600,
+      "record_bytes": 520,
+      "sampled_records": 64,
+      "selection": "midpoint of each equal-count interval"
+    }
+  }
+}
