@@ -1,0 +1,56 @@
+[
+  {
+    "id": "stdlib-deque-occupancy-flags-clock",
+    "source": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:core/bench/deque-gap/occupancy/qualified/ratios.tsv",
+    "title": "Deque occupancy reads, forced flag stores and backing allocation",
+    "metrics": [
+      "elapsed_ns",
+      "paired_ratio",
+      "complete_result",
+      "original_child_count"
+    ],
+    "cases": [],
+    "evidence": [
+      "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:core/bench/deque-gap/occupancy/qualified/timings.tsv",
+      "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:core/bench/deque-gap/occupancy/qualified/dispatch.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_occupancy/README.md"
+    ],
+    "scope": "The original in-child lifecycle clock includes construction, traversal, mutation and destruction, with an independently graded complete return. The quick profile preserves the 65,536-entry clients. The recorded and original profiles retain all physical child roles, counts and ordering. Separate frozen Core, C++ and Rust controls use the same caller.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_occupancy/run.py",
+        "flags"
+      ]
+    },
+    "requires": "Linux x86-64, Clang 18, Rust 1.88, one assigned CPU. Optional source reissues use Lean 4.19."
+  },
+  {
+    "id": "stdlib-deque-occupancy-runs-clock",
+    "source": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:core/bench/deque-gap/occupancy/run-metadata/ratios.tsv",
+    "title": "Contiguous occupied-run metadata in growing deques and HashMaps",
+    "metrics": [
+      "elapsed_ns",
+      "paired_ratio",
+      "complete_result",
+      "original_child_count"
+    ],
+    "cases": [],
+    "evidence": [
+      "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:core/bench/deque-gap/occupancy/run-metadata/timings.tsv",
+      "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:core/bench/deque-gap/occupancy/run-metadata/dispatch.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_occupancy/README.md"
+    ],
+    "scope": "The original in-child lifecycle clock includes construction, traversal, mutation and destruction, with an independently graded complete return. The quick profile preserves the 65,536-entry clients. The recorded and original profiles retain all physical child roles, counts and ordering. Separate frozen Core, C++ and Rust controls use the same caller.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_occupancy/run.py",
+        "runs"
+      ]
+    },
+    "requires": "Linux x86-64, Clang 18, Rust 1.88, one assigned CPU. Optional source reissues use Lean 4.19."
+  }
+]
