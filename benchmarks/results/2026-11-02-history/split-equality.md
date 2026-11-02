@@ -21,7 +21,7 @@ Both sets admitted 1,344 pairs. The earlier run offered 1,934 groups and the fre
 | Clang++ `std::views::split` | 327,749 | 589,877 |
 | Rust slice split with a held key | 393,258 | 540,705 |
 
-The frozen comparison used two independent eight-block seeds with a 35 ms target per arm. Six of the 48 case/baseline cells had a post/baseline median of at least 1.05 and a 95% lower bound above 1 in both seeds. All six were word inputs, and each appeared in one of the two stock link orders.
+The frozen comparison used two independent eight-block seeds with a 35 ms target per arm. Six of the 48 case/baseline cells had a post/baseline median of at least 1.05 and a 95% lower bound above 1 in both seeds. All six were word inputs, and each appeared in one of the two stock link orders. [Xeon held-key split investigation](https://github.com/vive-code-lang/vive/issues/256)
 
 | Stock comparison | 4,096 words, two seeds | 65,536 words, two seeds |
 | --- | ---: | ---: |
