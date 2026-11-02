@@ -28,6 +28,32 @@
     }
   },
   {
+    "id": "ffmpeg-port-reverse-audio",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/historical-linux.json.gz",
+    "title": "Packed and planar audio reversal in AVFilter",
+    "metrics": [
+      "feed_thread_cpu_ns_per_frame",
+      "drain_thread_cpu_ns_per_frame",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered areverse graph receives packed or planar frames and drains them in reverse order. Feed and drain have separate thread CPU clocks. A one-lifetime proof retains every sample in every channel and the output timestamps.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-reverse-audio"
+      ]
+    }
+  },
+  {
     "id": "ffmpeg-port-shuffleframes-guest",
     "source": "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/historical-linux.json.gz",
     "title": "Registered ShuffleFrames guest instruction counts",
@@ -73,6 +99,32 @@
       "argv": [
         "python3",
         "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/owners.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-reverse-audio-guest",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/historical-linux.json.gz registered drain diagnosis",
+    "title": "Instructions in the registered audio reversal callback",
+    "metrics": [
+      "guest instructions",
+      "calls and inclusive guest instructions per checked service",
+      "complete per-channel sample and timestamp output"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/bench.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/reverse-audio/README.md"
+    ],
+    "cases": [],
+    "scope": "Count areverse_request_frame during the 24-frame, 257-sample drain. Compare the stock, initial byte-loop, chunk, group and selected word implementations on packed stereo, planar float stereo and planar signed 64-bit eight-channel audio. Verify all output samples and timestamps. Instruction counts exclude graph creation, input feeding and output observation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "reverse-audio"
       ]
     }
   }
