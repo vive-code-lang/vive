@@ -1,0 +1,153 @@
+{
+  "public_suite_revision": "cb2a9092256828f8572aa6b135c197322d214bf7",
+  "private_commit_objects_absent": 5,
+  "sdk_origins": [
+    "git",
+    "official"
+  ],
+  "toolchain": "Lean 4.19.0, Ubuntu Clang 18.1.3, GNU Make",
+  "machine": "Intel Xeon Platinum 8573C",
+  "public_input_revisions": {
+    "80025b367b1f3878ed755db85d532426eeeb6659": "80025b367b1f3878ed755db85d532426eeeb6659",
+    "b5df8260c36f9208b1617c1a51c9fc84aace0bed": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "cb2a9092256828f8572aa6b135c197322d214bf7": "cb2a9092256828f8572aa6b135c197322d214bf7"
+  },
+  "cold_build_ns": {
+    "bmp": 210498825974,
+    "aura2": 6530094375
+  },
+  "cold_setup": "Empty Vive issuer, SDK and provider cache. Git and release upstream source archives and the original film were supplied. BMP FATE files came from the pinned public corpus.",
+  "comparison": "Every fresh encoder, decoder and parser output was compared literally with the independently recovered original product.",
+  "runs": {
+    "bmp-quick": {
+      "warm_wall_ns": 437694360,
+      "jobs": 3,
+      "timed_children": 30
+    },
+    "bmp-all": {
+      "warm_wall_ns": 14066500327,
+      "jobs": 84,
+      "timed_children": 810
+    },
+    "aura2-quick": {
+      "warm_wall_ns": 229150920,
+      "jobs": 2,
+      "timed_children": 12
+    },
+    "aura2-all": {
+      "warm_wall_ns": 321795499,
+      "jobs": 6,
+      "timed_children": 36
+    },
+    "bmp-callbacks": {
+      "normal_exit": 0,
+      "report_fields": [
+        "family",
+        "origin",
+        "denominator",
+        "rows"
+      ],
+      "lists": {
+        "rows": 12
+      }
+    },
+    "bmp-helpers": {
+      "normal_exit": 0,
+      "report_fields": [
+        "family",
+        "origin",
+        "denominator",
+        "rows"
+      ],
+      "lists": {
+        "rows": 6
+      }
+    }
+  },
+  "original_output_pairs": {
+    "bmp": {
+      "count": 270,
+      "compared_bytes": 1978213968
+    },
+    "aura2": {
+      "count": 12,
+      "compared_bytes": 2764800
+    }
+  },
+  "source_roles": {
+    "bmp/baseline": {
+      "revision": "5295424cd6f7357c71f113ea60de594e47c68dad",
+      "matched_project_files": 23
+    },
+    "bmp/mapped": {
+      "revision": "56f68c0dc456a3f56fab6296d5bc18eaad496cdc",
+      "matched_project_files": 23
+    },
+    "bmp/padded": {
+      "revision": "604c1ac797d8a9821d542510b55fac5a6c0a55c2",
+      "matched_project_files": 23
+    },
+    "aura2/codec": {
+      "revision": "0cac700501e48ff4b94a9af2e1bcc57886a149c2",
+      "matched_project_files": 11
+    }
+  },
+  "matched_original_bmp_inputs": {
+    "files": 18,
+    "bytes": 110164077
+  },
+  "aura2_controls": {
+    "table17_changed_frame_bytes": [
+      113939,
+      113928
+    ],
+    "wire_bytes_per_film": 230400,
+    "fresh_ownership_equals_original_observer": true
+  },
+  "native_check": {
+    "suite_revision": "cb2a9092256828f8572aa6b135c197322d214bf7",
+    "workload_dirty": false,
+    "compilers": {
+      "before": {
+        "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "storage_directive": true,
+        "core_tree": "5e86f8be788ea9b2841079cf6bdfb9dc9ff0809a",
+        "core_dirty": false
+      },
+      "after": {
+        "revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+        "storage_directive": false,
+        "core_tree": "8b457c5e477d1249c21256dd411927c1b755c9f0",
+        "core_dirty": false
+      }
+    },
+    "cases": [
+      {
+        "name": "bmp-pal8-256",
+        "kernel": "video_bmp_palette",
+        "shape": "native-little-endian",
+        "unit": "palette word",
+        "units_per_call": 256,
+        "probe_calls": 2048,
+        "max_calls": null
+      },
+      {
+        "name": "bmp-bgr24-641x8",
+        "kernel": "video_bmp_rows",
+        "shape": "eight-odd-rows",
+        "unit": "active pixel",
+        "units_per_call": 5128,
+        "probe_calls": 512,
+        "max_calls": null
+      }
+    ],
+    "qualified_arms": [
+      "before",
+      "after",
+      "cpp",
+      "rust"
+    ],
+    "compiler_setup": "Both exact source checkouts used their previously qualified Linux Lake/nativeC build caches. Both programs were re-emitted from the clean public suite, then all four arms were compiled and exercised."
+  },
+  "source_host_payload": "ffmpeg-bmp-aura2-public-cold-linux"
+}
