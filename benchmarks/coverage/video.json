@@ -1890,5 +1890,38 @@
       ]
     },
     "scope": "The registered v210 encoder receives 8- and 10-bit planes. The v210 and v210x decoders receive little- and big-endian wire images. Original 720p, 350 by 288 and 26 by 7 shapes retain native and scalar dispatch. Separate whole file and stdin jobs compare the complete payload."
+  },
+  {
+    "id": "ffmpeg-port-prores-staged-parser",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/study.json",
+    "title": "Staged ProRes AVParser packet histories",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/retained.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/historical-summary.json"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-staged-parser"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-staged-parser"
+      ]
+    },
+    "scope": "Two AVParser input groups replay packet histories from the original Proxy, HQ and 4444 clips and a mixed damaged-packet tape. The public before and after issuers compile the staged source. The after issuer also compiles the previous spelling. The clock surrounds packet parsing and qualification compares every returned parser record."
   }
 ]

@@ -1,0 +1,31 @@
+{
+  "registered": {
+    "prores": {
+      "calls": 855,
+      "histories": 15
+    },
+    "vp9": {
+      "calls": 1188,
+      "histories": 8
+    }
+  },
+  "media": {
+    "routes": 26,
+    "frames_per_route": 37,
+    "bytes_per_route": 119546368,
+    "fragmented": 9
+  },
+  "fate": 22,
+  "clock": {
+    "real": {
+      "paired": 0.949579891772368,
+      "c_ns": 21.277220030088685,
+      "vive_ns": 20.14761599978885
+    },
+    "mixed": {
+      "paired": 0.8980006246437185,
+      "c_ns": 21.519741821289063,
+      "vive_ns": 19.37008768717448
+    }
+  }
+}
