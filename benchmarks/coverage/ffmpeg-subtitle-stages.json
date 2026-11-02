@@ -1,0 +1,28 @@
+[
+  {
+    "id": "ffmpeg-port-subtitle-ass-ssa",
+    "source": "FFmpeg registered ASS and SSA decoder and encoder registration",
+    "title": "ASS and SSA decoder and encoder registration",
+    "metrics": [
+      "guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/ass-ssa/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/ass-ssa/cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/ass-ssa/original-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/ass-ssa/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered aSS and SSA decoder and encoder registration. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls. The archived release and Git-origin programs were independently rerun.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "subtitle-ass-ssa"
+      ]
+    }
+  }
+]

@@ -1,0 +1,196 @@
+{
+  "id": "subtitle-ass-ssa",
+  "title": "ASS and SSA decoder and encoder registration",
+  "scope": "The original registered aSS and SSA decoder and encoder registration. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls.",
+  "arms": {
+    "both": "both/resident",
+    "decoder": "decoder/resident",
+    "encoder": "encoder/resident",
+    "native": "native/resident"
+  },
+  "default_jobs": [
+    "ass-ass"
+  ],
+  "default_counters": [
+    "ass-ass"
+  ],
+  "compiler": "compiler",
+  "sources": {
+    "compiler": {
+      "issuer": "9b503186"
+    },
+    "ass-codec": {
+      "shared": "subtitles/ass-codec-ass-codec",
+      "port": "ass_codec"
+    }
+  },
+  "original_clients": {
+    "official": {
+      "native": {
+        "resident": "official/native/resident"
+      },
+      "decoder": {
+        "resident": "official/decoder/resident"
+      },
+      "encoder": {
+        "resident": "official/encoder/resident"
+      },
+      "both": {
+        "resident": "official/both/resident"
+      }
+    },
+    "git": {
+      "native": {
+        "resident": "git/native/resident"
+      },
+      "decoder": {
+        "resident": "git/decoder/resident"
+      },
+      "encoder": {
+        "resident": "git/encoder/resident"
+      },
+      "both": {
+        "resident": "git/both/resident"
+      }
+    }
+  },
+  "registration": {
+    "clients": {
+      "resident": {
+        "file": "ass-ssa.c"
+      }
+    },
+    "profiles": {
+      "both": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/ass"
+            ],
+            "patches": [
+              "../bindings/ass-codec-ass.patch"
+            ],
+            "providers": [
+              "ass-codec"
+            ]
+          },
+          {
+            "units": [
+              "libavcodec/assdec"
+            ],
+            "patches": [
+              "../bindings/ass-codec-assdec.patch"
+            ],
+            "providers": [
+              "ass-codec"
+            ]
+          },
+          {
+            "units": [
+              "libavcodec/assenc"
+            ],
+            "patches": [
+              "../bindings/ass-codec-assenc.patch"
+            ],
+            "providers": [
+              "ass-codec"
+            ]
+          }
+        ]
+      },
+      "decoder": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/ass"
+            ],
+            "patches": [
+              "../bindings/ass-codec-ass.patch"
+            ],
+            "providers": [
+              "ass-codec"
+            ]
+          },
+          {
+            "units": [
+              "libavcodec/assdec"
+            ],
+            "patches": [
+              "../bindings/ass-codec-assdec.patch"
+            ],
+            "providers": [
+              "ass-codec"
+            ]
+          },
+          {
+            "units": [
+              "libavcodec/assenc"
+            ],
+            "patches": [
+              "../bindings/ass-codec-native-assenc.patch"
+            ]
+          }
+        ]
+      },
+      "encoder": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/ass"
+            ],
+            "patches": [
+              "../bindings/ass-codec-ass.patch"
+            ],
+            "providers": [
+              "ass-codec"
+            ]
+          },
+          {
+            "units": [
+              "libavcodec/assdec"
+            ],
+            "patches": [
+              "../bindings/ass-codec-native-assdec.patch"
+            ]
+          },
+          {
+            "units": [
+              "libavcodec/assenc"
+            ],
+            "patches": [
+              "../bindings/ass-codec-assenc.patch"
+            ],
+            "providers": [
+              "ass-codec"
+            ]
+          }
+        ]
+      },
+      "native": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/ass"
+            ]
+          },
+          {
+            "units": [
+              "libavcodec/assdec"
+            ],
+            "patches": [
+              "../bindings/ass-codec-native-assdec.patch"
+            ]
+          },
+          {
+            "units": [
+              "libavcodec/assenc"
+            ],
+            "patches": [
+              "../bindings/ass-codec-native-assenc.patch"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
