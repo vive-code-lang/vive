@@ -10,7 +10,8 @@ def sections(elf):
     executable = sum(s["bytes"] for s in elf["sections"] if s["flags"] & 4)
     assert executable == elf["executable_section_bytes"]
     return {"file_bytes": elf["file_bytes"], "executable_section_bytes": executable,
-            "file_padding_bytes": elf["file_padding_bytes"], "dynamic_libraries": elf["needed"]}
+            "file_padding_bytes": elf["file_padding_bytes"], "dynamic_libraries": elf["needed"],
+            "segments": [{key: segment[key] for key in ("kind", "flags", "file_bytes")} for segment in elf["segments"]]}
 
 
 def archived(_, args):

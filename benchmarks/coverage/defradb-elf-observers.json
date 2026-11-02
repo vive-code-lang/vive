@@ -1,0 +1,73 @@
+[
+  {
+    "id": "defradb-original-cli-elf-symbols",
+    "title": "Original DefraDB CLI ELF, symbol and safe linker extents",
+    "source": "experiments/defra_baseline.py",
+    "metrics": [
+      "elf_file_bytes",
+      "segment_file_bytes",
+      "unique_symbol_bytes",
+      "safe_icf_bytes_saved",
+      "retained_unique_symbol_bytes"
+    ],
+    "scope": "Build the pinned Go default/stripped and Rust default/symbol-bearing/safe-ICF applications, inspect each ordered ELF program header, and reproduce unique executable ranges with the two original symbol operators. The recorded, supplied and upstream CI modes have separate provenance.",
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "sh",
+        "-c",
+        "python3 experiments/defra_baseline.py go --build && python3 experiments/defra_baseline.py rust --build && python3 experiments/defra_linker_control.py && python3 experiments/retained_families.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/elf_observers/run.py",
+        "applications"
+      ]
+    },
+    "evidence": [
+      "benchmarks/studies/defradb/elf_observers/README.md",
+      "benchmarks/studies/defradb/elf_observers/qualification.json",
+      "docs/vive/results/defra-baseline-go.json",
+      "docs/vive/results/defra-baseline-rust.json",
+      "docs/vive/results/defra-linker-control.json",
+      "docs/vive/results/defra-retained-families.json"
+    ]
+  },
+  {
+    "id": "defradb-numeric-control-elf",
+    "title": "Original four Int64 operand ELF controls",
+    "source": "experiments/defra_counter.py",
+    "metrics": [
+      "elf_file_bytes",
+      "segment_file_bytes",
+      "go_oracle_pairs",
+      "rust_reference_pairs"
+    ],
+    "scope": "Run the original 2,169-operand Go/Rust/native/Wasm correctness operator, then report the complete file and ordered program-header extents of the dev, size, speed and no-std Rust shared libraries.",
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "experiments/defra_counter.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/elf_observers/run.py",
+        "numeric"
+      ]
+    },
+    "evidence": [
+      "benchmarks/studies/defradb/elf_observers/README.md",
+      "benchmarks/studies/defradb/elf_observers/qualification.json",
+      "docs/vive/results/defra-counter.json"
+    ]
+  }
+]
