@@ -1,0 +1,10 @@
+diff --git a/vive_core.h b/vive_core.h
+--- a/vive_core.h
++++ b/vive_core.h
+@@ -374,5 +374,5 @@
+ static inline void vv_buffer_free(vv_buffer *buf) {
+-    VV_FREE(buf->data);
++    if (buf->data) VV_FREE(buf->data);
+     buf->data = NULL;
+     buf->len = buf->cap = 0;
+ }

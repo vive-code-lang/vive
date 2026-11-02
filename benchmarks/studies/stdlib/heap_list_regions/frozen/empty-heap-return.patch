@@ -1,0 +1,13 @@
+diff --git a/core/bench/heap-storage/probe.vive b/core/bench/heap-storage/probe.vive
+--- a/core/bench/heap-storage/probe.vive
++++ b/core/bench/heap-storage/probe.vive
+@@ -156,4 +156,9 @@
+ proc heap_iter_trace in n:word plan:word fork:word rank:word result?:word ok = result err =
+   locals heap:BinaryHeap<owner> root:ref<BinaryHeap<owner>> iter:HeapIter<owner>@root copy:HeapIter<owner>@root i:word id:word code:word direction:word target:word frame:word empty:word expected:word
++  eq n 0 -> empty_heap build
++empty_heap:
++  set result 0
++  return ok
++build:
+   call heap_init<owner> heap n ?
+   set i 0

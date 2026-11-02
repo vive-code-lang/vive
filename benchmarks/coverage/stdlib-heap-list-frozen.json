@@ -1,0 +1,60 @@
+[
+  {
+    "id": "stdlib-heap-iterator-frozen",
+    "source": "08bf8fe419754ad44b65d09c13ecca04a1e396d8:core/bench/heap-storage/profile_iterator.py",
+    "title": "Frozen owning heap construction, cloned iteration and destruction",
+    "metrics": [
+      "marked guest instructions",
+      "whole lifecycle nanoseconds",
+      "original owner and iterator prefix witnesses"
+    ],
+    "cases": [
+      "heap-iterator-forward",
+      "heap-iterator-reverse",
+      "heap-iterator-cloned-alternating",
+      "heap-iterator-exhausted-clone"
+    ],
+    "scope": "Eight original heap geometries compare both frozen Core compilers, Clang++ std::push_heap and Rust BinaryHeap. The default marks the 127-owner mixed-direction trace. --full runs the entire original input grid, and --events elapsed runs paired clocks after all owner and prefix checks.",
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_list_regions/frozen/README.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/heap-list-frozen.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_list_regions/frozen.py",
+        "heap"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-linked-list-clear-frozen",
+    "source": "1393dad82da947daaa75b95851200bd603b2685f:core/bench/linked-list/profile_clear.py",
+    "title": "Frozen linked-list clearing after a prepared owner and hole history",
+    "metrics": [
+      "marked guest instructions",
+      "clear-region nanoseconds",
+      "original owner and release-order witnesses"
+    ],
+    "cases": [
+      "list-clear-sequential",
+      "list-clear-mixed-holes-refill"
+    ],
+    "scope": "Eight original list geometries compare both frozen Core compilers, Clang++ std::list and Rust LinkedList. The default marks clearing 255 residents after alternating removal and refill. --full restores all inputs. Setup and arena destruction stay outside the measured clear.",
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_list_regions/frozen/README.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/heap-list-frozen.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_list_regions/frozen.py",
+        "list"
+      ]
+    }
+  }
+]
