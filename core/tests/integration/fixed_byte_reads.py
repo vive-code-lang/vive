@@ -199,11 +199,30 @@ def mixed_accesses():
         out = int.from_bytes(data[index:index+width], "little") if width <= room else None
         yield "record_field", data[:size], index, mode, out, data[:size]
 
+    for name in ("record_copy_join", "record_mixed_join", "selected_copies", "copied_call", "loop_snapshot", "joined_literals"):
+        for size, index, tag in itertools.product((0, 3, 4, 12), (0, 1, 4, MAX), (0, 2, 8)):
+            if name == "selected_copies":
+                offset = index if tag == 0 else tag
+                out = data[offset] if offset < size else None
+            elif name == "joined_literals":
+                offset = 1 if tag == 0 else 2
+                out = data[offset] if offset < size else None
+            elif name == "copied_call":
+                out = data[tag] if index < size and tag < size else None
+            elif name == "loop_snapshot":
+                offset = (index + max(0, tag - 1)) & MAX
+                out = data[offset] if offset < size else None
+            else:
+                room = size - index
+                guard = tag if name == "record_mixed_join" and tag else room
+                out = int.from_bytes(data[index:index+4], "little") if guard >= 4 and room >= 4 else None
+            yield name, data[:size], index, tag, out, data[:size]
+
 
 def rust_readers(core, work, fixture):
     exporter = core / ".lake/build/bin/nativeRust"
     modules = []
-    for name in ("kept", "retained", "changed", "joined", "record_margin", "record_field"):
+    for name in dict.fromkeys(row[0] for row in mixed_accesses() if row[0] != "widths"):
         rust = subprocess.check_output([exporter, "export", fixture, name], text=True)
         modules.append(f"mod {name} {{\n{rust}\n}}")
     calls = []
@@ -231,7 +250,7 @@ def check(core,cc,work,source,rows):
                               for name,data,mode,v,out,after in rows))
     subprocess.run(["lake","env","lean","--run",HERE/"Reference.lean",source,record],cwd=core,check=True)
     calls = 0
-    for name, group in itertools.groupby(rows,lambda row:row[0]):
+    for name, group in itertools.groupby(sorted(rows, key=lambda row: row[0]), key=lambda row: row[0]):
         emitted = work/(name+".c")
         with emitted.open("w") as f:
             subprocess.run([core/".lake/build/bin/nativeC","export",source,name,"vive_probe"],

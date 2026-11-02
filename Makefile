@@ -99,7 +99,7 @@ test-surface-exports:
 	  echo "Export artifacts in $$work" && \
 	  $(PYTHON) surface/tests/cross_layer/exports.py --artifacts "$$work/run"
 
-.PHONY: test-core-byte-unit test-core-byte-integration test-stdlib-collections test-ffmpeg-unit test-ffmpeg-bindings test-ffmpeg-upstream test-defradb-unit test-defradb-bindings test-defradb-upstream
+.PHONY: test-core-word-unit test-core-byte-unit test-core-byte-integration test-stdlib-collections test-ffmpeg-unit test-ffmpeg-bindings test-ffmpeg-upstream test-defradb-unit test-defradb-bindings test-defradb-upstream
 
 .PHONY: test-core-source-forms
 test-core-source-forms:
@@ -118,6 +118,9 @@ test-core-host-integration:
 test-core-linked-calls:
 	cd core && lake build vive nativeC declarations
 	$(PYTHON) core/tests/integration/linked_calls.py
+
+test-core-word-unit:
+	cd core && lake build Vive.Core.IR.ValueIdentity && lake env lean tests/unit/ValueIdentity.lean
 
 test-core-byte-unit:
 	cd core && lake build Vive.Core.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean

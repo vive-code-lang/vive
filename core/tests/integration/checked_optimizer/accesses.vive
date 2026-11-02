@@ -111,3 +111,114 @@ long:
   bytes.read out data index u64le ?
   return ok
 end
+
+# Two paths forward the remaining length through different temporaries.
+proc record_copy_join in data:bytes index:word tag:word out?:word ok = out err =
+  locals limit:word room:word tmp:word guard:word
+  bytes.len limit data
+  le index limit ?
+  sub room limit index
+  eq tag 0 -> direct indirect
+direct:
+  set guard room
+  set tmp tag
+  jump field
+indirect:
+  set tmp room
+  set guard tmp
+field:
+  le 4 guard ?
+  bytes.read out data index u32le ?
+  return ok
+end
+
+# Only one incoming edge carries the remaining length.
+proc record_mixed_join in data:bytes index:word tag:word out?:word ok = out err =
+  locals limit:word room:word guard:word
+  bytes.len limit data
+  le index limit ?
+  sub room limit index
+  eq tag 0 -> direct other
+direct:
+  set guard room
+  jump field
+other:
+  set guard tag
+field:
+  le 4 guard ?
+  bytes.read out data index u32le ?
+  return ok
+end
+
+# The common copies survive losing their original representative. The two
+# incoming values can differ across executions of the same join.
+proc selected_copies in data:bytes index:word tag:word out?:word ok = out err =
+  locals left:word right:word
+  eq tag 0 -> from_index from_tag
+from_index:
+  set left index
+  set right index
+  set index 0
+  jump field
+from_tag:
+  set left tag
+  set right tag
+field:
+  eq left right ?
+  bytes.load out data left ?
+  return ok
+end
+
+private proc redirect in replacement:word dst:word ok = err =
+  set dst replacement
+  eq replacement 0 ?
+  return ok
+end
+
+proc copied_call in data:bytes index:word tag:word out?:word ok = out err =
+  locals saved:word seen:word
+  set saved index
+  bytes.load seen data saved ?
+  call redirect with tag saved -> field field
+field:
+  bytes.load out data saved ?
+  return ok
+end
+
+proc loop_snapshot in data:bytes index:word count:word out?:word ok = out err =
+  locals previous:word
+  set previous index
+loop:
+  eq count 0 -> field next
+next:
+  set previous index
+  add index index 1
+  sub count count 1
+  jump loop
+field:
+  eq previous index -> same different
+same:
+  bytes.load out data index ?
+  return ok
+different:
+  bytes.load out data previous ?
+  return ok
+end
+
+# Folding a source to a literal must preserve its equality with its copy,
+# even when the two incoming literals differ.
+proc joined_literals in data:bytes index:word tag:word out?:word ok = out err =
+  locals field:word copy:word
+  eq tag 0 -> first second
+first:
+  set field 1
+  set copy field
+  jump read
+second:
+  set field 2
+  set copy field
+read:
+  eq field copy ?
+  bytes.load out data field ?
+  return ok
+end

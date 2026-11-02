@@ -17,6 +17,12 @@ def main (args : List String) : IO Unit := do
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),
-                        ("record_field",[true,true,true])] do
+                        ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false])] do
     let decisions ← IO.ofExcept (bounds source name)
     unless decisions == wanted do throw (IO.userError s!"{name}: {decisions}, expected {wanted}")
+  for name in ["selected_copies", "joined_literals"] do
+    let graph ← IO.ofExcept (lowerKeys source name)
+    let compiled ← IO.ofExcept (Optimizer.run graph name)
+    let some worker := compiled.procedures.find? (·.proc.decl.name == name) | throw (IO.userError name)
+    let compares := worker.proc.code.filter fun i => i matches .step (.cmp ..) ..
+    unless compares.size == 1 do throw (IO.userError s!"{name}: joined equal words still compared")
