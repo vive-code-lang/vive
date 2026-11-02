@@ -1,0 +1,74 @@
+[
+  {
+    "id": "ffmpeg-combined-release-registries",
+    "source": "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/results/combined/0dd68e59-linux/registry.json",
+    "title": "Cumulative FFmpeg, FFprobe and FFplay registry image sizes",
+    "metrics": [
+      "executable-size"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/combined_release_footprints/README.md",
+      "benchmarks/studies/ffmpeg/combined_release_footprints/original.json.gz",
+      "benchmarks/studies/ffmpeg/combined_release_footprints/qualification.json.gz",
+      "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/results/combined/0dd68e59-linux/registry.json"
+    ],
+    "cases": [],
+    "scope": "Ninety original file extents across restricted, built-in and external libvpx profiles. Four inventory snapshots repeat 186 values from 60 individually identified release fields.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/combined_release_footprints/run.py",
+        "registries"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-combined-release-corrections",
+    "source": "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/results/combined/0dd68e59-linux/minimum-muxers.json",
+    "title": "Whole FFmpeg tool sizes after minimum configuration repairs",
+    "metrics": [
+      "executable-size"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/combined_release_footprints/README.md",
+      "benchmarks/studies/ffmpeg/combined_release_footprints/original.json.gz",
+      "benchmarks/studies/ffmpeg/combined_release_footprints/qualification.json.gz",
+      "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/results/combined/0dd68e59-linux/minimum-muxers.json"
+    ],
+    "cases": [],
+    "scope": "Forty-eight measured image extents after the AMR, channelmap, ISMV/RTP and FFplay showinfo configuration changes. The source build retains the original FFmpeg 8.1.1 tool and upstream feature selection.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/combined_release_footprints/run.py",
+        "corrections"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-combined-release-applications",
+    "source": "08e1d552054ad17d9876ffd505aa8433709f454a:ports/ffmpeg/results/combined/e216a76f-linux/applications.json",
+    "title": "Standalone and registered Vive FFmpeg application image sizes",
+    "metrics": [
+      "executable-size"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/combined_release_footprints/README.md",
+      "benchmarks/studies/ffmpeg/combined_release_footprints/original.json.gz",
+      "benchmarks/studies/ffmpeg/combined_release_footprints/qualification.json.gz",
+      "08e1d552054ad17d9876ffd505aa8433709f454a:ports/ffmpeg/results/combined/e216a76f-linux/applications.json"
+    ],
+    "cases": [],
+    "scope": "Twenty-four whole application images, including standalone media, registered-library applications, diagnostic callers and separate MOV, VP8 and probe programs where the original release measured them.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/combined_release_footprints/run.py",
+        "applications"
+      ]
+    }
+  }
+]
