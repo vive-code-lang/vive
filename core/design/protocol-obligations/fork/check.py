@@ -20,7 +20,7 @@ def source_cases(bins, temp):
     path = temp / "fork.vive"
     path.write_text(dependent)
     bad = subprocess.run([bins / "vive", "check", path], capture_output=True, text=True)
-    assert bad.returncode == 1 and "disagree on its input type" in bad.stderr, bad.stderr
+    assert bad.returncode == 1 and "ownership states" in bad.stderr and "at join" in bad.stderr, bad.stderr
     for left in (0, 1):
         for right in (0, 1):
             path.write_text(source.replace("set x 0", f"set x {left}").replace("set y 1", f"set y {right}"))
@@ -31,11 +31,10 @@ def source_cases(bins, temp):
             generated = temp / "generated.c"
             generated.write_text(output(bins / "nativeC", "--observe", path))
             for cc in ("gcc-13", "clang-18"):
-                obj, exe = temp / "generated.o", temp / "generated"
+                exe = temp / "generated"
                 flags = [cc, "-std=c11", "-O2", "-pthread", "-DVIVE_OBSERVE=1", "-I", CORE / "runtime"]
-                subprocess.run([*flags, "-c", generated, "-o", obj], check=True)
-                assert "vive_fork" in output("nm", "-u", obj).split()
-                subprocess.run([*flags, obj, CORE / "runtime/runtime.c", "-o", exe], check=True)
+                subprocess.run([*flags, generated, CORE / "runtime/runtime.c", HERE / "joined_thread.c",
+                                "-Wl,--wrap=pthread_join,--wrap=main", "-o", exe], check=True)
                 assert json.loads(output(exe)) == reference
     print("4 reference and 8 generated pthread executions released both owners; ambiguous continuation rejected.")
 
