@@ -183,5 +183,6 @@
       "checked_C_equal": false
     }
   ],
-  "raw": "benchmarks/results/2026-11-02-history/evidence/stdlib/mutable-hash-iterator.json.gz"
+  "raw": "benchmarks/results/2026-11-02-history/evidence/stdlib/mutable-hash-iterator.json.gz",
+  "standing_cost_issue": "https://github.com/vive-code-lang/vive/issues/260"
 }
