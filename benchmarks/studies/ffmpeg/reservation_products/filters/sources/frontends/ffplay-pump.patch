@@ -1,0 +1,292 @@
+diff --git a/ports/ffmpeg/play/filter_pump/build.py b/ports/ffmpeg/play/filter_pump/build.py
+new file mode 100644
+index 000000000..9c1bce422
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_pump/build.py
+@@ -0,0 +1,31 @@
++"""Build the original FFplay audio and video filter frame pumps."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'pump.vive').resolve()
++    header = 'vive_ffplay_filter_pump.h'
++    adapter = 'ffplay_filter_pump_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_pump_audio_again',), ()),
++             (source, ('play_pump_submit', 'play_pump_pull', 'play_pump_delay'), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_FILTER_PUMP_ROOTS', header, roots)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_filter_pump.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('filter_pump', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/filter_pump/ffmpeg.patch b/ports/ffmpeg/play/filter_pump/ffmpeg.patch
+new file mode 100644
+index 000000000..a36582425
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_pump/ffmpeg.patch
+@@ -0,0 +1,93 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-filter-pump use checked FFplay audio and video filter frame pumps [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_filter_pump"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_filter_pump && { require libvive_ffplay_filter_pump vive_ffplay_filter_pump.h vive_play_pump_audio_again -lvive_ffplay_filter_pump;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_filter_pump_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -2127,2 +2127,9 @@
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_PUMP
+++#include "ffplay_filter_pump_vive.h"
+++#endif
+++
++ static int audio_thread(void *arg)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_PUMP
+++    FFplayFilterPump pump;
+++#endif
++@@ -2175,4 +2182,12 @@
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_PUMP
+++            pump = (FFplayFilterPump){ is, &is->auddec, is->in_audio_filter,
+++                                       is->out_audio_filter, frame, &ret };
+++            if (!vive_play_pump_submit((uintptr_t)&pump))
+++                goto the_end;
+++            while (vive_play_pump_pull((uintptr_t)&pump, 0, ret, AVERROR_EOF)) {
+++#else
++             if ((ret = av_buffersrc_add_frame(is->in_audio_filter, frame)) < 0)
++                 goto the_end;
++ 
++             while ((ret = av_buffersink_get_frame_flags(is->out_audio_filter, frame, 0)) >= 0) {
+++#endif
++@@ -2195,4 +2210,10 @@
+++#if !CONFIG_LIBVIVE_FFPLAY_FILTER_PUMP
++             if (ret == AVERROR_EOF)
++                 is->auddec.finished = is->auddec.pkt_serial;
+++#endif
++         }
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_PUMP
+++    } while (vive_play_pump_audio_again(ret, AVERROR(EAGAIN), AVERROR_EOF));
+++#else
++     } while (ret >= 0 || ret == AVERROR(EAGAIN) || ret == AVERROR_EOF);
+++#endif
++@@ -2216,2 +2237,5 @@
++ static int video_thread(void *arg)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_PUMP
+++    FFplayFilterPump pump;
+++#endif
++@@ -2279,16 +2303,25 @@
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_PUMP
+++        pump = (FFplayFilterPump){ is, &is->viddec, filt_in, filt_out, frame, &ret };
+++        if (!vive_play_pump_submit((uintptr_t)&pump))
+++            goto the_end;
+++
+++        while (vive_play_pump_pull((uintptr_t)&pump, 1, ret, AVERROR_EOF)) {
+++            FrameData *fd;
+++#else
++         ret = av_buffersrc_add_frame(filt_in, frame);
++         if (ret < 0)
++             goto the_end;
++ 
++         while (ret >= 0) {
++             FrameData *fd;
++ 
++             is->frame_last_returned_time = av_gettime_relative() / 1000000.0;
++ 
++             ret = av_buffersink_get_frame_flags(filt_out, frame, 0);
++             if (ret < 0) {
++                 if (ret == AVERROR_EOF)
++                     is->viddec.finished = is->viddec.pkt_serial;
++                 ret = 0;
++                 break;
++             }
+++#endif
++@@ -2298,4 +2331,8 @@
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_PUMP
+++            vive_play_pump_delay((uintptr_t)&pump);
+++#else
++             is->frame_last_filter_delay = av_gettime_relative() / 1000000.0 - is->frame_last_returned_time;
++             if (fabs(is->frame_last_filter_delay) > AV_NOSYNC_THRESHOLD / 10.0)
++                 is->frame_last_filter_delay = 0;
+++#endif
++             tb = av_buffersink_get_time_base(filt_out);
+diff --git a/ports/ffmpeg/play/filter_pump/ffplay_filter_pump_vive.h b/ports/ffmpeg/play/filter_pump/ffplay_filter_pump_vive.h
+new file mode 100644
+index 000000000..e4db23257
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_pump/ffplay_filter_pump_vive.h
+@@ -0,0 +1,66 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_FILTER_PUMP_ROOTS
++#define VIVE_FFPLAY_FILTER_PUMP_ROOTS <vive_ffplay_filter_pump.h>
++#endif
++#include VIVE_FFPLAY_FILTER_PUMP_ROOTS
++
++typedef struct FFplayFilterPump {
++    VideoState *state;
++    Decoder *decoder;
++    AVFilterContext *source, *sink;
++    AVFrame *frame;
++    int *status;
++} FFplayFilterPump;
++
++bool vive_ffplay_pump_source(uint64_t handle, uint64_t *status)
++{
++    FFplayFilterPump *pump = (FFplayFilterPump *)(uintptr_t)handle;
++    *pump->status = av_buffersrc_add_frame(pump->source, pump->frame);
++    *status = *pump->status;
++    return true;
++}
++
++bool vive_ffplay_pump_sink(uint64_t handle, uint64_t *status)
++{
++    FFplayFilterPump *pump = (FFplayFilterPump *)(uintptr_t)handle;
++    *pump->status = av_buffersink_get_frame_flags(pump->sink, pump->frame, 0);
++    *status = *pump->status;
++    return true;
++}
++
++bool vive_ffplay_pump_start_clock(uint64_t handle)
++{
++    FFplayFilterPump *pump = (FFplayFilterPump *)(uintptr_t)handle;
++    pump->state->frame_last_returned_time = av_gettime_relative() / 1000000.0;
++    return true;
++}
++
++bool vive_ffplay_pump_finish_serial(uint64_t handle)
++{
++    FFplayFilterPump *pump = (FFplayFilterPump *)(uintptr_t)handle;
++    pump->decoder->finished = pump->decoder->pkt_serial;
++    return true;
++}
++
++bool vive_ffplay_pump_clear_status(uint64_t handle)
++{
++    FFplayFilterPump *pump = (FFplayFilterPump *)(uintptr_t)handle;
++    *pump->status = 0;
++    return true;
++}
++
++bool vive_ffplay_pump_measure_delay(uint64_t handle)
++{
++    FFplayFilterPump *pump = (FFplayFilterPump *)(uintptr_t)handle;
++    VideoState *is = pump->state;
++    is->frame_last_filter_delay = av_gettime_relative() / 1000000.0 - is->frame_last_returned_time;
++    return fabs(is->frame_last_filter_delay) > AV_NOSYNC_THRESHOLD / 10.0;
++}
++
++bool vive_ffplay_pump_clear_delay(uint64_t handle)
++{
++    FFplayFilterPump *pump = (FFplayFilterPump *)(uintptr_t)handle;
++    pump->state->frame_last_filter_delay = 0;
++    return true;
++}
+diff --git a/ports/ffmpeg/play/filter_pump/pump.vive b/ports/ffmpeg/play/filter_pump/pump.vive
+new file mode 100644
+index 000000000..51d2d6c3b
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_pump/pump.vive
+@@ -0,0 +1,52 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import ../../../../core/std/signed_arithmetic.vive
++
++private foreign trusted nounwind proc source_frame c vive_ffplay_pump_source in pump:word status?:word ok = status err =
++private foreign trusted nounwind proc sink_frame c vive_ffplay_pump_sink in pump:word status?:word ok = status err =
++private foreign trusted nounwind proc start_clock c vive_ffplay_pump_start_clock in pump:word ok = err =
++private foreign trusted nounwind proc measure_delay c vive_ffplay_pump_measure_delay in pump:word ok = err =
++private foreign trusted nounwind proc clear_delay c vive_ffplay_pump_clear_delay in pump:word ok = err =
++private foreign trusted nounwind proc finish_serial c vive_ffplay_pump_finish_serial in pump:word ok = err =
++private foreign trusted nounwind proc clear_status c vive_ffplay_pump_clear_status in pump:word ok = err =
++
++proc play_pump_audio_again in status:word again:word eof:word ok = err =
++  call i64_lt status 0 -> negative resume
++negative: eq status again -> resume end_of_stream
++end_of_stream: eq status eof -> resume stop
++resume: return ok
++stop: return err
++end
++
++proc play_pump_submit in pump:word ok = err =
++  locals status?:word
++  call source_frame pump status ?
++  call i64_lt status 0 -> refused accepted
++refused: return err
++accepted: return ok
++end
++
++# Audio preserves the sink status for its outer decoder loop. Video clears a
++# negative sink return, but a failed queue_picture survives to its producer.
++proc play_pump_pull in pump:word video:word previous:word eof:word ok = err =
++  locals status?:word
++  eq video 0 -> pull previous_queue
++previous_queue: call i64_lt previous 0 -> stop time
++time: call start_clock pump ?
++pull: call sink_frame pump status ?
++  call i64_lt status 0 -> negative frame
++negative: eq status eof -> finished drained
++finished: call finish_serial pump ?
++drained: eq video 0 -> stop normalize
++normalize: call clear_status pump ?
++stop: return err
++frame: return ok
++end
++
++# The native timestamp service stores the elapsed double under the original
++# FPU mode and reports whether its absolute value exceeded the limit.
++proc play_pump_delay in pump:word ok = err =
++  call measure_delay pump -> excessive done
++excessive: call clear_delay pump ?
++done: return ok
++end
+diff --git a/ports/ffmpeg/play/filter_pump/vive_ffplay_filter_pump.h b/ports/ffmpeg/play/filter_pump/vive_ffplay_filter_pump.h
+new file mode 100644
+index 000000000..4192f3f62
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_pump/vive_ffplay_filter_pump.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_FILTER_PUMP_H
++#define VIVE_FFPLAY_FILTER_PUMP_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_pump_audio_again(uint64_t, uint64_t, uint64_t);
++bool vive_play_pump_submit(uint64_t);
++bool vive_play_pump_pull(uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_play_pump_delay(uint64_t);
++#endif
++bool vive_ffplay_pump_source(uint64_t, uint64_t *);
++bool vive_ffplay_pump_sink(uint64_t, uint64_t *);
++bool vive_ffplay_pump_start_clock(uint64_t);
++bool vive_ffplay_pump_finish_serial(uint64_t);
++bool vive_ffplay_pump_clear_status(uint64_t);
++bool vive_ffplay_pump_measure_delay(uint64_t);
++bool vive_ffplay_pump_clear_delay(uint64_t);
++#endif

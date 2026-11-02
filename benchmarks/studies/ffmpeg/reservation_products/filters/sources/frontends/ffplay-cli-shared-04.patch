@@ -1,0 +1,128 @@
+diff --git a/ports/ffmpeg/play/cli_options/build.py b/ports/ffmpeg/play/cli_options/build.py
+new file mode 100644
+index 000000000..fe6427705
+--- /dev/null
++++ b/ports/ffmpeg/play/cli_options/build.py
+@@ -0,0 +1,31 @@
++"""Build checked input filename and decoder option handling in the original FFplay."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'options.vive').resolve()
++    header = 'vive_ffplay_cli_options.h'
++    adapter = 'ffplay_cli_options_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_cli_stdin', 'play_cli_media'), ()),
++             (source, ('play_cli_input', 'play_cli_codec', 'play_cli_format'), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_CLI_OPTIONS_ROOTS', header, roots)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_cli_options.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('cli_options', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/cli_options/ffplay_cli_options_vive.h b/ports/ffmpeg/play/cli_options/ffplay_cli_options_vive.h
+new file mode 100644
+index 000000000..598e4896e
+--- /dev/null
++++ b/ports/ffmpeg/play/cli_options/ffplay_cli_options_vive.h
+@@ -0,0 +1,60 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_CLI_OPTIONS_ROOTS
++#define VIVE_FFPLAY_CLI_OPTIONS_ROOTS <vive_ffplay_cli_options.h>
++#endif
++#include VIVE_FFPLAY_CLI_OPTIONS_ROOTS
++
++typedef struct FFplayOption {
++    const char *name;
++    const char *value;
++} FFplayOption;
++
++static const char **const cli_slots[] = {
++    &input_filename, &audio_codec_name, &subtitle_codec_name, &video_codec_name,
++};
++
++bool vive_ffplay_cli_release(uint64_t slot)
++{
++    av_freep(cli_slots[slot]);
++    return true;
++}
++
++bool vive_ffplay_cli_duplicate(uint64_t state, uint64_t slot, uint64_t fd)
++{
++    const FFplayOption *arg = (const FFplayOption *)(uintptr_t)state;
++    *cli_slots[slot] = av_strdup(fd ? "fd:" : arg->value);
++    return *cli_slots[slot] != NULL;
++}
++
++bool vive_ffplay_cli_format(uint64_t state)
++{
++    const FFplayOption *arg = (const FFplayOption *)(uintptr_t)state;
++    file_iformat = av_find_input_format(arg->value);
++    return file_iformat != NULL;
++}
++
++bool vive_ffplay_cli_report(uint64_t state, uint64_t reason, uint64_t suffix)
++{
++    const FFplayOption *arg = (const FFplayOption *)(uintptr_t)state;
++    switch (reason) {
++    case 0:
++        av_log(NULL, AV_LOG_FATAL,
++               "Argument '%s' provided as input filename, but '%s' was already specified.\n",
++               arg->value, input_filename);
++        break;
++    case 1:
++        av_log(NULL, AV_LOG_ERROR,
++               "No media specifier was specified in '%s' in option '%s'\n",
++               arg->value, arg->name);
++        break;
++    case 2:
++        av_log(NULL, AV_LOG_ERROR,
++               "Invalid media specifier '%s' in option '%s'\n", arg->name + suffix, arg->name);
++        break;
++    case 3:
++        av_log(NULL, AV_LOG_FATAL, "Unknown input format: %s\n", arg->value);
++        break;
++    }
++    return true;
++}
+diff --git a/ports/ffmpeg/play/cli_options/vive_ffplay_cli_options.h b/ports/ffmpeg/play/cli_options/vive_ffplay_cli_options.h
+new file mode 100644
+index 000000000..f944d72c5
+--- /dev/null
++++ b/ports/ffmpeg/play/cli_options/vive_ffplay_cli_options.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_CLI_OPTIONS_H
++#define VIVE_FFPLAY_CLI_OPTIONS_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_cli_stdin(const uint8_t *, size_t, uint64_t *);
++bool vive_play_cli_media(const uint8_t *, size_t, uint64_t *, uint64_t *);
++bool vive_play_cli_input(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_play_cli_codec(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool vive_play_cli_format(uint64_t, uint64_t, uint64_t *);
++#endif
++bool vive_ffplay_cli_release(uint64_t);
++bool vive_ffplay_cli_duplicate(uint64_t, uint64_t, uint64_t);
++bool vive_ffplay_cli_format(uint64_t);
++bool vive_ffplay_cli_report(uint64_t, uint64_t, uint64_t);
++#endif

@@ -1,0 +1,254 @@
+diff --git a/core/std/byte_search.vive b/core/std/byte_search.vive
+index b6a79e90b..c9308cb10 100644
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -1,16 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
++import storage
+ 
+ # Find the first byte equal to value at or after start, or return the length.
+ proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+@@ -46,31 +35,3 @@ found: set at pos
+ absent: set at n
+   return ok
+ end
+-
+-# Return the length after removing trailing copies of value.
+-proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+-  locals n:word pos:word repeated:word lanes:word count:word
+-  bytes.len n src
+-  eq n 0 -> done first
+-first: sub pos n 1
+-  bytes.load lanes src pos ?
+-  eq lanes value -> scan done
+-scan: mul repeated value 0x0101010101010101
+-trimmed: set n pos
+-  lt n 8 -> tail wide
+-wide: sub pos n 8
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes repeated
+-  eq lanes 0 -> trimmed partial
+-  # The last byte is the high lane of this little-endian word.
+-partial: clz count lanes
+-  shr count count 3
+-  sub n n count
+-  jump done
+-tail: eq n 0 -> done last
+-last: sub pos n 1
+-  bytes.load lanes src pos ?
+-  eq lanes value -> trimmed done
+-done: set used n
+-  return ok
+-end
+diff --git a/ports/ffmpeg/play/cli_options/ffmpeg.patch b/ports/ffmpeg/play/cli_options/ffmpeg.patch
+new file mode 100644
+index 000000000..4a4ceb7f6
+--- /dev/null
++++ b/ports/ffmpeg/play/cli_options/ffmpeg.patch
+@@ -0,0 +1,86 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-cli-options use checked FFplay input and decoder options [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_cli_options"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_cli_options && { require libvive_ffplay_cli_options vive_ffplay_cli_options.h vive_play_cli_stdin -lvive_ffplay_cli_options;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_cli_options_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -3654,14 +3654,25 @@
++     return 0;
++ }
++ 
+++#if CONFIG_LIBVIVE_FFPLAY_CLI_OPTIONS
+++#include "ffplay_cli_options_vive.h"
+++#endif
+++
++ static int opt_format(void *optctx, const char *opt, const char *arg)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_CLI_OPTIONS
+++    FFplayOption option = { opt, arg };
+++    uint64_t result;
+++    vive_play_cli_format((uintptr_t)&option, AVERROR(EINVAL), &result);
+++    return (int)(int64_t)result;
+++#else
++     file_iformat = av_find_input_format(arg);
++     if (!file_iformat) {
++         av_log(NULL, AV_LOG_FATAL, "Unknown input format: %s\n", arg);
++         return AVERROR(EINVAL);
++     }
++     return 0;
+++#endif
++ }
++ 
++ static int opt_sync(void *optctx, const char *opt, const char *arg)
++@@ -3697,6 +3708,14 @@
++ 
++ static int opt_input_file(void *optctx, const char *filename)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_CLI_OPTIONS
+++    FFplayOption option = { NULL, filename };
+++    uint64_t result;
+++    vive_play_cli_input((uintptr_t)&option, (const uint8_t *)filename,
+++                        av_strnlen(filename, 2), input_filename != NULL,
+++                        AVERROR(EINVAL), AVERROR(ENOMEM), &result);
+++    return (int)(int64_t)result;
+++#else
++     if (input_filename) {
++         av_log(NULL, AV_LOG_FATAL,
++                "Argument '%s' provided as input filename, but '%s' was already specified.\n",
++@@ -3710,10 +3729,18 @@
++         return AVERROR(ENOMEM);
++ 
++     return 0;
+++#endif
++ }
++ 
++ static int opt_codec(void *optctx, const char *opt, const char *arg)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_CLI_OPTIONS
+++    FFplayOption option = { opt, arg };
+++    uint64_t result;
+++    vive_play_cli_codec((uintptr_t)&option, (const uint8_t *)opt, strlen(opt),
+++                        AVERROR(EINVAL), AVERROR(ENOMEM), &result);
+++    return (int)(int64_t)result;
+++#else
++    const char *spec = strchr(opt, ':');
++    const char **name;
++    if (!spec) {
++@@ -3737,6 +3764,7 @@
++    av_freep(name);
++    *name = av_strdup(arg);
++    return *name ? 0 : AVERROR(ENOMEM);
+++#endif
++ }
++ 
++ static int dummy;
+diff --git a/ports/ffmpeg/play/cli_options/options.vive b/ports/ffmpeg/play/cli_options/options.vive
+new file mode 100644
+index 000000000..42e0ea4f1
+--- /dev/null
++++ b/ports/ffmpeg/play/cli_options/options.vive
+@@ -0,0 +1,102 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import ../../../../core/std/byte_search.vive
++
++# The sole "-" operand names FFplay's file-descriptor protocol.
++proc play_cli_stdin in text:bytes result?:word ok = result err =
++  locals n:word letter:word
++  bytes.len n text
++  eq n 1 -> inspect literal
++inspect:
++  bytes.load letter text 0 ?
++  eq letter 45 -> descriptor literal
++descriptor:
++  set result 1
++  return ok
++literal:
++  set result 0
++  return ok
++end
++
++# FFplay distinguishes a missing colon from an empty or unknown selector.
++# A valid selector chooses its slot from its first byte, even with more suffix.
++proc play_cli_media in option:bytes slot?:word suffix?:word ok = slot suffix err =
++  locals n:word found?:word pos:word letter:word kind:word
++  bytes.len n option
++  call byte_find option 0 58 found ?
++  set pos n
++  set kind 0
++  eq found n -> done selector
++selector:
++  add pos found 1
++  set kind 4
++  lt pos n -> read done
++read:
++  bytes.load letter option pos ?
++  select.eq kind letter 97 1 kind
++  select.eq kind letter 115 2 kind
++  select.eq kind letter 118 3 kind
++done:
++  set slot kind
++  set suffix pos
++  return ok
++end
++
++private foreign trusted nounwind proc release c vive_ffplay_cli_release in slot:word ok = err =
++private foreign trusted nounwind proc duplicate c vive_ffplay_cli_duplicate in state:word slot:word fd:word ok = err =
++private foreign trusted nounwind proc find_format c vive_ffplay_cli_format in state:word ok = err =
++private foreign trusted nounwind proc report c vive_ffplay_cli_report in state:word reason:word suffix:word ok = err =
++
++proc play_cli_input in state:word filename:bytes occupied:word invalid:word nomem:word result?:word ok = result err =
++  locals fd?:word
++  eq occupied 0 -> spelling second
++second:
++  call report state 0 0 ?
++  set result invalid
++  return ok
++spelling:
++  call play_cli_stdin filename fd ?
++  call duplicate state 0 fd -> accepted failed
++failed:
++  set result nomem
++  return ok
++accepted:
++  set result 0
++  return ok
++end
++
++proc play_cli_codec in state:word option:bytes invalid:word nomem:word result?:word ok = result err =
++  locals slot?:word suffix?:word
++  call play_cli_media option slot suffix ?
++  eq slot 0 -> missing check
++check:
++  eq slot 4 -> unknown replace
++missing:
++  call report state 1 0 ?
++  jump refused
++unknown:
++  call report state 2 suffix ?
++refused:
++  set result invalid
++  return ok
++replace:
++  call release slot ?
++  call duplicate state slot 0 -> accepted failed
++failed:
++  set result nomem
++  return ok
++accepted:
++  set result 0
++  return ok
++end
++
++proc play_cli_format in state:word invalid:word result?:word ok = result err =
++  call find_format state -> accepted missing
++missing:
++  call report state 3 0 ?
++  set result invalid
++  return ok
++accepted:
++  set result 0
++  return ok
++end

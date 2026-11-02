@@ -1,0 +1,10 @@
+diff --git a/core/std/ascii_prefix.vive b/core/std/ascii_prefix.vive
+index e4d58d2da..9115c4918 100644
+--- a/core/std/ascii_prefix.vive
++++ b/core/std/ascii_prefix.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ private proc prefix_view in src:bytes pattern:bytes fold:word yes:word ok = err =
+   locals n:word i:word a:word b:word delta:word letter:word left:word

@@ -1,0 +1,2005 @@
+{
+  "id": "ffplay-callbacks",
+  "title": "Registered FFplay callbacks, SDL presentation and clock decisions",
+  "scope": "Source-built FFplay 8.1.1 players execute the measured SDL, option, worker, visualization and subtitle callbacks on both original source editions. Full native output witnesses precede source-marked guest instruction counts. The default runs the bounded color-selection actor.",
+  "default_jobs": [
+    "git-yuv-select"
+  ],
+  "arms": {
+    "git-color-stock-select": "git/color-stock/select",
+    "git-color-stock-proof": "git/color-stock/proof",
+    "official-color-stock-select": "official/color-stock/select",
+    "official-color-stock-proof": "official/color-stock/proof",
+    "git-color-external-select": "git/color-external/select",
+    "git-color-external-proof": "git/color-external/proof",
+    "official-color-external-select": "official/color-external/select",
+    "official-color-external-proof": "official/color-external/proof",
+    "git-color-selected-select": "git/color-selected/select",
+    "git-color-selected-proof": "git/color-selected/proof",
+    "official-color-selected-select": "official/color-selected/select",
+    "official-color-selected-proof": "official/color-selected/proof",
+    "git-fixtures": "git/fixture-ffmpeg",
+    "git-color-stock-display": "git/color-stock/display",
+    "git-color-stock-surfaces": "git/color-stock/surfaces",
+    "git-color-external-display": "git/color-external/display",
+    "git-color-external-surfaces": "git/color-external/surfaces",
+    "git-color-selected-display": "git/color-selected/display",
+    "git-color-selected-surfaces": "git/color-selected/surfaces",
+    "git-screen-stock-draw": "git/screen-stock/draw",
+    "git-screen-stock-surfaces": "git/screen-stock/surfaces",
+    "git-screen-selected-draw": "git/screen-selected/draw",
+    "git-screen-selected-surfaces": "git/screen-selected/surfaces",
+    "git-background-stock-tiles": "git/background-stock/tiles",
+    "git-background-selected-tiles": "git/background-selected/tiles",
+    "git-bitmap-stock-draw": "git/bitmap-stock/draw",
+    "git-bitmap-selected-draw": "git/bitmap-selected/draw",
+    "git-options-stock-parse": "git/options-stock/parse",
+    "git-options-original-parse": "git/options-original/parse",
+    "git-options-selected-parse": "git/options-selected/parse",
+    "git-modes-stock-parse": "git/modes-stock/parse",
+    "git-modes-selected-parse": "git/modes-selected/parse",
+    "git-list-stock-list": "git/list-stock/list",
+    "git-list-stock-proof": "git/list-stock/proof",
+    "git-list-selected-list": "git/list-selected/list",
+    "git-list-selected-proof": "git/list-selected/proof",
+    "official-fixtures": "official/fixture-ffmpeg",
+    "official-color-stock-display": "official/color-stock/display",
+    "official-color-stock-surfaces": "official/color-stock/surfaces",
+    "official-color-external-display": "official/color-external/display",
+    "official-color-external-surfaces": "official/color-external/surfaces",
+    "official-color-selected-display": "official/color-selected/display",
+    "official-color-selected-surfaces": "official/color-selected/surfaces",
+    "official-screen-stock-draw": "official/screen-stock/draw",
+    "official-screen-stock-surfaces": "official/screen-stock/surfaces",
+    "official-screen-selected-draw": "official/screen-selected/draw",
+    "official-screen-selected-surfaces": "official/screen-selected/surfaces",
+    "official-background-stock-tiles": "official/background-stock/tiles",
+    "official-background-selected-tiles": "official/background-selected/tiles",
+    "official-bitmap-stock-draw": "official/bitmap-stock/draw",
+    "official-bitmap-selected-draw": "official/bitmap-selected/draw",
+    "official-options-stock-parse": "official/options-stock/parse",
+    "official-options-original-parse": "official/options-original/parse",
+    "official-options-selected-parse": "official/options-selected/parse",
+    "official-modes-stock-parse": "official/modes-stock/parse",
+    "official-modes-selected-parse": "official/modes-selected/parse",
+    "official-list-stock-list": "official/list-stock/list",
+    "official-list-stock-proof": "official/list-stock/proof",
+    "official-list-selected-list": "official/list-selected/list",
+    "official-list-selected-proof": "official/list-selected/proof",
+    "git-pump-stock-pump": "git/pump-stock/pump",
+    "git-pump-stock-device-observer": "git/pump-stock/device-observer.so",
+    "official-pump-stock-pump": "official/pump-stock/pump",
+    "official-pump-stock-device-observer": "official/pump-stock/device-observer.so",
+    "git-pump-selected-pump": "git/pump-selected/pump",
+    "git-pump-selected-device-observer": "git/pump-selected/device-observer.so",
+    "official-pump-selected-pump": "official/pump-selected/pump",
+    "official-pump-selected-device-observer": "official/pump-selected/device-observer.so",
+    "git-front-stock-front": "git/front-stock/front",
+    "official-front-stock-front": "official/front-stock/front",
+    "git-front-selected-front": "git/front-selected/front",
+    "official-front-selected-front": "official/front-selected/front",
+    "git-callback-stock-callback": "git/callback-stock/callback",
+    "official-callback-stock-callback": "official/callback-stock/callback",
+    "git-callback-selected-callback": "git/callback-selected/callback",
+    "official-callback-selected-callback": "official/callback-selected/callback",
+    "git-column-stock-column": "git/column-stock/column",
+    "official-column-stock-column": "official/column-stock/column",
+    "git-column-selected-column": "git/column-selected/column",
+    "official-column-selected-column": "official/column-selected/column",
+    "git-column-stock-device-observer": "git/column-stock/device-observer.so",
+    "official-column-stock-device-observer": "official/column-stock/device-observer.so",
+    "git-column-selected-device-observer": "git/column-selected/device-observer.so",
+    "official-column-selected-device-observer": "official/column-selected/device-observer.so",
+    "git-column-scalar-column": "git/column-scalar/column",
+    "git-column-scalar-device-observer": "git/column-scalar/device-observer.so",
+    "official-column-scalar-column": "official/column-scalar/column",
+    "official-column-scalar-device-observer": "official/column-scalar/device-observer.so",
+    "git-visual-stock-clock": "git/visual-stock/clock",
+    "official-visual-stock-clock": "official/visual-stock/clock",
+    "git-visual-selected-clock": "git/visual-selected/clock",
+    "official-visual-selected-clock": "official/visual-selected/clock",
+    "git-retire-stock-retire": "git/retire-stock/retire",
+    "git-retire-stock-retire-proof": "git/retire-stock/retire-proof",
+    "official-retire-stock-retire": "official/retire-stock/retire",
+    "official-retire-stock-retire-proof": "official/retire-stock/retire-proof",
+    "git-retire-selected-retire": "git/retire-selected/retire",
+    "git-retire-selected-retire-proof": "git/retire-selected/retire-proof",
+    "official-retire-selected-retire": "official/retire-selected/retire",
+    "official-retire-selected-retire-proof": "official/retire-selected/retire-proof",
+    "git-visual-compact-stock-clock": "git/visual-compact-stock/clock",
+    "official-visual-compact-stock-clock": "official/visual-compact-stock/clock",
+    "git-visual-compact-selected-clock": "git/visual-compact-selected/clock",
+    "official-visual-compact-selected-clock": "official/visual-compact-selected/clock"
+  },
+  "sources": {
+    "early": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "a6e60e9f8473fb9e6b5dbf307ed06343491a1643",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/color_mode/build.py",
+        "ports/ffmpeg/play/color_mode/color_mode.vive",
+        "ports/ffmpeg/play/color_mode/ffmpeg.patch",
+        "ports/ffmpeg/play/color_mode/ffplay_color_mode_vive.h",
+        "ports/ffmpeg/play/color_mode/vive_ffplay_color_mode.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/ffplay-first-shared-08.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/ffplay-first-shared-10.patch",
+        "../sources/projects/ffplay-first-shared-11.patch",
+        "../sources/projects/ffplay-first.patch"
+      ]
+    },
+    "current": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "340d7f64c24f6d804f01d9a8575409d967659d88",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/color_mode/build.py",
+        "ports/ffmpeg/play/color_mode/color_mode.vive",
+        "ports/ffmpeg/play/color_mode/ffmpeg.patch",
+        "ports/ffmpeg/play/color_mode/ffplay_color_mode_vive.h",
+        "ports/ffmpeg/play/color_mode/vive_ffplay_color_mode.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/ffplay-first-shared-08.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/ffplay-first-shared-10.patch",
+        "../sources/projects/ffplay-first-shared-11.patch",
+        "../sources/projects/ffplay-local.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "7d8a0f66"
+    },
+    "screen": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "15f85371a502bf7f80228a6cea938aa5a0270f12",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/play/screen/build.py",
+        "ports/ffmpeg/play/screen/ffmpeg.patch",
+        "ports/ffmpeg/play/screen/ffplay_screen_vive.h",
+        "ports/ffmpeg/play/screen/screen.vive",
+        "ports/ffmpeg/play/screen/vive_ffplay_screen.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-screen.patch"
+      ]
+    },
+    "background": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "616b420315bb034fd2d468964a7b7eaa316137bb",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/background/background.vive",
+        "ports/ffmpeg/play/background/build.py",
+        "ports/ffmpeg/play/background/ffmpeg.patch",
+        "ports/ffmpeg/play/background/ffplay_background_vive.h",
+        "ports/ffmpeg/play/background/vive_ffplay_background.h",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-background-shared-02.patch",
+        "../sources/frontends/ffplay-background.patch"
+      ]
+    },
+    "bitmap": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "36de55e226bf05ddb1069a069d38957e2479c5dc",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/bitmap/bitmap.vive",
+        "ports/ffmpeg/play/bitmap/build.py",
+        "ports/ffmpeg/play/bitmap/ffmpeg.patch",
+        "ports/ffmpeg/play/bitmap/ffplay_bitmap_vive.h",
+        "ports/ffmpeg/play/bitmap/vive_ffplay_bitmap.h",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-bitmap.patch"
+      ]
+    },
+    "cli": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "5b3b42b994133a70c320820eb91f2aba932e013a",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_search.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/cli_options/build.py",
+        "ports/ffmpeg/play/cli_options/ffmpeg.patch",
+        "ports/ffmpeg/play/cli_options/ffplay_cli_options_vive.h",
+        "ports/ffmpeg/play/cli_options/options.vive",
+        "ports/ffmpeg/play/cli_options/vive_ffplay_cli_options.h",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-cli-shared-04.patch",
+        "../sources/frontends/ffplay-cli.patch"
+      ]
+    },
+    "suffix": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "5caa395be57c334fc272d028a9491ff0c5789fa3",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/ascii_prefix.vive",
+        "core/std/byte_search.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/cli_options/build.py",
+        "ports/ffmpeg/play/cli_options/ffmpeg.patch",
+        "ports/ffmpeg/play/cli_options/ffplay_cli_options_vive.h",
+        "ports/ffmpeg/play/cli_options/options.vive",
+        "ports/ffmpeg/play/cli_options/vive_ffplay_cli_options.h",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-cli-shared-04.patch",
+        "../sources/frontends/ffplay-modes-shared-05.patch",
+        "../sources/frontends/ffplay-suffix.patch"
+      ]
+    },
+    "modes": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "b8fd6d1fa652f46f9e3c1f4a94e24763eac724e5",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/ascii_prefix.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/mode_options/build.py",
+        "ports/ffmpeg/play/mode_options/ffmpeg.patch",
+        "ports/ffmpeg/play/mode_options/ffplay_mode_options_vive.h",
+        "ports/ffmpeg/play/mode_options/modes.vive",
+        "ports/ffmpeg/play/mode_options/vive_ffplay_mode_options.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-modes-shared-05.patch",
+        "../sources/frontends/ffplay-modes.patch"
+      ]
+    },
+    "list": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "4a132b0823a3789d0afa406ff82bc7ec85896659",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/filter_list/build.py",
+        "ports/ffmpeg/play/filter_list/ffmpeg.patch",
+        "ports/ffmpeg/play/filter_list/ffplay_filter_list_vive.h",
+        "ports/ffmpeg/play/filter_list/filters.vive",
+        "ports/ffmpeg/play/filter_list/vive_ffplay_filter_list.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-background-shared-02.patch",
+        "../sources/frontends/ffplay-list.patch"
+      ]
+    },
+    "r36-issuer": {
+      "issuer": "167ae8b2"
+    },
+    "r37-issuer": {
+      "issuer": "5c546777"
+    },
+    "r38-issuer": {
+      "issuer": "425de267"
+    },
+    "pump": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "4f4a24b2217f3e81b7e9f9ae801a6c75078e0238",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/filter_pump/build.py",
+        "ports/ffmpeg/play/filter_pump/ffmpeg.patch",
+        "ports/ffmpeg/play/filter_pump/ffplay_filter_pump_vive.h",
+        "ports/ffmpeg/play/filter_pump/pump.vive",
+        "ports/ffmpeg/play/filter_pump/vive_ffplay_filter_pump.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-callback-shared-03.patch",
+        "../sources/frontends/ffplay-pump.patch"
+      ]
+    },
+    "front": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "f5aca38a5f7435b60fb818921037e1790b4ff94c",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/picture_front/build.py",
+        "ports/ffmpeg/play/picture_front/ffmpeg.patch",
+        "ports/ffmpeg/play/picture_front/ffplay_picture_front_vive.h",
+        "ports/ffmpeg/play/picture_front/picture.vive",
+        "ports/ffmpeg/play/picture_front/vive_ffplay_picture_front.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-front.patch"
+      ]
+    },
+    "callback": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "00eb207bd99614cce3ecc1bcc4e881e8bf171916",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/audio_callback/build.py",
+        "ports/ffmpeg/play/audio_callback/callback.vive",
+        "ports/ffmpeg/play/audio_callback/ffmpeg.patch",
+        "ports/ffmpeg/play/audio_callback/ffplay_audio_callback_vive.h",
+        "ports/ffmpeg/play/audio_callback/vive_ffplay_audio_callback.h",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-callback-shared-03.patch",
+        "../sources/frontends/ffplay-callback.patch"
+      ]
+    },
+    "column": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "49b6744fa7b84973811a43daca4b42f0554c281d",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/play/spectrum_column/build.py",
+        "ports/ffmpeg/play/spectrum_column/column.vive",
+        "ports/ffmpeg/play/spectrum_column/ffmpeg.patch",
+        "ports/ffmpeg/play/spectrum_column/ffplay_spectrum_column_vive.h",
+        "ports/ffmpeg/play/spectrum_column/vive_ffplay_spectrum_column.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-column.patch"
+      ]
+    },
+    "r41-issuer": {
+      "issuer": "9b503186"
+    },
+    "column-scalar": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "701019b1d32acbace0da58daf02b49b6f6f09e1c",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/play/spectrum_column/build.py",
+        "ports/ffmpeg/play/spectrum_column/column.vive",
+        "ports/ffmpeg/play/spectrum_column/ffmpeg.patch",
+        "ports/ffmpeg/play/spectrum_column/ffplay_spectrum_column_vive.h",
+        "ports/ffmpeg/play/spectrum_column/spectrum_scalar.h",
+        "ports/ffmpeg/play/spectrum_column/vive_ffplay_spectrum_column.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/ffplay-column.patch",
+        "../sources/ffplay-late/column-scalar.patch"
+      ]
+    },
+    "visual": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "8759ebc0a9363734e143ee2d3c404b30a0115016",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/int_float.vive",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/play/visual_timing/build.py",
+        "ports/ffmpeg/play/visual_timing/ffmpeg.patch",
+        "ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h",
+        "ports/ffmpeg/play/visual_timing/visual.vive",
+        "ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/adelay-shared-01.patch",
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/aggregate/freeze-shared-12.patch",
+        "../sources/aggregate/asetrate-shared-10.patch",
+        "../sources/aggregate/asetrate-shared-08.patch",
+        "../sources/ffplay-late/visual-clock.patch"
+      ]
+    },
+    "retire": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "cc01a54d2e922ac63c09cf5039291f0f1b1991b6",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/play/subtitle_retirement/build.py",
+        "ports/ffmpeg/play/subtitle_retirement/ffmpeg.patch",
+        "ports/ffmpeg/play/subtitle_retirement/ffplay_subtitle_retirement_vive.h",
+        "ports/ffmpeg/play/subtitle_retirement/retire.vive",
+        "ports/ffmpeg/play/subtitle_retirement/vive_ffplay_subtitle_retirement.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/projects/blackframe-final-shared-02.patch",
+        "../sources/aggregate/asetrate-shared-09.patch",
+        "../sources/aggregate/freeze-shared-13.patch",
+        "../sources/aggregate/adelay-shared-03.patch",
+        "../sources/aggregate/scdet-shared-18.patch",
+        "../sources/aggregate/freeze-shared-12.patch",
+        "../sources/aggregate/lumakey-shared-14.patch",
+        "../sources/aggregate/asetrate-shared-10.patch",
+        "../sources/aggregate/freeze-shared-11.patch",
+        "../sources/aggregate/asetrate-shared-08.patch",
+        "../sources/projects/ffplay-first-shared-11.patch",
+        "../sources/ffplay-late/subtitle-retire.patch"
+      ]
+    },
+    "r42-issuer": {
+      "issuer": "ead150f4"
+    },
+    "r45-issuer": {
+      "issuer": "267483de"
+    },
+    "r44-issuer": {
+      "issuer": "f820b986"
+    },
+    "visual-compact": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "1f6cc14262af40f46305e7150d2e8f4ba5019d22",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/int_float.vive",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/play/clock/build.py",
+        "ports/ffmpeg/play/clock/clock.vive",
+        "ports/ffmpeg/play/clock/vive_ffplay_clock.h",
+        "ports/ffmpeg/play/refresh/build.py",
+        "ports/ffmpeg/play/refresh/refresh.vive",
+        "ports/ffmpeg/play/refresh/vive_ffplay_refresh.h",
+        "ports/ffmpeg/play/visual_timing/build.py",
+        "ports/ffmpeg/play/visual_timing/ffmpeg.patch",
+        "ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h",
+        "ports/ffmpeg/play/visual_timing/visual.vive",
+        "ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/adelay-shared-01.patch",
+        "../sources/frontends/ffplay-background-shared-00.patch",
+        "../sources/aggregate/freeze-shared-12.patch",
+        "../sources/aggregate/asetrate-shared-10.patch",
+        "../sources/aggregate/asetrate-shared-08.patch",
+        "../sources/ffplay-late/visual-clock.patch",
+        "../sources/ffplay-late/visual-compact.patch"
+      ]
+    }
+  },
+  "frontends": {
+    "color-stock": {
+      "source": "current",
+      "compiler": "issuer",
+      "provider": false,
+      "component": "color_mode",
+      "feature": "COLOR_MODE",
+      "probes": {
+        "select": {
+          "file": "actors/color.inc"
+        },
+        "proof": {
+          "file": "actors/color-proof.inc"
+        },
+        "display": {
+          "file": "actors/color-display.inc"
+        },
+        "surfaces": {
+          "file": "actors/color-display.inc",
+          "surfaces": true
+        }
+      }
+    },
+    "color-external": {
+      "source": "early",
+      "compiler": "issuer",
+      "provider": true,
+      "component": "color_mode",
+      "feature": "COLOR_MODE",
+      "probes": {
+        "select": {
+          "file": "actors/color.inc"
+        },
+        "proof": {
+          "file": "actors/color-proof.inc"
+        },
+        "display": {
+          "file": "actors/color-display.inc"
+        },
+        "surfaces": {
+          "file": "actors/color-display.inc",
+          "surfaces": true
+        }
+      }
+    },
+    "color-selected": {
+      "source": "current",
+      "compiler": "issuer",
+      "provider": true,
+      "component": "color_mode",
+      "feature": "COLOR_MODE",
+      "probes": {
+        "select": {
+          "file": "actors/color.inc"
+        },
+        "proof": {
+          "file": "actors/color-proof.inc"
+        },
+        "display": {
+          "file": "actors/color-display.inc"
+        },
+        "surfaces": {
+          "file": "actors/color-display.inc",
+          "surfaces": true
+        }
+      }
+    },
+    "screen-stock": {
+      "source": "screen",
+      "compiler": "issuer",
+      "provider": false,
+      "component": "screen",
+      "feature": "SCREEN",
+      "probes": {
+        "draw": {
+          "file": "actors/screen.inc"
+        },
+        "surfaces": {
+          "file": "actors/screen.inc",
+          "surfaces": true
+        }
+      }
+    },
+    "screen-selected": {
+      "source": "screen",
+      "compiler": "issuer",
+      "provider": true,
+      "component": "screen",
+      "feature": "SCREEN",
+      "probes": {
+        "draw": {
+          "file": "actors/screen.inc"
+        },
+        "surfaces": {
+          "file": "actors/screen.inc",
+          "surfaces": true
+        }
+      }
+    },
+    "background-stock": {
+      "source": "background",
+      "compiler": "r36-issuer",
+      "provider": false,
+      "component": "background",
+      "feature": "BACKGROUND",
+      "probes": {
+        "tiles": {
+          "file": "actors/background.c",
+          "include_macro": "BG_FFPLAY_SOURCE"
+        }
+      }
+    },
+    "background-selected": {
+      "source": "background",
+      "compiler": "r36-issuer",
+      "provider": true,
+      "component": "background",
+      "feature": "BACKGROUND",
+      "probes": {
+        "tiles": {
+          "file": "actors/background.c",
+          "include_macro": "BG_FFPLAY_SOURCE"
+        }
+      }
+    },
+    "bitmap-stock": {
+      "source": "bitmap",
+      "compiler": "r37-issuer",
+      "provider": false,
+      "component": "bitmap",
+      "feature": "BITMAP",
+      "probes": {
+        "draw": {
+          "file": "actors/bitmap.c",
+          "include_macro": "SUBTITLE_FFPLAY",
+          "cflags": [
+            "-DBITMAP_COST"
+          ]
+        }
+      }
+    },
+    "bitmap-selected": {
+      "source": "bitmap",
+      "compiler": "r37-issuer",
+      "provider": true,
+      "component": "bitmap",
+      "feature": "BITMAP",
+      "probes": {
+        "draw": {
+          "file": "actors/bitmap.c",
+          "include_macro": "SUBTITLE_FFPLAY",
+          "cflags": [
+            "-DBITMAP_COST"
+          ]
+        }
+      }
+    },
+    "options-stock": {
+      "source": "cli",
+      "compiler": "r37-issuer",
+      "provider": false,
+      "component": "cli_options",
+      "feature": "CLI_OPTIONS",
+      "probes": {
+        "parse": {
+          "file": "actors/options.c",
+          "include_macro": "CLI_FFPLAY_SOURCE",
+          "cflags": [
+            "-DCLI_COST"
+          ]
+        }
+      }
+    },
+    "options-original": {
+      "source": "cli",
+      "compiler": "r37-issuer",
+      "provider": true,
+      "component": "cli_options",
+      "feature": "CLI_OPTIONS",
+      "probes": {
+        "parse": {
+          "file": "actors/options.c",
+          "include_macro": "CLI_FFPLAY_SOURCE",
+          "cflags": [
+            "-DCLI_COST"
+          ]
+        }
+      }
+    },
+    "options-selected": {
+      "source": "suffix",
+      "compiler": "r37-issuer",
+      "provider": true,
+      "component": "cli_options",
+      "feature": "CLI_OPTIONS",
+      "probes": {
+        "parse": {
+          "file": "actors/options.c",
+          "include_macro": "CLI_FFPLAY_SOURCE",
+          "cflags": [
+            "-DCLI_COST"
+          ]
+        }
+      }
+    },
+    "modes-stock": {
+      "source": "modes",
+      "compiler": "r38-issuer",
+      "provider": false,
+      "component": "mode_options",
+      "feature": "MODE_OPTIONS",
+      "probes": {
+        "parse": {
+          "file": "actors/modes.c",
+          "include_macro": "SOURCE"
+        }
+      }
+    },
+    "modes-selected": {
+      "source": "modes",
+      "compiler": "r38-issuer",
+      "provider": true,
+      "component": "mode_options",
+      "feature": "MODE_OPTIONS",
+      "probes": {
+        "parse": {
+          "file": "actors/modes.c",
+          "include_macro": "SOURCE"
+        }
+      }
+    },
+    "list-stock": {
+      "source": "list",
+      "compiler": "r38-issuer",
+      "provider": false,
+      "component": "filter_list",
+      "feature": "FILTER_LIST",
+      "probes": {
+        "list": {
+          "file": "actors/filter-list.c",
+          "include_macro": "SOURCE",
+          "link_flags": [
+            "-Wl,--wrap=av_freep"
+          ]
+        },
+        "proof": {
+          "file": "actors/filter-list-proof.c",
+          "include_macro": "SOURCE",
+          "link_flags": [
+            "-Wl,--wrap=av_freep"
+          ]
+        }
+      }
+    },
+    "list-selected": {
+      "source": "list",
+      "compiler": "r38-issuer",
+      "provider": true,
+      "component": "filter_list",
+      "feature": "FILTER_LIST",
+      "probes": {
+        "list": {
+          "file": "actors/filter-list.c",
+          "include_macro": "SOURCE",
+          "link_flags": [
+            "-Wl,--wrap=av_freep"
+          ]
+        },
+        "proof": {
+          "file": "actors/filter-list-proof.c",
+          "include_macro": "SOURCE",
+          "link_flags": [
+            "-Wl,--wrap=av_freep"
+          ]
+        }
+      }
+    },
+    "pump-stock": {
+      "source": "pump",
+      "compiler": "r38-issuer",
+      "provider": false,
+      "component": "filter_pump",
+      "feature": "FILTER_PUMP",
+      "probes": {
+        "pump": {
+          "program": true,
+          "observer": "actors/sdl-device-observer.c"
+        }
+      }
+    },
+    "pump-selected": {
+      "source": "pump",
+      "compiler": "r38-issuer",
+      "provider": true,
+      "component": "filter_pump",
+      "feature": "FILTER_PUMP",
+      "probes": {
+        "pump": {
+          "program": true,
+          "observer": "actors/sdl-device-observer.c"
+        }
+      }
+    },
+    "front-stock": {
+      "source": "front",
+      "compiler": "r38-issuer",
+      "provider": false,
+      "component": "picture_front",
+      "feature": "PICTURE_FRONT",
+      "probes": {
+        "front": {
+          "instrument": "picture-front"
+        }
+      }
+    },
+    "front-selected": {
+      "source": "front",
+      "compiler": "r38-issuer",
+      "provider": true,
+      "component": "picture_front",
+      "feature": "PICTURE_FRONT",
+      "probes": {
+        "front": {
+          "instrument": "picture-front"
+        }
+      }
+    },
+    "callback-stock": {
+      "source": "callback",
+      "compiler": "r38-issuer",
+      "provider": false,
+      "component": "audio_callback",
+      "feature": "AUDIO_CALLBACK",
+      "probes": {
+        "callback": {
+          "file": "actors/audio-callback.inc",
+          "link_flags": [
+            "-Wl,--wrap=av_gettime_relative"
+          ]
+        }
+      }
+    },
+    "callback-selected": {
+      "source": "callback",
+      "compiler": "r38-issuer",
+      "provider": true,
+      "component": "audio_callback",
+      "feature": "AUDIO_CALLBACK",
+      "probes": {
+        "callback": {
+          "file": "actors/audio-callback.inc",
+          "link_flags": [
+            "-Wl,--wrap=av_gettime_relative"
+          ]
+        }
+      }
+    },
+    "column-stock": {
+      "source": "column",
+      "compiler": "r38-issuer",
+      "provider": false,
+      "component": "spectrum_column",
+      "feature": "SPECTRUM_COLUMN",
+      "probes": {
+        "column": {
+          "program": true,
+          "objects": [
+            "actors/spectrum-observer.c"
+          ],
+          "link_flags": [
+            "-Wl,--wrap=av_malloc_array",
+            "-Wl,--wrap=av_tx_init",
+            "-Wl,--wrap=SDL_LockTexture",
+            "-Wl,--wrap=SDL_UnlockTexture",
+            "-Wl,--wrap=SDL_RenderCopy",
+            "-Wl,--wrap=SDL_RenderPresent",
+            "-Wl,--wrap=SDL_PeepEvents",
+            "-ldl"
+          ],
+          "observer": "actors/sdl-device-observer.c"
+        }
+      }
+    },
+    "column-selected": {
+      "source": "column",
+      "compiler": "r41-issuer",
+      "provider": true,
+      "component": "spectrum_column",
+      "feature": "SPECTRUM_COLUMN",
+      "probes": {
+        "column": {
+          "program": true,
+          "objects": [
+            "actors/spectrum-observer.c"
+          ],
+          "link_flags": [
+            "-Wl,--wrap=av_malloc_array",
+            "-Wl,--wrap=av_tx_init",
+            "-Wl,--wrap=SDL_LockTexture",
+            "-Wl,--wrap=SDL_UnlockTexture",
+            "-Wl,--wrap=SDL_RenderCopy",
+            "-Wl,--wrap=SDL_RenderPresent",
+            "-Wl,--wrap=SDL_PeepEvents",
+            "-ldl"
+          ],
+          "observer": "actors/sdl-device-observer.c"
+        }
+      }
+    },
+    "column-scalar": {
+      "source": "column-scalar",
+      "compiler": "r42-issuer",
+      "provider": true,
+      "component": "spectrum_column",
+      "feature": "SPECTRUM_COLUMN",
+      "probes": {
+        "column": {
+          "program": true,
+          "objects": [
+            "actors/spectrum-observer.c"
+          ],
+          "link_flags": [
+            "-Wl,--wrap=av_malloc_array",
+            "-Wl,--wrap=av_tx_init",
+            "-Wl,--wrap=SDL_LockTexture",
+            "-Wl,--wrap=SDL_UnlockTexture",
+            "-Wl,--wrap=SDL_RenderCopy",
+            "-Wl,--wrap=SDL_RenderPresent",
+            "-Wl,--wrap=SDL_PeepEvents",
+            "-ldl"
+          ],
+          "observer": "actors/sdl-device-observer.c"
+        }
+      }
+    },
+    "visual-stock": {
+      "source": "visual",
+      "compiler": "r44-issuer",
+      "provider": false,
+      "component": "visual_timing",
+      "feature": "VISUAL_TIMING",
+      "probes": {
+        "clock": {
+          "instrument": "visual-clock",
+          "link_flags": [
+            "-Wl,--wrap=av_gettime_relative"
+          ]
+        }
+      },
+      "native_patch": "actors/visual-interval-native.patch"
+    },
+    "visual-selected": {
+      "source": "visual",
+      "compiler": "r44-issuer",
+      "provider": true,
+      "component": "visual_timing",
+      "feature": "VISUAL_TIMING",
+      "probes": {
+        "clock": {
+          "instrument": "visual-clock",
+          "link_flags": [
+            "-Wl,--wrap=av_gettime_relative"
+          ]
+        }
+      },
+      "native_patch": "actors/visual-interval-native.patch"
+    },
+    "retire-stock": {
+      "source": "retire",
+      "compiler": "r45-issuer",
+      "provider": false,
+      "component": "subtitle_retirement",
+      "feature": "SUBTITLE_RETIREMENT",
+      "probes": {
+        "retire": {
+          "instrument": "subtitle-retirement"
+        },
+        "retire-proof": {
+          "instrument": "subtitle-retirement",
+          "cflags": [
+            "-DFFPLAY_RETIRE_PROOF=1"
+          ]
+        }
+      },
+      "native_patch": "actors/subtitle-native.patch"
+    },
+    "retire-selected": {
+      "source": "retire",
+      "compiler": "r45-issuer",
+      "provider": true,
+      "component": "subtitle_retirement",
+      "feature": "SUBTITLE_RETIREMENT",
+      "probes": {
+        "retire": {
+          "instrument": "subtitle-retirement"
+        },
+        "retire-proof": {
+          "instrument": "subtitle-retirement",
+          "cflags": [
+            "-DFFPLAY_RETIRE_PROOF=1"
+          ]
+        }
+      },
+      "native_patch": "actors/subtitle-native.patch"
+    },
+    "visual-compact-stock": {
+      "source": "visual-compact",
+      "compiler": "r44-issuer",
+      "provider": false,
+      "component": "visual_timing",
+      "feature": "VISUAL_TIMING",
+      "probes": {
+        "clock": {
+          "instrument": "visual-clock",
+          "link_flags": [
+            "-Wl,--wrap=av_gettime_relative"
+          ]
+        }
+      },
+      "native_patch": "actors/visual-interval-native.patch"
+    },
+    "visual-compact-selected": {
+      "source": "visual-compact",
+      "compiler": "r44-issuer",
+      "provider": true,
+      "component": "visual_timing",
+      "feature": "VISUAL_TIMING",
+      "probes": {
+        "clock": {
+          "instrument": "visual-clock",
+          "link_flags": [
+            "-Wl,--wrap=av_gettime_relative"
+          ]
+        }
+      },
+      "native_patch": "actors/visual-interval-native.patch"
+    }
+  },
+  "callbacks": [
+    {
+      "name": "yuv-select",
+      "roles": {
+        "stock": "color-stock",
+        "external": "color-external",
+        "selected": "color-selected"
+      },
+      "probe": "select",
+      "args": [],
+      "units": 32768,
+      "unit": "SDL selections and resets",
+      "marker": "instrument",
+      "proof": "proof"
+    },
+    {
+      "name": "yuv-display-cached-32",
+      "roles": {
+        "stock": "color-stock",
+        "external": "color-external",
+        "selected": "color-selected"
+      },
+      "probe": "display",
+      "args": [
+        "@picture",
+        "cached"
+      ],
+      "units": 32,
+      "unit": "SDL presentations",
+      "marker": "instrument",
+      "proof": "surfaces",
+      "media": true,
+      "env": {
+        "VIVE_FFPLAY_ROUNDS": 32
+      }
+    },
+    {
+      "name": "yuv-display-cached-2048",
+      "roles": {
+        "stock": "color-stock",
+        "external": "color-external",
+        "selected": "color-selected"
+      },
+      "probe": "display",
+      "args": [
+        "@picture",
+        "cached"
+      ],
+      "units": 2048,
+      "unit": "SDL presentations",
+      "marker": "instrument",
+      "proof": "surfaces",
+      "media": true,
+      "env": {
+        "VIVE_FFPLAY_ROUNDS": 2048
+      }
+    },
+    {
+      "name": "yuv-display-fresh-16",
+      "roles": {
+        "stock": "color-stock",
+        "external": "color-external",
+        "selected": "color-selected"
+      },
+      "probe": "display",
+      "args": [
+        "@picture",
+        "fresh"
+      ],
+      "units": 16,
+      "unit": "SDL presentations",
+      "marker": "instrument",
+      "proof": "surfaces",
+      "media": true,
+      "env": {
+        "VIVE_FFPLAY_ROUNDS": 16
+      }
+    },
+    {
+      "name": "yuv-display-fresh-256",
+      "roles": {
+        "stock": "color-stock",
+        "external": "color-external",
+        "selected": "color-selected"
+      },
+      "probe": "display",
+      "args": [
+        "@picture",
+        "fresh"
+      ],
+      "units": 256,
+      "unit": "SDL presentations",
+      "marker": "instrument",
+      "proof": "surfaces",
+      "media": true,
+      "env": {
+        "VIVE_FFPLAY_ROUNDS": 256
+      }
+    },
+    {
+      "name": "screen-open",
+      "roles": {
+        "stock": "screen-stock",
+        "selected": "screen-selected"
+      },
+      "probe": "draw",
+      "args": [
+        "open",
+        "@picture",
+        "@sound"
+      ],
+      "units": 32,
+      "unit": "native window opens",
+      "marker": "instrument",
+      "proof": "surfaces",
+      "media": true
+    },
+    {
+      "name": "screen-empty",
+      "roles": {
+        "stock": "screen-stock",
+        "selected": "screen-selected"
+      },
+      "probe": "draw",
+      "args": [
+        "empty",
+        "@picture",
+        "@sound"
+      ],
+      "units": 128,
+      "unit": "SDL presentations",
+      "marker": "instrument",
+      "proof": "surfaces",
+      "media": true
+    },
+    {
+      "name": "screen-video",
+      "roles": {
+        "stock": "screen-stock",
+        "selected": "screen-selected"
+      },
+      "probe": "draw",
+      "args": [
+        "video",
+        "@picture",
+        "@sound"
+      ],
+      "units": 128,
+      "unit": "SDL presentations",
+      "marker": "instrument",
+      "proof": "surfaces",
+      "media": true
+    },
+    {
+      "name": "screen-waves",
+      "roles": {
+        "stock": "screen-stock",
+        "selected": "screen-selected"
+      },
+      "probe": "draw",
+      "args": [
+        "waves",
+        "@picture",
+        "@sound"
+      ],
+      "units": 128,
+      "unit": "SDL presentations",
+      "marker": "instrument",
+      "proof": "surfaces",
+      "media": true
+    },
+    {
+      "name": "background-tiles",
+      "roles": {
+        "stock": "background-stock",
+        "selected": "background-selected"
+      },
+      "probe": "tiles",
+      "args": [
+        "cost",
+        "0",
+        "128"
+      ],
+      "units": 128,
+      "unit": "registered background draws",
+      "marker": "request"
+    },
+    {
+      "name": "background-color",
+      "roles": {
+        "stock": "background-stock",
+        "selected": "background-selected"
+      },
+      "probe": "tiles",
+      "args": [
+        "cost",
+        "1",
+        "128"
+      ],
+      "units": 128,
+      "unit": "registered background draws",
+      "marker": "request"
+    },
+    {
+      "name": "background-none",
+      "roles": {
+        "stock": "background-stock",
+        "selected": "background-selected"
+      },
+      "probe": "tiles",
+      "args": [
+        "cost",
+        "2",
+        "128"
+      ],
+      "units": 128,
+      "unit": "registered background draws",
+      "marker": "request"
+    },
+    {
+      "name": "bitmap-dirty0",
+      "roles": {
+        "stock": "bitmap-stock",
+        "selected": "bitmap-selected"
+      },
+      "probe": "draw",
+      "args": [
+        "0",
+        "0",
+        "64"
+      ],
+      "units": 64,
+      "unit": "bitmap presentations",
+      "marker": "request",
+      "proof_args": [
+        "0"
+      ]
+    },
+    {
+      "name": "bitmap-dirty1",
+      "roles": {
+        "stock": "bitmap-stock",
+        "selected": "bitmap-selected"
+      },
+      "probe": "draw",
+      "args": [
+        "0",
+        "1",
+        "64"
+      ],
+      "units": 64,
+      "unit": "bitmap presentations",
+      "marker": "request",
+      "proof_args": [
+        "0"
+      ]
+    },
+    {
+      "name": "decoder-option-input",
+      "roles": {
+        "stock": "options-stock",
+        "original": "options-original",
+        "selected": "options-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "cost",
+        "input",
+        "256"
+      ],
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "marker": "request",
+      "option_witness": true
+    },
+    {
+      "name": "decoder-option-codec",
+      "roles": {
+        "stock": "options-stock",
+        "original": "options-original",
+        "selected": "options-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "cost",
+        "codec",
+        "256"
+      ],
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "marker": "request",
+      "option_witness": true
+    },
+    {
+      "name": "decoder-option-valid-long",
+      "roles": {
+        "stock": "options-stock",
+        "original": "options-original",
+        "selected": "options-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "cost",
+        "valid-long",
+        "256"
+      ],
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "marker": "request",
+      "option_witness": true
+    },
+    {
+      "name": "decoder-option-long",
+      "roles": {
+        "stock": "options-stock",
+        "original": "options-original",
+        "selected": "options-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "cost",
+        "long",
+        "256"
+      ],
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "marker": "request",
+      "option_witness": true
+    },
+    {
+      "name": "decoder-option-format",
+      "roles": {
+        "stock": "options-stock",
+        "original": "options-original",
+        "selected": "options-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "cost",
+        "format",
+        "256"
+      ],
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "marker": "request",
+      "option_witness": true
+    },
+    {
+      "name": "mode-sync-audio",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "sync",
+        "audio"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-sync-video",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "sync",
+        "video"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-sync-ext",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "sync",
+        "ext"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-showmode-video",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "showmode",
+        "video"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-showmode-waves",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "showmode",
+        "waves"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-showmode-rdft",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "showmode",
+        "rdft"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-showmode-1",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "showmode",
+        "1"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-showmode-2e0",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "showmode",
+        "2e0"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-showmode-bad",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "showmode",
+        "bad"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "mode-showmode-1.5",
+      "roles": {
+        "stock": "modes-stock",
+        "selected": "modes-selected"
+      },
+      "probe": "parse",
+      "args": [
+        "showmode",
+        "1.5"
+      ],
+      "units": 256,
+      "unit": "registered option handlers",
+      "marker": "request"
+    },
+    {
+      "name": "filter-list-append",
+      "roles": {
+        "stock": "list-stock",
+        "selected": "list-selected"
+      },
+      "probe": "list",
+      "args": [
+        "append"
+      ],
+      "units": 256,
+      "unit": "filter strings",
+      "marker": "request",
+      "proof": "proof"
+    },
+    {
+      "name": "filter-list-release",
+      "roles": {
+        "stock": "list-stock",
+        "selected": "list-selected"
+      },
+      "probe": "list",
+      "args": [
+        "release"
+      ],
+      "units": 257,
+      "unit": "filter strings",
+      "marker": "request",
+      "proof": "proof"
+    },
+    {
+      "name": "pump-audio",
+      "event": "pump-audio",
+      "roles": {
+        "stock": "pump-stock",
+        "selected": "pump-selected"
+      },
+      "probe": "pump",
+      "units": 1,
+      "unit": "complete audio producer thread",
+      "media": true
+    },
+    {
+      "name": "pump-video",
+      "event": "pump-video",
+      "roles": {
+        "stock": "pump-stock",
+        "selected": "pump-selected"
+      },
+      "probe": "pump",
+      "units": 1,
+      "unit": "complete video producer thread",
+      "media": true
+    },
+    {
+      "name": "picture-front",
+      "event": "picture-front",
+      "roles": {
+        "stock": "front-stock",
+        "selected": "front-selected"
+      },
+      "probe": "front",
+      "units": 300,
+      "unit": "registered video_refresh calls",
+      "media": false
+    },
+    {
+      "name": "audio-callback",
+      "event": "audio-callback",
+      "roles": {
+        "stock": "callback-stock",
+        "selected": "callback-selected"
+      },
+      "probe": "callback",
+      "units": 448,
+      "unit": "registered SDL audio callbacks",
+      "media": false
+    },
+    {
+      "name": "spectrum-column",
+      "event": "spectrum-column",
+      "roles": {
+        "stock": "column-stock",
+        "selected": "column-selected"
+      },
+      "probe": "column",
+      "units": 1536,
+      "unit": "registered SDL texture pixels",
+      "media": true
+    },
+    {
+      "name": "spectrum-column-scalar",
+      "event": "spectrum-column",
+      "roles": {
+        "stock": "column-stock",
+        "earlier": "column-selected",
+        "selected": "column-scalar"
+      },
+      "probe": "column",
+      "units": 1536,
+      "unit": "registered SDL texture pixels",
+      "media": true
+    },
+    {
+      "name": "visual-clock",
+      "event": "visual-clock",
+      "roles": {
+        "stock": "visual-stock",
+        "selected": "visual-selected"
+      },
+      "probe": "clock",
+      "units": 24,
+      "unit": "registered visual clock updates"
+    },
+    {
+      "name": "visual-fenv",
+      "event": "visual-fenv",
+      "roles": {
+        "stock": "visual-stock",
+        "selected": "visual-selected"
+      },
+      "probe": "clock",
+      "units": 186,
+      "unit": "registered visual clock updates"
+    },
+    {
+      "name": "subtitle-retirement",
+      "event": "subtitle-retirement-synthetic",
+      "roles": {
+        "stock": "retire-stock",
+        "selected": "retire-selected"
+      },
+      "probe": "retire",
+      "proof_probe": "retire-proof",
+      "units": 2,
+      "unit": "registered SDL subtitle rectangles",
+      "args": [
+        "@subtitle"
+      ]
+    },
+    {
+      "name": "visual-clock-compact",
+      "event": "visual-clock",
+      "roles": {
+        "stock": "visual-compact-stock",
+        "selected": "visual-compact-selected"
+      },
+      "probe": "clock",
+      "units": 24,
+      "unit": "registered visual clock updates"
+    },
+    {
+      "name": "visual-fenv-compact",
+      "event": "visual-fenv",
+      "roles": {
+        "stock": "visual-compact-stock",
+        "selected": "visual-compact-selected"
+      },
+      "probe": "clock",
+      "units": 186,
+      "unit": "registered visual clock updates"
+    },
+    {
+      "name": "subtitle-retirement-original",
+      "event": "subtitle-retirement-original",
+      "roles": {
+        "stock": "retire-stock",
+        "selected": "retire-selected"
+      },
+      "probe": "retire",
+      "proof_probe": "retire-proof",
+      "units": 2,
+      "unit": "registered SDL subtitle rectangles",
+      "args": [
+        "@subtitle-original"
+      ]
+    }
+  ]
+}

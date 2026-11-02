@@ -1,0 +1,408 @@
+diff --git a/ports/ffmpeg/avfilter/flow/framesync.h b/ports/ffmpeg/avfilter/flow/framesync.h
+new file mode 100644
+index 000000000..e4c70faae
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/framesync.h
+@@ -0,0 +1,35 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_FRAMESYNC_H
++#define VIVE_FFMPEG_FRAMESYNC_H
++#include <vive_link_frames.h>
++
++typedef struct ViveFrameSyncEvent {
++    FFFrameSync *sync;
++    AVFrame **inputs;
++} ViveFrameSyncEvent;
++
++static inline bool ff_vive_framesync_render(uint64_t, uint64_t, uint64_t *);
++
++static inline bool ff_vive_framesync_pts(uint64_t event, uint64_t *pts)
++{
++    FFFrameSync *fs = ((ViveFrameSyncEvent *)(uintptr_t)event)->sync;
++    *pts = (uint64_t)av_rescale_q(fs->pts, fs->time_base, fs->parent->outputs[0]->time_base);
++    return true;
++}
++
++typedef bool (*ViveFrameSyncRun)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++
++static inline int ff_vive_framesync_event(FFFrameSync *fs, AVFrame **inputs, unsigned count,
++                                          ViveFrameSyncRun run)
++{
++    ViveFrameSyncEvent event = { fs, inputs };
++    uint64_t status;
++    for (unsigned i = 0; i < count; i++) {
++        int ret = ff_framesync_get_frame(fs, i, &inputs[i], 0);
++        if (ret < 0)
++            return ret;
++    }
++    return run((uintptr_t)&event, (uintptr_t)fs->parent->outputs[0], (uintptr_t)inputs[0],
++               fs->parent->is_disabled, &status) ? (int)(int64_t)status : AVERROR_BUG;
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/framesync_frame.vive b/ports/ffmpeg/avfilter/flow/framesync_frame.vive
+new file mode 100644
+index 000000000..f8dea5cc3
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/framesync_frame.vive
+@@ -0,0 +1,33 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import link_frames.vive
++
++private foreign trusted nounwind proc render c ff_vive_framesync_render in event:word dst:word code?:word ok = err = code
++private foreign trusted nounwind proc event_time c ff_vive_framesync_pts in event:word pts?:word ok = pts err =
++
++# FFFrameSync borrows the inputs for the duration of the event. Rendering
++# borrows the destination too, so it remains ours on both returns.
++private proc render_frame in event:word out:LinkFrame status?:word ok event out err event out status
++  locals held:ref<LinkFrame> field:ref<word> dst:word
++  ref.local held out
++  ref.field field held address
++  ref.word dst field
++  drop field
++  drop held
++  call render event dst status else failed
++  return ok
++failed: return err
++end
++
++proc framesync_frame in event:word outlink:word first:word disabled:word status?:word ok event outlink first disabled status err event outlink first disabled
++  locals out:LinkFrame pts?:word
++  call event_time event pts ?
++  eq disabled 0 -> allocate clone
++clone: call link_clone_borrowed first out status -> send failed
++allocate: call link_video_buffer outlink out status -> props failed
++props: call link_copy_borrowed_properties out first status -> rows drop_out
++rows: call render_frame event out status -> send drop_out
++send: call link_send_frame_at outlink out pts status ?
++  return ok
++drop_out: call link_drop_frame out -> failed failed
++failed: return ok
++end
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+index 2ca45f534..bffb89529 100644
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,50 +1,52 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+-
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+diff --git a/ports/ffmpeg/play/clock/clock.vive b/ports/ffmpeg/play/clock/clock.vive
+index bbf240a66..f74a5898f 100644
+--- a/ports/ffmpeg/play/clock/clock.vive
++++ b/ports/ffmpeg/play/clock/clock.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
+ 
+ # Return the ordinary numeric ordering for non-NaN doubles, identifying the two
+ # zeros. The original explicit isnan guards run before these comparisons.
+diff --git a/ports/ffmpeg/play/refresh/build.py b/ports/ffmpeg/play/refresh/build.py
+index 79e8cd715..c0f6b95ed 100644
+--- a/ports/ffmpeg/play/refresh/build.py
++++ b/ports/ffmpeg/play/refresh/build.py
+@@ -65,7 +65,7 @@ def register_components(src, patches, env):
+             shutil.copyfile(staged / name, src / name)
+ 
+ 
+-def build(args, extra_components=(), extra_flags=()):
++def build(args, extra_components=(), extra_flags=(), native_patches=()):
+     out = args.out.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+     src, product = out / ("src-" + args.mode), out / args.mode
+@@ -81,7 +81,9 @@ def build(args, extra_components=(), extra_flags=()):
+         components = [("clock", CLOCK, clock_library), ("refresh", HERE, library), *extra_components]
+         for _, directory, make_library in components:
+             make_library(link, core / ".lake/build/bin/nativeC", core / "runtime", args.cc)
+-        register_components(src, [directory / "ffmpeg.patch" for _, directory, _ in components], env)
++        patches = list(native_patches)
++        patches.extend(directory / "ffmpeg.patch" for _, directory, _ in components)
++        register_components(src, patches, env)
+         flags += ["--enable-version3", *("--enable-libvive-ffplay-" + n for n, _, _ in components),
+                   "--extra-cflags=" + " ".join("-I" + str(d) for _, d, _ in components),
+                   f"--extra-ldflags=-L{link}"]
+diff --git a/ports/ffmpeg/play/subtitle_retirement/build.py b/ports/ffmpeg/play/subtitle_retirement/build.py
+new file mode 100644
+index 000000000..c533e3439
+--- /dev/null
++++ b/ports/ffmpeg/play/subtitle_retirement/build.py
+@@ -0,0 +1,31 @@
++"""Build the original FFplay bitmap subtitle retirement loop."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'retire.vive').resolve()
++    header = 'vive_ffplay_subtitle_retirement.h'
++    adapter = 'ffplay_subtitle_retirement_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_retire_rectangles',), ()),
++             (source, ('play_retire_subtitles',), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_SUBTITLE_RETIREMENT_ROOTS', header, roots)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_subtitle_retirement.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if not any(a == '--cc' or a.startswith('--cc=') for a in sys.argv[1:]):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('subtitle-retirement', HERE, library)], flags, [HERE.parent / 'subtitle/ffmpeg.patch'])
+diff --git a/ports/ffmpeg/play/subtitle_retirement/ffmpeg.patch b/ports/ffmpeg/play/subtitle_retirement/ffmpeg.patch
+new file mode 100644
+index 000000000..f47b54d33
+--- /dev/null
++++ b/ports/ffmpeg/play/subtitle_retirement/ffmpeg.patch
+@@ -0,0 +1,33 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-subtitle-retirement use checked FFplay bitmap subtitle retirement [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_subtitle_retirement"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_subtitle_retirement && { require libvive_ffplay_subtitle_retirement vive_ffplay_subtitle_retirement.h vive_play_retire_rectangles -lvive_ffplay_subtitle_retirement;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_subtitle_retirement_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -1425,3 +1425,7 @@
++         memset(pixels, 0, r->w << 2);
++ }
+++
+++#if CONFIG_LIBVIVE_FFPLAY_SUBTITLE_RETIREMENT
+++#include "ffplay_subtitle_retirement_vive.h"
+++#endif
++ 
++@@ -2559,2 +2563,6 @@
++             if (is->subtitle_st) {
+++#if CONFIG_LIBVIVE_FFPLAY_SUBTITLE_RETIREMENT
+++                FFplaySubtitleRetirement retirement = { .is = is };
+++                if (!vive_play_retire_subtitles((uintptr_t)&retirement))
+++#endif
++                 while (frame_queue_nb_remaining(&is->subpq) > 0) {
+diff --git a/ports/ffmpeg/play/subtitle_retirement/ffplay_subtitle_retirement_vive.h b/ports/ffmpeg/play/subtitle_retirement/ffplay_subtitle_retirement_vive.h
+new file mode 100644
+index 000000000..c5f94640c
+--- /dev/null
++++ b/ports/ffmpeg/play/subtitle_retirement/ffplay_subtitle_retirement_vive.h
+@@ -0,0 +1,59 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_SUBTITLE_RETIREMENT_ROOTS
++#define VIVE_FFPLAY_SUBTITLE_RETIREMENT_ROOTS <vive_ffplay_subtitle_retirement.h>
++#endif
++#include VIVE_FFPLAY_SUBTITLE_RETIREMENT_ROOTS
++
++typedef struct FFplaySubtitleRetirement {
++    VideoState *is;
++    Frame *frame;
++    AVSubtitleRect *rect;
++    uint8_t *pixels;
++    int pitch;
++} FFplaySubtitleRetirement;
++
++bool vive_ffplay_retire_current(uint64_t state, uint64_t *uploaded, uint64_t *rectangles)
++{
++    FFplaySubtitleRetirement *r = (FFplaySubtitleRetirement *)(uintptr_t)state;
++    FrameQueue *queue = &r->is->subpq;
++    Frame *next;
++
++    if (frame_queue_nb_remaining(queue) <= 0)
++        return false;
++    r->frame = frame_queue_peek(queue);
++    next = frame_queue_nb_remaining(queue) > 1 ? frame_queue_peek_next(queue) : NULL;
++    if (!subtitle_expired(r->is, r->frame, next))
++        return false;
++    *uploaded = r->frame->uploaded;
++    *rectangles = r->frame->sub.num_rects;
++    return true;
++}
++
++bool vive_ffplay_retire_lock(uint64_t state, uint64_t index)
++{
++    FFplaySubtitleRetirement *r = (FFplaySubtitleRetirement *)(uintptr_t)state;
++    r->rect = r->frame->sub.rects[index];
++    return SDL_LockTexture(r->is->sub_texture, (SDL_Rect *)r->rect, (void **)&r->pixels, &r->pitch) == 0;
++}
++
++bool vive_ffplay_retire_erase(uint64_t state)
++{
++    FFplaySubtitleRetirement *r = (FFplaySubtitleRetirement *)(uintptr_t)state;
++    clear_subtitle_rect(r->pixels, r->pitch, r->rect);
++    return true;
++}
++
++bool vive_ffplay_retire_unlock(uint64_t state)
++{
++    FFplaySubtitleRetirement *r = (FFplaySubtitleRetirement *)(uintptr_t)state;
++    SDL_UnlockTexture(r->is->sub_texture);
++    return true;
++}
++
++bool vive_ffplay_retire_advance(uint64_t state)
++{
++    FFplaySubtitleRetirement *r = (FFplaySubtitleRetirement *)(uintptr_t)state;
++    frame_queue_next(&r->is->subpq);
++    return true;
++}
+diff --git a/ports/ffmpeg/play/subtitle_retirement/retire.vive b/ports/ffmpeg/play/subtitle_retirement/retire.vive
+new file mode 100644
+index 000000000..f4fde0492
+--- /dev/null
++++ b/ports/ffmpeg/play/subtitle_retirement/retire.vive
+@@ -0,0 +1,49 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
++
++# Only a previously uploaded subtitle owns pixels to erase from the texture.
++proc play_retire_rectangles in uploaded:word count:word limit?:word ok = limit err =
++  eq uploaded 0 -> empty painted
++empty:
++  set limit 0
++  return ok
++painted:
++  set limit count
++  return ok
++end
++
++private foreign trusted nounwind proc current c vive_ffplay_retire_current in state:word uploaded?:word rectangles?:word ok = uploaded rectangles err =
++private foreign trusted nounwind proc lock c vive_ffplay_retire_lock in state:word index:word ok = err =
++private foreign trusted nounwind proc erase c vive_ffplay_retire_erase in state:word ok = err =
++private foreign trusted nounwind proc unlock c vive_ffplay_retire_unlock in state:word ok = err =
++private foreign trusted nounwind proc advance c vive_ffplay_retire_advance in state:word ok = err =
++
++# A refused texture lock skips that rectangle. The queue still releases the
++# expired subtitle after its remaining rectangles have been examined.
++proc play_retire_subtitles in state:word ok = err =
++  locals uploaded?:word rectangles?:word limit?:word index:word
++head:
++  call current state uploaded rectangles -> start done
++start:
++  call play_retire_rectangles uploaded rectangles limit ?
++  drop uploaded
++  drop rectangles
++  set index 0
++rectangle:
++  lt index limit -> try_lock retired
++try_lock:
++  call lock state index -> clear next
++clear:
++  call erase state ?
++  call unlock state ?
++next:
++  add index index 1
++  jump rectangle
++retired:
++  drop limit
++  call advance state ?
++  jump head
++done:
++  return ok
++end
+diff --git a/ports/ffmpeg/play/subtitle_retirement/vive_ffplay_subtitle_retirement.h b/ports/ffmpeg/play/subtitle_retirement/vive_ffplay_subtitle_retirement.h
+new file mode 100644
+index 000000000..8c1d907ab
+--- /dev/null
++++ b/ports/ffmpeg/play/subtitle_retirement/vive_ffplay_subtitle_retirement.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_SUBTITLE_RETIREMENT_H
++#define VIVE_FFPLAY_SUBTITLE_RETIREMENT_H
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_retire_rectangles(uint64_t uploaded, uint64_t count, uint64_t *limit);
++bool vive_play_retire_subtitles(uint64_t state);
++#endif
++bool vive_ffplay_retire_current(uint64_t state, uint64_t *uploaded, uint64_t *rectangles);
++bool vive_ffplay_retire_lock(uint64_t state, uint64_t index);
++bool vive_ffplay_retire_erase(uint64_t state);
++bool vive_ffplay_retire_unlock(uint64_t state);
++bool vive_ffplay_retire_advance(uint64_t state);
++#endif

@@ -1,0 +1,98 @@
+--- a/fftools/ffplay.c
++++ b/fftools/ffplay.c
+@@ -35,2 +35,6 @@
+ #include "libavutil/mathematics.h"
++#if CONFIG_LIBVIVE_FFPLAY_SUBTITLE
++#include "libavutil/intfloat.h"
++#include "vive_ffplay_subtitle.h"
++#endif
+ #include "libavutil/mem.h"
+@@ -1004,2 +1008,57 @@
+ 
++static int subtitle_visible(double video_pts, const Frame *sp)
++{
++#if CONFIG_LIBVIVE_FFPLAY_SUBTITLE
++    uint64_t show;
++    if (vive_play_subtitle_show(av_double2int(video_pts), av_double2int(sp->pts),
++                                sp->sub.start_display_time, &show))
++        return show;
++#endif
++    return video_pts >= sp->pts + ((float)sp->sub.start_display_time / 1000);
++}
++
++static int subtitle_expired(const VideoState *is, const Frame *sp, const Frame *next)
++{
++#if CONFIG_LIBVIVE_FFPLAY_SUBTITLE
++    uint64_t retire;
++    if (vive_play_subtitle_retire(sp->serial, is->subtitleq.serial, av_double2int(is->vidclk.pts),
++                                  av_double2int(sp->pts), sp->sub.end_display_time, !!next,
++                                  next ? av_double2int(next->pts) : 0,
++                                  next ? next->sub.start_display_time : 0, &retire))
++        return retire;
++#endif
++    return sp->serial != is->subtitleq.serial ||
++           is->vidclk.pts > sp->pts + ((float)sp->sub.end_display_time / 1000) ||
++           (next && is->vidclk.pts > next->pts + ((float)next->sub.start_display_time / 1000));
++}
++
++static void clip_subtitle_rect(AVSubtitleRect *r, int width, int height)
++{
++#if CONFIG_LIBVIVE_FFPLAY_SUBTITLE
++    uint64_t x, y, w, h;
++    if (vive_play_subtitle_clip(r->x, r->y, r->w, r->h, width, height, &x, &y, &w, &h)) {
++        r->x = x; r->y = y; r->w = w; r->h = h;
++        return;
++    }
++#endif
++    r->x = av_clip(r->x, 0, width);
++    r->y = av_clip(r->y, 0, height);
++    r->w = av_clip(r->w, 0, width  - r->x);
++    r->h = av_clip(r->h, 0, height - r->y);
++}
++
++static void clear_subtitle_rect(uint8_t *pixels, int pitch, const AVSubtitleRect *r)
++{
++#if CONFIG_LIBVIVE_FFPLAY_SUBTITLE
++    if (r->w >= 0 && r->h >= 0 && pitch >= 0) {
++        uint64_t row_bytes = (uint64_t)r->w * 4;
++        uint64_t span = r->h ? (uint64_t)(r->h - 1) * pitch + row_bytes : 0;
++        if (span <= SIZE_MAX && vive_play_subtitle_clear(pixels, span, pitch, row_bytes, r->h))
++            return;
++    }
++#endif
++    for (int j = 0; j < r->h; j++, pixels += pitch)
++        memset(pixels, 0, r->w << 2);
++}
++
+ static void video_image_display(VideoState *is)
+@@ -1021,3 +1080,3 @@
+ 
+-            if (vp->pts >= sp->pts + ((float) sp->sub.start_display_time / 1000)) {
++            if (subtitle_visible(vp->pts, sp)) {
+                 if (!sp->uploaded) {
+@@ -1036,6 +1095,3 @@
+ 
+-                        sub_rect->x = av_clip(sub_rect->x, 0, sp->width );
+-                        sub_rect->y = av_clip(sub_rect->y, 0, sp->height);
+-                        sub_rect->w = av_clip(sub_rect->w, 0, sp->width  - sub_rect->x);
+-                        sub_rect->h = av_clip(sub_rect->h, 0, sp->height - sub_rect->y);
++                        clip_subtitle_rect(sub_rect, sp->width, sp->height);
+ 
+@@ -1708,6 +1764,3 @@
+ 
+-                    if (sp->serial != is->subtitleq.serial
+-                            || (is->vidclk.pts > (sp->pts + ((float) sp->sub.end_display_time / 1000)))
+-                            || (sp2 && is->vidclk.pts > (sp2->pts + ((float) sp2->sub.start_display_time / 1000))))
+-                    {
++                    if (subtitle_expired(is, sp, sp2)) {
+                         if (sp->uploaded) {
+@@ -1717,7 +1770,6 @@
+                                 uint8_t *pixels;
+-                                int pitch, j;
++                                int pitch;
+ 
+                                 if (!SDL_LockTexture(is->sub_texture, (SDL_Rect *)sub_rect, (void **)&pixels, &pitch)) {
+-                                    for (j = 0; j < sub_rect->h; j++, pixels += pitch)
+-                                        memset(pixels, 0, sub_rect->w << 2);
++                                    clear_subtitle_rect(pixels, pitch, sub_rect);
+                                     SDL_UnlockTexture(is->sub_texture);

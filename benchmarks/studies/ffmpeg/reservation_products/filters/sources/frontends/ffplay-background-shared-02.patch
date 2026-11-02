@@ -1,0 +1,64 @@
+diff --git a/core/std/signed_arithmetic.vive b/core/std/signed_arithmetic.vive
+index 8886cbcab..d999a9ae1 100644
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -1,4 +1,14 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Unsigned magnitude, including 2^63 for the smallest signed 64-bit word.
++proc i64_magnitude in value:word magnitude?:word ok = magnitude err =
++  locals mask:word
++  sar mask value 63 64
++  xor magnitude value mask
++  sub magnitude magnitude mask
++  return ok
++end
+ 
+ # A sum of different signs always fits. With equal signs, the sum must keep
+ # that sign. Leave the output vacant when the mathematical sum overflows i64.
+@@ -41,31 +51,20 @@ zero:
+   return ok
+ end
+ 
+-# Clamp a signed word to inclusive bounds. Reversed bounds return err.
+-proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+-  locals low:word high:word key:word
+-  xor low lower 0x8000000000000000
+-  xor high upper 0x8000000000000000
+-  le low high ?
+-  xor key value 0x8000000000000000
+-  select.lt out high key upper value
+-  xor key out 0x8000000000000000
+-  select.lt out key low lower out
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
+   return ok
+ end
+ 
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
+-  return ok
+-exact: set out value
+-  return ok
++# Compare elapsed time with an unsigned duration across the entire signed clock range.
++proc i64_elapsed_lt in current:word start:word duration:word ok = err =
++  locals elapsed:word
++  call i64_lt current start -> before forward
++forward: sub elapsed current start
++  lt elapsed duration ?
++before: return ok
+ end

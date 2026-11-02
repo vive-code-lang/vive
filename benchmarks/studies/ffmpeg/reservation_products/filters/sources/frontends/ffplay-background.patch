@@ -1,0 +1,318 @@
+diff --git a/ports/ffmpeg/play/background/background.vive b/ports/ffmpeg/play/background/background.vive
+new file mode 100644
+index 000000000..f0d98caf1
+--- /dev/null
++++ b/ports/ffmpeg/play/background/background.vive
+@@ -0,0 +1,137 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
++import ../../../../core/std/signed_arithmetic.vive
++
++# Callers have already intersected the tile origin with the target axis.
++proc play_background_span in tile:word limit:word position:word span?:word ok = span err =
++  locals remaining:word
++  sub remaining limit position
++  lt remaining tile -> clipped full
++clipped:
++  set span remaining
++  return ok
++full:
++  set span tile
++  return ok
++end
++
++private foreign trusted nounwind proc blend_mode c vive_ffplay_bg_blend in state:word mode?:word ok = mode err =
++private foreign trusted nounwind proc background_type c vive_ffplay_bg_type in state:word kind?:word ok = kind err =
++private foreign trusted nounwind proc rectangle c vive_ffplay_bg_rect in state:word x?:word y?:word width?:word height?:word ok = x y width height err =
++private foreign trusted nounwind proc color c vive_ffplay_bg_color in r:word g:word b:word a:word ok = err =
++private foreign trusted nounwind proc fill c vive_ffplay_bg_fill in x:word y:word w:word h:word ok = err =
++private foreign trusted nounwind proc disable_blend c vive_ffplay_bg_disable in state:word ok = err =
++
++private proc fill_target in state:word ok = err =
++  locals left?:word top?:word w?:word h?:word
++  call rectangle state left top w h ?
++  call fill left top w h ?
++  return ok
++end
++
++# SDL can change the live target between fills. Read it anew at each stripe.
++private proc draw_strip in state:word tile:word offset:word vertical:word ok = err =
++  locals left?:word top?:word w?:word h?:word span?:word start:word
++  call rectangle state left top w h ?
++  eq vertical 0 -> across down
++down:
++  call i64_lt offset w ?
++  call play_background_span tile w offset span ?
++  add start left offset
++  call fill start top span h ?
++  return ok
++across:
++  call i64_lt offset h ?
++  call play_background_span tile h offset span ?
++  add start top offset
++  call fill left start w span ?
++  return ok
++end
++
++private proc draw_intersection in state:word tile:word x:word y:word height:word ok = err =
++  locals left?:word top?:word w?:word h?:word span?:word sx:word sy:word
++  call rectangle state left top w h ?
++  call i64_lt x w ?
++  call play_background_span tile w x span ?
++  add sx left x
++  add sy top y
++  call fill sx sy span height ?
++  return ok
++end
++
++# The original computes the intersection height once per row.
++private proc draw_row in state:word tile:word step:word y:word ok = err =
++  locals left?:word top?:word w?:word h?:word height?:word x:word
++  call rectangle state left top w h ?
++  call i64_lt y h ?
++  call play_background_span tile h y height ?
++  set x 0
++column:
++  call draw_intersection state tile x y height -> more done
++more:
++  add x x step
++  jump column
++done:
++  return ok
++end
++
++private proc background_tiles in state:word tile:word ok = err =
++  locals step:word offset:word
++  add step tile tile
++  call color 237 237 237 255 ?
++  call fill_target state ?
++  call color 222 222 222 255 ?
++  set offset 0
++vertical:
++  call draw_strip state tile offset 1 -> next_x start_horizontal
++next_x:
++  add offset offset step
++  jump vertical
++start_horizontal:
++  set offset 0
++horizontal:
++  call draw_strip state tile offset 0 -> next_y intersections
++next_y:
++  add offset offset step
++  jump horizontal
++intersections:
++  call color 237 237 237 255 ?
++  set offset 0
++row:
++  call draw_row state tile step offset -> next_row done
++next_row:
++  add offset offset step
++  jump row
++done:
++  return ok
++end
++
++proc play_background_draw in state:word rgba:bytes blend:word tiles:word solid:word none:word tile:word ok = err =
++  locals mode?:word kind?:word r:word g:word b:word a:word
++  call blend_mode state mode -> check done
++check:
++  eq mode blend -> choose done
++choose:
++  call background_type state kind ?
++  eq kind tiles -> checker check_color
++checker:
++  call background_tiles state tile ?
++  return ok
++check_color:
++  eq kind solid -> paint check_none
++paint:
++  bytes.load r rgba 0 ?
++  bytes.load g rgba 1 ?
++  bytes.load b rgba 2 ?
++  bytes.load a rgba 3 ?
++  call color r g b a ?
++  call fill_target state ?
++  return ok
++check_none:
++  eq kind none -> unblend done
++unblend:
++  call disable_blend state ?
++done:
++  return ok
++end
+diff --git a/ports/ffmpeg/play/background/build.py b/ports/ffmpeg/play/background/build.py
+new file mode 100644
+index 000000000..9486c69cd
+--- /dev/null
++++ b/ports/ffmpeg/play/background/build.py
+@@ -0,0 +1,31 @@
++"""Build checked video background drawing in the original FFplay."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'background.vive').resolve()
++    header = 'vive_ffplay_background.h'
++    adapter = 'ffplay_background_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_background_span',), ()),
++             (source, ('play_background_draw',), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_BACKGROUND_ROOTS', header, roots)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_background.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('background', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/background/ffmpeg.patch b/ports/ffmpeg/play/background/ffmpeg.patch
+new file mode 100644
+index 000000000..801c89826
+--- /dev/null
++++ b/ports/ffmpeg/play/background/ffmpeg.patch
+@@ -0,0 +1,46 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-background use checked FFplay alpha video backgrounds [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_background"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_background && { require libvive_ffplay_background vive_ffplay_background.h vive_play_background_span -lvive_ffplay_background;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_background_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -966,8 +966,19 @@
++ #endif
++ }
++ 
+++#if CONFIG_LIBVIVE_FFPLAY_BACKGROUND
+++#include "ffplay_background_vive.h"
+++#endif
+++
++ static void draw_video_background(VideoState *is)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_BACKGROUND
+++    vive_play_background_draw((uintptr_t)is, is->render_params.video_background_color,
+++                              sizeof(is->render_params.video_background_color),
+++                              SDL_BLENDMODE_BLEND, VIDEO_BACKGROUND_TILES,
+++                              VIDEO_BACKGROUND_COLOR, VIDEO_BACKGROUND_NONE,
+++                              VIDEO_BACKGROUND_TILE_SIZE);
+++#else
++     const int tile_size = VIDEO_BACKGROUND_TILE_SIZE;
++     SDL_Rect *rect = &is->render_params.target_rect;
++     SDL_BlendMode blendMode;
++@@ -998,6 +1009,7 @@
++         case VIDEO_BACKGROUND_NONE:
++             SDL_SetTextureBlendMode(is->vid_texture, SDL_BLENDMODE_NONE);
++             break;
++         }
++     }
+++#endif
++ }
+diff --git a/ports/ffmpeg/play/background/ffplay_background_vive.h b/ports/ffmpeg/play/background/ffplay_background_vive.h
+new file mode 100644
+index 000000000..78b0af99a
+--- /dev/null
++++ b/ports/ffmpeg/play/background/ffplay_background_vive.h
+@@ -0,0 +1,54 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_BACKGROUND_ROOTS
++#define VIVE_FFPLAY_BACKGROUND_ROOTS <vive_ffplay_background.h>
++#endif
++#include VIVE_FFPLAY_BACKGROUND_ROOTS
++
++bool vive_ffplay_bg_blend(uint64_t state, uint64_t *value)
++{
++    VideoState *is = (VideoState *)(uintptr_t)state;
++    SDL_BlendMode mode;
++    if (SDL_GetTextureBlendMode(is->vid_texture, &mode) != 0)
++        return false;
++    *value = mode;
++    return true;
++}
++
++bool vive_ffplay_bg_type(uint64_t state, uint64_t *kind)
++{
++    const VideoState *is = (VideoState *)(uintptr_t)state;
++    *kind = is->render_params.video_background_type;
++    return true;
++}
++
++bool vive_ffplay_bg_rect(uint64_t state, uint64_t *x, uint64_t *y,
++                         uint64_t *width, uint64_t *height)
++{
++    const VideoState *is = (VideoState *)(uintptr_t)state;
++    const SDL_Rect *rect = &is->render_params.target_rect;
++    *x = (int64_t)rect->x;
++    *y = (int64_t)rect->y;
++    *width = (int64_t)rect->w;
++    *height = (int64_t)rect->h;
++    return true;
++}
++
++bool vive_ffplay_bg_color(uint64_t r, uint64_t g, uint64_t b, uint64_t a)
++{
++    SDL_SetRenderDrawColor(renderer, r, g, b, a);
++    return true;
++}
++
++bool vive_ffplay_bg_fill(uint64_t x, uint64_t y, uint64_t w, uint64_t h)
++{
++    fill_rectangle((int)x, (int)y, (int)w, (int)h);
++    return true;
++}
++
++bool vive_ffplay_bg_disable(uint64_t state)
++{
++    VideoState *is = (VideoState *)(uintptr_t)state;
++    SDL_SetTextureBlendMode(is->vid_texture, SDL_BLENDMODE_NONE);
++    return true;
++}
+diff --git a/ports/ffmpeg/play/background/vive_ffplay_background.h b/ports/ffmpeg/play/background/vive_ffplay_background.h
+new file mode 100644
+index 000000000..b50e2fa14
+--- /dev/null
++++ b/ports/ffmpeg/play/background/vive_ffplay_background.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_BACKGROUND_H
++#define VIVE_FFPLAY_BACKGROUND_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_background_span(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_play_background_draw(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t,
++                               uint64_t, uint64_t, uint64_t);
++#endif
++
++bool vive_ffplay_bg_blend(uint64_t, uint64_t *);
++bool vive_ffplay_bg_type(uint64_t, uint64_t *);
++bool vive_ffplay_bg_rect(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_ffplay_bg_color(uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_ffplay_bg_fill(uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_ffplay_bg_disable(uint64_t);
++#endif

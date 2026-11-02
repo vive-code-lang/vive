@@ -1,0 +1,214 @@
+diff --git a/ports/ffmpeg/play/visual_timing/ffmpeg.patch b/ports/ffmpeg/play/visual_timing/ffmpeg.patch
+index b2e7a2e8f..deaf6b4e5 100644
+--- a/ports/ffmpeg/play/visual_timing/ffmpeg.patch
++++ b/ports/ffmpeg/play/visual_timing/ffmpeg.patch
+@@ -16,7 +16,7 @@
+      SDL2_CONFIG="${cross_prefix}sdl2-config"
+ --- a/fftools/ffplay.c
+ +++ b/fftools/ffplay.c
+-@@ -1627,23 +1627,37 @@
++@@ -1627,23 +1627,42 @@
+  
+ -/* called to display each frame */
+ -static void video_refresh(void *opaque, double *remaining_time)
+@@ -45,8 +45,13 @@
+ +{
+ +#if CONFIG_LIBVIVE_FFPLAY_VISUAL_TIMING
+ +    FFplayVisualRefresh refresh = { .player = is, .remaining_time = remaining_time };
+-+    if (vive_play_visual_refresh((uintptr_t)&refresh))
+++    uint64_t published, remaining;
+++    if (vive_play_visual_refresh((uintptr_t)&refresh, !!display_disable, is->show_mode == SHOW_MODE_VIDEO,
+++                                 is->audio_st != NULL, &published, &remaining)) {
+++        if (published)
+++            *remaining_time = av_int2double(remaining);
+ +        return;
+++    }
+ +#endif
+ +    if (!display_disable && is->show_mode != SHOW_MODE_VIDEO && is->audio_st) {
+ +        double time = av_gettime_relative() / 1000000.0;
+@@ -73,7 +78,7 @@
+  
+      if (is->video_st) {
+  retry:
+-@@ -3685,6 +3699,13 @@
++@@ -3685,6 +3704,13 @@
+      int ret = parse_number(opt, arg, OPT_TYPE_INT, 0, INT_MAX, &milliseconds);
+      if (ret < 0)
+          return ret;
+diff --git a/ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h b/ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h
+index 2e9e02409..b081ea3aa 100644
+--- a/ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h
++++ b/ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h
+@@ -8,50 +8,27 @@ typedef struct FFplayVisualRefresh {
+     double *remaining_time;
+ } FFplayVisualRefresh;
+ 
+-static FFplayVisualRefresh *vis_refresh(uint64_t handle)
++bool vive_ffplay_vis_clock(uint64_t frame, uint64_t *usecs, uint64_t *previous,
++                           uint64_t *interval, uint64_t *forced)
+ {
+-    return (FFplayVisualRefresh *)(uintptr_t)handle;
+-}
+-
+-bool vive_ffplay_vis_mode(uint64_t frame, uint64_t *disabled, uint64_t *video, uint64_t *audio)
+-{
+-    VideoState *is = vis_refresh(frame)->player;
+-    *disabled = !!display_disable;
+-    *video = is->show_mode == SHOW_MODE_VIDEO;
+-    *audio = is->audio_st != NULL;
+-    return true;
+-}
+-
+-bool vive_ffplay_vis_clock(uint64_t frame, uint64_t *usecs, uint64_t *previous, uint64_t *interval, uint64_t *forced)
+-{
+-    VideoState *is = vis_refresh(frame)->player;
++    FFplayVisualRefresh *refresh = (FFplayVisualRefresh *)(uintptr_t)frame;
+     *usecs = av_gettime_relative();
+-    *previous = av_double2int(is->last_vis_time);
++    *previous = av_double2int(refresh->player->last_vis_time);
+     *interval = av_double2int(rdftspeed);
+-    *forced = !!is->force_refresh;
+-    return true;
+-}
+-
+-bool vive_ffplay_vis_present(uint64_t frame, uint64_t now)
+-{
+-    VideoState *is = vis_refresh(frame)->player;
+-    video_display(is);
+-    is->last_vis_time = av_int2double(now);
++    *forced = !!refresh->player->force_refresh;
+     return true;
+ }
+ 
+-bool vive_ffplay_vis_deadline(uint64_t frame, uint64_t *previous, uint64_t *interval, uint64_t *remaining)
++bool vive_ffplay_vis_display(uint64_t frame, uint64_t draw, uint64_t now, uint64_t *current,
++                             uint64_t *interval, uint64_t *remaining)
+ {
+-    FFplayVisualRefresh *refresh = vis_refresh(frame);
+-    *previous = av_double2int(refresh->player->last_vis_time);
++    FFplayVisualRefresh *refresh = (FFplayVisualRefresh *)(uintptr_t)frame;
++    if (draw) {
++        video_display(refresh->player);
++        refresh->player->last_vis_time = av_int2double(now);
++    }
++    *current = av_double2int(refresh->player->last_vis_time);
+     *interval = av_double2int(rdftspeed);
+     *remaining = av_double2int(*refresh->remaining_time);
+     return true;
+ }
+-
+-bool vive_ffplay_vis_remaining(uint64_t frame, uint64_t remainder)
+-{
+-    *vis_refresh(frame)->remaining_time = av_int2double(remainder);
+-    return true;
+-}
+-
+diff --git a/ports/ffmpeg/play/visual_timing/visual.vive b/ports/ffmpeg/play/visual_timing/visual.vive
+index fc372fd62..1e31bedae 100644
+--- a/ports/ffmpeg/play/visual_timing/visual.vive
++++ b/ports/ffmpeg/play/visual_timing/visual.vive
+@@ -2,11 +2,8 @@
+ # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+ import ../../../../core/std/int_float.vive
+ 
+-private foreign trusted nounwind proc display_mode c vive_ffplay_vis_mode in frame:word disabled?:word video?:word audio?:word ok = disabled video audio err =
+ private foreign trusted nounwind proc clock_fields c vive_ffplay_vis_clock in frame:word usecs?:word previous?:word interval?:word forced?:word ok = usecs previous interval forced err =
+-private foreign trusted nounwind proc present c vive_ffplay_vis_present in frame:word now:word ok = err =
+-private foreign trusted nounwind proc deadline_fields c vive_ffplay_vis_deadline in frame:word previous?:word interval?:word remaining?:word ok = previous interval remaining err =
+-private foreign trusted nounwind proc save_remaining c vive_ffplay_vis_remaining in frame:word remainder:word ok = err =
++private foreign trusted nounwind proc display_fields c vive_ffplay_vis_display in frame:word draw:word now:word current?:word interval?:word remaining?:word ok = current interval remaining err =
+ 
+ proc play_visual_interval in milliseconds:word seconds?:word ok = seconds err =
+   locals value:f64 thousand:f64 result:f64
+@@ -17,42 +14,44 @@ proc play_visual_interval in milliseconds:word seconds?:word ok = seconds err =
+   return ok
+ end
+ 
+-# An exactly due frame leaves a zero sleep; only an overdue or forced frame
+-# is displayed. Re-read the state after SDL returns, as the C caller does.
+-proc play_visual_refresh in frame:word ok = err =
+-  locals disabled?:word video?:word audio?:word usecs?:word previous?:word interval?:word forced?:word current?:word cadence?:word remaining?:word now_bits:word shorter:word micros:f64 million:f64 now:f64 last:f64 speed:f64 due:f64 wait:f64 earlier:f64 left:word
+-  call display_mode frame disabled video audio ?
+-  eq disabled 0 -> mode done
++# Only the audio visualization publishes a deadline. The native display can
++# change the interval, so take the values for the next refresh after it returns.
++proc play_visual_refresh in frame:word disabled:word video:word audio:word published?:word remainder?:word ok = published remainder err =
++  locals usecs?:word previous?:word interval?:word forced?:word current?:word cadence?:word remaining?:word now_bits:word draw:word shorter:word proposed:word micros:f64 million:f64 now:f64 last:f64 speed:f64 due:f64 wait:f64 earlier:f64
++  eq disabled 0 -> mode inactive
+ mode:
+-  eq video 0 -> stream done
++  eq video 0 -> stream inactive
+ stream:
+-  eq audio 0 -> done clock
++  eq audio 0 -> inactive clock
++inactive:
++  set published 0
++  set remainder 0
++  return ok
+ clock:
+   call clock_fields frame usecs previous interval forced ?
+   call i64_to_f64 usecs micros ?
+   fp.from_bits million 0x412e848000000000
+   fp.div now micros million
+-  eq forced 0 -> expired draw
++  eq forced 0 -> expired forced_draw
++forced_draw:
++  set draw 1
++  jump deadline
+ expired:
+   fp.from_bits last previous
+   fp.from_bits speed interval
+   fp.add due last speed
+-  fp.lt shorter due now
+-  eq shorter 0 -> sleep draw
+-draw:
++  fp.lt draw due now
++deadline:
+   fp.bits now_bits now
+-  call present frame now_bits ?
+-sleep:
+-  call deadline_fields frame current cadence remaining ?
++  call display_fields frame draw now_bits current cadence remaining ?
+   fp.from_bits last current
+   fp.from_bits speed cadence
+   fp.from_bits earlier remaining
+   fp.add due last speed
+   fp.sub wait due now
+   fp.lt shorter wait earlier
+-  fp.bits left wait
+-  select.eq left shorter 0 remaining left
+-  call save_remaining frame left ?
+-done:
++  fp.bits proposed wait
++  select.eq remainder shorter 0 remaining proposed
++  set published 1
+   return ok
+ end
+diff --git a/ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h b/ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h
+index b90594553..f39368ff2 100644
+--- a/ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h
++++ b/ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h
+@@ -3,16 +3,17 @@
+ #define VIVE_FFPLAY_VISUAL_TIMING_H
+ #include <stdbool.h>
+ #include <stdint.h>
++
+ bool vive_play_visual_interval(uint64_t milliseconds, uint64_t *seconds);
+-bool vive_play_visual_refresh(uint64_t frame);
++bool vive_play_visual_refresh(uint64_t frame, uint64_t disabled, uint64_t video, uint64_t audio,
++                              uint64_t *published, uint64_t *remaining);
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+ #endif
+-bool vive_ffplay_vis_mode(uint64_t frame, uint64_t *disabled, uint64_t *video, uint64_t *audio);
+-bool vive_ffplay_vis_clock(uint64_t frame, uint64_t *usecs, uint64_t *previous, uint64_t *interval, uint64_t *forced);
+-bool vive_ffplay_vis_present(uint64_t frame, uint64_t now);
+-bool vive_ffplay_vis_deadline(uint64_t frame, uint64_t *previous, uint64_t *interval, uint64_t *remaining);
+-bool vive_ffplay_vis_remaining(uint64_t frame, uint64_t remainder);
++bool vive_ffplay_vis_clock(uint64_t frame, uint64_t *usecs, uint64_t *previous,
++                           uint64_t *interval, uint64_t *forced);
++bool vive_ffplay_vis_display(uint64_t frame, uint64_t draw, uint64_t now, uint64_t *current,
++                             uint64_t *interval, uint64_t *remaining);
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility pop
+ #endif

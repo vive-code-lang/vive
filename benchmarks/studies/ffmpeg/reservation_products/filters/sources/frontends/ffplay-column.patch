@@ -1,0 +1,416 @@
+diff --git a/ports/ffmpeg/play/spectrum_column/build.py b/ports/ffmpeg/play/spectrum_column/build.py
+new file mode 100644
+index 000000000..25aef3df9
+--- /dev/null
++++ b/ports/ffmpeg/play/spectrum_column/build.py
+@@ -0,0 +1,33 @@
++"""Build the original FFplay RDFT display column."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'column.vive').resolve()
++    header = 'vive_ffplay_spectrum_column.h'
++    adapter = 'ffplay_spectrum_column_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_spectrum_color',), ()),
++             (source, ('play_spectrum_column', 'play_spectrum_render'), (source,))]
++    # FFplay uses -fno-signed-zeros. Keep the FP column in its normal Core object.
++    local = [(source, ('play_spectrum_render',), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_SPECTRUM_COLUMN_ROOTS', header, local)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_spectrum_column.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('spectrum-column', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/spectrum_column/column.vive b/ports/ffmpeg/play/spectrum_column/column.vive
+new file mode 100644
+index 000000000..410919aa7
+--- /dev/null
++++ b/ports/ffmpeg/play/spectrum_column/column.vive
+@@ -0,0 +1,134 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
++
++private foreign trusted nounwind proc root c vive_ffplay_spectrum_root in bits:word result?:word ok = result err =
++private foreign trusted nounwind proc hypotenuse c vive_ffplay_spectrum_hypot in real:word imaginary:word result?:word ok = result err =
++private foreign trusted nounwind proc level c vive_ffplay_spectrum_level in bits:word result?:word ok = result err =
++private foreign trusted nounwind proc lock c vive_ffplay_spectrum_lock in column:word ok = err =
++private foreign trusted nounwind proc paint c vive_ffplay_spectrum_paint in column:word ok = err =
++private foreign trusted nounwind proc unlock c vive_ffplay_spectrum_unlock in column:word ok = err =
++private foreign trusted nounwind proc present c vive_ffplay_spectrum_present in column:word ok = err =
++private foreign trusted nounwind proc running c vive_ffplay_spectrum_running in column:word ok = err =
++private foreign trusted nounwind proc advance c vive_ffplay_spectrum_advance in column:word ok = err =
++
++# AVComplexFloat stores consecutive real and imaginary binary32 words.
++private proc spectrum_bin in data:bytes offset:word big:word real?:word imaginary?:word ok = real imaginary err =
++  locals pair:word
++  eq big 0 -> little network
++little: bytes.read pair data offset u64le ?
++  and real pair 0xffffffff
++  shr imaginary pair 32
++  return ok
++network: bytes.read pair data offset u64be ?
++  shr real pair 32
++  and imaginary pair 0xffffffff
++  return ok
++end
++
++# The first channel squares and adds in binary32 before the native sqrt.
++# The second uses the original double hypot on both binary32 inputs.
++private proc spectrum_intensity in magnitude:word weight:f64 result?:word ok = result err =
++  locals x:f64 bits:word
++  fp.from_bits x magnitude
++  fp.mul x weight x
++  fp.bits bits x
++  call level bits result ?
++  return ok
++end
++
++# Pack the two separately saturated channel levels into FFplay's RGB word.
++proc play_spectrum_color in left:word right:word result?:word ok = result err =
++  locals a:word b:word rgb:word green:word blue:word
++  select.lt a left 255 left 255
++  select.lt b right 255 right 255
++  shl rgb a 16
++  shl green b 8
++  add rgb rgb green
++  add blue a b
++  shr blue blue 1
++  add result rgb blue
++  return ok
++end
++
++proc play_spectrum_column in left:bytes right:bytes pixels:mutbytes height:word pitch:word frequencies:word channels:word big:word ok = err =
++  locals extent:word room:word dst:word offset:word row:word real?:word imaginary?:word
++  locals re:f32 im:f32 widesum:f64 weight:f64 one:f64 raw:word magnitude?:word a?:word b?:word
++  locals rgb?:word
++  eq height 0 -> done dimensions
++dimensions: le height frequencies ?
++  le frequencies 0x40000000 ?
++  le 4 pitch ?
++  le pitch 0x7fffffff ?
++  le 1 channels ?
++  le channels 2 ?
++  shl extent height 3
++  bytes.len room left
++  le extent room ?
++  eq channels 2 -> right_room output
++right_room: bytes.len room right
++  le extent room ?
++output: sub dst height 1
++  mul dst dst pitch
++  add extent dst 4
++  bytes.len room pixels
++  le extent room ?
++  fp.of_word weight frequencies
++  fp.bits raw weight
++  call root raw magnitude ?
++  fp.from_bits weight magnitude
++  drop magnitude
++  fp.of_word one 1
++  fp.div weight one weight
++  set row 0
++  set offset 0
++bin: call spectrum_bin left offset big real imaginary ?
++  fp.from_bits re real ?
++  fp.from_bits im imaginary ?
++  drop real
++  drop imaginary
++  fp.mul re re re
++  fp.mul im im im
++  fp.add re re im
++  fp.convert widesum re
++  fp.bits raw widesum
++  call root raw magnitude ?
++  call spectrum_intensity magnitude weight a ?
++  drop magnitude
++  eq channels 2 -> stereo mono
++stereo: call spectrum_bin right offset big real imaginary ?
++  call hypotenuse real imaginary magnitude ?
++  drop real
++  drop imaginary
++  call spectrum_intensity magnitude weight b ?
++  drop magnitude
++  jump color
++mono: set b a
++color: call play_spectrum_color a b rgb ?
++  drop a
++  drop b
++  eq big 0 -> little network
++little: bytes.write pixels dst u32le rgb ?
++  jump next
++network: bytes.write pixels dst u32be rgb ?
++next: drop rgb
++  add row row 1
++  eq row height -> done remaining
++remaining: sub dst dst pitch
++  add offset offset 8
++  jump bin
++done: return ok
++end
++
++# A texture lock refusal still permits the renderer to present the previous
++# texture. Only an acquired lock is released. Pause holds its column.
++proc play_spectrum_render in column:word ready:word ok = err =
++  eq ready 0 -> position acquire
++acquire: call lock column -> draw show
++draw: call paint column -> release release
++release: call unlock column ?
++show: call present column ?
++position: call running column -> step done
++step: call advance column ?
++done: return ok
++end
+diff --git a/ports/ffmpeg/play/spectrum_column/ffmpeg.patch b/ports/ffmpeg/play/spectrum_column/ffmpeg.patch
+new file mode 100644
+index 000000000..c26e093fd
+--- /dev/null
++++ b/ports/ffmpeg/play/spectrum_column/ffmpeg.patch
+@@ -0,0 +1,109 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-spectrum-column use checked FFplay RDFT display column [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_spectrum_column"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_spectrum_column && { require libvive_ffplay_spectrum_column vive_ffplay_spectrum_column.h vive_play_spectrum_color -lvive_ffplay_spectrum_column;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_spectrum_column_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -1100,4 +1100,23 @@
++ 
+++static av_always_inline void spectrum_native_column(const AVComplexFloat *left, const AVComplexFloat *right,
+++                                                    uint32_t *pixels, int pitch, int height,
+++                                                    int nb_freq, int channels)
+++{
+++    pitch >>= 2;
+++    for (int y = 0; y < height; y++) {
+++        double w = 1 / sqrt(nb_freq);
+++        int a = sqrt(w * sqrt(left[y].re * left[y].re + left[y].im * left[y].im));
+++        int b = channels == 2 ? sqrt(w * hypot(right[y].re, right[y].im)) : a;
+++        a = FFMIN(a, 255);
+++        b = FFMIN(b, 255);
+++        pixels[(size_t)(height - y - 1) * pitch] = (a << 16) + (b << 8) + ((a+b) >> 1);
+++    }
+++}
+++
+++#if CONFIG_LIBVIVE_FFPLAY_SPECTRUM_COLUMN
+++#include "ffplay_spectrum_column_vive.h"
+++#endif
+++
++ static void video_audio_display(VideoState *s)
++ {
++     int i, i_start, x, y1, y, ys, delay, n, nb_display_channels;
++@@ -1185,4 +1204,7 @@
++     } else {
++         int err = 0;
+++#if CONFIG_LIBVIVE_FFPLAY_SPECTRUM_COLUMN
+++        FFplaySpectrumColumn column = { .player = s };
+++#endif
++         if (realloc_texture(&s->vis_texture, SDL_PIXELFORMAT_ARGB8888, s->width, s->height, SDL_BLENDMODE_NONE, 1) < 0)
++             return;
++@@ -1202,7 +1224,10 @@
++                              0, 1 << rdft_bits, &rdft_scale, 0);
++         }
++-        if (err < 0 || !s->rdft_data) {
+++        if (err < 0 || !s->real_data || !s->rdft_data || !s->rdft) {
+++            av_tx_uninit(&s->rdft);
+++            av_freep(&s->real_data);
+++            av_freep(&s->rdft_data);
++             av_log(NULL, AV_LOG_ERROR, "Failed to allocate buffers for RDFT, switching to waves display\n");
++             s->show_mode = SHOW_MODE_WAVES;
++         } else {
++             float *data_in[2];
++@@ -1210,4 +1235,6 @@
++             SDL_Rect rect = {.x = s->xpos, .y = 0, .w = 1, .h = s->height};
+++#if !CONFIG_LIBVIVE_FFPLAY_SPECTRUM_COLUMN
++             uint32_t *pixels;
++             int pitch;
+++#endif
++             for (ch = 0; ch < nb_display_channels; ch++) {
++@@ -1226,25 +1253,27 @@
++                 data[ch][nb_freq].re = 0;
++             }
+++#if CONFIG_LIBVIVE_FFPLAY_SPECTRUM_COLUMN
+++            column.left = data[0];
+++            column.right = nb_display_channels == 2 ? data[1] : data[0];
+++            column.frequencies = nb_freq;
+++            column.channels = nb_display_channels;
+++            column.rect = rect;
+++#else
++             /* Least efficient way to do this, we should of course
++              * directly access it but it is more than fast enough. */
++             if (!SDL_LockTexture(s->vis_texture, &rect, (void **)&pixels, &pitch)) {
++-                pitch >>= 2;
++-                pixels += pitch * s->height;
++-                for (y = 0; y < s->height; y++) {
++-                    double w = 1 / sqrt(nb_freq);
++-                    int a = sqrt(w * sqrt(data[0][y].re * data[0][y].re + data[0][y].im * data[0][y].im));
++-                    int b = (nb_display_channels == 2 ) ? sqrt(w * hypot(data[1][y].re, data[1][y].im))
++-                                                        : a;
++-                    a = FFMIN(a, 255);
++-                    b = FFMIN(b, 255);
++-                    pixels -= pitch;
++-                    *pixels = (a << 16) + (b << 8) + ((a+b) >> 1);
++-                }
+++                spectrum_native_column(data[0], nb_display_channels == 2 ? data[1] : data[0],
+++                                       pixels, pitch, s->height, nb_freq, nb_display_channels);
++                 SDL_UnlockTexture(s->vis_texture);
++             }
++             SDL_RenderCopy(renderer, s->vis_texture, NULL, NULL);
+++#endif
++         }
+++#if CONFIG_LIBVIVE_FFPLAY_SPECTRUM_COLUMN
+++        vive_play_spectrum_render((uintptr_t)&column, column.left != NULL);
+++#else
++         if (!s->paused)
++             s->xpos++;
+++#endif
++     }
++ }
+diff --git a/ports/ffmpeg/play/spectrum_column/ffplay_spectrum_column_vive.h b/ports/ffmpeg/play/spectrum_column/ffplay_spectrum_column_vive.h
+new file mode 100644
+index 000000000..020223bd0
+--- /dev/null
++++ b/ports/ffmpeg/play/spectrum_column/ffplay_spectrum_column_vive.h
+@@ -0,0 +1,87 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_SPECTRUM_COLUMN_ROOTS
++#define VIVE_FFPLAY_SPECTRUM_COLUMN_ROOTS <vive_ffplay_spectrum_column.h>
++#endif
++#include VIVE_FFPLAY_SPECTRUM_COLUMN_ROOTS
++#include "libavutil/intfloat.h"
++
++typedef struct FFplaySpectrumColumn {
++    VideoState *player;
++    const AVComplexFloat *left;
++    const AVComplexFloat *right;
++    int frequencies;
++    int channels;
++    SDL_Rect rect;
++    void *pixels;
++    int pitch;
++} FFplaySpectrumColumn;
++
++static FFplaySpectrumColumn *spectrum_column(uint64_t id)
++{
++    return (FFplaySpectrumColumn *)(uintptr_t)id;
++}
++
++bool vive_ffplay_spectrum_root(uint64_t bits, uint64_t *result)
++{
++    *result = av_double2int(sqrt(av_int2double(bits)));
++    return true;
++}
++
++bool vive_ffplay_spectrum_hypot(uint64_t real, uint64_t imaginary, uint64_t *result)
++{
++    *result = av_double2int(hypot(av_int2float(real), av_int2float(imaginary)));
++    return true;
++}
++
++bool vive_ffplay_spectrum_level(uint64_t bits, uint64_t *result)
++{
++    /* Keep the target's truncating conversion and its floating-point flags. */
++    *result = (unsigned)(int)sqrt(av_int2double(bits));
++    return true;
++}
++
++bool vive_ffplay_spectrum_lock(uint64_t id)
++{
++    FFplaySpectrumColumn *column = spectrum_column(id);
++    return SDL_LockTexture(column->player->vis_texture, &column->rect,
++                           &column->pixels, &column->pitch) == 0;
++}
++
++bool vive_ffplay_spectrum_paint(uint64_t id)
++{
++    FFplaySpectrumColumn *column = spectrum_column(id);
++    int height = column->rect.h;
++    size_t pitch = (column->pitch >> 2) * sizeof(uint32_t);
++    size_t span = height ? (height - 1) * pitch + sizeof(uint32_t) : 0;
++    size_t bins = (size_t)height * sizeof(AVComplexFloat);
++    if (!vive_play_spectrum_column((const uint8_t *)column->left, bins,
++                                   (const uint8_t *)column->right, bins, column->pixels, span,
++                                   height, pitch, column->frequencies, column->channels, HAVE_BIGENDIAN))
++        spectrum_native_column(column->left, column->right, column->pixels, column->pitch,
++                               height, column->frequencies, column->channels);
++    return true;
++}
++
++bool vive_ffplay_spectrum_unlock(uint64_t id)
++{
++    SDL_UnlockTexture(spectrum_column(id)->player->vis_texture);
++    return true;
++}
++
++bool vive_ffplay_spectrum_present(uint64_t id)
++{
++    SDL_RenderCopy(renderer, spectrum_column(id)->player->vis_texture, NULL, NULL);
++    return true;
++}
++
++bool vive_ffplay_spectrum_running(uint64_t id)
++{
++    return !spectrum_column(id)->player->paused;
++}
++
++bool vive_ffplay_spectrum_advance(uint64_t id)
++{
++    spectrum_column(id)->player->xpos++;
++    return true;
++}
+diff --git a/ports/ffmpeg/play/spectrum_column/vive_ffplay_spectrum_column.h b/ports/ffmpeg/play/spectrum_column/vive_ffplay_spectrum_column.h
+new file mode 100644
+index 000000000..12f2b2264
+--- /dev/null
++++ b/ports/ffmpeg/play/spectrum_column/vive_ffplay_spectrum_column.h
+@@ -0,0 +1,23 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_SPECTRUM_COLUMN_H
++#define VIVE_FFPLAY_SPECTRUM_COLUMN_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_spectrum_color(uint64_t, uint64_t, uint64_t *);
++bool vive_play_spectrum_render(uint64_t, uint64_t);
++#endif
++bool vive_play_spectrum_column(const uint8_t *, size_t, const uint8_t *, size_t,
++                               uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_ffplay_spectrum_root(uint64_t, uint64_t *);
++bool vive_ffplay_spectrum_hypot(uint64_t, uint64_t, uint64_t *);
++bool vive_ffplay_spectrum_level(uint64_t, uint64_t *);
++bool vive_ffplay_spectrum_lock(uint64_t);
++bool vive_ffplay_spectrum_paint(uint64_t);
++bool vive_ffplay_spectrum_unlock(uint64_t);
++bool vive_ffplay_spectrum_present(uint64_t);
++bool vive_ffplay_spectrum_running(uint64_t);
++bool vive_ffplay_spectrum_advance(uint64_t);
++#endif

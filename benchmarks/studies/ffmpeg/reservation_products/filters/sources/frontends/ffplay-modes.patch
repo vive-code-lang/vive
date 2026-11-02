@@ -1,0 +1,237 @@
+diff --git a/ports/ffmpeg/play/mode_options/build.py b/ports/ffmpeg/play/mode_options/build.py
+new file mode 100644
+index 000000000..a1430e264
+--- /dev/null
++++ b/ports/ffmpeg/play/mode_options/build.py
+@@ -0,0 +1,31 @@
++"""Build the original FFplay clock and display mode options."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'modes.vive').resolve()
++    header = 'vive_ffplay_mode_options.h'
++    adapter = 'ffplay_mode_options_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_mode_name',), ()),
++             (source, ('play_mode_sync', 'play_mode_show'), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_MODE_OPTIONS_ROOTS', header, roots)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_mode_options.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('mode_options', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/mode_options/ffmpeg.patch b/ports/ffmpeg/play/mode_options/ffmpeg.patch
+new file mode 100644
+index 000000000..f53752a06
+--- /dev/null
++++ b/ports/ffmpeg/play/mode_options/ffmpeg.patch
+@@ -0,0 +1,66 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-mode-options use checked FFplay clock and display options [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_mode_options"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_mode_options && { require libvive_ffplay_mode_options vive_ffplay_mode_options.h vive_play_mode_name -lvive_ffplay_mode_options;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_mode_options_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -3667,14 +3667,24 @@
+++#if CONFIG_LIBVIVE_FFPLAY_MODE_OPTIONS
+++#include "ffplay_mode_options_vive.h"
+++#endif
+++
++ static int opt_sync(void *optctx, const char *opt, const char *arg)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_MODE_OPTIONS
+++    vive_play_mode_sync((const uint8_t *)arg, av_strnlen(arg, 6),
+++                        (uintptr_t)opt, (uintptr_t)arg);
+++    return 0;
+++#else
++     if (!strcmp(arg, "audio"))
++         av_sync_type = AV_SYNC_AUDIO_MASTER;
++     else if (!strcmp(arg, "video"))
++         av_sync_type = AV_SYNC_VIDEO_MASTER;
++     else if (!strcmp(arg, "ext"))
++         av_sync_type = AV_SYNC_EXTERNAL_CLOCK;
++     else {
++         av_log(NULL, AV_LOG_ERROR, "Unknown value for %s: %s\n", opt, arg);
++         exit(1);
++     }
++     return 0;
+++#endif
++ }
++@@ -3682,15 +3692,22 @@
++ static int opt_show_mode(void *optctx, const char *opt, const char *arg)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_MODE_OPTIONS
+++    uint64_t result;
+++    vive_play_mode_show((const uint8_t *)arg, av_strnlen(arg, 6),
+++                        (uintptr_t)opt, (uintptr_t)arg, &result);
+++    return (int)(int64_t)result;
+++#else
++     show_mode = !strcmp(arg, "video") ? SHOW_MODE_VIDEO :
++                 !strcmp(arg, "waves") ? SHOW_MODE_WAVES :
++                 !strcmp(arg, "rdft" ) ? SHOW_MODE_RDFT  : SHOW_MODE_NONE;
++ 
++     if (show_mode == SHOW_MODE_NONE) {
++         double num;
++         int ret = parse_number(opt, arg, OPT_TYPE_INT, 0, SHOW_MODE_NB-1, &num);
++         if (ret < 0)
++             return ret;
++         show_mode = num;
++     }
++     return 0;
+++#endif
++ }
+diff --git a/ports/ffmpeg/play/mode_options/ffplay_mode_options_vive.h b/ports/ffmpeg/play/mode_options/ffplay_mode_options_vive.h
+new file mode 100644
+index 000000000..f1658c1ec
+--- /dev/null
++++ b/ports/ffmpeg/play/mode_options/ffplay_mode_options_vive.h
+@@ -0,0 +1,35 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_MODE_OPTIONS_ROOTS
++#define VIVE_FFPLAY_MODE_OPTIONS_ROOTS <vive_ffplay_mode_options.h>
++#endif
++#include VIVE_FFPLAY_MODE_OPTIONS_ROOTS
++
++bool vive_ffplay_mode_sync(uint64_t mode)
++{
++    av_sync_type = mode;
++    return true;
++}
++
++bool vive_ffplay_mode_unknown(uint64_t option, uint64_t value)
++{
++    av_log(NULL, AV_LOG_ERROR, "Unknown value for %s: %s\n",
++           (const char *)(uintptr_t)option, (const char *)(uintptr_t)value);
++    exit(1);
++}
++
++bool vive_ffplay_mode_show(uint64_t mode)
++{
++    show_mode = (int)(int64_t)mode;
++    return true;
++}
++
++bool vive_ffplay_mode_number(uint64_t option, uint64_t value, uint64_t *status, uint64_t *mode)
++{
++    double num;
++    int ret = parse_number((const char *)(uintptr_t)option, (const char *)(uintptr_t)value,
++                           OPT_TYPE_INT, 0, SHOW_MODE_NB - 1, &num);
++    *status = ret;
++    *mode = ret < 0 ? 0 : (int)num;
++    return true;
++}
+diff --git a/ports/ffmpeg/play/mode_options/modes.vive b/ports/ffmpeg/play/mode_options/modes.vive
+new file mode 100644
+index 000000000..7243fceed
+--- /dev/null
++++ b/ports/ffmpeg/play/mode_options/modes.vive
+@@ -0,0 +1,58 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import ../../../../core/std/ascii_prefix.vive
++
++proc play_mode_name in text:bytes name:bytes ok = err =
++  locals length:word expected:word hit:word
++  bytes.len length text
++  bytes.len expected name
++  set hit 0
++  eq length expected -> compare different
++compare: call ascii_prefix text 0 name 0 hit ?
++  eq hit 0 -> different equal
++equal:
++  return ok
++different:
++  return err
++end
++
++private foreign trusted nounwind proc sync_mode c vive_ffplay_mode_sync in mode:word ok = err =
++private foreign trusted nounwind proc unknown_sync c vive_ffplay_mode_unknown in option:word value:word ok = err =
++private foreign trusted nounwind proc show_mode c vive_ffplay_mode_show in mode:word ok = err =
++private foreign trusted nounwind proc parse_mode c vive_ffplay_mode_number in option:word value:word status?:word mode?:word ok = status mode err =
++
++proc play_mode_sync in text:bytes option:word value:word ok = err =
++  call play_mode_name text "audio" -> audio video_name
++video_name: call play_mode_name text "video" -> video external_name
++external_name: call play_mode_name text "ext" -> external unknown
++audio: call sync_mode 0 ?
++  return ok
++video: call sync_mode 1 ?
++  return ok
++external: call sync_mode 2 ?
++  return ok
++unknown: call unknown_sync option value ?
++  return ok
++end
++
++proc play_mode_show in text:bytes option:word value:word result?:word ok = result err =
++  locals status?:word number?:word
++  call play_mode_name text "video" -> video waves_name
++waves_name: call play_mode_name text "waves" -> waves rdft_name
++rdft_name: call play_mode_name text "rdft" -> rdft numeric
++video: call show_mode 0 ?
++  jump accepted
++waves: call show_mode 1 ?
++  jump accepted
++rdft: call show_mode 2 ?
++  jump accepted
++# FFplay publishes SHOW_MODE_NONE before the native numeric parser can fail.
++numeric: call show_mode 0xffffffffffffffff ?
++  call parse_mode option value status number ?
++  eq status 0 -> publish failed
++publish: call show_mode number ?
++accepted: set result 0
++  return ok
++failed: set result status
++  return ok
++end
+diff --git a/ports/ffmpeg/play/mode_options/vive_ffplay_mode_options.h b/ports/ffmpeg/play/mode_options/vive_ffplay_mode_options.h
+new file mode 100644
+index 000000000..0a9206325
+--- /dev/null
++++ b/ports/ffmpeg/play/mode_options/vive_ffplay_mode_options.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_MODE_OPTIONS_H
++#define VIVE_FFPLAY_MODE_OPTIONS_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_mode_name(const uint8_t *, size_t, const uint8_t *, size_t);
++bool vive_play_mode_sync(const uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_play_mode_show(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++#endif
++bool vive_ffplay_mode_sync(uint64_t);
++bool vive_ffplay_mode_unknown(uint64_t, uint64_t);
++bool vive_ffplay_mode_show(uint64_t);
++bool vive_ffplay_mode_number(uint64_t, uint64_t, uint64_t *, uint64_t *);
++#endif

@@ -1,0 +1,70 @@
+{
+  "pump": {
+    "audio_reference": {
+      "bytes": 186112,
+      "sha256": "84b518030136f60008992f5b436dce5b294254c1a54f3d92d343a21258d638cd"
+    },
+    "video_reference": {
+      "bytes": 294912,
+      "sha256": "4fe9cb1c16f9ae7db43bda5470fa7efff6af4e5f6122166092e7977488715451"
+    },
+    "audio_observed_active_frames": 46336,
+    "video_frame_bytes": 24576,
+    "video_distinct_frames": [
+      "c84c560e5b77834e9007132a4239a616621c711a92c1c33579b049844f43de98",
+      "2e3b73fe2e7b7d9beba247cdf0f7b002b2938f66c6a8d1d70a0347a725d49db3",
+      "0569f3481f9d32d0bb1ecad50fd61e0589e9fe1df880d0a5e76df5b475cd1624",
+      "f2effd2410204b558478c7d56636bf0eea899b4a1e959bd88ddd3297938eb8ba",
+      "c84c560e5b77834e9007132a4239a616621c711a92c1c33579b049844f43de98",
+      "2e3b73fe2e7b7d9beba247cdf0f7b002b2938f66c6a8d1d70a0347a725d49db3",
+      "0569f3481f9d32d0bb1ecad50fd61e0589e9fe1df880d0a5e76df5b475cd1624",
+      "f2effd2410204b558478c7d56636bf0eea899b4a1e959bd88ddd3297938eb8ba"
+    ]
+  },
+  "front": {
+    "guest_trace": {
+      "bytes": 43943,
+      "sha256": "dee77213a707da089e0c03cdf190c67da56bdfc75056455efe66709eae356989"
+    },
+    "guest_pixels": {
+      "bytes": 278528,
+      "sha256": "0e259d0b24c16a10b2c51386f88eae3b22963c9f619f838dbbc4f3b16e09720f"
+    },
+    "ordinary_trace": {
+      "bytes": 43943,
+      "sha256": "14f310c20d7ff89333935ed95409413556718d749d7f0e1d958cfd99de9c757b"
+    },
+    "ordinary_pixels": {
+      "bytes": 278528,
+      "sha256": "0e259d0b24c16a10b2c51386f88eae3b22963c9f619f838dbbc4f3b16e09720f"
+    }
+  },
+  "callback": {
+    "ordinary_trace": {
+      "bytes": 19678,
+      "sha256": "06a4516a45f451713b841cce9a5f02c740e2a0e1be264702a9dba8ce720b91d7"
+    },
+    "guest_trace": {
+      "bytes": 19246,
+      "sha256": "385ec75aee6653c377400b18063a658c94cac0aedcfa7a7cfb1d909ccf5090fc"
+    },
+    "ordinary_pcm": {
+      "bytes": 17904,
+      "sha256": "7f54a7ccd8c446a742663ab7851a2fa6a814b96138e759a443760fc865983712"
+    },
+    "guest_pcm": {
+      "bytes": 17904,
+      "sha256": "ed2a4f2b6f2edf8b7a392c6193143b2298ec2a6c47dbf40adcaf34c956bccb53"
+    }
+  },
+  "spectrum": {
+    "captured_bins": {
+      "bytes": 24960,
+      "sha256": "bea92ace040cae2e0c4558b7c5994e9bc3335b03a881fb1cfc92dd1f08590c7c"
+    },
+    "columns": {
+      "bytes": 6144,
+      "sha256": "c4b9e028aeff900447f9b71abb7c86cf42db6dd82405ee66776fe126ffd2630c"
+    }
+  }
+}

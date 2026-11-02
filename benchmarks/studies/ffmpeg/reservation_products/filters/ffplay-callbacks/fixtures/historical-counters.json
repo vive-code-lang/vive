@@ -1,0 +1,2363 @@
+{
+  "original_reservation": "work/2026-10-29/ffplay-f89-ffplay-frontends/payloads",
+  "source_tree": "Git and official FFmpeg 8.1.1 releases",
+  "scope": "Original selected-process Callgrind observations, in their saved physical work units. Repeated rounds remain separate where the original report retains them.",
+  "groups": [
+    {
+      "stage": "S36 clock",
+      "ffmpeg_origin": "git",
+      "original_payload": "ffplay-s36-visual-timing-git",
+      "observations": [
+        {
+          "member": "records/count.json",
+          "arm": "off",
+          "operation": "exact visual clock",
+          "work": "24 real refresh calls",
+          "guest_instructions": [
+            2104
+          ]
+        },
+        {
+          "member": "records/count.json",
+          "arm": "off",
+          "operation": "rounding control",
+          "work": "186 clock states with role-specific guest output",
+          "guest_instructions": [
+            15814
+          ]
+        },
+        {
+          "member": "records/count.json",
+          "arm": "on",
+          "operation": "exact visual clock",
+          "work": "24 real refresh calls",
+          "guest_instructions": [
+            7388
+          ]
+        },
+        {
+          "member": "records/count.json",
+          "arm": "on",
+          "operation": "rounding control",
+          "work": "186 clock states with role-specific guest output",
+          "guest_instructions": [
+            28680
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S36 clock",
+      "ffmpeg_origin": "official",
+      "original_payload": "ffplay-s36-visual-timing-official",
+      "observations": [
+        {
+          "member": "records/count.json",
+          "arm": "off",
+          "operation": "exact visual clock",
+          "work": "24 real refresh calls",
+          "guest_instructions": [
+            2104
+          ]
+        },
+        {
+          "member": "records/count.json",
+          "arm": "off",
+          "operation": "rounding control",
+          "work": "186 clock states with role-specific guest output",
+          "guest_instructions": [
+            15814
+          ]
+        },
+        {
+          "member": "records/count.json",
+          "arm": "on",
+          "operation": "exact visual clock",
+          "work": "24 real refresh calls",
+          "guest_instructions": [
+            7388
+          ]
+        },
+        {
+          "member": "records/count.json",
+          "arm": "on",
+          "operation": "rounding control",
+          "work": "186 clock states with role-specific guest output",
+          "guest_instructions": [
+            28680
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S38 retirement",
+      "ffmpeg_origin": "git",
+      "original_payload": "ffplay-s38-subtitle-retirement-git",
+      "observations": [
+        {
+          "member": "records/cost/result.json",
+          "arm": "off",
+          "operation": "physical PGS retirement",
+          "work": "first retirement, two SDL rectangles",
+          "guest_instructions": [
+            319920
+          ]
+        },
+        {
+          "member": "records/cost/result.json",
+          "arm": "on",
+          "operation": "physical PGS retirement",
+          "work": "first retirement, two SDL rectangles",
+          "guest_instructions": [
+            319967
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S38 retirement",
+      "ffmpeg_origin": "official",
+      "original_payload": "ffplay-s38-subtitle-retirement-official",
+      "observations": [
+        {
+          "member": "records/cost/result.json",
+          "arm": "off",
+          "operation": "physical PGS retirement",
+          "work": "first retirement, two SDL rectangles",
+          "guest_instructions": [
+            319920
+          ]
+        },
+        {
+          "member": "records/cost/result.json",
+          "arm": "on",
+          "operation": "physical PGS retirement",
+          "work": "first retirement, two SDL rectangles",
+          "guest_instructions": [
+            319967
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S34 scalar",
+      "ffmpeg_origin": "git",
+      "original_payload": "r43-scalar-24-columns-git",
+      "observations": [
+        {
+          "member": "records/cost.json",
+          "arm": "stock",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            145536
+          ]
+        },
+        {
+          "member": "records/cost.json",
+          "arm": "earlier",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            450650
+          ]
+        },
+        {
+          "member": "records/cost.json",
+          "arm": "scalar",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            319658
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S34 scalar",
+      "ffmpeg_origin": "official",
+      "original_payload": "r43-scalar-24-columns-official",
+      "observations": [
+        {
+          "member": "records/cost.json",
+          "arm": "stock",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            145548
+          ]
+        },
+        {
+          "member": "records/cost.json",
+          "arm": "earlier",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            450662
+          ]
+        },
+        {
+          "member": "records/cost.json",
+          "arm": "scalar",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            319670
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S36 compact",
+      "ffmpeg_origin": "git",
+      "original_payload": "r45-267483de-ffplay-h264-original-git",
+      "observations": [
+        {
+          "member": "records/regional/count.json",
+          "arm": "off",
+          "operation": "exact visual clock",
+          "work": "24 real refresh calls",
+          "guest_instructions": [
+            2104
+          ]
+        },
+        {
+          "member": "records/regional/count.json",
+          "arm": "off",
+          "operation": "rounding control",
+          "work": "186 clock states with role-specific guest output",
+          "guest_instructions": [
+            15814
+          ]
+        },
+        {
+          "member": "records/regional/count.json",
+          "arm": "on",
+          "operation": "exact visual clock",
+          "work": "24 real refresh calls",
+          "guest_instructions": [
+            6648
+          ]
+        },
+        {
+          "member": "records/regional/count.json",
+          "arm": "on",
+          "operation": "rounding control",
+          "work": "186 clock states with role-specific guest output",
+          "guest_instructions": [
+            29294
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S36 compact",
+      "ffmpeg_origin": "official",
+      "original_payload": "r45-267483de-ffplay-h264-original-official",
+      "observations": [
+        {
+          "member": "records/regional/count.json",
+          "arm": "off",
+          "operation": "exact visual clock",
+          "work": "24 real refresh calls",
+          "guest_instructions": [
+            2104
+          ]
+        },
+        {
+          "member": "records/regional/count.json",
+          "arm": "off",
+          "operation": "rounding control",
+          "work": "186 clock states with role-specific guest output",
+          "guest_instructions": [
+            15814
+          ]
+        },
+        {
+          "member": "records/regional/count.json",
+          "arm": "on",
+          "operation": "exact visual clock",
+          "work": "24 real refresh calls",
+          "guest_instructions": [
+            6648
+          ]
+        },
+        {
+          "member": "records/regional/count.json",
+          "arm": "on",
+          "operation": "rounding control",
+          "work": "186 clock states with role-specific guest output",
+          "guest_instructions": [
+            29294
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S24",
+      "ffmpeg_origin": "git",
+      "original_payload": "s24-yuv-color-mode-git",
+      "observations": [
+        {
+          "member": "records/first/routing/baseline/ir-cached/result.json",
+          "arm": "baseline",
+          "operation": "cached",
+          "work": "2048 cached software 96x64 center=ffdb2983 state=8192",
+          "guest_instructions": [
+            78160760
+          ]
+        },
+        {
+          "member": "records/first/routing/baseline/ir-fresh/result.json",
+          "arm": "baseline",
+          "operation": "fresh",
+          "work": "256 fresh software 96x64 center=ffdb2983 state=1024",
+          "guest_instructions": [
+            17533853
+          ]
+        },
+        {
+          "member": "records/first/routing/baseline/ir-mode/result.json",
+          "arm": "baseline",
+          "operation": "mode",
+          "work": "32768 selects /32768 resets / sum=144384",
+          "guest_instructions": [
+            4949878
+          ]
+        },
+        {
+          "member": "records/first/routing/local/ir-cached/result.json",
+          "arm": "local",
+          "operation": "cached",
+          "work": "2048 cached software 96x64 center=ffdb2983 state=8192",
+          "guest_instructions": [
+            78027640
+          ]
+        },
+        {
+          "member": "records/first/routing/local/ir-fresh/result.json",
+          "arm": "local",
+          "operation": "fresh",
+          "work": "256 fresh software 96x64 center=ffdb2983 state=1024",
+          "guest_instructions": [
+            17517213
+          ]
+        },
+        {
+          "member": "records/first/routing/local/ir-mode/result.json",
+          "arm": "local",
+          "operation": "mode",
+          "work": "32768 selects /32768 resets / sum=144384",
+          "guest_instructions": [
+            2110342
+          ]
+        },
+        {
+          "member": "records/first/routing/native/ir-cached/result.json",
+          "arm": "native",
+          "operation": "cached",
+          "work": "2048 cached software 96x64 center=ffdb2983 state=8192",
+          "guest_instructions": [
+            77958008
+          ]
+        },
+        {
+          "member": "records/first/routing/native/ir-fresh/result.json",
+          "arm": "native",
+          "operation": "fresh",
+          "work": "256 fresh software 96x64 center=ffdb2983 state=1024",
+          "guest_instructions": [
+            17504157
+          ]
+        },
+        {
+          "member": "records/first/routing/native/ir-mode/result.json",
+          "arm": "native",
+          "operation": "mode",
+          "work": "32768 selects /32768 resets / sum=144384",
+          "guest_instructions": [
+            2069366
+          ]
+        },
+        {
+          "member": "records/first/routing/split/ir-cached/result.json",
+          "arm": "split",
+          "operation": "cached",
+          "work": "2048 cached software 96x64 center=ffdb2983 state=8192",
+          "guest_instructions": [
+            78134136
+          ]
+        },
+        {
+          "member": "records/first/routing/split/ir-fresh/result.json",
+          "arm": "split",
+          "operation": "fresh",
+          "work": "256 fresh software 96x64 center=ffdb2983 state=1024",
+          "guest_instructions": [
+            17532061
+          ]
+        },
+        {
+          "member": "records/first/routing/split/ir-mode/result.json",
+          "arm": "split",
+          "operation": "mode",
+          "work": "32768 selects /32768 resets / sum=144384",
+          "guest_instructions": [
+            2110342
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S24",
+      "ffmpeg_origin": "official",
+      "original_payload": "s24-yuv-color-mode-official",
+      "observations": [
+        {
+          "member": "records/first/routing/baseline/ir-cached/result.json",
+          "arm": "baseline",
+          "operation": "cached",
+          "work": "2048 cached software 96x64 center=ffdb2983 state=8192",
+          "guest_instructions": [
+            78160760
+          ]
+        },
+        {
+          "member": "records/first/routing/baseline/ir-fresh/result.json",
+          "arm": "baseline",
+          "operation": "fresh",
+          "work": "256 fresh software 96x64 center=ffdb2983 state=1024",
+          "guest_instructions": [
+            17531549
+          ]
+        },
+        {
+          "member": "records/first/routing/baseline/ir-mode/result.json",
+          "arm": "baseline",
+          "operation": "mode",
+          "work": "32768 selects /32768 resets / sum=144384",
+          "guest_instructions": [
+            4949878
+          ]
+        },
+        {
+          "member": "records/first/routing/local/ir-cached/result.json",
+          "arm": "local",
+          "operation": "cached",
+          "work": "2048 cached software 96x64 center=ffdb2983 state=8192",
+          "guest_instructions": [
+            78072696
+          ]
+        },
+        {
+          "member": "records/first/routing/local/ir-fresh/result.json",
+          "arm": "local",
+          "operation": "fresh",
+          "work": "256 fresh software 96x64 center=ffdb2983 state=1024",
+          "guest_instructions": [
+            17522845
+          ]
+        },
+        {
+          "member": "records/first/routing/local/ir-mode/result.json",
+          "arm": "local",
+          "operation": "mode",
+          "work": "32768 selects /32768 resets / sum=144384",
+          "guest_instructions": [
+            2110342
+          ]
+        },
+        {
+          "member": "records/first/routing/native/ir-cached/result.json",
+          "arm": "native",
+          "operation": "cached",
+          "work": "2048 cached software 96x64 center=ffdb2983 state=8192",
+          "guest_instructions": [
+            77958008
+          ]
+        },
+        {
+          "member": "records/first/routing/native/ir-fresh/result.json",
+          "arm": "native",
+          "operation": "fresh",
+          "work": "256 fresh software 96x64 center=ffdb2983 state=1024",
+          "guest_instructions": [
+            17504157
+          ]
+        },
+        {
+          "member": "records/first/routing/native/ir-mode/result.json",
+          "arm": "native",
+          "operation": "mode",
+          "work": "32768 selects /32768 resets / sum=144384",
+          "guest_instructions": [
+            2069366
+          ]
+        },
+        {
+          "member": "records/first/routing/split/ir-cached/result.json",
+          "arm": "split",
+          "operation": "cached",
+          "work": "2048 cached software 96x64 center=ffdb2983 state=8192",
+          "guest_instructions": [
+            78134136
+          ]
+        },
+        {
+          "member": "records/first/routing/split/ir-fresh/result.json",
+          "arm": "split",
+          "operation": "fresh",
+          "work": "256 fresh software 96x64 center=ffdb2983 state=1024",
+          "guest_instructions": [
+            17532061
+          ]
+        },
+        {
+          "member": "records/first/routing/split/ir-mode/result.json",
+          "arm": "split",
+          "operation": "mode",
+          "work": "32768 selects /32768 resets / sum=144384",
+          "guest_instructions": [
+            2110342
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S25",
+      "ffmpeg_origin": "git",
+      "original_payload": "s25-ffplay-initial-window-git",
+      "observations": [
+        {
+          "member": "records/cost/off/result.json",
+          "arm": "off",
+          "operation": "open",
+          "work": "32 opens",
+          "guest_instructions": [
+            172641
+          ]
+        },
+        {
+          "member": "records/cost/off/result.json",
+          "arm": "off",
+          "operation": "empty",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            893199
+          ]
+        },
+        {
+          "member": "records/cost/off/result.json",
+          "arm": "off",
+          "operation": "video",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            5451663
+          ]
+        },
+        {
+          "member": "records/cost/off/result.json",
+          "arm": "off",
+          "operation": "waves",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            7273743
+          ]
+        },
+        {
+          "member": "records/cost/on/result.json",
+          "arm": "on",
+          "operation": "open",
+          "work": "32 opens",
+          "guest_instructions": [
+            172641
+          ]
+        },
+        {
+          "member": "records/cost/on/result.json",
+          "arm": "on",
+          "operation": "empty",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            891407
+          ]
+        },
+        {
+          "member": "records/cost/on/result.json",
+          "arm": "on",
+          "operation": "video",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            5452303
+          ]
+        },
+        {
+          "member": "records/cost/on/result.json",
+          "arm": "on",
+          "operation": "waves",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            7274511
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S25",
+      "ffmpeg_origin": "official",
+      "original_payload": "s25-ffplay-initial-window-official",
+      "observations": [
+        {
+          "member": "records/cost/off/result.json",
+          "arm": "off",
+          "operation": "open",
+          "work": "32 opens",
+          "guest_instructions": [
+            172559
+          ]
+        },
+        {
+          "member": "records/cost/off/result.json",
+          "arm": "off",
+          "operation": "empty",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            893199
+          ]
+        },
+        {
+          "member": "records/cost/off/result.json",
+          "arm": "off",
+          "operation": "video",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            5451663
+          ]
+        },
+        {
+          "member": "records/cost/off/result.json",
+          "arm": "off",
+          "operation": "waves",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            7273743
+          ]
+        },
+        {
+          "member": "records/cost/on/result.json",
+          "arm": "on",
+          "operation": "open",
+          "work": "32 opens",
+          "guest_instructions": [
+            172641
+          ]
+        },
+        {
+          "member": "records/cost/on/result.json",
+          "arm": "on",
+          "operation": "empty",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            891407
+          ]
+        },
+        {
+          "member": "records/cost/on/result.json",
+          "arm": "on",
+          "operation": "video",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            5452303
+          ]
+        },
+        {
+          "member": "records/cost/on/result.json",
+          "arm": "on",
+          "operation": "waves",
+          "work": "128 screen presentations",
+          "guest_instructions": [
+            7274511
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S26",
+      "ffmpeg_origin": "git",
+      "original_payload": "s26-background-git",
+      "observations": [
+        {
+          "member": "records/programs/off/direct-regular/cost.json",
+          "arm": "off",
+          "operation": "tiles",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            11012882
+          ]
+        },
+        {
+          "member": "records/programs/off/direct-regular/cost.json",
+          "arm": "off",
+          "operation": "color",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            2896658
+          ]
+        },
+        {
+          "member": "records/programs/off/direct-regular/cost.json",
+          "arm": "off",
+          "operation": "none",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            17241
+          ]
+        },
+        {
+          "member": "records/programs/on/direct-regular/cost.json",
+          "arm": "on",
+          "operation": "tiles",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            11018072
+          ]
+        },
+        {
+          "member": "records/programs/on/direct-regular/cost.json",
+          "arm": "on",
+          "operation": "color",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            2899416
+          ]
+        },
+        {
+          "member": "records/programs/on/direct-regular/cost.json",
+          "arm": "on",
+          "operation": "none",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            19163
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S26",
+      "ffmpeg_origin": "official",
+      "original_payload": "s26-background-official",
+      "observations": [
+        {
+          "member": "records/programs/off/direct-regular/cost.json",
+          "arm": "off",
+          "operation": "tiles",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            11012892
+          ]
+        },
+        {
+          "member": "records/programs/off/direct-regular/cost.json",
+          "arm": "off",
+          "operation": "color",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            2896658
+          ]
+        },
+        {
+          "member": "records/programs/off/direct-regular/cost.json",
+          "arm": "off",
+          "operation": "none",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            17241
+          ]
+        },
+        {
+          "member": "records/programs/on/direct-regular/cost.json",
+          "arm": "on",
+          "operation": "tiles",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            11018072
+          ]
+        },
+        {
+          "member": "records/programs/on/direct-regular/cost.json",
+          "arm": "on",
+          "operation": "color",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            2899476
+          ]
+        },
+        {
+          "member": "records/programs/on/direct-regular/cost.json",
+          "arm": "on",
+          "operation": "none",
+          "work": "128 background presentations",
+          "guest_instructions": [
+            19163
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S27",
+      "ffmpeg_origin": "git",
+      "original_payload": "s27-bitmap-stage-git",
+      "observations": [
+        {
+          "member": "records/programs/full/off/direct-cost/counts.json",
+          "arm": "off",
+          "operation": "0",
+          "work": "64 bitmap stages",
+          "guest_instructions": [
+            26428936
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/counts.json",
+          "arm": "off",
+          "operation": "1",
+          "work": "64 bitmap stages",
+          "guest_instructions": [
+            50429736
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/counts.json",
+          "arm": "on",
+          "operation": "0",
+          "work": "64 bitmap stages",
+          "guest_instructions": [
+            26429320
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/counts.json",
+          "arm": "on",
+          "operation": "1",
+          "work": "64 bitmap stages",
+          "guest_instructions": [
+            50428840
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S27",
+      "ffmpeg_origin": "official",
+      "original_payload": "s27-bitmap-stage-official",
+      "observations": [
+        {
+          "member": "records/programs/full/off/direct-cost/counts.json",
+          "arm": "off",
+          "operation": "0",
+          "work": "64 bitmap stages",
+          "guest_instructions": [
+            26428936
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/counts.json",
+          "arm": "off",
+          "operation": "1",
+          "work": "64 bitmap stages",
+          "guest_instructions": [
+            50428339
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/counts.json",
+          "arm": "on",
+          "operation": "0",
+          "work": "64 bitmap stages",
+          "guest_instructions": [
+            26429320
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/counts.json",
+          "arm": "on",
+          "operation": "1",
+          "work": "64 bitmap stages",
+          "guest_instructions": [
+            50429864
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S28",
+      "ffmpeg_origin": "git",
+      "original_payload": "s28-cli-options-git",
+      "observations": [
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            83855
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            62526
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            79233
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            259716
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7747648
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            84316
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            86027
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            181515
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2024462
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7772681
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            77199
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            62526
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            248964
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7738688
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            77660
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            86027
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2016270
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7765769
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S28",
+      "ffmpeg_origin": "official",
+      "original_payload": "s28-cli-options-official",
+      "observations": [
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            83855
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            62526
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            79233
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            258692
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            8295744
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            84316
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            86027
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            181003
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2023438
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            8367369
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            77199
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            62526
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            254084
+          ]
+        },
+        {
+          "member": "records/programs/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            8282432
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            77660
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            86027
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2018830
+          ]
+        },
+        {
+          "member": "records/programs/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            8358153
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S28",
+      "ffmpeg_origin": "git",
+      "original_payload": "s28-cli-suffix-5caa395b-git",
+      "observations": [
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            83855
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            62526
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            79233
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            259716
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7747648
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            84316
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            86027
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            181515
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2024462
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7772681
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            84316
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            80651
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            87307
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2028302
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7772681
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            77199
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            62526
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            248964
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7738688
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            77660
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            86027
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2016270
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7765769
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S28",
+      "ffmpeg_origin": "official",
+      "original_payload": "s28-cli-suffix-5caa395b-official",
+      "observations": [
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            83855
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            62526
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            79233
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            258692
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/result.json",
+          "arm": "off",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            8295744
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            84316
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            86027
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            181003
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2023438
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/result.json",
+          "arm": "on",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            8367369
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            84316
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            80651
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "valid-long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            87307
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2027790
+          ]
+        },
+        {
+          "member": "records/issued/full/selected-suffix/direct-cost/result.json",
+          "arm": "selected-suffix",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            7755017
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            77199
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            62526
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            254084
+          ]
+        },
+        {
+          "member": "records/issued/full/off/direct-cost/before-long-suffix.json",
+          "arm": "off",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            8282432
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "input",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            77660
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "codec",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            86027
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "long",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            2018830
+          ]
+        },
+        {
+          "member": "records/issued/full/on/direct-cost/before-long-suffix.json",
+          "arm": "on",
+          "operation": "format",
+          "work": "256 option callbacks",
+          "guest_instructions": [
+            8358153
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S29",
+      "ffmpeg_origin": "git",
+      "original_payload": "s29-original-modes-b8fd6d1f-git",
+      "observations": [
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "sync audio",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            14596
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "sync video",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            23812
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "sync ext",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            30468
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode video",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            15108
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode waves",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            25092
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode rdft",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            31492
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode 1",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            155908
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode 2e0",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            168196
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode bad",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            87300
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode 1.5",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            241924
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "sync audio",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            10500
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "sync video",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            9732
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "sync ext",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            7940
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode video",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            12036
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode waves",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            11524
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode rdft",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            9732
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode 1",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            132100
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode 2e0",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            145412
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode bad",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            64260
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode 1.5",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            218884
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S29",
+      "ffmpeg_origin": "official",
+      "original_payload": "s29-original-modes-b8fd6d1f-official",
+      "observations": [
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "sync audio",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            14596
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "sync video",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            23812
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "sync ext",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            33284
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode video",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            15108
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode waves",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            22276
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode rdft",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            31492
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode 1",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            155908
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode 2e0",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            168196
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode bad",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            87300
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "showmode 1.5",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            241924
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "sync audio",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            10500
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "sync video",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            9732
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "sync ext",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            7940
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode video",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            12036
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode waves",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            11524
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode rdft",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            9732
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode 1",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            132100
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode 2e0",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            145412
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode bad",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            64260
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "showmode 1.5",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            218884
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S30",
+      "ffmpeg_origin": "git",
+      "original_payload": "s30-original-filter-list-4a132b08-git",
+      "observations": [
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "append",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            131666
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "release",
+          "work": "257 registered calls",
+          "guest_instructions": [
+            34031
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "append",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            131666
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "release",
+          "work": "257 registered calls",
+          "guest_instructions": [
+            33517
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S30",
+      "ffmpeg_origin": "official",
+      "original_payload": "s30-original-filter-list-4a132b08-official",
+      "observations": [
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "append",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            131666
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/off/cost/result.json",
+          "arm": "off",
+          "operation": "release",
+          "work": "257 registered calls",
+          "guest_instructions": [
+            34031
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "append",
+          "work": "256 registered calls",
+          "guest_instructions": [
+            131666
+          ]
+        },
+        {
+          "member": "records/builds/cumulative/on/cost/result.json",
+          "arm": "on",
+          "operation": "release",
+          "work": "257 registered calls",
+          "guest_instructions": [
+            33517
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S31",
+      "ffmpeg_origin": "git",
+      "original_payload": "s31-original-ffplay-filter-pump-4f4a24b2-git",
+      "observations": [
+        {
+          "member": "records/arms/cumulative/off/guest/results.json",
+          "arm": "off",
+          "operation": "audio",
+          "work": "one audio or video worker processing the complete timestamped film",
+          "guest_instructions": [
+            1523004
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/off/guest/results.json",
+          "arm": "off",
+          "operation": "video",
+          "work": "one audio or video worker processing the complete timestamped film",
+          "guest_instructions": [
+            85348403
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/on/guest/results.json",
+          "arm": "on",
+          "operation": "audio",
+          "work": "one audio or video worker processing the complete timestamped film",
+          "guest_instructions": [
+            1523343
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/on/guest/results.json",
+          "arm": "on",
+          "operation": "video",
+          "work": "one audio or video worker processing the complete timestamped film",
+          "guest_instructions": [
+            85348494
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S31",
+      "ffmpeg_origin": "official",
+      "original_payload": "s31-original-ffplay-filter-pump-4f4a24b2-official",
+      "observations": [
+        {
+          "member": "records/arms/cumulative/off/guest/results.json",
+          "arm": "off",
+          "operation": "audio",
+          "work": "one audio or video worker processing the complete timestamped film",
+          "guest_instructions": [
+            1524666
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/off/guest/results.json",
+          "arm": "off",
+          "operation": "video",
+          "work": "one audio or video worker processing the complete timestamped film",
+          "guest_instructions": [
+            85349355
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/on/guest/results.json",
+          "arm": "on",
+          "operation": "audio",
+          "work": "one audio or video worker processing the complete timestamped film",
+          "guest_instructions": [
+            1525005
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/on/guest/results.json",
+          "arm": "on",
+          "operation": "video",
+          "work": "one audio or video worker processing the complete timestamped film",
+          "guest_instructions": [
+            85349580
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S32",
+      "ffmpeg_origin": "git",
+      "original_payload": "s32-original-ffplay-picture-front-f5aca38a-git",
+      "observations": [
+        {
+          "member": "records/arms/cumulative/off/direct-live/instructions/results.json",
+          "arm": "off",
+          "operation": "video_refresh",
+          "work": "300 ordered picture states",
+          "guest_instructions": [
+            5605383
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/on/direct-live/instructions/results.json",
+          "arm": "on",
+          "operation": "video_refresh",
+          "work": "300 ordered picture states",
+          "guest_instructions": [
+            5604534
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S32",
+      "ffmpeg_origin": "official",
+      "original_payload": "s32-original-ffplay-picture-front-f5aca38a-official",
+      "observations": [
+        {
+          "member": "records/arms/cumulative/off/direct-live/instructions/results.json",
+          "arm": "off",
+          "operation": "video_refresh",
+          "work": "300 ordered picture states",
+          "guest_instructions": [
+            5603469
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/on/direct-live/instructions/results.json",
+          "arm": "on",
+          "operation": "video_refresh",
+          "work": "300 ordered picture states",
+          "guest_instructions": [
+            5605395
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S33",
+      "ffmpeg_origin": "git",
+      "original_payload": "s33-original-ffplay-sdl-callback-00eb207b-git",
+      "observations": [
+        {
+          "member": "records/arms/cumulative/off/instructions/results.json",
+          "arm": "off",
+          "operation": "sdl_audio_callback",
+          "work": "448 SDL audio callbacks",
+          "guest_instructions": [
+            3848402,
+            3848234,
+            3848234
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/on/instructions/results.json",
+          "arm": "on",
+          "operation": "sdl_audio_callback",
+          "work": "448 SDL audio callbacks",
+          "guest_instructions": [
+            3861312,
+            3861148,
+            3861148
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S33",
+      "ffmpeg_origin": "official",
+      "original_payload": "s33-original-ffplay-sdl-callback-00eb207b-official",
+      "observations": [
+        {
+          "member": "records/arms/cumulative/off/instructions/results.json",
+          "arm": "off",
+          "operation": "sdl_audio_callback",
+          "work": "448 SDL audio callbacks",
+          "guest_instructions": [
+            3848157,
+            3847977,
+            3847977
+          ]
+        },
+        {
+          "member": "records/arms/cumulative/on/instructions/results.json",
+          "arm": "on",
+          "operation": "sdl_audio_callback",
+          "work": "448 SDL audio callbacks",
+          "guest_instructions": [
+            3861089,
+            3860921,
+            3860921
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S34",
+      "ffmpeg_origin": "git",
+      "original_payload": "s34-original-rdft-texture-column-49b6744f-git",
+      "observations": [
+        {
+          "member": "records/physical-cost.json",
+          "arm": "off",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            142418
+          ]
+        },
+        {
+          "member": "records/physical-cost.json",
+          "arm": "on",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            450650
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "S34",
+      "ffmpeg_origin": "official",
+      "original_payload": "s34-original-rdft-texture-column-49b6744f-official",
+      "observations": [
+        {
+          "member": "records/physical-cost.json",
+          "arm": "off",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            142430
+          ]
+        },
+        {
+          "member": "records/physical-cost.json",
+          "arm": "on",
+          "operation": "locked texture column",
+          "work": "24 columns of 64 pixels",
+          "guest_instructions": [
+            450662
+          ]
+        }
+      ]
+    }
+  ]
+}

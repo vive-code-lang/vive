@@ -1,0 +1,329 @@
+diff --git a/ports/ffmpeg/play/screen/build.py b/ports/ffmpeg/play/screen/build.py
+new file mode 100644
+index 000000000..ee4a1bea0
+--- /dev/null
++++ b/ports/ffmpeg/play/screen/build.py
+@@ -0,0 +1,31 @@
++"""Build checked first-window and display routing in the original FFplay."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'screen.vive').resolve()
++    header = 'vive_ffplay_screen.h'
++    adapter = 'ffplay_screen_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_screen_size',), ()),
++             (source, ('play_screen_open', 'play_screen_display'), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_SCREEN_ROOTS', header, roots)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_screen.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('screen', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/screen/ffmpeg.patch b/ports/ffmpeg/play/screen/ffmpeg.patch
+new file mode 100644
+index 000000000..bfd942f0d
+--- /dev/null
++++ b/ports/ffmpeg/play/screen/ffmpeg.patch
+@@ -0,0 +1,54 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-screen use checked FFplay window opening and presentation [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_screen"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_screen && { require libvive_ffplay_screen vive_ffplay_screen.h vive_play_screen_size -lvive_ffplay_screen;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_screen_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -1388,6 +1388,15 @@
++ }
++ 
+++#if CONFIG_LIBVIVE_FFPLAY_SCREEN
+++static int video_open(VideoState *is);
+++#include "ffplay_screen_vive.h"
+++#endif
+++
++ static int video_open(VideoState *is)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_SCREEN
+++    vive_play_screen_open((uintptr_t)is, screen_width, screen_height, default_width,
+++                          default_height, window_title != NULL);
+++#else
++     int w,h;
++ 
++@@ -1407,4 +1416,5 @@
++     is->width  = w;
++     is->height = h;
+++#endif
++ 
++     return 0;
++@@ -1414,4 +1424,7 @@
++ static void video_display(VideoState *is)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_SCREEN
+++    vive_play_screen_display((uintptr_t)is, is->width);
+++#else
++     if (!is->width)
++         video_open(is);
++@@ -1424,4 +1437,5 @@
++         video_image_display(is);
++     SDL_RenderPresent(renderer);
+++#endif
++ }
++ 
+diff --git a/ports/ffmpeg/play/screen/ffplay_screen_vive.h b/ports/ffmpeg/play/screen/ffplay_screen_vive.h
+new file mode 100644
+index 000000000..32c3e6b17
+--- /dev/null
++++ b/ports/ffmpeg/play/screen/ffplay_screen_vive.h
+@@ -0,0 +1,106 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_SCREEN_ROOTS
++#define VIVE_FFPLAY_SCREEN_ROOTS <vive_ffplay_screen.h>
++#endif
++#include VIVE_FFPLAY_SCREEN_ROOTS
++
++static VideoState *screen_state(uint64_t state)
++{
++    return (VideoState *)(uintptr_t)state;
++}
++
++bool vive_ffplay_screen_default_title(void)
++{
++    window_title = input_filename;
++    return true;
++}
++
++bool vive_ffplay_screen_title(void)
++{
++    SDL_SetWindowTitle(window, window_title);
++    return true;
++}
++
++bool vive_ffplay_screen_size(uint64_t width, uint64_t height)
++{
++    SDL_SetWindowSize(window, (int)width, (int)height);
++    return true;
++}
++
++bool vive_ffplay_screen_position(void)
++{
++    SDL_SetWindowPosition(window, screen_left, screen_top);
++    return true;
++}
++
++bool vive_ffplay_screen_full(void)
++{
++    return is_full_screen;
++}
++
++bool vive_ffplay_screen_enter_full(void)
++{
++    SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
++    return true;
++}
++
++bool vive_ffplay_screen_show(void)
++{
++    SDL_ShowWindow(window);
++    return true;
++}
++
++bool vive_ffplay_screen_publish(uint64_t state, uint64_t width, uint64_t height)
++{
++    VideoState *is = screen_state(state);
++    is->width  = (int)width;
++    is->height = (int)height;
++    return true;
++}
++
++bool vive_ffplay_screen_open(uint64_t state)
++{
++    video_open(screen_state(state));
++    return true;
++}
++
++bool vive_ffplay_screen_clear(void)
++{
++    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
++    SDL_RenderClear(renderer);
++    return true;
++}
++
++bool vive_ffplay_screen_has_audio(uint64_t state)
++{
++    return screen_state(state)->audio_st != NULL;
++}
++
++bool vive_ffplay_screen_video_mode(uint64_t state)
++{
++    return screen_state(state)->show_mode == SHOW_MODE_VIDEO;
++}
++
++bool vive_ffplay_screen_has_video(uint64_t state)
++{
++    return screen_state(state)->video_st != NULL;
++}
++
++bool vive_ffplay_screen_audio(uint64_t state)
++{
++    video_audio_display(screen_state(state));
++    return true;
++}
++
++bool vive_ffplay_screen_image(uint64_t state)
++{
++    video_image_display(screen_state(state));
++    return true;
++}
++
++bool vive_ffplay_screen_present(void)
++{
++    SDL_RenderPresent(renderer);
++    return true;
++}
+diff --git a/ports/ffmpeg/play/screen/screen.vive b/ports/ffmpeg/play/screen/screen.vive
+new file mode 100644
+index 000000000..572f2e97f
+--- /dev/null
++++ b/ports/ffmpeg/play/screen/screen.vive
+@@ -0,0 +1,79 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
++
++# Each explicit dimension overrides its own default, independently of the other.
++proc play_screen_size in width:word height:word default_width:word default_height:word w?:word h?:word ok = w h err =
++  eq width 0 -> default_w explicit_w
++default_w:
++  set w default_width
++  jump choose_height
++explicit_w:
++  set w width
++choose_height:
++  eq height 0 -> default_h explicit_h
++default_h:
++  set h default_height
++  return ok
++explicit_h:
++  set h height
++  return ok
++end
++
++private foreign trusted nounwind proc default_title c vive_ffplay_screen_default_title in - ok - err -
++private foreign trusted nounwind proc title c vive_ffplay_screen_title in - ok - err -
++private foreign trusted nounwind proc resize c vive_ffplay_screen_size in width:word height:word ok = err =
++private foreign trusted nounwind proc position c vive_ffplay_screen_position in - ok - err -
++private foreign trusted nounwind proc fullscreen c vive_ffplay_screen_full in - ok - err -
++private foreign trusted nounwind proc enter_fullscreen c vive_ffplay_screen_enter_full in - ok - err -
++private foreign trusted nounwind proc show c vive_ffplay_screen_show in - ok - err -
++private foreign trusted nounwind proc publish c vive_ffplay_screen_publish in state:word width:word height:word ok = err =
++
++proc play_screen_open in state:word width:word height:word default_width:word default_height:word has_title:word ok = err =
++  locals w?:word h?:word
++  call play_screen_size width height default_width default_height w h ?
++  eq has_title 0 -> filename apply
++filename:
++  call default_title ?
++apply:
++  call title ?
++  call resize w h ?
++  call position ?
++  call fullscreen -> enter visible
++enter:
++  call enter_fullscreen ?
++visible:
++  call show ?
++  call publish state w h ?
++  return ok
++end
++
++private foreign trusted nounwind proc open_screen c vive_ffplay_screen_open in state:word ok = err =
++private foreign trusted nounwind proc clear c vive_ffplay_screen_clear in - ok - err -
++private foreign trusted nounwind proc has_audio c vive_ffplay_screen_has_audio in state:word ok = err =
++private foreign trusted nounwind proc video_mode c vive_ffplay_screen_video_mode in state:word ok = err =
++private foreign trusted nounwind proc has_video c vive_ffplay_screen_has_video in state:word ok = err =
++private foreign trusted nounwind proc audio c vive_ffplay_screen_audio in state:word ok = err =
++private foreign trusted nounwind proc image c vive_ffplay_screen_image in state:word ok = err =
++private foreign trusted nounwind proc present c vive_ffplay_screen_present in - ok - err -
++
++proc play_screen_display in state:word width:word ok = err =
++  eq width 0 -> open drawing
++open:
++  call open_screen state ?
++drawing:
++  call clear ?
++  call has_audio state -> mode picture
++mode:
++  call video_mode state -> picture sound
++sound:
++  call audio state ?
++  jump done
++picture:
++  call has_video state -> frame done
++frame:
++  call image state ?
++done:
++  call present ?
++  return ok
++end
+diff --git a/ports/ffmpeg/play/screen/vive_ffplay_screen.h b/ports/ffmpeg/play/screen/vive_ffplay_screen.h
+new file mode 100644
+index 000000000..71a9f1f7a
+--- /dev/null
++++ b/ports/ffmpeg/play/screen/vive_ffplay_screen.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_SCREEN_H
++#define VIVE_FFPLAY_SCREEN_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_screen_size(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_play_screen_open(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_play_screen_display(uint64_t, uint64_t);
++#endif
++
++bool vive_ffplay_screen_default_title(void);
++bool vive_ffplay_screen_title(void);
++bool vive_ffplay_screen_size(uint64_t, uint64_t);
++bool vive_ffplay_screen_position(void);
++bool vive_ffplay_screen_full(void);
++bool vive_ffplay_screen_enter_full(void);
++bool vive_ffplay_screen_show(void);
++bool vive_ffplay_screen_publish(uint64_t, uint64_t, uint64_t);
++bool vive_ffplay_screen_open(uint64_t);
++bool vive_ffplay_screen_clear(void);
++bool vive_ffplay_screen_has_audio(uint64_t);
++bool vive_ffplay_screen_video_mode(uint64_t);
++bool vive_ffplay_screen_has_video(uint64_t);
++bool vive_ffplay_screen_audio(uint64_t);
++bool vive_ffplay_screen_image(uint64_t);
++bool vive_ffplay_screen_present(void);
++#endif

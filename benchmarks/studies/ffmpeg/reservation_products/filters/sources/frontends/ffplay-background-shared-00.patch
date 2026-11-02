@@ -1,0 +1,108 @@
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+index 2ca45f534..e35bbc726 100644
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+diff --git a/ports/ffmpeg/play/clock/clock.vive b/ports/ffmpeg/play/clock/clock.vive
+index bbf240a66..f74a5898f 100644
+--- a/ports/ffmpeg/play/clock/clock.vive
++++ b/ports/ffmpeg/play/clock/clock.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
+ 
+ # Return the ordinary numeric ordering for non-NaN doubles, identifying the two
+ # zeros. The original explicit isnan guards run before these comparisons.
+diff --git a/ports/ffmpeg/play/refresh/build.py b/ports/ffmpeg/play/refresh/build.py
+index 79e8cd715..c0f6b95ed 100644
+--- a/ports/ffmpeg/play/refresh/build.py
++++ b/ports/ffmpeg/play/refresh/build.py
+@@ -65,7 +65,7 @@ def register_components(src, patches, env):
+             shutil.copyfile(staged / name, src / name)
+ 
+ 
+-def build(args, extra_components=(), extra_flags=()):
++def build(args, extra_components=(), extra_flags=(), native_patches=()):
+     out = args.out.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+     src, product = out / ("src-" + args.mode), out / args.mode
+@@ -81,7 +81,9 @@ def build(args, extra_components=(), extra_flags=()):
+         components = [("clock", CLOCK, clock_library), ("refresh", HERE, library), *extra_components]
+         for _, directory, make_library in components:
+             make_library(link, core / ".lake/build/bin/nativeC", core / "runtime", args.cc)
+-        register_components(src, [directory / "ffmpeg.patch" for _, directory, _ in components], env)
++        patches = list(native_patches)
++        patches.extend(directory / "ffmpeg.patch" for _, directory, _ in components)
++        register_components(src, patches, env)
+         flags += ["--enable-version3", *("--enable-libvive-ffplay-" + n for n, _, _ in components),
+                   "--extra-cflags=" + " ".join("-I" + str(d) for _, d, _ in components),
+                   f"--extra-ldflags=-L{link}"]
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

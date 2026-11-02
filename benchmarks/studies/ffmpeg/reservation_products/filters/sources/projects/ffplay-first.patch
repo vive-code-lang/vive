@@ -1,0 +1,62 @@
+diff --git a/ports/ffmpeg/play/color_mode/build.py b/ports/ffmpeg/play/color_mode/build.py
+new file mode 100644
+index 000000000..8f6ac206e
+--- /dev/null
++++ b/ports/ffmpeg/play/color_mode/build.py
+@@ -0,0 +1,32 @@
++"""Build the original FFplay SDL YUV color selection and presentation."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'color_mode.vive').resolve()
++    header = 'vive_ffplay_color_mode.h'
++    adapter = 'ffplay_color_mode_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    mode = (source, ('play_yuv_mode',), ())
++    present = (source, ('play_yuv_present',), (source,))
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_COLOR_MODE_ROOTS', header, [present])
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_color_mode.a',
++                           [mode, present], flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('color-mode', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/color_mode/vive_ffplay_color_mode.h b/ports/ffmpeg/play/color_mode/vive_ffplay_color_mode.h
+new file mode 100644
+index 000000000..3a9e05ed8
+--- /dev/null
++++ b/ports/ffmpeg/play/color_mode/vive_ffplay_color_mode.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_COLOR_MODE_H
++#define VIVE_FFPLAY_COLOR_MODE_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_play_yuv_mode(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_yuv_present(uint64_t, uint64_t);
++#endif
++bool vive_ffplay_yuv_select(uint64_t);
++bool vive_ffplay_yuv_upload(uint64_t);
++bool vive_ffplay_yuv_published(uint64_t);
++bool vive_ffplay_yuv_background(uint64_t);
++bool vive_ffplay_yuv_render(uint64_t);
++bool vive_ffplay_yuv_reset(uint64_t);
++#endif

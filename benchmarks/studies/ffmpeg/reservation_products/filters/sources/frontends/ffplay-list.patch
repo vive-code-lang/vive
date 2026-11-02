@@ -1,0 +1,250 @@
+diff --git a/ports/ffmpeg/play/filter_list/build.py b/ports/ffmpeg/play/filter_list/build.py
+new file mode 100644
+index 000000000..a91af715a
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_list/build.py
+@@ -0,0 +1,31 @@
++"""Build the original FFplay video filter list and display cycling."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'filters.vive').resolve()
++    header = 'vive_ffplay_filter_list.h'
++    adapter = 'ffplay_filter_list_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_filter_next',), ()),
++             (source, ('play_filter_append', 'play_filter_release', 'play_filter_cycle'), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_FILTER_LIST_ROOTS', header, roots)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_filter_list.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('filter_list', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/filter_list/ffmpeg.patch b/ports/ffmpeg/play/filter_list/ffmpeg.patch
+new file mode 100644
+index 000000000..552dcfe25
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_list/ffmpeg.patch
+@@ -0,0 +1,66 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-filter-list use checked FFplay video filter list and display cycling [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_filter_list"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_filter_list && { require libvive_ffplay_filter_list vive_ffplay_filter_list.h vive_play_filter_next -lvive_ffplay_filter_list;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_filter_list_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -396,12 +396,22 @@
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_LIST
+++#include "ffplay_filter_list_vive.h"
+++#endif
+++
++ static int opt_add_vfilter(void *optctx, const char *opt, const char *arg)
++ {
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_LIST
+++    uint64_t result;
+++    vive_play_filter_append((uintptr_t)arg, AVERROR(ENOMEM), &result);
+++    return (int)(int64_t)result;
+++#else
++     int ret = GROW_ARRAY(vfilters_list, nb_vfilters);
++     if (ret < 0)
++         return ret;
++ 
++     vfilters_list[nb_vfilters - 1] = av_strdup(arg);
++     if (!vfilters_list[nb_vfilters - 1])
++         return AVERROR(ENOMEM);
++ 
++     return 0;
+++#endif
++ }
++@@ -1357,5 +1367,9 @@
++     uninit_opts();
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_LIST
+++    vive_play_filter_release(nb_vfilters);
+++#else
++     for (int i = 0; i < nb_vfilters; i++)
++         av_freep(&vfilters_list[i]);
++     av_freep(&vfilters_list);
+++#endif
++     av_freep(&video_codec_name);
++@@ -3492,9 +3506,14 @@
++             case SDLK_w:
+++#if CONFIG_LIBVIVE_FFPLAY_FILTER_LIST
+++                vive_play_filter_cycle((uintptr_t)cur_stream, cur_stream->show_mode == SHOW_MODE_VIDEO,
+++                                       cur_stream->vfilter_idx, nb_vfilters);
+++#else
++                 if (cur_stream->show_mode == SHOW_MODE_VIDEO && cur_stream->vfilter_idx < nb_vfilters - 1) {
++                     if (++cur_stream->vfilter_idx >= nb_vfilters)
++                         cur_stream->vfilter_idx = 0;
++                 } else {
++                     cur_stream->vfilter_idx = 0;
++                     toggle_audio_display(cur_stream);
++                 }
+++#endif
++                 break;
+diff --git a/ports/ffmpeg/play/filter_list/ffplay_filter_list_vive.h b/ports/ffmpeg/play/filter_list/ffplay_filter_list_vive.h
+new file mode 100644
+index 000000000..307af02f9
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_list/ffplay_filter_list_vive.h
+@@ -0,0 +1,45 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_FILTER_LIST_ROOTS
++#define VIVE_FFPLAY_FILTER_LIST_ROOTS <vive_ffplay_filter_list.h>
++#endif
++#include VIVE_FFPLAY_FILTER_LIST_ROOTS
++
++static void toggle_audio_display(VideoState *is);
++
++bool vive_ffplay_filter_grow(uint64_t *status)
++{
++    *status = GROW_ARRAY(vfilters_list, nb_vfilters);
++    return true;
++}
++
++bool vive_ffplay_filter_duplicate(uint64_t argument)
++{
++    vfilters_list[nb_vfilters - 1] = av_strdup((const char *)(uintptr_t)argument);
++    return vfilters_list[nb_vfilters - 1] != NULL;
++}
++
++bool vive_ffplay_filter_release_slot(uint64_t index)
++{
++    av_freep(&vfilters_list[index]);
++    return true;
++}
++
++bool vive_ffplay_filter_release_list(void)
++{
++    av_freep(&vfilters_list);
++    return true;
++}
++
++bool vive_ffplay_filter_select(uint64_t state, uint64_t index)
++{
++    VideoState *is = (VideoState *)(uintptr_t)state;
++    is->vfilter_idx = (int)(int64_t)index;
++    return true;
++}
++
++bool vive_ffplay_filter_toggle(uint64_t state)
++{
++    toggle_audio_display((VideoState *)(uintptr_t)state);
++    return true;
++}
+diff --git a/ports/ffmpeg/play/filter_list/filters.vive b/ports/ffmpeg/play/filter_list/filters.vive
+new file mode 100644
+index 000000000..256106830
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_list/filters.vive
+@@ -0,0 +1,59 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import ../../../../core/std/signed_arithmetic.vive
++
++private foreign trusted nounwind proc grow c vive_ffplay_filter_grow in status?:word ok = status err =
++private foreign trusted nounwind proc duplicate c vive_ffplay_filter_duplicate in argument:word ok = err =
++private foreign trusted nounwind proc release_slot c vive_ffplay_filter_release_slot in index:word ok = err =
++private foreign trusted nounwind proc release_list c vive_ffplay_filter_release_list in - ok - err -
++private foreign trusted nounwind proc select_index c vive_ffplay_filter_select in state:word index:word ok = err =
++private foreign trusted nounwind proc toggle_display c vive_ffplay_filter_toggle in state:word ok = err =
++
++# GROW_ARRAY has already published its new, empty slot if duplication fails.
++proc play_filter_append in argument:word nomem:word result?:word ok = result err =
++  locals status?:word
++  call grow status ?
++  call i64_lt status 0 -> refused copy
++copy: call duplicate argument -> accepted exhausted
++accepted: set result 0
++  return ok
++exhausted: set result nomem
++  return ok
++refused: set result status
++  return ok
++end
++
++proc play_filter_release in count:word ok = err =
++  locals index:word
++  set index 0
++next: call i64_lt index count -> release done
++release: call release_slot index ?
++  add index index 1
++  jump next
++done: call release_list ?
++  return ok
++end
++
++# W advances within the video filter list. At its end, or from an audio
++# display, FFplay first resets the selected index and then cycles displays.
++proc play_filter_next in video:word current:word count:word index?:word toggle?:word ok = index toggle err =
++  locals last:word
++  eq video 0 -> restart compare
++compare: sub last count 1
++  call i64_lt current last -> advance restart
++advance: add index current 1
++  set toggle 0
++  return ok
++restart: set index 0
++  set toggle 1
++  return ok
++end
++
++proc play_filter_cycle in state:word video:word current:word count:word ok = err =
++  locals index?:word toggle?:word
++  call play_filter_next video current count index toggle ?
++  call select_index state index ?
++  eq toggle 0 -> done display
++display: call toggle_display state ?
++done: return ok
++end
+diff --git a/ports/ffmpeg/play/filter_list/vive_ffplay_filter_list.h b/ports/ffmpeg/play/filter_list/vive_ffplay_filter_list.h
+new file mode 100644
+index 000000000..5a0ef5369
+--- /dev/null
++++ b/ports/ffmpeg/play/filter_list/vive_ffplay_filter_list.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_FILTER_LIST_H
++#define VIVE_FFPLAY_FILTER_LIST_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_filter_next(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_play_filter_append(uint64_t, uint64_t, uint64_t *);
++bool vive_play_filter_release(uint64_t);
++bool vive_play_filter_cycle(uint64_t, uint64_t, uint64_t, uint64_t);
++#endif
++bool vive_ffplay_filter_grow(uint64_t *);
++bool vive_ffplay_filter_duplicate(uint64_t);
++bool vive_ffplay_filter_release_slot(uint64_t);
++bool vive_ffplay_filter_release_list(void);
++bool vive_ffplay_filter_select(uint64_t, uint64_t);
++bool vive_ffplay_filter_toggle(uint64_t);
++#endif

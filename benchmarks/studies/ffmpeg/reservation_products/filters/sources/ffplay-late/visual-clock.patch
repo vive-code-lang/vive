@@ -1,0 +1,662 @@
+diff --git a/core/runtime/ieee.h b/core/runtime/ieee.h
+index 85741425e..f8e990dad 100644
+--- a/core/runtime/ieee.h
++++ b/core/runtime/ieee.h
+@@ -5,6 +5,7 @@
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include <string.h>
++#include <fenv.h>
+ #include <float.h>
+ #include <math.h>
+ #if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
+@@ -33,6 +34,21 @@ static inline uint64_t vv_ieee_bits64(double value) {
+     uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
+ }
+ 
++/* Clang honors FENV_ACCESS for a plain comparison, including when its
++   result is discarded. GCC needs an observable unordered arm. */
++#if defined(__clang__)
++#define VV_IEEE_LT(a, b) ((a) < (b))
++#else
++static inline bool vv_ieee_unordered(void) {
++    feraiseexcept(FE_INVALID);
++    return false;
++}
++#define VV_IEEE_LT(a, b) (isunordered((a), (b)) ? vv_ieee_unordered() : (a) < (b))
++#endif
++static inline bool vv_ieee_lt32(float a, float b) { return VV_IEEE_LT(a, b); }
++static inline bool vv_ieee_lt64(double a, double b) { return VV_IEEE_LT(a, b); }
++#undef VV_IEEE_LT
++
+ /* An admitted synchronous export owns the thread's FP controls. Foreign calls
+    can change them. Restore the controls on both exits, before continuing. */
+ #if defined(__x86_64__)
+diff --git a/core/std/int_float.vive b/core/std/int_float.vive
+index a6bb8ed94..8f7e44817 100644
+--- a/core/std/int_float.vive
++++ b/core/std/int_float.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Interpret all 64 bits as a two's-complement integer and round to binary64,
+ # nearest with ties to even. Integer zero produces positive zero.
+@@ -14,3 +15,100 @@ negative:
+   fp.neg result positive
+   return ok
+ end
++
++# Truncate a finite binary64 toward zero. Values outside the signed word
++# range leave the destination vacant.
++proc f64_bits_trunc_i64 in bits:word result?:word ok = result err =
++  locals exponent:word sign:word fraction:word shift:word magnitude:word
++  shr sign bits 63
++  shr exponent bits 52
++  and exponent exponent 0x7ff
++  lt exponent 1023 -> zero integer
++integer: lt 1086 exponent -> refused mantissa
++mantissa: and fraction bits 0x000fffffffffffff
++  eq exponent 1086 -> limit within
++limit: eq sign 1 else refused
++  eq fraction 0 else refused
++  set result 0x8000000000000000
++  return ok
++within: or fraction fraction 0x0010000000000000
++  le exponent 1075 -> right left
++right: sub shift 1075 exponent
++  shr magnitude fraction shift
++  jump signed
++left: sub shift exponent 1075
++  shl magnitude fraction shift
++signed: eq sign 0 -> positive negative
++positive: set result magnitude
++  return ok
++negative: sub result 0 magnitude
++  return ok
++zero: set result 0
++  return ok
++refused: return err
++end
++
++# Use the same truncation rule for a floating-point argument.
++proc f64_trunc_i64 in value:f64 result?:word ok = result err =
++  locals bits:word
++  fp.bits bits value
++  call f64_bits_trunc_i64 bits result ?
++  return ok
++end
++
++# True when truncation toward zero fits in a signed field of 1 through 64 bits.
++# Binary64 encodings are ordered by magnitude. The negative endpoint also
++# accepts fractional magnitudes below 2^(width-1) + 1.
++proc f64_bits_fit_signed in bits:word width:word ok = err =
++  locals magnitude:word limit:word sign:word shift:word unit:word
++  lt 0 width ?
++  le width 64 ?
++  and magnitude bits 0x7fffffffffffffff
++  add limit width 1022
++  shl limit limit 52
++  lt magnitude limit -> fits edge
++edge: shr sign bits 63
++  eq sign 1 ?
++  lt width 53 -> fraction exact
++fraction: sub shift 53 width
++  shl unit 1 shift
++  add limit limit unit
++  lt magnitude limit ?
++  return ok
++exact: eq magnitude limit ?
++fits: return ok
++end
++
++# Return the low bits of a finite binary64 integer part, including values
++# larger than a machine word. Sub-unit magnitudes truncate to zero.
++proc f64_bits_trunc_low in bits:word width:word result?:word ok = result err =
++  locals exponent:word magnitude:word shift:word sign:word mask:word
++  lt 0 width ?
++  le width 64 ?
++  shr exponent bits 52
++  and exponent exponent 0x7ff
++  eq exponent 0x7ff -> nonfinite finite
++finite: lt exponent 1023 -> zero significand
++significand: and magnitude bits 0x000fffffffffffff
++  or magnitude magnitude 0x0010000000000000
++  le exponent 1075 -> right left
++right: sub shift 1075 exponent
++  shr magnitude magnitude shift
++  jump signed
++left: sub shift exponent 1075
++  lt shift width -> scale zero
++scale: shl magnitude magnitude shift
++signed: shr sign bits 63
++  eq sign 0 -> narrow negative
++negative: sub magnitude 0 magnitude
++narrow: eq width 64 -> full partial
++partial: shl mask 1 width
++  sub mask mask 1
++  and result magnitude mask
++  return ok
++full: set result magnitude
++  return ok
++zero: set result 0
++  return ok
++nonfinite: return err
++end
+diff --git a/ports/ffmpeg/avfilter/flow/link_frames.h b/ports/ffmpeg/avfilter/flow/link_frames.h
+new file mode 100644
+index 000000000..52d43d993
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_frames.h
+@@ -0,0 +1,85 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_LINK_FRAMES_H
++#define VIVE_FFMPEG_LINK_FRAMES_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "libavfilter/audio.h"
++#include "libavfilter/video.h"
++static inline bool ff_vive_link_received(int value, AVFrame *frame, uint64_t *address, uint64_t *code)
++{
++    if (value > 0) {
++        *address = (uintptr_t)frame;
++        return true;
++    }
++    *code = (int64_t)value;
++    return false;
++}
++
++static inline bool ff_vive_link_take(uint64_t input, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_frame((AVFilterLink *)(uintptr_t)input, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_take_samples(uint64_t input, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_samples((AVFilterLink *)(uintptr_t)input, (int)n, (int)n, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_audio_buffer(uint64_t output, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = ff_get_audio_buffer((AVFilterLink *)(uintptr_t)output, (int)n);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_video_buffer(uint64_t output, uint64_t *address, uint64_t *code)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)output;
++    AVFrame *frame = ff_get_video_buffer(link, link->w, link->h);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_clone(uint64_t source, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = av_frame_clone((const AVFrame *)(uintptr_t)source);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_copy_properties(uint64_t dst, uint64_t src, uint64_t *code)
++{
++    int ret = av_frame_copy_props((AVFrame *)(uintptr_t)dst, (const AVFrame *)(uintptr_t)src);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++static inline bool ff_vive_link_send(uint64_t output, uint64_t address, uint64_t *code)
++{
++    *code = (int64_t)ff_filter_frame((AVFilterLink *)(uintptr_t)output, (AVFrame *)(uintptr_t)address);
++    return true;
++}
++
++static inline bool ff_vive_link_release(uint64_t address)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)address;
++    av_frame_free(&frame);
++    return true;
++}
++#else
++bool ff_vive_link_take(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_take_samples(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_audio_buffer(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_video_buffer(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_clone(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_copy_properties(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_send(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_release(uint64_t);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/link_frames.vive b/ports/ffmpeg/avfilter/flow/link_frames.vive
+new file mode 100644
+index 000000000..0d7b6553b
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_frames.vive
+@@ -0,0 +1,101 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# A successful take transfers one FFmpeg frame to the caller. An empty queue
++# or a negative error leaves the frame slot vacant.
++import storage
++
++resource LinkFrame read address:word
++
++private foreign trusted nounwind proc take c ff_vive_link_take in input:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc take_samples c ff_vive_link_take_samples in input:word n:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc audio_buffer c ff_vive_link_audio_buffer in output:word n:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc video_buffer c ff_vive_link_video_buffer in output:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc clone_frame c ff_vive_link_clone in source:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc copy_props c ff_vive_link_copy_properties in dst:word src:word code?:word ok = err = code
++private foreign trusted nounwind proc send c ff_vive_link_send in output:word address:word code?:word ok = code err =
++private foreign trusted nounwind proc release c ff_vive_link_release in address:word ok = err =
++
++# filter_frame receives ownership of an existing AVFrame from FFmpeg.
++proc link_adopt_frame in address:word frame?:LinkFrame ok frame err -
++  pack frame address
++  return ok
++end
++
++# The caller keeps the input alive during the copy. Only the destination
++# carries a frame ownership obligation.
++proc link_copy_borrowed_properties in dst:LinkFrame address:word code?:word ok dst address err dst address code
++  locals held:ref<LinkFrame> field:ref<word> out:word
++  ref.local held dst
++  ref.field field held address
++  ref.word out field
++  drop field
++  drop held
++  call copy_props out address code else refused
++  return ok
++refused: return err
++end
++
++proc link_copy_properties in dst:LinkFrame src:LinkFrame code?:word ok dst src err dst src code
++  locals held:ref<LinkFrame> field:ref<word> in_addr:word
++  ref.local held src
++  ref.field field held address
++  ref.word in_addr field
++  drop field
++  drop held
++  call link_copy_borrowed_properties dst in_addr code else refused
++  return ok
++refused: return err
++end
++
++proc link_clone_borrowed in address:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call clone_frame address raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_video_buffer in output:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call video_buffer output raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_take_frame in input:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call take input raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_take_samples in input:word n:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call take_samples input n raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_audio_buffer in output:word n:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call audio_buffer output n raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_send_frame in output:word frame:LinkFrame code?:word ok output code err output
++  locals raw:word
++  unpack frame raw
++  call send output raw code ?
++  return ok
++end
++
++proc link_drop_frame in frame:LinkFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call release raw ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/flow/video.py b/ports/ffmpeg/avfilter/flow/video.py
+new file mode 100644
+index 000000000..779300770
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/video.py
+@@ -0,0 +1,27 @@
++"""Build local pixel kernels with a shared AVFrame ownership path."""
++from pathlib import Path
++from shutil import copyfile
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++FRAME = HERE / 'video_frame.vive'
++LINK = HERE / 'link_frames.vive'
++
++
++def video_rows_library(out, native, cc, runtime, source, geometry, operations, *,
++                       frame=FRAME, entry='video_frame', external=()):
++    name = source.parent.name
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    header = name + '_vive.h'
++    adapter = name + '_adapter.h'
++    for filename in (header, adapter):
++        copyfile(source.with_name(filename), include / filename)
++    for filename in ('vive_filter_planes.h', 'vive_filter_view.h'):
++        copyfile(HERE.parent / 'planes' / filename, include / filename)
++    copyfile(HERE / 'video_rows.h', include / 'vive_video_rows.h')
++    copyfile(LINK.with_suffix('.h'), include / 'vive_link_frames.h')
++    embed_exports(include / adapter, native, runtime, 'VIVE_' + name.upper() + '_BODY', header,
++                  [(source, (geometry, *operations), ()), (frame, (entry,), (frame, LINK))])
++    return archive_exports(out, native, runtime, cc, 'include/' + header, 'libvive_' + name + '.a',
++                           [(source, external or (geometry,), ())])
+diff --git a/ports/ffmpeg/play/visual_timing/build.py b/ports/ffmpeg/play/visual_timing/build.py
+new file mode 100644
+index 000000000..53a107d12
+--- /dev/null
++++ b/ports/ffmpeg/play/visual_timing/build.py
+@@ -0,0 +1,33 @@
++"""Build FFplay's visualization clock and rdftspeed option on the native player."""
++from pathlib import Path
++import os
++from shutil import copyfile
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'visual.vive').resolve()
++    header = 'vive_ffplay_visual_timing.h'
++    adapter = 'ffplay_visual_timing_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        copyfile(HERE / name, link / name)
++    effects = (source, ('play_visual_refresh',), (source,))
++    interval = (source, ('play_visual_interval',), ())
++    # The FFplay caller is built with -fno-signed-zeros. Keep its clock arithmetic in the Core object.
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_visual_timing.a',
++                           [interval, effects], flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if not any(a == '--cc' or a.startswith('--cc=') for a in sys.argv[1:]):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    native = [HERE.parent / 'visual/rdftspeed.patch']
++    build(args, [('visual-timing', HERE, library)], flags, native)
+diff --git a/ports/ffmpeg/play/visual_timing/ffmpeg.patch b/ports/ffmpeg/play/visual_timing/ffmpeg.patch
+new file mode 100644
+index 000000000..b2e7a2e8f
+--- /dev/null
++++ b/ports/ffmpeg/play/visual_timing/ffmpeg.patch
+@@ -0,0 +1,89 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-visual-timing use checked FFplay audio visualization scheduling [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_visual_timing"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_visual_timing && { require libvive_ffplay_visual_timing vive_ffplay_visual_timing.h vive_play_visual_interval -lvive_ffplay_visual_timing;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_visual_timing_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -1627,23 +1627,37 @@
++ 
++-/* called to display each frame */
++-static void video_refresh(void *opaque, double *remaining_time)
++-{
++-    VideoState *is = opaque;
++-    double time;
++-
++-    Frame *sp, *sp2;
++-
++-    if (!is->paused && get_master_sync_type(is) == AV_SYNC_EXTERNAL_CLOCK && is->realtime)
++-        check_external_clock_speed(is);
++-
++-    if (!display_disable && is->show_mode != SHOW_MODE_VIDEO && is->audio_st) {
++-        time = av_gettime_relative() / 1000000.0;
++-        if (is->force_refresh || is->last_vis_time + rdftspeed < time) {
++-            video_display(is);
++-            is->last_vis_time = time;
++-        }
++-        *remaining_time = FFMIN(*remaining_time, is->last_vis_time + rdftspeed - time);
++-    }
+++#if CONFIG_LIBVIVE_FFPLAY_VISUAL_TIMING
+++#include "ffplay_visual_timing_vive.h"
+++#endif
+++
+++static void refresh_audio_visualization(VideoState *is, double *remaining_time)
+++{
+++#if CONFIG_LIBVIVE_FFPLAY_VISUAL_TIMING
+++    FFplayVisualRefresh refresh = { .player = is, .remaining_time = remaining_time };
+++    if (vive_play_visual_refresh((uintptr_t)&refresh))
+++        return;
+++#endif
+++    if (!display_disable && is->show_mode != SHOW_MODE_VIDEO && is->audio_st) {
+++        double time = av_gettime_relative() / 1000000.0;
+++        if (is->force_refresh || is->last_vis_time + rdftspeed < time) {
+++            video_display(is);
+++            is->last_vis_time = time;
+++        }
+++        *remaining_time = FFMIN(*remaining_time, is->last_vis_time + rdftspeed - time);
+++    }
+++}
+++
+++/* called to display each frame */
+++static void video_refresh(void *opaque, double *remaining_time)
+++{
+++    VideoState *is = opaque;
+++    double time;
+++
+++    Frame *sp, *sp2;
+++
+++    if (!is->paused && get_master_sync_type(is) == AV_SYNC_EXTERNAL_CLOCK && is->realtime)
+++        check_external_clock_speed(is);
+++
+++    refresh_audio_visualization(is, remaining_time);
++ 
++     if (is->video_st) {
++ retry:
++@@ -3685,6 +3699,13 @@
++     int ret = parse_number(opt, arg, OPT_TYPE_INT, 0, INT_MAX, &milliseconds);
++     if (ret < 0)
++         return ret;
+++#if CONFIG_LIBVIVE_FFPLAY_VISUAL_TIMING
+++    uint64_t seconds;
+++    if (vive_play_visual_interval(av_double2int(milliseconds), &seconds)) {
+++        rdftspeed = av_int2double(seconds);
+++        return 0;
+++    }
+++#endif
++     rdftspeed = milliseconds / 1000.0;
++     return 0;
++ }
+diff --git a/ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h b/ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h
+new file mode 100644
+index 000000000..2e9e02409
+--- /dev/null
++++ b/ports/ffmpeg/play/visual_timing/ffplay_visual_timing_vive.h
+@@ -0,0 +1,57 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#include <vive_ffplay_visual_timing.h>
++#include "libavutil/intfloat.h"
++
++typedef struct FFplayVisualRefresh {
++    VideoState *player;
++    double *remaining_time;
++} FFplayVisualRefresh;
++
++static FFplayVisualRefresh *vis_refresh(uint64_t handle)
++{
++    return (FFplayVisualRefresh *)(uintptr_t)handle;
++}
++
++bool vive_ffplay_vis_mode(uint64_t frame, uint64_t *disabled, uint64_t *video, uint64_t *audio)
++{
++    VideoState *is = vis_refresh(frame)->player;
++    *disabled = !!display_disable;
++    *video = is->show_mode == SHOW_MODE_VIDEO;
++    *audio = is->audio_st != NULL;
++    return true;
++}
++
++bool vive_ffplay_vis_clock(uint64_t frame, uint64_t *usecs, uint64_t *previous, uint64_t *interval, uint64_t *forced)
++{
++    VideoState *is = vis_refresh(frame)->player;
++    *usecs = av_gettime_relative();
++    *previous = av_double2int(is->last_vis_time);
++    *interval = av_double2int(rdftspeed);
++    *forced = !!is->force_refresh;
++    return true;
++}
++
++bool vive_ffplay_vis_present(uint64_t frame, uint64_t now)
++{
++    VideoState *is = vis_refresh(frame)->player;
++    video_display(is);
++    is->last_vis_time = av_int2double(now);
++    return true;
++}
++
++bool vive_ffplay_vis_deadline(uint64_t frame, uint64_t *previous, uint64_t *interval, uint64_t *remaining)
++{
++    FFplayVisualRefresh *refresh = vis_refresh(frame);
++    *previous = av_double2int(refresh->player->last_vis_time);
++    *interval = av_double2int(rdftspeed);
++    *remaining = av_double2int(*refresh->remaining_time);
++    return true;
++}
++
++bool vive_ffplay_vis_remaining(uint64_t frame, uint64_t remainder)
++{
++    *vis_refresh(frame)->remaining_time = av_int2double(remainder);
++    return true;
++}
++
+diff --git a/ports/ffmpeg/play/visual_timing/visual.vive b/ports/ffmpeg/play/visual_timing/visual.vive
+new file mode 100644
+index 000000000..fc372fd62
+--- /dev/null
++++ b/ports/ffmpeg/play/visual_timing/visual.vive
+@@ -0,0 +1,58 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import ../../../../core/std/int_float.vive
++
++private foreign trusted nounwind proc display_mode c vive_ffplay_vis_mode in frame:word disabled?:word video?:word audio?:word ok = disabled video audio err =
++private foreign trusted nounwind proc clock_fields c vive_ffplay_vis_clock in frame:word usecs?:word previous?:word interval?:word forced?:word ok = usecs previous interval forced err =
++private foreign trusted nounwind proc present c vive_ffplay_vis_present in frame:word now:word ok = err =
++private foreign trusted nounwind proc deadline_fields c vive_ffplay_vis_deadline in frame:word previous?:word interval?:word remaining?:word ok = previous interval remaining err =
++private foreign trusted nounwind proc save_remaining c vive_ffplay_vis_remaining in frame:word remainder:word ok = err =
++
++proc play_visual_interval in milliseconds:word seconds?:word ok = seconds err =
++  locals value:f64 thousand:f64 result:f64
++  fp.from_bits value milliseconds
++  fp.from_bits thousand 0x408f400000000000
++  fp.div result value thousand
++  fp.bits seconds result
++  return ok
++end
++
++# An exactly due frame leaves a zero sleep; only an overdue or forced frame
++# is displayed. Re-read the state after SDL returns, as the C caller does.
++proc play_visual_refresh in frame:word ok = err =
++  locals disabled?:word video?:word audio?:word usecs?:word previous?:word interval?:word forced?:word current?:word cadence?:word remaining?:word now_bits:word shorter:word micros:f64 million:f64 now:f64 last:f64 speed:f64 due:f64 wait:f64 earlier:f64 left:word
++  call display_mode frame disabled video audio ?
++  eq disabled 0 -> mode done
++mode:
++  eq video 0 -> stream done
++stream:
++  eq audio 0 -> done clock
++clock:
++  call clock_fields frame usecs previous interval forced ?
++  call i64_to_f64 usecs micros ?
++  fp.from_bits million 0x412e848000000000
++  fp.div now micros million
++  eq forced 0 -> expired draw
++expired:
++  fp.from_bits last previous
++  fp.from_bits speed interval
++  fp.add due last speed
++  fp.lt shorter due now
++  eq shorter 0 -> sleep draw
++draw:
++  fp.bits now_bits now
++  call present frame now_bits ?
++sleep:
++  call deadline_fields frame current cadence remaining ?
++  fp.from_bits last current
++  fp.from_bits speed cadence
++  fp.from_bits earlier remaining
++  fp.add due last speed
++  fp.sub wait due now
++  fp.lt shorter wait earlier
++  fp.bits left wait
++  select.eq left shorter 0 remaining left
++  call save_remaining frame left ?
++done:
++  return ok
++end
+diff --git a/ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h b/ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h
+new file mode 100644
+index 000000000..b90594553
+--- /dev/null
++++ b/ports/ffmpeg/play/visual_timing/vive_ffplay_visual_timing.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_VISUAL_TIMING_H
++#define VIVE_FFPLAY_VISUAL_TIMING_H
++#include <stdbool.h>
++#include <stdint.h>
++bool vive_play_visual_interval(uint64_t milliseconds, uint64_t *seconds);
++bool vive_play_visual_refresh(uint64_t frame);
++#if defined(__ELF__) && defined(__GNUC__)
++#pragma GCC visibility push(hidden)
++#endif
++bool vive_ffplay_vis_mode(uint64_t frame, uint64_t *disabled, uint64_t *video, uint64_t *audio);
++bool vive_ffplay_vis_clock(uint64_t frame, uint64_t *usecs, uint64_t *previous, uint64_t *interval, uint64_t *forced);
++bool vive_ffplay_vis_present(uint64_t frame, uint64_t now);
++bool vive_ffplay_vis_deadline(uint64_t frame, uint64_t *previous, uint64_t *interval, uint64_t *remaining);
++bool vive_ffplay_vis_remaining(uint64_t frame, uint64_t remainder);
++#if defined(__ELF__) && defined(__GNUC__)
++#pragma GCC visibility pop
++#endif
++#endif

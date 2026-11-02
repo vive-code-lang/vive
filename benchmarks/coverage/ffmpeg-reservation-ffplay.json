@@ -1,0 +1,36 @@
+[
+  {
+    "id": "ffmpeg-port-ffplay-callbacks",
+    "source": "work/2026-10-29/ffplay-f89-ffplay-frontends/WORK_LOG.md",
+    "title": "Registered FFplay callbacks, SDL presentation and clock decisions",
+    "metrics": [
+      "source_marked_FFplay_guest_Ir",
+      "first_native_witness_wall_and_child_CPU",
+      "marked_process_wall_and_child_CPU",
+      "complete_option_ownership_and_refusal",
+      "decoded_PCM_and_rendered_pixels",
+      "native_and_guest_clock_states",
+      "AVTX_bins_and_locked_ARGB_columns",
+      "physical_PGS_texture_release",
+      "repeated_actor_build_cost_on_held_SDKs"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/ffplay-callbacks/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/ffplay-callbacks/fixtures/historical-counters.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/ffplay-callbacks/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/ffplay-callbacks/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/ffplay-callbacks/diagnostics.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/ffplay-callbacks/controls/option-byte-find.patch"
+    ],
+    "cases": [],
+    "scope": "86 registered jobs across official and Git FFmpeg 8.1.1. S24\u201334, S36 and S38 reissue their SDL, FFmpeg worker, option, clock and retirement counters. The offline PGS job uses two independently drawn rectangles, while the original-input job reconstructs and qualifies all 87 original timestamped packets. Original cumulative programs, source-specific FENV histories and the current isolated feature builds retain separate receipts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-ffplay-callbacks"
+      ]
+    }
+  }
+]

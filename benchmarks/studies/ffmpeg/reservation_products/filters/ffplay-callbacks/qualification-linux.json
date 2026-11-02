@@ -1,0 +1,4739 @@
+{
+  "platform": "Linux x86-64 Intel Xeon Platinum 8573C, Clang 18, FFmpeg 8.1.1 Git and official releases, SDL software renderer, Callgrind",
+  "physical_cpu": 80,
+  "source_editions": 2,
+  "jobs": 86,
+  "checked_and_stock_actor_builds": 62,
+  "linked_observers_and_players": 92,
+  "timed_samples": 388,
+  "clock_scope": "First qualification times cover the normal native child or its output-witness wrapper. Marked process times include Valgrind and startup. Guest Ir is the observed named callback, source request or worker count.",
+  "fixture_reconstruction": {
+    "original": {
+      "video": {
+        "packets": 84,
+        "timestamps_equal": 84,
+        "complete_original_packets_equal": 84,
+        "first_packet_bytes": 3442
+      },
+      "subtitle": {
+        "packets": 3,
+        "timestamps_equal": 3,
+        "complete_original_packets_equal": 3,
+        "first_packet_bytes": 26127
+      },
+      "ffv1_width": 160,
+      "ffv1_height": 90,
+      "sample_aspect_ratio": "16:15",
+      "pgs_canvas": [
+        1920,
+        1080
+      ],
+      "reconstructed_matroska_bytes": 363333
+    },
+    "independent": {
+      "video": {
+        "packets": 84,
+        "timestamps_equal": 84,
+        "complete_original_packets_equal": 84,
+        "first_packet_bytes": 3442
+      },
+      "subtitle": {
+        "packets": 3,
+        "timestamps_equal": 3,
+        "complete_original_packets_equal": 0,
+        "first_packet_bytes": 1403
+      },
+      "ffv1_width": 160,
+      "ffv1_height": 90,
+      "sample_aspect_ratio": "16:15",
+      "pgs_canvas": [
+        1920,
+        1080
+      ],
+      "reconstructed_matroska_bytes": 289155
+    },
+    "complete_original_video": {
+      "frames": 84,
+      "visible_bytes": 1814400,
+      "equal": true
+    },
+    "original_source": "FFmpeg FATE sub/pgs_sub.sup, recovered from the source-host s27-bitmap-stage-git managed input and byte-compared against the S38 source. The independent sample is generated from its own palette and two rectangles."
+  },
+  "fixture_inputs": {
+    "offline": "Source-generated PGS palette and two independently drawn rectangles, with all 85,201 decoded palette indices and 340,804 cleared bytes checked.",
+    "original": "FFmpeg FATE sub/pgs_sub.sup from the earlier managed source-host recording. The upstream index lists the file. Fresh HTTP downloads timed out on the qualification hosts. The original-input job accepts a supplied FATE directory."
+  },
+  "checked_option_search_control": {
+    "git": {
+      "private_search_checks": {
+        "selected-span": "149952 complete searches",
+        "memchr-span": "149952 complete searches"
+      },
+      "complete_registered_witness_bytes": {
+        "ownership": 1544,
+        "selectors": 6312,
+        "guard": 13
+      },
+      "marked_guest_instructions": {
+        "input": {
+          "stock": 86741,
+          "selected": 87249,
+          "memchr": 87249
+        },
+        "format": {
+          "stock": 7928394,
+          "selected": 7821917,
+          "memchr": 7821917
+        },
+        "codec": {
+          "stock": 65412,
+          "selected": 83584,
+          "memchr": 83328
+        },
+        "long": {
+          "stock": 262602,
+          "selected": 2032259,
+          "memchr": 313041
+        },
+        "valid-long": {
+          "stock": 82119,
+          "selected": 90240,
+          "memchr": 89984
+        }
+      }
+    },
+    "official": {
+      "private_search_checks": {
+        "selected-span": "149952 complete searches",
+        "memchr-span": "149952 complete searches"
+      },
+      "complete_registered_witness_bytes": {
+        "ownership": 1544,
+        "selectors": 6312,
+        "guard": 13
+      },
+      "marked_guest_instructions": {
+        "input": {
+          "stock": 89363,
+          "selected": 87065,
+          "memchr": 87065
+        },
+        "format": {
+          "stock": 7935390,
+          "selected": 7918468,
+          "memchr": 7918468
+        },
+        "codec": {
+          "stock": 65218,
+          "selected": 83400,
+          "memchr": 83144
+        },
+        "long": {
+          "stock": 262365,
+          "selected": 2031051,
+          "memchr": 313052
+        },
+        "valid-long": {
+          "stock": 81882,
+          "selected": 90056,
+          "memchr": 89800
+        }
+      }
+    }
+  },
+  "matched_late_generated_units": {
+    "git-column-scalar": 5,
+    "git-visual-selected": 2,
+    "git-visual-compact-selected": 2,
+    "git-retire-selected": 4,
+    "official-column-scalar": 5,
+    "official-visual-selected": 2,
+    "official-visual-compact-selected": 2,
+    "official-retire-selected": 4
+  },
+  "leading_exclusive_costs": {
+    "git-decoder-option-long": {
+      "stock": {
+        "guest_Ir": 262602,
+        "leading_exclusive_symbols": [
+          [
+            "__strchr_avx2",
+            179712
+          ],
+          [
+            "__strcmp_avx2",
+            18176
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            11522
+          ],
+          [
+            "main",
+            10771
+          ],
+          [
+            "av_strdup",
+            7948
+          ]
+        ]
+      },
+      "original": {
+        "guest_Ir": 2027395,
+        "leading_exclusive_symbols": [
+          [
+            "opt_codec",
+            1854980
+          ],
+          [
+            "__strlen_avx2",
+            97024
+          ],
+          [
+            "__strcmp_avx2",
+            18176
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            11522
+          ],
+          [
+            "av_strdup",
+            7944
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 2032259,
+        "leading_exclusive_symbols": [
+          [
+            "opt_codec",
+            1859844
+          ],
+          [
+            "__strlen_avx2",
+            97024
+          ],
+          [
+            "__strcmp_avx2",
+            18176
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            11522
+          ],
+          [
+            "av_strdup",
+            7944
+          ]
+        ]
+      }
+    },
+    "git-decoder-option-codec": {
+      "stock": {
+        "guest_Ir": 65412,
+        "leading_exclusive_symbols": [
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            10754
+          ],
+          [
+            "av_strdup",
+            7948
+          ],
+          [
+            "__strcmp_avx2",
+            7936
+          ],
+          [
+            "free",
+            7909
+          ],
+          [
+            "main",
+            4623
+          ]
+        ]
+      },
+      "original": {
+        "guest_Ir": 88960,
+        "leading_exclusive_symbols": [
+          [
+            "opt_codec",
+            19972
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            10754
+          ],
+          [
+            "av_strdup",
+            7944
+          ],
+          [
+            "__strcmp_avx2",
+            7936
+          ],
+          [
+            "free",
+            7909
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 83584,
+        "leading_exclusive_symbols": [
+          [
+            "opt_codec",
+            18176
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            10754
+          ],
+          [
+            "av_strdup",
+            7948
+          ],
+          [
+            "__strcmp_avx2",
+            7936
+          ],
+          [
+            "free",
+            7909
+          ]
+        ]
+      }
+    },
+    "git-spectrum-column-scalar": {
+      "stock": {
+        "guest_Ir": 142488,
+        "leading_exclusive_symbols": [
+          [
+            "hypot@@GLIBC_2.35",
+            73968
+          ],
+          [
+            "video_display",
+            66796
+          ],
+          [
+            "__wrap_SDL_LockTexture",
+            504
+          ],
+          [
+            "__wrap_SDL_UnlockTexture",
+            336
+          ],
+          [
+            "do_lookup_x",
+            316
+          ],
+          [
+            "strcmp",
+            157
+          ]
+        ]
+      },
+      "earlier": {
+        "guest_Ir": 450696,
+        "leading_exclusive_symbols": [
+          [
+            "vv_p_0",
+            220296
+          ],
+          [
+            "hypot@@GLIBC_2.35",
+            73968
+          ],
+          [
+            "vv_p_3",
+            53760
+          ],
+          [
+            "vv_p_5",
+            52224
+          ],
+          [
+            "vive_ffplay_spectrum_hypot",
+            18436
+          ],
+          [
+            "vive_ffplay_spectrum_level",
+            18432
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 319704,
+        "leading_exclusive_symbols": [
+          [
+            "vv_p_0",
+            240220
+          ],
+          [
+            "hypot@@GLIBC_2.35",
+            73968
+          ],
+          [
+            "vive_play_spectrum_column",
+            2016
+          ],
+          [
+            "vive_ffplay_spectrum_paint",
+            1080
+          ],
+          [
+            "vv_p_1",
+            528
+          ],
+          [
+            "__wrap_SDL_LockTexture",
+            504
+          ]
+        ]
+      }
+    },
+    "git-visual-clock": {
+      "stock": {
+        "guest_Ir": 1852,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            1256
+          ],
+          [
+            "main",
+            336
+          ],
+          [
+            "video_display",
+            140
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            120
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 7136,
+        "leading_exclusive_symbols": [
+          [
+            "vive_play_visual_refresh",
+            4136
+          ],
+          [
+            "video_refresh",
+            804
+          ],
+          [
+            "vive_ffplay_vis_clock",
+            672
+          ],
+          [
+            "vive_ffplay_vis_mode",
+            360
+          ],
+          [
+            "main",
+            336
+          ],
+          [
+            "vive_ffplay_vis_deadline",
+            264
+          ]
+        ]
+      }
+    },
+    "git-visual-fenv": {
+      "stock": {
+        "guest_Ir": 13942,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            9626
+          ],
+          [
+            "main",
+            2604
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            900
+          ],
+          [
+            "video_display",
+            812
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 26814,
+        "leading_exclusive_symbols": [
+          [
+            "vive_play_visual_refresh",
+            10144
+          ],
+          [
+            "video_refresh",
+            9329
+          ],
+          [
+            "main",
+            2604
+          ],
+          [
+            "vive_ffplay_vis_clock",
+            1260
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            900
+          ],
+          [
+            "video_display",
+            812
+          ]
+        ]
+      }
+    },
+    "git-visual-clock-compact": {
+      "stock": {
+        "guest_Ir": 1852,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            1256
+          ],
+          [
+            "main",
+            336
+          ],
+          [
+            "video_display",
+            140
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            120
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 6396,
+        "leading_exclusive_symbols": [
+          [
+            "vive_play_visual_refresh",
+            3204
+          ],
+          [
+            "video_refresh",
+            1188
+          ],
+          [
+            "vive_ffplay_vis_display",
+            712
+          ],
+          [
+            "vive_ffplay_vis_clock",
+            696
+          ],
+          [
+            "main",
+            336
+          ],
+          [
+            "video_display",
+            140
+          ]
+        ]
+      }
+    },
+    "git-visual-fenv-compact": {
+      "stock": {
+        "guest_Ir": 13942,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            9626
+          ],
+          [
+            "main",
+            2604
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            900
+          ],
+          [
+            "video_display",
+            812
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 27428,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            11882
+          ],
+          [
+            "vive_play_visual_refresh",
+            8610
+          ],
+          [
+            "main",
+            2604
+          ],
+          [
+            "vive_ffplay_vis_display",
+            1315
+          ],
+          [
+            "vive_ffplay_vis_clock",
+            1305
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            900
+          ]
+        ]
+      }
+    },
+    "official-decoder-option-long": {
+      "stock": {
+        "guest_Ir": 262365,
+        "leading_exclusive_symbols": [
+          [
+            "__strchr_avx2",
+            179712
+          ],
+          [
+            "__strcmp_avx2",
+            18176
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            11522
+          ],
+          [
+            "main",
+            10771
+          ],
+          [
+            "av_strdup",
+            7948
+          ]
+        ]
+      },
+      "original": {
+        "guest_Ir": 2026187,
+        "leading_exclusive_symbols": [
+          [
+            "opt_codec",
+            1854980
+          ],
+          [
+            "__strlen_avx2",
+            96000
+          ],
+          [
+            "__strcmp_avx2",
+            18176
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            11522
+          ],
+          [
+            "av_strdup",
+            7944
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 2031051,
+        "leading_exclusive_symbols": [
+          [
+            "opt_codec",
+            1859844
+          ],
+          [
+            "__strlen_avx2",
+            96000
+          ],
+          [
+            "__strcmp_avx2",
+            18176
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            11522
+          ],
+          [
+            "av_strdup",
+            7944
+          ]
+        ]
+      }
+    },
+    "official-decoder-option-codec": {
+      "stock": {
+        "guest_Ir": 65218,
+        "leading_exclusive_symbols": [
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            10754
+          ],
+          [
+            "av_strdup",
+            7948
+          ],
+          [
+            "__strcmp_avx2",
+            7936
+          ],
+          [
+            "free",
+            7909
+          ],
+          [
+            "main",
+            4623
+          ]
+        ]
+      },
+      "original": {
+        "guest_Ir": 88776,
+        "leading_exclusive_symbols": [
+          [
+            "opt_codec",
+            19972
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            10754
+          ],
+          [
+            "av_strdup",
+            7944
+          ],
+          [
+            "__strcmp_avx2",
+            7936
+          ],
+          [
+            "free",
+            7909
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 83400,
+        "leading_exclusive_symbols": [
+          [
+            "opt_codec",
+            18176
+          ],
+          [
+            "_int_free",
+            13770
+          ],
+          [
+            "malloc",
+            10754
+          ],
+          [
+            "av_strdup",
+            7948
+          ],
+          [
+            "__strcmp_avx2",
+            7936
+          ],
+          [
+            "free",
+            7909
+          ]
+        ]
+      }
+    },
+    "official-spectrum-column-scalar": {
+      "stock": {
+        "guest_Ir": 142442,
+        "leading_exclusive_symbols": [
+          [
+            "hypot@@GLIBC_2.35",
+            73968
+          ],
+          [
+            "video_display",
+            66796
+          ],
+          [
+            "__wrap_SDL_LockTexture",
+            504
+          ],
+          [
+            "__wrap_SDL_UnlockTexture",
+            336
+          ],
+          [
+            "do_lookup_x",
+            316
+          ],
+          [
+            "_dl_lookup_symbol_x",
+            135
+          ]
+        ]
+      },
+      "earlier": {
+        "guest_Ir": 450650,
+        "leading_exclusive_symbols": [
+          [
+            "vv_p_0",
+            220296
+          ],
+          [
+            "hypot@@GLIBC_2.35",
+            73968
+          ],
+          [
+            "vv_p_3",
+            53760
+          ],
+          [
+            "vv_p_5",
+            52224
+          ],
+          [
+            "vive_ffplay_spectrum_hypot",
+            18436
+          ],
+          [
+            "vive_ffplay_spectrum_level",
+            18432
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 319658,
+        "leading_exclusive_symbols": [
+          [
+            "vv_p_0",
+            240220
+          ],
+          [
+            "hypot@@GLIBC_2.35",
+            73968
+          ],
+          [
+            "vive_play_spectrum_column",
+            2016
+          ],
+          [
+            "vive_ffplay_spectrum_paint",
+            1080
+          ],
+          [
+            "vv_p_1",
+            528
+          ],
+          [
+            "__wrap_SDL_LockTexture",
+            504
+          ]
+        ]
+      }
+    },
+    "official-visual-clock": {
+      "stock": {
+        "guest_Ir": 1852,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            1256
+          ],
+          [
+            "main",
+            336
+          ],
+          [
+            "video_display",
+            140
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            120
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 7136,
+        "leading_exclusive_symbols": [
+          [
+            "vive_play_visual_refresh",
+            4136
+          ],
+          [
+            "video_refresh",
+            804
+          ],
+          [
+            "vive_ffplay_vis_clock",
+            672
+          ],
+          [
+            "vive_ffplay_vis_mode",
+            360
+          ],
+          [
+            "main",
+            336
+          ],
+          [
+            "vive_ffplay_vis_deadline",
+            264
+          ]
+        ]
+      }
+    },
+    "official-visual-fenv": {
+      "stock": {
+        "guest_Ir": 13942,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            9626
+          ],
+          [
+            "main",
+            2604
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            900
+          ],
+          [
+            "video_display",
+            812
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 26814,
+        "leading_exclusive_symbols": [
+          [
+            "vive_play_visual_refresh",
+            10144
+          ],
+          [
+            "video_refresh",
+            9329
+          ],
+          [
+            "main",
+            2604
+          ],
+          [
+            "vive_ffplay_vis_clock",
+            1260
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            900
+          ],
+          [
+            "video_display",
+            812
+          ]
+        ]
+      }
+    },
+    "official-visual-clock-compact": {
+      "stock": {
+        "guest_Ir": 1852,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            1256
+          ],
+          [
+            "main",
+            336
+          ],
+          [
+            "video_display",
+            140
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            120
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 6396,
+        "leading_exclusive_symbols": [
+          [
+            "vive_play_visual_refresh",
+            3204
+          ],
+          [
+            "video_refresh",
+            1188
+          ],
+          [
+            "vive_ffplay_vis_display",
+            712
+          ],
+          [
+            "vive_ffplay_vis_clock",
+            696
+          ],
+          [
+            "main",
+            336
+          ],
+          [
+            "video_display",
+            140
+          ]
+        ]
+      }
+    },
+    "official-visual-fenv-compact": {
+      "stock": {
+        "guest_Ir": 13942,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            9626
+          ],
+          [
+            "main",
+            2604
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            900
+          ],
+          [
+            "video_display",
+            812
+          ]
+        ]
+      },
+      "selected": {
+        "guest_Ir": 27428,
+        "leading_exclusive_symbols": [
+          [
+            "video_refresh",
+            11882
+          ],
+          [
+            "vive_play_visual_refresh",
+            8610
+          ],
+          [
+            "main",
+            2604
+          ],
+          [
+            "vive_ffplay_vis_display",
+            1315
+          ],
+          [
+            "vive_ffplay_vis_clock",
+            1305
+          ],
+          [
+            "__wrap_av_gettime_relative",
+            900
+          ]
+        ]
+      }
+    }
+  },
+  "observations": [
+    {
+      "name": "git-yuv-select",
+      "units": 32768,
+      "unit": "SDL selections and resets",
+      "complete_qualification_bytes": {
+        "stock": 214,
+        "external": 214,
+        "selected": 214
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            2069343,
+            2069343
+          ],
+          "first_native_child_cpu_ns": 4180000,
+          "first_native_wall_ns": 4851822,
+          "marked_process_child_cpu_ns": 275316500,
+          "marked_process_wall_ns": 276202251
+        },
+        "external": {
+          "guest_Ir": [
+            4949855,
+            4949855
+          ],
+          "first_native_child_cpu_ns": 3946000,
+          "first_native_wall_ns": 4088167,
+          "marked_process_child_cpu_ns": 286995500,
+          "marked_process_wall_ns": 287455065
+        },
+        "selected": {
+          "guest_Ir": [
+            2110319,
+            2110319
+          ],
+          "first_native_child_cpu_ns": 3800000,
+          "first_native_wall_ns": 4208797,
+          "marked_process_child_cpu_ns": 275451500,
+          "marked_process_wall_ns": 275989457
+        }
+      }
+    },
+    {
+      "name": "git-yuv-display-cached-32",
+      "units": 32,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 811323,
+        "external": 811323,
+        "selected": 811323
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1192914,
+            1192914
+          ],
+          "first_native_child_cpu_ns": 10010000,
+          "first_native_wall_ns": 10193241,
+          "marked_process_child_cpu_ns": 576188500,
+          "marked_process_wall_ns": 577669670
+        },
+        "external": {
+          "guest_Ir": [
+            1196050,
+            1196050
+          ],
+          "first_native_child_cpu_ns": 9275000,
+          "first_native_wall_ns": 9431434,
+          "marked_process_child_cpu_ns": 570019500,
+          "marked_process_wall_ns": 570813995
+        },
+        "selected": {
+          "guest_Ir": [
+            1194098,
+            1194098
+          ],
+          "first_native_child_cpu_ns": 9120000,
+          "first_native_wall_ns": 9262467,
+          "marked_process_child_cpu_ns": 566612000,
+          "marked_process_wall_ns": 567542516
+        }
+      }
+    },
+    {
+      "name": "git-yuv-display-cached-2048",
+      "units": 2048,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 50372670,
+        "external": 50372670,
+        "selected": 50372670
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            76290930,
+            76290930
+          ],
+          "first_native_child_cpu_ns": 54350000,
+          "first_native_wall_ns": 55327537,
+          "marked_process_child_cpu_ns": 638061500,
+          "marked_process_wall_ns": 638959525
+        },
+        "external": {
+          "guest_Ir": [
+            76491634,
+            76491634
+          ],
+          "first_native_child_cpu_ns": 54737000,
+          "first_native_wall_ns": 55632710,
+          "marked_process_child_cpu_ns": 630137500,
+          "marked_process_wall_ns": 630820126
+        },
+        "selected": {
+          "guest_Ir": [
+            76366706,
+            76366706
+          ],
+          "first_native_child_cpu_ns": 50351000,
+          "first_native_wall_ns": 51504419,
+          "marked_process_child_cpu_ns": 628241000,
+          "marked_process_wall_ns": 629013412
+        }
+      }
+    },
+    {
+      "name": "git-yuv-display-fresh-16",
+      "units": 16,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 417977,
+        "external": 417977,
+        "selected": 417977
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1069296,
+            1069296
+          ],
+          "first_native_child_cpu_ns": 10306000,
+          "first_native_wall_ns": 10495146,
+          "marked_process_child_cpu_ns": 570241000,
+          "marked_process_wall_ns": 571481824
+        },
+        "external": {
+          "guest_Ir": [
+            1071120,
+            1071120
+          ],
+          "first_native_child_cpu_ns": 9256000,
+          "first_native_wall_ns": 9422865,
+          "marked_process_child_cpu_ns": 566614000,
+          "marked_process_wall_ns": 567575960
+        },
+        "selected": {
+          "guest_Ir": [
+            1070144,
+            1070144
+          ],
+          "first_native_child_cpu_ns": 9151000,
+          "first_native_wall_ns": 9301887,
+          "marked_process_child_cpu_ns": 564645000,
+          "marked_process_wall_ns": 565549575
+        }
+      }
+    },
+    {
+      "name": "git-yuv-display-fresh-256",
+      "units": 256,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 6318140,
+        "external": 6318140,
+        "selected": 6318140
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            17083536,
+            17083536
+          ],
+          "first_native_child_cpu_ns": 13698000,
+          "first_native_wall_ns": 13885973,
+          "marked_process_child_cpu_ns": 582578000,
+          "marked_process_wall_ns": 583613016
+        },
+        "external": {
+          "guest_Ir": [
+            17112720,
+            17112720
+          ],
+          "first_native_child_cpu_ns": 13742000,
+          "first_native_wall_ns": 13968699,
+          "marked_process_child_cpu_ns": 586087000,
+          "marked_process_wall_ns": 586841938
+        },
+        "selected": {
+          "guest_Ir": [
+            17097104,
+            17097104
+          ],
+          "first_native_child_cpu_ns": 13086000,
+          "first_native_wall_ns": 13526244,
+          "marked_process_child_cpu_ns": 582566500,
+          "marked_process_wall_ns": 583294916
+        }
+      }
+    },
+    {
+      "name": "git-screen-open",
+      "units": 32,
+      "unit": "native window opens",
+      "complete_qualification_bytes": {
+        "stock": 53,
+        "selected": 53
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            173266,
+            173266
+          ],
+          "first_native_child_cpu_ns": 14056000,
+          "first_native_wall_ns": 14464557,
+          "marked_process_child_cpu_ns": 1033492000,
+          "marked_process_wall_ns": 1034425319
+        },
+        "selected": {
+          "guest_Ir": [
+            173266,
+            173266
+          ],
+          "first_native_child_cpu_ns": 13534000,
+          "first_native_wall_ns": 13734299,
+          "marked_process_child_cpu_ns": 1036749000,
+          "marked_process_wall_ns": 1037664156
+        }
+      }
+    },
+    {
+      "name": "git-screen-empty",
+      "units": 128,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 3171389,
+        "selected": 3171389
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            805135,
+            805135
+          ],
+          "first_native_child_cpu_ns": 22743000,
+          "first_native_wall_ns": 37136519,
+          "marked_process_child_cpu_ns": 577898500,
+          "marked_process_wall_ns": 578824145
+        },
+        "selected": {
+          "guest_Ir": [
+            803343,
+            803343
+          ],
+          "first_native_child_cpu_ns": 21412000,
+          "first_native_wall_ns": 27695807,
+          "marked_process_child_cpu_ns": 578464000,
+          "marked_process_wall_ns": 579242895
+        }
+      }
+    },
+    {
+      "name": "git-screen-video",
+      "units": 128,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 3171389,
+        "selected": 3171389
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            5333519,
+            5333519
+          ],
+          "first_native_child_cpu_ns": 17249000,
+          "first_native_wall_ns": 17462036,
+          "marked_process_child_cpu_ns": 603391500,
+          "marked_process_wall_ns": 604639726
+        },
+        "selected": {
+          "guest_Ir": [
+            5333775,
+            5333775
+          ],
+          "first_native_child_cpu_ns": 16648000,
+          "first_native_wall_ns": 16825352,
+          "marked_process_child_cpu_ns": 606587000,
+          "marked_process_wall_ns": 607187413
+        }
+      }
+    },
+    {
+      "name": "git-screen-waves",
+      "units": 128,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 3171389,
+        "selected": 3171389
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            25296399,
+            25296399
+          ],
+          "first_native_child_cpu_ns": 19545000,
+          "first_native_wall_ns": 19756538,
+          "marked_process_child_cpu_ns": 675505500,
+          "marked_process_wall_ns": 677534010
+        },
+        "selected": {
+          "guest_Ir": [
+            25277071,
+            25277071
+          ],
+          "first_native_child_cpu_ns": 18601000,
+          "first_native_wall_ns": 18863922,
+          "marked_process_child_cpu_ns": 679298000,
+          "marked_process_wall_ns": 680117260
+        }
+      }
+    },
+    {
+      "name": "git-background-tiles",
+      "units": 128,
+      "unit": "registered background draws",
+      "complete_qualification_bytes": {
+        "stock": 0,
+        "selected": 0
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            11012865,
+            11012795
+          ],
+          "first_native_child_cpu_ns": 35751000,
+          "first_native_wall_ns": 36347978,
+          "marked_process_child_cpu_ns": 422614500,
+          "marked_process_wall_ns": 423400210
+        },
+        "selected": {
+          "guest_Ir": [
+            11018115,
+            11018045
+          ],
+          "first_native_child_cpu_ns": 35116000,
+          "first_native_wall_ns": 35609862,
+          "marked_process_child_cpu_ns": 418135500,
+          "marked_process_wall_ns": 419978231
+        }
+      }
+    },
+    {
+      "name": "git-background-color",
+      "units": 128,
+      "unit": "registered background draws",
+      "complete_qualification_bytes": {
+        "stock": 0,
+        "selected": 0
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            2896571,
+            2896571
+          ],
+          "first_native_child_cpu_ns": 14186000,
+          "first_native_wall_ns": 14371994,
+          "marked_process_child_cpu_ns": 391258500,
+          "marked_process_wall_ns": 392438660
+        },
+        "selected": {
+          "guest_Ir": [
+            2899389,
+            2899449
+          ],
+          "first_native_child_cpu_ns": 13846000,
+          "first_native_wall_ns": 14001785,
+          "marked_process_child_cpu_ns": 391950000,
+          "marked_process_wall_ns": 393235489
+        }
+      }
+    },
+    {
+      "name": "git-background-none",
+      "units": 128,
+      "unit": "registered background draws",
+      "complete_qualification_bytes": {
+        "stock": 0,
+        "selected": 0
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            17241,
+            17241
+          ],
+          "first_native_child_cpu_ns": 7860000,
+          "first_native_wall_ns": 8038415,
+          "marked_process_child_cpu_ns": 372229500,
+          "marked_process_wall_ns": 373151691
+        },
+        "selected": {
+          "guest_Ir": [
+            19163,
+            19163
+          ],
+          "first_native_child_cpu_ns": 7532000,
+          "first_native_wall_ns": 7671194,
+          "marked_process_child_cpu_ns": 371197500,
+          "marked_process_wall_ns": 371797895
+        }
+      }
+    },
+    {
+      "name": "git-bitmap-dirty0",
+      "units": 64,
+      "unit": "bitmap presentations",
+      "complete_qualification_bytes": {
+        "stock": 18612,
+        "selected": 18612
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            26409544,
+            26409544
+          ],
+          "first_native_child_cpu_ns": 8801000,
+          "first_native_wall_ns": 9166478,
+          "marked_process_child_cpu_ns": 550098500,
+          "marked_process_wall_ns": 551714833
+        },
+        "selected": {
+          "guest_Ir": [
+            26409928,
+            26409928
+          ],
+          "first_native_child_cpu_ns": 8369000,
+          "first_native_wall_ns": 8523896,
+          "marked_process_child_cpu_ns": 548322500,
+          "marked_process_wall_ns": 549443074
+        }
+      }
+    },
+    {
+      "name": "git-bitmap-dirty1",
+      "units": 64,
+      "unit": "bitmap presentations",
+      "complete_qualification_bytes": {
+        "stock": 18612,
+        "selected": 18612
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            50388845,
+            50389869
+          ],
+          "first_native_child_cpu_ns": 8412000,
+          "first_native_wall_ns": 8589921,
+          "marked_process_child_cpu_ns": 710047500,
+          "marked_process_wall_ns": 710872797
+        },
+        "selected": {
+          "guest_Ir": [
+            50390189,
+            50390189
+          ],
+          "first_native_child_cpu_ns": 8055000,
+          "first_native_wall_ns": 8207699,
+          "marked_process_child_cpu_ns": 748800000,
+          "marked_process_wall_ns": 749340598
+        }
+      }
+    },
+    {
+      "name": "git-decoder-option-input",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7887,
+        "original": 7887,
+        "selected": 7887
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            86741,
+            86741
+          ],
+          "first_native_child_cpu_ns": 36680000,
+          "first_native_wall_ns": 37189446,
+          "marked_process_child_cpu_ns": 322085500,
+          "marked_process_wall_ns": 322827754
+        },
+        "original": {
+          "guest_Ir": [
+            87249,
+            87249
+          ],
+          "first_native_child_cpu_ns": 38345000,
+          "first_native_wall_ns": 38831173,
+          "marked_process_child_cpu_ns": 324635500,
+          "marked_process_wall_ns": 325234356
+        },
+        "selected": {
+          "guest_Ir": [
+            87249,
+            87249
+          ],
+          "first_native_child_cpu_ns": 37655000,
+          "first_native_wall_ns": 38136194,
+          "marked_process_child_cpu_ns": 321864000,
+          "marked_process_wall_ns": 322779464
+        }
+      }
+    },
+    {
+      "name": "git-decoder-option-codec",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7887,
+        "original": 7887,
+        "selected": 7887
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            62596,
+            62596
+          ],
+          "first_native_child_cpu_ns": 35376000,
+          "first_native_wall_ns": 35708392,
+          "marked_process_child_cpu_ns": 321888000,
+          "marked_process_wall_ns": 322540742
+        },
+        "original": {
+          "guest_Ir": [
+            86144,
+            86144
+          ],
+          "first_native_child_cpu_ns": 37236000,
+          "first_native_wall_ns": 37684747,
+          "marked_process_child_cpu_ns": 322313000,
+          "marked_process_wall_ns": 322935392
+        },
+        "selected": {
+          "guest_Ir": [
+            80768,
+            80768
+          ],
+          "first_native_child_cpu_ns": 37544000,
+          "first_native_wall_ns": 38223305,
+          "marked_process_child_cpu_ns": 323901500,
+          "marked_process_wall_ns": 324512540
+        }
+      }
+    },
+    {
+      "name": "git-decoder-option-valid-long",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7892,
+        "original": 7892,
+        "selected": 7892
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            79303,
+            79303
+          ],
+          "first_native_child_cpu_ns": 35764000,
+          "first_native_wall_ns": 36023389,
+          "marked_process_child_cpu_ns": 325985000,
+          "marked_process_wall_ns": 326702979
+        },
+        "original": {
+          "guest_Ir": [
+            181632,
+            181632
+          ],
+          "first_native_child_cpu_ns": 38034000,
+          "first_native_wall_ns": 38633195,
+          "marked_process_child_cpu_ns": 329036000,
+          "marked_process_wall_ns": 329868044
+        },
+        "selected": {
+          "guest_Ir": [
+            87424,
+            87424
+          ],
+          "first_native_child_cpu_ns": 37994000,
+          "first_native_wall_ns": 38517128,
+          "marked_process_child_cpu_ns": 323694500,
+          "marked_process_wall_ns": 324392323
+        }
+      }
+    },
+    {
+      "name": "git-decoder-option-long",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7886,
+        "original": 7886,
+        "selected": 7886
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            259786,
+            259786
+          ],
+          "first_native_child_cpu_ns": 36848000,
+          "first_native_wall_ns": 37076854,
+          "marked_process_child_cpu_ns": 322362000,
+          "marked_process_wall_ns": 323314448
+        },
+        "original": {
+          "guest_Ir": [
+            2024579,
+            2024579
+          ],
+          "first_native_child_cpu_ns": 38011000,
+          "first_native_wall_ns": 38282061,
+          "marked_process_child_cpu_ns": 327989500,
+          "marked_process_wall_ns": 328513617
+        },
+        "selected": {
+          "guest_Ir": [
+            2029443,
+            2029443
+          ],
+          "first_native_child_cpu_ns": 38066000,
+          "first_native_wall_ns": 38963633,
+          "marked_process_child_cpu_ns": 332177500,
+          "marked_process_wall_ns": 332724868
+        }
+      }
+    },
+    {
+      "name": "git-decoder-option-format",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7888,
+        "original": 7888,
+        "selected": 7888
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            7928394,
+            7928394
+          ],
+          "first_native_child_cpu_ns": 36089000,
+          "first_native_wall_ns": 36326643,
+          "marked_process_child_cpu_ns": 366649000,
+          "marked_process_wall_ns": 367356864
+        },
+        "original": {
+          "guest_Ir": [
+            7821917,
+            7821917
+          ],
+          "first_native_child_cpu_ns": 39123000,
+          "first_native_wall_ns": 39693853,
+          "marked_process_child_cpu_ns": 358968000,
+          "marked_process_wall_ns": 359461468
+        },
+        "selected": {
+          "guest_Ir": [
+            7821917,
+            7821917
+          ],
+          "first_native_child_cpu_ns": 39544000,
+          "first_native_wall_ns": 40163606,
+          "marked_process_child_cpu_ns": 360660000,
+          "marked_process_wall_ns": 361159444
+        }
+      }
+    },
+    {
+      "name": "git-mode-sync-audio",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 11,
+        "selected": 11
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            11780,
+            11780
+          ],
+          "first_native_child_cpu_ns": 5417000,
+          "first_native_wall_ns": 5798978,
+          "marked_process_child_cpu_ns": 326294000,
+          "marked_process_wall_ns": 327196198
+        },
+        "selected": {
+          "guest_Ir": [
+            10500,
+            10500
+          ],
+          "first_native_child_cpu_ns": 4917000,
+          "first_native_wall_ns": 5126622,
+          "marked_process_child_cpu_ns": 325443000,
+          "marked_process_wall_ns": 326536893
+        }
+      }
+    },
+    {
+      "name": "git-mode-sync-video",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 11,
+        "selected": 11
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            18180,
+            18180
+          ],
+          "first_native_child_cpu_ns": 4866000,
+          "first_native_wall_ns": 5044714,
+          "marked_process_child_cpu_ns": 319753500,
+          "marked_process_wall_ns": 320328609
+        },
+        "selected": {
+          "guest_Ir": [
+            9732,
+            9732
+          ],
+          "first_native_child_cpu_ns": 4919000,
+          "first_native_wall_ns": 5053884,
+          "marked_process_child_cpu_ns": 319462000,
+          "marked_process_wall_ns": 319966792
+        }
+      }
+    },
+    {
+      "name": "git-mode-sync-ext",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 11,
+        "selected": 11
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            24836,
+            24836
+          ],
+          "first_native_child_cpu_ns": 4793000,
+          "first_native_wall_ns": 4963705,
+          "marked_process_child_cpu_ns": 321450500,
+          "marked_process_wall_ns": 322281220
+        },
+        "selected": {
+          "guest_Ir": [
+            7940,
+            7940
+          ],
+          "first_native_child_cpu_ns": 4454000,
+          "first_native_wall_ns": 4581099,
+          "marked_process_child_cpu_ns": 317665500,
+          "marked_process_wall_ns": 318142822
+        }
+      }
+    },
+    {
+      "name": "git-mode-showmode-video",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            12292,
+            12292
+          ],
+          "first_native_child_cpu_ns": 4841000,
+          "first_native_wall_ns": 5022355,
+          "marked_process_child_cpu_ns": 321326500,
+          "marked_process_wall_ns": 321908722
+        },
+        "selected": {
+          "guest_Ir": [
+            12036,
+            12036
+          ],
+          "first_native_child_cpu_ns": 4600000,
+          "first_native_wall_ns": 4733859,
+          "marked_process_child_cpu_ns": 323190000,
+          "marked_process_wall_ns": 323743792
+        }
+      }
+    },
+    {
+      "name": "git-mode-showmode-waves",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            19460,
+            19460
+          ],
+          "first_native_child_cpu_ns": 4877000,
+          "first_native_wall_ns": 5051763,
+          "marked_process_child_cpu_ns": 320601000,
+          "marked_process_wall_ns": 321455406
+        },
+        "selected": {
+          "guest_Ir": [
+            11524,
+            11524
+          ],
+          "first_native_child_cpu_ns": 4531000,
+          "first_native_wall_ns": 4669619,
+          "marked_process_child_cpu_ns": 318508500,
+          "marked_process_wall_ns": 318966213
+        }
+      }
+    },
+    {
+      "name": "git-mode-showmode-rdft",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            25860,
+            25860
+          ],
+          "first_native_child_cpu_ns": 5070000,
+          "first_native_wall_ns": 5265716,
+          "marked_process_child_cpu_ns": 318404500,
+          "marked_process_wall_ns": 318963214
+        },
+        "selected": {
+          "guest_Ir": [
+            9732,
+            9732
+          ],
+          "first_native_child_cpu_ns": 4422000,
+          "first_native_wall_ns": 4558154,
+          "marked_process_child_cpu_ns": 317378000,
+          "marked_process_wall_ns": 318150832
+        }
+      }
+    },
+    {
+      "name": "git-mode-showmode-1",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            150276,
+            150276
+          ],
+          "first_native_child_cpu_ns": 4756000,
+          "first_native_wall_ns": 4940121,
+          "marked_process_child_cpu_ns": 323416500,
+          "marked_process_wall_ns": 323984912
+        },
+        "selected": {
+          "guest_Ir": [
+            132100,
+            132100
+          ],
+          "first_native_child_cpu_ns": 4410000,
+          "first_native_wall_ns": 4560121,
+          "marked_process_child_cpu_ns": 325209500,
+          "marked_process_wall_ns": 325869147
+        }
+      }
+    },
+    {
+      "name": "git-mode-showmode-2e0",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            162564,
+            162564
+          ],
+          "first_native_child_cpu_ns": 4820000,
+          "first_native_wall_ns": 5016085,
+          "marked_process_child_cpu_ns": 331427000,
+          "marked_process_wall_ns": 332375646
+        },
+        "selected": {
+          "guest_Ir": [
+            145412,
+            145412
+          ],
+          "first_native_child_cpu_ns": 4541000,
+          "first_native_wall_ns": 4669827,
+          "marked_process_child_cpu_ns": 327954000,
+          "marked_process_wall_ns": 328468909
+        }
+      }
+    },
+    {
+      "name": "git-mode-showmode-bad",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 16,
+        "selected": 16
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            81668,
+            81668
+          ],
+          "first_native_child_cpu_ns": 5076000,
+          "first_native_wall_ns": 5268651,
+          "marked_process_child_cpu_ns": 324120500,
+          "marked_process_wall_ns": 324678212
+        },
+        "selected": {
+          "guest_Ir": [
+            64260,
+            64260
+          ],
+          "first_native_child_cpu_ns": 4450000,
+          "first_native_wall_ns": 4577864,
+          "marked_process_child_cpu_ns": 322420500,
+          "marked_process_wall_ns": 322878504
+        }
+      }
+    },
+    {
+      "name": "git-mode-showmode-1.5",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 16,
+        "selected": 16
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            236292,
+            236292
+          ],
+          "first_native_child_cpu_ns": 4804000,
+          "first_native_wall_ns": 4981267,
+          "marked_process_child_cpu_ns": 326315500,
+          "marked_process_wall_ns": 326908919
+        },
+        "selected": {
+          "guest_Ir": [
+            218884,
+            218884
+          ],
+          "first_native_child_cpu_ns": 4476000,
+          "first_native_wall_ns": 4617956,
+          "marked_process_child_cpu_ns": 325903000,
+          "marked_process_wall_ns": 326557337
+        }
+      }
+    },
+    {
+      "name": "git-filter-list-append",
+      "units": 256,
+      "unit": "filter strings",
+      "complete_qualification_bytes": {
+        "stock": 3772,
+        "selected": 3772
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            131666,
+            131666
+          ],
+          "first_native_child_cpu_ns": 5062000,
+          "first_native_wall_ns": 5428803,
+          "marked_process_child_cpu_ns": 336467000,
+          "marked_process_wall_ns": 337078124
+        },
+        "selected": {
+          "guest_Ir": [
+            131666,
+            131666
+          ],
+          "first_native_child_cpu_ns": 4818000,
+          "first_native_wall_ns": 4976254,
+          "marked_process_child_cpu_ns": 336362000,
+          "marked_process_wall_ns": 337043551
+        }
+      }
+    },
+    {
+      "name": "git-filter-list-release",
+      "units": 257,
+      "unit": "filter strings",
+      "complete_qualification_bytes": {
+        "stock": 3787,
+        "selected": 3787
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            34075,
+            34075
+          ],
+          "first_native_child_cpu_ns": 9322000,
+          "first_native_wall_ns": 20272768,
+          "marked_process_child_cpu_ns": 342881000,
+          "marked_process_wall_ns": 343328861
+        },
+        "selected": {
+          "guest_Ir": [
+            33561,
+            33561
+          ],
+          "first_native_child_cpu_ns": 8514000,
+          "first_native_wall_ns": 17241360,
+          "marked_process_child_cpu_ns": 342623000,
+          "marked_process_wall_ns": 343049943
+        }
+      }
+    },
+    {
+      "name": "git-pump-audio",
+      "units": 1,
+      "unit": "complete audio producer thread",
+      "complete_qualification_bytes": {
+        "stock": 185344,
+        "selected": 185344
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1369740,
+            1369740
+          ],
+          "first_native_child_cpu_ns": 104051000,
+          "first_native_wall_ns": 2174627815,
+          "marked_process_child_cpu_ns": 849605500,
+          "marked_process_wall_ns": 2860808446
+        },
+        "selected": {
+          "guest_Ir": [
+            1369581,
+            1369581
+          ],
+          "first_native_child_cpu_ns": 107423000,
+          "first_native_wall_ns": 2205400641,
+          "marked_process_child_cpu_ns": 801784000,
+          "marked_process_wall_ns": 2814249064
+        }
+      }
+    },
+    {
+      "name": "git-pump-video",
+      "units": 1,
+      "unit": "complete video producer thread",
+      "complete_qualification_bytes": {
+        "stock": 196608,
+        "selected": 196608
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            9676445,
+            9676445
+          ],
+          "first_native_child_cpu_ns": 54261000,
+          "first_native_wall_ns": 1881658946,
+          "marked_process_child_cpu_ns": 925810500,
+          "marked_process_wall_ns": 2677651893
+        },
+        "selected": {
+          "guest_Ir": [
+            9674441,
+            9676522
+          ],
+          "first_native_child_cpu_ns": 52743000,
+          "first_native_wall_ns": 1879891804,
+          "marked_process_child_cpu_ns": 920800000,
+          "marked_process_wall_ns": 2671891668
+        }
+      }
+    },
+    {
+      "name": "git-picture-front",
+      "units": 300,
+      "unit": "registered video_refresh calls",
+      "complete_qualification_bytes": {
+        "stock": 278528,
+        "selected": 278528
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            5324075,
+            5324539
+          ],
+          "first_native_child_cpu_ns": 48730000,
+          "first_native_wall_ns": 49379940,
+          "marked_process_child_cpu_ns": 1521568500,
+          "marked_process_wall_ns": 1522811972
+        },
+        "selected": {
+          "guest_Ir": [
+            5326832,
+            5325317
+          ],
+          "first_native_child_cpu_ns": 46251000,
+          "first_native_wall_ns": 47014061,
+          "marked_process_child_cpu_ns": 1585651500,
+          "marked_process_wall_ns": 1586488489
+        }
+      }
+    },
+    {
+      "name": "git-audio-callback",
+      "units": 448,
+      "unit": "registered SDL audio callbacks",
+      "complete_qualification_bytes": {
+        "stock": 17904,
+        "selected": 17904
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            3630158,
+            3630158
+          ],
+          "first_native_child_cpu_ns": 42019000,
+          "first_native_wall_ns": 42486062,
+          "marked_process_child_cpu_ns": 1393486000,
+          "marked_process_wall_ns": 1394552057
+        },
+        "selected": {
+          "guest_Ir": [
+            3632202,
+            3632202
+          ],
+          "first_native_child_cpu_ns": 40284000,
+          "first_native_wall_ns": 40604453,
+          "marked_process_child_cpu_ns": 1442955000,
+          "marked_process_wall_ns": 1443604523
+        }
+      }
+    },
+    {
+      "name": "git-spectrum-column",
+      "units": 1536,
+      "unit": "registered SDL texture pixels",
+      "complete_qualification_bytes": {
+        "stock": 6144,
+        "selected": 6144
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            142488,
+            142488
+          ],
+          "first_native_child_cpu_ns": 58202000,
+          "first_native_wall_ns": 601815808,
+          "marked_process_child_cpu_ns": 1214515000,
+          "marked_process_wall_ns": 1730162136
+        },
+        "selected": {
+          "guest_Ir": [
+            450696,
+            450696
+          ],
+          "first_native_child_cpu_ns": 56870000,
+          "first_native_wall_ns": 600224487,
+          "marked_process_child_cpu_ns": 1287294500,
+          "marked_process_wall_ns": 1814642523
+        }
+      }
+    },
+    {
+      "name": "git-spectrum-column-scalar",
+      "units": 1536,
+      "unit": "registered SDL texture pixels",
+      "complete_qualification_bytes": {
+        "stock": 6144,
+        "earlier": 6144,
+        "selected": 6144
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            142488,
+            142488
+          ],
+          "first_native_child_cpu_ns": 56893000,
+          "first_native_wall_ns": 600067146,
+          "marked_process_child_cpu_ns": 1240297000,
+          "marked_process_wall_ns": 1757704461
+        },
+        "earlier": {
+          "guest_Ir": [
+            450696,
+            450696
+          ],
+          "first_native_child_cpu_ns": 56244000,
+          "first_native_wall_ns": 599414806,
+          "marked_process_child_cpu_ns": 1229433500,
+          "marked_process_wall_ns": 1736813308
+        },
+        "selected": {
+          "guest_Ir": [
+            319704,
+            319704
+          ],
+          "first_native_child_cpu_ns": 59043000,
+          "first_native_wall_ns": 602068507,
+          "marked_process_child_cpu_ns": 1212489000,
+          "marked_process_wall_ns": 1730354170
+        }
+      }
+    },
+    {
+      "name": "git-visual-clock",
+      "units": 24,
+      "unit": "registered visual clock updates",
+      "complete_qualification_bytes": {
+        "stock": 1792,
+        "selected": 1792
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1852,
+            1852
+          ],
+          "first_native_child_cpu_ns": 40348000,
+          "first_native_wall_ns": 40900890,
+          "marked_process_child_cpu_ns": 735230000,
+          "marked_process_wall_ns": 736202684
+        },
+        "selected": {
+          "guest_Ir": [
+            7136,
+            7136
+          ],
+          "first_native_child_cpu_ns": 38688000,
+          "first_native_wall_ns": 38986461,
+          "marked_process_child_cpu_ns": 749115500,
+          "marked_process_wall_ns": 750581812
+        }
+      }
+    },
+    {
+      "name": "git-visual-fenv",
+      "units": 186,
+      "unit": "registered visual clock updates",
+      "complete_qualification_bytes": {
+        "stock": 14676,
+        "selected": 14676
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            13942,
+            13942
+          ],
+          "first_native_child_cpu_ns": 43274000,
+          "first_native_wall_ns": 43513292,
+          "marked_process_child_cpu_ns": 3030419000,
+          "marked_process_wall_ns": 3031343535
+        },
+        "selected": {
+          "guest_Ir": [
+            26814,
+            26814
+          ],
+          "first_native_child_cpu_ns": 41812000,
+          "first_native_wall_ns": 42499951,
+          "marked_process_child_cpu_ns": 3018026500,
+          "marked_process_wall_ns": 3019039942
+        }
+      }
+    },
+    {
+      "name": "git-subtitle-retirement",
+      "units": 2,
+      "unit": "registered SDL subtitle rectangles",
+      "complete_qualification_bytes": {
+        "stock": 426036,
+        "selected": 426036
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            317158,
+            317158
+          ],
+          "first_native_child_cpu_ns": 93983000,
+          "first_native_wall_ns": 6984518397,
+          "marked_process_child_cpu_ns": 1942750500,
+          "marked_process_wall_ns": 8028053669
+        },
+        "selected": {
+          "guest_Ir": [
+            317172,
+            317172
+          ],
+          "first_native_child_cpu_ns": 96828000,
+          "first_native_wall_ns": 6984298313,
+          "marked_process_child_cpu_ns": 1934135500,
+          "marked_process_wall_ns": 8016099877
+        }
+      }
+    },
+    {
+      "name": "git-visual-clock-compact",
+      "units": 24,
+      "unit": "registered visual clock updates",
+      "complete_qualification_bytes": {
+        "stock": 1792,
+        "selected": 1792
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1852,
+            1852
+          ],
+          "first_native_child_cpu_ns": 39691000,
+          "first_native_wall_ns": 40230738,
+          "marked_process_child_cpu_ns": 739609500,
+          "marked_process_wall_ns": 741011132
+        },
+        "selected": {
+          "guest_Ir": [
+            6396,
+            6396
+          ],
+          "first_native_child_cpu_ns": 39006000,
+          "first_native_wall_ns": 39337091,
+          "marked_process_child_cpu_ns": 742380500,
+          "marked_process_wall_ns": 744177881
+        }
+      }
+    },
+    {
+      "name": "git-visual-fenv-compact",
+      "units": 186,
+      "unit": "registered visual clock updates",
+      "complete_qualification_bytes": {
+        "stock": 14676,
+        "selected": 14676
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            13942,
+            13942
+          ],
+          "first_native_child_cpu_ns": 43290000,
+          "first_native_wall_ns": 43532117,
+          "marked_process_child_cpu_ns": 3033065000,
+          "marked_process_wall_ns": 3034284767
+        },
+        "selected": {
+          "guest_Ir": [
+            27428,
+            27428
+          ],
+          "first_native_child_cpu_ns": 41972000,
+          "first_native_wall_ns": 42553976,
+          "marked_process_child_cpu_ns": 3074143000,
+          "marked_process_wall_ns": 3075226834
+        }
+      }
+    },
+    {
+      "name": "git-subtitle-retirement-original",
+      "units": 2,
+      "unit": "registered SDL subtitle rectangles",
+      "complete_qualification_bytes": {
+        "stock": 426036,
+        "selected": 426036
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            317156,
+            317156
+          ],
+          "first_native_child_cpu_ns": 98200000,
+          "first_native_wall_ns": 6984525436,
+          "marked_process_child_cpu_ns": 1972302000,
+          "marked_process_wall_ns": 8030165936
+        },
+        "selected": {
+          "guest_Ir": [
+            317170,
+            317170
+          ],
+          "first_native_child_cpu_ns": 99640000,
+          "first_native_wall_ns": 6985547790,
+          "marked_process_child_cpu_ns": 2002983500,
+          "marked_process_wall_ns": 8065333514
+        }
+      }
+    },
+    {
+      "name": "official-yuv-select",
+      "units": 32768,
+      "unit": "SDL selections and resets",
+      "complete_qualification_bytes": {
+        "stock": 214,
+        "external": 214,
+        "selected": 214
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            2069300,
+            2069300
+          ],
+          "first_native_child_cpu_ns": 4120000,
+          "first_native_wall_ns": 4454058,
+          "marked_process_child_cpu_ns": 404589000,
+          "marked_process_wall_ns": 405236920
+        },
+        "external": {
+          "guest_Ir": [
+            4949812,
+            4949812
+          ],
+          "first_native_child_cpu_ns": 3868000,
+          "first_native_wall_ns": 3997232,
+          "marked_process_child_cpu_ns": 419299500,
+          "marked_process_wall_ns": 419760595
+        },
+        "selected": {
+          "guest_Ir": [
+            2110276,
+            2110276
+          ],
+          "first_native_child_cpu_ns": 3709000,
+          "first_native_wall_ns": 3826701,
+          "marked_process_child_cpu_ns": 401043000,
+          "marked_process_wall_ns": 402225188
+        }
+      }
+    },
+    {
+      "name": "official-yuv-display-cached-32",
+      "units": 32,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 811323,
+        "external": 811323,
+        "selected": 811323
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1192870,
+            1192870
+          ],
+          "first_native_child_cpu_ns": 9970000,
+          "first_native_wall_ns": 10163961,
+          "marked_process_child_cpu_ns": 752261000,
+          "marked_process_wall_ns": 753291300
+        },
+        "external": {
+          "guest_Ir": [
+            1195654,
+            1196006
+          ],
+          "first_native_child_cpu_ns": 9229000,
+          "first_native_wall_ns": 9376194,
+          "marked_process_child_cpu_ns": 787879500,
+          "marked_process_wall_ns": 788616617
+        },
+        "selected": {
+          "guest_Ir": [
+            1194054,
+            1193702
+          ],
+          "first_native_child_cpu_ns": 8940000,
+          "first_native_wall_ns": 9085143,
+          "marked_process_child_cpu_ns": 793200500,
+          "marked_process_wall_ns": 793885438
+        }
+      }
+    },
+    {
+      "name": "official-yuv-display-cached-2048",
+      "units": 2048,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 50372670,
+        "external": 50372670,
+        "selected": 50372670
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            76290886,
+            76268358
+          ],
+          "first_native_child_cpu_ns": 50512000,
+          "first_native_wall_ns": 79875630,
+          "marked_process_child_cpu_ns": 816023500,
+          "marked_process_wall_ns": 817408806
+        },
+        "external": {
+          "guest_Ir": [
+            76491590,
+            76469062
+          ],
+          "first_native_child_cpu_ns": 52930000,
+          "first_native_wall_ns": 83169820,
+          "marked_process_child_cpu_ns": 825066000,
+          "marked_process_wall_ns": 825848030
+        },
+        "selected": {
+          "guest_Ir": [
+            76344134,
+            76366662
+          ],
+          "first_native_child_cpu_ns": 52171000,
+          "first_native_wall_ns": 68499834,
+          "marked_process_child_cpu_ns": 825430500,
+          "marked_process_wall_ns": 826512396
+        }
+      }
+    },
+    {
+      "name": "official-yuv-display-fresh-16",
+      "units": 16,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 417977,
+        "external": 417977,
+        "selected": 417977
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1069209,
+            1069209
+          ],
+          "first_native_child_cpu_ns": 9727000,
+          "first_native_wall_ns": 9915773,
+          "marked_process_child_cpu_ns": 771070000,
+          "marked_process_wall_ns": 772523007
+        },
+        "external": {
+          "guest_Ir": [
+            1071033,
+            1070857
+          ],
+          "first_native_child_cpu_ns": 8876000,
+          "first_native_wall_ns": 9015076,
+          "marked_process_child_cpu_ns": 776723500,
+          "marked_process_wall_ns": 777736397
+        },
+        "selected": {
+          "guest_Ir": [
+            1070057,
+            1070057
+          ],
+          "first_native_child_cpu_ns": 8844000,
+          "first_native_wall_ns": 8983833,
+          "marked_process_child_cpu_ns": 772872500,
+          "marked_process_wall_ns": 773491530
+        }
+      }
+    },
+    {
+      "name": "official-yuv-display-fresh-256",
+      "units": 256,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 6318140,
+        "external": 6318140,
+        "selected": 6318140
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            17080633,
+            17083449
+          ],
+          "first_native_child_cpu_ns": 14494000,
+          "first_native_wall_ns": 14695452,
+          "marked_process_child_cpu_ns": 803437500,
+          "marked_process_wall_ns": 804814765
+        },
+        "external": {
+          "guest_Ir": [
+            17112633,
+            17112633
+          ],
+          "first_native_child_cpu_ns": 14761000,
+          "first_native_wall_ns": 14921133,
+          "marked_process_child_cpu_ns": 851895000,
+          "marked_process_wall_ns": 852614683
+        },
+        "selected": {
+          "guest_Ir": [
+            17097017,
+            17097017
+          ],
+          "first_native_child_cpu_ns": 13954000,
+          "first_native_wall_ns": 14233205,
+          "marked_process_child_cpu_ns": 822670000,
+          "marked_process_wall_ns": 823779259
+        }
+      }
+    },
+    {
+      "name": "official-screen-open",
+      "units": 32,
+      "unit": "native window opens",
+      "complete_qualification_bytes": {
+        "stock": 53,
+        "selected": 53
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            170876,
+            170876
+          ],
+          "first_native_child_cpu_ns": 14405000,
+          "first_native_wall_ns": 14785752,
+          "marked_process_child_cpu_ns": 1238435000,
+          "marked_process_wall_ns": 1240640479
+        },
+        "selected": {
+          "guest_Ir": [
+            170876,
+            170876
+          ],
+          "first_native_child_cpu_ns": 13666000,
+          "first_native_wall_ns": 13898434,
+          "marked_process_child_cpu_ns": 1243712500,
+          "marked_process_wall_ns": 1244736781
+        }
+      }
+    },
+    {
+      "name": "official-screen-empty",
+      "units": 128,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 3171389,
+        "selected": 3171389
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            805135,
+            807439
+          ],
+          "first_native_child_cpu_ns": 23658000,
+          "first_native_wall_ns": 24321587,
+          "marked_process_child_cpu_ns": 776870500,
+          "marked_process_wall_ns": 777928023
+        },
+        "selected": {
+          "guest_Ir": [
+            804495,
+            802191
+          ],
+          "first_native_child_cpu_ns": 23440000,
+          "first_native_wall_ns": 24285056,
+          "marked_process_child_cpu_ns": 778611500,
+          "marked_process_wall_ns": 779736016
+        }
+      }
+    },
+    {
+      "name": "official-screen-video",
+      "units": 128,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 3171389,
+        "selected": 3171389
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            5334927,
+            5334927
+          ],
+          "first_native_child_cpu_ns": 18022000,
+          "first_native_wall_ns": 18230985,
+          "marked_process_child_cpu_ns": 800490500,
+          "marked_process_wall_ns": 801498283
+        },
+        "selected": {
+          "guest_Ir": [
+            5334031,
+            5334031
+          ],
+          "first_native_child_cpu_ns": 16954000,
+          "first_native_wall_ns": 17143699,
+          "marked_process_child_cpu_ns": 802358500,
+          "marked_process_wall_ns": 803103259
+        }
+      }
+    },
+    {
+      "name": "official-screen-waves",
+      "units": 128,
+      "unit": "SDL presentations",
+      "complete_qualification_bytes": {
+        "stock": 3171389,
+        "selected": 3171389
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            25297807,
+            25297807
+          ],
+          "first_native_child_cpu_ns": 19723000,
+          "first_native_wall_ns": 19928295,
+          "marked_process_child_cpu_ns": 876141000,
+          "marked_process_wall_ns": 877079261
+        },
+        "selected": {
+          "guest_Ir": [
+            25277327,
+            25277327
+          ],
+          "first_native_child_cpu_ns": 18558000,
+          "first_native_wall_ns": 18865881,
+          "marked_process_child_cpu_ns": 873655500,
+          "marked_process_wall_ns": 874397187
+        }
+      }
+    },
+    {
+      "name": "official-background-tiles",
+      "units": 128,
+      "unit": "registered background draws",
+      "complete_qualification_bytes": {
+        "stock": 0,
+        "selected": 0
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            11012666,
+            11012726
+          ],
+          "first_native_child_cpu_ns": 35485000,
+          "first_native_wall_ns": 35977941,
+          "marked_process_child_cpu_ns": 558862500,
+          "marked_process_wall_ns": 565152143
+        },
+        "selected": {
+          "guest_Ir": [
+            11017976,
+            11017916
+          ],
+          "first_native_child_cpu_ns": 35118000,
+          "first_native_wall_ns": 35570621,
+          "marked_process_child_cpu_ns": 569823000,
+          "marked_process_wall_ns": 574549407
+        }
+      }
+    },
+    {
+      "name": "official-background-color",
+      "units": 128,
+      "unit": "registered background draws",
+      "complete_qualification_bytes": {
+        "stock": 0,
+        "selected": 0
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            2896442,
+            2896442
+          ],
+          "first_native_child_cpu_ns": 14388000,
+          "first_native_wall_ns": 14577245,
+          "marked_process_child_cpu_ns": 520656000,
+          "marked_process_wall_ns": 521771600
+        },
+        "selected": {
+          "guest_Ir": [
+            2899320,
+            2899320
+          ],
+          "first_native_child_cpu_ns": 13896000,
+          "first_native_wall_ns": 14130154,
+          "marked_process_child_cpu_ns": 529017500,
+          "marked_process_wall_ns": 529757776
+        }
+      }
+    },
+    {
+      "name": "official-background-none",
+      "units": 128,
+      "unit": "registered background draws",
+      "complete_qualification_bytes": {
+        "stock": 0,
+        "selected": 0
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            17198,
+            17198
+          ],
+          "first_native_child_cpu_ns": 8311000,
+          "first_native_wall_ns": 8502504,
+          "marked_process_child_cpu_ns": 500342000,
+          "marked_process_wall_ns": 501798477
+        },
+        "selected": {
+          "guest_Ir": [
+            19120,
+            19120
+          ],
+          "first_native_child_cpu_ns": 7686000,
+          "first_native_wall_ns": 7833734,
+          "marked_process_child_cpu_ns": 505126500,
+          "marked_process_wall_ns": 507137776
+        }
+      }
+    },
+    {
+      "name": "official-bitmap-dirty0",
+      "units": 64,
+      "unit": "bitmap presentations",
+      "complete_qualification_bytes": {
+        "stock": 18612,
+        "selected": 18612
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            26409544,
+            26409544
+          ],
+          "first_native_child_cpu_ns": 9296000,
+          "first_native_wall_ns": 9707094,
+          "marked_process_child_cpu_ns": 761136500,
+          "marked_process_wall_ns": 779854463
+        },
+        "selected": {
+          "guest_Ir": [
+            26409928,
+            26409928
+          ],
+          "first_native_child_cpu_ns": 8616000,
+          "first_native_wall_ns": 8766285,
+          "marked_process_child_cpu_ns": 759421000,
+          "marked_process_wall_ns": 763402876
+        }
+      }
+    },
+    {
+      "name": "official-bitmap-dirty1",
+      "units": 64,
+      "unit": "bitmap presentations",
+      "complete_qualification_bytes": {
+        "stock": 18612,
+        "selected": 18612
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            50388797,
+            50388797
+          ],
+          "first_native_child_cpu_ns": 9181000,
+          "first_native_wall_ns": 9392134,
+          "marked_process_child_cpu_ns": 910703000,
+          "marked_process_wall_ns": 911598437
+        },
+        "selected": {
+          "guest_Ir": [
+            50389117,
+            50389117
+          ],
+          "first_native_child_cpu_ns": 8351000,
+          "first_native_wall_ns": 8500795,
+          "marked_process_child_cpu_ns": 920324000,
+          "marked_process_wall_ns": 921001342
+        }
+      }
+    },
+    {
+      "name": "official-decoder-option-input",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7887,
+        "original": 7887,
+        "selected": 7887
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            89363,
+            89363
+          ],
+          "first_native_child_cpu_ns": 35655000,
+          "first_native_wall_ns": 36111580,
+          "marked_process_child_cpu_ns": 521067000,
+          "marked_process_wall_ns": 521884250
+        },
+        "original": {
+          "guest_Ir": [
+            87065,
+            87065
+          ],
+          "first_native_child_cpu_ns": 37620000,
+          "first_native_wall_ns": 38093768,
+          "marked_process_child_cpu_ns": 518410500,
+          "marked_process_wall_ns": 519270724
+        },
+        "selected": {
+          "guest_Ir": [
+            87065,
+            87065
+          ],
+          "first_native_child_cpu_ns": 37549000,
+          "first_native_wall_ns": 38176884,
+          "marked_process_child_cpu_ns": 512889500,
+          "marked_process_wall_ns": 513947403
+        }
+      }
+    },
+    {
+      "name": "official-decoder-option-codec",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7887,
+        "original": 7887,
+        "selected": 7887
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            65218,
+            65218
+          ],
+          "first_native_child_cpu_ns": 35647000,
+          "first_native_wall_ns": 35977184,
+          "marked_process_child_cpu_ns": 513943500,
+          "marked_process_wall_ns": 514882556
+        },
+        "original": {
+          "guest_Ir": [
+            88776,
+            88776
+          ],
+          "first_native_child_cpu_ns": 37871000,
+          "first_native_wall_ns": 38298464,
+          "marked_process_child_cpu_ns": 520532000,
+          "marked_process_wall_ns": 521192120
+        },
+        "selected": {
+          "guest_Ir": [
+            83400,
+            83400
+          ],
+          "first_native_child_cpu_ns": 38151000,
+          "first_native_wall_ns": 38975908,
+          "marked_process_child_cpu_ns": 521426500,
+          "marked_process_wall_ns": 522289412
+        }
+      }
+    },
+    {
+      "name": "official-decoder-option-valid-long",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7892,
+        "original": 7892,
+        "selected": 7892
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            81882,
+            81882
+          ],
+          "first_native_child_cpu_ns": 35719000,
+          "first_native_wall_ns": 35953261,
+          "marked_process_child_cpu_ns": 527736000,
+          "marked_process_wall_ns": 528555081
+        },
+        "original": {
+          "guest_Ir": [
+            184264,
+            184264
+          ],
+          "first_native_child_cpu_ns": 38411000,
+          "first_native_wall_ns": 39010411,
+          "marked_process_child_cpu_ns": 523693500,
+          "marked_process_wall_ns": 524368773
+        },
+        "selected": {
+          "guest_Ir": [
+            90056,
+            90056
+          ],
+          "first_native_child_cpu_ns": 38193000,
+          "first_native_wall_ns": 38686545,
+          "marked_process_child_cpu_ns": 528034500,
+          "marked_process_wall_ns": 528570056
+        }
+      }
+    },
+    {
+      "name": "official-decoder-option-long",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7886,
+        "original": 7886,
+        "selected": 7886
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            262365,
+            262365
+          ],
+          "first_native_child_cpu_ns": 39473000,
+          "first_native_wall_ns": 39850277,
+          "marked_process_child_cpu_ns": 520743000,
+          "marked_process_wall_ns": 521951919
+        },
+        "original": {
+          "guest_Ir": [
+            2027211,
+            2027211
+          ],
+          "first_native_child_cpu_ns": 43603000,
+          "first_native_wall_ns": 44180761,
+          "marked_process_child_cpu_ns": 525427500,
+          "marked_process_wall_ns": 525964611
+        },
+        "selected": {
+          "guest_Ir": [
+            2032075,
+            2032075
+          ],
+          "first_native_child_cpu_ns": 42842000,
+          "first_native_wall_ns": 43545654,
+          "marked_process_child_cpu_ns": 522580000,
+          "marked_process_wall_ns": 523195169
+        }
+      }
+    },
+    {
+      "name": "official-decoder-option-format",
+      "units": 256,
+      "unit": "original FFplay option handlers",
+      "complete_qualification_bytes": {
+        "stock": 7888,
+        "original": 7888,
+        "selected": 7888
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            7935390,
+            7935390
+          ],
+          "first_native_child_cpu_ns": 36707000,
+          "first_native_wall_ns": 37086540,
+          "marked_process_child_cpu_ns": 549438000,
+          "marked_process_wall_ns": 550349536
+        },
+        "original": {
+          "guest_Ir": [
+            7918468,
+            7918468
+          ],
+          "first_native_child_cpu_ns": 38761000,
+          "first_native_wall_ns": 39293221,
+          "marked_process_child_cpu_ns": 573017500,
+          "marked_process_wall_ns": 575080013
+        },
+        "selected": {
+          "guest_Ir": [
+            7918468,
+            7918468
+          ],
+          "first_native_child_cpu_ns": 38824000,
+          "first_native_wall_ns": 39346741,
+          "marked_process_child_cpu_ns": 562732500,
+          "marked_process_wall_ns": 563388788
+        }
+      }
+    },
+    {
+      "name": "official-mode-sync-audio",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 11,
+        "selected": 11
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            14596,
+            14596
+          ],
+          "first_native_child_cpu_ns": 4665000,
+          "first_native_wall_ns": 5006870,
+          "marked_process_child_cpu_ns": 562157000,
+          "marked_process_wall_ns": 565754760
+        },
+        "selected": {
+          "guest_Ir": [
+            10500,
+            10500
+          ],
+          "first_native_child_cpu_ns": 4502000,
+          "first_native_wall_ns": 4679232,
+          "marked_process_child_cpu_ns": 557407500,
+          "marked_process_wall_ns": 562069820
+        }
+      }
+    },
+    {
+      "name": "official-mode-sync-video",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 11,
+        "selected": 11
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            20996,
+            20996
+          ],
+          "first_native_child_cpu_ns": 4872000,
+          "first_native_wall_ns": 5049784,
+          "marked_process_child_cpu_ns": 568958000,
+          "marked_process_wall_ns": 569638949
+        },
+        "selected": {
+          "guest_Ir": [
+            9732,
+            9732
+          ],
+          "first_native_child_cpu_ns": 4747000,
+          "first_native_wall_ns": 4899524,
+          "marked_process_child_cpu_ns": 557002500,
+          "marked_process_wall_ns": 557466011
+        }
+      }
+    },
+    {
+      "name": "official-mode-sync-ext",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 11,
+        "selected": 11
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            27652,
+            27652
+          ],
+          "first_native_child_cpu_ns": 4919000,
+          "first_native_wall_ns": 5096447,
+          "marked_process_child_cpu_ns": 551691500,
+          "marked_process_wall_ns": 552575762
+        },
+        "selected": {
+          "guest_Ir": [
+            7940,
+            7940
+          ],
+          "first_native_child_cpu_ns": 4470000,
+          "first_native_wall_ns": 4611828,
+          "marked_process_child_cpu_ns": 552372500,
+          "marked_process_wall_ns": 553069725
+        }
+      }
+    },
+    {
+      "name": "official-mode-showmode-video",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            12292,
+            12292
+          ],
+          "first_native_child_cpu_ns": 5238000,
+          "first_native_wall_ns": 5422471,
+          "marked_process_child_cpu_ns": 556856000,
+          "marked_process_wall_ns": 557436342
+        },
+        "selected": {
+          "guest_Ir": [
+            12036,
+            12036
+          ],
+          "first_native_child_cpu_ns": 4513000,
+          "first_native_wall_ns": 4664507,
+          "marked_process_child_cpu_ns": 555031500,
+          "marked_process_wall_ns": 555489074
+        }
+      }
+    },
+    {
+      "name": "official-mode-showmode-waves",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            19460,
+            19460
+          ],
+          "first_native_child_cpu_ns": 4964000,
+          "first_native_wall_ns": 5133002,
+          "marked_process_child_cpu_ns": 549964500,
+          "marked_process_wall_ns": 550749899
+        },
+        "selected": {
+          "guest_Ir": [
+            11524,
+            11524
+          ],
+          "first_native_child_cpu_ns": 4718000,
+          "first_native_wall_ns": 4847788,
+          "marked_process_child_cpu_ns": 549205500,
+          "marked_process_wall_ns": 549666513
+        }
+      }
+    },
+    {
+      "name": "official-mode-showmode-rdft",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            25860,
+            25860
+          ],
+          "first_native_child_cpu_ns": 4874000,
+          "first_native_wall_ns": 5078662,
+          "marked_process_child_cpu_ns": 553348500,
+          "marked_process_wall_ns": 554161152
+        },
+        "selected": {
+          "guest_Ir": [
+            9732,
+            9732
+          ],
+          "first_native_child_cpu_ns": 4557000,
+          "first_native_wall_ns": 4688118,
+          "marked_process_child_cpu_ns": 558659500,
+          "marked_process_wall_ns": 559117488
+        }
+      }
+    },
+    {
+      "name": "official-mode-showmode-1",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            150276,
+            150276
+          ],
+          "first_native_child_cpu_ns": 4851000,
+          "first_native_wall_ns": 5051346,
+          "marked_process_child_cpu_ns": 552440000,
+          "marked_process_wall_ns": 553201318
+        },
+        "selected": {
+          "guest_Ir": [
+            132100,
+            132100
+          ],
+          "first_native_child_cpu_ns": 4463000,
+          "first_native_wall_ns": 4595344,
+          "marked_process_child_cpu_ns": 557834500,
+          "marked_process_wall_ns": 558424636
+        }
+      }
+    },
+    {
+      "name": "official-mode-showmode-2e0",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 10,
+        "selected": 10
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            162564,
+            162564
+          ],
+          "first_native_child_cpu_ns": 4797000,
+          "first_native_wall_ns": 4969010,
+          "marked_process_child_cpu_ns": 557203500,
+          "marked_process_wall_ns": 557789994
+        },
+        "selected": {
+          "guest_Ir": [
+            145412,
+            145412
+          ],
+          "first_native_child_cpu_ns": 4454000,
+          "first_native_wall_ns": 4600320,
+          "marked_process_child_cpu_ns": 555452500,
+          "marked_process_wall_ns": 555969556
+        }
+      }
+    },
+    {
+      "name": "official-mode-showmode-bad",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 16,
+        "selected": 16
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            81668,
+            81668
+          ],
+          "first_native_child_cpu_ns": 4793000,
+          "first_native_wall_ns": 4957883,
+          "marked_process_child_cpu_ns": 550950000,
+          "marked_process_wall_ns": 551700025
+        },
+        "selected": {
+          "guest_Ir": [
+            64260,
+            64260
+          ],
+          "first_native_child_cpu_ns": 4474000,
+          "first_native_wall_ns": 4615018,
+          "marked_process_child_cpu_ns": 549014500,
+          "marked_process_wall_ns": 549485219
+        }
+      }
+    },
+    {
+      "name": "official-mode-showmode-1.5",
+      "units": 256,
+      "unit": "registered option handlers",
+      "complete_qualification_bytes": {
+        "stock": 16,
+        "selected": 16
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            236292,
+            236292
+          ],
+          "first_native_child_cpu_ns": 4796000,
+          "first_native_wall_ns": 4963535,
+          "marked_process_child_cpu_ns": 560135500,
+          "marked_process_wall_ns": 560707445
+        },
+        "selected": {
+          "guest_Ir": [
+            218884,
+            218884
+          ],
+          "first_native_child_cpu_ns": 4430000,
+          "first_native_wall_ns": 4560002,
+          "marked_process_child_cpu_ns": 559263000,
+          "marked_process_wall_ns": 559760999
+        }
+      }
+    },
+    {
+      "name": "official-filter-list-append",
+      "units": 256,
+      "unit": "filter strings",
+      "complete_qualification_bytes": {
+        "stock": 3772,
+        "selected": 3772
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            131666,
+            131666
+          ],
+          "first_native_child_cpu_ns": 5197000,
+          "first_native_wall_ns": 5566762,
+          "marked_process_child_cpu_ns": 570103500,
+          "marked_process_wall_ns": 570700056
+        },
+        "selected": {
+          "guest_Ir": [
+            131666,
+            131666
+          ],
+          "first_native_child_cpu_ns": 4750000,
+          "first_native_wall_ns": 4913151,
+          "marked_process_child_cpu_ns": 567706000,
+          "marked_process_wall_ns": 568436774
+        }
+      }
+    },
+    {
+      "name": "official-filter-list-release",
+      "units": 257,
+      "unit": "filter strings",
+      "complete_qualification_bytes": {
+        "stock": 3787,
+        "selected": 3787
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            34032,
+            34032
+          ],
+          "first_native_child_cpu_ns": 9316000,
+          "first_native_wall_ns": 13625183,
+          "marked_process_child_cpu_ns": 579204000,
+          "marked_process_wall_ns": 580617797
+        },
+        "selected": {
+          "guest_Ir": [
+            33518,
+            33518
+          ],
+          "first_native_child_cpu_ns": 10260000,
+          "first_native_wall_ns": 19277816,
+          "marked_process_child_cpu_ns": 575294500,
+          "marked_process_wall_ns": 575747128
+        }
+      }
+    },
+    {
+      "name": "official-pump-audio",
+      "units": 1,
+      "unit": "complete audio producer thread",
+      "complete_qualification_bytes": {
+        "stock": 185344,
+        "selected": 185344
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1369604,
+            1369604
+          ],
+          "first_native_child_cpu_ns": 75775000,
+          "first_native_wall_ns": 2150196757,
+          "marked_process_child_cpu_ns": 1024552500,
+          "marked_process_wall_ns": 3040021857
+        },
+        "selected": {
+          "guest_Ir": [
+            1369445,
+            1369445
+          ],
+          "first_native_child_cpu_ns": 75897000,
+          "first_native_wall_ns": 2149956033,
+          "marked_process_child_cpu_ns": 1029307500,
+          "marked_process_wall_ns": 3045393810
+        }
+      }
+    },
+    {
+      "name": "official-pump-video",
+      "units": 1,
+      "unit": "complete video producer thread",
+      "complete_qualification_bytes": {
+        "stock": 196608,
+        "selected": 196608
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            9674890,
+            9674898
+          ],
+          "first_native_child_cpu_ns": 56695000,
+          "first_native_wall_ns": 1881231118,
+          "marked_process_child_cpu_ns": 1247253000,
+          "marked_process_wall_ns": 2988911827
+        },
+        "selected": {
+          "guest_Ir": [
+            9674967,
+            9674967
+          ],
+          "first_native_child_cpu_ns": 55789000,
+          "first_native_wall_ns": 1910589499,
+          "marked_process_child_cpu_ns": 1246243000,
+          "marked_process_wall_ns": 2988786442
+        }
+      }
+    },
+    {
+      "name": "official-picture-front",
+      "units": 300,
+      "unit": "registered video_refresh calls",
+      "complete_qualification_bytes": {
+        "stock": 278528,
+        "selected": 278528
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            5322469,
+            5323520
+          ],
+          "first_native_child_cpu_ns": 48440000,
+          "first_native_wall_ns": 49023560,
+          "marked_process_child_cpu_ns": 1817337000,
+          "marked_process_wall_ns": 1830008125
+        },
+        "selected": {
+          "guest_Ir": [
+            5323934,
+            5324985
+          ],
+          "first_native_child_cpu_ns": 46486000,
+          "first_native_wall_ns": 47081438,
+          "marked_process_child_cpu_ns": 1760894500,
+          "marked_process_wall_ns": 1950188496
+        }
+      }
+    },
+    {
+      "name": "official-audio-callback",
+      "units": 448,
+      "unit": "registered SDL audio callbacks",
+      "complete_qualification_bytes": {
+        "stock": 17904,
+        "selected": 17904
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            3630200,
+            3630200
+          ],
+          "first_native_child_cpu_ns": 46468000,
+          "first_native_wall_ns": 46972481,
+          "marked_process_child_cpu_ns": 1646914000,
+          "marked_process_wall_ns": 1675654598
+        },
+        "selected": {
+          "guest_Ir": [
+            3632244,
+            3632244
+          ],
+          "first_native_child_cpu_ns": 43340000,
+          "first_native_wall_ns": 43990946,
+          "marked_process_child_cpu_ns": 1673457500,
+          "marked_process_wall_ns": 1679252319
+        }
+      }
+    },
+    {
+      "name": "official-spectrum-column",
+      "units": 1536,
+      "unit": "registered SDL texture pixels",
+      "complete_qualification_bytes": {
+        "stock": 6144,
+        "selected": 6144
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            142442,
+            142442
+          ],
+          "first_native_child_cpu_ns": 55234000,
+          "first_native_wall_ns": 598946361,
+          "marked_process_child_cpu_ns": 1417961000,
+          "marked_process_wall_ns": 1932673770
+        },
+        "selected": {
+          "guest_Ir": [
+            450650,
+            450650
+          ],
+          "first_native_child_cpu_ns": 54676000,
+          "first_native_wall_ns": 597987817,
+          "marked_process_child_cpu_ns": 1397162000,
+          "marked_process_wall_ns": 1911422992
+        }
+      }
+    },
+    {
+      "name": "official-spectrum-column-scalar",
+      "units": 1536,
+      "unit": "registered SDL texture pixels",
+      "complete_qualification_bytes": {
+        "stock": 6144,
+        "earlier": 6144,
+        "selected": 6144
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            142442,
+            142442
+          ],
+          "first_native_child_cpu_ns": 57348000,
+          "first_native_wall_ns": 600689160,
+          "marked_process_child_cpu_ns": 1380642500,
+          "marked_process_wall_ns": 1894673419
+        },
+        "earlier": {
+          "guest_Ir": [
+            450650,
+            450650
+          ],
+          "first_native_child_cpu_ns": 55168000,
+          "first_native_wall_ns": 598518136,
+          "marked_process_child_cpu_ns": 1400331000,
+          "marked_process_wall_ns": 1914750568
+        },
+        "selected": {
+          "guest_Ir": [
+            319658,
+            319658
+          ],
+          "first_native_child_cpu_ns": 56455000,
+          "first_native_wall_ns": 600208963,
+          "marked_process_child_cpu_ns": 1393512500,
+          "marked_process_wall_ns": 1942470352
+        }
+      }
+    },
+    {
+      "name": "official-visual-clock",
+      "units": 24,
+      "unit": "registered visual clock updates",
+      "complete_qualification_bytes": {
+        "stock": 1792,
+        "selected": 1792
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1852,
+            1852
+          ],
+          "first_native_child_cpu_ns": 40771000,
+          "first_native_wall_ns": 41579797,
+          "marked_process_child_cpu_ns": 926793000,
+          "marked_process_wall_ns": 929078960
+        },
+        "selected": {
+          "guest_Ir": [
+            7136,
+            7136
+          ],
+          "first_native_child_cpu_ns": 38186000,
+          "first_native_wall_ns": 38559854,
+          "marked_process_child_cpu_ns": 930709000,
+          "marked_process_wall_ns": 934606005
+        }
+      }
+    },
+    {
+      "name": "official-visual-fenv",
+      "units": 186,
+      "unit": "registered visual clock updates",
+      "complete_qualification_bytes": {
+        "stock": 14676,
+        "selected": 14676
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            13942,
+            13942
+          ],
+          "first_native_child_cpu_ns": 42490000,
+          "first_native_wall_ns": 42720240,
+          "marked_process_child_cpu_ns": 3213268500,
+          "marked_process_wall_ns": 3214015520
+        },
+        "selected": {
+          "guest_Ir": [
+            26814,
+            26814
+          ],
+          "first_native_child_cpu_ns": 41638000,
+          "first_native_wall_ns": 42112023,
+          "marked_process_child_cpu_ns": 3252335500,
+          "marked_process_wall_ns": 3253853204
+        }
+      }
+    },
+    {
+      "name": "official-subtitle-retirement",
+      "units": 2,
+      "unit": "registered SDL subtitle rectangles",
+      "complete_qualification_bytes": {
+        "stock": 426036,
+        "selected": 426036
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            317158,
+            317158
+          ],
+          "first_native_child_cpu_ns": 99664000,
+          "first_native_wall_ns": 6985065060,
+          "marked_process_child_cpu_ns": 2190809000,
+          "marked_process_wall_ns": 8262512228
+        },
+        "selected": {
+          "guest_Ir": [
+            317172,
+            317172
+          ],
+          "first_native_child_cpu_ns": 98755000,
+          "first_native_wall_ns": 6984487190,
+          "marked_process_child_cpu_ns": 2176150000,
+          "marked_process_wall_ns": 8261470415
+        }
+      }
+    },
+    {
+      "name": "official-visual-clock-compact",
+      "units": 24,
+      "unit": "registered visual clock updates",
+      "complete_qualification_bytes": {
+        "stock": 1792,
+        "selected": 1792
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            1852,
+            1852
+          ],
+          "first_native_child_cpu_ns": 44136000,
+          "first_native_wall_ns": 44632735,
+          "marked_process_child_cpu_ns": 972978000,
+          "marked_process_wall_ns": 978272517
+        },
+        "selected": {
+          "guest_Ir": [
+            6396,
+            6396
+          ],
+          "first_native_child_cpu_ns": 40231000,
+          "first_native_wall_ns": 40652675,
+          "marked_process_child_cpu_ns": 949771500,
+          "marked_process_wall_ns": 952615903
+        }
+      }
+    },
+    {
+      "name": "official-visual-fenv-compact",
+      "units": 186,
+      "unit": "registered visual clock updates",
+      "complete_qualification_bytes": {
+        "stock": 14676,
+        "selected": 14676
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            13942,
+            13942
+          ],
+          "first_native_child_cpu_ns": 43498000,
+          "first_native_wall_ns": 43794719,
+          "marked_process_child_cpu_ns": 3264369500,
+          "marked_process_wall_ns": 3265521676
+        },
+        "selected": {
+          "guest_Ir": [
+            27428,
+            27428
+          ],
+          "first_native_child_cpu_ns": 42572000,
+          "first_native_wall_ns": 42851467,
+          "marked_process_child_cpu_ns": 3250659500,
+          "marked_process_wall_ns": 3251323839
+        }
+      }
+    },
+    {
+      "name": "official-subtitle-retirement-original",
+      "units": 2,
+      "unit": "registered SDL subtitle rectangles",
+      "complete_qualification_bytes": {
+        "stock": 426036,
+        "selected": 426036
+      },
+      "arms": {
+        "stock": {
+          "guest_Ir": [
+            317156,
+            317156
+          ],
+          "first_native_child_cpu_ns": 97785000,
+          "first_native_wall_ns": 6985863675,
+          "marked_process_child_cpu_ns": 2210236500,
+          "marked_process_wall_ns": 8303040009
+        },
+        "selected": {
+          "guest_Ir": [
+            317170,
+            317170
+          ],
+          "first_native_child_cpu_ns": 97688000,
+          "first_native_wall_ns": 6985834174,
+          "marked_process_child_cpu_ns": 2187413500,
+          "marked_process_wall_ns": 8265087821
+        }
+      }
+    }
+  ],
+  "actor_products": {
+    "git-color-stock": {
+      "source": "current",
+      "compiler": null,
+      "feature": "COLOR_MODE",
+      "program_bytes": {
+        "select": 376688,
+        "proof": 376688,
+        "display": 22694576,
+        "surfaces": 22694688
+      }
+    },
+    "git-color-external": {
+      "source": "early",
+      "compiler": "issuer",
+      "feature": "COLOR_MODE",
+      "program_bytes": {
+        "select": 377056,
+        "proof": 377056,
+        "display": 22694816,
+        "surfaces": 22694920
+      }
+    },
+    "git-color-selected": {
+      "source": "current",
+      "compiler": "issuer",
+      "feature": "COLOR_MODE",
+      "program_bytes": {
+        "select": 376744,
+        "proof": 376744,
+        "display": 22694728,
+        "surfaces": 22694840
+      }
+    },
+    "git-screen-stock": {
+      "source": "screen",
+      "compiler": null,
+      "feature": "SCREEN",
+      "program_bytes": {
+        "draw": 22699464,
+        "surfaces": 22699552
+      }
+    },
+    "git-screen-selected": {
+      "source": "screen",
+      "compiler": "issuer",
+      "feature": "SCREEN",
+      "program_bytes": {
+        "draw": 22699568,
+        "surfaces": 22699648
+      }
+    },
+    "git-background-stock": {
+      "source": "background",
+      "compiler": null,
+      "feature": "BACKGROUND",
+      "program_bytes": {
+        "tiles": 120472
+      }
+    },
+    "git-background-selected": {
+      "source": "background",
+      "compiler": "r36-issuer",
+      "feature": "BACKGROUND",
+      "program_bytes": {
+        "tiles": 124640
+      }
+    },
+    "git-bitmap-stock": {
+      "source": "bitmap",
+      "compiler": null,
+      "feature": "BITMAP",
+      "program_bytes": {
+        "draw": 22699056
+      }
+    },
+    "git-bitmap-selected": {
+      "source": "bitmap",
+      "compiler": "r37-issuer",
+      "feature": "BITMAP",
+      "program_bytes": {
+        "draw": 22699056
+      }
+    },
+    "git-options-stock": {
+      "source": "cli",
+      "compiler": null,
+      "feature": "CLI_OPTIONS",
+      "program_bytes": {
+        "parse": 20981088
+      }
+    },
+    "git-options-original": {
+      "source": "cli",
+      "compiler": "r37-issuer",
+      "feature": "CLI_OPTIONS",
+      "program_bytes": {
+        "parse": 20985496
+      }
+    },
+    "git-options-selected": {
+      "source": "suffix",
+      "compiler": "r37-issuer",
+      "feature": "CLI_OPTIONS",
+      "program_bytes": {
+        "parse": 20985496
+      }
+    },
+    "git-modes-stock": {
+      "source": "modes",
+      "compiler": null,
+      "feature": "MODE_OPTIONS",
+      "program_bytes": {
+        "parse": 27896576
+      }
+    },
+    "git-modes-selected": {
+      "source": "modes",
+      "compiler": "r38-issuer",
+      "feature": "MODE_OPTIONS",
+      "program_bytes": {
+        "parse": 27896632
+      }
+    },
+    "git-list-stock": {
+      "source": "list",
+      "compiler": null,
+      "feature": "FILTER_LIST",
+      "program_bytes": {
+        "list": 27901888,
+        "proof": 27901896
+      }
+    },
+    "git-list-selected": {
+      "source": "list",
+      "compiler": "r38-issuer",
+      "feature": "FILTER_LIST",
+      "program_bytes": {
+        "list": 27901888,
+        "proof": 27901896
+      }
+    },
+    "git-pump-stock": {
+      "source": "pump",
+      "compiler": null,
+      "feature": "FILTER_PUMP",
+      "program_bytes": {
+        "pump": 27950792
+      }
+    },
+    "git-pump-selected": {
+      "source": "pump",
+      "compiler": "r38-issuer",
+      "feature": "FILTER_PUMP",
+      "program_bytes": {
+        "pump": 27950792
+      }
+    },
+    "git-front-stock": {
+      "source": "front",
+      "compiler": null,
+      "feature": "PICTURE_FRONT",
+      "program_bytes": {
+        "front": 27956368
+      }
+    },
+    "git-front-selected": {
+      "source": "front",
+      "compiler": "r38-issuer",
+      "feature": "PICTURE_FRONT",
+      "program_bytes": {
+        "front": 27956416
+      }
+    },
+    "git-callback-stock": {
+      "source": "callback",
+      "compiler": null,
+      "feature": "AUDIO_CALLBACK",
+      "program_bytes": {
+        "callback": 27955288
+      }
+    },
+    "git-callback-selected": {
+      "source": "callback",
+      "compiler": "r38-issuer",
+      "feature": "AUDIO_CALLBACK",
+      "program_bytes": {
+        "callback": 27955384
+      }
+    },
+    "git-column-stock": {
+      "source": "column",
+      "compiler": null,
+      "feature": "SPECTRUM_COLUMN",
+      "program_bytes": {
+        "column": 27998560
+      }
+    },
+    "git-column-selected": {
+      "source": "column",
+      "compiler": "r41-issuer",
+      "feature": "SPECTRUM_COLUMN",
+      "program_bytes": {
+        "column": 28003080
+      }
+    },
+    "git-column-scalar": {
+      "source": "column-scalar",
+      "compiler": "r42-issuer",
+      "feature": "SPECTRUM_COLUMN",
+      "program_bytes": {
+        "column": 27998768
+      }
+    },
+    "git-visual-stock": {
+      "source": "visual",
+      "compiler": null,
+      "feature": "VISUAL_TIMING",
+      "program_bytes": {
+        "clock": 22704072
+      }
+    },
+    "git-visual-selected": {
+      "source": "visual",
+      "compiler": "r44-issuer",
+      "feature": "VISUAL_TIMING",
+      "program_bytes": {
+        "clock": 22704448
+      }
+    },
+    "git-retire-stock": {
+      "source": "retire",
+      "compiler": null,
+      "feature": "SUBTITLE_RETIREMENT",
+      "program_bytes": {
+        "retire": 27951144,
+        "retire-proof": 27951192
+      }
+    },
+    "git-retire-selected": {
+      "source": "retire",
+      "compiler": "r45-issuer",
+      "feature": "SUBTITLE_RETIREMENT",
+      "program_bytes": {
+        "retire": 27951144,
+        "retire-proof": 27951248
+      }
+    },
+    "git-visual-compact-stock": {
+      "source": "visual-compact",
+      "compiler": null,
+      "feature": "VISUAL_TIMING",
+      "program_bytes": {
+        "clock": 22704072
+      }
+    },
+    "git-visual-compact-selected": {
+      "source": "visual-compact",
+      "compiler": "r44-issuer",
+      "feature": "VISUAL_TIMING",
+      "program_bytes": {
+        "clock": 22704304
+      }
+    },
+    "official-color-stock": {
+      "source": "current",
+      "compiler": null,
+      "feature": "COLOR_MODE",
+      "program_bytes": {
+        "select": 62637280,
+        "proof": 62636560,
+        "display": 84584552,
+        "surfaces": 84585504
+      }
+    },
+    "official-color-external": {
+      "source": "early",
+      "compiler": "issuer",
+      "feature": "COLOR_MODE",
+      "program_bytes": {
+        "select": 62640704,
+        "proof": 62639952,
+        "display": 84584192,
+        "surfaces": 84585136
+      }
+    },
+    "official-color-selected": {
+      "source": "current",
+      "compiler": "issuer",
+      "feature": "COLOR_MODE",
+      "program_bytes": {
+        "select": 62644768,
+        "proof": 62643512,
+        "display": 84605432,
+        "surfaces": 84606392
+      }
+    },
+    "official-screen-stock": {
+      "source": "screen",
+      "compiler": null,
+      "feature": "SCREEN",
+      "program_bytes": {
+        "draw": 84584744,
+        "surfaces": 84585768
+      }
+    },
+    "official-screen-selected": {
+      "source": "screen",
+      "compiler": "issuer",
+      "feature": "SCREEN",
+      "program_bytes": {
+        "draw": 84609968,
+        "surfaces": 84610944
+      }
+    },
+    "official-background-stock": {
+      "source": "background",
+      "compiler": null,
+      "feature": "BACKGROUND",
+      "program_bytes": {
+        "tiles": 62386632
+      }
+    },
+    "official-background-selected": {
+      "source": "background",
+      "compiler": "r36-issuer",
+      "feature": "BACKGROUND",
+      "program_bytes": {
+        "tiles": 62402640
+      }
+    },
+    "official-bitmap-stock": {
+      "source": "bitmap",
+      "compiler": null,
+      "feature": "BITMAP",
+      "program_bytes": {
+        "draw": 84582936
+      }
+    },
+    "official-bitmap-selected": {
+      "source": "bitmap",
+      "compiler": "r37-issuer",
+      "feature": "BITMAP",
+      "program_bytes": {
+        "draw": 84588768
+      }
+    },
+    "official-options-stock": {
+      "source": "cli",
+      "compiler": null,
+      "feature": "CLI_OPTIONS",
+      "program_bytes": {
+        "parse": 82874000
+      }
+    },
+    "official-options-original": {
+      "source": "cli",
+      "compiler": "r37-issuer",
+      "feature": "CLI_OPTIONS",
+      "program_bytes": {
+        "parse": 82893648
+      }
+    },
+    "official-options-selected": {
+      "source": "suffix",
+      "compiler": "r37-issuer",
+      "feature": "CLI_OPTIONS",
+      "program_bytes": {
+        "parse": 82897400
+      }
+    },
+    "official-modes-stock": {
+      "source": "modes",
+      "compiler": null,
+      "feature": "MODE_OPTIONS",
+      "program_bytes": {
+        "parse": 89791400
+      }
+    },
+    "official-modes-selected": {
+      "source": "modes",
+      "compiler": "r38-issuer",
+      "feature": "MODE_OPTIONS",
+      "program_bytes": {
+        "parse": 89800640
+      }
+    },
+    "official-list-stock": {
+      "source": "list",
+      "compiler": null,
+      "feature": "FILTER_LIST",
+      "program_bytes": {
+        "list": 89797256,
+        "proof": 89797552
+      }
+    },
+    "official-list-selected": {
+      "source": "list",
+      "compiler": "r38-issuer",
+      "feature": "FILTER_LIST",
+      "program_bytes": {
+        "list": 89801640,
+        "proof": 89801936
+      }
+    },
+    "official-pump-stock": {
+      "source": "pump",
+      "compiler": null,
+      "feature": "FILTER_PUMP",
+      "program_bytes": {
+        "pump": 89840144
+      }
+    },
+    "official-pump-selected": {
+      "source": "pump",
+      "compiler": "r38-issuer",
+      "feature": "FILTER_PUMP",
+      "program_bytes": {
+        "pump": 89845776
+      }
+    },
+    "official-front-stock": {
+      "source": "front",
+      "compiler": null,
+      "feature": "PICTURE_FRONT",
+      "program_bytes": {
+        "front": 89863776
+      }
+    },
+    "official-front-selected": {
+      "source": "front",
+      "compiler": "r38-issuer",
+      "feature": "PICTURE_FRONT",
+      "program_bytes": {
+        "front": 89869184
+      }
+    },
+    "official-callback-stock": {
+      "source": "callback",
+      "compiler": null,
+      "feature": "AUDIO_CALLBACK",
+      "program_bytes": {
+        "callback": 89857464
+      }
+    },
+    "official-callback-selected": {
+      "source": "callback",
+      "compiler": "r38-issuer",
+      "feature": "AUDIO_CALLBACK",
+      "program_bytes": {
+        "callback": 89866272
+      }
+    },
+    "official-column-stock": {
+      "source": "column",
+      "compiler": null,
+      "feature": "SPECTRUM_COLUMN",
+      "program_bytes": {
+        "column": 89882584
+      }
+    },
+    "official-column-selected": {
+      "source": "column",
+      "compiler": "r41-issuer",
+      "feature": "SPECTRUM_COLUMN",
+      "program_bytes": {
+        "column": 89891360
+      }
+    },
+    "official-column-scalar": {
+      "source": "column-scalar",
+      "compiler": "r42-issuer",
+      "feature": "SPECTRUM_COLUMN",
+      "program_bytes": {
+        "column": 89890312
+      }
+    },
+    "official-visual-stock": {
+      "source": "visual",
+      "compiler": null,
+      "feature": "VISUAL_TIMING",
+      "program_bytes": {
+        "clock": 84579792
+      }
+    },
+    "official-visual-selected": {
+      "source": "visual",
+      "compiler": "r44-issuer",
+      "feature": "VISUAL_TIMING",
+      "program_bytes": {
+        "clock": 84581760
+      }
+    },
+    "official-retire-stock": {
+      "source": "retire",
+      "compiler": null,
+      "feature": "SUBTITLE_RETIREMENT",
+      "program_bytes": {
+        "retire": 89848216,
+        "retire-proof": 89849416
+      }
+    },
+    "official-retire-selected": {
+      "source": "retire",
+      "compiler": "r45-issuer",
+      "feature": "SUBTITLE_RETIREMENT",
+      "program_bytes": {
+        "retire": 89853240,
+        "retire-proof": 89854544
+      }
+    },
+    "official-visual-compact-stock": {
+      "source": "visual-compact",
+      "compiler": null,
+      "feature": "VISUAL_TIMING",
+      "program_bytes": {
+        "clock": 84579808
+      }
+    },
+    "official-visual-compact-selected": {
+      "source": "visual-compact",
+      "compiler": "r44-issuer",
+      "feature": "VISUAL_TIMING",
+      "program_bytes": {
+        "clock": 84581560
+      }
+    }
+  },
+  "source_host_payload": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-ffplay-linux",
+  "default_actor_build_cost": {
+    "git": [
+      {
+        "phase": "empty-actor-directory",
+        "role": "color-stock",
+        "wall_ns": 7164481501,
+        "child_cpu_ns": 7152970000,
+        "linked_programs": {
+          "surfaces": 22694688,
+          "display": 22694576,
+          "select": 376688,
+          "proof": 376688
+        }
+      },
+      {
+        "phase": "empty-actor-directory",
+        "role": "color-external",
+        "wall_ns": 7244289221,
+        "child_cpu_ns": 7230923000,
+        "linked_programs": {
+          "surfaces": 22694920,
+          "display": 22694816,
+          "select": 377056,
+          "proof": 377056
+        }
+      },
+      {
+        "phase": "empty-actor-directory",
+        "role": "color-selected",
+        "wall_ns": 7252843147,
+        "child_cpu_ns": 7240154000,
+        "linked_programs": {
+          "surfaces": 22694840,
+          "display": 22694728,
+          "select": 376744,
+          "proof": 376744
+        }
+      },
+      {
+        "phase": "repeated-public-build",
+        "role": "color-stock",
+        "wall_ns": 4754801402,
+        "child_cpu_ns": 4747535000,
+        "linked_programs": {
+          "surfaces": 22694688,
+          "display": 22694576,
+          "select": 376688,
+          "proof": 376688
+        }
+      },
+      {
+        "phase": "repeated-public-build",
+        "role": "color-external",
+        "wall_ns": 4903912294,
+        "child_cpu_ns": 4898233000,
+        "linked_programs": {
+          "surfaces": 22694920,
+          "display": 22694816,
+          "select": 377056,
+          "proof": 377056
+        }
+      },
+      {
+        "phase": "repeated-public-build",
+        "role": "color-selected",
+        "wall_ns": 4846941697,
+        "child_cpu_ns": 4837764000,
+        "linked_programs": {
+          "surfaces": 22694840,
+          "display": 22694728,
+          "select": 376744,
+          "proof": 376744
+        }
+      }
+    ],
+    "official": [
+      {
+        "phase": "empty-actor-directory",
+        "role": "color-stock",
+        "wall_ns": 6801788154,
+        "child_cpu_ns": 6794320000,
+        "linked_programs": {
+          "surfaces": 84585520,
+          "display": 84584568,
+          "select": 62637296,
+          "proof": 62636576
+        }
+      },
+      {
+        "phase": "empty-actor-directory",
+        "role": "color-external",
+        "wall_ns": 7000725881,
+        "child_cpu_ns": 6992364000,
+        "linked_programs": {
+          "surfaces": 84585256,
+          "display": 84584312,
+          "select": 62640824,
+          "proof": 62640072
+        }
+      },
+      {
+        "phase": "empty-actor-directory",
+        "role": "color-selected",
+        "wall_ns": 7160227002,
+        "child_cpu_ns": 7151792000,
+        "linked_programs": {
+          "surfaces": 84606512,
+          "display": 84605552,
+          "select": 62644888,
+          "proof": 62643632
+        }
+      },
+      {
+        "phase": "repeated-public-build",
+        "role": "color-stock",
+        "wall_ns": 6991796566,
+        "child_cpu_ns": 6983903000,
+        "linked_programs": {
+          "surfaces": 84585520,
+          "display": 84584568,
+          "select": 62637296,
+          "proof": 62636576
+        }
+      },
+      {
+        "phase": "repeated-public-build",
+        "role": "color-external",
+        "wall_ns": 7156919720,
+        "child_cpu_ns": 7148557000,
+        "linked_programs": {
+          "surfaces": 84585256,
+          "display": 84584312,
+          "select": 62640824,
+          "proof": 62640072
+        }
+      },
+      {
+        "phase": "repeated-public-build",
+        "role": "color-selected",
+        "wall_ns": 7560940667,
+        "child_cpu_ns": 7552084000,
+        "linked_programs": {
+          "surfaces": 84606512,
+          "display": 84605552,
+          "select": 62644888,
+          "proof": 62643632
+        }
+      }
+    ]
+  },
+  "default_actor_build_cost_scope": "Each source edition builds the three default color actors in an empty actor directory on its prepared FFmpeg SDK, then repeats the same public role builds. The values include provider export, actor compilation and normal link commands.",
+  "retirement_native_witness_bytes": {
+    "git-subtitle-retirement-stock": {
+      "counted.tsv": 31,
+      "decoded.indices": 85201,
+      "cleared.bgra": 340804
+    },
+    "git-subtitle-retirement-selected": {
+      "counted.tsv": 31,
+      "decoded.indices": 85201,
+      "cleared.bgra": 340804
+    },
+    "git-subtitle-retirement-original-stock": {
+      "counted.tsv": 31,
+      "decoded.indices": 85201,
+      "cleared.bgra": 340804
+    },
+    "git-subtitle-retirement-original-selected": {
+      "counted.tsv": 31,
+      "decoded.indices": 85201,
+      "cleared.bgra": 340804
+    },
+    "official-subtitle-retirement-stock": {
+      "counted.tsv": 31,
+      "decoded.indices": 85201,
+      "cleared.bgra": 340804
+    },
+    "official-subtitle-retirement-selected": {
+      "counted.tsv": 31,
+      "decoded.indices": 85201,
+      "cleared.bgra": 340804
+    },
+    "official-subtitle-retirement-original-stock": {
+      "counted.tsv": 31,
+      "decoded.indices": 85201,
+      "cleared.bgra": 340804
+    },
+    "official-subtitle-retirement-original-selected": {
+      "counted.tsv": 31,
+      "decoded.indices": 85201,
+      "cleared.bgra": 340804
+    }
+  },
+  "matched_early_spectrum_generated_units": 7
+}

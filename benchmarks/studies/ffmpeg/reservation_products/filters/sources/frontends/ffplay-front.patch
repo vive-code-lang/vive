@@ -1,0 +1,321 @@
+diff --git a/ports/ffmpeg/play/picture_front/build.py b/ports/ffmpeg/play/picture_front/build.py
+new file mode 100644
+index 000000000..c8c4619ec
+--- /dev/null
++++ b/ports/ffmpeg/play/picture_front/build.py
+@@ -0,0 +1,31 @@
++"""Build the original FFplay current video picture and refresh clock."""
++import os
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from avutil.local_exports import archive_exports, embed_exports
++from play.refresh.build import arguments, build
++
++
++def library(link, native, runtime, cc, source=None, flags=()):
++    source = (source or HERE / 'picture.vive').resolve()
++    header = 'vive_ffplay_picture_front.h'
++    adapter = 'ffplay_picture_front_vive.h'
++    link.mkdir(parents=True, exist_ok=True)
++    for name in (header, adapter):
++        shutil.copyfile(HERE / name, link / name)
++    roots = [(source, ('play_front_visible',), ()),
++             (source, ('play_front_select', 'play_front_clock', 'play_front_presented'), (source,))]
++    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_PICTURE_FRONT_ROOTS', header, roots)
++    return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_picture_front.a', roots, flags)
++
++
++if __name__ == '__main__':
++    args = arguments(__doc__)
++    if '--cc' not in sys.argv and not any(v.startswith('--cc=') for v in sys.argv):
++        args.cc = os.environ.get('CC', 'clang')
++    flags = ['--extra-cflags=-I' + str(args.out.resolve() / 'link')] if args.mode == 'vive' else []
++    build(args, [('picture-front', HERE, library)], flags)
+diff --git a/ports/ffmpeg/play/picture_front/ffmpeg.patch b/ports/ffmpeg/play/picture_front/ffmpeg.patch
+new file mode 100644
+index 000000000..5af03390d
+--- /dev/null
++++ b/ports/ffmpeg/play/picture_front/ffmpeg.patch
+@@ -0,0 +1,91 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-picture-front use checked FFplay video picture queue and refresh [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_picture_front"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_picture_front && { require libvive_ffplay_picture_front vive_ffplay_picture_front.h vive_play_front_visible -lvive_ffplay_picture_front;
+++                                  ffplay_extralibs="$ffplay_extralibs libvive_ffplay_picture_front_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -1627,4 +1627,8 @@
++ 
+++#if CONFIG_LIBVIVE_FFPLAY_PICTURE_FRONT
+++#include "ffplay_picture_front_vive.h"
+++#endif
+++
++ /* called to display each frame */
++ static void video_refresh(void *opaque, double *remaining_time)
++ {
++@@ -1649,22 +1653,34 @@
++ retry:
+++#if CONFIG_LIBVIVE_FFPLAY_PICTURE_FRONT
+++        {
+++            double last_duration, duration, delay;
+++            FFplayPictureFront front = { .state = is };
+++            Frame *vp, *lastvp;
+++
+++            if (!vive_play_front_select((uintptr_t)&front))
+++                goto display;
+++            lastvp = front.previous;
+++            vp = front.current;
+++#else
++         if (frame_queue_nb_remaining(&is->pictq) == 0) {
++             // nothing to do, no picture to display in the queue
++         } else {
++             double last_duration, duration, delay;
++             Frame *vp, *lastvp;
++ 
++             /* dequeue the picture */
++             lastvp = frame_queue_peek_last(&is->pictq);
++             vp = frame_queue_peek(&is->pictq);
++ 
++             if (vp->serial != is->videoq.serial) {
++                 frame_queue_next(&is->pictq);
++                 goto retry;
++             }
++ 
++             if (lastvp->serial != vp->serial)
++                 is->frame_timer = av_gettime_relative() / 1000000.0;
++ 
++             if (is->paused)
++                 goto display;
+++#endif
++ 
++@@ -1684,6 +1700,10 @@
++ 
+++#if CONFIG_LIBVIVE_FFPLAY_PICTURE_FRONT
+++            vive_play_front_clock((uintptr_t)&front);
+++#else
++             SDL_LockMutex(is->pictq.mutex);
++             if (!isnan(vp->pts))
++                 update_video_pts(is, vp->pts, vp->serial);
++             SDL_UnlockMutex(is->pictq.mutex);
+++#endif
++ 
++@@ -1733,4 +1753,8 @@
++ 
+++#if CONFIG_LIBVIVE_FFPLAY_PICTURE_FRONT
+++            vive_play_front_presented((uintptr_t)&front);
+++#else
++             frame_queue_next(&is->pictq);
++             is->force_refresh = 1;
+++#endif
++ 
++@@ -1741,3 +1765,8 @@
++         /* display picture */
+++#if CONFIG_LIBVIVE_FFPLAY_PICTURE_FRONT
+++        if (vive_play_front_visible(display_disable, is->force_refresh,
+++                                    is->show_mode == SHOW_MODE_VIDEO, is->pictq.rindex_shown))
+++#else
++         if (!display_disable && is->force_refresh && is->show_mode == SHOW_MODE_VIDEO && is->pictq.rindex_shown)
+++#endif
++             video_display(is);
+diff --git a/ports/ffmpeg/play/picture_front/ffplay_picture_front_vive.h b/ports/ffmpeg/play/picture_front/ffplay_picture_front_vive.h
+new file mode 100644
+index 000000000..3aa05960e
+--- /dev/null
++++ b/ports/ffmpeg/play/picture_front/ffplay_picture_front_vive.h
+@@ -0,0 +1,88 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_PICTURE_FRONT_ROOTS
++#define VIVE_FFPLAY_PICTURE_FRONT_ROOTS <vive_ffplay_picture_front.h>
++#endif
++#include VIVE_FFPLAY_PICTURE_FRONT_ROOTS
++
++typedef struct FFplayPictureFront {
++    VideoState *state;
++    Frame *previous, *current;
++} FFplayPictureFront;
++
++bool vive_ffplay_front_available(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    return frame_queue_nb_remaining(&front->state->pictq) != 0;
++}
++
++bool vive_ffplay_front_peek(uint64_t handle, uint64_t *current, uint64_t *active)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    FrameQueue *queue = &front->state->pictq;
++    front->previous = frame_queue_peek_last(queue);
++    front->current = frame_queue_peek(queue);
++    *current = (uint32_t)front->current->serial;
++    *active = (uint32_t)front->state->videoq.serial;
++    return true;
++}
++
++bool vive_ffplay_front_same_generation(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    return front->previous->serial == front->current->serial;
++}
++
++bool vive_ffplay_front_advance(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    frame_queue_next(&front->state->pictq);
++    return true;
++}
++
++bool vive_ffplay_front_reset_timer(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    front->state->frame_timer = av_gettime_relative() / 1000000.0;
++    return true;
++}
++
++bool vive_ffplay_front_playing(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    return !front->state->paused;
++}
++
++bool vive_ffplay_front_lock(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    SDL_LockMutex(front->state->pictq.mutex);
++    return true;
++}
++
++bool vive_ffplay_front_has_pts(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    return !isnan(front->current->pts);
++}
++
++bool vive_ffplay_front_stamp(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    update_video_pts(front->state, front->current->pts, front->current->serial);
++    return true;
++}
++
++bool vive_ffplay_front_unlock(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    SDL_UnlockMutex(front->state->pictq.mutex);
++    return true;
++}
++
++bool vive_ffplay_front_force(uint64_t handle)
++{
++    FFplayPictureFront *front = (FFplayPictureFront *)(uintptr_t)handle;
++    front->state->force_refresh = 1;
++    return true;
++}
+diff --git a/ports/ffmpeg/play/picture_front/picture.vive b/ports/ffmpeg/play/picture_front/picture.vive
+new file mode 100644
+index 000000000..4c6f472be
+--- /dev/null
++++ b/ports/ffmpeg/play/picture_front/picture.vive
+@@ -0,0 +1,57 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
++
++private foreign trusted nounwind proc available c vive_ffplay_front_available in front:word ok = err =
++private foreign trusted nounwind proc peek c vive_ffplay_front_peek in front:word current?:word active?:word ok = current active err =
++private foreign trusted nounwind proc same_generation c vive_ffplay_front_same_generation in front:word ok = err =
++private foreign trusted nounwind proc advance c vive_ffplay_front_advance in front:word ok = err =
++private foreign trusted nounwind proc reset_timer c vive_ffplay_front_reset_timer in front:word ok = err =
++private foreign trusted nounwind proc playing c vive_ffplay_front_playing in front:word ok = err =
++private foreign trusted nounwind proc lock_clock c vive_ffplay_front_lock in front:word ok = err =
++private foreign trusted nounwind proc has_pts c vive_ffplay_front_has_pts in front:word ok = err =
++private foreign trusted nounwind proc stamp_clock c vive_ffplay_front_stamp in front:word ok = err =
++private foreign trusted nounwind proc unlock_clock c vive_ffplay_front_unlock in front:word ok = err =
++private foreign trusted nounwind proc force_refresh c vive_ffplay_front_force in front:word ok = err =
++
++# When the read cursor advances, both picture views are discarded. Reload
++# the keep-last and current slots before considering another serial.
++proc play_front_select in front:word ok = err =
++  locals current?:word active?:word
++retry: call available front -> examine display
++examine: call peek front current active ?
++  eq current active -> generation stale
++stale: drop current
++  drop active
++  call advance front ?
++  jump retry
++generation: call same_generation front -> pause reset
++reset: call reset_timer front ?
++pause: call playing front -> schedule display
++schedule: return ok
++display: return err
++end
++
++# The original SDL mutex protects the PTS read and both clock updates.
++proc play_front_clock in front:word ok = err =
++  call lock_clock front ?
++  call has_pts front -> stamp unlock
++stamp: call stamp_clock front ?
++unlock: call unlock_clock front ?
++  return ok
++end
++
++proc play_front_presented in front:word ok = err =
++  call advance front ?
++  call force_refresh front ?
++  return ok
++end
++
++proc play_front_visible in disabled:word force:word video:word shown:word ok = err =
++  eq disabled 0 -> refresh skip
++refresh: eq force 0 -> skip mode
++mode: eq video 0 -> skip picture
++picture: eq shown 0 -> skip display
++display: return ok
++skip: return err
++end
+diff --git a/ports/ffmpeg/play/picture_front/vive_ffplay_picture_front.h b/ports/ffmpeg/play/picture_front/vive_ffplay_picture_front.h
+new file mode 100644
+index 000000000..54cf98c22
+--- /dev/null
++++ b/ports/ffmpeg/play/picture_front/vive_ffplay_picture_front.h
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFPLAY_PICTURE_FRONT_H
++#define VIVE_FFPLAY_PICTURE_FRONT_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_play_front_visible(uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_play_front_select(uint64_t);
++bool vive_play_front_clock(uint64_t);
++bool vive_play_front_presented(uint64_t);
++#endif
++bool vive_ffplay_front_available(uint64_t);
++bool vive_ffplay_front_peek(uint64_t, uint64_t *, uint64_t *);
++bool vive_ffplay_front_same_generation(uint64_t);
++bool vive_ffplay_front_advance(uint64_t);
++bool vive_ffplay_front_reset_timer(uint64_t);
++bool vive_ffplay_front_playing(uint64_t);
++bool vive_ffplay_front_lock(uint64_t);
++bool vive_ffplay_front_has_pts(uint64_t);
++bool vive_ffplay_front_stamp(uint64_t);
++bool vive_ffplay_front_unlock(uint64_t);
++bool vive_ffplay_front_force(uint64_t);
++#endif

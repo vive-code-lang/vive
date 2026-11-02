@@ -1,0 +1,246 @@
+diff --git a/core/Vive/Values/ByteMap.lean b/core/Vive/Values/ByteMap.lean
+index d17014b6b..070272a11 100644
+--- a/core/Vive/Values/ByteMap.lean
++++ b/core/Vive/Values/ByteMap.lean
+@@ -57,50 +57,12 @@ private def storeElement (layout : ByteLayout) (view : String) : List String :=
+   [s!"bytes.write {view} written {layoutName layout} sample else refused",
+    s!"add written written {layout.bytes}"]
+ 
+-private def mapProcedure (spec : MapSpec) (name origin location : String) (isPrivate : Bool)
+-    (views : List (String × Ty)) (locals : List String) (blocks : List (String × List String)) : Proc := Id.run do
++def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+   let slot := fun (name : String) (ty : Ty) (live : Bool) =>
+     ({ name, ty, live, location := some location } : Slot)
+-  let mut labels := []
+-  let mut body := #[]
+-  for (label, lines) in blocks do
+-    if !label.isEmpty then labels := (label, body.size) :: labels
+-    for line in lines do
+-      body := body.push { location, words := line.splitOn " " }
+-  let inputs := views.map (fun (n, ty) => slot n ty true) ++
+-    (if spec.capturesWord then [slot "context" .word true] else [])
+-  let names := inputs.map (·.name)
+-  return {
+-    name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
+-    args := inputs ++ [slot "out" .word false], locals := locals.map (fun n => slot n .word false),
+-    yes := names ++ ["out"], no := names, byteMap := some spec }
+-
+-/-- Zip views in destination order. Each read, mapper and write takes its ordinary
+-    refusal edge, so an incomplete final element preserves the completed prefix. -/
+-private def zipProcedure (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+-  let inputs := (spec.input :: spec.zipInputs).zipIdx
+-  let views := inputs.map (fun (_, i) => (s!"src{i}", Ty.bytes)) ++ [("dst", .mutbytes)]
+-  let locals := ["length", "written"] ++ inputs.flatMap (fun (_, i) => [s!"read{i}", s!"sample{i}"]) ++
+-    (if spec.capturesWord then ["arg"] else [])
+-  let loads := inputs.flatMap fun (layout, i) =>
+-    [s!"bytes.read sample{i} src{i} read{i} {layoutName layout} else refused",
+-     s!"add read{i} read{i} {layout.bytes}"]
+-  let args := inputs.map (fun (_, i) => s!"sample{i}") ++ (if spec.capturesWord then ["arg"] else [])
+-  let invoke := (if spec.capturesWord then ["set arg context"] else []) ++
+-    [s!"call {spec.mapper} {String.intercalate " " args} else refused"]
+-  let blocks := [
+-    ("", ["bytes.len length dst", "set written 0"] ++ inputs.map (fun (_,i) => s!"set read{i} 0")),
+-    ("loop", ["lt written length -> element done"]),
+-    ("element", loads ++ invoke ++ [s!"bytes.write dst written {layoutName spec.output} sample0 else refused",
+-      s!"add written written {spec.output.bytes}", "jump loop"]),
+-    ("done", ["set out written", "return ok"]), ("refused", ["return err"])]
+-  return mapProcedure spec name origin location isPrivate views locals blocks
+-
+-def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+-  if !spec.zipInputs.isEmpty then return zipProcedure spec name origin location isPrivate
+   let (src, dst, views) := if spec.inPlace then
+-    ("plane", "plane", [("plane", Ty.mutbytes)])
+-  else ("src", "dst", [("src", Ty.bytes), ("dst", Ty.mutbytes)])
++    ("plane", "plane", [slot "plane" .mutbytes true])
++  else ("src", "dst", [slot "src" .bytes true, slot "dst" .mutbytes true])
+   let capacity := if spec.inPlace then [] else [
+     s!"bytes.len capacity {dst}", s!"divmod capacity residue capacity {spec.output.bytes} else refused",
+     "le count capacity else refused"]
+@@ -120,22 +82,30 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
+     ("element", index ++ loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
+     ("done", ["set out written", "return ok"]),
+     ("refused", ["return err"])]
++  let mut labels := []
++  let mut body := #[]
++  for (label, lines) in blocks do
++    if !label.isEmpty then labels := (label, body.size) :: labels
++    for line in lines do
++      body := body.push { location, words := line.splitOn " " }
++  let inputs := views ++ (if spec.capturesWord then [slot "context" .word true] else [])
++  let names := inputs.map (·.name)
+   let locals := ["length", "count", "residue", "read", "written", "sample"] ++
+     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capturesWord then ["arg"] else [])
+-  return mapProcedure spec name origin location isPrivate views locals blocks
++  return {
++    name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
++    args := inputs ++ [slot "out" .word false],
++    locals := locals.map (fun n => slot n .word false), yes := names ++ ["out"], no := names,
++    byteMap := some spec }
+ 
+ /-- Only the scalar's interface is constrained. A mapper can allocate, refuse,
+     or fault under ordinary checked call semantics. -/
+ def MapSpec.checkMapper (spec : MapSpec) (p : Program) : Result Unit := do
+-  if !spec.zipInputs.isEmpty && (spec.reverseInput || spec.inPlace) then
+-    throw "a zipped map needs a separate forward destination"
+   if spec.reverseInput && spec.inPlace then
+     throw "reverse map requires a separate, disjoint destination"
+   let some d := p.procs.find? (·.name == spec.mapper) | throw s!"unknown map procedure '{spec.mapper}'"
+-  let shape := if !spec.zipInputs.isEmpty then "one word per zip input" ++
+-    (if spec.capturesWord then " and one captured word" else "")
+-    else if spec.capturesWord then "the element word and one captured word" else "one in-place word"
+-  unless d.args.length == 1 + spec.zipInputs.length + (if spec.capturesWord then 1 else 0) do
++  let shape := if spec.capturesWord then "the element word and one captured word" else "one in-place word"
++  unless d.args.length == (if spec.capturesWord then 2 else 1) do
+     throw s!"map procedure '{d.name}' must accept {shape}"
+   unless d.params.isEmpty && d.args.all (fun x => x.ty == .word && x.live &&
+       d.yes.contains x.name && d.no.contains x.name) do
+diff --git a/core/Vive/Values/CLI/LocalExports.lean b/core/Vive/Values/CLI/LocalExports.lean
+index acc380d3f..40f798078 100644
+--- a/core/Vive/Values/CLI/LocalExports.lean
++++ b/core/Vive/Values/CLI/LocalExports.lean
+@@ -33,7 +33,6 @@ private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Re
+   unless symbols.eraseDups.length == symbols.length do throw "local export symbols must be distinct"
+   let stems := symbols.map embeddedPrefix
+   let ieee := units.any (·.fpEnvironment)
+-  let zipRuntime := units.any (·.zipRuntime)
+   let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
+   let mut providers : Std.HashMap String (List Foreign.Param) := {}
+   let mut declarations := #[]
+@@ -43,8 +42,6 @@ private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Re
+         throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
+       if ieee && (name.startsWith "vv_ieee_" || ["fma","fmaf"].contains name) then
+         throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
+-      if zipRuntime && Native.ZipMap.runtimeSymbol name then
+-        throw s!"foreign C symbol '{name}' conflicts with the zip runtime"
+       if let some prior := providers[name]? then
+         unless prior == byValue do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
+       else
+diff --git a/core/Vive/Values/IR.lean b/core/Vive/Values/IR.lean
+index 3d19c8310..f21fd55e6 100644
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -211,8 +211,6 @@ structure MapSpec where
+   mapper : String
+   capturesWord : Bool := false
+   reverseInput : Bool := false
+-  /-- Additional read-only views in a destination-driven, pointwise zip. -/
+-  zipInputs : List ByteLayout := []
+   deriving Repr, Inhabited
+ 
+ def MapSpec.output (s : MapSpec) := s.separateOutput.getD s.input
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index f628ff76b..23de9291c 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -14,7 +14,6 @@ import Vive.Values.RemainingBounds
+ import Vive.Values.WordNarrow
+ import Vive.Values.LowWordPlan
+ import Vive.Values.Native.Target
+-import Vive.Values.Native.ZipMap
+ import Vive.Values.ShiftRuns
+ import Vive.Values.LoadRuns
+ import Vive.Values.CallBounds
+@@ -448,10 +447,8 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
+      ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
+      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
+ 
+-private def usesGeneratedSymbol (p : Checked) (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
++private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
+   if symbol == base then return true
+-  if symbol == base ++ "_lanes" && w.ranges.guarded.isEmpty then
+-    return (ZipMap.render? p w.proc toString id).isSome
+   if symbol == base ++ "_full" then return w.stores.isSome
+   let fast := symbol == base ++ "_range"
+   let fallback := symbol == base ++ "_checked"
+@@ -461,7 +458,7 @@ private def usesGeneratedSymbol (p : Checked) (w : CallBounds.Worker) (base symb
+     Reused foreign symbols may vary their ordinary occupancy summary, but their
+     C argument shapes must agree. -/
+ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
+-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment zipRuntime : Bool) : Result (List (String × List Foreign.Param)) := do
++    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Foreign.Param)) := do
+   let generated := workers.zip (names.map (procName namePrefix names))
+   let mut shapes : List (String × List Foreign.Param) := []
+   for proc in p.procs do
+@@ -470,11 +467,9 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
+         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+       if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
+-      if zipRuntime && ZipMap.runtimeSymbol symbol then
+-        throw s!"foreign C symbol '{symbol}' conflicts with the zip runtime"
+       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
+           widths.any (fun width => signedName namePrefix width == symbol) ||
+-          generated.any (fun (w, base) => usesGeneratedSymbol p w base symbol) then
++          generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+       let shape := proc.decl.args.map Foreign.param
+       if let some prior := shapes.lookup symbol then
+@@ -648,10 +643,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+   let window := Window.select e.proc
+   let plan := e.ranges
+   let ordinary := {e with stores := none}
+-  if plan.guarded.isEmpty then
+-    if let some (kernel,entry) := ZipMap.render? p e.proc e.place (procName e.layout.namePrefix e.names) then
+-      return kernel ++ "\n" ++ (← ordinary.emitBody p code byteLoop plans window plan false e.prototype entry)
+-    return ← ordinary.emitBody p code byteLoop plans window plan false e.prototype
++  if plan.guarded.isEmpty then return ← ordinary.emitBody p code byteLoop plans window plan false e.prototype
+   let fast ← ordinary.emitBody p code byteLoop plans window plan true (e.prototype "_range")
+   let guards := plan.guards
+   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
+@@ -767,7 +759,6 @@ structure RenderedExport where
+   code : String
+   providers : List (String × List Foreign.Param)
+   fpEnvironment : Bool
+-  zipRuntime : Bool
+ 
+ /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
+ def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
+@@ -782,10 +773,9 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+   let names := p.procs.map (·.decl.name)
+   let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
+   let workers := CallBounds.plan p
+-  let zipRuntime := workers.any (fun w => w.proc.decl.byteMap.any (fun s => !s.zipInputs.isEmpty))
+   let byteInputs := ByteInputs.build p
+   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
+-  let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment zipRuntime
++  let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment
+   let faulty ← p.faultingProcs
+   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+   let layout := { layout with namePrefix }
+@@ -806,14 +796,13 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+   let definitions ← emitters.mapM (·.emit p)
+   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+-  let header := if zipRuntime then header ++ ["#include \"zip.h\""] else header
+   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
+   let wrapper := (if embedded then "static inline " else "") ++ wrapper
+   let code := String.intercalate "\n\n"
+     (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
+      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
+      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
+-  return { symbol, code, providers, fpEnvironment, zipRuntime }
++  return { symbol, code, providers, fpEnvironment }
+ 
+ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
+   return (← renderExport p proc symbol trustedModules false).code
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index 41073f6c5..3953fb0f2 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -188,17 +188,6 @@ private structure RawProc where
+ private def rawMaps (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+   let message := "expected 'map name [reverse] input-layout output-layout procedure' or 'map name inplace layout procedure'"
+   let name :: layouts := args | throw message
+-  if let "zip" :: rest := layouts then
+-    let (sources, tail) := rest.span (· != "to")
+-    let "to" :: dst :: mapper :: opts := tail | throw "expected 'map name zip inputs to output procedure'"
+-    let input :: more ← sources.mapM ByteLayout.parse | throw "expected at least two zip inputs"
+-    if more.isEmpty then throw "expected at least two zip inputs"
+-    let capturesWord ← match opts with
+-      | [] => pure false | ["with", "word"] => pure true | _ => throw "expected map option 'with word'"
+-    let spec : MapSpec := {
+-      input, zipInputs := more, separateOutput := some (← ByteLayout.parse dst),
+-      mapper := ← identifier mapper, capturesWord }
+-    return [{ header := ln, name := ← identifier name, sig := [], isPrivate, byteMap := some spec }]
+   let reverseInput := layouts.head? == some "reverse"
+   let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
+   let capturesWord ← match opts with

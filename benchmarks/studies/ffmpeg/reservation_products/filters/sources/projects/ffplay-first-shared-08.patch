@@ -1,0 +1,245 @@
+diff --git a/ports/ffmpeg/play/clock/clock.vive b/ports/ffmpeg/play/clock/clock.vive
+index bbf240a66..f74a5898f 100644
+--- a/ports/ffmpeg/play/clock/clock.vive
++++ b/ports/ffmpeg/play/clock/clock.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
+ 
+ # Return the ordinary numeric ordering for non-NaN doubles, identifying the two
+ # zeros. The original explicit isnan guards run before these comparisons.
+diff --git a/ports/ffmpeg/play/color_mode/color_mode.vive b/ports/ffmpeg/play/color_mode/color_mode.vive
+new file mode 100644
+index 000000000..31dd8a660
+--- /dev/null
++++ b/ports/ffmpeg/play/color_mode/color_mode.vive
+@@ -0,0 +1,69 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
++import storage
++
++# The original AV pixel formats, range and matrix IDs and SDL modes come from
++# the native headers. SDL handles the conversion when the texture is rendered.
++proc play_yuv_mode in ids:bytes frame:word format:word range:word matrix:word mode?:word ok = mode err =
++  locals n:word id:word
++  bytes.len n ids
++  le 11 n ?
++  eq frame 0 -> automatic planar
++planar:
++  bytes.load id ids 0 ?
++  eq format id -> color yuyv
++yuyv:
++  bytes.load id ids 1 ?
++  eq format id -> color uyvy
++uyvy:
++  bytes.load id ids 2 ?
++  eq format id -> color automatic
++color:
++  bytes.load id ids 3 ?
++  eq range id -> jpeg bt709
++bt709:
++  bytes.load id ids 4 ?
++  eq matrix id -> hd bt470bg
++bt470bg:
++  bytes.load id ids 5 ?
++  eq matrix id -> sd smpte170m
++smpte170m:
++  bytes.load id ids 6 ?
++  eq matrix id -> sd automatic
++automatic:
++  bytes.load mode ids 7 ?
++  return ok
++jpeg:
++  bytes.load mode ids 8 ?
++  return ok
++hd:
++  bytes.load mode ids 9 ?
++  return ok
++sd:
++  bytes.load mode ids 10 ?
++  return ok
++end
++
++private foreign trusted nounwind proc select_mode c vive_ffplay_yuv_select in display:word ok = err =
++private foreign trusted nounwind proc upload c vive_ffplay_yuv_upload in display:word ok = err =
++private foreign trusted nounwind proc published c vive_ffplay_yuv_published in display:word ok = err =
++private foreign trusted nounwind proc background c vive_ffplay_yuv_background in display:word ok = err =
++private foreign trusted nounwind proc render c vive_ffplay_yuv_render in display:word ok = err =
++private foreign trusted nounwind proc reset_mode c vive_ffplay_yuv_reset in display:word ok = err =
++
++proc play_yuv_present in display:word uploaded:word ok = err =
++  call select_mode display ?
++  eq uploaded 0 -> load draw
++load:
++  call upload display -> ready failed
++ready:
++  call published display ?
++draw:
++  call background display ?
++  call render display ?
++  call reset_mode display ?
++  return ok
++failed:
++  call reset_mode display ?
++  return err
++end
+diff --git a/ports/ffmpeg/play/color_mode/ffmpeg.patch b/ports/ffmpeg/play/color_mode/ffmpeg.patch
+new file mode 100644
+index 000000000..e53b6068e
+--- /dev/null
++++ b/ports/ffmpeg/play/color_mode/ffmpeg.patch
+@@ -0,0 +1,66 @@
++--- a/configure
+++++ b/configure
++@@ -143,2 +143,3 @@
+++  --enable-libvive-ffplay-color-mode use checked FFplay YUV conversion mode [no]
++   --disable-iamf           disable support for Immersive Audio Model
++   --disable-pixelutils     disable pixel utils in libavutil
++@@ -2126,2 +2127,3 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_color_mode"
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7519,2 +7521,5 @@
+++enabled libvive_ffplay_color_mode && { require libvive_ffplay_color_mode vive_ffplay_color_mode.h vive_play_yuv_mode -lvive_ffplay_color_mode;
+++                                      ffplay_extralibs="$ffplay_extralibs libvive_ffplay_color_mode_extralibs"; }
+++
++ if enabled sdl2; then
++     SDL2_CONFIG="${cross_prefix}sdl2-config"
++--- a/fftools/ffplay.c
+++++ b/fftools/ffplay.c
++@@ -951,7 +951,25 @@
++ };
++ 
+++#if CONFIG_LIBVIVE_FFPLAY_COLOR_MODE
+++static void set_sdl_yuv_conversion_mode(AVFrame *frame);
+++static void draw_video_background(VideoState *is);
+++#include "ffplay_color_mode_vive.h"
+++#endif
+++
++ static void set_sdl_yuv_conversion_mode(AVFrame *frame)
++ {
++ #if SDL_VERSION_ATLEAST(2,0,8)
+++#if CONFIG_LIBVIVE_FFPLAY_COLOR_MODE
+++    static const uint8_t ids[] = {
+++        AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUYV422, AV_PIX_FMT_UYVY422,
+++        AVCOL_RANGE_JPEG, AVCOL_SPC_BT709, AVCOL_SPC_BT470BG, AVCOL_SPC_SMPTE170M,
+++        SDL_YUV_CONVERSION_AUTOMATIC, SDL_YUV_CONVERSION_JPEG,
+++        SDL_YUV_CONVERSION_BT709, SDL_YUV_CONVERSION_BT601,
+++    };
+++    uint64_t mode;
+++    if (vive_play_yuv_mode(ids, sizeof(ids), frame != NULL, frame ? frame->format : 0,
+++                           frame ? frame->color_range : 0, frame ? frame->colorspace : 0, &mode))
+++        SDL_SetYUVConversionMode((SDL_YUV_CONVERSION_MODE)mode);
+++#else
++     SDL_YUV_CONVERSION_MODE mode = SDL_YUV_CONVERSION_AUTOMATIC;
++     if (frame && (frame->format == AV_PIX_FMT_YUV420P || frame->format == AV_PIX_FMT_YUYV422 || frame->format == AV_PIX_FMT_UYVY422)) {
++@@ -964,4 +982,5 @@
++     }
++     SDL_SetYUVConversionMode(mode); /* FIXME: no support for linear transfer */
+++#endif
++ #endif
++ }
++@@ -1061,4 +1080,9 @@
++     }
++ 
+++#if CONFIG_LIBVIVE_FFPLAY_COLOR_MODE
+++    ColorDisplay display = { is, vp, rect };
+++    if (!vive_play_yuv_present((uintptr_t)&display, vp->uploaded))
+++        return;
+++#else
++     set_sdl_yuv_conversion_mode(vp->frame);
++ 
++@@ -1075,4 +1099,5 @@
++     SDL_RenderCopyEx(renderer, is->vid_texture, NULL, rect, 0, NULL, vp->flip_v ? SDL_FLIP_VERTICAL : 0);
++     set_sdl_yuv_conversion_mode(NULL);
+++#endif
++     if (sp) {
++ #if USE_ONEPASS_SUBTITLE_RENDER
+diff --git a/ports/ffmpeg/play/color_mode/ffplay_color_mode_vive.h b/ports/ffmpeg/play/color_mode/ffplay_color_mode_vive.h
+new file mode 100644
+index 000000000..f88878bd1
+--- /dev/null
++++ b/ports/ffmpeg/play/color_mode/ffplay_color_mode_vive.h
+@@ -0,0 +1,57 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard. */
++#ifndef VIVE_FFPLAY_COLOR_MODE_ROOTS
++#define VIVE_FFPLAY_COLOR_MODE_ROOTS <vive_ffplay_color_mode.h>
++#endif
++#include VIVE_FFPLAY_COLOR_MODE_ROOTS
++
++typedef struct ColorDisplay {
++    VideoState *state;
++    Frame *picture;
++    SDL_Rect *rect;
++} ColorDisplay;
++
++static ColorDisplay *color_display(uint64_t display)
++{
++    return (ColorDisplay *)(uintptr_t)display;
++}
++
++bool vive_ffplay_yuv_select(uint64_t display)
++{
++    set_sdl_yuv_conversion_mode(color_display(display)->picture->frame);
++    return true;
++}
++
++bool vive_ffplay_yuv_upload(uint64_t display)
++{
++    ColorDisplay *v = color_display(display);
++    return upload_texture(&v->state->vid_texture, v->picture->frame) >= 0;
++}
++
++bool vive_ffplay_yuv_published(uint64_t display)
++{
++    Frame *vp = color_display(display)->picture;
++    vp->uploaded = 1;
++    vp->flip_v = vp->frame->linesize[0] < 0;
++    return true;
++}
++
++bool vive_ffplay_yuv_background(uint64_t display)
++{
++    draw_video_background(color_display(display)->state);
++    return true;
++}
++
++bool vive_ffplay_yuv_render(uint64_t display)
++{
++    ColorDisplay *v = color_display(display);
++    SDL_RenderCopyEx(renderer, v->state->vid_texture, NULL, v->rect, 0, NULL,
++                     v->picture->flip_v ? SDL_FLIP_VERTICAL : SDL_FLIP_NONE);
++    return true;
++}
++
++bool vive_ffplay_yuv_reset(uint64_t display)
++{
++    set_sdl_yuv_conversion_mode(NULL);
++    return true;
++}
+diff --git a/ports/ffmpeg/play/refresh/build.py b/ports/ffmpeg/play/refresh/build.py
+index 79e8cd715..c0f6b95ed 100644
+--- a/ports/ffmpeg/play/refresh/build.py
++++ b/ports/ffmpeg/play/refresh/build.py
+@@ -65,7 +65,7 @@ def register_components(src, patches, env):
+             shutil.copyfile(staged / name, src / name)
+ 
+ 
+-def build(args, extra_components=(), extra_flags=()):
++def build(args, extra_components=(), extra_flags=(), native_patches=()):
+     out = args.out.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+     src, product = out / ("src-" + args.mode), out / args.mode
+@@ -81,7 +81,9 @@ def build(args, extra_components=(), extra_flags=()):
+         components = [("clock", CLOCK, clock_library), ("refresh", HERE, library), *extra_components]
+         for _, directory, make_library in components:
+             make_library(link, core / ".lake/build/bin/nativeC", core / "runtime", args.cc)
+-        register_components(src, [directory / "ffmpeg.patch" for _, directory, _ in components], env)
++        patches = list(native_patches)
++        patches.extend(directory / "ffmpeg.patch" for _, directory, _ in components)
++        register_components(src, patches, env)
+         flags += ["--enable-version3", *("--enable-libvive-ffplay-" + n for n, _, _ in components),
+                   "--extra-cflags=" + " ".join("-I" + str(d) for _, d, _ in components),
+                   f"--extra-ldflags=-L{link}"]
