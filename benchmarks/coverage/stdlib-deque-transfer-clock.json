@@ -1,0 +1,41 @@
+[
+  {
+    "id": "stdlib-deque-transfer-clock",
+    "source": "579e8e8fc531a8fecb1ef18fd8fc8695b3f7a52f:core/bench/deque-transfer/measure.py",
+    "title": "Wrapped deque lifecycles in two checked and Rust link placements",
+    "metrics": [
+      "complete lifecycle elapsed ns",
+      "child CPU/wall",
+      "sibling busy ticks",
+      "accepted and rejected paired blocks",
+      "complete folded result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_transfer_clock/README.md",
+      "benchmarks/studies/stdlib/deque_transfer_clock/original/ring-protocol.json.gz",
+      "benchmarks/studies/stdlib/deque_transfer_clock/original/ring-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_transfer_clock/original/ring-groups.jsonl.gz",
+      "benchmarks/studies/stdlib/deque_transfer_clock/original/ring-ratios.tsv.gz",
+      "benchmarks/studies/stdlib/deque_transfer_clock/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "ring_word",
+      "ring_owner"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/run.py"
+      ]
+    },
+    "study": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/run.py"
+      ]
+    }
+  }
+]
