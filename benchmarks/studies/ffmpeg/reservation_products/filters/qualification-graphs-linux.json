@@ -1106,5 +1106,8 @@
       }
     }
   },
-  "source_host_payload": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-filters-second-seven-linux"
+  "source_host_payload": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-filters-second-seven-linux",
+  "issues": {
+    "weighted_float_mask": "https://github.com/vive-code-lang/vive/issues/208"
+  }
 }

@@ -19,3 +19,5 @@ The source files identify the original private Git revisions and the public base
 The blackframe client measures the registered source-to-sink graph on six image and threshold shapes. Its proof build writes all visible pixels and metadata. The frame-metadata client compares native and checked dictionary processing, including short and 4,096-byte prefixes. Its Linux cohort qualified the twelve audio dictionary shapes. The video selectors accept a source clip through `--input picture=PATH`.
 
 The first Linux cohort recorded 122 jobs and 1,569 timed processes. The machine-readable results include the original compiler and port roles, the selected regional clock and complete-output checks. The raw receipt is `work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-products-linux`, member `filters/first-five.tar.gz`.
+
+The registered short metadata-prefix repair and the remaining 16-bit color slice cost have separate follow-ups. [Metadata prefix scan](https://github.com/vive-code-lang/vive/issues/206) and [16-bit color slices](https://github.com/vive-code-lang/vive/issues/207)

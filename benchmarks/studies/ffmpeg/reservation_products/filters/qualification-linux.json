@@ -288,5 +288,9 @@
         "wide": 1.3600114687310383
       }
     }
-  ]
+  ],
+  "issues": {
+    "frame_metadata_prefix": "https://github.com/vive-code-lang/vive/issues/206",
+    "color_16bit_slice": "https://github.com/vive-code-lang/vive/issues/207"
+  }
 }
