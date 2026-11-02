@@ -124,6 +124,9 @@ SCRIPTS = {
     'operation-context': ('operations/context_count.py', ()),
     'operation-context-rows': ('operations/context_rows_count.py', ()),
     'operation-settlement': ('operations/settlement_count.py', ('--result-row',)),
+    'operation-named-results': ('operations/settlement_count.py', ('--named-results',)),
+    'operation-positional-results': ('operations/settlement_count.py', ()),
+    'operation-provider-scope': ('operations/settlement_count.py', ('--provider-scoped',)),
     'stored-choice': ('operations/stored_choice_count.py', ()),
 }
 RECOUNTS = {
@@ -136,8 +139,8 @@ PROTOCOLS = sorted(SCRIPTS.keys() | RECOUNTS.keys())
 def protocol(root, directory, args):
     if not args.protocol:
         raise SystemExit('--protocol selects the original bounded accounting study')
-    encodings = encoders()
     if args.protocol in RECOUNTS:
+        encodings = encoders()
         return RECOUNTS[args.protocol](root, args.protocol, encodings)
     script, options = SCRIPTS[args.protocol]
     report = directory/'report.json'

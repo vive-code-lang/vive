@@ -1,0 +1,39 @@
+[
+  {
+    "id": "surface-named-result-source",
+    "title": "Four named result-header clients against their pinned Core policies",
+    "source": "surface/authoring/operations/settlement_count.py",
+    "metrics": [
+      "source_tokens",
+      "context_tokens",
+      "source reduction factor"
+    ],
+    "evidence": [
+      "26f93d33613427713e415901a3576e91a457afad:surface/authoring/operations/settlement_count.py",
+      "b9d2105936:surface/tests/operations/settlement/nested/source/named/README.md",
+      "docs/spec/results/surface-named-result-counts.json"
+    ],
+    "cases": [],
+    "scope": "Recount the inferred, explicit, generation and ambient named result-header clients and their paired Core sources with both original tokenizers. Include the retained bridge and selected declaration contexts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-named-results"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-named-results"
+      ]
+    }
+  }
+]

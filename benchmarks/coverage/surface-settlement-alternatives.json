@@ -1,0 +1,74 @@
+[
+  {
+    "id": "surface-settlement-positional-source",
+    "title": "Positional settlement clients and declaration context",
+    "source": "surface/authoring/operations/settlement_count.py",
+    "metrics": [
+      "source_tokens",
+      "context_tokens",
+      "source reduction factor"
+    ],
+    "evidence": [
+      "19c9af397e3efa38231c9d79359c431b219e8d8e:surface/authoring/operations/settlement_count.py",
+      "docs/spec/results/surface-settlement-source-counts.json"
+    ],
+    "cases": [],
+    "scope": "Recount the original four positional settlement clients, their Core counterparts and the shared receiver/selected declarations, using both original tokenizers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-positional-results"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-positional-results"
+      ]
+    }
+  },
+  {
+    "id": "surface-provider-scoped-source",
+    "title": "Provider-scoped result clients and declaration context",
+    "source": "surface/authoring/operations/settlement_count.py",
+    "metrics": [
+      "source_tokens",
+      "context_tokens",
+      "source reduction factor"
+    ],
+    "evidence": [
+      "adab456936bc4923fe6a01fdac44fc8ecdd62be7:surface/authoring/operations/settlement_count.py",
+      "docs/spec/results/surface-provider-scope-counts.json"
+    ],
+    "cases": [],
+    "scope": "Recount the original four provider-scoped result clients, their Core counterparts and the shared receiver/selected declarations, using both original tokenizers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-provider-scope"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/run.py",
+        "protocol",
+        "--protocol",
+        "operation-provider-scope"
+      ]
+    }
+  }
+]
