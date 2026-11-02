@@ -37,9 +37,24 @@ def compile_object(root, dest, args, stages, entry, symbol, *, source=None):
     return dict(core_bytes=source.stat().st_size, c_bytes=c.stat().st_size, object_bytes=obj.stat().st_size)
 
 
+def prepare_providers(root, args):
+    os.environ['LAKE'] = shutil.which(args.lake) or args.lake
+    core = root/'core'
+    prepared = {
+        'interpreted': (core/'.lake/build/lib/lean/Vive/Core/Declarations.olean').is_file(),
+        'compiled': (core/'.lake/build/bin/declarations').is_file(),
+    }
+    setup = Stages()
+    for engine, target in (('interpreted', 'Vive.Core.Declarations'), ('compiled', 'declarations')):
+        setup.run(f'prepare-{engine}-provider', [args.lake, '-d', core, 'build', target])
+    return prepared, setup.rows
+
+
 def provider(root, directory, args):
+    prepared, setup = prepare_providers(root, args)
+    fixtures = FIXTURES if args.full else {'words': FIXTURES['words']}
     rows = []
-    for fixture, config in FIXTURES.items():
+    for fixture, config in fixtures.items():
         dependency = root/config['provider']
         source = root/config['source']
         entry = config['entry']
@@ -59,8 +74,8 @@ def provider(root, directory, args):
                 controls.append((json.loads(api), json.loads(edit), (dest/'generated.o').read_bytes()))
                 rows.append(dict(fixture=fixture, engine=engine, round=sample, **sizes, stages=stages.rows))
             assert controls[0] == controls[1], fixture
-    return dict(scope='Fresh public queries, provider-bound edit inspection, and source-to-object stages using installed Core tools. Both engines refresh their Lake dependency; reported stage RSS is per child.',
-                samples=rows)
+    return dict(scope='Fresh public queries, provider-bound edit inspection, and source-to-object stages using installed Core tools. Lake prepares both provider query engines before their paired stages. Reported stage RSS is per child.',
+                prepared_at_start=prepared, setup=setup, samples=rows)
 
 
 def exports(root, directory, args):
@@ -183,15 +198,7 @@ def provider_edits(root, directory, args):
         tasks = {'ticket': tasks['ticket']}
     rows = []
     edited_clients = {}
-    os.environ['LAKE'] = shutil.which(args.lake) or args.lake
-    core = root/'core'
-    prepared = {
-        'interpreted': (core/'.lake/build/lib/lean/Vive/Core/Declarations.olean').is_file(),
-        'compiled': (core/'.lake/build/bin/declarations').is_file(),
-    }
-    setup = Stages()
-    for engine, target in (('interpreted', 'Vive.Core.Declarations'), ('compiled', 'declarations')):
-        setup.run(f'prepare-{engine}-provider', [args.lake, '-d', core, 'build', target])
+    prepared, setup = prepare_providers(root, args)
     for fixture, task in tasks.items():
         for sample in range(args.rounds):
             treatments = [('checked','interpreted'), ('sources','interpreted'), ('sources','compiled')]
@@ -213,7 +220,7 @@ def provider_edits(root, directory, args):
             assert len(set(outputs)) == 1, fixture
             edited_clients[fixture] = outputs[0].decode()
     return dict(scope='Fresh-process provider edits with dependency validation. Lake preparation precedes the measured transactions. Each treatment checks the same complete edited client.',
-                prepared_at_start=prepared, setup=setup.rows, edited_clients=edited_clients, samples=rows)
+                prepared_at_start=prepared, setup=setup, edited_clients=edited_clients, samples=rows)
 
 
 def terminal_sharing(root, directory, args):
