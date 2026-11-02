@@ -1,0 +1,201 @@
+[
+  {
+    "id": "ffmpeg-transpose-resident-initial",
+    "source": "ports/ffmpeg/transpose/results/macos-arm64/results.json",
+    "title": "Initial registered transpose graph against stock",
+    "metrics": [
+      "CLOCK_MONOTONIC nanoseconds per registered output frame",
+      "paired elapsed ratio",
+      "full visible output bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/transpose/results/macos-arm64/results.json",
+      "ports/ffmpeg/transpose/bench.c",
+      "ports/ffmpeg/transpose/bench.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/prepare.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/README.md",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-m5.json",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two different preallocated input frames cross the actual one-thread AVFilter buffer, registered transpose and buffersink. Full pixel coordinates, visible bytes, format, dimensions, SAR, timestamps and duration are checked outside each measured interval. The M5 release used the initial 536fbd297 checked source. Full mode runs its 12 cells and 288 observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+        "initial"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-transpose-resident-maintained",
+    "source": "ports/ffmpeg/transpose/results/linux-x86_64/results.json",
+    "title": "Maintained registered transpose graph against stock",
+    "metrics": [
+      "CLOCK_MONOTONIC nanoseconds per registered output frame",
+      "paired elapsed ratio",
+      "full visible output bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/transpose/results/linux-x86_64/results.json",
+      "ports/ffmpeg/transpose/bench.c",
+      "ports/ffmpeg/transpose/bench.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/prepare.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/README.md",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-m5.json",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two different preallocated input frames cross the actual one-thread AVFilter buffer, registered transpose and buffersink. Full pixel coordinates, visible bytes, format, dimensions, SAR, timestamps and duration are checked outside each measured interval. The Xeon release used the maintained 1162154bc worker. Full mode runs 12 cells and 288 observations. The retained M5 comparison uses the maintained graph with zero extra input pixels.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+        "maintained"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-transpose-resident-dispatch",
+    "source": "ports/ffmpeg/transpose/experiments/dispatch/macos-arm64/results.json",
+    "title": "Registered transpose row and packed dispatch",
+    "metrics": [
+      "CLOCK_MONOTONIC nanoseconds per registered output frame",
+      "paired elapsed ratio",
+      "full visible output bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/transpose/experiments/dispatch/macos-arm64/results.json",
+      "ports/ffmpeg/transpose/bench.c",
+      "ports/ffmpeg/transpose/bench.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/prepare.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/README.md",
+      "ports/ffmpeg/transpose/experiments/dispatch/compare.py",
+      "ports/ffmpeg/transpose/experiments/dispatch/macos-arm64/provenance.json",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-m5.json",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two different preallocated input frames cross the actual one-thread AVFilter buffer, registered transpose and buffersink. Full pixel coordinates, visible bytes, format, dimensions, SAR, timestamps and duration are checked outside each measured interval. The four original roles are stock, initial checked, row dispatch and packed tiles. Full mode runs 12 cells and 576 observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+        "dispatch"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-transpose-tiles-maintained",
+    "source": "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/maintained/results.json",
+    "title": "Registered transpose input and output byte windows",
+    "metrics": [
+      "CLOCK_MONOTONIC nanoseconds per registered output frame",
+      "paired elapsed ratio",
+      "full visible output bytes",
+      "observed input and output linesizes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/maintained/results.json",
+      "ports/ffmpeg/transpose/bench.c",
+      "ports/ffmpeg/transpose/bench.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/prepare.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/README.md",
+      "ports/ffmpeg/transpose/experiments/tiles/compare.py",
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/maintained/provenance.json",
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/cells.tsv",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-m5.json",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original 12 pixel-format/geometry/direction cells plus four 1280×720 RGBA cells with 16 or 32 extra input pixels. All six arms must return identical complete frames and observed pitches. The full schedule has two Williams designs and 1,152 measured children. Crosses the original plain, read, write and both checked RGB windows with stock and packed.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+        "tiles-maintained"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-transpose-tiles-residual-overlap",
+    "source": "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/residual-overlap/results.json",
+    "title": "Registered transpose residual tiles during vector edits",
+    "metrics": [
+      "CLOCK_MONOTONIC nanoseconds per registered output frame",
+      "paired elapsed ratio",
+      "full visible output bytes",
+      "observed input and output linesizes",
+      "concurrent ordered-edit child count and wall interval",
+      "ordered-edit lifecycle digest"
+    ],
+    "evidence": [
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/residual-overlap/results.json",
+      "ports/ffmpeg/transpose/bench.c",
+      "ports/ffmpeg/transpose/bench.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/prepare.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/README.md",
+      "ports/ffmpeg/transpose/experiments/tiles/compare.py",
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/residual-overlap/provenance.json",
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/cells.tsv",
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/coexistence.json",
+      "941042fba:core/bench/vector-shifts/ordered_edits.vive",
+      "benchmarks/studies/stdlib/vector_direct_edits/remove.vive",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-m5.json",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original 12 pixel-format/geometry/direction cells plus four 1280×720 RGBA cells with 16 or 32 extra input pixels. All six arms must return identical complete frames and observed pitches. The full schedule has two Williams designs and 1,152 measured children. Runs the recorded concurrent ordered-edit workload on 65,536 two-owner records, in mode zero with 128 repeats, and records its actual overlap. The replay retains the stock, packed, compact, macro, strip and window roles.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+        "tiles-residual-overlap"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-transpose-tiles-residual-quiet",
+    "source": "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/residual-quiet/results.json",
+    "title": "Registered transpose residual tiles with the graph running alone",
+    "metrics": [
+      "CLOCK_MONOTONIC nanoseconds per registered output frame",
+      "paired elapsed ratio",
+      "full visible output bytes",
+      "observed input and output linesizes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/residual-quiet/results.json",
+      "ports/ffmpeg/transpose/bench.c",
+      "ports/ffmpeg/transpose/bench.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/prepare.py",
+      "benchmarks/studies/ffmpeg/transpose_graph/README.md",
+      "ports/ffmpeg/transpose/experiments/tiles/compare.py",
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/residual-quiet/provenance.json",
+      "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/cells.tsv",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-m5.json",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original 12 pixel-format/geometry/direction cells plus four 1280×720 RGBA cells with 16 or 32 extra input pixels. All six arms must return identical complete frames and observed pitches. The full schedule has two Williams designs and 1,152 measured children. Reuses the same six linked graph products as the concurrent run. The original capture retained the preceding overlap observation independently.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/transpose_graph/replay.py",
+        "tiles-residual-quiet"
+      ]
+    }
+  }
+]

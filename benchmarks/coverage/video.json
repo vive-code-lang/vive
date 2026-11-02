@@ -174,7 +174,9 @@
       "ports/ffmpeg/transpose/results/macos-arm64/samples.tsv",
       "ports/ffmpeg/transpose/results/linux-x86_64/samples.tsv",
       "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/cells.tsv",
-      "ports/ffmpeg/transpose/experiments/dispatch/README.md"
+      "ports/ffmpeg/transpose/experiments/dispatch/README.md",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-m5.json",
+      "benchmarks/studies/ffmpeg/transpose_graph/qualification-linux.json"
     ],
     "cases": [
       "transpose-u8-edge",
@@ -182,9 +184,15 @@
       "transpose-rgba-tile",
       "transpose-rgb48-tile"
     ],
-    "scope": "Measure 8- or 17-column slices using historical 321×183 or 1280×720 pitch, rotating direction, first/last slice and signs. RGB48 exercises a wider pixel. The registered graph, allocator, complete-frame routing, compact-tile and dispatch trials remain separate.",
+    "scope": "Measure 8- or 17-column slices using historical 321×183 or 1280×720 pitch, rotating direction, first/last slice and signs. RGB48 exercises a wider pixel. The registered graph, allocator, complete-frame routing, compact-tile and dispatch trials remain separate. Separate warmed AVFilter receivers cover initial and maintained graphs, registered dispatch, and maintained, residual-overlap and residual-quiet tile cohorts. Both hosts reproduced all 84 per-profile frame pairs.",
     "studies": [
-      "ffmpeg-command-transpose"
+      "ffmpeg-command-transpose",
+      "ffmpeg-transpose-resident-initial",
+      "ffmpeg-transpose-resident-maintained",
+      "ffmpeg-transpose-resident-dispatch",
+      "ffmpeg-transpose-tiles-maintained",
+      "ffmpeg-transpose-tiles-residual-overlap",
+      "ffmpeg-transpose-tiles-residual-quiet"
     ]
   },
   {
