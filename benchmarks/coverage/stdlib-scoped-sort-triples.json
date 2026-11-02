@@ -1,0 +1,38 @@
+[
+  {
+    "id": "stdlib-scoped-sort-triples",
+    "source": "benchmarks/studies/stdlib/scoped_sort_triples/README.md",
+    "title": "Three-program scoped-sort clock with historical comparison directions",
+    "metrics": [
+      "marked child-sort elapsed nanoseconds",
+      "paired selected/previous and selected/Clang++ elapsed",
+      "whole and sort-only guest instructions",
+      "complete sorted words"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_sort_triples/original.json.gz",
+      "benchmarks/studies/stdlib/scoped_sort_triples/historical-emissions.json.gz",
+      "benchmarks/studies/stdlib/scoped_sort_triples/stock.cc",
+      "benchmarks/studies/stdlib/scoped_sort_triples/checked-sources.json.gz",
+      "benchmarks/studies/stdlib/scoped_sort_triples/issuer-patch.json.gz",
+      "benchmarks/studies/stdlib/scoped_sort_triples/results/xeon-8573c.json",
+      "benchmarks/studies/stdlib/scoped_sort_triples/results/groups.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "R374 replays the earlier checked 69cc28785, selected 5f78bd934 and historical Clang++ comparator. The full series has 20 cells and 120 triples. The shipping before/after, C++ and Rust elapsed series has its own role order. The historical three-language instruction table has 40 intervals and 120 counts.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_sort_triples/replay.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_sort_triples/replay.py"
+      ]
+    }
+  }
+]
