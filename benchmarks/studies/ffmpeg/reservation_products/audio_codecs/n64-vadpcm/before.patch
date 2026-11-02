@@ -1,0 +1,5583 @@
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,40 +39,20 @@
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+-
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+ 
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,410 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
++static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
++    if (start >= s->cap) return 0;
++    uint64_t n = s->cap - start;
++    if (n > 64) n = 64;
++    const unsigned char *used = s->used + start;
++    uint64_t mask = 0, i = 0;
++#ifdef VV_LITTLE_WORD
++    for (; i + 8 <= n; i += 8) {
++        uint64_t word;
++        memcpy(&word, used + i, sizeof(word));
++        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
++        mask |= byte << i;
++    }
++#endif
++    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
++    return mask;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,70 +1,16 @@
+-# Peek one to eight MSB-first bits. If the view ends inside the field,
+-# the error arm returns its available prefix padded with low zeroes.
+-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+-  locals at:word offset:word window:word need:word shift:word mask:word complete:word
+-  lt 0 width else missing
+-  le width 8 else missing
+-  shr at pos 3
+-  and offset pos 7
+-  eq width 1 -> bit field
+-bit:
+-  bytes.load window src at else missing
+-  sub shift 7 offset
+-  shr value window shift
+-  and value value 1
+-  return ok
+-field:
+-  add need offset width
+-  set complete 1
+-  bytes.read window src at u16be else last
+-  jump extract
+-last:
+-  bytes.load window src at else missing
+-  shl window window 8
+-  select.le complete need 8 1 0
+-extract:
+-  sub shift 16 need
+-  shr value window shift
+-  shl mask 1 width
+-  sub mask mask 1
+-  and value value mask
+-  eq complete 1 -> full partial
+-full:
+-  return ok
+-missing:
+-  set value 0
+-partial:
+-  return err
+-end
++import storage
+ 
+ # Read from the high bit of each byte first. Commit the cursor only after the
+ # whole field fits. A zero-width field is valid at the end of the input.
+ proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
++  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+   le width 64 else failed
+   sub room 0xffffffffffffffff width
+   le pos room else failed
+   set cur pos
+   set acc 0
+   set left width
+-  eq left 0 -> empty window
+-window:
+-  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+-  shr at pos 3
+-  bytes.len n src
+-  le 8 n else fallback
+-  sub room n 8
+-  select.lt at room at room at
+-  shl shift at 3
+-  sub bit pos shift
+-  add room width bit
+-  le room 64 else fallback
+-  bytes.read octet src at u64be else fallback
+-  shl octet octet bit
+-  sub shift 64 width
+-  shr value octet shift
+-  add pos pos width
+-  return ok
++  eq left 0 -> empty next
+ empty:
+   bytes.len n src
+   shr at pos 3
+@@ -73,13 +19,6 @@
+   eq at n else failed
+   and bit pos 7
+   eq bit 0 -> done failed
+-fallback:
+-  le width 8 -> small next
+-small:
+-  call bits_peek_u8 src pos width small_value else failed
+-  set value small_value
+-  add pos pos width
+-  return ok
+ next:
+   shr at cur 3
+   bytes.load octet src at else failed
+@@ -119,14 +58,18 @@
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+--- a/core/std/bit_reader_le.vive
++++ b/core/std/bit_reader_le.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Read the least significant bit of each octet first. Refusals preserve pos.
+ proc bits_read_le in src:bytes pos:word width:word value?:word ok = value err =
+--- /dev/null
++++ b/core/std/bit_reader_short.vive
+@@ -0,0 +1,29 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++import bit_reader.vive
++
++# Read up to 16 high-bit-first bits. The common path loads one unaligned
++# network-order word. At the physical tail the ordinary reader touches only
++# the requested bytes. Either failure leaves the bit cursor unchanged.
++proc bits_read_16_bounded in src:bytes pos:word limit:word width:word value?:word ok = value err =
++  locals left:word at:word word:word shift:word mask:word
++  le width 16 ?
++  le pos limit ?
++  sub left limit pos
++  le width left ?
++  eq width 0 -> tail load
++load: shr at pos 3
++  bytes.read word src at u32be else tail
++  and shift pos 7
++  add shift shift width
++  sub shift 32 shift
++  shr word word shift
++  shl mask 1 width
++  sub mask mask 1
++  and word word mask
++  add pos pos width
++  set value word
++  return ok
++tail: call bits_read src pos width value ?
++  return ok
++end
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -78,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # A sum of different signs always fits. With equal signs, the sum must keep
+ # that sign. Leave the output vacant when the mathematical sum overflows i64.
+@@ -41,31 +42,11 @@
+   return ok
+ end
+ 
+-# Clamp a signed word to inclusive bounds. Reversed bounds return err.
+-proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+-  locals low:word high:word key:word
+-  xor low lower 0x8000000000000000
+-  xor high upper 0x8000000000000000
+-  le low high ?
+-  xor key value 0x8000000000000000
+-  select.lt out high key upper value
+-  xor key out 0x8000000000000000
+-  select.lt out key low lower out
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
+   return ok
+ end
+-
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
+-  return ok
+-exact: set out value
+-  return ok
+-end
+--- a/core/std/signed_divmod.vive
++++ /dev/null
+@@ -1,20 +0,0 @@
+-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-
+-# Divide two signed 64-bit words toward zero. The remainder follows the
+-# dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+-proc signed_divmod in a:word b:word quotient?:word remainder?:word ok = quotient remainder err =
+-  locals a_sign:word b_sign:word q_sign:word neg:word n:word d:word q:word r:word
+-  sar a_sign a 63 64
+-  sar b_sign b 63 64
+-  sub neg 0 a
+-  select.eq n a_sign 0 a neg
+-  sub neg 0 b
+-  select.eq d b_sign 0 b neg
+-  divmod q r n d ?
+-  xor q_sign a_sign b_sign
+-  sub neg 0 q
+-  select.eq quotient q_sign 0 q neg
+-  sub neg 0 r
+-  select.eq remainder a_sign 0 r neg
+-  return ok
+-end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/adpcm_exports.h
+@@ -0,0 +1,48 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_ADPCM_EXPORTS_H
++#define VIVE_ADPCM_EXPORTS_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_adpcm_open(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_adpcm_block_open(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                           uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_adpcm_flush_state(uint8_t *, size_t, uint64_t, uint64_t *);
++bool vive_adpcm_decode_channel(const uint8_t *, size_t, uint8_t *, size_t,
++                               uint8_t *, size_t, uint64_t, uint64_t,
++                               uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_adpcm_receive(uint64_t, uint64_t, uint64_t, const uint8_t *, size_t, uint64_t,
++                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++
++bool vive_adpcm_decode_channel_with_extra(const uint8_t *, size_t, uint8_t *, size_t,
++                            uint8_t *, size_t, const uint8_t *, size_t,
++                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                            uint64_t, uint64_t);
++bool vive_adpcm_carry_reset(uint8_t *, size_t, const uint8_t *, size_t,
++                            uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_adpcm_write_channel_with_extra(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_adpcm_extra_present(uint64_t, uint64_t *);
++bool ff_vive_adpcm_missing_table(uint64_t);
++bool ff_vive_adpcm_wave_depth(uint64_t, uint64_t *);
++bool ff_vive_adpcm_block_alignment(uint64_t, uint64_t *);
++bool ff_vive_adpcm_extra_length(uint64_t, uint64_t *);
++bool ff_vive_adpcm_extra_byte(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_adpcm_first_extra(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_adpcm_allocate(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_adpcm_span(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_adpcm_write_channel(uint64_t, uint64_t, uint64_t, uint64_t,
++                                 uint64_t, uint64_t, uint64_t *);
++bool ff_vive_adpcm_cdxa_filter(uint64_t, uint64_t);
++bool ff_vive_adpcm_cdxa_shift(uint64_t, uint64_t);
++bool ff_vive_adpcm_amv_step(uint64_t, uint64_t);
++bool ff_vive_adpcm_amv_tail(uint64_t);
++bool ff_vive_adpcm_bad_duck_step(uint64_t, uint64_t, uint64_t);
++bool ff_vive_adpcm_bad_duck_pair(uint64_t, uint64_t, uint64_t);
++bool ff_vive_adpcm_bad_filter(uint64_t, uint64_t, uint64_t);
++bool ff_vive_adpcm_delta_overflow(void);
++bool ff_vive_adpcm_count_mismatch(uint64_t);
++bool ff_vive_adpcm_bad_size(uint64_t);
++bool ff_vive_adpcm_publish(uint64_t, uint64_t, uint64_t);
++bool ff_vive_adpcm_release(uint64_t);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/afc.vive
+@@ -0,0 +1,107 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import dsp_predict.vive
++
++# Each nine-byte AFC group encodes sixteen signed nibbles with the same
++# two history coefficients and power-of-two scale.
++private table afc_coefficients u32
++  0x00000000 0x00000800 0x08000000 0x04000400
++  0xf8001000 0xfa000e00 0xfc000c00 0xf6001200
++  0xf7381068 0xf70412c0 0xf4001400 0xf8000800
++  0xfc000400 0x0400fc00 0x0000fc00 0x0000f800
++end
++
++private foreign trusted nounwind proc first_extra c ff_vive_adpcm_first_extra in job:word length?:word value?:word ok = length value err =
++
++# AST has channel-contiguous groups. A raw AFC stream declares the number
++# of samples per interleaved block in its one-byte codec extradata.
++private proc afc_groups in job:word samples:word groups?:word ok = groups err =
++  locals length?:word value?:word rem:word
++  call first_extra job length value ?
++  eq length 1 else contiguous
++  eq value 0 -> contiguous interleaved
++interleaved:
++  and rem value 15
++  eq rem 0 ?
++  shr groups value 4
++  return ok
++contiguous:
++  shr groups samples 4
++  return ok
++end
++
++proc afc_shape in src:bytes channels:word job:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals bytes:word unit:word n:word groups?:word rem:word
++  lt 0 channels ?
++  le channels 6 ?
++  bytes.len bytes src
++  le bytes 0x7fffffff ?
++  mul unit channels 9
++  divmod n rem bytes unit ?
++  lt 0 n ?
++  shl n n 4
++  le n 0x7fffffff ?
++  call afc_groups job n groups ?
++  set count n
++  set maximum n
++  set used bytes
++  set planes channels
++  shl width count 1
++  return ok
++end
++
++proc afc_channel in src:bytes dst:mutbytes state:mutbytes channels:word channel:word samples:word big:word job:word ok = err =
++  locals hist:word next:word last:word previous:word groups?:word batch:word group:word block:word at:word out:word end:word header:word shift:word pair:word c1:word c2:word packed:word high:word low:word first:word limit:word
++  shl hist channel 3
++  add next hist 4
++  bytes.read last state hist u32le ?
++  bytes.read previous state next u32le ?
++  sext last last 32
++  sext previous previous 32
++  call afc_groups job samples groups ?
++  shl end samples 1
++  set out 0
++  set block 0
++start:
++  sub batch end out
++  shr batch batch 5
++  select.lt batch batch groups batch groups
++  mul at channel batch
++  add at at block
++  mul at at 9
++  set group 0
++frame:
++  bytes.read header src at u8 ?
++  add at at 1
++  shr shift header 4
++  and pair header 15
++  call afc_coefficients pair ?
++  sext c1 pair 16
++  shr c2 pair 16
++  sext c2 c2 16
++  add limit at 8
++codes:
++  bytes.read packed src at u8 ?
++  add at at 1
++  shr high packed 4
++  and low packed 15
++  call dsp_predict_fixed high shift c1 c2 0 11 last previous ?
++  set first last
++  call dsp_predict_fixed low shift c1 c2 0 11 last previous ?
++  call adpcm_store_pair dst out first last big ?
++  add out out 4
++  lt at limit -> codes group_end
++group_end:
++  add group group 1
++  lt group batch -> frame block_end
++block_end:
++  mul batch batch channels
++  add block block batch
++  lt out end -> start finish
++finish:
++  and last last 0xffffffff
++  and previous previous 0xffffffff
++  bytes.write state hist u32le last ?
++  bytes.write state next u32le previous ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/amv.vive
+@@ -0,0 +1,50 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ima_scaled.vive
++import ../../../core/std/byte_io.vive
++
++private foreign trusted nounwind proc invalid_step c ff_vive_adpcm_amv_step in job:word index:word ok = err =
++private foreign trusted nounwind proc odd_tail c ff_vive_adpcm_amv_tail in job:word ok = err =
++
++proc amv_shape in src:bytes channels:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals n:word samples:word capacity:word payload:word
++  eq channels 1 ?
++  bytes.len n src
++  le 8 n ?
++  le n 0x3fffffff ?
++  bytes.read samples src 4 u32le ?
++  lt 0 samples ?
++  sub capacity n 8
++  shl capacity capacity 1
++  le samples capacity ?
++  add payload samples 1
++  shr payload payload 1
++  add used payload 8
++  set count samples
++  set maximum samples
++  set planes 1
++  shl width samples 1
++  return ok
++end
++
++# Byte three is reserved. Some devices write a nonzero value there, so
++# only byte two supplies the IMA index. The packet resets its predictor.
++proc amv_samples in src:bytes dst:mutbytes samples:word big:word job:word ok = err =
++  locals predictor?:word index:word odd:word byte:word at:word base:word scale:word
++  call read_i16_order src 0 0 predictor ?
++  bytes.read index src 2 u8 ?
++  le index 88 else bad
++  set base 8
++  set scale 3
++  call ima_mono_samples src dst samples big base scale predictor index ?
++  and odd samples 1
++  eq odd 0 -> done tail
++tail: shr at samples 1
++  add at at 8
++  bytes.read byte src at u8 ?
++  and byte byte 15
++  eq byte 0 -> done warning
++warning: call odd_tail job -> done done
++done: return ok
++bad: call invalid_step job index -> invalid invalid
++invalid: return err
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/argo.vive
+@@ -0,0 +1,50 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++import math.vive
++import argo_math.vive
++
++proc argo_channel in src:bytes dst:mutbytes history:mutbytes channels:word channel:word count:word big:word ok = err =
++  locals block:word stride:word base:word past:word scale:word flag:word byte:word hi:word lo:word
++  locals i:word last:word older:word pos:word second:word dest:word predicted?:word first?:word next?:word
++  shl pos channel 3
++  add second pos 4
++  bytes.read last history pos u32le ?
++  bytes.read older history second u32le ?
++  sext last last 32
++  sext older older 32
++  mul stride channels 17
++  mul block channel 17
++  set dest 0
++  shl past count 1
++block: lt dest past else finish
++  bytes.read byte src block u8 ?
++  shr scale byte 4
++  and flag byte 4
++  add base block 1
++  add block block stride
++  set i 0
++pair: bytes.read byte src base u8 ?
++  add base base 1
++  shr hi byte 4
++  and lo byte 15
++  call argo_predict last older flag predicted ?
++  call argo_restore hi scale predicted first ?
++  drop predicted
++  call argo_predict first last flag predicted ?
++  call argo_restore lo scale predicted next ?
++  drop predicted
++  call adpcm_store_pair dst dest first next big ?
++  set older first
++  set last next
++  drop first
++  drop next
++  add dest dest 4
++  add i i 1
++  lt i 16 -> pair block
++finish:
++  and last last 0xffffffff
++  and older older 0xffffffff
++  bytes.write history pos u32le last ?
++  bytes.write history second u32le older ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/argo_math.vive
+@@ -0,0 +1,23 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/signed_arithmetic.vive
++import math.vive
++
++# The Argo encoder evaluates the same two predictors used by the decoder.
++proc argo_predict in last:word older:word flag:word value?:word ok = value err =
++  locals next:word
++  sub next last older
++  add next last next
++  select.eq value flag 0 last next
++  return ok
++end
++
++proc argo_restore in code:word scale:word predicted:word value?:word ok = value err =
++  locals signed?:word sample:word
++  call word_sign_extend code 4 signed ?
++  shl sample signed scale
++  drop signed
++  add sample sample predicted
++  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
++  set value sample
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/build.py
+@@ -0,0 +1,20 @@
++"""Issue the registered ADPCM sample, frame and lifecycle roots."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from avutil.local_exports import archive_exports
++
++
++def library(directory, native, cc, runtime, source=HERE):
++    directory.mkdir(parents=True, exist_ok=True)
++    shutil.copyfile(source/'adpcm_exports.h', directory/'adpcm_exports.h')
++    frames = source/'frames.vive'
++    groups = [(source/'samples.vive', ('adpcm_decode_channel',), (source/'samples.vive',source/'duck.vive',source/'ima_scaled.vive',source/'amv.vive',source/'afc.vive',source/'movie_ima.vive',source/'cdxa.vive',source/'wave_ima.vive',source/'spu.vive')),
++              (frames, ('adpcm_open','adpcm_block_open','adpcm_flush_state','adpcm_receive'), (frames,source/'afc.vive', source/'thp.vive',source/'wave_ima.vive',source/'spu.vive')),
++              (source/'extra_channel.vive', ('adpcm_decode_channel_with_extra',), (source/'thp.vive',)),
++              (source/'continuous.vive', ('adpcm_carry_reset',), ())]
++    return archive_exports(directory, native, runtime, cc, 'adpcm_exports.h',
++                           'libvive_adpcm_decode.a', groups)
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/cdxa.vive
+@@ -0,0 +1,201 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import dsp_predict.vive
++
++private table cdxa_coefficient u16
++  0 0 60 0 115 65484 98 65481 122 65476
++end
++
++proc cdxa_coefficients in filter:word first?:word second?:word ok = first second err =
++  locals a:word b:word
++  shl a filter 1
++  add b a 1
++  call cdxa_coefficient a ?
++  call cdxa_coefficient b ?
++  sext first a 16
++  sext second b 16
++  return ok
++end
++
++private foreign trusted nounwind proc cdxa_filter_warning c ff_vive_adpcm_cdxa_filter in job:word number:word ok = err =
++private foreign trusted nounwind proc cdxa_shift_warning c ff_vive_adpcm_cdxa_shift in job:word number:word ok = err =
++
++# A 128-byte XA sound group contains eight 28-sample sound units. A sector
++# can carry residual non-audio padding after its last complete sound group.
++proc cdxa_shape in bytes:word channels:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals groups:word n:word
++  lt 0 channels ?
++  le channels 2 ?
++  le bytes 0x3fffffff ?
++  shr groups bytes 7
++  lt 0 groups ?
++  mul n groups 224
++  select.eq groups channels 2 1 0
++  shr n n groups
++  set count n
++  set maximum n
++  set used bytes
++  set planes channels
++  shl width n 1
++  set passes channels
++  return ok
++end
++
++# The original decoder warns for an illegal scale on either nibble. Only
++# a high-nibble unit also falls back to filter zero when that scale is bad.
++private proc cdxa_header in head:word unit:word f?:word shift?:word fallback?:word bad?:word ok = f shift fallback bad err =
++  locals index:word scale:word high:word invalid:word lost:word
++  shr index head 4
++  and scale head 15
++  and high unit 1
++  select.lt bad 12 scale 1 0
++  and invalid high bad
++  select.lt lost 4 index 1 invalid
++  set fallback lost
++  select.eq f lost 0 index 0
++  sub scale 12 scale
++  select.eq shift bad 0 scale 0
++  return ok
++end
++
++# Format diagnostics scan units in recorded order, even when separate output
++# planes are decoded at different times. Only channel zero owns this scan.
++private proc cdxa_warnings in src:bytes groups:word job:word ok = err =
++  locals heads:word filters:word scales:word high:word low:word mask:word base:word unit:word pos:word head:word f?:word shift?:word fallback?:word bad?:word index:word scale:word
++  set base 0
++group:
++  add pos base 4
++  bytes.read heads src pos u64le ?
++  # Filters 0..3 cannot warn. Scale nibbles 13, 14 and 15
++  # have bits 2 and 3 set and at least one low bit set.
++  and filters heads 0xc0c0c0c0c0c0c0c0
++  shr scales heads 2
++  shr high heads 3
++  and scales scales high
++  shr low heads 1
++  or low low heads
++  and scales scales low
++  and scales scales 0x0101010101010101
++  or mask filters scales
++  eq mask 0 -> next_group detailed
++detailed: set unit 0
++header:
++  add pos base 4
++  add pos pos unit
++  bytes.read head src pos u8 ?
++  call cdxa_header head unit f shift fallback bad ?
++  drop f
++  drop shift
++  eq fallback 0 -> scale_check warn_filter
++warn_filter:
++  shr index head 4
++  call cdxa_filter_warning job index -> scale_check scale_check
++scale_check:
++  eq bad 0 -> advance warn_shift
++warn_shift:
++  and scale head 15
++  sub scale 12 scale
++  call cdxa_shift_warning job scale -> advance advance
++advance:
++  drop fallback
++  drop bad
++  add unit unit 1
++  lt unit 8 -> header next_group
++next_group:
++  add base base 128
++  lt base groups -> group done
++done: return ok
++end
++
++private proc cdxa_pair in packed:word which:word scale:word c1:word c2:word last:word older:word pair?:word ok = pair err =
++  locals nibble:word other:word lo:word hi:word
++  shr nibble packed which
++  shr other nibble 32
++  call dsp_predict_fixed nibble scale c1 c2 32 6 last older ?
++  and lo last 0xffff
++  call dsp_predict_fixed other scale c1 c2 32 6 last older ?
++  and hi last 0xffff
++  shl hi hi 16
++  or pair lo hi
++  return ok
++end
++
++# Four bytes form one row of eight nibbles. Each 64-bit read takes
++# the same unit from two rows, and two reads publish four PCM samples.
++private proc cdxa_unit in src:bytes dst:mutbytes which:word scale:word c1:word c2:word big:word last:word older:word ok = err =
++  locals pos:word out:word packed:word a?:word b?:word wide:word swap:word
++  set pos 0
++  set out 0
++next:
++  bytes.read packed src pos u64le ?
++  call cdxa_pair packed which scale c1 c2 last older a ?
++  add pos pos 8
++  bytes.read packed src pos u64le ?
++  call cdxa_pair packed which scale c1 c2 last older b ?
++  shl wide b 32
++  or wide wide a
++  eq big 0 -> store network
++network: and swap wide 0x00ff00ff00ff00ff
++  shl swap swap 8
++  shr wide wide 8
++  and wide wide 0x00ff00ff00ff00ff
++  or wide wide swap
++store:
++  bytes.write dst out u64le wide ?
++  drop a
++  drop b
++  add pos pos 8
++  add out out 8
++  lt pos 112 -> next done
++done: return ok
++end
++
++proc cdxa_channel in src:bytes dst:mutbytes state:mutbytes channels:word channel:word samples:word big:word job:word ok = err =
++  locals hist:word older_at:word last:word older:word bytes:word end:word base:word unit:word pos:word head:word idx?:word scale?:word fallback?:word bad?:word
++  locals c1?:word c2?:word which:word data:word out:word n:word
++  shl hist channel 3
++  add older_at hist 4
++  bytes.read last state hist u32le ?
++  bytes.read older state older_at u32le ?
++  sext last last 32
++  sext older older 32
++  bytes.len bytes src
++  and end bytes 0xffffffffffffff80
++  lt 0 end ?
++  eq channel 0 -> diagnostics start
++diagnostics:
++  call cdxa_warnings src end job ?
++start:
++  set base 0
++  set out 0
++group:
++  set unit channel
++sound:
++  add pos base 4
++  add pos pos unit
++  bytes.read head src pos u8 ?
++  call cdxa_header head unit idx scale fallback bad ?
++  drop fallback
++  drop bad
++  call cdxa_coefficients idx c1 c2 ?
++  shl which unit 2
++  add data base 16
++  call cdxa_unit src[data,112] dst[out,56] which scale c1 c2 big last older ?
++  drop c1
++  drop c2
++  add out out 56
++  drop idx
++  drop scale
++  add unit unit channels
++  lt unit 8 -> sound next_group
++next_group:
++  add base base 128
++  lt base end -> group finish
++finish:
++  shl n samples 1
++  eq out n ?
++  and last last 0xffffffff
++  and older older 0xffffffff
++  bytes.write state hist u32le last ?
++  bytes.write state older_at u32le older ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/continuous.vive
+@@ -0,0 +1,245 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ima_scaled.vive
++import ../../../core/std/byte_io.vive
++
++# APC and APM may start before the first representable PCM sample. Their
++# signed 18-bit seeds narrow to PCM only after the first decoded nibble.
++private proc carry_seed in state:mutbytes slot:word extra:bytes at:word has_step:word ok = err =
++  locals sample:word index:word
++  bytes.read sample extra at u32le ?
++  sext sample sample 32
++  call adpcm_clip_signed sample 0xfffffffffffc0000 262143 ?
++  and sample sample 0xffffffff
++  bytes.write state slot u32le sample ?
++  eq has_step 0 -> done step
++step:
++  add at at 4
++  add slot slot 4
++  bytes.read index extra at u32le ?
++  sext index index 32
++  call adpcm_clip_signed index 0 88 ?
++  bytes.write state slot u32le index ?
++done: return ok
++end
++
++proc adpcm_carry_reset in state:mutbytes extra:bytes kind:word channels:word planar?:word version?:word ok = planar version err =
++  locals size:word layout:word value:word slot:word at:word
++  lt 0 channels ?
++  le channels 2 ?
++  le 23 kind ?
++  le kind 28 ?
++  bytes.write state 0 u64le 0 ?
++  bytes.write state 8 u64le 0 ?
++  bytes.len size extra
++  set layout 0
++  set value 0
++  eq kind 23 -> apc apm_test
++apc: le 8 size else finish
++  set slot 0
++  set at 0
++  call carry_seed state slot extra at 0 ?
++  set slot 8
++  set at 4
++  call carry_seed state slot extra at 0 ?
++  jump finish
++apm_test: eq kind 25 -> apm ws_test
++apm: le 28 size else finish
++  set slot 0
++  set at 16
++  call carry_seed state slot extra at 1 ?
++  set slot 8
++  set at 4
++  call carry_seed state slot extra at 1 ?
++  jump finish
++ws_test: eq kind 28 -> qt westwood
++qt: set layout 1
++  jump finish
++westwood: eq kind 27 else finish
++  le 2 size else finish
++  bytes.read value extra 0 u16le ?
++  select.eq layout value 3 1 0
++finish: set planar layout
++  set version value
++  return ok
++end
++
++# APC/SSI pack one nibble per stereo channel. APM/ALP and Westwood
++# group two samples of each channel; VQA 3 places whole channels in planes.
++proc carry_shape in src:bytes kind:word channels:word version:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals size:word pairs:word rem:word n:word length:word target:word estimated:word
++  lt 0 channels ?
++  le channels 2 ?
++  bytes.len size src
++  le size 0x3fffffff ?
++  eq kind 28 -> qt whole
++qt: mul length channels 34
++  le length size ?
++  set count 64
++  set maximum 64
++  set used length
++  set planes channels
++  set width 128
++  set passes channels
++  return ok
++whole: shl n size 1
++  divmod estimated rem n channels ?
++  lt kind 25 -> packed_single grouped
++packed_single: set n estimated
++  set length size
++  jump packed
++grouped:
++  divmod pairs rem size channels ?
++  shl n pairs 1
++  mul length pairs channels
++  eq kind 27 -> westwood packed
++westwood: set length size
++  eq version 3 -> separated packed
++separated:
++  lt 0 n ?
++  set count n
++  set maximum estimated
++  set used length
++  set planes channels
++  shl width n 1
++  set passes channels
++  return ok
++packed:
++  lt 0 n ?
++  set count n
++  set maximum estimated
++  set used length
++  set planes 1
++  mul target n channels
++  shl width target 1
++  set passes 1
++  return ok
++end
++
++proc carry_expand in kind:word code:word sample:word index:word ok = err =
++  locals step:word q:word diff:word
++  eq kind 23 -> scaled ws
++ws: eq kind 27 -> scaled others
++scaled: call ima_scaled_expand code 3 sample index ?
++  return ok
++others: eq kind 26 -> alp split
++alp:
++  set step index
++  call ima_step step ?
++  and q code 7
++  mul diff q step
++  shr diff diff 2
++  call ima_apply_difference code diff sample index ?
++  return ok
++split: call ima_split_expand code sample index ?
++  return ok
++end
++
++proc carry_load in state:bytes channel:word sample?:word index?:word ok = sample index err =
++  locals pos:word s:word i:word
++  shl pos channel 3
++  bytes.read s state pos u32le ?
++  sext s s 32
++  add pos pos 4
++  bytes.read i state pos u32le ?
++  set sample s
++  set index i
++  return ok
++end
++
++proc carry_save in state:mutbytes channel:word sample:word index:word ok = err =
++  locals pos:word bits:word
++  shl pos channel 3
++  and bits sample 0xffffffff
++  bytes.write state pos u32le bits ?
++  add pos pos 4
++  bytes.write state pos u32le index ?
++  return ok
++end
++
++# A single plane (or mono packed frame) contains two chronological samples
++# in each byte. The second sample is always from the opposite nibble.
++private proc carry_plane in src:bytes dst:mutbytes state:mutbytes kind:word channel:word samples:word big:word ok = err =
++  locals pred?:word index?:word at:word out:word end:word packed:word code:word first:word hi:word lo:word
++  call carry_load state channel pred index ?
++  shr at samples 1
++  mul at at channel
++  shl end samples 1
++  set out 0
++  select.eq hi kind 27 0 4
++  sub lo 4 hi
++codes:
++  bytes.read packed src at u8 ?
++  add at at 1
++  shr code packed hi
++  and code code 15
++  call carry_expand kind code pred index ?
++  set first pred
++  shr code packed lo
++  and code code 15
++  call carry_expand kind code pred index ?
++  call adpcm_store_pair dst out first pred big ?
++  add out out 4
++  lt out end -> codes finish
++finish: call carry_save state channel pred index ?
++  return ok
++end
++
++proc carry_samples in src:bytes dst:mutbytes state:mutbytes kind:word channels:word channel:word samples:word big:word version:word ok = err =
++  locals left?:word li?:word right?:word ri?:word c:word at:word out:word end:word packed:word a:word b:word shift:word other:word
++  eq channels 1 -> single layout
++layout: eq kind 27 -> westwood packed_layout
++westwood: eq version 3 -> single packed_layout
++single: call carry_plane src dst state kind channel samples big ?
++  return ok
++packed_layout:
++  eq channel 0 ?
++  set c 0
++  call carry_load state c left li ?
++  set c 1
++  call carry_load state c right ri ?
++  set at 0
++  set out 0
++  shl end samples 2
++  lt kind 25 -> mixed groups
++mixed:
++  bytes.read packed src at u8 ?
++  add at at 1
++  shr a packed 4
++  and b packed 15
++  call carry_expand kind a left li ?
++  call carry_expand kind b right ri ?
++  call adpcm_store_pair dst out left right big ?
++  add out out 4
++  lt out end -> mixed finish
++groups:
++  select.eq shift kind 27 0 4
++  sub other 4 shift
++pair:
++  bytes.read packed src at u16le ?
++  add at at 2
++  shr a packed shift
++  and a a 15
++  shr b packed 8
++  shr b b shift
++  and b b 15
++  call carry_expand kind a left li ?
++  call carry_expand kind b right ri ?
++  call adpcm_store_pair dst out left right big ?
++  add out out 4
++  shr a packed other
++  and a a 15
++  shr b packed 8
++  shr b b other
++  and b b 15
++  call carry_expand kind a left li ?
++  call carry_expand kind b right ri ?
++  call adpcm_store_pair dst out left right big ?
++  add out out 4
++  lt out end -> pair finish
++finish:
++  set c 0
++  call carry_save state c left li ?
++  set c 1
++  call carry_save state c right ri ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/creative.vive
+@@ -0,0 +1,157 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++import math.vive
++
++# Creative Technology ADPCM has a leaky predictor and an adaptively scaled
++# step. Sound Blaster Pro instead adapts a two-bit exponent of the residual.
++private proc ct_step in nibble:word pred:word step:word ok = err =
++  locals q:word sign:word diff:word neg:word scale:word
++  and q nibble 7
++  shl diff q 1
++  add diff diff 1
++  mul diff diff step
++  shr diff diff 3
++  and sign nibble 8
++  sub neg 0 diff
++  select.eq diff sign 0 diff neg
++  mul pred pred 254
++  sar pred pred 8 32
++  add pred pred diff
++  call adpcm_clip_signed pred 0xffffffffffff8000 32767 ?
++  set scale q
++  call adpcm_adapt scale ?
++  mul step step scale
++  shr step step 8
++  call adpcm_clip_signed step 511 32767 ?
++  return ok
++end
++
++private proc sb_step in nibble:word bits:word shift:word pred:word step:word ok = err =
++  locals high:word sign:word delta:word diff:word neg:word threshold:word
++  sub high bits 1
++  shl high 1 high
++  and sign nibble high
++  sub high high 1
++  and delta nibble high
++  add diff step shift
++  add diff diff 7
++  shl diff delta diff
++  sub neg 0 diff
++  select.eq diff sign 0 diff neg
++  add pred pred diff
++  call adpcm_clip_signed pred 0xffffffffffffc000 16256 ?
++  shl threshold bits 1
++  sub threshold threshold 3
++  lt delta threshold -> low high_delta
++high_delta: lt step 3 else done
++  add step step 1
++  return ok
++low: eq delta 0 else done
++  lt 0 step else done
++  sub step step 1
++done: return ok
++end
++
++# SB Pro packs four 2-bit, three 3/3/2-bit, or two 4-bit fields per byte.
++# An interleaved channel's ordinal is relative to the first residual byte.
++private proc sb_code in src:bytes start:word ordinal:word kind:word value?:word bits?:word shift?:word ok = value bits shift err =
++  locals at:word group:word part:word n:word word:word mask:word
++  eq kind 3 -> two other
++other: eq kind 4 -> three four
++two: shr at ordinal 2
++  and part ordinal 3
++  shl part part 1
++  sub n 6 part
++  set group 2
++  set shift 2
++  jump read
++three: divmod at part ordinal 3 ?
++  select.eq n part 0 5 2
++  select.eq n part 2 0 n
++  select.eq group part 2 2 3
++  set shift 0
++  jump read
++four: eq kind 5 ?
++  shr at ordinal 1
++  and part ordinal 1
++  select.eq n part 0 4 0
++  set group 4
++  set shift 0
++read: add at at start
++  bytes.read word src at u8 else reject
++  shl mask 1 group
++  sub mask mask 1
++  shr word word n
++  and value word mask
++  set bits group
++  return ok
++reject: drop shift
++  return err
++end
++
++private proc sb_raw in src:bytes dst:mutbytes channel:word lane:word big:word ok = err =
++  locals raw:word
++  bytes.read raw src channel u8 ?
++  sub raw raw 128
++  shl raw raw 7
++  call adpcm_store_pcm dst lane raw big ?
++  return ok
++end
++
++proc adpcm_creative_channel in src:bytes dst:mutbytes state:mutbytes kind:word channels:word channel:word samples:word big:word seeded:word ok = err =
++  locals size:word pos:word second:word pred:word step:word count:word start:word stride:word lane:word i:word ordinal:word paired:word code?:word bits?:word shift?:word shared:word
++  le 2 kind ?
++  le kind 5 ?
++  bytes.len size state
++  le 16 size ?
++  set shared 0
++  eq kind 4 -> three mode
++three: eq channels 2 else mode
++  eq channel 0 else done
++  set shared 1
++mode: shl pos channel 3
++  add second pos 4
++  bytes.read pred state pos u32le ?
++  sext pred pred 32
++  bytes.read step state second u32le ?
++  shl stride channels 1
++  select.eq stride shared 1 2 stride
++  shl lane channel 1
++  sub paired channels 1
++  set count samples
++  set start 0
++  eq kind 2 -> setup sb
++sb: eq seeded 0 else setup
++  lt 0 count ?
++  call sb_raw src dst channel lane big ?
++  add lane lane stride
++  eq shared 0 -> seeded both
++both: call sb_raw src dst 1 lane big ?
++  add lane lane stride
++seeded: set start channels
++  sub count count 1
++setup: shl count count shared
++  set i 0
++next: lt i count else publish
++  eq kind 2 -> ct coded
++ct: call adpcm_nibble src 0 i paired channel code ?
++  call ct_step code pred step ?
++  drop code
++  jump store
++coded: mul ordinal i channels
++  add ordinal ordinal channel
++  select.eq ordinal shared 1 i ordinal
++  call sb_code src start ordinal kind code bits shift ?
++  call sb_step code bits shift pred step ?
++  drop code
++  drop bits
++  drop shift
++store: call adpcm_store_pcm dst lane pred big ?
++  add lane lane stride
++  add i i 1
++  jump next
++publish: and pred pred 0xffffffff
++  bytes.write state pos u32le pred ?
++  bytes.write state second u32le step ?
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/cunning.vive
+@@ -0,0 +1,60 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++import math.vive
++
++# From the original Pro Pinball game binaries, as documented in FFmpeg
++# libavcodec/adpcm.c. Index 60 has a zero step.
++private table cunning_steps u16
++  1 1 1 1 2 2 3 3 4 5 6 7 8 10 12 14
++  16 20 24 28 32 40 48 56 64 80 96 112 128 160 192 224
++  256 320 384 448 512 640 768 896 1024 1280 1536 1792 2048 2560 3072 3584
++  4096 5120 6144 7168 8192 10240 12288 14336 16384 20480 24576 28672 0
++end
++
++private proc cunning_sample in code:word sample:word index:word ok = err =
++  locals step:word signed:word magnitude:word delta:word next:word sign:word
++  set step index
++  call cunning_steps step ?
++  xor signed code 8
++  sub signed signed 8
++  mul next step signed
++  add sample sample next
++  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
++  shr sign code 3
++  sub magnitude 0 signed
++  select.eq magnitude sign 0 signed magnitude
++  sub delta magnitude 3
++  select.lt delta magnitude 4 0xffffffffffffffff delta
++  select.eq delta magnitude 8 0xffffffffffffffff delta
++  add index index delta
++  call adpcm_clip_signed index 0 60 ?
++  return ok
++end
++
++proc cunning_channel in src:bytes dst:mutbytes history:mutbytes channel:word count:word big:word ok = err =
++  locals pos:word second:word sample:word index:word pairs:word at:word past:word byte:word code:word first:word dest:word
++  shl pos channel 3
++  add second pos 4
++  bytes.read sample history pos u32le ?
++  bytes.read index history second u32le ?
++  sext sample sample 32
++  shr pairs count 1
++  mul at channel pairs
++  add past at pairs
++  set dest 0
++loop: lt at past else finish
++  bytes.read byte src at u8 ?
++  and code byte 15
++  call cunning_sample code sample index ?
++  set first sample
++  shr code byte 4
++  call cunning_sample code sample index ?
++  call adpcm_store_pair dst dest first sample big ?
++  add dest dest 4
++  add at at 1
++  jump loop
++finish: and sample sample 0xffffffff
++  bytes.write history pos u32le sample ?
++  bytes.write history second u32le index ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/dsp_predict.vive
+@@ -0,0 +1,21 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ../../../core/std/signed_arithmetic.vive
++
++# Nintendo DSP, AFC and CD-ROM XA scale a two-tap prediction before
++# adding a signed nibble. The next sample uses the clipped PCM history.
++proc dsp_predict_fixed in nibble:word shift:word c1:word c2:word rounding:word fraction:word last:word previous:word ok = err =
++  locals sum:word older:word residual?:word
++  mul sum last c1
++  mul older previous c2
++  add sum sum older
++  add sum sum rounding
++  sar sum sum fraction 64
++  call word_sign_extend nibble 4 residual ?
++  shl residual residual shift
++  add sum sum residual
++  call adpcm_clip_signed sum 0xffffffffffff8000 32767 ?
++  set previous last
++  set last sum
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/dtk.vive
+@@ -0,0 +1,93 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ../../../core/std/signed_arithmetic.vive
++
++# Each 32-byte stereo frame has two channel predictors, two ignored header
++# bytes, and 28 shared bytes with the left nibble low and the right high.
++private table dtk_coefficients u16
++  0 60 0x3473 0x3762
++end
++
++proc dtk_shape in src:bytes channels:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals bytes:word frames:word
++  eq channels 2 ?
++  bytes.len bytes src
++  le bytes 0x7fffffff ?
++  shr frames bytes 5
++  lt 0 frames ?
++  mul count frames 28
++  set maximum count
++  shl used frames 5
++  set planes 2
++  shl width count 1
++  return ok
++end
++
++# The unclipped reconstructed sample becomes history. Only the PCM written
++# to the output narrows to 16 bits.
++private proc dtk_sample in nibble:word shift:word c1:word c2:word last:word previous:word sample?:word ok = sample err =
++  locals predicted:word second:word residual?:word
++  mul predicted last c1
++  mul second previous c2
++  sub predicted predicted second
++  add predicted predicted 32
++  sar predicted predicted 6 64
++  call adpcm_clip_signed predicted 0xffffffffffe00000 2097151 ?
++  call word_sign_extend nibble 4 residual ?
++  shl residual residual 12
++  sar residual residual shift 64
++  shl residual residual 6
++  set previous last
++  add last residual predicted
++  sar predicted last 6 64
++  call adpcm_clip_signed predicted 0xffffffffffff8000 32767 ?
++  set sample predicted
++  return ok
++end
++
++proc dtk_channel in src:bytes dst:mutbytes state:mutbytes channel:word samples:word big:word ok = err =
++  locals history:word next:word last:word previous:word source:word out:word size:word header:word index:word shift:word pair:word c1:word c2:word lane:word at:word end:word packed:word a:word b:word first?:word second?:word
++  shl history channel 3
++  add next history 4
++  bytes.read last state history u32le ?
++  bytes.read previous state next u32le ?
++  sext last last 32
++  sext previous previous 32
++  shl size samples 1
++  shl lane channel 2
++  set source 0
++  set out 0
++frame:
++  add at source channel
++  bytes.read header src at u8 ?
++  shr index header 4
++  select.lt pair index 4 index 0
++  call dtk_coefficients pair ?
++  and c1 pair 255
++  shr c2 pair 8
++  and shift header 15
++  add at source 4
++  add end source 32
++codes:
++  bytes.read packed src at u16le ?
++  add at at 2
++  shr packed packed lane
++  and a packed 15
++  shr b packed 8
++  call dtk_sample a shift c1 c2 last previous first ?
++  call dtk_sample b shift c1 c2 last previous second ?
++  call adpcm_store_pair dst out first second big ?
++  drop first
++  drop second
++  add out out 4
++  lt at end -> codes next_frame
++next_frame:
++  set source end
++  lt out size -> frame done
++done:
++  and last last 0xffffffff
++  and previous previous 0xffffffff
++  bytes.write state history u32le last ?
++  bytes.write state next u32le previous ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/duck.vive
+@@ -0,0 +1,85 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ima_scaled.vive
++
++private foreign trusted nounwind proc bad_duck_pair c ff_vive_adpcm_bad_duck_pair in job:word left:word right:word ok = err =
++
++proc duck4_channel in src:bytes dst:mutbytes channels:word channel:word samples:word big:word job:word ok = err =
++  locals at:word step:word predictor:word index:word paired:word base:word lane:word i:word last:word nibble?:word
++  shl at channel 2
++  bytes.read predictor src at u16le ?
++  sext predictor predictor 16
++  add at at 2
++  bytes.read index src at u16le ?
++  sext index index 16
++  call ima_valid_index job channel index ?
++  shl lane channel 1
++  call adpcm_store_pcm dst lane predictor big ?
++  shl step channels 1
++  shl base channels 2
++  sub paired channels 1
++  set i 0
++  sub last samples 1
++loop: lt i last else ready
++  call adpcm_nibble src base i paired channel nibble ?
++  call ima_scaled_expand nibble 3 predictor index ?
++  drop nibble
++  add lane lane step
++  call adpcm_store_pcm dst lane predictor big ?
++  add i i 1
++  jump loop
++ready: return ok
++end
++
++# DK3 reads the low nibble first. Each three-code group produces two
++# stereo pairs, including in mono files that declare the pairs as one lane.
++private proc duck3_code in src:bytes ordinal:word predictor:word index:word ok = err =
++  locals at:word shift:word code:word
++  shr at ordinal 1
++  add at at 16
++  bytes.read code src at u8 ?
++  and shift ordinal 1
++  shl shift shift 2
++  shr code code shift
++  and code code 15
++  call ima_scaled_expand code 3 predictor index ?
++  add ordinal ordinal 1
++  return ok
++end
++
++private proc duck3_pair in dst:mutbytes at:word sum:word diff:word big:word ok = err =
++  locals sample:word
++  add sample sum diff
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++  sub sample sum diff
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++  return ok
++end
++
++proc duck3_block in src:bytes dst:mutbytes channels:word samples:word big:word job:word ok = err =
++  locals sum:word diff:word sum_step:word diff_step:word ordinal:word at:word end:word
++  bytes.read sum src 10 u16le ?
++  sext sum sum 16
++  bytes.read diff src 12 u16le ?
++  sext diff diff 16
++  bytes.read sum_step src 14 u8 ?
++  bytes.read diff_step src 15 u8 ?
++  le sum_step 88 else rejected
++  le diff_step 88 else rejected
++  mul end samples channels
++  shl end end 1
++  set ordinal 0
++  set at 0
++loop: lt at end else done
++  call duck3_code src ordinal sum sum_step ?
++  call duck3_code src ordinal diff diff_step ?
++  call duck3_pair dst at sum diff big ?
++  call duck3_code src ordinal sum sum_step ?
++  call duck3_pair dst at sum diff big ?
++  jump loop
++done: return ok
++rejected: call bad_duck_pair job sum_step diff_step -> failed failed
++failed: return err
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/ea_classic.vive
+@@ -0,0 +1,182 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ea_predictor.vive
++import ../../../core/std/byte_io.vive
++
++# Old SCHl packets may end in padding or a partial block. The decoder reports
++# the compressed bytes actually consumed by the declared complete groups.
++proc ea_classic_shape in src:bytes channels:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals size:word capacity:word block:word body:word groups:word rem:word coded?:word actual:word end:word tail:word
++  lt 0 channels ?
++  le channels 2 ?
++  bytes.len size src
++  le 12 size ?
++  le size 0x3fffffff ?
++  mul block channels 15
++  sub body size 12
++  divmod groups rem body block ?
++  mul capacity groups 28
++  call read_u32_order src 0 0 coded ?
++  le coded 0x7fffffff ?
++  divmod groups rem coded 28 ?
++  mul actual groups 28
++  lt 0 actual ?
++  le actual capacity ?
++  mul end groups block
++  add end end 12
++  sub tail 4 channels
++  add end end tail
++  select.lt used end size end size
++  set count actual
++  set maximum capacity
++  set planes 1
++  mul width actual channels
++  shl width width 1
++  return ok
++end
++
++private proc ea_history in src:bytes offset:word last?:word previous?:word ok = last previous err =
++  locals a?:word b?:word second:word
++  call read_i16_order src offset 0 a ?
++  add second offset 2
++  call read_i16_order src second 0 b ?
++  set last a
++  set previous b
++  return ok
++end
++
++# In stereo each byte holds the left and right residual for one sample time.
++# Decode both predictors while the byte is live and store their adjacent PCM.
++private proc ea_stereo in src:bytes dst:mutbytes count:word big:word ok = err =
++  locals left?:word older_l?:word right?:word older_r?:word input:word at:word end:word header:word coef_l?:word prev_l?:word coef_r?:word prev_r?:word shift_l:word shift_r:word byte:word code:word remaining:word
++  call ea_history src 4 left older_l ?
++  call ea_history src 8 right older_r ?
++  shl end count 2
++  set input 12
++  set at 0
++block:
++  bytes.read header src input u8 ?
++  call ea_coefficients header coef_l prev_l ?
++  and header header 15
++  shl header header 4
++  call ea_coefficients header coef_r prev_r ?
++  add input input 1
++  bytes.read header src input u8 ?
++  shr shift_l header 4
++  and shift_r header 15
++  sub shift_l 20 shift_l
++  sub shift_r 20 shift_r
++  add input input 1
++  set remaining 28
++pair:
++  bytes.read byte src input u8 ?
++  shr code byte 4
++  call ea_predict code shift_l coef_l prev_l 128 left older_l ?
++  and code byte 15
++  call ea_predict code shift_r coef_r prev_r 128 right older_r ?
++  call adpcm_store_pair dst at left right big ?
++  add input input 1
++  add at at 4
++  sub remaining remaining 1
++  lt 0 remaining -> pair next
++next: drop coef_l
++  drop prev_l
++  drop coef_r
++  drop prev_r
++  lt at end -> block done
++done: return ok
++end
++
++# A mono byte holds two successive samples for the same predictor.
++proc ea_classic_channel in src:bytes dst:mutbytes channels:word count:word big:word ok = err =
++  locals last?:word previous?:word at:word end:word input:word header:word shift:word c1?:word c2?:word byte:word code:word remaining:word
++  eq channels 2 -> stereo mono
++stereo: call ea_stereo src dst count big ?
++  return ok
++mono:
++  call ea_history src 4 last previous ?
++  shl end count 1
++  set input 12
++  set at 0
++block:
++  bytes.read header src input u8 ?
++  call ea_coefficients header c1 c2 ?
++  and shift header 15
++  sub shift 20 shift
++  add input input 1
++  set remaining 14
++pair:
++  bytes.read byte src input u8 ?
++  shr code byte 4
++  call ea_write_sample dst at 2 code shift c1 c2 last previous big ?
++  and code byte 15
++  call ea_write_sample dst at 2 code shift c1 c2 last previous big ?
++  add input input 1
++  sub remaining remaining 1
++  lt 0 remaining -> pair next
++next: drop c1
++  drop c2
++  lt at end -> block done
++done: return ok
++end
++
++# An XAS channel has four independent 32-sample subframes. The four filters
++# and their initial samples precede fifteen rows of four packed residual bytes.
++proc ea_xas_shape in src:bytes channels:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals size:word required:word
++  lt 0 channels ?
++  le channels 6 ?
++  bytes.len size src
++  le size 0x3fffffff ?
++  mul required channels 76
++  le required size ?
++  set used required
++  set count 128
++  set maximum 128
++  set width 256
++  set planes channels
++  return ok
++end
++
++proc ea_xas_channel in src:bytes dst:mutbytes channel:word big:word ok = err =
++  locals base:word group:word header:word sample?:word selector:word c1?:word c2?:word last:word previous:word shift:word at:word input:word byte:word code:word left:word
++  mul base channel 76
++  set group 0
++  set at 0
++subframe:
++  shl header group 2
++  add header header base
++  call read_i16_order src header 0 sample ?
++  and selector sample 15
++  shl selector selector 4
++  and previous sample 0xfffffffffffffff0
++  drop sample
++  call ea_coefficients selector c1 c2 ?
++  add header header 2
++  call read_i16_order src header 0 sample ?
++  and shift sample 15
++  sub shift 20 shift
++  and last sample 0xfffffffffffffff0
++  drop sample
++  call adpcm_store_pcm dst at previous big ?
++  add at at 2
++  call adpcm_store_pcm dst at last big ?
++  add at at 2
++  add input base 16
++  add input input group
++  set left 15
++pair:
++  bytes.read byte src input u8 ?
++  shr code byte 4
++  call ea_write_sample dst at 2 code shift c1 c2 last previous big ?
++  and code byte 15
++  call ea_write_sample dst at 2 code shift c1 c2 last previous big ?
++  add input input 4
++  sub left left 1
++  lt 0 left -> pair advanced
++advanced: drop c1
++  drop c2
++  add group group 1
++  lt group 4 -> subframe done
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/ea_ima.vive
+@@ -0,0 +1,148 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ima_scaled.vive
++
++# EACS packets declare a sample count and a separate IMA state for each
++# channel. SEAD carries that state across packets and uses every nibble.
++proc ea_ima_shape in src:bytes kind:word channels:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals size:word header:word codes:word remainder:word capacity:word samples:word bytes:word
++  lt 0 channels ?
++  le channels 2 ?
++  bytes.len size src
++  le size 0x3fffffff ?
++  eq kind 15 -> eacs sead
++eacs:
++  shl header channels 3
++  add header header 4
++  le header size ?
++  sub codes size header
++  shl codes codes 1
++  divmod capacity remainder codes channels ?
++  bytes.read samples src 0 u32le ?
++  lt 0 samples ?
++  le samples capacity ?
++  mul codes samples channels
++  add bytes codes 1
++  shr bytes bytes 1
++  add used bytes header
++  jump shape
++sead:
++  eq kind 16 ?
++  lt 0 size ?
++  shl codes size 1
++  divmod samples remainder codes channels ?
++  set capacity samples
++  set used size
++shape:
++  set count samples
++  set maximum capacity
++  set planes 1
++  shl width codes 1
++  return ok
++end
++
++private proc ea_ima_history in src:bytes at:word value?:word ok = value err =
++  locals sample:word magnitude:word
++  bytes.read sample src at u32le ?
++  sext sample sample 32
++  add magnitude sample 65536
++  le magnitude 131072 ?
++  set value sample
++  return ok
++end
++
++# EACS validates all step indices before it reads either predictor. That
++# ordering determines the reported channel in a packet with two bad fields.
++private proc ea_ima_header in src:bytes channels:word job:word left?:word li?:word right?:word ri?:word ok = left li right ri err =
++  locals at:word i:word j:word r:word channel:word a?:word b?:word
++  bytes.read i src 4 u32le ?
++  set channel 0
++  call ima_valid_index job channel i ?
++  set j 0
++  set r 0
++  eq channels 2 -> right_index history
++right_index:
++  bytes.read j src 8 u32le ?
++  set channel 1
++  call ima_valid_index job channel j ?
++history:
++  shl at channels 2
++  add at at 4
++  call ea_ima_history src at a ?
++  eq channels 2 -> right_history done
++right_history:
++  add at at 4
++  call ea_ima_history src at b ?
++  set r b
++done:
++  set left a
++  set li i
++  set right r
++  set ri j
++  return ok
++end
++
++private proc ea_ima_state in state:bytes pos:word predictor?:word index?:word ok = predictor index err =
++  locals x:word next:word
++  bytes.read x state pos u32le ?
++  sext x x 32
++  add next pos 4
++  bytes.read index state next u32le ?
++  set predictor x
++  return ok
++end
++
++private proc ea_ima_save in state:mutbytes pos:word sample:word index:word ok = err =
++  locals next:word
++  and sample sample 0xffffffff
++  bytes.write state pos u32le sample ?
++  add next pos 4
++  bytes.write state next u32le index ?
++  return ok
++end
++
++# Each stereo byte is one pair of channel samples. In mono the two nibbles
++# feed the same predictor, and an odd last sample uses only the high nibble.
++proc ea_ima_samples in src:bytes dst:mutbytes state:mutbytes kind:word channels:word samples:word big:word job:word ok = err =
++  locals left?:word li?:word right?:word ri?:word base:word scale:word at:word end:word packed:word hi:word lo:word
++  lt 0 channels ?
++  le channels 2 ?
++  eq kind 15 -> header carried
++header:
++  call ea_ima_header src channels job left li right ri ?
++  shl base channels 3
++  add base base 4
++  set scale 3
++  jump begin
++carried:
++  eq kind 16 ?
++  call ea_ima_state state 0 left li ?
++  set base 0
++  set scale 6
++  eq channels 2 -> saved_right no_right
++saved_right: call ea_ima_state state 8 right ri ?
++  jump begin
++no_right: set right 0
++  set ri 0
++begin:
++  set at 0
++  mul end samples channels
++  shl end end 1
++  eq channels 2 -> stereo mono
++stereo:
++  lt at end else save_right
++  bytes.read packed src base u8 ?
++  add base base 1
++  shr hi packed 4
++  and lo packed 15
++  call ima_scaled_expand hi scale left li ?
++  call ima_scaled_expand lo scale right ri ?
++  call adpcm_store_pair dst at left right big ?
++  add at at 4
++  jump stereo
++save_right: call ea_ima_save state 8 right ri ?
++  jump save_left
++mono:
++  call ima_mono_samples src dst samples big base scale left li ?
++save_left: call ea_ima_save state 0 left li ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/ea_predictor.vive
+@@ -0,0 +1,42 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ../../../core/std/signed_arithmetic.vive
++
++# Electronic Arts XA predictors use two coefficients four entries apart.
++private table ea_coefficient u16
++  0 240 460 392 0 0 65328 65316 0 1 3 4 7 8 10 11 0 65535 65533 65532
++end
++
++proc ea_coefficients in header:word c1?:word c2?:word ok = c1 c2 err =
++  locals first:word second:word
++  shr first header 4
++  add second first 4
++  call ea_coefficient first ?
++  call ea_coefficient second ?
++  sext c1 first 16
++  sext c2 second 16
++  return ok
++end
++
++proc ea_predict in code:word shift:word c1:word c2:word rounding:word last:word previous:word ok = err =
++  locals value?:word first:word second:word
++  call word_sign_extend code 4 value ?
++  shl value value shift
++  mul first last c1
++  mul second previous c2
++  add value value first
++  add value value second
++  add value value rounding
++  sar value value 8 64
++  call adpcm_clip_signed value 0xffffffffffff8000 32767 ?
++  set previous last
++  set last value
++  return ok
++end
++
++proc ea_write_sample in dst:mutbytes at:word stride:word code:word shift:word c1:word c2:word last:word previous:word big:word ok = err =
++  call ea_predict code shift c1 c2 128 last previous ?
++  call adpcm_store_pcm dst at last big ?
++  add at at stride
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/ea_series.vive
+@@ -0,0 +1,141 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ea_predictor.vive
++import ../../../core/std/byte_io.vive
++
++# The first word declares actual samples. FFmpeg's original DR1 allocator
++# receives its larger whole-block estimate, then publishes the declared count.
++proc ea_shape in src:bytes kind:word channels:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals n:word big:word header:word payload:word blocks:word remainder:word coded?:word capacity:word actual:word
++  lt 0 channels ?
++  le channels 6 ?
++  bytes.len n src
++  le n 0x3fffffff ?
++  select.eq header kind 10 9 5
++  mul header header channels
++  add header header 4
++  le header n ?
++  sub payload n header
++  shl payload payload 1
++  divmod capacity remainder payload channels ?
++  divmod blocks remainder capacity 28 ?
++  mul capacity blocks 28
++  select.eq big kind 12 1 0
++  call read_u32_order src 0 big coded ?
++  le coded 0x7fffffff ?
++  divmod blocks remainder coded 28 ?
++  mul actual blocks 28
++  lt 0 actual ?
++  le actual capacity ?
++  set count actual
++  set maximum capacity
++  set used n
++  set planes channels
++  shl width count 1
++  return ok
++end
++
++# FFmpeg's bounded GetByteContext returns zero and moves to EOF after a
++# short read. A complete coded-count header may still have damaged offsets.
++private proc ea_byte in src:bytes cursor:word value?:word ok = value err =
++  bytes.load value src cursor else end_of_input
++  add cursor cursor 1
++  return ok
++end_of_input:
++  bytes.len cursor src
++  set value 0
++  return ok
++end
++
++private proc ea_i16 in src:bytes cursor:word big:word value?:word ok = value err =
++  call read_i16_order src cursor big value else end_of_input
++  add cursor cursor 2
++  return ok
++end_of_input:
++  bytes.len cursor src
++  set value 0
++  return ok
++end
++
++proc ea_channel in src:bytes dst:mutbytes state:mutbytes kind:word channels:word channel:word count:word big:word ok = err =
++  locals order:word offset:word base:word raw?:word cursor:word size:word hist:word prev:word last:word previous:word sample?:word limit:word out:word left:word control?:word shift:word c1?:word c2?:word packed?:word code:word
++  select.eq order kind 12 1 0
++  add offset channel 1
++  shl offset offset 2
++  call read_u32_order src offset order raw ?
++  add base channels 1
++  shl base base 2
++  add cursor raw base
++  and cursor cursor 0xffffffff
++  select.lt cursor cursor 0x80000000 cursor 0
++  bytes.len size src
++  select.lt cursor size cursor size cursor
++  shl hist channel 3
++  add prev hist 4
++  eq kind 10 -> packet_history saved_history
++packet_history:
++  call ea_i16 src cursor 0 sample ?
++  set last sample
++  drop sample
++  call ea_i16 src cursor 0 sample ?
++  set previous sample
++  drop sample
++  jump start
++saved_history:
++  bytes.read last state hist u32le ?
++  bytes.read previous state prev u32le ?
++  sext last last 32
++  sext previous previous 32
++start:
++  shl limit count 1
++  set out 0
++block:
++  lt out limit else finish
++  call ea_byte src cursor control ?
++  set left 28
++  eq control 0xee -> literal predictive
++literal:
++  call ea_i16 src cursor 1 sample ?
++  set last sample
++  drop sample
++  call ea_i16 src cursor 1 sample ?
++  set previous sample
++  drop sample
++raw_pcm:
++  call ea_i16 src cursor 1 sample ?
++  call adpcm_store_pcm dst out sample big ?
++  drop sample
++  add out out 2
++  sub left left 1
++  lt 0 left -> raw_pcm next
++predictive:
++  call ea_coefficients control c1 c2 ?
++  and shift control 15
++  sub shift 20 shift
++pair:
++  call ea_byte src cursor packed ?
++  shr code packed 4
++  call ea_predict code shift c1 c2 0 last previous ?
++  call adpcm_store_pcm dst out last big ?
++  add out out 2
++  and code packed 15
++  call ea_predict code shift c1 c2 0 last previous ?
++  call adpcm_store_pcm dst out last big ?
++  add out out 2
++  sub left left 2
++  drop packed
++  lt 0 left -> pair predicted
++predicted:
++  drop c1
++  drop c2
++next:
++  drop control
++  jump block
++finish:
++  eq kind 10 -> done save
++save:
++  and last last 0xffffffff
++  and previous previous 0xffffffff
++  bytes.write state hist u32le last ?
++  bytes.write state prev u32le previous ?
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/extra_channel.vive
+@@ -0,0 +1,14 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import n64.vive
++import thp.vive
++
++# The original FFmpeg frame, compressed packet and codec parameters supply
++# four bounded byte spans to both decoders with external coefficient tables.
++proc adpcm_decode_channel_with_extra in src:bytes dst:mutbytes state:mutbytes extra:bytes channels:word channel:word samples:word kind:word big:word present:word seeded:word job:word ok = err =
++  eq kind 44 -> n64 thp
++n64: eq channels 1 ?
++  call n64_channel src dst state extra channel samples big present ?
++  return ok
++thp: call adpcm_thp_channel src dst state extra channels channel samples kind big present seeded job ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/frames.vive
+@@ -0,0 +1,507 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++import shockwave.vive
++import ea_series.vive
++import ea_classic.vive
++import ea_ima.vive
++import amv.vive
++import afc.vive
++import dtk.vive
++import thp.vive
++import n64.vive
++import radical.vive
++import continuous.vive
++import movie_ima.vive
++import cdxa.vive
++import wave_ima.vive
++import spu.vive
++import yamaha.vive
++import zork.vive
++
++resource ADPCMOutput job:word
++
++private foreign trusted nounwind proc allocate c ff_vive_adpcm_allocate in job:word count:word status?:word ok = status err =
++private foreign trusted nounwind proc span c ff_vive_adpcm_span in job:word plane:word address?:word extent?:word ok = address extent err =
++private foreign trusted nounwind proc write_channel c ff_vive_adpcm_write_channel in job:word plane:word channel:word count:word consumed:word width:word code?:word ok = code err =
++private foreign trusted nounwind proc write_with_extra c ff_vive_adpcm_write_channel_with_extra in job:word plane:word channel:word count:word consumed:word width:word code?:word ok = code err =
++private foreign trusted nounwind proc publish c ff_vive_adpcm_publish in job:word seeded:word count:word ok = err =
++private foreign trusted nounwind proc count_mismatch c ff_vive_adpcm_count_mismatch in job:word ok = err =
++private foreign trusted nounwind proc bad_size c ff_vive_adpcm_bad_size in job:word ok = err =
++private foreign trusted nounwind proc release c ff_vive_adpcm_release in job:word ok = err =
++
++proc adpcm_flush_state in state:mutbytes kind:word seeded?:word ok = seeded err =
++  locals size:word active:word at:word
++  bytes.len size state
++  select.lt active kind 20 48 56
++  select.lt active kind 10 16 active
++  select.eq active kind 38 64 active
++  le active size ?
++  set at 0
++clear:
++  bytes.write state at u64le 0 ?
++  add at at 8
++  lt at active -> clear cleared
++cleared:
++  eq kind 2 -> creative reset
++creative: bytes.write state 4 u32le 511 ?
++  bytes.write state 12 u32le 511 ?
++reset: set seeded 0
++  return ok
++end
++
++proc adpcm_open in state:mutbytes kind:word channels:word planar?:word seeded?:word ok = planar seeded err =
++  locals layout:word
++  lt 0 channels ?
++  lt kind 10 -> older ea
++ea: lt 28 kind -> movie historical
++movie:
++  lt 38 kind -> yamaha spu_test
++yamaha: eq kind 44 -> n64 yamaha_zork
++n64: eq channels 1 ?
++  set layout 1
++  jump init
++yamaha_zork: le kind 41 ?
++  le channels 2 ?
++  select.eq layout kind 40 1 0
++  jump init
++spu_test: eq kind 38 -> spu usual_movie
++spu: le channels 8 ?
++  set layout 1
++  jump init
++usual_movie:
++  le kind 37 ?
++  le channels 2 ?
++  select.eq layout kind 29 1 0
++  select.lt layout 31 kind 1 layout
++  jump init
++historical: le kind 22 ?
++  eq kind 22 -> packed dsp_test
++dsp_test: lt kind 20 -> newer thp
++thp: le channels 14 ?
++  set layout 1
++  jump init
++newer: eq kind 19 -> dtk afc_test
++dtk: eq channels 2 ?
++  jump planar_ea
++afc_test: eq kind 18 -> planar_ea amv_test
++amv_test: eq kind 17 -> amv packed_ea
++amv: eq channels 1 ?
++  jump packed
++packed_ea: lt 14 kind -> packed earlier_ea
++earlier_ea: eq kind 13 -> packed planar_ea
++planar_ea: le channels 6 ?
++  set layout 1
++  jump init
++older: eq kind 1 -> ms packed
++packed:
++  le channels 2 ?
++  set layout 0
++  jump init
++ms: le channels 6 ?
++  select.lt layout 2 channels 1 0
++init: call adpcm_flush_state state kind seeded ?
++  set planar layout
++  return ok
++end
++
++# The WAVE widths and Argo's fixed channel blocks are checked at AVCodec open.
++proc adpcm_block_open in state:mutbytes kind:word channels:word depth:word align:word bad_channels:word bad_width:word planar?:word seeded?:word result?:word ok = planar seeded result err =
++  locals layout?:word first?:word min:word block:word groups:word rem:word
++  eq kind 38 -> spu open
++spu: lt 0 channels else spu_invalid
++  shl block channels 4
++  divmod groups rem align block else spu_invalid
++  eq rem 0 else spu_invalid
++  jump open
++spu_invalid: set planar 0
++  set seeded 0
++  set result bad_width
++  return ok
++open:
++  call adpcm_open state kind channels layout first else channels_invalid
++  set seeded first
++  set planar layout
++  eq kind 41 -> zork_width known
++zork_width: eq depth 8 else width_invalid
++  jump opened
++known: eq kind 38 -> opened others
++others: eq kind 37 -> xbox registered
++xbox: eq depth 4 else width_invalid
++  jump opened
++registered: eq kind 35 -> argo wave
++argo: eq depth 4 else width_invalid
++  mul block channels 17
++  eq align block else width_invalid
++  jump opened
++wave:
++  select.eq min kind 33 2 3
++  le min depth else width_invalid
++  le depth 5 else width_invalid
++opened: set result 0
++  return ok
++width_invalid: set result bad_width
++  return ok
++channels_invalid: set planar 0
++  set seeded 0
++  set result bad_channels
++  return ok
++end
++
++private proc game_planar_shape in bytes:word kind:word channels:word align:word samples?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = samples maximum used planes width passes err =
++  locals groups:word rem:word block:word count:word consumed:word
++  le 1 channels ?
++  le channels 2 ?
++  eq kind 35 -> argo cunning
++argo: mul block channels 17
++  eq align block ?
++  divmod groups rem bytes block ?
++  shl count groups 5
++  mul consumed groups block
++  jump layout
++cunning: eq kind 36 ?
++  divmod groups rem bytes channels ?
++  shl count groups 1
++  mul consumed groups channels
++layout: lt 0 count ?
++  set samples count
++  set maximum count
++  set used consumed
++  set planes channels
++  shl width count 1
++  set passes channels
++  return ok
++end
++
++# Sound Blaster Pro begins with one raw byte per channel. The original
++# 2.6-bit unpacker shares its predictor across both channels. An odd
++# residual byte count leaves the last promised stereo pair uninitialized.
++private proc sb_shape in kind:word channels:word bytes:word seeded:word samples?:word used?:word planes?:word width?:word ok = samples used planes width err =
++  locals first:word ofs:word body:word codes:word total:word count:word rem:word
++  le channels 2 ?
++  le 3 kind ?
++  le kind 5 ?
++  select.eq first seeded 0 1 0
++  mul ofs channels first
++  le ofs bytes ?
++  sub body bytes ofs
++  eq kind 4 -> three others
++three: set codes 3
++  eq channels 2 else shape
++  and rem body 1
++  eq rem 0 ?
++  jump shape
++others: select.eq codes kind 3 4 2
++shape: mul total body codes
++  le total 0x7fffffff ?
++  divmod count rem total channels ?
++  add count count first
++  lt 0 count ?
++  mul total count channels
++  shl width total 1
++  set samples count
++  set used bytes
++  set planes 1
++  return ok
++end
++
++# MS block alignment caps this decode call; FFmpeg can submit the remaining
++# packet bytes on the following call. Its independent planar nibbles fill two
++# samples per byte, following the initial pair of history samples.
++# Duck packet sizes may be bounded by the block alignment. DK3 reads up
++# to three nibbles per four output samples and consumes one alignment
++# byte only when the original packet contains it.
++private proc duck_shape in kind:word channels:word bytes:word align:word samples?:word used?:word planes?:word width?:word ok = samples used planes width err =
++  locals size:word header:word body:word groups:word rem:word n:word odd:word
++  le channels 2 ?
++  set size bytes
++  eq align 0 -> kind_test bounded
++bounded: lt align 0x80000000 else kind_test
++  select.lt size align bytes align bytes
++kind_test: eq kind 6 -> dk3 dk4
++dk3: le 16 size ?
++  sub body size 16
++  shl body body 1
++  divmod groups rem body 3 ?
++  lt 0 groups ?
++  shl n groups 2
++  le n 0x7fffffff ?
++  divmod samples rem n channels ?
++  shl width n 1
++  mul n groups 3
++  add n n 1
++  shr n n 1
++  add n n 16
++  and odd n 1
++  add n n odd
++  select.lt used n bytes n bytes
++  set planes 1
++  return ok
++dk4: eq kind 7 ?
++  shl header channels 2
++  le header size ?
++  sub body size header
++  shl body body 1
++  divmod n rem body channels ?
++  add samples n 1
++  mul n samples channels
++  shl width n 1
++  set used size
++  set planes 1
++  return ok
++end
++
++proc adpcm_shape in kind:word channels:word bytes:word align:word seeded:word samples?:word used?:word planes?:word width?:word ok = samples used planes width err =
++  locals count:word size:word header:word n:word spare:word rem:word
++  lt 0 channels ?
++  lt 0 bytes ?
++  le bytes 0x3fffffff ?
++  eq kind 1 -> ms other
++other: eq kind 8 -> maxis earlier
++earlier: lt kind 6 -> older duck
++maxis:
++  le channels 2 ?
++  lt channels bytes ?
++  sub n bytes channels
++  divmod count rem n channels ?
++  lt 0 count ?
++  shl samples count 1
++  mul n samples channels
++  shl width n 1
++  set used bytes
++  set planes 1
++  return ok
++duck: call duck_shape kind channels bytes align samples used planes width ?
++  return ok
++older: lt kind 3 -> packed_nibbles sb
++sb: call sb_shape kind channels bytes seeded samples used planes width ?
++  return ok
++packed_nibbles: le channels 2 ?
++  shl size bytes 1
++  divmod samples rem size channels ?
++  set used bytes
++  set planes 1
++  shl width size 1
++  return ok
++ms: le channels 6 ?
++  set size bytes
++  eq align 0 -> block positive
++positive: lt align 0x80000000 else block
++  select.lt size align bytes align bytes
++block: mul header channels 7
++  le header size ?
++  mul spare channels 6
++  sub n size spare
++  shl n n 1
++  divmod count rem n channels ?
++  lt 2 channels -> planar packed
++packed: set samples count
++  set planes 1
++  mul width samples channels
++  shl width width 1
++  set used size
++  return ok
++planar: and rem count 1
++  eq rem 0 ?
++  set samples count
++  set planes channels
++  shl width samples 1
++  sub n samples 2
++  shr n n 1
++  add n n 7
++  mul used n channels
++  return ok
++end
++
++# Native DR1 buffers can share an AVBufferRef. Check the actual active
++# ranges returned for each plane before any sample is written.
++private proc admit_planes in frame:ADPCMOutput planes:word width:word ok = err =
++  locals job:word i:word j:word a?:word size?:word b?:word other?:word delta:word
++  unpack frame job
++  set i 0
++next: lt i planes else admitted
++  call span job i a size else invalid
++  le width size else invalid
++  set j 0
++earlier: lt j i else advance
++  call span job j b other else invalid
++  le a b -> below above
++below: sub delta b a
++  jump disjoint
++above: sub delta a b
++disjoint: le width delta else invalid
++  drop b
++  drop other
++  add j j 1
++  jump earlier
++advance: drop a
++  drop size
++  add i i 1
++  jump next
++admitted: pack frame job
++  return ok
++invalid: pack frame job
++  return err
++end
++
++private proc fill_output in frame:ADPCMOutput channels:word planes:word count:word used:word width:word with_extra:word status?:word ok = status err =
++  locals job:word channel:word plane:word code?:word
++  unpack frame job
++  set channel 0
++next: select.eq plane planes 1 0 channel
++  eq with_extra 0 -> ordinary dsp
++dsp: call write_with_extra job plane channel count used width code else invalid
++  jump result
++ordinary: call write_channel job plane channel count used width code else invalid
++result: eq code 0 else refused
++  drop code
++  add channel channel 1
++  lt channel channels -> next emitted
++emitted: set status 0
++  pack frame job
++  return ok
++refused: set status code
++  pack frame job
++  return ok
++invalid: pack frame job
++  return err
++end
++
++private proc publish_output in frame:ADPCMOutput count:word seeded:word ok - err -
++  locals job:word
++  unpack frame job
++  call publish job seeded count -> done done
++done: drop count
++  drop seeded
++  return ok
++end
++
++private proc release_output in frame:ADPCMOutput ok - err -
++  locals job:word
++  unpack frame job
++  call release job -> done done
++done: return ok
++end
++
++proc adpcm_receive in job:word kind:word channels:word src:bytes bytes:word align:word seeded:word invalid:word external:word result?:word ok = result err =
++  locals count?:word used?:word planes?:word width?:word code?:word handle:word failure:word frame:ADPCMOutput passes:word capacity:word maximum:word with_extra:word next_seed:word carry_passes:word
++  set with_extra 0
++  set carry_passes 0
++  set next_seed 1
++  lt kind 9 -> older bounded
++bounded:
++  bytes.len capacity src
++  le bytes capacity else malformed
++  eq kind 9 -> flash ea_kind
++ea_kind: lt kind 13 -> ea newer
++newer: lt 14 kind -> ima classic_or_xas
++ima: eq kind 44 -> n64 zork_test
++n64: set with_extra 1
++  set carry_passes 1
++  call n64_shape bytes count maximum used planes width else malformed
++  jump allocate
++zork_test: eq kind 41 -> zork newer_movie
++zork: drop carry_passes
++  call zork_shape bytes channels count maximum used planes width carry_passes else malformed
++  jump allocate
++newer_movie: lt 38 kind -> yamaha spu_test
++yamaha: drop carry_passes
++  call yamaha_shape bytes kind channels count maximum used planes width carry_passes else malformed
++  jump allocate
++spu_test: eq kind 38 -> spu xbox_kind
++spu:
++  drop carry_passes
++  call spu_shape bytes channels align count maximum used planes width carry_passes else malformed
++  jump allocate
++xbox_kind: eq kind 37 -> wave games
++games: lt 34 kind -> game wave_test
++game:
++  drop carry_passes
++  call game_planar_shape bytes kind channels align count maximum used planes width carry_passes else malformed
++  jump allocate
++wave_test: lt 32 kind -> wave cdxa_test
++wave:
++  drop carry_passes
++  call wave_shape bytes kind channels align job count maximum used planes width carry_passes else malformed
++  jump allocate
++cdxa_test: eq kind 32 -> cdxa movie_test
++cdxa:
++  drop carry_passes
++  call cdxa_shape bytes channels count maximum used planes width carry_passes else malformed
++  jump allocate
++movie_test: lt 28 kind -> movie carried
++movie:
++  drop carry_passes
++  call movie_ima_shape bytes kind channels count maximum used planes width carry_passes else malformed
++  jump allocate
++carried: lt 22 kind -> continuous radial_test
++continuous:
++  drop carry_passes
++  call carry_shape src[0,bytes] kind channels seeded count maximum used planes width carry_passes else malformed
++  set next_seed seeded
++  jump allocate
++radial_test: eq kind 22 -> rad dsp_test
++rad: call rad_shape src[0,bytes] channels align count maximum used planes width else malformed
++  jump allocate
++dsp_test: lt kind 20 -> later_a thp
++thp: set with_extra 1
++  drop next_seed
++  call thp_shape src[0,bytes] channels kind job seeded count maximum used planes width next_seed else malformed
++  jump allocate
++later_a: eq kind 19 -> dtk afc_test
++dtk: call dtk_shape src[0,bytes] channels count maximum used planes width else malformed
++  jump allocate
++afc_test: eq kind 18 -> afc amv_test
++afc: call afc_shape src[0,bytes] channels job count maximum used planes width else malformed
++  jump allocate
++amv_test: eq kind 17 -> amv ima_ea
++amv: call amv_shape src[0,bytes] channels count maximum used planes width else malformed
++  jump allocate
++ima_ea: call ea_ima_shape src[0,bytes] kind channels count maximum used planes width else malformed
++  jump allocate
++classic_or_xas: eq kind 13 -> classic xas
++classic: call ea_classic_shape src[0,bytes] channels count maximum used planes width else malformed
++  jump allocate
++xas: call ea_xas_shape src[0,bytes] channels count maximum used planes width else malformed
++  jump allocate
++ea: call ea_shape src[0,bytes] kind channels count maximum used planes width else malformed
++  jump allocate
++flash:
++  call swf_shape src[0,bytes] channels count used planes width else malformed
++  jump same_count
++older:
++  call adpcm_shape kind channels bytes align seeded count used planes width else malformed
++same_count: set maximum count
++allocate:
++  call allocate job maximum code ?
++  eq code 0 -> take allocation_failed
++take: eq kind 13 -> compare ima_count
++ima_count: eq kind 15 -> compare begin
++compare: eq count maximum -> begin warn
++warn: call count_mismatch job -> begin begin
++begin: set handle job
++  pack frame handle
++  drop code
++  set failure invalid
++  call admit_planes frame planes width else discard
++  set failure external
++  select.eq passes kind 6 1 channels
++  select.eq passes kind 13 1 passes
++  select.lt passes 14 kind 1 passes
++  select.lt passes 17 kind channels passes
++  select.eq passes kind 22 1 passes
++  select.lt passes 22 kind carry_passes passes
++  call fill_output frame passes planes count used width with_extra code else discard
++  eq code 0 -> commit failed
++commit: call publish_output frame count next_seed -> consumed consumed
++consumed: set result used
++  return ok
++failed: set failure code
++discard: call release_output frame -> dropped dropped
++dropped: set result failure
++  return ok
++allocation_failed: set result code
++  return ok
++malformed: call bad_size job -> refused refused
++refused: set result invalid
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/ima_scaled.vive
+@@ -0,0 +1,133 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ima_steps.vive
++
++private foreign trusted nounwind proc adpcm_bad_step c ff_vive_adpcm_bad_duck_step in job:word channel:word value:word ok = err =
++
++proc ima_valid_index in job:word channel:word index:word ok = err =
++  le index 88 -> valid bad
++valid: return ok
++bad: call adpcm_bad_step job channel index -> invalid invalid
++invalid: return err
++end
++
++# Each IMA variant shares the same saturation and index update. Only the
++# magnitude differs between the product, independently rounded and ALP forms.
++proc ima_apply_difference in code:word delta:word predictor:word index:word ok = err =
++  locals q:word sign:word change:word
++  and q code 7
++  and sign code 8
++  sub change 0 delta
++  select.eq change sign 0 delta change
++  add predictor predictor change
++  call adpcm_clip_signed predictor 0xffffffffffff8000 32767 ?
++  lt q 4 -> lower raise
++lower: select.eq change index 0 0 1
++  sub index index change
++  return ok
++raise: sub change q 3
++  shl change change 1
++  add index index change
++  select.lt index 88 index 88 index
++  return ok
++end
++
++# Duck and Electronic Arts use the product form of IMA expansion. Its
++# scale is three bits in Duck/EACS and six bits in SEAD.
++proc ima_scaled_expand in code:word scale:word predictor:word index:word ok = err =
++  locals q:word step:word delta:word
++  set step index
++  call ima_step step ?
++  and q code 7
++  shl delta q 1
++  add delta delta 1
++  mul delta delta step
++  shr delta delta scale
++  call ima_apply_difference code delta predictor index ?
++  return ok
++end
++
++proc ima_split_expand in code:word predictor:word index:word ok = err =
++  locals step:word delta?:word
++  set step index
++  call ima_step step ?
++  call ima_split_difference step code delta ?
++  call ima_apply_difference code delta predictor index ?
++  return ok
++end
++
++# The first sample occupies the high nibble. A declared odd count ends
++# before the low nibble of the final physical byte.
++proc ima_mono_samples in src:bytes dst:mutbytes samples:word big:word base:word scale:word sample:word index:word ok = err =
++  locals at:word end:word packed:word hi:word lo:word
++  set at 0
++  shl end samples 1
++mono:
++  lt at end else done
++  bytes.read packed src base u8 ?
++  add base base 1
++  shr hi packed 4
++  call ima_scaled_expand hi scale sample index ?
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++  lt at end else done
++  and lo packed 15
++  call ima_scaled_expand lo scale sample index ?
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++  jump mono
++done: return ok
++end
++
++# The 2-, 3-, 4- and 5-bit magnitude rows have 2, 4, 8 and 16 entries.
++# The row begins at signmask-2. A two's-complement byte encodes the -1 step.
++private table ima_width_adjust u8
++  255 2
++  255 255 2 4
++  255 255 255 255 2 4 6 8
++  255 255 255 255 255 255 255 255 1 2 4 6 8 10 13 16
++end
++
++# WAVE and Flash share the same separately rounded magnitude. Three-bit
++# WAVE halves the two positive index increments in the Flash row.
++proc ima_width_expand in code:word key:word sign:word sample:word index:word wave:word ok = err =
++  locals magnitude:word mask:word current:word step:word delta:word bit:word row:word
++  sub mask sign 1
++  and magnitude code mask
++  set step index
++  call ima_step step ?
++  set delta 0
++  set current key
++sum:
++  and bit magnitude current
++  eq bit 0 -> shift add_step
++add_step:
++  add delta delta step
++shift:
++  shr step step 1
++  shr current current 1
++  lt 0 current -> sum diff
++diff:
++  add delta delta step
++  and bit code sign
++  eq bit 0 -> positive negative
++positive:
++  add sample sample delta
++  jump adjust
++negative:
++  sub sample sample delta
++adjust:
++  sub row sign 2
++  add row row magnitude
++  call ima_width_adjust row ?
++  sext row row 8
++  eq wave 0 -> update wave_three
++wave_three: eq sign 4 -> wave_table update
++wave_table: lt magnitude 2 -> update positive_row
++positive_row: shr row row 1
++update: add index index row
++  call adpcm_clip_signed index 0 88 ?
++  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
++  return ok
++end
++
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/ima_steps.vive
+@@ -0,0 +1,35 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# The 89 step sizes from IMA Digital Audio Working Group, Recommended Practices
++# for Enhancing Digital Audio Compatibility in Multimedia Systems, rev. 3.00,
++# section 6.1 (1992): https://www.cs.columbia.edu/~hgs/audio/dvi/IMA_ADPCM.pdf
++table ima_step u16
++  7 8 9 10 11 12 13 14 16 17
++  19 21 23 25 28 31 34 37 41 45
++  50 55 60 66 73 80 88 97 107 118
++  130 143 157 173 190 209 230 253 279 307
++  337 371 408 449 494 544 598 658 724 796
++  876 963 1060 1166 1282 1411 1552 1707 1878 2066
++  2272 2499 2749 3024 3327 3660 4026 4428 4871 5358
++  5894 6484 7132 7845 8630 9493 10442 11487 12635 13899
++  15289 16818 18500 20350 22385 24623 27086 29794 32767
++end
++
++# DVI/QuickTime sums the separately rounded halves of a step.
++proc ima_split_difference in step:word code:word delta?:word ok = delta err =
++  locals part:word flag:word
++  shr delta step 3
++  and flag code 1
++  shr part step 2
++  mul part part flag
++  add delta delta part
++  shr flag code 1
++  and flag flag 1
++  shr part step 1
++  mul part part flag
++  add delta delta part
++  shr flag code 2
++  and flag flag 1
++  mul part step flag
++  add delta delta part
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/math.vive
+@@ -0,0 +1,68 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++table adpcm_adapt u16
++  230 230 230 230 307 409 512 614 768 614 512 409 307 230 230 230
++end
++
++# Microsoft adaptation and filter coefficients from FFmpeg n8.1.1
++# libavcodec/adpcm_data.c, with the coefficients already divided by four.
++table ms_first u8
++  64 128 0 48 60 115 98
++end
++table ms_second u8
++  0 192 0 16 0 204 198
++end
++
++proc adpcm_clip_signed in value:word lower:word upper:word ok = err =
++  locals key:word low:word high:word
++  xor key value 0x8000000000000000
++  xor low lower 0x8000000000000000
++  xor high upper 0x8000000000000000
++  select.lt value key low lower value
++  select.lt value high key upper value
++  return ok
++end
++
++proc adpcm_store_pcm in dst:mutbytes at:word sample:word big:word ok = err =
++  locals value:word
++  and value sample 0xffff
++  eq big 0 -> little network
++little: bytes.write dst at u16le value ?
++  return ok
++network: bytes.write dst at u16be value ?
++  return ok
++end
++
++# Mono stores consecutive nibbles of each byte in one channel. Stereo stores
++# the high nibble in the left channel and the low nibble in the right.
++proc adpcm_nibble in src:bytes base:word ordinal:word paired:word channel:word nibble?:word ok = nibble err =
++  locals at:word bit:word shift:word value:word
++  eq paired 0 -> mono stereo
++mono: shr at ordinal 1
++  and bit ordinal 1
++  jump fetch
++stereo: set at ordinal
++  set bit channel
++fetch: add at at base
++  bytes.read value src at u8 ?
++  select.eq shift bit 0 4 0
++  shr nibble value shift
++  and nibble nibble 15
++  return ok
++end
++
++proc adpcm_store_pair in dst:mutbytes offset:word left:word right:word big:word ok = err =
++  locals lo:word hi:word value:word
++  and lo left 0xffff
++  and hi right 0xffff
++  eq big 0 -> little network
++little: shl hi hi 16
++  or value hi lo
++  bytes.write dst offset u32le value ?
++  return ok
++network: shl lo lo 16
++  or value lo hi
++  bytes.write dst offset u32be value ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/maxis.vive
+@@ -0,0 +1,34 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ea_predictor.vive
++
++proc maxis_channel in src:bytes dst:mutbytes history:mutbytes channels:word channel:word count:word big:word ok = err =
++  locals byte:word c1?:word c2?:word shift:word hist:word prev:word last:word previous:word input:word at:word stride:word end:word code:word
++  bytes.read byte src channel u8 ?
++  call ea_coefficients byte c1 c2 ?
++  and shift byte 15
++  sub shift 20 shift
++  shl hist channel 3
++  add prev hist 4
++  bytes.read last history hist u32le ?
++  bytes.read previous history prev u32le ?
++  sext last last 32
++  sext previous previous 32
++  shl at channel 1
++  shl stride channels 1
++  mul end count stride
++  add input channels channel
++loop: lt at end else commit
++  bytes.read byte src input u8 ?
++  shr code byte 4
++  call ea_write_sample dst at stride code shift c1 c2 last previous big ?
++  and code byte 15
++  call ea_write_sample dst at stride code shift c1 c2 last previous big ?
++  add input input channels
++  jump loop
++commit: and last last 0xffffffff
++  and previous previous 0xffffffff
++  bytes.write history hist u32le last ?
++  bytes.write history prev u32le previous ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/movie_ima.vive
+@@ -0,0 +1,133 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ima_scaled.vive
++import ../../../core/std/byte_io.vive
++
++# 4X Movie packs each channel into its own byte run. Funcom ISS and
++# Loki SMJPEG put the left and right channel in opposite nibbles of a byte.
++proc movie_ima_shape in bytes:word kind:word channels:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals header:word body:word n:word rem:word pairs:word
++  lt 0 channels ?
++  le channels 2 ?
++  le bytes 0x3fffffff ?
++  shl header channels 2
++  lt header bytes ?
++  sub body bytes header
++  shl n body 1
++  divmod n rem n channels ?
++  eq kind 29 -> separate packed
++separate:
++  shr pairs n 1
++  lt 0 pairs ?
++  set maximum n
++  shl count pairs 1
++  mul body pairs channels
++  add used header body
++  set planes channels
++  shl width pairs 2
++  set passes channels
++  return ok
++packed:
++  set maximum n
++  set count n
++  set used bytes
++  set planes 1
++  shl width body 2
++  set passes 1
++  return ok
++end
++
++private foreign trusted nounwind proc movie_bad_step c ff_vive_adpcm_amv_step in job:word index:word ok = err =
++
++private proc movie_ima_header in src:bytes kind:word channels:word channel:word job:word pred?:word idx?:word ok = pred idx err =
++  locals base:word offset:word sample?:word index?:word
++  eq kind 29 -> split interleaved
++split:
++  shl base channel 1
++  call read_i16_order src base 0 sample ?
++  shl offset channels 1
++  add offset base offset
++  call read_i16_order src offset 0 index ?
++  jump named_index
++interleaved:
++  shl base channel 2
++  add offset base 2
++  eq kind 31 -> loki iss
++loki:
++  call read_i16_order src base 1 sample ?
++  bytes.read index src offset u8 ?
++  le index 88 -> valid unnamed_index
++unnamed_index: call movie_bad_step job index -> bad bad
++bad: return err
++iss:
++  call read_i16_order src base 0 sample ?
++  call read_i16_order src offset 0 index ?
++named_index: call ima_valid_index job channel index ?
++valid:
++  set pred sample
++  set idx index
++  return ok
++end
++
++private proc movie_ima_expand in kind:word code:word pred:word idx:word ok = err =
++  locals scale:word
++  eq kind 31 -> loki scaled
++loki:
++  call ima_split_expand code pred idx ?
++  return ok
++scaled:
++  select.eq scale kind 29 4 3
++  call ima_scaled_expand code scale pred idx ?
++  return ok
++end
++
++proc movie_ima_samples in src:bytes dst:mutbytes kind:word channels:word channel:word samples:word big:word job:word ok = err =
++  locals left?:word li?:word right?:word ri?:word pos:word offset:word stop:word byte:word n0:word n1:word hi:word lo:word first:word right_channel:word
++  call movie_ima_header src kind channels channel job left li ?
++  shl pos channels 2
++  set offset 0
++  shl stop samples 1
++  eq kind 29 -> separate packed
++separate:
++  shr lo samples 1
++  mul lo channel lo
++  add pos pos lo
++  jump low_first
++packed:
++  eq channel 0 ?
++  eq channels 2 -> stereo mono
++mono: eq kind 31 -> high_first low_first
++low_first:
++  set hi 0
++  jump order
++high_first: set hi 4
++order:
++  sub lo 4 hi
++one_channel:
++  bytes.read byte src pos u8 ?
++  add pos pos 1
++  shr n0 byte hi
++  and n0 n0 15
++  call movie_ima_expand kind n0 left li ?
++  set first left
++  shr n1 byte lo
++  and n1 n1 15
++  call movie_ima_expand kind n1 left li ?
++  call adpcm_store_pair dst offset first left big ?
++  add offset offset 4
++  lt offset stop -> one_channel done
++stereo:
++  set right_channel 1
++  call movie_ima_header src kind channels right_channel job right ri ?
++  shl stop stop 1
++two:
++  bytes.read byte src pos u8 ?
++  add pos pos 1
++  shr n0 byte 4
++  and n1 byte 15
++  call movie_ima_expand kind n0 left li ?
++  call movie_ima_expand kind n1 right ri ?
++  call adpcm_store_pair dst offset left right big ?
++  add offset offset 4
++  lt offset stop -> two done
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/n64.vive
+@@ -0,0 +1,142 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ../../../core/std/byte_io.vive
++import ../../../core/std/signed_arithmetic.vive
++
++# Each Silicon Graphics frame has a scale/predictor byte followed by
++# sixteen signed residuals, high nibble first. The two eight-sample vectors
++# share the predictor and carry the last two decoded samples.
++proc n64_shape in bytes:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals blocks:word tail:word
++  le bytes 0x7fffffff ?
++  divmod blocks tail bytes 9 ?
++  lt 0 blocks ?
++  le blocks 0x07ffffff ?
++  shl count blocks 4
++  set maximum count
++  set used bytes
++  set planes 1
++  shl width count 1
++  return ok
++end
++
++private proc n64_residual in src:bytes base:word lane:word scale:word sample?:word ok = sample err =
++  locals at:word byte:word lower:word shift:word
++  shr at lane 1
++  add at base at
++  bytes.read byte src at u8 ?
++  and lower lane 1
++  select.eq shift lower 0 4 0
++  shr byte byte shift
++  and byte byte 15
++  call word_sign_extend byte 4 sample ?
++  shl sample sample scale
++  return ok
++end
++
++# Order two contributes two history samples and one causal residual vector.
++# Keep only the low 32 accumulator bits as the signal processor does.
++private proc n64_vector in src:bytes dst:mutbytes book:bytes base:word dest:word table:word scale:word supplied:word big:word older:word last:word ok = err =
++  locals lane:word tap:word at:word row:word residual?:word previous?:word coefficient?:word acc:word term:word sample:word recent:word second:word position:word
++  set position dest
++  set lane 0
++  set recent 0
++  set second 0
++next:
++  call n64_residual src base lane scale residual ?
++  shl acc residual 11
++  drop residual
++  eq supplied 0 -> write history
++history:
++  shl at lane 1
++  add at table at
++  call read_i16_order book at 1 coefficient ?
++  mul term coefficient older
++  drop coefficient
++  add acc acc term
++  add at at 16
++  call read_i16_order book at 1 coefficient ?
++  mul term coefficient last
++  drop coefficient
++  add acc acc term
++  set tap 0
++  add row table 16
++convolution: lt tap lane else write
++  sub at lane tap
++  sub at at 1
++  call n64_residual src base at scale previous ?
++  call read_i16_order book row 1 coefficient ?
++  mul term previous coefficient
++  drop previous
++  drop coefficient
++  add acc acc term
++  add row row 2
++  add tap tap 1
++  jump convolution
++write:
++  sar sample acc 11 32
++  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
++  call adpcm_store_pcm dst position sample big ?
++  set second recent
++  set recent sample
++  add position position 2
++  add lane lane 1
++  lt lane 8 -> next done
++done:
++  set older second
++  set last recent
++  return ok
++end
++
++proc n64_channel in src:bytes dst:mutbytes state:mutbytes book:bytes channel:word count:word big:word supplied:word ok = err =
++  locals length:word version:word order:word entries:word need:word input:word output:word past:word control:word index:word table:word scale:word older?:word last?:word
++  eq channel 0 ?
++  lt 0 count ?
++  le count 0x7fffffff ?
++  and need count 15
++  eq need 0 ?
++  eq supplied 0 -> empty header
++header:
++  bytes.read version book 0 u16be ?
++  eq version 1 ?
++  bytes.read order book 2 u16be ?
++  eq order 2 ?
++  bytes.read entries book 4 u16be ?
++  lt 0 entries ?
++  le entries 8 ?
++  shl need entries 5
++  add need need 6
++  bytes.len length book
++  le need length ?
++  jump begin
++empty: set entries 0
++begin:
++  call read_i16_order state 0 0 older ?
++  call read_i16_order state 2 0 last ?
++  set input 0
++  set output 0
++  shl past count 1
++frame:
++  bytes.read control src input u8 ?
++  add input input 1
++  and index control 15
++  shr scale control 4
++  eq supplied 0 -> base predictor
++predictor: lt index entries ?
++base:
++  shl table index 5
++  add table table 6
++  call n64_vector src dst book input output table scale supplied big older last ?
++  add input input 4
++  add output output 16
++  call n64_vector src dst book input output table scale supplied big older last ?
++  add input input 4
++  add output output 16
++  lt output past -> frame done
++done:
++  and older older 0xffff
++  and last last 0xffff
++  bytes.write state 0 u16le older ?
++  bytes.write state 2 u16le last ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/quicktime.vive
+@@ -0,0 +1,44 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import continuous.vive
++
++# Each 34-byte channel chunk gives a quantized predictor and index, followed
++# by 64 samples in low-nibble-first order. A matching header can carry the
++# exact predictor, including its seven bits that the header cannot express.
++proc apple_ima_channel in src:bytes dst:mutbytes state:mutbytes channel:word big:word job:word ok = err =
++  locals base:word at:word stop:word out:word head:word hint:word step:word
++  locals sample?:word index?:word delta:word sign:word negative:word packed:word code:word first:word
++  mul base channel 34
++  bytes.read head src base u16be ?
++  and step head 127
++  and hint head 0xff80
++  sext hint hint 16
++  call carry_load state channel sample index ?
++  eq index step -> distance header
++distance:
++  sub delta hint sample
++  shr sign delta 63
++  sub negative 0 delta
++  select.eq delta sign 0 delta negative
++  le delta 127 -> admitted header
++header:
++  set sample hint
++  set index step
++admitted:
++  call ima_valid_index job channel index ?
++  add at base 2
++  add stop base 34
++  set out 0
++codes:
++  bytes.read packed src at u8 ?
++  add at at 1
++  and code packed 15
++  call ima_split_expand code sample index ?
++  set first sample
++  shr code packed 4
++  call ima_split_expand code sample index ?
++  call adpcm_store_pair dst out first sample big ?
++  add out out 4
++  lt at stop -> codes done
++done: call carry_save state channel sample index ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/radical.vive
+@@ -0,0 +1,88 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ima_scaled.vive
++import ../../../core/std/byte_io.vive
++
++# Radical IMA carries a fresh step and predictor for every channel in
++# each block. A byte contributes its low nibble first, then its high.
++proc rad_shape in src:bytes channels:word align:word count?:word maximum?:word used?:word planes?:word width?:word ok = count maximum used planes width err =
++  locals size:word header:word body:word pairs:word rem:word logical:word units:word
++  lt 0 channels ?
++  le channels 2 ?
++  bytes.len size src
++  le size 0x7fffffff ?
++  eq align 0 -> header positive
++positive: lt align 0x80000000 else header
++  select.lt size align size align size
++header:
++  shl header channels 2
++  lt header size ?
++  sub body size header
++  divmod pairs rem body channels ?
++  lt 0 pairs ?
++  shl logical body 1
++  divmod logical rem logical channels ?
++  le logical 0x7fffffff ?
++  shl count pairs 1
++  set maximum logical
++  mul units pairs channels
++  add used header units
++  set planes 1
++  shl width units 2
++  return ok
++end
++
++private proc rad_header in src:bytes channel:word job:word index?:word sample?:word ok = index sample err =
++  locals at:word step?:word history?:word
++  shl at channel 2
++  call read_i16_order src at 0 step ?
++  call ima_valid_index job channel step ?
++  add at at 2
++  call read_i16_order src at 0 history ?
++  set index step
++  set sample history
++  return ok
++end
++
++proc rad_samples in src:bytes dst:mutbytes channels:word samples:word big:word job:word ok = err =
++  locals left?:word li?:word right?:word ri?:word first:word source:word out:word limit:word channel:word packed:word lo:word hi:word
++  set channel 0
++  call rad_header src channel job li left ?
++  shl source channels 2
++  shl limit samples 1
++  set out 0
++  eq channels 1 -> mono two
++two:
++  set channel 1
++  call rad_header src channel job ri right ?
++  shl limit limit 1
++stereo:
++  bytes.read packed src source u16le ?
++  add source source 2
++  and lo packed 15
++  shr hi packed 8
++  and hi hi 15
++  call ima_scaled_expand lo 3 left li ?
++  call ima_scaled_expand hi 3 right ri ?
++  call adpcm_store_pair dst out left right big ?
++  add out out 4
++  shr lo packed 4
++  and lo lo 15
++  shr hi packed 12
++  call ima_scaled_expand lo 3 left li ?
++  call ima_scaled_expand hi 3 right ri ?
++  call adpcm_store_pair dst out left right big ?
++  add out out 4
++  lt out limit -> stereo done
++mono:
++  bytes.read packed src source u8 ?
++  add source source 1
++  and lo packed 15
++  shr hi packed 4
++  call ima_scaled_expand lo 3 left li ?
++  set first left
++  call ima_scaled_expand hi 3 left li ?
++  call adpcm_store_pair dst out first left big ?
++  add out out 4
++  lt out limit -> mono done
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/registered.patch
+@@ -0,0 +1,176 @@
++--- a/configure
+++++ b/configure
++@@ -203,2 +203,3 @@
++   --enable-cairo           enable cairo [no]
+++  --enable-libvive-adpcm-decode    use checked ADPCM sample and frame decoding [no]
++   --disable-coreimage      disable Apple CoreImage framework [autodetect]
++@@ -2030,2 +2031,3 @@
++     cairo
+++    libvive_adpcm_decode
++     chromaprint
++@@ -7469,2 +7471,4 @@
++                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
+++enabled libvive_adpcm_decode && { require libvive_adpcm_decode adpcm_exports.h vive_adpcm_flush_state -lvive_adpcm_decode;
+++                                  avcodec_extralibs="$avcodec_extralibs libvive_adpcm_decode_extralibs"; }
++ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
++--- a/libavcodec/adpcm.c
+++++ b/libavcodec/adpcm.c
++@@ -2946,82 +2946,104 @@
++ }
++ 
++ 
++-#define ADPCM_DECODER_0(id_, name_, long_name_)
++-#define ADPCM_DECODER_1(id_, name_, long_name_)             \
+++#if CONFIG_LIBVIVE_ADPCM_DECODE && (CONFIG_ADPCM_MS_DECODER || CONFIG_ADPCM_IMA_OKI_DECODER || \
+++    CONFIG_ADPCM_CT_DECODER || CONFIG_ADPCM_SBPRO_2_DECODER || CONFIG_ADPCM_SBPRO_3_DECODER || CONFIG_ADPCM_SBPRO_4_DECODER || \
+++    CONFIG_ADPCM_IMA_DK3_DECODER || CONFIG_ADPCM_IMA_DK4_DECODER || CONFIG_ADPCM_EA_MAXIS_XA_DECODER || CONFIG_ADPCM_SWF_DECODER || \
+++    CONFIG_ADPCM_EA_R1_DECODER || CONFIG_ADPCM_EA_R2_DECODER || CONFIG_ADPCM_EA_R3_DECODER || CONFIG_ADPCM_EA_DECODER || CONFIG_ADPCM_EA_XAS_DECODER || CONFIG_ADPCM_IMA_EA_EACS_DECODER || CONFIG_ADPCM_IMA_EA_SEAD_DECODER || CONFIG_ADPCM_IMA_AMV_DECODER || CONFIG_ADPCM_AFC_DECODER || CONFIG_ADPCM_DTK_DECODER || CONFIG_ADPCM_THP_DECODER || CONFIG_ADPCM_THP_LE_DECODER || CONFIG_ADPCM_IMA_RAD_DECODER || \
+++    CONFIG_ADPCM_IMA_APC_DECODER || CONFIG_ADPCM_IMA_SSI_DECODER || CONFIG_ADPCM_IMA_APM_DECODER || CONFIG_ADPCM_IMA_ALP_DECODER || CONFIG_ADPCM_IMA_WS_DECODER || CONFIG_ADPCM_IMA_QT_DECODER || \
+++    CONFIG_ADPCM_4XM_DECODER || CONFIG_ADPCM_IMA_ISS_DECODER || CONFIG_ADPCM_IMA_SMJPEG_DECODER || CONFIG_ADPCM_XA_DECODER || \
+++    CONFIG_ADPCM_IMA_WAV_DECODER || CONFIG_ADPCM_SANYO_DECODER || CONFIG_ADPCM_ARGO_DECODER || CONFIG_ADPCM_IMA_CUNNING_DECODER || CONFIG_ADPCM_IMA_XBOX_DECODER || CONFIG_ADPCM_PSX_DECODER || CONFIG_ADPCM_YAMAHA_DECODER || CONFIG_ADPCM_AICA_DECODER || CONFIG_ADPCM_ZORK_DECODER || CONFIG_ADPCM_N64_DECODER)
+++#include <vive_adpcm_registered.h>
+++#endif
+++
+++#define ADPCM_DECODER_0(id_, name_, long_name_, ctx_, init_, frame_, flush_)
+++#define ADPCM_DECODER_1(id_, name_, long_name_, ctx_, init_, frame_, flush_)             \
++ const FFCodec ff_ ## name_ ## _decoder = {                  \
++     .p.name         = #name_,                               \
++     CODEC_LONG_NAME(long_name_),                            \
++     .p.type         = AVMEDIA_TYPE_AUDIO,                   \
++     .p.id           = id_,                                  \
++     .p.capabilities = AV_CODEC_CAP_DR1,                     \
++-    .priv_data_size = sizeof(ADPCMDecodeContext),           \
++-    .init           = adpcm_decode_init,                    \
++-    FF_CODEC_DECODE_CB(adpcm_decode_frame),                 \
++-    .flush          = adpcm_flush,                          \
+++    .priv_data_size = sizeof(ctx_),           \
+++    .init           = init_,                    \
+++    FF_CODEC_DECODE_CB(frame_),                 \
+++    .flush          = flush_,                          \
++ };
++-#define ADPCM_DECODER_2(enabled, codec_id, name, long_name) \
++-    ADPCM_DECODER_ ## enabled(codec_id, name, long_name)
++-#define ADPCM_DECODER_3(config, codec_id, name, long_name) \
++-    ADPCM_DECODER_2(config, codec_id, name, long_name)
+++#define ADPCM_DECODER_2(enabled, codec_id, name, long_name, ctx, init, frame, flush) \
+++    ADPCM_DECODER_ ## enabled(codec_id, name, long_name, ctx, init, frame, flush)
+++#define ADPCM_DECODER_3(config, codec_id, name, long_name, ctx, init, frame, flush) \
+++    ADPCM_DECODER_2(config, codec_id, name, long_name, ctx, init, frame, flush)
++ #define ADPCM_DECODER(codec, name, long_name) \
++     ADPCM_DECODER_3(CONFIG_ ## codec ## _DECODER, AV_CODEC_ID_ ## codec, \
++-                    name, long_name)
+++                    name, long_name, ADPCMDecodeContext, adpcm_decode_init, adpcm_decode_frame, adpcm_flush)
+++
+++#if CONFIG_LIBVIVE_ADPCM_DECODE
+++#define ADPCM_OWNED(codec, name, description, init) \
+++    ADPCM_DECODER_3(CONFIG_ ## codec ## _DECODER, AV_CODEC_ID_ ## codec, name, description, \
+++                    ViveADPCMState, init, vive_adpcm_decode_frame, vive_adpcm_flush)
+++#define ADPCM_CARRIED(codec, name, description, init) \
+++    ADPCM_DECODER_3(CONFIG_ ## codec ## _DECODER, AV_CODEC_ID_ ## codec, name, description, \
+++                    ViveADPCMState, init, vive_adpcm_decode_frame, vive_adpcm_carry_flush)
+++#else
+++#define ADPCM_OWNED(codec, name, description, init) ADPCM_DECODER(codec, name, description)
+++#define ADPCM_CARRIED(codec, name, description, init) ADPCM_DECODER(codec, name, description)
+++#endif
++ 
++ /* Note: Do not forget to add new entries to the Makefile as well. */
++-ADPCM_DECODER(ADPCM_4XM,         adpcm_4xm,         "ADPCM 4X Movie")
++-ADPCM_DECODER(ADPCM_AFC,         adpcm_afc,         "ADPCM Nintendo Gamecube AFC")
+++ADPCM_OWNED(ADPCM_4XM,         adpcm_4xm,         "ADPCM 4X Movie", vive_adpcm_fourxm_init)
+++ADPCM_OWNED(ADPCM_AFC,         adpcm_afc,         "ADPCM Nintendo Gamecube AFC", vive_adpcm_afc_init)
++ ADPCM_DECODER(ADPCM_AGM,         adpcm_agm,         "ADPCM AmuseGraphics Movie")
++-ADPCM_DECODER(ADPCM_AICA,        adpcm_aica,        "ADPCM Yamaha AICA")
+++ADPCM_OWNED(ADPCM_AICA,        adpcm_aica,        "ADPCM Yamaha AICA", vive_adpcm_aica_init)
++-ADPCM_DECODER(ADPCM_ARGO,        adpcm_argo,        "ADPCM Argonaut Games")
+++ADPCM_OWNED(ADPCM_ARGO,        adpcm_argo,        "ADPCM Argonaut Games", vive_adpcm_argo_init)
++ ADPCM_DECODER(ADPCM_CIRCUS,      adpcm_circus,      "ADPCM Circus")
++-ADPCM_DECODER(ADPCM_CT,          adpcm_ct,          "ADPCM Creative Technology")
++-ADPCM_DECODER(ADPCM_DTK,         adpcm_dtk,         "ADPCM Nintendo Gamecube DTK")
++-ADPCM_DECODER(ADPCM_EA,          adpcm_ea,          "ADPCM Electronic Arts")
++-ADPCM_DECODER(ADPCM_EA_MAXIS_XA, adpcm_ea_maxis_xa, "ADPCM Electronic Arts Maxis CDROM XA")
++-ADPCM_DECODER(ADPCM_EA_R1,       adpcm_ea_r1,       "ADPCM Electronic Arts R1")
++-ADPCM_DECODER(ADPCM_EA_R2,       adpcm_ea_r2,       "ADPCM Electronic Arts R2")
++-ADPCM_DECODER(ADPCM_EA_R3,       adpcm_ea_r3,       "ADPCM Electronic Arts R3")
++-ADPCM_DECODER(ADPCM_EA_XAS,      adpcm_ea_xas,      "ADPCM Electronic Arts XAS")
+++ADPCM_OWNED(ADPCM_CT,          adpcm_ct,          "ADPCM Creative Technology", vive_adpcm_ct_init)
+++ADPCM_OWNED(ADPCM_DTK,         adpcm_dtk,         "ADPCM Nintendo Gamecube DTK", vive_adpcm_dtk_init)
+++ADPCM_OWNED(ADPCM_EA,          adpcm_ea,          "ADPCM Electronic Arts", vive_adpcm_ea_classic_init)
+++ADPCM_OWNED(ADPCM_EA_MAXIS_XA, adpcm_ea_maxis_xa, "ADPCM Electronic Arts Maxis CDROM XA", vive_adpcm_maxis_init)
+++ADPCM_OWNED(ADPCM_EA_R1,       adpcm_ea_r1,       "ADPCM Electronic Arts R1", vive_adpcm_ea_r1_init)
+++ADPCM_OWNED(ADPCM_EA_R2,       adpcm_ea_r2,       "ADPCM Electronic Arts R2", vive_adpcm_ea_r2_init)
+++ADPCM_OWNED(ADPCM_EA_R3,       adpcm_ea_r3,       "ADPCM Electronic Arts R3", vive_adpcm_ea_r3_init)
+++ADPCM_OWNED(ADPCM_EA_XAS,      adpcm_ea_xas,      "ADPCM Electronic Arts XAS", vive_adpcm_ea_xas_init)
++ ADPCM_DECODER(ADPCM_IMA_ACORN,   adpcm_ima_acorn,   "ADPCM IMA Acorn Replay")
++-ADPCM_DECODER(ADPCM_IMA_AMV,     adpcm_ima_amv,     "ADPCM IMA AMV")
++-ADPCM_DECODER(ADPCM_IMA_APC,     adpcm_ima_apc,     "ADPCM IMA CRYO APC")
++-ADPCM_DECODER(ADPCM_IMA_APM,     adpcm_ima_apm,     "ADPCM IMA Ubisoft APM")
++-ADPCM_DECODER(ADPCM_IMA_CUNNING, adpcm_ima_cunning, "ADPCM IMA Cunning Developments")
+++ADPCM_OWNED(ADPCM_IMA_AMV,     adpcm_ima_amv,     "ADPCM IMA AMV", vive_adpcm_amv_init)
+++ADPCM_CARRIED(ADPCM_IMA_APC,     adpcm_ima_apc,     "ADPCM IMA CRYO APC", vive_adpcm_apc_init)
+++ADPCM_CARRIED(ADPCM_IMA_APM,     adpcm_ima_apm,     "ADPCM IMA Ubisoft APM", vive_adpcm_apm_init)
+++ADPCM_OWNED(ADPCM_IMA_CUNNING, adpcm_ima_cunning, "ADPCM IMA Cunning Developments", vive_adpcm_cunning_init)
++ ADPCM_DECODER(ADPCM_IMA_DAT4,    adpcm_ima_dat4,    "ADPCM IMA Eurocom DAT4")
++-ADPCM_DECODER(ADPCM_IMA_DK3,     adpcm_ima_dk3,     "ADPCM IMA Duck DK3")
++-ADPCM_DECODER(ADPCM_IMA_DK4,     adpcm_ima_dk4,     "ADPCM IMA Duck DK4")
++-ADPCM_DECODER(ADPCM_IMA_EA_EACS, adpcm_ima_ea_eacs, "ADPCM IMA Electronic Arts EACS")
++-ADPCM_DECODER(ADPCM_IMA_EA_SEAD, adpcm_ima_ea_sead, "ADPCM IMA Electronic Arts SEAD")
+++ADPCM_OWNED(ADPCM_IMA_DK3,     adpcm_ima_dk3,     "ADPCM IMA Duck DK3", vive_adpcm_dk3_init)
+++ADPCM_OWNED(ADPCM_IMA_DK4,     adpcm_ima_dk4,     "ADPCM IMA Duck DK4", vive_adpcm_dk4_init)
+++ADPCM_OWNED(ADPCM_IMA_EA_EACS, adpcm_ima_ea_eacs, "ADPCM IMA Electronic Arts EACS", vive_adpcm_ea_eacs_init)
+++ADPCM_OWNED(ADPCM_IMA_EA_SEAD, adpcm_ima_ea_sead, "ADPCM IMA Electronic Arts SEAD", vive_adpcm_ea_sead_init)
++ ADPCM_DECODER(ADPCM_IMA_ESCAPE,  adpcm_ima_escape,  "ADPCM IMA Acorn Escape")
++ ADPCM_DECODER(ADPCM_IMA_HVQM2,   adpcm_ima_hvqm2,   "ADPCM IMA HVQM2")
++ ADPCM_DECODER(ADPCM_IMA_HVQM4,   adpcm_ima_hvqm4,   "ADPCM IMA HVQM4")
++-ADPCM_DECODER(ADPCM_IMA_ISS,     adpcm_ima_iss,     "ADPCM IMA Funcom ISS")
+++ADPCM_OWNED(ADPCM_IMA_ISS,     adpcm_ima_iss,     "ADPCM IMA Funcom ISS", vive_adpcm_iss_init)
++ ADPCM_DECODER(ADPCM_IMA_MAGIX,   adpcm_ima_magix,   "ADPCM IMA Magix")
++ ADPCM_DECODER(ADPCM_IMA_MOFLEX,  adpcm_ima_moflex,  "ADPCM IMA MobiClip MOFLEX")
++ ADPCM_DECODER(ADPCM_IMA_MTF,     adpcm_ima_mtf,     "ADPCM IMA Capcom's MT Framework")
++-ADPCM_DECODER(ADPCM_IMA_OKI,     adpcm_ima_oki,     "ADPCM IMA Dialogic OKI")
+++ADPCM_OWNED(ADPCM_IMA_OKI,     adpcm_ima_oki,     "ADPCM IMA Dialogic OKI", vive_adpcm_oki_init)
++ ADPCM_DECODER(ADPCM_IMA_PDA,     adpcm_ima_pda,     "ADPCM IMA PlayDate")
++-ADPCM_DECODER(ADPCM_IMA_QT,      adpcm_ima_qt,      "ADPCM IMA QuickTime")
++-ADPCM_DECODER(ADPCM_IMA_RAD,     adpcm_ima_rad,     "ADPCM IMA Radical")
++-ADPCM_DECODER(ADPCM_IMA_SSI,     adpcm_ima_ssi,     "ADPCM IMA Simon & Schuster Interactive")
++-ADPCM_DECODER(ADPCM_IMA_SMJPEG,  adpcm_ima_smjpeg,  "ADPCM IMA Loki SDL MJPEG")
++-ADPCM_DECODER(ADPCM_IMA_ALP,     adpcm_ima_alp,     "ADPCM IMA High Voltage Software ALP")
++-ADPCM_DECODER(ADPCM_IMA_WAV,     adpcm_ima_wav,     "ADPCM IMA WAV")
++-ADPCM_DECODER(ADPCM_IMA_WS,      adpcm_ima_ws,      "ADPCM IMA Westwood")
+++ADPCM_CARRIED(ADPCM_IMA_QT,      adpcm_ima_qt,      "ADPCM IMA QuickTime", vive_adpcm_qt_init)
+++ADPCM_OWNED(ADPCM_IMA_RAD,     adpcm_ima_rad,     "ADPCM IMA Radical", vive_adpcm_rad_init)
+++ADPCM_CARRIED(ADPCM_IMA_SSI,     adpcm_ima_ssi,     "ADPCM IMA Simon & Schuster Interactive", vive_adpcm_ssi_init)
+++ADPCM_OWNED(ADPCM_IMA_SMJPEG,  adpcm_ima_smjpeg,  "ADPCM IMA Loki SDL MJPEG", vive_adpcm_smjpeg_init)
+++ADPCM_CARRIED(ADPCM_IMA_ALP,     adpcm_ima_alp,     "ADPCM IMA High Voltage Software ALP", vive_adpcm_alp_init)
+++ADPCM_OWNED(ADPCM_IMA_WAV,     adpcm_ima_wav,     "ADPCM IMA WAV", vive_adpcm_wav_init)
+++ADPCM_CARRIED(ADPCM_IMA_WS,      adpcm_ima_ws,      "ADPCM IMA Westwood", vive_adpcm_ws_init)
++-ADPCM_DECODER(ADPCM_IMA_XBOX,    adpcm_ima_xbox,    "ADPCM IMA Xbox")
+++ADPCM_OWNED(ADPCM_IMA_XBOX,    adpcm_ima_xbox,    "ADPCM IMA Xbox", vive_adpcm_xbox_init)
++-ADPCM_DECODER(ADPCM_MS,          adpcm_ms,          "ADPCM Microsoft")
+++ADPCM_OWNED(ADPCM_MS,          adpcm_ms,          "ADPCM Microsoft", vive_adpcm_ms_init)
++ ADPCM_DECODER(ADPCM_MTAF,        adpcm_mtaf,        "ADPCM MTAF")
++-ADPCM_DECODER(ADPCM_N64,         adpcm_n64,         "ADPCM Silicon Graphics N64")
+++ADPCM_OWNED(ADPCM_N64,         adpcm_n64,         "ADPCM Silicon Graphics N64", vive_adpcm_n64_init)
++-ADPCM_DECODER(ADPCM_PSX,         adpcm_psx,         "ADPCM Playstation")
+++ADPCM_OWNED(ADPCM_PSX,         adpcm_psx,         "ADPCM Playstation", vive_adpcm_psx_init)
++ ADPCM_DECODER(ADPCM_PSXC,        adpcm_psxc,        "ADPCM Playstation C")
++-ADPCM_DECODER(ADPCM_SANYO,       adpcm_sanyo,       "ADPCM Sanyo")
++-ADPCM_DECODER(ADPCM_SBPRO_2,     adpcm_sbpro_2,     "ADPCM Sound Blaster Pro 2-bit")
++-ADPCM_DECODER(ADPCM_SBPRO_3,     adpcm_sbpro_3,     "ADPCM Sound Blaster Pro 2.6-bit")
++-ADPCM_DECODER(ADPCM_SBPRO_4,     adpcm_sbpro_4,     "ADPCM Sound Blaster Pro 4-bit")
++-ADPCM_DECODER(ADPCM_SWF,         adpcm_swf,         "ADPCM Shockwave Flash")
++-ADPCM_DECODER(ADPCM_THP_LE,      adpcm_thp_le,      "ADPCM Nintendo THP (little-endian)")
++-ADPCM_DECODER(ADPCM_THP,         adpcm_thp,         "ADPCM Nintendo THP")
++-ADPCM_DECODER(ADPCM_XA,          adpcm_xa,          "ADPCM CDROM XA")
+++ADPCM_OWNED(ADPCM_SANYO,       adpcm_sanyo,       "ADPCM Sanyo", vive_adpcm_sanyo_init)
+++ADPCM_OWNED(ADPCM_SBPRO_2,     adpcm_sbpro_2,     "ADPCM Sound Blaster Pro 2-bit", vive_adpcm_sb2_init)
+++ADPCM_OWNED(ADPCM_SBPRO_3,     adpcm_sbpro_3,     "ADPCM Sound Blaster Pro 2.6-bit", vive_adpcm_sb3_init)
+++ADPCM_OWNED(ADPCM_SBPRO_4,     adpcm_sbpro_4,     "ADPCM Sound Blaster Pro 4-bit", vive_adpcm_sb4_init)
+++ADPCM_OWNED(ADPCM_SWF,         adpcm_swf,         "ADPCM Shockwave Flash", vive_adpcm_swf_init)
+++ADPCM_OWNED(ADPCM_THP_LE,      adpcm_thp_le,      "ADPCM Nintendo THP (little-endian)", vive_adpcm_thp_le_init)
+++ADPCM_OWNED(ADPCM_THP,         adpcm_thp,         "ADPCM Nintendo THP", vive_adpcm_thp_init)
+++ADPCM_OWNED(ADPCM_XA,          adpcm_xa,          "ADPCM CDROM XA", vive_adpcm_cdxa_init)
++ ADPCM_DECODER(ADPCM_XMD,         adpcm_xmd,         "ADPCM Konami XMD")
++-ADPCM_DECODER(ADPCM_YAMAHA,      adpcm_yamaha,      "ADPCM Yamaha")
+++ADPCM_OWNED(ADPCM_YAMAHA,      adpcm_yamaha,      "ADPCM Yamaha", vive_adpcm_yamaha_init)
++-ADPCM_DECODER(ADPCM_ZORK,        adpcm_zork,        "ADPCM Zork")
+++ADPCM_OWNED(ADPCM_ZORK,        adpcm_zork,        "ADPCM Zork", vive_adpcm_zork_init)
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/samples.vive
+@@ -0,0 +1,307 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++import ../../../core/std/signed_arithmetic.vive
++import math.vive
++import duck.vive
++import maxis.vive
++import ea_series.vive
++import ea_classic.vive
++import ea_ima.vive
++import amv.vive
++import afc.vive
++import dtk.vive
++import radical.vive
++import quicktime.vive
++import movie_ima.vive
++import cdxa.vive
++import wave_ima.vive
++import argo.vive
++import cunning.vive
++import spu.vive
++import yamaha.vive
++import zork.vive
++import shockwave.vive
++import creative.vive
++
++private foreign trusted nounwind proc bad_filter c ff_vive_adpcm_bad_filter in job:word channel:word value:word ok = err =
++private foreign trusted nounwind proc delta_overflow c ff_vive_adpcm_delta_overflow in - ok - err -
++
++private table oki_steps u16
++  16 17 19 21 23 25 28 31 34 37 41 45 50 55 60 66 73 80 88 97
++  107 118 130 143 157 173 190 209 230 253 279 307 337 371 408 449
++  494 544 598 658 724 796 876 963 1060 1166 1282 1411 1552
++end
++
++private proc ms_step in nibble:word a:word b:word first:word second:word delta:word ok = err =
++  locals predictor:word sum:word t:word sign:word bias:word mul:word adapt:word signed?:word
++  mul sum first a
++  mul t second b
++  add sum sum t
++  # C signed division truncates toward zero, including negative predictions.
++  sar sign sum 63 64
++  and bias sign 63
++  add sum sum bias
++  sar predictor sum 6 64
++  call word_sign_extend nibble 4 signed ?
++  set mul signed
++  drop signed
++  mul mul mul delta
++  add predictor predictor mul
++  call adpcm_clip_signed predictor 0xffffffffffff8000 32767 ?
++  set second first
++  set first predictor
++  set adapt nibble
++  call adpcm_adapt adapt ?
++  mul delta delta adapt
++  sar delta delta 8 64
++  le delta 2796202 -> clamp positive_delta
++positive_delta: lt delta 0x8000000000000000 -> warn clamp
++warn: call delta_overflow ?
++clamp: call adpcm_clip_signed delta 16 2796202 ?
++  return ok
++end
++
++# A mono/planar block puts each seven-byte header next to its residuals.
++# Packed stereo groups the predictors, deltas and two histories by field.
++private proc ms_channel in src:bytes dst:mutbytes channels:word channel:word samples:word big:word job:word ok = err =
++  locals at:word next:word block:word body:word lane:word paired:word step:word cf:word a:word b:word delta:word first:word second:word nibble?:word i:word count:word
++  eq channels 2 -> stereo single
++stereo: eq channel 0 -> both grouped
++both: bytes.read cf src 0 u8 ?
++  lt cf 7 else rejected
++  bytes.read cf src 1 u8 ?
++  lt cf 7 else rejected_right
++grouped: set at channel
++  shl next channel 1
++  add next next 2
++  set step 4
++  shl lane channel 1
++  set paired 1
++  set body 14
++  set block 4
++  jump header
++single: sub block samples 2
++  shr block block 1
++  add block block 7
++  mul at channel block
++  add next at 1
++  add body at 7
++  set step 2
++  set lane 0
++  set paired 0
++  set block 2
++header: bytes.read cf src at u8 ?
++  lt cf 7 else rejected
++  set a cf
++  call ms_first a ?
++  set b cf
++  call ms_second b ?
++  sext b b 8
++  bytes.read delta src next u16le ?
++  sext delta delta 16
++  add next next block
++  bytes.read first src next u16le ?
++  sext first first 16
++  add next next block
++  bytes.read second src next u16le ?
++  sext second second 16
++  call adpcm_store_pcm dst lane second big ?
++  add lane lane step
++  call adpcm_store_pcm dst lane first big ?
++  add lane lane step
++  sub count samples 2
++  set i 0
++loop: lt i count else done
++  call adpcm_nibble src body i paired channel nibble ?
++  call ms_step nibble a b first second delta ?
++  call adpcm_store_pcm dst lane first big ?
++  drop nibble
++  add lane lane step
++  add i i 1
++  jump loop
++done: return ok
++rejected_right: call bad_filter job 1 cf -> bad bad
++rejected: call bad_filter job channel cf -> bad bad
++bad: return err
++end
++
++private proc oki_step in nibble:word predictor:word index:word sample?:word ok = sample err =
++  locals q:word sign:word step:word diff:word move:word inc:word
++  set step index
++  call oki_steps step ?
++  and q nibble 7
++  shl diff q 1
++  add diff diff 1
++  mul diff diff step
++  shr diff diff 3
++  and sign nibble 8
++  sub move 0 diff
++  select.eq move sign 0 diff move
++  add predictor predictor move
++  call adpcm_clip_signed predictor 0xfffffffffffff800 2047 ?
++  shl inc q 1
++  sub inc inc 6
++  select.lt inc q 4 0xffffffffffffffff inc
++  add index index inc
++  call adpcm_clip_signed index 0 48 ?
++  shl sample predictor 4
++  return ok
++end
++
++private proc oki_channel in src:bytes dst:mutbytes state:mutbytes channels:word channel:word samples:word big:word ok = err =
++  locals pos:word next:word index:word predictor:word lane:word step:word paired:word i:word nibble?:word sample?:word
++  shl pos channel 3
++  bytes.read predictor state pos u32le ?
++  sext predictor predictor 32
++  add next pos 4
++  bytes.read index state next u32le ?
++  shl step channels 1
++  shl lane channel 1
++  sub paired channels 1
++  set i 0
++loop: lt i samples else finish
++  call adpcm_nibble src 0 i paired channel nibble ?
++  call oki_step nibble predictor index sample ?
++  call adpcm_store_pcm dst lane sample big ?
++  drop sample
++  drop nibble
++  add lane lane step
++  add i i 1
++  jump loop
++finish: and predictor predictor 0xffffffff
++  bytes.write state pos u32le predictor ?
++  bytes.write state next u32le index ?
++  return ok
++end
++
++proc adpcm_decode_channel in src:bytes dst:mutbytes state:mutbytes kind:word channels:word channel:word samples:word big:word job:word seeded:word ok = err =
++  locals extent:word size:word scalars:word
++  lt channel channels ?
++  le samples 0x7fffffff ?
++  lt kind 10 -> scalar_count ea
++ea: lt 14 kind -> ea_ima classic_or_planar
++ea_ima: eq kind 41 -> zork newer_movie
++zork: mul size samples channels
++  shl size size 1
++  call zork_channel src dst[0,size] state channels samples big ?
++  return ok
++newer_movie: lt 38 kind -> yamaha spu_test
++yamaha: select.eq size kind 39 channels 1
++  mul size size samples
++  shl size size 1
++  call yamaha_channel src dst[0,size] state kind channels channel samples big ?
++  return ok
++spu_test: eq kind 38 -> spu xbox_kind
++spu: shl size samples 1
++  call spu_channel src dst[0,size] state channels channel samples big job ?
++  return ok
++xbox_kind: eq kind 37 -> xbox games
++xbox: add size samples 1
++  shl size size 1
++  call xbox_channel src dst[0,size] channels channel samples big job ?
++  return ok
++games: lt 34 kind -> game wave_test
++game: shl size samples 1
++  eq kind 35 -> argo cunning
++argo: call argo_channel src dst[0,size] state channels channel samples big ?
++  return ok
++cunning: eq kind 36 ?
++  call cunning_channel src dst[0,size] state channel samples big ?
++  return ok
++wave_test: lt 32 kind -> wave cdxa_test
++wave:
++  shl size samples 1
++  call wave_channel src dst[0,size] kind channels channel samples big job ?
++  return ok
++cdxa_test: eq kind 32 -> cdxa movie_test
++cdxa:
++  shl size samples 1
++  call cdxa_channel src dst[0,size] state channels channel samples big job ?
++  return ok
++movie_test: lt 28 kind -> movie carried_test
++movie:
++  call movie_ima_samples src dst kind channels channel samples big job ?
++  return ok
++carried_test: lt 22 kind -> continuous radical_test
++continuous: eq kind 28 -> quicktime carried
++quicktime:
++  call apple_ima_channel src dst state channel big job ?
++  return ok
++carried:
++  call carry_samples src dst state kind channels channel samples big seeded ?
++  return ok
++radical_test: eq kind 22 -> rad nintendo
++rad: eq channel 0 ?
++  mul size samples channels
++  shl size size 1
++  call rad_samples src dst[0,size] channels samples big job ?
++  return ok
++nintendo: eq kind 19 -> dtk afc_test
++dtk: eq channels 2 ?
++  shl size samples 1
++  call dtk_channel src dst[0,size] state channel samples big ?
++  return ok
++afc_test: eq kind 18 -> afc packed_ima
++afc: shl size samples 1
++  call afc_channel src dst[0,size] state channels channel samples big job ?
++  return ok
++packed_ima: mul size samples channels
++  shl size size 1
++  eq channel 0 ?
++  eq kind 17 -> amv ima_record
++amv: eq channels 1 ?
++  call amv_samples src dst[0,size] samples big job ?
++  return ok
++ima_record: call ea_ima_samples src dst[0,size] state kind channels samples big job ?
++  return ok
++classic_or_planar: eq kind 13 -> classic ea_plane
++classic: mul size samples channels
++  shl size size 1
++  eq channel 0 ?
++  call ea_classic_channel src dst[0,size] channels samples big ?
++  return ok
++ea_plane: shl size samples 1
++  eq kind 14 -> xas series
++xas: call ea_xas_channel src dst[0,size] channel big ?
++  return ok
++series: le kind 12 ?
++  call ea_channel src dst[0,size] state kind channels channel samples big ?
++  return ok
++scalar_count: select.lt scalars 2 channels samples 0
++  eq scalars 0 -> packed width
++packed: mul scalars samples channels
++width: shl size scalars 1
++  bytes.len extent dst
++  le size extent ?
++  eq kind 0 -> oki choose
++choose: eq kind 1 -> ms others
++others: eq kind 9 -> flash maxis_test
++flash:
++  call swf_channel src dst[0,size] channels channel samples big ?
++  return ok
++maxis_test: eq kind 8 -> maxis earlier
++maxis:
++  call maxis_channel src dst[0,size] state channels channel samples big ?
++  return ok
++earlier: lt kind 6 -> creative duck
++duck: eq kind 6 -> dk3 dk4
++dk3: eq channel 0 ?
++  call duck3_block src dst[0,size] channels samples big job ?
++  return ok
++dk4: eq kind 7 ?
++  call duck4_channel src dst[0,size] channels channel samples big job ?
++  return ok
++oki: le channels 2 ?
++  bytes.len extent state
++  le 16 extent ?
++  call oki_channel src dst[0,size] state[0,16] channels channel samples big ?
++  return ok
++ms: eq kind 1 ?
++  le channels 6 ?
++  le 2 samples ?
++  call ms_channel src dst[0,size] channels channel samples big job ?
++  return ok
++creative: le channels 2 ?
++  call adpcm_creative_channel src dst[0,size] state kind channels channel samples big seeded ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/sanyo.vive
+@@ -0,0 +1,161 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Sanyo LD-ADPCM records have a signed predictor and signed step per channel.
++import math.vive
++import ../../../core/std/bit_reader_le.vive
++
++private proc sanyo_three in delta:word step:word addend?:word ok = addend err =
++  locals half:word
++  sar half step 1 64
++  mul addend delta step
++  eq delta 0 -> zero nonzero
++zero: mul step step 3
++  sar step step 2 64
++  return ok
++nonzero: eq delta 1 -> one larger
++one: shl step step 2
++  sub step step half
++  sar step step 2 64
++  return ok
++larger: eq delta 2 -> two high
++two: add step half addend
++  sar step step 1 64
++  return ok
++high: eq delta 3 -> three four
++three: shl addend step 2
++  sub addend addend half
++  shl step step 1
++  return ok
++four: mul addend step 11
++  sar addend addend 1 64
++  mul step step 3
++  return ok
++end
++
++private proc sanyo_four in delta:word sign:word step:word addend?:word ok = addend err =
++  locals factor:word part:word
++  mul addend delta step
++  lt delta 2 -> low middle
++low: mul step step 3
++  sar step step 2 64
++  return ok
++middle: le delta 4 -> done high
++high: eq delta 5 -> five larger
++five: mul addend step 11
++  sar part step 2 64
++  add step step part
++  jump rounded
++larger: eq delta 6 -> six last
++six: mul addend step 15
++  shl step step 1
++  jump rounded
++last: eq delta 7 -> seven eight
++seven: select.eq factor sign 0 21 19
++  mul addend step factor
++  sar part step 1 64
++  shl step step 1
++  add step step part
++  jump rounded
++eight: mul addend step 25
++  mul step step 5
++rounded: sar addend addend 1 64
++done: return ok
++end
++
++private proc sanyo_five in delta:word step:word addend?:word ok = addend err =
++  locals a:word b:word
++  mul addend step delta
++  eq delta 0 -> zero low
++zero: sar a step 2 64
++  sar b step 1 64
++  jump adjust
++low: le delta 3 -> small middle
++small: sar a step 3 64
++  sar b step 2 64
++  jump adjust
++middle: le delta 5 -> slight six
++slight: sar a step 4 64
++  sar b step 3 64
++adjust: add step step a
++  sub step step b
++  return ok
++six: eq delta 6 -> done high
++high: le delta 9 -> gain large
++gain: sub b 10 delta
++  sar a step b 64
++  add step step a
++  return ok
++large: sar a step 3 64
++  eq delta 10 -> ten eleven
++ten: shl step step 1
++  sub step step a
++  return ok
++eleven: eq delta 11 -> plus twelve
++plus: shl step step 1
++  add step step a
++  return ok
++twelve: eq delta 12 -> twelve_step thirteen
++twelve_step: sar b step 1 64
++  shl step step 1
++  add step step b
++  sub step step a
++  return ok
++thirteen: eq delta 13 -> thirteen_step fourteen
++thirteen_step: sar a step 2 64
++  mul step step 3
++  sub step step a
++  return ok
++fourteen: eq delta 14 -> triple last
++triple: mul step step 3
++  return ok
++last: mul step step 7
++  sar step step 1 64
++done: return ok
++end
++
++proc sanyo_channel in src:bytes dst:mutbytes channels:word channel:word count:word depth:word big:word ok = err =
++  locals base:word step:word predictor:word width:word mask:word signbit:word cursor:word skip:word end:word
++  locals at:word code?:word sign:word delta:word addend?:word subtract:word limit:word header:word
++  shl base channel 2
++  bytes.read predictor src base u16le ?
++  add base base 2
++  bytes.read step src base u16le ?
++  sext predictor predictor 16
++  sext step step 16
++  sub width depth 1
++  shl signbit 1 width
++  sub mask signbit 1
++  mul cursor channel depth
++  shl header channels 5
++  add cursor cursor header
++  sub skip channels 1
++  mul skip skip depth
++  shl end count 1
++  select.eq limit depth 3 7281 2621
++  select.eq limit depth 5 1024 limit
++  set at 0
++sample:
++  call bits_read_le src cursor depth code ?
++  and sign code signbit
++  and delta code mask
++  sub subtract signbit delta
++  select.eq delta sign 0 delta subtract
++  eq depth 3 -> three choose
++three: call sanyo_three delta step addend ?
++  jump apply
++choose: eq depth 4 -> four five
++four: call sanyo_four delta sign step addend ?
++  jump apply
++five: call sanyo_five delta step addend ?
++apply: sub subtract 0 addend
++  select.eq subtract sign 0 addend subtract
++  add predictor predictor subtract
++  call adpcm_clip_signed predictor 0xffffffffffff8000 32767 ?
++  call adpcm_clip_signed step 1 limit ?
++  call adpcm_store_pcm dst at predictor big ?
++  drop addend
++  drop code
++  add cursor cursor skip
++  add at at 2
++  lt at end -> sample finished
++finished: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/shockwave.vive
+@@ -0,0 +1,98 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg n8.1.1 libavcodec/adpcm.c::adpcm_swf_decode.
++import math.vive
++import ima_scaled.vive
++import ../../../core/std/bit_reader_short.vive
++
++private proc swf_code_width in src:bytes code?:word ok = code err =
++  locals first:word
++  bytes.load first src 0 ?
++  shr first first 6
++  add code first 2
++  return ok
++end
++
++proc swf_shape in src:bytes channels:word samples?:word used?:word planes?:word width?:word ok = samples used planes width err =
++  locals n:word bits:word code?:word header:word stride:word full:word blocks:word tail:word count:word part:word rem:word
++  le 1 channels ?
++  le channels 2 ?
++  bytes.len n src
++  le n 0x0fffffff ?
++  call swf_code_width src code ?
++  shl bits n 3
++  sub bits bits 2
++  mul header channels 22
++  mul stride channels code
++  mul full stride 4095
++  add full full header
++  divmod blocks tail bits full ?
++  shl count blocks 12
++  le header tail -> partial sized
++partial:
++  sub tail tail header
++  divmod part rem tail stride ?
++  add count count part
++  add count count 1
++sized:
++  lt 0 count ?
++  mul part count channels
++  shl width part 1
++  set samples count
++  set used n
++  set planes 1
++  return ok
++end
++
++# Each block begins with a 16-bit predictor and 6-bit index per channel.
++# The 4,095 packed residual frames need not end on a byte boundary.
++proc swf_channel in src:bytes dst:mutbytes channels:word channel:word count:word big:word ok = err =
++  locals n:word limit:word width?:word key:word sign:word tag:word cursor:word base:word sample:word index:word value?:word left:word group:word next:word stride:word skip:word output:word from:word
++  bytes.len n src
++  shl limit n 3
++  call swf_code_width src width ?
++  sub tag width 2
++  set key 1
++  shl key key tag
++  shl sign key 1
++  shl stride channels 1
++  sub skip channels 1
++  mul skip skip width
++  shl output channel 1
++  set base 2
++  set left count
++block:
++  eq left 0 -> done header
++header:
++  mul from channel 22
++  add cursor base from
++  call bits_read_16_bounded src cursor limit 16 value ?
++  sext sample value 16
++  drop value
++  call bits_read_16_bounded src cursor limit 6 value ?
++  set index value
++  drop value
++  call adpcm_store_pcm dst output sample big ?
++  add output output stride
++  mul from channels 22
++  add base base from
++  mul from channel width
++  add cursor base from
++  sub left left 1
++  select.lt group left 4095 left 4095
++  sub left left group
++  mul next group channels
++  mul next next width
++  add base base next
++codes:
++  eq group 0 -> block residual
++residual:
++  call bits_read_16_bounded src cursor limit width value ?
++  call ima_width_expand value key sign sample index 0 ?
++  call adpcm_store_pcm dst output sample big ?
++  add output output stride
++  add cursor cursor skip
++  sub group group 1
++  drop value
++  jump codes
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/spu.vive
+@@ -0,0 +1,119 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import cdxa.vive
++
++private foreign trusted nounwind proc current_alignment c ff_vive_adpcm_block_alignment in job:word align?:word ok = align err =
++
++private proc spu_layout in channels:word align:word unit?:word block?:word ok = unit block err =
++  locals groups:word rem:word min:word span:word
++  lt 0 channels ?
++  le channels 8 ?
++  shl min channels 4
++  select.lt align align 0x80000000 align 0
++  select.lt span align min min align
++  divmod groups rem span min ?
++  eq rem 0 ?
++  set unit min
++  set block span
++  return ok
++end
++
++proc spu_shape in bytes:word channels:word align:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals unit?:word block?:word groups:word rem:word frames:word consumed:word n:word maxn:word
++  call spu_layout channels align unit block ?
++  divmod groups rem bytes block ?
++  lt 0 groups ?
++  mul consumed groups block
++  divmod frames rem consumed unit ?
++  mul n frames 28
++  divmod frames rem bytes unit ?
++  mul maxn frames 28
++  le maxn 0x7fffffff ?
++  set count n
++  set maximum maxn
++  set used consumed
++  set planes channels
++  set passes channels
++  shl width count 1
++  return ok
++end
++
++# The PCM result is clipped, but the original SPU predictor retains the full
++# signed result. Its coefficient sum divides by 64 toward zero.
++private proc spu_sample in nibble:word shift:word flag:word c1:word c2:word last:word older:word pcm?:word ok = pcm err =
++  locals scale?:word a:word b:word sign:word clipped:word
++  lt flag 7 -> decode silent
++silent: set older last
++  set last 0
++  set pcm 0
++  return ok
++decode: call word_sign_extend nibble 4 scale ?
++  shl scale scale 12
++  sar scale scale shift 64
++  mul a last c1
++  mul b older c2
++  add a a b
++  sext a a 32
++  sar sign a 63 64
++  and sign sign 63
++  add a a sign
++  sar a a 6 64
++  set older last
++  add last scale a
++  sext last last 32
++  set clipped last
++  call adpcm_clip_signed clipped 0xffffffffffff8000 32767 ?
++  set pcm clipped
++  return ok
++end
++
++proc spu_channel in src:bytes dst:mutbytes history:mutbytes channels:word channel:word count:word big:word job:word ok = err =
++  locals align?:word unit?:word block?:word per:word rem:word lane:word size:word base:word pos:word end:word stop:word dest:word expect:word head:word shift:word flag:word filter:word c1?:word c2?:word byte:word code:word a?:word b?:word hist:word hist2:word last:word older:word
++  call current_alignment job align ?
++  call spu_layout channels align unit block ?
++  divmod per rem block channels ?
++  mul lane per channel
++  bytes.len size src
++  shl hist channel 3
++  add hist2 hist 4
++  bytes.read last history hist u32le ?
++  bytes.read older history hist2 u32le ?
++  sext last last 32
++  sext older older 32
++  set dest 0
++  set base 0
++group: lt base size else finish
++  add pos base lane
++  add end pos per
++frame: bytes.read head src pos u8 ?
++  add pos pos 1
++  bytes.read flag src pos u8 ?
++  add pos pos 1
++  and flag flag 7
++  and shift head 15
++  shr filter head 4
++  call cdxa_coefficients filter c1 c2 ?
++  add stop pos 14
++pair: bytes.read byte src pos u8 ?
++  add pos pos 1
++  and code byte 15
++  call spu_sample code shift flag c1 c2 last older a ?
++  shr code byte 4
++  call spu_sample code shift flag c1 c2 last older b ?
++  call adpcm_store_pair dst dest a b big ?
++  drop a
++  drop b
++  add dest dest 4
++  lt pos stop -> pair next_frame
++next_frame: drop c1
++  drop c2
++  lt pos end -> frame advance
++advance: add base base block
++  jump group
++finish: shl expect count 1
++  eq dest expect ?
++  and last last 0xffffffff
++  and older older 0xffffffff
++  bytes.write history hist u32le last ?
++  bytes.write history hist2 u32le older ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/thp.vive
+@@ -0,0 +1,162 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import dsp_predict.vive
++import ../../../core/std/byte_io.vive
++
++private foreign trusted nounwind proc extra_present c ff_vive_adpcm_extra_present in job:word present?:word ok = present err =
++private foreign trusted nounwind proc missing_table c ff_vive_adpcm_missing_table in job:word ok = err =
++
++# Each planar channel consists of eight-byte groups of fourteen samples.
++# Its last group can be shorter, but its header carries no sample.
++private proc thp_channel_bytes in samples:word bytes?:word ok = bytes err =
++  locals groups:word tail:word
++  divmod groups tail samples 14 ?
++  shl bytes groups 3
++  eq tail 0 -> done partial
++partial: add tail tail 1
++  shr tail tail 1
++  add tail tail 1
++  add bytes bytes tail
++done: return ok
++end
++
++proc thp_shape in src:bytes channels:word kind:word job:word carried:word count?:word maximum?:word used?:word planes?:word width?:word seeded?:word ok = count maximum used planes width seeded err =
++  locals bytes:word present?:word big:word body:word header:word per:word groups:word tail:word cap:word n:word stride?:word samples:word estimate:word consumed:word next_seed:word
++  lt 0 channels ?
++  le channels 14 ?
++  bytes.len bytes src
++  le bytes 0x7fffffff ?
++  call extra_present job present ?
++  eq present 0 -> embedded external
++embedded:
++  mul header channels 36
++  add header header 8
++  le header bytes ?
++  select.eq big kind 20 1 0
++  call read_u32_order src 4 big samples ?
++  set next_seed 1
++  jump geometry
++external:
++  set header 0
++  set samples 0
++  set next_seed carried
++geometry:
++  sub body bytes header
++  divmod per tail body channels ?
++  shr groups per 3
++  mul cap groups 14
++  and tail per 7
++  lt 1 tail -> short choose
++short: sub tail tail 1
++  shl tail tail 1
++  add cap cap tail
++choose: eq present 0 -> declared estimated
++declared:
++  set estimate cap
++  le samples cap ?
++  jump finish
++estimated:
++  mul n bytes 14
++  shl per channels 3
++  divmod estimate tail n per ?
++  select.lt samples estimate cap estimate cap
++finish:
++  lt 0 samples ?
++  le estimate 0x7fffffff ?
++  call thp_channel_bytes samples stride ?
++  mul consumed stride channels
++  add consumed consumed header
++  le consumed bytes ?
++  set count samples
++  set maximum estimate
++  set used consumed
++  set seeded next_seed
++  set planes channels
++  shl width samples 1
++  return ok
++end
++
++private proc thp_samples in coefficients:bytes src:bytes dst:mutbytes table:word start:word samples:word order:word big:word last:word older:word ok = err =
++  locals source:word out:word limit:word frame_end:word header:word index:word shift:word at:word c1?:word c2?:word packed:word high:word low:word first:word
++  set source start
++  set out 0
++  shl limit samples 1
++frame:
++  bytes.read header src source u8 ?
++  add source source 1
++  and shift header 15
++  shr index header 4
++  and index index 7
++  shl index index 2
++  add at table index
++  call read_i16_order coefficients at order c1 ?
++  add at at 2
++  call read_i16_order coefficients at order c2 ?
++  add frame_end out 28
++  select.lt frame_end frame_end limit frame_end limit
++codes:
++  bytes.read packed src source u8 ?
++  add source source 1
++  shr high packed 4
++  call dsp_predict_fixed high shift c1 c2 0 11 last older ?
++  add at out 2
++  eq at frame_end -> odd pair
++pair:
++  set first last
++  and low packed 15
++  call dsp_predict_fixed low shift c1 c2 0 11 last older ?
++  call adpcm_store_pair dst out first last big ?
++  add out out 4
++  lt out frame_end -> codes next
++odd:
++  call adpcm_store_pcm dst out last big ?
++  set out at
++next:
++  drop c1
++  drop c2
++  lt out limit -> frame done
++done: return ok
++end
++
++proc adpcm_thp_channel in src:bytes dst:mutbytes state:mutbytes extra:bytes channels:word channel:word samples:word kind:word big:word present:word seeded:word job:word ok = err =
++  locals hist:word h2:word table:word body:word start:word stride?:word from:word last?:word older?:word size:word order:word
++  select.eq order kind 20 1 0
++  shl hist channel 2
++  add h2 hist 2
++  shl table channel 5
++  call thp_channel_bytes samples stride ?
++  mul start channel stride
++  eq present 0 -> embedded external
++embedded:
++  shl body channels 5
++  add body body 8
++  add from body hist
++  shl size channels 2
++  add body body size
++  add start start body
++  add table table 8
++  eq seeded 0 -> initial carried
++initial:
++  call read_i16_order src from order last ?
++  add from from 2
++  call read_i16_order src from order older ?
++  jump inline_codes
++carried:
++  call read_i16_order state hist 0 last ?
++  call read_i16_order state h2 0 older ?
++inline_codes:
++  call thp_samples src src dst table start samples order big last older ?
++  jump finish
++external:
++  bytes.len size extra
++  shl body channels 5
++  le body size else missing
++  call read_i16_order state hist 0 last ?
++  call read_i16_order state h2 0 older ?
++  call thp_samples extra src dst table start samples order big last older ?
++finish:
++  call write_i16_order state hist last 0 ?
++  call write_i16_order state h2 older 0 ?
++  return ok
++missing: call missing_table job -> refuse refuse
++refuse: return err
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/vive_adpcm_registered.h
+@@ -0,0 +1,359 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <adpcm_exports.h>
++
++typedef struct ViveADPCMState {
++    uint8_t history[8 * 8];
++    uint64_t kind, seeded;
++} ViveADPCMState;
++
++typedef struct {
++    AVCodecContext *ctx;
++    AVFrame *frame;
++    const AVPacket *packet;
++    int *got;
++    uint8_t history[8 * 8];
++} ViveADPCMJob;
++
++static size_t vive_adpcm_extra_size(const AVCodecContext *ctx)
++{
++    return ctx->extradata && ctx->extradata_size > 0 ? ctx->extradata_size : 0;
++}
++
++static av_cold int vive_adpcm_carry_init(AVCodecContext *ctx, unsigned kind)
++{
++    ViveADPCMState *state = ctx->priv_data;
++    uint64_t planar;
++    if (!vive_adpcm_carry_reset(state->history, sizeof(state->history), ctx->extradata,
++                                vive_adpcm_extra_size(ctx), kind, ctx->ch_layout.nb_channels,
++                                &planar, &state->seeded)) {
++        av_log(ctx, AV_LOG_ERROR, "Invalid number of channels\n");
++        return AVERROR(EINVAL);
++    }
++    state->kind = kind;
++    ctx->sample_fmt = planar ? AV_SAMPLE_FMT_S16P : AV_SAMPLE_FMT_S16;
++    return 0;
++}
++
++static av_cold void vive_adpcm_carry_flush(AVCodecContext *ctx)
++{
++    const ViveADPCMState *state = ctx->priv_data;
++    vive_adpcm_carry_init(ctx, state->kind);
++}
++
++#define VIVE_ADPCM_CARRY_INIT(name, kind) \
++    static av_cold int vive_adpcm_ ## name ## _init(AVCodecContext *ctx) \
++    { return vive_adpcm_carry_init(ctx, kind); }
++VIVE_ADPCM_CARRY_INIT(apc, 23)
++VIVE_ADPCM_CARRY_INIT(ssi, 24)
++VIVE_ADPCM_CARRY_INIT(apm, 25)
++VIVE_ADPCM_CARRY_INIT(alp, 26)
++VIVE_ADPCM_CARRY_INIT(ws, 27)
++VIVE_ADPCM_CARRY_INIT(qt, 28)
++#undef VIVE_ADPCM_CARRY_INIT
++
++static av_cold int vive_adpcm_init(AVCodecContext *ctx, unsigned kind)
++{
++    ViveADPCMState *state = ctx->priv_data;
++    uint64_t planar;
++    if (!vive_adpcm_open(state->history, sizeof(state->history), kind,
++                         ctx->ch_layout.nb_channels, &planar, &state->seeded)) {
++        av_log(ctx, AV_LOG_ERROR, "Invalid number of channels\n");
++        return AVERROR(EINVAL);
++    }
++    state->kind = kind;
++    ctx->sample_fmt = planar ? AV_SAMPLE_FMT_S16P : AV_SAMPLE_FMT_S16;
++    return 0;
++}
++
++#define VIVE_ADPCM_INIT(name, kind) \
++    static av_cold int vive_adpcm_ ## name ## _init(AVCodecContext *ctx) \
++    { return vive_adpcm_init(ctx, kind); }
++
++VIVE_ADPCM_INIT(oki, 0)
++VIVE_ADPCM_INIT(ms, 1)
++VIVE_ADPCM_INIT(ct, 2)
++VIVE_ADPCM_INIT(sb2, 3)
++VIVE_ADPCM_INIT(sb3, 4)
++VIVE_ADPCM_INIT(sb4, 5)
++VIVE_ADPCM_INIT(dk3, 6)
++VIVE_ADPCM_INIT(dk4, 7)
++VIVE_ADPCM_INIT(maxis, 8)
++VIVE_ADPCM_INIT(swf, 9)
++VIVE_ADPCM_INIT(ea_r1, 10)
++VIVE_ADPCM_INIT(ea_r2, 11)
++VIVE_ADPCM_INIT(ea_r3, 12)
++VIVE_ADPCM_INIT(ea_classic, 13)
++VIVE_ADPCM_INIT(ea_xas, 14)
++VIVE_ADPCM_INIT(ea_eacs, 15)
++VIVE_ADPCM_INIT(ea_sead, 16)
++VIVE_ADPCM_INIT(amv, 17)
++VIVE_ADPCM_INIT(afc, 18)
++VIVE_ADPCM_INIT(dtk, 19)
++VIVE_ADPCM_INIT(thp, 20)
++VIVE_ADPCM_INIT(thp_le, 21)
++VIVE_ADPCM_INIT(rad, 22)
++VIVE_ADPCM_INIT(fourxm, 29)
++VIVE_ADPCM_INIT(iss, 30)
++VIVE_ADPCM_INIT(smjpeg, 31)
++VIVE_ADPCM_INIT(cdxa, 32)
++VIVE_ADPCM_INIT(cunning, 36)
++VIVE_ADPCM_INIT(yamaha, 39)
++VIVE_ADPCM_INIT(aica, 40)
++VIVE_ADPCM_INIT(n64, 44)
++#undef VIVE_ADPCM_INIT
++
++static av_cold int vive_adpcm_block_init(AVCodecContext *ctx, unsigned kind)
++{
++    ViveADPCMState *state = ctx->priv_data;
++    uint64_t planar, status;
++    if (!vive_adpcm_block_open(state->history, sizeof(state->history), kind,
++                              ctx->ch_layout.nb_channels, ctx->bits_per_coded_sample, ctx->block_align,
++                              AVERROR(EINVAL), AVERROR_INVALIDDATA, &planar, &state->seeded,
++                              &status))
++        return AVERROR_EXTERNAL;
++    if ((int64_t)status == AVERROR(EINVAL))
++        av_log(ctx, AV_LOG_ERROR, "Invalid number of channels\n");
++    if (status)
++        return (int)(int64_t)status;
++    state->kind = kind;
++    ctx->sample_fmt = planar ? AV_SAMPLE_FMT_S16P : AV_SAMPLE_FMT_S16;
++    return 0;
++}
++
++static av_cold int vive_adpcm_zork_init(AVCodecContext *ctx) { return vive_adpcm_block_init(ctx, 41); }
++static av_cold int vive_adpcm_wav_init(AVCodecContext *ctx) { return vive_adpcm_block_init(ctx, 33); }
++static av_cold int vive_adpcm_sanyo_init(AVCodecContext *ctx) { return vive_adpcm_block_init(ctx, 34); }
++static av_cold int vive_adpcm_argo_init(AVCodecContext *ctx) { return vive_adpcm_block_init(ctx, 35); }
++static av_cold int vive_adpcm_xbox_init(AVCodecContext *ctx) { return vive_adpcm_block_init(ctx, 37); }
++static av_cold int vive_adpcm_psx_init(AVCodecContext *ctx) { return vive_adpcm_block_init(ctx, 38); }
++
++static av_cold void vive_adpcm_flush(AVCodecContext *ctx)
++{
++    ViveADPCMState *state = ctx->priv_data;
++    vive_adpcm_flush_state(state->history, sizeof(state->history), state->kind, &state->seeded);
++}
++
++static size_t vive_adpcm_capacity(const AVBufferRef *ref, const uint8_t *data)
++{
++    uintptr_t delta = (uintptr_t)data - (uintptr_t)ref->data;
++    return data && (uintptr_t)data >= (uintptr_t)ref->data && delta <= ref->size
++         ? ref->size - delta : 0;
++}
++
++static size_t vive_adpcm_packet_capacity(const AVPacket *pkt)
++{
++    return pkt->buf ? vive_adpcm_capacity(pkt->buf, pkt->data) : pkt->data ? pkt->size : 0;
++}
++
++bool ff_vive_adpcm_allocate(uint64_t raw, uint64_t count, uint64_t *status)
++{
++    ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    const ViveADPCMState *state = job->ctx->priv_data;
++    job->frame->nb_samples = count;
++    *status = ff_get_buffer(job->ctx, job->frame, 0);
++    memcpy(job->history, state->history, sizeof(job->history));
++    return true;
++}
++
++bool ff_vive_adpcm_span(uint64_t raw, uint64_t plane, uint64_t *address, uint64_t *extent)
++{
++    ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    const AVBufferRef *ref = av_frame_get_plane_buffer(job->frame, plane);
++    const uint8_t *ptr = job->frame->extended_data[plane];
++    *address = (uintptr_t)ptr;
++    *extent = ref ? vive_adpcm_capacity(ref, ptr) : 0;
++    return true;
++}
++
++bool ff_vive_adpcm_write_channel(uint64_t raw, uint64_t plane, uint64_t channel,
++                                 uint64_t count, uint64_t consumed, uint64_t output_bytes,
++                                 uint64_t *code)
++{
++    ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    const AVPacket *pkt = job->packet;
++    const ViveADPCMState *state = job->ctx->priv_data;
++    size_t available = vive_adpcm_packet_capacity(pkt);
++    *code = AVERROR_INVALIDDATA;
++    if (consumed <= available &&
++        vive_adpcm_decode_channel(pkt->data, consumed, job->frame->extended_data[plane],
++                                  output_bytes, job->history, sizeof(job->history),
++                                  state->kind, job->ctx->ch_layout.nb_channels,
++                                  channel, count, HAVE_BIGENDIAN, raw, state->seeded))
++        *code = 0;
++    return true;
++}
++
++bool ff_vive_adpcm_extra_present(uint64_t raw, uint64_t *present)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    *present = job->ctx->extradata != NULL;
++    return true;
++}
++
++bool ff_vive_adpcm_missing_table(uint64_t raw)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_ERROR, "Missing coeff table\n");
++    return true;
++}
++
++bool ff_vive_adpcm_write_channel_with_extra(uint64_t raw, uint64_t plane, uint64_t channel,
++                            uint64_t count, uint64_t consumed, uint64_t output_bytes,
++                            uint64_t *code)
++{
++    ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    const AVCodecContext *ctx = job->ctx;
++    const ViveADPCMState *state = ctx->priv_data;
++    const AVPacket *pkt = job->packet;
++    *code = AVERROR_INVALIDDATA;
++    if (consumed <= vive_adpcm_packet_capacity(pkt) &&
++        vive_adpcm_decode_channel_with_extra(pkt->data, consumed, job->frame->extended_data[plane],
++                               output_bytes, job->history, sizeof(job->history),
++                               ctx->extradata, vive_adpcm_extra_size(ctx),
++                               ctx->ch_layout.nb_channels,
++                               channel, count, state->kind, HAVE_BIGENDIAN, ctx->extradata != NULL,
++                               state->seeded, raw))
++        *code = 0;
++    return true;
++}
++
++bool ff_vive_adpcm_first_extra(uint64_t raw, uint64_t *size, uint64_t *first)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    const AVCodecContext *ctx = job->ctx;
++    *size = vive_adpcm_extra_size(ctx);
++    *first = *size ? ctx->extradata[0] : 0;
++    return true;
++}
++
++bool ff_vive_adpcm_block_alignment(uint64_t raw, uint64_t *alignment)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    *alignment = job->ctx->block_align;
++    return true;
++}
++
++bool ff_vive_adpcm_wave_depth(uint64_t raw, uint64_t *depth)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    *depth = job->ctx->bits_per_coded_sample;
++    return true;
++}
++
++bool ff_vive_adpcm_extra_length(uint64_t raw, uint64_t *size)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    *size = vive_adpcm_extra_size(job->ctx);
++    return true;
++}
++
++bool ff_vive_adpcm_extra_byte(uint64_t raw, uint64_t at, uint64_t *octet)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    if (at >= vive_adpcm_extra_size(job->ctx))
++        return false;
++    *octet = job->ctx->extradata[at];
++    return true;
++}
++
++bool ff_vive_adpcm_cdxa_filter(uint64_t raw, uint64_t filter)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    avpriv_request_sample(job->ctx, "unknown XA-ADPCM filter %d", (int)filter);
++    return true;
++}
++
++bool ff_vive_adpcm_cdxa_shift(uint64_t raw, uint64_t shift)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    avpriv_request_sample(job->ctx, "unknown XA-ADPCM shift %d", (int)shift);
++    return true;
++}
++
++bool ff_vive_adpcm_amv_step(uint64_t raw, uint64_t index)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_ERROR, "ERROR: step_index = %i\n", (int)index);
++    return true;
++}
++
++bool ff_vive_adpcm_amv_tail(uint64_t raw)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_WARNING, "Last nibble set on packet with odd sample count.\n");
++    av_log(job->ctx, AV_LOG_WARNING, "Sample will be skipped.\n");
++    return true;
++}
++
++bool ff_vive_adpcm_bad_duck_step(uint64_t raw, uint64_t channel, uint64_t value)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_ERROR, "ERROR: step_index[%d] = %i\n", (int)channel, (int)value);
++    return true;
++}
++
++bool ff_vive_adpcm_bad_duck_pair(uint64_t raw, uint64_t left, uint64_t right)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_ERROR, "ERROR: step_index = %i/%i\n", (int)left, (int)right);
++    return true;
++}
++
++bool ff_vive_adpcm_bad_filter(uint64_t raw, uint64_t channel, uint64_t value)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_ERROR, "ERROR: block_predictor[%d] = %d\n", (int)channel, (int)value);
++    return true;
++}
++
++bool ff_vive_adpcm_delta_overflow(void)
++{
++    av_log(NULL, AV_LOG_WARNING, "idelta overflow\n");
++    return true;
++}
++
++bool ff_vive_adpcm_count_mismatch(uint64_t raw)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_WARNING, "mismatch in coded sample count\n");
++    return true;
++}
++
++bool ff_vive_adpcm_bad_size(uint64_t raw)
++{
++    const ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_ERROR, "invalid number of samples in packet\n");
++    return true;
++}
++
++bool ff_vive_adpcm_publish(uint64_t raw, uint64_t seeded, uint64_t count)
++{
++    ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    ViveADPCMState *state = job->ctx->priv_data;
++    memcpy(state->history, job->history, sizeof(state->history));
++    state->seeded = seeded;
++    job->frame->nb_samples = count;
++    *job->got = 1;
++    return true;
++}
++
++bool ff_vive_adpcm_release(uint64_t raw)
++{
++    ViveADPCMJob *job = (void *)(uintptr_t)raw;
++    av_frame_unref(job->frame);
++    return true;
++}
++
++static int vive_adpcm_decode_frame(AVCodecContext *ctx, AVFrame *frame,
++                                   int *got, AVPacket *pkt)
++{
++    const ViveADPCMState *state = ctx->priv_data;
++    ViveADPCMJob job = { ctx, frame, pkt, got };
++    uint64_t status;
++    *got = 0;
++    if (!vive_adpcm_receive((uintptr_t)&job, state->kind, ctx->ch_layout.nb_channels,
++                            pkt->data, vive_adpcm_packet_capacity(pkt), pkt->size, ctx->block_align,
++                            state->seeded, AVERROR_INVALIDDATA, AVERROR_EXTERNAL, &status))
++        return AVERROR_EXTERNAL;
++    return (int)(int64_t)status;
++}
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/wave_ima.vive
+@@ -0,0 +1,180 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../adpcm_ima.vive
++import ima_scaled.vive
++import sanyo.vive
++
++private foreign trusted nounwind proc wave_depth c ff_vive_adpcm_wave_depth in job:word depth?:word ok = depth err =
++private foreign trusted nounwind proc extra_length c ff_vive_adpcm_extra_length in job:word length?:word ok = length err =
++private foreign trusted nounwind proc extra_byte c ff_vive_adpcm_extra_byte in job:word at:word octet?:word ok = octet err =
++
++# WAVE distributes four-byte strips across channels. Its 2/3/4/5-bit
++# codes have 4/12/4/20 bytes and 16/32/8/32 samples per channel group.
++private proc ima_group in depth:word bytes?:word count?:word ok = bytes count err =
++  le 2 depth ?
++  le depth 5 ?
++  select.eq bytes depth 3 12 4
++  select.eq bytes depth 5 20 bytes
++  select.eq count depth 2 16 32
++  select.eq count depth 4 8 count
++  return ok
++end
++
++proc wave_shape in bytes:word kind:word channels:word align:word job:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals depth?:word extra?:word low?:word high?:word header:word body:word unit?:word frames?:word group:word n:word rem:word consumed:word
++  lt 0 channels ?
++  le channels 2 ?
++  shl header channels 2
++  le header bytes ?
++  call wave_depth job depth ?
++  eq kind 34 -> sanyo wave_kind
++wave_kind: eq kind 37 -> xbox wav
++xbox: eq depth 4 ?
++wav: call ima_group depth unit frames ?
++  eq align 0 -> groups cap
++cap: lt align 0x80000000 else groups
++  select.lt bytes align bytes align bytes
++  le header bytes ?
++groups:
++  sub body bytes header
++  mul unit unit channels
++  divmod group rem body unit ?
++  mul n group frames
++  add n n 1
++  select.eq consumed depth 4 rem 0
++  sub consumed bytes consumed
++  jump layout
++sanyo:
++  le 3 depth ?
++  le depth 5 ?
++  call extra_length job extra ?
++  eq extra 2 ?
++  call extra_byte job 0 low ?
++  call extra_byte job 1 high ?
++  shl n high 8
++  or n n low
++  lt 0 n ?
++  mul body n depth
++  mul body body channels
++  add body body 7
++  shr body body 3
++  add consumed header body
++  le consumed bytes ?
++layout: set count n
++  set maximum n
++  set used consumed
++  set planes channels
++  shl width n 1
++  set passes channels
++  eq kind 37 else complete
++  sub count n 1
++complete:
++  return ok
++end
++
++private proc stripe_byte in src:bytes header:word lane:word linear:word value?:word ok = value err =
++  locals stripe:word offset:word pos:word
++  shr stripe linear 2
++  mul pos stripe header
++  and offset linear 3
++  add pos pos lane
++  add pos pos offset
++  bytes.read value src pos u8 ?
++  return ok
++end
++
++# The Xbox block writes its header and eight samples per four-byte channel
++# strip. FFmpeg publishes one fewer sample than it allocated and decoded.
++proc xbox_channel in src:bytes dst:mutbytes channels:word channel:word count:word big:word job:word ok = err =
++  locals header:word lane:word at:word sample:word index:word dest:word past:word i:word packed?:word code:word first:word
++  shl header channels 2
++  shl lane channel 2
++  bytes.read sample src lane u16le ?
++  sext sample sample 16
++  add at lane 2
++  bytes.read index src at u16le ?
++  sext index index 16
++  call ima_valid_index job channel index ?
++  call adpcm_store_pcm dst 0 sample big ?
++  add lane lane header
++  shr past count 1
++  set i 0
++  set dest 2
++strip: lt i past else done
++  call stripe_byte src header lane i packed ?
++  and code packed 15
++  call ima_scaled_expand code 3 sample index ?
++  set first sample
++  shr code packed 4
++  drop packed
++  call ima_scaled_expand code 3 sample index ?
++  call adpcm_store_pair dst dest first sample big ?
++  add dest dest 4
++  add i i 1
++  jump strip
++done: return ok
++end
++
++proc wave_channel in src:bytes dst:mutbytes kind:word channels:word channel:word count:word big:word job:word ok = err =
++  locals depth?:word header:word lane:word index:word sample:word
++  locals sign:word key:word mask:word bit:word linear:word within:word end:word first?:word next?:word
++  locals code:word at:word left:word n:word written?:word stop:word
++  call wave_depth job depth ?
++  eq kind 34 -> sanyo wav
++sanyo: le 3 depth ?
++  le depth 5 ?
++  call sanyo_channel src dst channels channel count depth big ?
++  return ok
++wav:
++  le 2 depth ?
++  le depth 5 ?
++  shl lane channel 2
++  bytes.read sample src lane u16le ?
++  add at lane 2
++  bytes.read index src at u8 ?
++  call ima_valid_index job channel index ?
++  sext sample sample 16
++  shl header channels 2
++  eq depth 4 -> four variable
++four: eq big 0 else variable
++  sub n count 1
++  shr n n 1
++  mul n n channels
++  add n n header
++  call decode_ima_wav_plane src[0,n] dst channels channel written ?
++  return ok
++variable:
++  call adpcm_store_pcm dst 0 sample big ?
++  sub within depth 2
++  shl key 1 within
++  shl sign key 1
++  shl mask sign 1
++  sub mask mask 1
++  add lane lane header
++  set bit 0
++  set at 2
++  shl stop count 1
++loop:
++  lt at stop else done
++  shr linear bit 3
++  and within bit 7
++  call stripe_byte src header lane linear first ?
++  shr code first within
++  add end within depth
++  le end 8 -> extract cross
++cross:
++  add linear linear 1
++  call stripe_byte src header lane linear next ?
++  sub left 8 within
++  shl left next left
++  or code code left
++  drop next
++extract:
++  drop first
++  and code code mask
++  call ima_width_expand code key sign sample index 1 ?
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++  add bit bit depth
++  jump loop
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/yamaha.vive
+@@ -0,0 +1,126 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++
++private table yamaha_scale u16
++  230 230 230 230 307 409 512 614
++end
++
++proc yamaha_start in predictor:word step:word ok = err =
++  eq step 0 else ready
++  set predictor 0
++  set step 127
++ready: return ok
++end
++
++proc yamaha_next_step in step:word magnitude:word out?:word ok = out err =
++  locals scale:word next:word
++  set scale magnitude
++  call yamaha_scale scale ?
++  mul next step scale
++  shr next next 8
++  select.lt next next 127 127 next
++  select.lt out 24576 next 24576 next
++  return ok
++end
++
++proc yamaha_apply in magnitude:word sign:word predictor:word step:word ok = err =
++  locals delta:word negative:word next?:word
++  shl delta magnitude 1
++  add delta delta 1
++  mul delta delta step
++  shr delta delta 3
++  sub negative 0 delta
++  select.eq delta sign 0 delta negative
++  add predictor predictor delta
++  call adpcm_clip_signed predictor 0xffffffffffff8000 32767 ?
++  call yamaha_next_step step magnitude next ?
++  set step next
++  return ok
++end
++
++# Yamaha WAVE/SMAF uses a shared stereo byte, while Dreamcast AICA keeps
++# a contiguous run of bytes for each channel and two samples per byte.
++proc yamaha_shape in bytes:word kind:word channels:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals doubled:word n:word expected:word actual:word groups:word rem:word plane_count:word extent:word
++  lt 0 channels ?
++  le channels 2 ?
++  le bytes 0x3fffffff ?
++  shl doubled bytes 1
++  divmod expected rem doubled channels ?
++  eq kind 39 -> packed planar
++packed: set n expected
++  set actual bytes
++  set plane_count 1
++  shl extent doubled 1
++  jump ready
++planar: divmod groups rem bytes channels ?
++  shl n groups 1
++  mul actual groups channels
++  set plane_count channels
++  shl extent n 1
++ready: lt 0 n ?
++  set count n
++  set maximum expected
++  set used actual
++  set planes plane_count
++  set passes plane_count
++  set width extent
++  return ok
++end
++
++private proc yamaha_code in code:word predictor:word step:word ok = err =
++  locals magnitude:word sign:word
++  and magnitude code 7
++  and sign code 8
++  call yamaha_apply magnitude sign predictor step ?
++  return ok
++end
++
++proc yamaha_channel in src:bytes dst:mutbytes history:mutbytes kind:word channels:word channel:word count:word big:word ok = err =
++  locals at:word past:word dest:word pos:word second:word pred:word step:word right:word right_step:word byte:word code:word first:word stereo:word
++  shl pos channel 3
++  add second pos 4
++  bytes.read pred history pos u32le ?
++  sext pred pred 32
++  bytes.read step history second u32le ?
++  call yamaha_start pred step ?
++  set dest 0
++  set at 0
++  set stereo 0
++  set right 0
++  set right_step 0
++  eq kind 40 -> planar yamaha
++yamaha: eq channels 1 -> planar two
++two: set stereo 1
++  set past count
++  bytes.read right history 8 u32le ?
++  sext right right 32
++  bytes.read right_step history 12 u32le ?
++  call yamaha_start right right_step ?
++  jump pair
++planar: shr past count 1
++  mul at channel past
++  add past at past
++pair: bytes.read byte src at u8 ?
++  add at at 1
++  and code byte 15
++  call yamaha_code code pred step ?
++  set first pred
++  shr code byte 4
++  eq stereo 0 -> same other
++same: call yamaha_code code pred step ?
++  call adpcm_store_pair dst dest first pred big ?
++  jump advance
++other: call yamaha_code code right right_step ?
++  call adpcm_store_pair dst dest first right big ?
++advance: add dest dest 4
++  lt at past -> pair finish
++finish: and pred pred 0xffffffff
++  bytes.write history pos u32le pred ?
++  bytes.write history second u32le step ?
++  eq stereo 0 -> done save_right
++save_right: and right right 0xffffffff
++  bytes.write history 8 u32le right ?
++  bytes.write history 12 u32le right_step ?
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/zork.vive
+@@ -0,0 +1,79 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import continuous.vive
++
++# The index change is stored plus one to keep the table unsigned.
++private table zork_adjust u8
++  0 0 0 2 5 8 11 13
++end
++
++proc zork_shape in bytes:word channels:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals n:word rem:word length:word
++  lt 0 channels ?
++  le channels 2 ?
++  le bytes 0x3fffffff ?
++  divmod n rem bytes channels ?
++  lt 0 n ?
++  mul length n channels
++  set count n
++  set maximum n
++  set used length
++  set planes 1
++  shl width length 1
++  set passes 1
++  return ok
++end
++
++# Each selected fraction of the IMA step is rounded before it is added.
++private proc zork_sample in byte:word sample:word index:word ok = err =
++  locals step:word mask:word bit:word part:word delta:word sign:word negative:word move:word
++  set step index
++  call ima_step step ?
++  set delta 0
++  set mask 64
++fraction: and bit byte mask
++  select.eq part bit 0 0 step
++  add delta delta part
++  shr step step 1
++  shr mask mask 1
++  lt 0 mask -> fraction update
++update: and sign byte 128
++  sub negative 0 delta
++  select.eq delta sign 0 delta negative
++  add sample sample delta
++  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
++  shr move byte 4
++  and move move 7
++  call zork_adjust move ?
++  add index index move
++  sub index index 1
++  call adpcm_clip_signed index 0 88 ?
++  return ok
++end
++
++proc zork_channel in src:bytes dst:mutbytes history:mutbytes channels:word count:word big:word ok = err =
++  locals left?:word index?:word right?:word other?:word at:word dest:word past:word byte:word
++  call carry_load history 0 left index ?
++  mul past count channels
++  set at 0
++  set dest 0
++  eq channels 2 -> stereo mono
++mono: bytes.read byte src at u8 ?
++  call zork_sample byte left index ?
++  call adpcm_store_pcm dst dest left big ?
++  add at at 1
++  add dest dest 2
++  lt at past -> mono done
++stereo: call carry_load history 1 right other ?
++pair: bytes.read byte src at u8 ?
++  call zork_sample byte left index ?
++  add at at 1
++  bytes.read byte src at u8 ?
++  call zork_sample byte right other ?
++  call adpcm_store_pair dst dest left right big ?
++  add at at 1
++  add dest dest 4
++  lt at past -> pair save
++save: call carry_save history 1 right other ?
++done: call carry_save history 0 left index ?
++  return ok
++end
+--- a/ports/ffmpeg/adpcm_ima.vive
++++ b/ports/ffmpeg/adpcm_ima.vive
+@@ -1,19 +1,6 @@
+ import ../../core/std/byte_io.vive
+ 
+-# The 89 step sizes from IMA Digital Audio Working Group, Recommended Practices
+-# for Enhancing Digital Audio Compatibility in Multimedia Systems, rev. 3.00,
+-# section 6.1 (1992): https://www.cs.columbia.edu/~hgs/audio/dvi/IMA_ADPCM.pdf
+-private table ima_step u16
+-  7 8 9 10 11 12 13 14 16 17
+-  19 21 23 25 28 31 34 37 41 45
+-  50 55 60 66 73 80 88 97 107 118
+-  130 143 157 173 190 209 230 253 279 307
+-  337 371 408 449 494 544 598 658 724 796
+-  876 963 1060 1166 1282 1411 1552 1707 1878 2066
+-  2272 2499 2749 3024 3327 3660 4026 4428 4871 5358
+-  5894 6484 7132 7845 8630 9493 10442 11487 12635 13899
+-  15289 16818 18500 20350 22385 24623 27086 29794 32767
+-end
++import adpcm/ima_steps.vive
+ 
+ # Count the PCM from an entire WAVE data chunk without touching its packets.
+ # Both the declared block and the data length must be whole channel groups.
+@@ -52,23 +39,10 @@
+ # Bias the signed predictor by 32768 so clipping to [-32768,32767] becomes
+ # unsigned clipping to [0,65535]. The three shifts round independently.
+ private proc ima_nibble in predictor:word index:word code:word ok = err =
+-  locals step:word delta:word part:word flag:word magnitude:word sign:word
++  locals step:word delta:word part:word magnitude:word sign:word
+   set step index
+   call ima_step step else refused
+-  shr delta step 3
+-  and flag code 1
+-  shr part step 2
+-  mul part part flag
+-  add delta delta part
+-  shr flag code 1
+-  and flag flag 1
+-  shr part step 1
+-  mul part part flag
+-  add delta delta part
+-  shr flag code 2
+-  and flag flag 1
+-  mul part step flag
+-  add delta delta part
++  call ima_split_difference step code delta else refused
+   and sign code 8
+   eq sign 0 -> up down
+ up:
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))

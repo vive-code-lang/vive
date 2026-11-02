@@ -1,0 +1,359 @@
+{
+  "id": "n64-vadpcm",
+  "title": "Nintendo 64 VADPCM registered decoder on the author's four-predictor recording",
+  "scope": "Check all 12,848 PCM samples against the author's waveform. Count actual FFCodec callbacks on one, eight, 128 and 803 blocks and clock flush, direct decode and unref with preloaded packets. Keep the incorrect upstream waveform in a separate result group.",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "sources": {
+    "before": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "054c750602893f5524011c937f6a444080a3c17a",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_le.vive",
+        "core/std/bit_reader_short.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "core/std/signed_divmod.vive",
+        "ports/ffmpeg/adpcm/adpcm_exports.h",
+        "ports/ffmpeg/adpcm/afc.vive",
+        "ports/ffmpeg/adpcm/agm.vive",
+        "ports/ffmpeg/adpcm/amv.vive",
+        "ports/ffmpeg/adpcm/argo.vive",
+        "ports/ffmpeg/adpcm/argo_math.vive",
+        "ports/ffmpeg/adpcm/build.py",
+        "ports/ffmpeg/adpcm/cdxa.vive",
+        "ports/ffmpeg/adpcm/continuous.vive",
+        "ports/ffmpeg/adpcm/creative.vive",
+        "ports/ffmpeg/adpcm/cunning.vive",
+        "ports/ffmpeg/adpcm/dsp_predict.vive",
+        "ports/ffmpeg/adpcm/dtk.vive",
+        "ports/ffmpeg/adpcm/duck.vive",
+        "ports/ffmpeg/adpcm/ea_classic.vive",
+        "ports/ffmpeg/adpcm/ea_ima.vive",
+        "ports/ffmpeg/adpcm/ea_predictor.vive",
+        "ports/ffmpeg/adpcm/ea_series.vive",
+        "ports/ffmpeg/adpcm/extra_channel.vive",
+        "ports/ffmpeg/adpcm/frames.vive",
+        "ports/ffmpeg/adpcm/ima_scaled.vive",
+        "ports/ffmpeg/adpcm/ima_steps.vive",
+        "ports/ffmpeg/adpcm/math.vive",
+        "ports/ffmpeg/adpcm/maxis.vive",
+        "ports/ffmpeg/adpcm/moflex.vive",
+        "ports/ffmpeg/adpcm/movie_ima.vive",
+        "ports/ffmpeg/adpcm/n64.vive",
+        "ports/ffmpeg/adpcm/quicktime.vive",
+        "ports/ffmpeg/adpcm/radical.vive",
+        "ports/ffmpeg/adpcm/registered.patch",
+        "ports/ffmpeg/adpcm/samples.vive",
+        "ports/ffmpeg/adpcm/sanyo.vive",
+        "ports/ffmpeg/adpcm/shockwave.vive",
+        "ports/ffmpeg/adpcm/spu.vive",
+        "ports/ffmpeg/adpcm/thp.vive",
+        "ports/ffmpeg/adpcm/vive_adpcm_registered.h",
+        "ports/ffmpeg/adpcm/wave_ima.vive",
+        "ports/ffmpeg/adpcm/yamaha.vive",
+        "ports/ffmpeg/adpcm/zork.vive",
+        "ports/ffmpeg/adpcm_ima.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "before.patch"
+      ]
+    },
+    "cached": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "1c074d64c979fec338acf084ba8de425c7c59917",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_le.vive",
+        "core/std/bit_reader_short.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "core/std/signed_divmod.vive",
+        "ports/ffmpeg/adpcm/adpcm_exports.h",
+        "ports/ffmpeg/adpcm/afc.vive",
+        "ports/ffmpeg/adpcm/agm.vive",
+        "ports/ffmpeg/adpcm/amv.vive",
+        "ports/ffmpeg/adpcm/argo.vive",
+        "ports/ffmpeg/adpcm/argo_math.vive",
+        "ports/ffmpeg/adpcm/build.py",
+        "ports/ffmpeg/adpcm/cdxa.vive",
+        "ports/ffmpeg/adpcm/continuous.vive",
+        "ports/ffmpeg/adpcm/creative.vive",
+        "ports/ffmpeg/adpcm/cunning.vive",
+        "ports/ffmpeg/adpcm/dsp_predict.vive",
+        "ports/ffmpeg/adpcm/dtk.vive",
+        "ports/ffmpeg/adpcm/duck.vive",
+        "ports/ffmpeg/adpcm/ea_classic.vive",
+        "ports/ffmpeg/adpcm/ea_ima.vive",
+        "ports/ffmpeg/adpcm/ea_predictor.vive",
+        "ports/ffmpeg/adpcm/ea_series.vive",
+        "ports/ffmpeg/adpcm/extra_channel.vive",
+        "ports/ffmpeg/adpcm/frames.vive",
+        "ports/ffmpeg/adpcm/ima_scaled.vive",
+        "ports/ffmpeg/adpcm/ima_steps.vive",
+        "ports/ffmpeg/adpcm/math.vive",
+        "ports/ffmpeg/adpcm/maxis.vive",
+        "ports/ffmpeg/adpcm/moflex.vive",
+        "ports/ffmpeg/adpcm/movie_ima.vive",
+        "ports/ffmpeg/adpcm/n64.vive",
+        "ports/ffmpeg/adpcm/quicktime.vive",
+        "ports/ffmpeg/adpcm/radical.vive",
+        "ports/ffmpeg/adpcm/registered.patch",
+        "ports/ffmpeg/adpcm/samples.vive",
+        "ports/ffmpeg/adpcm/sanyo.vive",
+        "ports/ffmpeg/adpcm/shockwave.vive",
+        "ports/ffmpeg/adpcm/spu.vive",
+        "ports/ffmpeg/adpcm/thp.vive",
+        "ports/ffmpeg/adpcm/vive_adpcm_registered.h",
+        "ports/ffmpeg/adpcm/wave_ima.vive",
+        "ports/ffmpeg/adpcm/yamaha.vive",
+        "ports/ffmpeg/adpcm/zork.vive",
+        "ports/ffmpeg/adpcm_ima.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "before.patch",
+        "cached.patch"
+      ]
+    },
+    "r39": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "6df60cc2a3ff6295fa11b3bd33cbd06981737f13",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_le.vive",
+        "core/std/bit_reader_short.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "core/std/signed_divmod.vive",
+        "ports/ffmpeg/adpcm/adpcm_exports.h",
+        "ports/ffmpeg/adpcm/afc.vive",
+        "ports/ffmpeg/adpcm/agm.vive",
+        "ports/ffmpeg/adpcm/amv.vive",
+        "ports/ffmpeg/adpcm/argo.vive",
+        "ports/ffmpeg/adpcm/argo_math.vive",
+        "ports/ffmpeg/adpcm/build.py",
+        "ports/ffmpeg/adpcm/cdxa.vive",
+        "ports/ffmpeg/adpcm/continuous.vive",
+        "ports/ffmpeg/adpcm/creative.vive",
+        "ports/ffmpeg/adpcm/cunning.vive",
+        "ports/ffmpeg/adpcm/dsp_predict.vive",
+        "ports/ffmpeg/adpcm/dtk.vive",
+        "ports/ffmpeg/adpcm/duck.vive",
+        "ports/ffmpeg/adpcm/ea_classic.vive",
+        "ports/ffmpeg/adpcm/ea_ima.vive",
+        "ports/ffmpeg/adpcm/ea_predictor.vive",
+        "ports/ffmpeg/adpcm/ea_series.vive",
+        "ports/ffmpeg/adpcm/extra_channel.vive",
+        "ports/ffmpeg/adpcm/frames.vive",
+        "ports/ffmpeg/adpcm/ima_scaled.vive",
+        "ports/ffmpeg/adpcm/ima_steps.vive",
+        "ports/ffmpeg/adpcm/math.vive",
+        "ports/ffmpeg/adpcm/maxis.vive",
+        "ports/ffmpeg/adpcm/moflex.vive",
+        "ports/ffmpeg/adpcm/movie_ima.vive",
+        "ports/ffmpeg/adpcm/n64.vive",
+        "ports/ffmpeg/adpcm/quicktime.vive",
+        "ports/ffmpeg/adpcm/radical.vive",
+        "ports/ffmpeg/adpcm/registered.patch",
+        "ports/ffmpeg/adpcm/samples.vive",
+        "ports/ffmpeg/adpcm/sanyo.vive",
+        "ports/ffmpeg/adpcm/shockwave.vive",
+        "ports/ffmpeg/adpcm/spu.vive",
+        "ports/ffmpeg/adpcm/thp.vive",
+        "ports/ffmpeg/adpcm/vive_adpcm_registered.h",
+        "ports/ffmpeg/adpcm/wave_ima.vive",
+        "ports/ffmpeg/adpcm/yamaha.vive",
+        "ports/ffmpeg/adpcm/zork.vive",
+        "ports/ffmpeg/adpcm_ima.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "before.patch",
+        "cached.patch",
+        "r39.patch"
+      ]
+    },
+    "r40": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "258bbcbfa90e2c95676c1a2677ea14c7728a45f3",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_le.vive",
+        "core/std/bit_reader_short.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "core/std/signed_divmod.vive",
+        "ports/ffmpeg/adpcm/adpcm_exports.h",
+        "ports/ffmpeg/adpcm/afc.vive",
+        "ports/ffmpeg/adpcm/agm.vive",
+        "ports/ffmpeg/adpcm/amv.vive",
+        "ports/ffmpeg/adpcm/argo.vive",
+        "ports/ffmpeg/adpcm/argo_math.vive",
+        "ports/ffmpeg/adpcm/build.py",
+        "ports/ffmpeg/adpcm/cdxa.vive",
+        "ports/ffmpeg/adpcm/continuous.vive",
+        "ports/ffmpeg/adpcm/creative.vive",
+        "ports/ffmpeg/adpcm/cunning.vive",
+        "ports/ffmpeg/adpcm/dsp_predict.vive",
+        "ports/ffmpeg/adpcm/dtk.vive",
+        "ports/ffmpeg/adpcm/duck.vive",
+        "ports/ffmpeg/adpcm/ea_classic.vive",
+        "ports/ffmpeg/adpcm/ea_ima.vive",
+        "ports/ffmpeg/adpcm/ea_predictor.vive",
+        "ports/ffmpeg/adpcm/ea_series.vive",
+        "ports/ffmpeg/adpcm/extra_channel.vive",
+        "ports/ffmpeg/adpcm/frames.vive",
+        "ports/ffmpeg/adpcm/ima_scaled.vive",
+        "ports/ffmpeg/adpcm/ima_steps.vive",
+        "ports/ffmpeg/adpcm/math.vive",
+        "ports/ffmpeg/adpcm/maxis.vive",
+        "ports/ffmpeg/adpcm/moflex.vive",
+        "ports/ffmpeg/adpcm/movie_ima.vive",
+        "ports/ffmpeg/adpcm/n64.vive",
+        "ports/ffmpeg/adpcm/quicktime.vive",
+        "ports/ffmpeg/adpcm/radical.vive",
+        "ports/ffmpeg/adpcm/registered.patch",
+        "ports/ffmpeg/adpcm/samples.vive",
+        "ports/ffmpeg/adpcm/sanyo.vive",
+        "ports/ffmpeg/adpcm/shockwave.vive",
+        "ports/ffmpeg/adpcm/spu.vive",
+        "ports/ffmpeg/adpcm/thp.vive",
+        "ports/ffmpeg/adpcm/vive_adpcm_registered.h",
+        "ports/ffmpeg/adpcm/wave_ima.vive",
+        "ports/ffmpeg/adpcm/yamaha.vive",
+        "ports/ffmpeg/adpcm/zork.vive",
+        "ports/ffmpeg/adpcm_ima.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "before.patch",
+        "cached.patch",
+        "r39.patch"
+      ]
+    },
+    "compiler": {
+      "issuer": "9b503186"
+    },
+    "issuer-8c927433": {
+      "issuer": "8c927433"
+    },
+    "before-unification": {
+      "issuer": "b5df8260"
+    },
+    "after-unification": {
+      "issuer": "c6014b6e"
+    }
+  },
+  "compiler": "compiler",
+  "providers": [
+    "before",
+    "cached",
+    "r39",
+    "r40"
+  ],
+  "registration": {
+    "port": "adpcm",
+    "patch": "registered.patch",
+    "define": "CONFIG_LIBVIVE_ADPCM_DECODE",
+    "units": [
+      "libavcodec/adpcm"
+    ],
+    "archive": "libvive_adpcm_decode.a",
+    "required_imports": [
+      "vive_adpcm_flush_state"
+    ],
+    "native_arms": {
+      "corrected": {
+        "source": "before",
+        "patches": [
+          {
+            "study_file": "native-correction.patch"
+          }
+        ],
+        "units": [
+          "libavcodec/adpcm"
+        ]
+      }
+    }
+  },
+  "clients": {
+    "counter": "counter.c",
+    "resident": "resident.c"
+  },
+  "arms": {
+    "official-native": "official/native/ffmpeg",
+    "official-corrected": "official/corrected/ffmpeg",
+    "official-before": "official/before/ffmpeg",
+    "official-cached": "official/cached/ffmpeg",
+    "official-r39": "official/r39/ffmpeg",
+    "official-r40": "official/r40/ffmpeg",
+    "git-native": "git/native/ffmpeg",
+    "git-corrected": "git/corrected/ffmpeg",
+    "git-before": "git/before/ffmpeg",
+    "git-cached": "git/cached/ffmpeg",
+    "git-r39": "git/r39/ffmpeg",
+    "git-r40": "git/r40/ffmpeg"
+  },
+  "default_jobs": [
+    "official-author-one-resident"
+  ],
+  "recordings": {
+    "aifc": {
+      "url": "https://raw.githubusercontent.com/depp/vadpcm/413d52043a928c5fac066ccda1e69b73c7f7132b/tests/data/sfx1.vadpcm.aifc",
+      "sha256": "c69da811bcfe058c92c8bd57cdb602ca92b99a625171b61c77d65824ef684441"
+    },
+    "aiff": {
+      "url": "https://raw.githubusercontent.com/depp/vadpcm/413d52043a928c5fac066ccda1e69b73c7f7132b/tests/data/sfx1.pcm.aiff",
+      "sha256": "6a4d873410bca887dcf786000381d812914d0340b623c5c969e2ca93a873ceac"
+    }
+  },
+  "provider_compilers": {
+    "before": "issuer-8c927433",
+    "cached": "issuer-8c927433"
+  },
+  "sdk_profile": "game",
+  "client_flags": {
+    "resident": [
+      "-O3"
+    ]
+  },
+  "issuer_comparison": {
+    "provider": "r40",
+    "reference": "corrected"
+  }
+}

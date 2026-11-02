@@ -1,0 +1,511 @@
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -1,5 +1,14 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import storage
++
++# Unsigned magnitude, including 2^63 for the smallest signed 64-bit word.
++proc i64_magnitude in value:word magnitude?:word ok = magnitude err =
++  locals mask:word
++  sar mask value 63 64
++  xor magnitude value mask
++  sub magnitude magnitude mask
++  return ok
++end
+ 
+ # A sum of different signs always fits. With equal signs, the sum must keep
+ # that sign. Leave the output vacant when the mathematical sum overflows i64.
+@@ -27,6 +36,22 @@
+   return ok
+ end
+ 
++# Clamp subtraction to the signed word range. Only opposite signs can overflow.
++proc i64_saturating_sub in a:word b:word out?:word ok = out err =
++  locals value:word opposite:word changed:word sign:word
++  sub value a b
++  xor opposite a b
++  xor changed a value
++  and changed changed opposite
++  shr changed changed 63
++  eq changed 0 -> exact clamp
++clamp: shr sign a 63
++  add out 0x7fffffffffffffff sign
++  return ok
++exact: set out value
++  return ok
++end
++
+ # Sign-extend the low width bits of any word. A zero-width field is zero.
+ proc word_sign_extend in value:word width:word out?:word ok = out err =
+   locals shift:word shifted:word
+@@ -50,3 +75,40 @@
+   lt a b ?
+   return ok
+ end
++
++# Compare elapsed time with an unsigned duration across the entire signed clock range.
++proc i64_elapsed_lt in current:word start:word duration:word ok = err =
++  locals elapsed:word
++  call i64_lt current start -> before forward
++forward: sub elapsed current start
++  lt elapsed duration ?
++before: return ok
++end
++
++# Time left until start + duration, clipped to [0, INT64_MAX]. The endpoints
++# can span more than a signed word and the duration itself can be negative.
++proc i64_duration_remaining in current:word start:word duration:word left?:word ok = left err =
++  locals distance:word magnitude:word room:word
++  call i64_lt current start -> earlier later
++later: call i64_lt duration 0 -> zero elapsed
++elapsed: sub distance current start
++  le duration distance -> zero subtract
++subtract: sub left duration distance
++  return ok
++earlier: sub distance start current
++  call i64_lt duration 0 -> negative positive
++positive: sub room 0x7fffffffffffffff duration
++  le distance room -> sum high
++sum: add left distance duration
++  return ok
++negative: sub magnitude 0 duration
++  le distance magnitude -> zero difference
++difference: sub distance distance magnitude
++  le distance 0x7fffffffffffffff -> exact high
++exact: set left distance
++  return ok
++high: set left 0x7fffffffffffffff
++  return ok
++zero: set left 0
++  return ok
++end
+--- /dev/null
++++ b/core/std/signed_divmod.vive
+@@ -0,0 +1,21 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Divide two signed 64-bit words toward zero. The remainder follows the
++# dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
++proc signed_divmod in a:word b:word quotient?:word remainder?:word ok = quotient remainder err =
++  locals a_sign:word b_sign:word q_sign:word neg:word n:word d:word q:word r:word
++  sar a_sign a 63 64
++  sar b_sign b 63 64
++  sub neg 0 a
++  select.eq n a_sign 0 a neg
++  sub neg 0 b
++  select.eq d b_sign 0 b neg
++  divmod q r n d ?
++  xor q_sign a_sign b_sign
++  sub neg 0 q
++  select.eq quotient q_sign 0 q neg
++  sub neg 0 r
++  select.eq remainder a_sign 0 r neg
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/agm.vive
+@@ -0,0 +1,71 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ../../../core/std/byte_io.vive
++import ../../../core/std/signed_divmod.vive
++
++private table agm_scale u8
++  57 57 57 57 77 102 128 153
++end
++
++# A packet may start with a signed step. Both divisions round toward zero.
++private proc agm_code in code:word predictor:word step:word ok = err =
++  locals magnitude:word factor:word product:word delta?:word rem?:word sign:word negative:word next?:word
++  and magnitude code 7
++  shl product magnitude 1
++  add product product 1
++  mul product product step
++  call signed_divmod product 8 delta rem ?
++  drop rem
++  sub negative 0 delta
++  and sign code 8
++  select.eq delta sign 0 delta negative
++  add predictor predictor delta
++  call adpcm_clip_signed predictor 0xffffffffffff8001 32767 ?
++  set factor magnitude
++  call agm_scale factor ?
++  mul product step factor
++  call signed_divmod product 64 next rem ?
++  call adpcm_clip_signed next 127 24576 ?
++  set step next
++  return ok
++end
++
++proc agm_samples in src:bytes dst:mutbytes channels:word count:word big:word ok = err =
++  locals pred?:word step?:word right?:word right_step?:word header:word pos:word end:word dest:word pair:word code:word first:word
++  shl header channels 1
++  call read_i16_order src 0 0 pred ?
++  call read_i16_order src header 0 step ?
++  shl pos header 1
++  set dest 0
++  eq channels 1 -> mono stereo
++mono:
++  shr end count 1
++  add end end pos
++mono_pair:
++  bytes.read pair src pos u8 ?
++  and code pair 15
++  call agm_code code pred step ?
++  set first pred
++  shr code pair 4
++  call agm_code code pred step ?
++  call adpcm_store_pair dst dest first pred big ?
++  add dest dest 4
++  add pos pos 1
++  lt pos end -> mono_pair done
++stereo:
++  call read_i16_order src 2 0 right ?
++  add header header 2
++  call read_i16_order src header 0 right_step ?
++  add end pos count
++stereo_pair:
++  bytes.read pair src pos u8 ?
++  and code pair 15
++  call agm_code code pred step ?
++  shr code pair 4
++  call agm_code code right right_step ?
++  call adpcm_store_pair dst dest pred right big ?
++  add dest dest 4
++  add pos pos 1
++  lt pos end -> stereo_pair done
++done: return ok
++end
+--- a/ports/ffmpeg/adpcm/frames.vive
++++ b/ports/ffmpeg/adpcm/frames.vive
+@@ -12,6 +12,7 @@
+ import radical.vive
+ import continuous.vive
+ import movie_ima.vive
++import moflex.vive
+ import cdxa.vive
+ import wave_ima.vive
+ import spu.vive
+@@ -56,7 +57,13 @@
+ ea: lt 28 kind -> movie historical
+ movie:
+   lt 38 kind -> yamaha spu_test
+-yamaha: eq kind 44 -> n64 yamaha_zork
++yamaha: eq kind 47 -> packed moflex_test
++moflex_test: eq kind 46 -> moflex pda_test
++moflex: le channels 2 ?
++  set layout 1
++  jump init
++pda_test: eq kind 45 -> packed n64_test
++n64_test: eq kind 44 -> n64 yamaha_zork
+ n64: eq channels 1 ?
+   set layout 1
+   jump init
+@@ -394,7 +401,13 @@
+   eq kind 9 -> flash ea_kind
+ ea_kind: lt kind 13 -> ea newer
+ newer: lt 14 kind -> ima classic_or_xas
+-ima: eq kind 44 -> n64 acorn_test
++ima: eq kind 47 -> movie moflex_test
++moflex_test: eq kind 46 -> moflex pda_test
++moflex: drop carry_passes
++  call moflex_shape bytes channels count maximum used planes width carry_passes else malformed
++  jump allocate
++pda_test: eq kind 45 -> movie n64_test
++n64_test: eq kind 44 -> n64 acorn_test
+ n64: set with_extra 1
+   set carry_passes 1
+   call n64_shape bytes count maximum used planes width else malformed
+@@ -433,7 +446,7 @@
+ movie_test: lt 28 kind -> movie carried
+ movie:
+   drop carry_passes
+-  call movie_ima_shape bytes kind channels count maximum used planes width carry_passes else malformed
++  call movie_ima_shape bytes kind channels align count maximum used planes width carry_passes else malformed
+   jump allocate
+ carried: lt 22 kind -> continuous radial_test
+ continuous:
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/moflex.vive
+@@ -0,0 +1,59 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ima_scaled.vive
++import ../../../core/std/byte_io.vive
++
++# Each packet begins with a four-byte IMA header for every channel. Its
++# payload alternates 128-byte channel runs, each carrying 256 signed samples.
++proc moflex_shape in bytes:word channels:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals header:word body:word stride:word groups:word remainder:word
++  lt 0 channels ?
++  le channels 2 ?
++  le bytes 0x3fffffff ?
++  shl header channels 2
++  lt header bytes ?
++  sub body bytes header
++  shl stride channels 7
++  divmod groups remainder body stride ?
++  eq remainder 0 ?
++  shl count groups 8
++  set maximum count
++  set used bytes
++  set planes channels
++  shl width count 1
++  set passes channels
++  return ok
++end
++
++proc moflex_channel in src:bytes dst:mutbytes channels:word channel:word samples:word big:word job:word ok = err =
++  locals pos:word predictor?:word index:word stride:word group:word limit:word offset:word end:word pair:word nibble:word first:word
++  shl pos channel 2
++  bytes.read index src pos u16le ?
++  sext index index 16
++  call ima_valid_index job channel index ?
++  add pos pos 2
++  call read_i16_order src pos 0 predictor ?
++  shl group channel 7
++  shl pos channels 2
++  add group pos group
++  shl stride channels 7
++  shl limit samples 1
++  set offset 0
++subframe:
++  set pos group
++  add end pos 128
++pair_loop:
++  bytes.read pair src pos u8 ?
++  and nibble pair 15
++  call ima_scaled_expand nibble 3 predictor index ?
++  set first predictor
++  shr nibble pair 4
++  call ima_scaled_expand nibble 3 predictor index ?
++  call adpcm_store_pair dst offset first predictor big ?
++  add offset offset 4
++  add pos pos 1
++  lt pos end -> pair_loop finished_run
++finished_run:
++  add group group stride
++  lt offset limit -> subframe done
++done: return ok
++end
+--- a/ports/ffmpeg/adpcm/movie_ima.vive
++++ b/ports/ffmpeg/adpcm/movie_ima.vive
+@@ -4,15 +4,22 @@
+ 
+ # 4X Movie packs each channel into its own byte run. Funcom ISS and
+ # Loki SMJPEG put the left and right channel in opposite nibbles of a byte.
+-# Replay stores a little-endian header per channel and the left nibble first.
+-proc movie_ima_shape in bytes:word kind:word channels:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
+-  locals header:word body:word n:word rem:word pairs:word
++# Replay and Playdate both write little-endian channel headers. Playdate
++# uses the QuickTime nibble expansion and starts each mono byte at the high nibble.
++proc movie_ima_shape in bytes:word kind:word channels:word align:word count?:word maximum?:word used?:word planes?:word width?:word passes?:word ok = count maximum used planes width passes err =
++  locals header:word body:word n:word rem:word pairs:word size:word
+   lt 0 channels ?
+   le channels 2 ?
+-  le bytes 0x3fffffff ?
++  set size bytes
++  eq kind 45 -> block extent
++block:
++  select.eq size align 0 bytes align
++  select.lt size size bytes size bytes
++extent:
++  le size 0x3fffffff ?
+   shl header channels 2
+-  lt header bytes ?
+-  sub body bytes header
++  lt header size ?
++  sub body size header
+   shl n body 1
+   divmod n rem n channels ?
+   eq kind 29 -> separate packed
+@@ -30,7 +37,7 @@
+ packed:
+   set maximum n
+   set count n
+-  set used bytes
++  set used size
+   set planes 1
+   shl width body 2
+   set passes 1
+@@ -39,8 +46,8 @@
+ 
+ private foreign trusted nounwind proc movie_bad_step c ff_vive_adpcm_amv_step in job:word index:word ok = err =
+ 
+-private proc movie_ima_header in src:bytes kind:word channels:word channel:word job:word pred?:word idx?:word ok = pred idx err =
+-  locals base:word offset:word sample?:word index?:word
++private proc movie_ima_header in src:bytes kind:word channels:word channel:word scale:word job:word pred?:word idx?:word ok = pred idx err =
++  locals base:word offset:word big:word sample?:word index?:word
+   eq kind 29 -> split interleaved
+ split:
+   shl base channel 1
+@@ -52,15 +59,15 @@
+ interleaved:
+   shl base channel 2
+   add offset base 2
+-  eq kind 31 -> loki iss
+-loki:
+-  call read_i16_order src base 1 sample ?
++  select.eq big kind 31 1 0
++  call read_i16_order src base big sample ?
++  eq scale 0 -> split_index iss
++split_index:
+   bytes.read index src offset u8 ?
+   le index 88 -> valid unnamed_index
+ unnamed_index: call movie_bad_step job index -> bad bad
+ bad: return err
+ iss:
+-  call read_i16_order src base 0 sample ?
+   eq kind 42 -> acorn index_word
+ acorn: bytes.read index src offset u8 ?
+   jump named_index
+@@ -72,21 +79,22 @@
+   return ok
+ end
+ 
+-private proc movie_ima_expand in kind:word code:word pred:word idx:word ok = err =
+-  locals scale:word
+-  eq kind 31 -> loki scaled
+-loki:
++private proc movie_ima_expand in scale:word code:word pred:word idx:word ok = err =
++  eq scale 0 -> separate scaled
++separate:
+   call ima_split_expand code pred idx ?
+   return ok
+ scaled:
+-  select.eq scale kind 29 4 3
+   call ima_scaled_expand code scale pred idx ?
+   return ok
+ end
+ 
+ proc movie_ima_samples in src:bytes dst:mutbytes kind:word channels:word channel:word samples:word big:word job:word ok = err =
+-  locals left?:word li?:word right?:word ri?:word pos:word offset:word stop:word byte:word n0:word n1:word hi:word lo:word first:word right_channel:word
+-  call movie_ima_header src kind channels channel job left li ?
++  locals left?:word li?:word right?:word ri?:word pos:word offset:word stop:word byte:word n0:word n1:word hi:word lo:word first:word right_channel:word scale:word
++  select.eq scale kind 29 4 3
++  select.eq scale kind 31 0 scale
++  select.eq scale kind 45 0 scale
++  call movie_ima_header src kind channels channel scale job left li ?
+   shl pos channels 2
+   set offset 0
+   shl stop samples 1
+@@ -99,7 +107,7 @@
+ packed:
+   eq channel 0 ?
+   eq channels 2 -> stereo mono
+-mono: eq kind 31 -> high_first low_first
++mono: eq scale 0 -> high_first low_first
+ low_first:
+   set hi 0
+   jump order
+@@ -111,17 +119,17 @@
+   add pos pos 1
+   shr n0 byte hi
+   and n0 n0 15
+-  call movie_ima_expand kind n0 left li ?
++  call movie_ima_expand scale n0 left li ?
+   set first left
+   shr n1 byte lo
+   and n1 n1 15
+-  call movie_ima_expand kind n1 left li ?
++  call movie_ima_expand scale n1 left li ?
+   call adpcm_store_pair dst offset first left big ?
+   add offset offset 4
+   lt offset stop -> one_channel done
+ stereo:
+   set right_channel 1
+-  call movie_ima_header src kind channels right_channel job right ri ?
++  call movie_ima_header src kind channels right_channel scale job right ri ?
+   shl stop stop 1
+   select.eq hi kind 42 0 4
+   sub lo 4 hi
+@@ -132,8 +140,8 @@
+   and n0 n0 15
+   shr n1 byte lo
+   and n1 n1 15
+-  call movie_ima_expand kind n0 left li ?
+-  call movie_ima_expand kind n1 right ri ?
++  call movie_ima_expand scale n0 left li ?
++  call movie_ima_expand scale n1 right ri ?
+   call adpcm_store_pair dst offset left right big ?
+   add offset offset 4
+   lt offset stop -> two done
+--- a/ports/ffmpeg/adpcm/registered.patch
++++ b/ports/ffmpeg/adpcm/registered.patch
+@@ -27,7 +27,7 @@
+ +    CONFIG_ADPCM_EA_R1_DECODER || CONFIG_ADPCM_EA_R2_DECODER || CONFIG_ADPCM_EA_R3_DECODER || CONFIG_ADPCM_EA_DECODER || CONFIG_ADPCM_EA_XAS_DECODER || CONFIG_ADPCM_IMA_EA_EACS_DECODER || CONFIG_ADPCM_IMA_EA_SEAD_DECODER || CONFIG_ADPCM_IMA_AMV_DECODER || CONFIG_ADPCM_AFC_DECODER || CONFIG_ADPCM_DTK_DECODER || CONFIG_ADPCM_THP_DECODER || CONFIG_ADPCM_THP_LE_DECODER || CONFIG_ADPCM_IMA_RAD_DECODER || \
+ +    CONFIG_ADPCM_IMA_APC_DECODER || CONFIG_ADPCM_IMA_SSI_DECODER || CONFIG_ADPCM_IMA_APM_DECODER || CONFIG_ADPCM_IMA_ALP_DECODER || CONFIG_ADPCM_IMA_WS_DECODER || CONFIG_ADPCM_IMA_QT_DECODER || \
+ +    CONFIG_ADPCM_4XM_DECODER || CONFIG_ADPCM_IMA_ISS_DECODER || CONFIG_ADPCM_IMA_SMJPEG_DECODER || CONFIG_ADPCM_XA_DECODER || \
+-+    CONFIG_ADPCM_IMA_WAV_DECODER || CONFIG_ADPCM_SANYO_DECODER || CONFIG_ADPCM_ARGO_DECODER || CONFIG_ADPCM_IMA_CUNNING_DECODER || CONFIG_ADPCM_IMA_XBOX_DECODER || CONFIG_ADPCM_PSX_DECODER || CONFIG_ADPCM_YAMAHA_DECODER || CONFIG_ADPCM_AICA_DECODER || CONFIG_ADPCM_ZORK_DECODER || CONFIG_ADPCM_IMA_ACORN_DECODER || CONFIG_ADPCM_IMA_ESCAPE_DECODER || CONFIG_ADPCM_N64_DECODER)
+++    CONFIG_ADPCM_IMA_WAV_DECODER || CONFIG_ADPCM_SANYO_DECODER || CONFIG_ADPCM_ARGO_DECODER || CONFIG_ADPCM_IMA_CUNNING_DECODER || CONFIG_ADPCM_IMA_XBOX_DECODER || CONFIG_ADPCM_PSX_DECODER || CONFIG_ADPCM_YAMAHA_DECODER || CONFIG_ADPCM_AICA_DECODER || CONFIG_ADPCM_ZORK_DECODER || CONFIG_ADPCM_IMA_ACORN_DECODER || CONFIG_ADPCM_IMA_ESCAPE_DECODER || CONFIG_ADPCM_N64_DECODER || CONFIG_ADPCM_IMA_PDA_DECODER || CONFIG_ADPCM_IMA_MOFLEX_DECODER || CONFIG_ADPCM_AGM_DECODER)
+ +#include <vive_adpcm_registered.h>
+ +#endif
+ +
+@@ -78,7 +78,8 @@
+ -ADPCM_DECODER(ADPCM_AFC,         adpcm_afc,         "ADPCM Nintendo Gamecube AFC")
+ +ADPCM_OWNED(ADPCM_4XM,         adpcm_4xm,         "ADPCM 4X Movie", vive_adpcm_fourxm_init)
+ +ADPCM_OWNED(ADPCM_AFC,         adpcm_afc,         "ADPCM Nintendo Gamecube AFC", vive_adpcm_afc_init)
+- ADPCM_DECODER(ADPCM_AGM,         adpcm_agm,         "ADPCM AmuseGraphics Movie")
++-ADPCM_DECODER(ADPCM_AGM,         adpcm_agm,         "ADPCM AmuseGraphics Movie")
+++ADPCM_OWNED(ADPCM_AGM,         adpcm_agm,         "ADPCM AmuseGraphics Movie", vive_adpcm_agm_init)
+ -ADPCM_DECODER(ADPCM_AICA,        adpcm_aica,        "ADPCM Yamaha AICA")
+ +ADPCM_OWNED(ADPCM_AICA,        adpcm_aica,        "ADPCM Yamaha AICA", vive_adpcm_aica_init)
+ -ADPCM_DECODER(ADPCM_ARGO,        adpcm_argo,        "ADPCM Argonaut Games")
+@@ -126,11 +127,13 @@
+ -ADPCM_DECODER(ADPCM_IMA_ISS,     adpcm_ima_iss,     "ADPCM IMA Funcom ISS")
+ +ADPCM_OWNED(ADPCM_IMA_ISS,     adpcm_ima_iss,     "ADPCM IMA Funcom ISS", vive_adpcm_iss_init)
+  ADPCM_DECODER(ADPCM_IMA_MAGIX,   adpcm_ima_magix,   "ADPCM IMA Magix")
+- ADPCM_DECODER(ADPCM_IMA_MOFLEX,  adpcm_ima_moflex,  "ADPCM IMA MobiClip MOFLEX")
++-ADPCM_DECODER(ADPCM_IMA_MOFLEX,  adpcm_ima_moflex,  "ADPCM IMA MobiClip MOFLEX")
+++ADPCM_OWNED(ADPCM_IMA_MOFLEX,  adpcm_ima_moflex,  "ADPCM IMA MobiClip MOFLEX", vive_adpcm_moflex_init)
+  ADPCM_DECODER(ADPCM_IMA_MTF,     adpcm_ima_mtf,     "ADPCM IMA Capcom's MT Framework")
+ -ADPCM_DECODER(ADPCM_IMA_OKI,     adpcm_ima_oki,     "ADPCM IMA Dialogic OKI")
+ +ADPCM_OWNED(ADPCM_IMA_OKI,     adpcm_ima_oki,     "ADPCM IMA Dialogic OKI", vive_adpcm_oki_init)
+- ADPCM_DECODER(ADPCM_IMA_PDA,     adpcm_ima_pda,     "ADPCM IMA PlayDate")
++-ADPCM_DECODER(ADPCM_IMA_PDA,     adpcm_ima_pda,     "ADPCM IMA PlayDate")
+++ADPCM_OWNED(ADPCM_IMA_PDA,     adpcm_ima_pda,     "ADPCM IMA PlayDate", vive_adpcm_pda_init)
+ -ADPCM_DECODER(ADPCM_IMA_QT,      adpcm_ima_qt,      "ADPCM IMA QuickTime")
+ -ADPCM_DECODER(ADPCM_IMA_RAD,     adpcm_ima_rad,     "ADPCM IMA Radical")
+ -ADPCM_DECODER(ADPCM_IMA_SSI,     adpcm_ima_ssi,     "ADPCM IMA Simon & Schuster Interactive")
+--- a/ports/ffmpeg/adpcm/samples.vive
++++ b/ports/ffmpeg/adpcm/samples.vive
+@@ -13,6 +13,8 @@
+ import radical.vive
+ import quicktime.vive
+ import movie_ima.vive
++import moflex.vive
++import agm.vive
+ import cdxa.vive
+ import wave_ima.vive
+ import argo.vive
+@@ -180,7 +182,17 @@
+   le samples 0x7fffffff ?
+   lt kind 10 -> scalar_count ea
+ ea: lt 14 kind -> ea_ima classic_or_planar
+-ea_ima: eq kind 42 -> movie escape_test
++ea_ima: eq kind 47 -> agm moflex_test
++agm: mul size samples channels
++  shl size size 1
++  call agm_samples src dst[0,size] channels samples big ?
++  return ok
++moflex_test: eq kind 46 -> moflex pda_test
++moflex: shl size samples 1
++  call moflex_channel src dst[0,size] channels channel samples big job ?
++  return ok
++pda_test: eq kind 45 -> movie acorn_test
++acorn_test: eq kind 42 -> movie escape_test
+ escape_test: eq kind 43 -> carried zork_test
+ zork_test: eq kind 41 -> zork newer_movie
+ zork: mul size samples channels
+--- a/ports/ffmpeg/adpcm/vive_adpcm_registered.h
++++ b/ports/ffmpeg/adpcm/vive_adpcm_registered.h
+@@ -102,6 +102,9 @@
+ VIVE_ADPCM_INIT(acorn, 42)
+ VIVE_ADPCM_INIT(escape, 43)
+ VIVE_ADPCM_INIT(n64, 44)
++VIVE_ADPCM_INIT(pda, 45)
++VIVE_ADPCM_INIT(moflex, 46)
++VIVE_ADPCM_INIT(agm, 47)
+ #undef VIVE_ADPCM_INIT
+ 
+ static av_cold int vive_adpcm_block_init(AVCodecContext *ctx, unsigned kind)

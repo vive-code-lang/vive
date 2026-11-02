@@ -198,6 +198,42 @@
     }
   },
   {
+    "id": "ffmpeg-port-n64-vadpcm",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/study.json",
+    "title": "Nintendo 64 VADPCM registered decoder on the author's four-predictor recording",
+    "metrics": [
+      "registered_codec_instructions",
+      "resident_elapsed_ns",
+      "resident_cpu_ns",
+      "complete_output_bytes",
+      "matched_pre_post_ratio",
+      "historical_clang_o3_ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/results/samples.jsonl.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/ISSUER_COMPARISON.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/issuer_pair.py",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/results/issuer-pair.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/results/issuer-pair-samples.jsonl.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/member_probe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/results/member-substitution.json"
+    ],
+    "cases": [],
+    "scope": "Check all 12,848 PCM samples against the author's waveform. Count actual FFCodec callbacks on one, eight, 128 and 803 blocks and clock flush, direct decode and unref with preloaded packets. Keep the incorrect upstream waveform in a separate result group.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-n64-vadpcm"
+      ]
+    }
+  },
+  {
     "id": "ffmpeg-port-g726-format",
     "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726-format/study.json",
     "title": "Raw G.726 demuxer packet custody on the original Axis radio recording",

@@ -1,0 +1,30 @@
+--- a/libavcodec/adpcm.c
++++ b/libavcodec/adpcm.c
+@@ -2676,7 +2676,7 @@
+             scale = (buf[0] >> 4) & 0xF;
+             index = (buf[0] >> 0) & 0xF;
+             scale = 1 << scale;
+-            index = FFMIN(index, 8);
++            if (index >= 8) return AVERROR_INVALIDDATA;
+ 
+             for (int i = 0, j = 0; i < 16; i += 2, j++) {
+                 int n0 = (buf[j+1] >> 4) & 0xF;
+@@ -2700,15 +2700,15 @@
+                     unsigned delta = 0;
+ 
+                     for (int o = 0; o < order; o++)
+-                        delta += coefs[o*8 + i] * hist[(8 - order) + o];
++                        delta += coefs[16*index + o*8 + i] * hist[(8 - order) + o];
+ 
+                     for (int k = i-1; k > -1; k--) {
+                         for (int o = 1; o < order; o++)
+-                            delta += sf_codes[(i-1) - k] * (unsigned)coefs[(o*8) + k];
++                            delta += sf_codes[(i-1) - k] * (unsigned)coefs[16*index + (o*8) + k];
+                     }
+ 
+                     sample = sf_codes[i] * 2048;
+-                    sample = (int)(sample + delta) / 2048;
++                    sample = (int)(sample + delta) >> 11;
+                     sample = av_clip_int16(sample);
+                     sf_out[i] = sample;
+                 }

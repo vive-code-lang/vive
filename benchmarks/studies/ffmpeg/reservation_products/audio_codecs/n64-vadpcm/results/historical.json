@@ -1,0 +1,518 @@
+{
+  "scope": "Original developer measurements and qualification records. Fresh measurements are in xeon-8573c.json. Historical timing groups are summarized at the original receiver boundary.",
+  "records": {
+    "git-git-n64-decoder.tar.gz/instructions/result.json": [
+      {
+        "arm": "stock",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          9048,
+          9048
+        ]
+      },
+      {
+        "arm": "stock",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          659745,
+          659745
+        ]
+      },
+      {
+        "arm": "native-index-and-floor",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          8956,
+          8956
+        ]
+      },
+      {
+        "arm": "native-index-and-floor",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          588272,
+          588272
+        ]
+      },
+      {
+        "arm": "selected",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          10626,
+          10626
+        ]
+      },
+      {
+        "arm": "selected",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          2333787,
+          2333787
+        ]
+      }
+    ],
+    "official-official-n64-decoder.tar.gz/instructions/result.json": [
+      {
+        "arm": "stock",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          9048,
+          9048
+        ]
+      },
+      {
+        "arm": "stock",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          659745,
+          659745
+        ]
+      },
+      {
+        "arm": "native-index-and-floor",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          8956,
+          8956
+        ]
+      },
+      {
+        "arm": "native-index-and-floor",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          588272,
+          588272
+        ]
+      },
+      {
+        "arm": "selected",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          10626,
+          10626
+        ]
+      },
+      {
+        "arm": "selected",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          2333787,
+          2333787
+        ]
+      }
+    ],
+    "optimized-git-git-n64-window.tar.gz/instructions/result.json": [
+      {
+        "arm": "stock",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          9041,
+          9041
+        ]
+      },
+      {
+        "arm": "stock",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          659731,
+          659731
+        ]
+      },
+      {
+        "arm": "native-index-and-floor",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          8949,
+          8949
+        ]
+      },
+      {
+        "arm": "native-index-and-floor",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          588258,
+          588258
+        ]
+      },
+      {
+        "arm": "selected",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          8677,
+          8677
+        ]
+      },
+      {
+        "arm": "selected",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          769541,
+          769541
+        ]
+      }
+    ],
+    "optimized-official-official-n64-window.tar.gz/instructions/result.json": [
+      {
+        "arm": "stock",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          9041,
+          9041
+        ]
+      },
+      {
+        "arm": "stock",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          659731,
+          659731
+        ]
+      },
+      {
+        "arm": "native-index-and-floor",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          8949,
+          8949
+        ]
+      },
+      {
+        "arm": "native-index-and-floor",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          588258,
+          588258
+        ]
+      },
+      {
+        "arm": "selected",
+        "workload": "one-9-byte-block",
+        "packets": [
+          9
+        ],
+        "pcm": 32,
+        "full_callback_Ir": [
+          8677,
+          8677
+        ]
+      },
+      {
+        "arm": "selected",
+        "workload": "complete-author-file-two-AVPackets",
+        "packets": [
+          4095,
+          3132
+        ],
+        "pcm": 25696,
+        "full_callback_Ir": [
+          769541,
+          769541
+        ]
+      }
+    ],
+    "dedicated-8-9-elapsed/pcm-n64-clock-1c074d64/observed-8-9/measure/result.json": {
+      "group_counts": {
+        "one": 7,
+        "whole": 7
+      },
+      "ratios": {
+        "one": {
+          "stock_cpu_ns_each": {
+            "median": 1.0009082811393142,
+            "range": [
+              0.9698278696752265,
+              1.0287331839861122
+            ],
+            "values": [
+              0.9698278696752265,
+              1.0052070660372767,
+              1.0102112816689521,
+              1.0009082811393142,
+              0.9911168041784906,
+              0.9950109518920154,
+              1.0287331839861122
+            ]
+          },
+          "stock_wall_ns_each": {
+            "median": 1.0007568844742174,
+            "range": [
+              0.9691192276105953,
+              1.028831916456106
+            ],
+            "values": [
+              0.9691192276105953,
+              1.0050171208908827,
+              1.0102088899409019,
+              1.0007568844742174,
+              0.9911978628527142,
+              0.9948232262010802,
+              1.028831916456106
+            ]
+          },
+          "corrected_cpu_ns_each": {
+            "median": 0.9814436329341771,
+            "range": [
+              0.9600273115297413,
+              1.0159503318557839
+            ],
+            "values": [
+              0.9806292200502754,
+              0.9600273115297413,
+              0.9979422154457467,
+              1.0071359068706371,
+              0.9768944722827221,
+              0.9814436329341771,
+              1.0159503318557839
+            ]
+          },
+          "corrected_wall_ns_each": {
+            "median": 0.9813497669410693,
+            "range": [
+              0.9600471206209282,
+              1.0160477564928747
+            ],
+            "values": [
+              0.9804859693178474,
+              0.9600471206209282,
+              0.9979218271519994,
+              1.0071262898561624,
+              0.976961369407868,
+              0.9813497669410693,
+              1.0160477564928747
+            ]
+          },
+          "before_cpu_ns_each": {
+            "median": 0.7425092562032083,
+            "range": [
+              0.7238761289089167,
+              0.7531704485105176
+            ],
+            "values": [
+              0.7238761289089167,
+              0.7425092562032083,
+              0.7487241692792856,
+              0.7531704485105176,
+              0.7380553830706424,
+              0.7369229089306533,
+              0.7477959001609681
+            ]
+          },
+          "before_wall_ns_each": {
+            "median": 0.7425830674452237,
+            "range": [
+              0.7238793897686776,
+              0.7531504217102732
+            ],
+            "values": [
+              0.7238793897686776,
+              0.7425830674452237,
+              0.7487425684507287,
+              0.7531504217102732,
+              0.7381836367616946,
+              0.7369328205242276,
+              0.7478509317214939
+            ]
+          }
+        },
+        "whole": {
+          "stock_cpu_ns_each": {
+            "median": 1.0362516694547892,
+            "range": [
+              1.0063882645869433,
+              1.0646305561855478
+            ],
+            "values": [
+              1.0443312755212855,
+              1.0646305561855478,
+              1.023282155897393,
+              1.0362516694547892,
+              1.0063882645869433,
+              1.048807399968717,
+              1.0344294927579694
+            ]
+          },
+          "stock_wall_ns_each": {
+            "median": 1.036279556206327,
+            "range": [
+              1.0063421323210953,
+              1.064617662768487
+            ],
+            "values": [
+              1.044375635450625,
+              1.064617662768487,
+              1.0233551046238867,
+              1.036279556206327,
+              1.0063421323210953,
+              1.0487825852520978,
+              1.0343560228327506
+            ]
+          },
+          "corrected_cpu_ns_each": {
+            "median": 1.0228205402205797,
+            "range": [
+              1.004742892567737,
+              1.0693267938509112
+            ],
+            "values": [
+              1.0270662136712758,
+              1.0693267938509112,
+              1.009439633499078,
+              1.0185504308160163,
+              1.004742892567737,
+              1.0423555452922324,
+              1.0228205402205797
+            ]
+          },
+          "corrected_wall_ns_each": {
+            "median": 1.022827579799094,
+            "range": [
+              1.0047327851474424,
+              1.0691788850699648
+            ],
+            "values": [
+              1.0270034463317503,
+              1.0691788850699648,
+              1.0095164263902616,
+              1.0186179636442096,
+              1.0047327851474424,
+              1.0423193856808148,
+              1.022827579799094
+            ]
+          },
+          "before_cpu_ns_each": {
+            "median": 0.28899789038252155,
+            "range": [
+              0.28243033128893813,
+              0.30289227520780077
+            ],
+            "values": [
+              0.29029978622597336,
+              0.30289227520780077,
+              0.28612856176846463,
+              0.28899789038252155,
+              0.28243033128893813,
+              0.29169768442913313,
+              0.28789194662526113
+            ]
+          },
+          "before_wall_ns_each": {
+            "median": 0.2890700267208739,
+            "range": [
+              0.2824656800486472,
+              0.3029293180785337
+            ],
+            "values": [
+              0.29035382337358767,
+              0.3029293180785337,
+              0.28620126516513716,
+              0.2890700267208739,
+              0.2824656800486472,
+              0.291747176068822,
+              0.2879381265361082
+            ]
+          }
+        }
+      },
+      "complete": true
+    }
+  }
+}

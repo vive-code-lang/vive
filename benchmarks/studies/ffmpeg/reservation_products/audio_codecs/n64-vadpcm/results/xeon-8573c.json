@@ -1,0 +1,967 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "default_seconds": 0.683,
+  "shared_sdk_preparation_seconds": 21.313,
+  "qualified_jobs": 24,
+  "qualified_arm_outputs": 72,
+  "timed_observations": 144,
+  "batches": [
+    {
+      "name": "n64-full-v2",
+      "seconds": 33.399,
+      "cpu": 92,
+      "warmups": 0,
+      "jobs": 24
+    }
+  ],
+  "jobs": {
+    "official-author-one-instructions": {
+      "reference": "corrected",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 32,
+        "before": 32,
+        "cached": 32,
+        "r39": 32,
+        "r40": 32
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "guest_instructions": 9156.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 303105668.5,
+          "child_cpu_ns": 302814000.0
+        },
+        "before": {
+          "guest_instructions": 10812.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 301629517.5,
+          "child_cpu_ns": 301369000.0
+        },
+        "cached": {
+          "guest_instructions": 8863.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 302325818.0,
+          "child_cpu_ns": 302057500.0
+        },
+        "r39": {
+          "guest_instructions": 8863.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 302397937.5,
+          "child_cpu_ns": 301925500.0
+        },
+        "r40": {
+          "guest_instructions": 8863.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 301312118.5,
+          "child_cpu_ns": 301069000.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 1.180865,
+        "cached": 0.967999,
+        "r39": 0.967999,
+        "r40": 0.967999
+      }
+    },
+    "official-author-one-resident": {
+      "reference": "corrected",
+      "metric": "operation_ns",
+      "units": 128,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 32,
+        "before": 32,
+        "cached": 32,
+        "r39": 32,
+        "r40": 32
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "operation_ns": 54215.0,
+          "operation_cpu_ns": 53050.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33011003.5,
+          "child_cpu_ns": 32833000.0
+        },
+        "before": {
+          "operation_ns": 67676.5,
+          "operation_cpu_ns": 66550.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33038564.5,
+          "child_cpu_ns": 32845500.0
+        },
+        "cached": {
+          "operation_ns": 54180.5,
+          "operation_cpu_ns": 53100.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33079430.0,
+          "child_cpu_ns": 32873500.0
+        },
+        "r39": {
+          "operation_ns": 54336.0,
+          "operation_cpu_ns": 53200.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 32941039.0,
+          "child_cpu_ns": 32730500.0
+        },
+        "r40": {
+          "operation_ns": 53080.0,
+          "operation_cpu_ns": 51950.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33079467.0,
+          "child_cpu_ns": 32845500.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 1.248298,
+        "cached": 0.999364,
+        "r39": 1.002232,
+        "r40": 0.979065
+      }
+    },
+    "official-upstream-one-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 32
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 9238.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 304524722.5,
+          "child_cpu_ns": 304263000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "official-upstream-one-resident": {
+      "reference": "native",
+      "metric": "operation_ns",
+      "units": 128,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 32
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "operation_ns": 65750.5,
+          "operation_cpu_ns": 64600.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33052409.0,
+          "child_cpu_ns": 32848000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "official-author-eight-instructions": {
+      "reference": "corrected",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 256,
+        "before": 256,
+        "cached": 256,
+        "r39": 256,
+        "r40": 256
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "guest_instructions": 13986.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 298624648.0,
+          "child_cpu_ns": 298379000.0
+        },
+        "before": {
+          "guest_instructions": 30832.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 299014373.0,
+          "child_cpu_ns": 298786000.0
+        },
+        "cached": {
+          "guest_instructions": 15247.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 297351090.0,
+          "child_cpu_ns": 297122500.0
+        },
+        "r39": {
+          "guest_instructions": 15247.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 302296027.5,
+          "child_cpu_ns": 301854000.0
+        },
+        "r40": {
+          "guest_instructions": 15247.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 298149228.0,
+          "child_cpu_ns": 297901500.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 2.20449,
+        "cached": 1.090162,
+        "r39": 1.090162,
+        "r40": 1.090162
+      }
+    },
+    "official-upstream-eight-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 256
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 14635.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 299419571.5,
+          "child_cpu_ns": 299142500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "official-author-128-instructions": {
+      "reference": "corrected",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 4096,
+        "before": 4096,
+        "cached": 4096,
+        "r39": 4096,
+        "r40": 4096
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "guest_instructions": 100611.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 301412102.5,
+          "child_cpu_ns": 301133500.0
+        },
+        "before": {
+          "guest_instructions": 377857.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 300103004.0,
+          "child_cpu_ns": 299860000.0
+        },
+        "cached": {
+          "guest_instructions": 128512.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 298759181.0,
+          "child_cpu_ns": 298350000.0
+        },
+        "r39": {
+          "guest_instructions": 128512.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 301009650.0,
+          "child_cpu_ns": 300753500.0
+        },
+        "r40": {
+          "guest_instructions": 128512.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 302289063.0,
+          "child_cpu_ns": 301822500.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 3.755623,
+        "cached": 1.277316,
+        "r39": 1.277316,
+        "r40": 1.277316
+      }
+    },
+    "official-upstream-128-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 4096
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 110980.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 303871556.0,
+          "child_cpu_ns": 303591500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "official-author-whole-instructions": {
+      "reference": "corrected",
+      "metric": "guest_instructions",
+      "units": 2,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 25696,
+        "before": 25696,
+        "cached": 25696,
+        "r39": 25696,
+        "r40": 25696
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "guest_instructions": 592491.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 302132819.0,
+          "child_cpu_ns": 301838500.0
+        },
+        "before": {
+          "guest_instructions": 2333973.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 307865535.5,
+          "child_cpu_ns": 307595000.0
+        },
+        "cached": {
+          "guest_instructions": 769727.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 307093709.0,
+          "child_cpu_ns": 306698500.0
+        },
+        "r39": {
+          "guest_instructions": 769727.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 309109293.5,
+          "child_cpu_ns": 308811500.0
+        },
+        "r40": {
+          "guest_instructions": 769727.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 306699862.0,
+          "child_cpu_ns": 306069000.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 3.939255,
+        "cached": 1.299137,
+        "r39": 1.299137,
+        "r40": 1.299137
+      }
+    },
+    "official-author-whole-resident": {
+      "reference": "corrected",
+      "metric": "operation_ns",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 25696,
+        "before": 25696,
+        "cached": 25696,
+        "r39": 25696,
+        "r40": 25696
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "operation_ns": 168543.5,
+          "operation_cpu_ns": 167400.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33394438.0,
+          "child_cpu_ns": 33202000.0
+        },
+        "before": {
+          "operation_ns": 529820.0,
+          "operation_cpu_ns": 528750.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33191395.0,
+          "child_cpu_ns": 32999500.0
+        },
+        "cached": {
+          "operation_ns": 169243.5,
+          "operation_cpu_ns": 168150.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33278374.0,
+          "child_cpu_ns": 33085500.0
+        },
+        "r39": {
+          "operation_ns": 171135.0,
+          "operation_cpu_ns": 169950.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33595330.5,
+          "child_cpu_ns": 33399000.0
+        },
+        "r40": {
+          "operation_ns": 174656.0,
+          "operation_cpu_ns": 173600.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33671003.0,
+          "child_cpu_ns": 33472500.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 3.143521,
+        "cached": 1.004153,
+        "r39": 1.015376,
+        "r40": 1.036267
+      }
+    },
+    "official-upstream-whole-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 2,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 25696
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 657536.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 306340968.5,
+          "child_cpu_ns": 306058500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "official-upstream-whole-resident": {
+      "reference": "native",
+      "metric": "operation_ns",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 25696
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "operation_ns": 171435.5,
+          "operation_cpu_ns": 170300.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33361586.5,
+          "child_cpu_ns": 33149500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "git-author-one-instructions": {
+      "reference": "corrected",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 32,
+        "before": 32,
+        "cached": 32,
+        "r39": 32,
+        "r40": 32
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "guest_instructions": 9156.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 298118653.0,
+          "child_cpu_ns": 297831500.0
+        },
+        "before": {
+          "guest_instructions": 10812.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 298824345.0,
+          "child_cpu_ns": 298587000.0
+        },
+        "cached": {
+          "guest_instructions": 8863.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 299313718.5,
+          "child_cpu_ns": 299076000.0
+        },
+        "r39": {
+          "guest_instructions": 8863.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 299586028.5,
+          "child_cpu_ns": 299328000.0
+        },
+        "r40": {
+          "guest_instructions": 8863.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 300138734.0,
+          "child_cpu_ns": 299576000.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 1.180865,
+        "cached": 0.967999,
+        "r39": 0.967999,
+        "r40": 0.967999
+      }
+    },
+    "git-author-one-resident": {
+      "reference": "corrected",
+      "metric": "operation_ns",
+      "units": 128,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 32,
+        "before": 32,
+        "cached": 32,
+        "r39": 32,
+        "r40": 32
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "operation_ns": 55343.5,
+          "operation_cpu_ns": 53750.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 34746255.5,
+          "child_cpu_ns": 34318500.0
+        },
+        "before": {
+          "operation_ns": 66373.0,
+          "operation_cpu_ns": 65200.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33215418.5,
+          "child_cpu_ns": 33026500.0
+        },
+        "cached": {
+          "operation_ns": 54327.0,
+          "operation_cpu_ns": 53250.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33098224.0,
+          "child_cpu_ns": 32878000.0
+        },
+        "r39": {
+          "operation_ns": 53415.5,
+          "operation_cpu_ns": 52300.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33093218.5,
+          "child_cpu_ns": 32891000.0
+        },
+        "r40": {
+          "operation_ns": 55745.5,
+          "operation_cpu_ns": 54600.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 33112804.0,
+          "child_cpu_ns": 32934000.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 1.199292,
+        "cached": 0.981633,
+        "r39": 0.965163,
+        "r40": 1.007264
+      }
+    },
+    "git-upstream-one-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 32
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 9245.0,
+          "verified_bytes": 32.0,
+          "wall_ns": 337194455.0,
+          "child_cpu_ns": 303735500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "git-upstream-one-resident": {
+      "reference": "native",
+      "metric": "operation_ns",
+      "units": 128,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 32
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "operation_ns": 60128.0,
+          "operation_cpu_ns": 59200.0,
+          "packets": 128.0,
+          "received_bytes": 32.0,
+          "wall_ns": 45653746.0,
+          "child_cpu_ns": 34873000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "git-author-eight-instructions": {
+      "reference": "corrected",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 256,
+        "before": 256,
+        "cached": 256,
+        "r39": 256,
+        "r40": 256
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "guest_instructions": 13986.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 299756103.5,
+          "child_cpu_ns": 299458500.0
+        },
+        "before": {
+          "guest_instructions": 30832.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 300017046.5,
+          "child_cpu_ns": 299710000.0
+        },
+        "cached": {
+          "guest_instructions": 15247.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 300406668.0,
+          "child_cpu_ns": 300113000.0
+        },
+        "r39": {
+          "guest_instructions": 15247.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 300647701.0,
+          "child_cpu_ns": 300188000.0
+        },
+        "r40": {
+          "guest_instructions": 15247.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 300479606.5,
+          "child_cpu_ns": 299976000.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 2.20449,
+        "cached": 1.090162,
+        "r39": 1.090162,
+        "r40": 1.090162
+      }
+    },
+    "git-upstream-eight-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 256
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 14642.0,
+          "verified_bytes": 256.0,
+          "wall_ns": 302486523.0,
+          "child_cpu_ns": 302216500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "git-author-128-instructions": {
+      "reference": "corrected",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 4096,
+        "before": 4096,
+        "cached": 4096,
+        "r39": 4096,
+        "r40": 4096
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "guest_instructions": 100611.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 298535875.0,
+          "child_cpu_ns": 298029000.0
+        },
+        "before": {
+          "guest_instructions": 377857.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 300655436.5,
+          "child_cpu_ns": 300421000.0
+        },
+        "cached": {
+          "guest_instructions": 128512.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 299659023.0,
+          "child_cpu_ns": 299417000.0
+        },
+        "r39": {
+          "guest_instructions": 128512.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 298634331.0,
+          "child_cpu_ns": 298377000.0
+        },
+        "r40": {
+          "guest_instructions": 128512.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 299811288.5,
+          "child_cpu_ns": 299569000.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 3.755623,
+        "cached": 1.277316,
+        "r39": 1.277316,
+        "r40": 1.277316
+      }
+    },
+    "git-upstream-128-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 1,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 4096
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 110987.0,
+          "verified_bytes": 4096.0,
+          "wall_ns": 304373606.5,
+          "child_cpu_ns": 304121000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "git-author-whole-instructions": {
+      "reference": "corrected",
+      "metric": "guest_instructions",
+      "units": 2,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 25696,
+        "before": 25696,
+        "cached": 25696,
+        "r39": 25696,
+        "r40": 25696
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "guest_instructions": 592491.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 301413951.0,
+          "child_cpu_ns": 301135000.0
+        },
+        "before": {
+          "guest_instructions": 2333973.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 305320748.5,
+          "child_cpu_ns": 305060500.0
+        },
+        "cached": {
+          "guest_instructions": 769727.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 302271977.0,
+          "child_cpu_ns": 302011500.0
+        },
+        "r39": {
+          "guest_instructions": 769727.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 301294171.0,
+          "child_cpu_ns": 301042000.0
+        },
+        "r40": {
+          "guest_instructions": 769727.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 301969672.5,
+          "child_cpu_ns": 301722000.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 3.939255,
+        "cached": 1.299137,
+        "r39": 1.299137,
+        "r40": 1.299137
+      }
+    },
+    "git-author-whole-resident": {
+      "reference": "corrected",
+      "metric": "operation_ns",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "corrected": 25696,
+        "before": 25696,
+        "cached": 25696,
+        "r39": 25696,
+        "r40": 25696
+      },
+      "rounds": 2,
+      "median": {
+        "corrected": {
+          "operation_ns": 169635.5,
+          "operation_cpu_ns": 168550.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 34083979.5,
+          "child_cpu_ns": 33903000.0
+        },
+        "before": {
+          "operation_ns": 527621.5,
+          "operation_cpu_ns": 526450.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33492388.5,
+          "child_cpu_ns": 33345500.0
+        },
+        "cached": {
+          "operation_ns": 169614.5,
+          "operation_cpu_ns": 168450.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33260660.0,
+          "child_cpu_ns": 33036000.0
+        },
+        "r39": {
+          "operation_ns": 170512.5,
+          "operation_cpu_ns": 169450.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33266842.0,
+          "child_cpu_ns": 33096000.0
+        },
+        "r40": {
+          "operation_ns": 173052.5,
+          "operation_cpu_ns": 172100.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33315635.5,
+          "child_cpu_ns": 33090500.0
+        }
+      },
+      "ratio_to_reference": {
+        "corrected": 1.0,
+        "before": 3.110325,
+        "cached": 0.999876,
+        "r39": 1.00517,
+        "r40": 1.020143
+      }
+    },
+    "git-upstream-whole-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 2,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 25696
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 657550.0,
+          "verified_bytes": 25696.0,
+          "wall_ns": 307240984.5,
+          "child_cpu_ns": 306971500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    },
+    "git-upstream-whole-resident": {
+      "reference": "native",
+      "metric": "operation_ns",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 25696
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "operation_ns": 171722.5,
+          "operation_cpu_ns": 170550.0,
+          "packets": 8.0,
+          "received_bytes": 25696.0,
+          "wall_ns": 33336272.0,
+          "child_cpu_ns": 33166000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0
+      }
+    }
+  },
+  "empty_shared_cache_cohort": {
+    "family": "n64-vadpcm",
+    "fresh_build_status": 0,
+    "fresh_build_seconds": 549.0946833956987,
+    "cpu_affinity": "32-39",
+    "default_status": 0,
+    "default_seconds": 0.7257216591387987,
+    "initial_default_status": 0,
+    "prepared_default_seconds": 0.6789442338049412
+  }
+}
