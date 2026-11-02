@@ -1,0 +1,93 @@
+--- a/row.c
++++ b/row.c
+@@ -3,6 +3,57 @@
+ #include "ieee.h"
+ 
+ 
++
++static inline bool diagnostic_prefix(uint64_t *restrict a0, uint64_t *restrict a1, uint64_t *restrict a2, uint64_t *restrict a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint32_t *restrict a8, uint32_t *restrict a9, uint64_t *restrict a10, uint64_t *restrict a11, uint64_t *restrict a12, uint64_t *restrict a13) {
++  uint64_t s14;
++  uint64_t s15;
++  uint64_t s16;
++  uint64_t s17;
++  uint64_t s18;
++  uint64_t s19;
++  uint32_t s20;
++  uint32_t s21;
++  uint32_t s22;
++  uint32_t s23;
++  uint32_t s24;
++  uint32_t s25;
++  uint32_t s26;
++  uint32_t s27;
++  goto L0;
++L0: s14 = (*a7) - (*a0); goto L1;
++L1: s16 = (*a4) - (*a3); goto L2;
++L2: s16 = s16 << (UINT64_C(1) & 63); goto L3;
++L3: s16 = s16 + s14; goto L4;
++L4: s16 = s16 - (*a5); goto L5;
++L5: s16 = s16 + (*a2); goto L6;
++L6: s15 = (*a6) - (*a1); goto L7;
++L7: s15 = s15 << (UINT64_C(1) & 63); goto L8;
++L8: s15 = s15 + s14; goto L9;
++L9: s15 = s15 + (*a5); goto L10;
++L10: s15 = s15 - (*a2); goto L11;
++L11: { const uint64_t word = s15; int64_t signed_word; (memcpy)(&signed_word, &word, sizeof word); s17 = UINT64_C(0) - word; s18 = vv_select(word < s17, word, s17); s20 = vv_ieee_bits32((float)(int32_t)signed_word) & UINT32_C(2147483647); goto L14; }
++ s18 = vv_select(s15 < s17, s15, s17); goto L13;
++L13: s20 = vv_ieee_bits32((float)s18); goto L14;
++L14: { const uint64_t word = s16; int64_t signed_word; (memcpy)(&signed_word, &word, sizeof word); s17 = UINT64_C(0) - word; s18 = vv_select(word < s17, word, s17); s21 = vv_ieee_bits32((float)(int32_t)signed_word) & UINT32_C(2147483647); goto L17; }
++ s18 = vv_select(s16 < s17, s16, s17); goto L16;
++L16: s21 = vv_ieee_bits32((float)s18); goto L17;
++L17: s22 = vv_ieee_bits32(vv_ieee_f32(s20) * vv_ieee_f32(s20)); goto L18;
++L18: if ((*a10) == UINT64_C(0)) goto L19; goto L22;
++L19: s23 = vv_ieee_bits32(vv_ieee_f32(s21) * vv_ieee_f32(s21)); goto L20;
++L20: s24 = vv_ieee_bits32(vv_ieee_f32(s22) + vv_ieee_f32(s23)); goto L21;
++L21: goto L23;
++L22: s24 = vv_ieee_bits32(fmaf(vv_ieee_f32(s21), vv_ieee_f32(s21), vv_ieee_f32(s22))); goto L23;
++L23: s25 = vv_ieee_bits32(sqrtf(vv_ieee_f32(s24))); goto L24;
++L24: if ((*a10) == UINT64_C(0)) goto L25; goto L28;
++L25: s26 = vv_ieee_bits32(vv_ieee_f32(s25) * vv_ieee_f32((*a8))); goto L26;
++L26: s27 = vv_ieee_bits32(vv_ieee_f32(s26) + vv_ieee_f32((*a9))); goto L27;
++L27: goto L29;
++L28: s27 = vv_ieee_bits32(fmaf(vv_ieee_f32(s25), vv_ieee_f32((*a8)), vv_ieee_f32((*a9)))); goto L29;
++L29: s19 = s27; goto L30;
++L30: *a13 = s19; goto L31;
++L31: return true;
++L32: return false;
++}
+ 
+ static inline bool vv_p_0(const vv_bytes *a0, const vv_bytes *a1, const vv_bytes *a2, const vv_mutbytes *a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint64_t *restrict a8);
+ static inline bool vv_p_1(const vv_bytes *a0, const vv_bytes *a1, const vv_bytes *a2, const vv_mutbytes *a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint64_t *restrict a8, uint64_t *restrict a9, uint64_t *restrict a10, uint64_t *restrict a11, uint64_t *restrict a12);
+@@ -307,7 +358,31 @@
+ L52: return false;
+ 
+ #if !defined(__OPTIMIZE_SIZE__)
+-L6_byte_6: if (s13 < s14) goto L7_byte_6; goto L51;
++L6_byte_6:
++if (s13 < s14 && s14 - s13 >= 4 && *a11 <= UINT8_MAX &&
++    (s26 & 0x7fffffffU) < 0x7f800000U && (s27 & 0x7fffffffU) < 0x7f800000U) {
++    uint64_t raw[4];
++    for (unsigned lane = 0; lane < 4; ++lane) {
++        uint64_t sample0 = a0->data[*a4 + lane];
++uint64_t sample1 = a0->data[*a5 + lane];
++uint64_t sample2 = a0->data[*a6 + lane];
++uint64_t sample3 = a1->data[*a4 + lane];
++uint64_t sample4 = a1->data[*a6 + lane];
++uint64_t sample5 = a2->data[*a4 + lane];
++uint64_t sample6 = a2->data[*a5 + lane];
++uint64_t sample7 = a2->data[*a6 + lane];
++        uint64_t unsigned_lane = s13 + lane < s15;
++        diagnostic_prefix(&sample0, &sample1, &sample2, &sample3, &sample4, &sample5, &sample6, &sample7, &s26, &s27, a12, &unsigned_lane, a11, &raw[lane]);
++    }
++    for (unsigned lane = 0; lane < 4; ++lane) {
++        uint64_t unsigned_lane = s13 + lane < s15, value;
++        if (!vv_p_3(&raw[lane], a11, &unsigned_lane, &value) || value > UINT8_MAX) goto L52;
++        a3->data[s13+lane] = (uint8_t)value;
++    }
++    s13 += 4; *a4 += 4; *a5 += 4; *a6 += 4;
++    goto L6_byte_6;
++}
++if (s13 < s14) goto L7_byte_6; goto L51;
+ L7_byte_6: goto L8_byte_6;
+ L8_byte_6: s18 = (*a0).data[(*a4)]; goto L9_byte_6;
+ L9_byte_6: s19 = (*a0).data[(*a5)]; goto L10_byte_6;

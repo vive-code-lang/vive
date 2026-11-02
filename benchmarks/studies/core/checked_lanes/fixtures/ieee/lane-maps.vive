@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+private proc root32 in sample:word ok = err =
+  locals x:f32 result:f32
+  fp.from_bits x sample ?
+  fp.sqrt result x
+  fp.bits sample result
+  return ok
+end
+
+private proc root64 in sample:word ok = err =
+  locals x:f64 result:f64
+  fp.from_bits x sample
+  fp.sqrt result x
+  fp.bits sample result
+  return ok
+end
+
+private proc chain32 in sample:word bias:word ok = err =
+  locals x:f32 b:f32 neg:f32 sum:f32 scaled:f32 mixed:f32 answer:f32
+  fp.from_bits x sample ?
+  fp.from_bits b bias ?
+  fp.neg neg x
+  fp.add sum x b
+  fp.mul scaled sum sum
+  fp.fma mixed neg neg scaled
+  fp.sqrt answer mixed
+  fp.bits sample answer
+  return ok
+end
+
+private proc quotient64 in sample:word context:word ok = err =
+  locals x:f64 y:f64 sum:f64 difference:f64 ratio:f64 answer:f64
+  fp.from_bits x sample
+  fp.from_bits y context
+  fp.add sum x y
+  fp.sub difference x y
+  fp.div ratio sum difference
+  fp.neg answer ratio
+  fp.bits sample answer
+  return ok
+end
+
+private proc dead_flag in sample:word ok = err =
+  locals x:f32 zero:f32 unobserved:f32
+  fp.from_bits x sample ?
+  fp.from_bits zero 0 ?
+  fp.div unobserved x zero
+  fp.bits sample x
+  return ok
+end
+
+private proc refusing in sample:word ok = err =
+  locals x:f32 result:f32
+  lt sample 0x80000000 ?
+  fp.from_bits x sample ?
+  fp.sqrt result x
+  fp.bits sample result
+  return ok
+end
+
+map roots32 u32le u32le root32
+map roots64 u64le u64le root64
+map inplace32 inplace u32le root32
+map chain u32le u32le chain32 with word
+map quotient u64le u64le quotient64 with word
+map dead u32le u32le dead_flag
+map refused u32le u32le refusing

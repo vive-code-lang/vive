@@ -1,0 +1,55 @@
+import storage
+
+private proc gate in bits:word mode:word out?:word ok = out err =
+  locals part:word
+  lt bits 0x3f000000 -> tail upper
+upper:
+  lt bits 0x41000000 -> central tail
+central:
+  shr part bits 23
+  xor part part mode
+  and part part 255
+  add out part 0
+  return ok
+tail:
+  eq mode 255 -> refused fixed
+fixed:
+  set out 7
+  return ok
+refused:
+  return err
+end
+
+private proc transformed in a:word b:word scale:f32 gain:f32 bias:f32 mode:word out?:word ok = out err =
+  locals difference:word opposite:word distance:word raw:word
+  locals x:f32 factor:f32 total:f32 root:f32
+  sub difference a b
+  sub opposite 0 difference
+  select.le distance difference opposite difference opposite
+  fp.of_word x distance
+  fp.mul factor x scale
+  fp.fma total factor gain bias
+  fp.sqrt root total
+  fp.bits raw root
+  call gate raw mode out ?
+  return ok
+end
+
+proc mapped in a:bytes b:bytes dst:mutbytes count:word scale_bits:word gain_bits:word bias_bits:word mode:word ok = err =
+  locals pos:word x:word y:word out?:word scale:f32 gain:f32 bias:f32
+  fp.from_bits scale scale_bits ?
+  fp.from_bits gain gain_bits ?
+  fp.from_bits bias bias_bits ?
+  set pos 0
+loop:
+  lt pos count else done
+  bytes.load x a pos ?
+  bytes.load y b pos ?
+  call transformed x y scale gain bias mode out ?
+  bytes.store dst pos out ?
+  drop out
+  add pos pos 1
+  jump loop
+done:
+  return ok
+end

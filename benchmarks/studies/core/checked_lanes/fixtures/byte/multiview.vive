@@ -1,0 +1,29 @@
+import storage
+
+private proc sum_unless in a:word b:word reject:word value?:word ok = value err =
+  eq a reject -> refused add_values
+add_values:
+  add value a b
+  return ok
+refused:
+  return err
+end
+
+proc combine in left:bytes right:bytes output:mutbytes x:word y:word pos:word stop:word reject:word ok = err =
+  locals a:word b:word value?:word
+next:
+  lt pos stop else done
+  bytes.load a left x ?
+  bytes.load b right y ?
+  call sum_unless a b reject value ?
+  bytes.store output pos value ?
+  drop value
+  add x x 1
+  add y y 1
+  add pos pos 1
+  jump next
+done:
+  return ok
+refused:
+  return err
+end

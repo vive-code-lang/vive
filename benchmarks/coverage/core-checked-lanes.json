@@ -1,0 +1,261 @@
+[
+  {
+    "id": "core-sobel-magnitude-lanes",
+    "source": "benchmarks/studies/core/checked_lanes/history.json.gz",
+    "title": "Sobel magnitude on original and packed lanes",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "marked native Callgrind Ir",
+      "guest instructions per element or interior pixel",
+      "complete native outcome and output witness"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/history.json.gz",
+      "benchmarks/studies/core/checked_lanes/issuer-sources.json.gz",
+      "benchmarks/studies/core/checked_lanes/README.md"
+    ],
+    "cases": [],
+    "scope": "The original HD source, the first packed compiler and its four-lane emitted-C treatment use the same fused magnitude and checked stock pixels. The recorded study contains 6 instruction observations. Both frozen compiler revisions and applicable independent C++/Rust controls are selectable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/run.py",
+        "core-sobel-magnitude-lanes"
+      ]
+    }
+  },
+  {
+    "id": "core-sobel-stencil-policies",
+    "source": "benchmarks/studies/core/checked_lanes/history.json.gz",
+    "title": "Checked Sobel stencil widths and fission",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "marked native Callgrind Ir",
+      "guest instructions per element or interior pixel",
+      "complete native outcome and output witness"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/history.json.gz",
+      "benchmarks/studies/core/checked_lanes/issuer-sources.json.gz",
+      "benchmarks/studies/core/checked_lanes/README.md"
+    ],
+    "cases": [],
+    "scope": "The first experimental compiler, final stencil issuer and four retained generated-C substitutions preserve fused binary32 output while changing integer gradient width and loop placement. The recorded study contains 12 instruction observations. Both frozen compiler revisions and applicable independent C++/Rust controls are selectable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/run.py",
+        "core-sobel-stencil-policies"
+      ]
+    }
+  },
+  {
+    "id": "core-sobel-fma-dispatch",
+    "source": "benchmarks/studies/core/checked_lanes/history.json.gz",
+    "title": "Sobel FMA lowering and runtime CPU dispatch",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "marked native Callgrind Ir",
+      "guest instructions per element or interior pixel",
+      "complete native outcome and output witness",
+      "emulated process outcome",
+      "named FMA helper entry",
+      "usable CPU feature mask"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/history.json.gz",
+      "benchmarks/studies/core/checked_lanes/issuer-sources.json.gz",
+      "benchmarks/studies/core/checked_lanes/README.md"
+    ],
+    "cases": [],
+    "scope": "The actual forced/generic targets run across the held, first and corrected FMA feature gates. Optional QEMU controls test usable AVX and XSAVE across the three original runtime linkages. The recorded study contains 16 instruction observations. Both frozen compiler revisions and applicable independent C++/Rust controls are selectable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/run.py",
+        "core-sobel-fma-dispatch"
+      ]
+    }
+  },
+  {
+    "id": "core-sobel-word-sinks",
+    "source": "benchmarks/studies/core/checked_lanes/history.json.gz",
+    "title": "Checked Sobel word sinks and hosted lane dispatch",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "marked native Callgrind Ir",
+      "guest instructions per element or interior pixel",
+      "complete native outcome and output witness"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/history.json.gz",
+      "benchmarks/studies/core/checked_lanes/issuer-sources.json.gz",
+      "benchmarks/studies/core/checked_lanes/README.md"
+    ],
+    "cases": [],
+    "scope": "The held, projected, packed and hosted word sinks use the original target-specific compiler roles and all complete HD interior bytes. Two original cut-compiler records recur in the stencil policy packet. The recorded study contains 26 instruction observations. Both frozen compiler revisions and applicable independent C++/Rust controls are selectable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/run.py",
+        "core-sobel-word-sinks"
+      ]
+    }
+  },
+  {
+    "id": "core-sobel-libm-policy",
+    "source": "benchmarks/studies/core/checked_lanes/history.json.gz",
+    "title": "Checked Sobel rows with observable libm state",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "marked native Callgrind Ir",
+      "guest instructions per element or interior pixel",
+      "complete native outcome and output witness",
+      "complete output and refusal prefix",
+      "errno",
+      "MXCSR",
+      "x87",
+      "floating-point exceptions"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/history.json.gz",
+      "benchmarks/studies/core/checked_lanes/issuer-sources.json.gz",
+      "benchmarks/studies/core/checked_lanes/README.md"
+    ],
+    "cases": [],
+    "scope": "Generic and FMA GNU math-errno targets compare the held, strict-libm and joined compiler roles. The optional functional panel restores status, full destination, errno, exceptions, MXCSR and x87. The recorded study contains 16 instruction observations. Both frozen compiler revisions and applicable independent C++/Rust controls are selectable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/run.py",
+        "core-sobel-libm-policy"
+      ]
+    }
+  },
+  {
+    "id": "core-ieee-map-lanes",
+    "source": "benchmarks/studies/core/checked_lanes/history.json.gz",
+    "title": "Finite and refused IEEE maps under packed and scalar lowering",
+    "components": [
+      "core"
+    ],
+    "metrics": [
+      "marked native Callgrind Ir",
+      "guest instructions per element or interior pixel",
+      "complete native outcome and output witness"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/history.json.gz",
+      "benchmarks/studies/core/checked_lanes/issuer-sources.json.gz",
+      "benchmarks/studies/core/checked_lanes/README.md"
+    ],
+    "cases": [],
+    "scope": "The full 16 \u00d7 8,192-element profile restores all seven roots, captured state, NaN placements and real sqrt32 controls. Separate f32 and f64 observations preserve their source semantics. The recorded study contains 104 instruction observations. Both frozen compiler revisions and applicable independent C++/Rust controls are selectable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/run.py",
+        "core-ieee-map-lanes"
+      ]
+    }
+  },
+  {
+    "id": "core-checked-byte-lanes",
+    "source": "benchmarks/studies/core/checked_lanes/history.json.gz",
+    "title": "Guarded two-view byte sums and FFmpeg XOR lanes",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "marked native Callgrind Ir",
+      "guest instructions per element or interior pixel",
+      "complete native outcome and output witness"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/history.json.gz",
+      "benchmarks/studies/core/checked_lanes/issuer-sources.json.gz",
+      "benchmarks/studies/core/checked_lanes/README.md"
+    ],
+    "cases": [],
+    "scope": "The original checked sum and blend sources run on complete rows from the gray input and stock Sobel oracle. Whole-image XOR includes authentic FFmpeg C, SSE2 and AVX2 controls. The recorded study contains 22 instruction observations. Both frozen compiler revisions and applicable independent C++/Rust controls are selectable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/run.py",
+        "core-checked-byte-lanes"
+      ]
+    }
+  }
+]

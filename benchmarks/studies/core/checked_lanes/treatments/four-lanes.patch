@@ -1,0 +1,48 @@
+--- a/row.c
++++ b/row.c
+@@ -4,6 +4,14 @@
+ 
+ 
+ 
++#if defined(__FMA__) && defined(__SSE4_1__)
++#include <immintrin.h>
++static inline __m128i diagnostic_four_bytes(const uint8_t *p) {
++    uint32_t w;
++    (memcpy)(&w,p,sizeof w);
++    return _mm_cvtepu8_epi32(_mm_cvtsi32_si128((int)w));
++}
++#endif
+ static inline bool vv_p_0(const vv_bytes *a0, const vv_bytes *a1, const vv_bytes *a2, const vv_mutbytes *a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint64_t *restrict a8);
+ static inline bool vv_p_1(const vv_bytes *a0, const vv_bytes *a1, const vv_bytes *a2, const vv_mutbytes *a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint64_t *restrict a8, uint64_t *restrict a9, uint64_t *restrict a10, uint64_t *restrict a11, uint64_t *restrict a12);
+ static inline bool vv_p_2(uint64_t *restrict a0, uint64_t *restrict a1, uint64_t *restrict a2, uint64_t *restrict a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint32_t *restrict a8, uint32_t *restrict a9, uint64_t *restrict a10, uint64_t *restrict a11, uint64_t *restrict a12, uint64_t *restrict a13);
+@@ -307,7 +315,29 @@
+ L52: return false;
+ 
+ #if !defined(__OPTIMIZE_SIZE__)
+-L6_byte_6: if (s13 < s14) goto L7_byte_6; goto L51;
++L6_byte_6:
++#if defined(__FMA__) && defined(__SSE4_1__)
++  if ((*a7)==1 && (*a12)==1 && (*a11)<=UINT8_MAX && s13<s15 && s15-s13>=4) {
++    __m128i a=diagnostic_four_bytes(a0->data+(*a4)), b=diagnostic_four_bytes(a0->data+(*a5)), c=diagnostic_four_bytes(a0->data+(*a6));
++    __m128i d=diagnostic_four_bytes(a1->data+(*a4)), f=diagnostic_four_bytes(a1->data+(*a6));
++    __m128i g=diagnostic_four_bytes(a2->data+(*a4)), h=diagnostic_four_bytes(a2->data+(*a5)), i=diagnostic_four_bytes(a2->data+(*a6));
++    __m128i base=_mm_sub_epi32(i,a);
++    __m128i gx=_mm_add_epi32(_mm_add_epi32(_mm_slli_epi32(_mm_sub_epi32(h,b),1),base),_mm_sub_epi32(g,c));
++    __m128i gy=_mm_add_epi32(_mm_add_epi32(_mm_slli_epi32(_mm_sub_epi32(f,d),1),base),_mm_sub_epi32(c,g));
++    __m128 xx=_mm_cvtepi32_ps(gx), yy=_mm_cvtepi32_ps(gy);
++    __m128 sum=_mm_fmadd_ps(yy,yy,_mm_mul_ps(xx,xx));
++    __m128 scaled=_mm_fmadd_ps(_mm_sqrt_ps(sum),_mm_set1_ps(vv_ieee_f32(s26)),_mm_set1_ps(vv_ieee_f32(s27)));
++    uint32_t bits[4]; (memcpy)(bits,&scaled,sizeof bits);
++    for (unsigned lane=0; lane<4; ++lane) {
++      uint64_t value, raw=bits[lane], unsigned_lane=1;
++      if (!vv_p_3(&raw,a11,&unsigned_lane,&value) || value>UINT8_MAX) goto L52;
++      a3->data[s13+lane]=(uint8_t)value;
++    }
++    s13+=4; (*a4)+=4; (*a5)+=4; (*a6)+=4;
++    goto L6_byte_6;
++  }
++#endif
++  if (s13 < s14) goto L7_byte_6; goto L51;
+ L7_byte_6: goto L8_byte_6;
+ L8_byte_6: s18 = (*a0).data[(*a4)]; goto L9_byte_6;
+ L9_byte_6: s19 = (*a0).data[(*a5)]; goto L10_byte_6;

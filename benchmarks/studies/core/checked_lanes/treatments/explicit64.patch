@@ -1,0 +1,73 @@
+--- a/row.c
++++ b/row.c
+@@ -4,6 +4,19 @@
+ 
+ 
+ 
++#if defined(__FMA__)
++#include <immintrin.h>
++static inline __m128i stage_bytes(const uint8_t *src) {
++    uint32_t bits; (memcpy)(&bits,src,sizeof bits);
++    __m128i x=_mm_cvtsi32_si128((int)bits), z=_mm_setzero_si128();
++    return _mm_unpacklo_epi16(_mm_unpacklo_epi8(x,z),z);
++}
++static inline __m128 stage_word_float(const uint64_t x[4]) {
++    if ((x[0]|x[1]|x[2]|x[3])<=INT32_MAX)
++        return _mm_cvtepi32_ps(_mm_set_epi32((int)x[3],(int)x[2],(int)x[1],(int)x[0]));
++    return _mm_set_ps((float)x[3],(float)x[2],(float)x[1],(float)x[0]);
++}
++#endif
+ static inline bool vv_p_0(const vv_bytes *a0, const vv_bytes *a1, const vv_bytes *a2, const vv_mutbytes *a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint64_t *restrict a8);
+ static inline bool vv_p_1(const vv_bytes *a0, const vv_bytes *a1, const vv_bytes *a2, const vv_mutbytes *a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint64_t *restrict a8, uint64_t *restrict a9, uint64_t *restrict a10, uint64_t *restrict a11, uint64_t *restrict a12);
+ static inline bool vv_p_2(uint64_t *restrict a0, uint64_t *restrict a1, uint64_t *restrict a2, uint64_t *restrict a3, uint64_t *restrict a4, uint64_t *restrict a5, uint64_t *restrict a6, uint64_t *restrict a7, uint32_t *restrict a8, uint32_t *restrict a9, uint64_t *restrict a10, uint64_t *restrict a11, uint64_t *restrict a12, uint64_t *restrict a13);
+@@ -307,7 +320,49 @@
+ L52: return false;
+ 
+ #if !defined(__OPTIMIZE_SIZE__)
+-L6_byte_6: if (s13 < s14) goto L7_byte_6; goto L51;
++L6_byte_6:
++#if defined(__FMA__)
++if (s13 < s14 && s14-s13 >= 4 && (s26 & 0x7fffffffU)<0x7f800000U && (s27 & 0x7fffffffU)<0x7f800000U) {
++    unsigned prior=_mm_getcsr();
++    uint64_t xs[4], ys[4];
++for (unsigned lane=0; lane<4; ++lane) {
++    uint64_t a=a0->data[*a4+lane];
++uint64_t b=a0->data[*a5+lane];
++uint64_t c=a0->data[*a6+lane];
++uint64_t d=a1->data[*a4+lane];
++uint64_t f=a1->data[*a6+lane];
++uint64_t g=a2->data[*a4+lane];
++uint64_t h=a2->data[*a5+lane];
++uint64_t i=a2->data[*a6+lane];
++    uint64_t base=i-a, gx=(h-b)*2+base+g-c, gy=(f-d)*2+base-g+c;
++    xs[lane]=gx < 0-gx ? gx : 0-gx; ys[lane]=gy < 0-gy ? gy : 0-gy;
++}
++__m128 x=stage_word_float(xs), y=stage_word_float(ys);
++    __m128 scale=_mm_set1_ps(vv_ieee_f32(s26)), bias=_mm_set1_ps(vv_ieee_f32(s27));
++    __m128 xx=_mm_mul_ps(x,x), sum, adjusted;
++    if (*a12==0) {
++        sum=_mm_add_ps(xx,_mm_mul_ps(y,y));
++        adjusted=_mm_add_ps(_mm_mul_ps(_mm_sqrt_ps(sum),scale),bias);
++    } else {
++        sum=_mm_fmadd_ps(y,y,xx);
++        adjusted=_mm_fmadd_ps(_mm_sqrt_ps(sum),scale,bias);
++    }
++    uint32_t raw[4]; uint8_t outputs[4]; (memcpy)(raw,&adjusted,16);
++    for (unsigned lane=0; lane<4; ++lane) {
++        uint64_t bits=raw[lane], unsigned_lane=s13+lane<s15, value;
++        if ((bits & 0x7fffffffU)>=0x7f800000U || !vv_p_3(&bits,a11,&unsigned_lane,&value) || value>UINT8_MAX) {
++            _mm_setcsr(prior);
++            goto diagnostic_scalar;
++        }
++        outputs[lane]=(uint8_t)value;
++    }
++    (memcpy)(a3->data+s13,outputs,4);
++    s13+=4; *a4+=4; *a5+=4; *a6+=4;
++    goto L6_byte_6;
++}
++diagnostic_scalar:
++#endif
++if (s13 < s14) goto L7_byte_6; goto L51;
+ L7_byte_6: goto L8_byte_6;
+ L8_byte_6: s18 = (*a0).data[(*a4)]; goto L9_byte_6;
+ L9_byte_6: s19 = (*a0).data[(*a5)]; goto L10_byte_6;

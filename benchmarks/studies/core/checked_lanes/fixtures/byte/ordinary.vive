@@ -1,0 +1,135 @@
+import storage
+import multiview.vive
+
+proc blend_xor in left:bytes right:bytes dst:mutbytes x:word y:word pos:word stop:word c:word ok = err =
+  locals a:word b:word t:word v:word 
+loop:
+  lt pos stop else done
+  bytes.load a left x ?
+  bytes.load b right y ?
+  xor v a b
+  bytes.store dst pos v ?
+  add x x 1
+  add y y 1
+  add pos pos 1
+  jump loop
+done:
+  return ok
+end
+
+private proc mask_unless in a:word b:word reject:word value?:word ok = value err =
+  locals t:word byte:word
+  add t a b
+  and byte t 255
+  eq byte reject -> refused difference
+refused:
+  return err
+difference:
+  sub t a b
+  and value t 255
+  return ok
+end
+
+proc mask_checked in left:bytes right:bytes dst:mutbytes x:word y:word pos:word stop:word c:word ok = err =
+  locals a:word b:word v?:word
+loop:
+  lt pos stop else done
+  bytes.load a left x ?
+  bytes.load b right y ?
+  call mask_unless a b c v ?
+  bytes.store dst pos v ?
+  drop v
+  add x x 1
+  add y y 1
+  add pos pos 1
+  jump loop
+done:
+  return ok
+end
+
+proc checked_sub in left:bytes right:bytes dst:mutbytes x:word y:word pos:word stop:word c:word ok = err =
+  locals a:word b:word v:word
+loop:
+  lt pos stop else done
+  bytes.load a left x ?
+  bytes.load b right y ?
+  sub v a b
+  bytes.store dst pos v ?
+  add x x 1
+  add y y 1
+  add pos pos 1
+  jump loop
+done:
+  return ok
+end
+
+proc masked_add in left:bytes right:bytes dst:mutbytes x:word y:word pos:word stop:word c:word ok = err =
+  locals a:word b:word t:word v:word 
+loop:
+  lt pos stop else done
+  bytes.load a left x ?
+  bytes.load b right y ?
+  add t a b
+  and v t 255
+  bytes.store dst pos v ?
+  add x x 1
+  add y y 1
+  add pos pos 1
+  jump loop
+done:
+  return ok
+end
+
+proc difference in left:bytes right:bytes dst:mutbytes x:word y:word pos:word stop:word c:word ok = err =
+  locals a:word b:word t:word v:word 
+loop:
+  lt pos stop else done
+  bytes.load a left x ?
+  bytes.load b right y ?
+  sub t a b
+  and v t 255
+  bytes.store dst pos v ?
+  add x x 1
+  add y y 1
+  add pos pos 1
+  jump loop
+done:
+  return ok
+end
+
+proc bias in left:bytes right:bytes dst:mutbytes x:word y:word pos:word stop:word c:word ok = err =
+  locals a:word b:word t:word v:word 
+loop:
+  lt pos stop else done
+  bytes.load a left x ?
+  bytes.load b right y ?
+  add t a b
+  add t t c
+  and v t 255
+  bytes.store dst pos v ?
+  add x x 1
+  add y y 1
+  add pos pos 1
+  jump loop
+done:
+  return ok
+end
+
+proc carried in left:bytes right:bytes dst:mutbytes x:word y:word pos:word stop:word c:word ok = err =
+  locals a:word b:word t:word v:word held:word
+  set held 0
+loop:
+  lt pos stop else done
+  bytes.load a left x ?
+  bytes.load b right y ?
+  xor t a b
+  add held held t
+  and v held 255
+  bytes.store dst pos v ?
+  add x x 1
+  add y y 1
+  add pos pos 1
+  jump loop
+done:
+  return ok
+end
