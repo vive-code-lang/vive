@@ -1,0 +1,69 @@
+private proc child_direction<P,T> in data:slice<T> policy:ref<P> val n:word direction?:word ok = direction err =
+  locals i:word prior:word a:ref<T> b:ref<T> compared:Ordering tag:word
+  set i 1
+neutral:
+  lt i n else ordered
+  sub prior i 1
+  slice.get a data prior ?
+  slice.get b data i else bad_a
+  call compare_by policy a b compared else bad_b
+  drop b
+  drop a
+  call order_code compared tag ?
+  eq tag 0 -> start_up check_down
+check_down:
+  eq tag 2 -> start_down neutral_step
+neutral_step:
+  drop tag
+  add i i 1
+  jump neutral
+start_up:
+  drop tag
+  add i i 1
+up:
+  lt i n else ordered
+  sub prior i 1
+  slice.get a data prior ?
+  slice.get b data i else bad_a
+  call compare_by policy a b compared else bad_b
+  drop b
+  drop a
+  call order_code compared tag ?
+  eq tag 2 -> mixed up_step
+up_step:
+  drop tag
+  add i i 1
+  jump up
+start_down:
+  drop tag
+  add i i 1
+down:
+  lt i n else reversed
+  sub prior i 1
+  slice.get a data prior ?
+  slice.get b data i else bad_a
+  call compare_by policy a b compared else bad_b
+  drop b
+  drop a
+  call order_code compared tag ?
+  eq tag 0 -> mixed down_step
+down_step:
+  drop tag
+  add i i 1
+  jump down
+mixed:
+  drop tag
+  set direction 2
+  return ok
+ordered:
+  set direction 0
+  return ok
+reversed:
+  set direction 1
+  return ok
+bad_b:
+  drop b
+bad_a:
+  drop a
+  return err
+end

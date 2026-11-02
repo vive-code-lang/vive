@@ -1,0 +1,113 @@
+[
+  {
+    "id": "stdlib-scoped-sort-clock",
+    "title": "Scoped unstable word sort in two executable layouts",
+    "source": "benchmarks/studies/stdlib/scoped_sort/README.md",
+    "metrics": [
+      "sort region elapsed nanoseconds",
+      "paired Vive/Rust and C++/Rust ratios",
+      "marked sort guest instructions",
+      "complete sorted word sequence"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_sort/original-observations.json.gz",
+      "benchmarks/studies/stdlib/scoped_sort/source-graphs.json.gz",
+      "828e94adbe1087bc7aeff5e371e20f9c814e7b54:core/bench/slice-bound-sort/probe.vive"
+    ],
+    "cases": [],
+    "scope": "The f3043df7 ascending comparator sorts one exclusive mutable child. The bounded case uses its original 4,096-word permutation. The full profile runs seven inputs in both original link placements, including the interior half of 65,536 words.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_sort/run.py",
+        "--study",
+        "initial"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_sort/run.py",
+        "--study",
+        "initial"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scoped-sort-orientation",
+    "title": "Scoped unstable sort with ascending and descending comparators",
+    "source": "benchmarks/studies/stdlib/scoped_sort/README.md",
+    "metrics": [
+      "sort region elapsed nanoseconds",
+      "paired comparator and language ratios",
+      "marked sort guest instructions",
+      "complete sorted word sequence"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_sort/original-observations.json.gz",
+      "benchmarks/studies/stdlib/scoped_sort/orientation-emitted.json.gz",
+      "benchmarks/studies/stdlib/scoped_sort/source-graphs.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original oriented study has seven inputs, two link placements and both comparator directions. The bounded receiver runs the two 4,096-word nearly sorted inputs with their respective comparators. Historical C is the actual emitted pair recovered from the original producer. Shipping compilers lower the same comparator cases through their checked stdlib.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_sort/run.py",
+        "--study",
+        "orientation"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_sort/run.py",
+        "--study",
+        "orientation"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scoped-sort-owners",
+    "title": "Owned resident sorting, comparator refusal and invalid child cuts",
+    "source": "benchmarks/studies/stdlib/scoped_sort/README.md",
+    "metrics": [
+      "complete resident custody ledger",
+      "allocations while sorting",
+      "checked refusals",
+      "Lean reference outcomes"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/scoped_sort/owner-observations.json.gz",
+      "benchmarks/studies/stdlib/scoped_sort/owner_trace.h",
+      "benchmarks/studies/stdlib/scoped_sort/Reference.lean",
+      "fedabed53256c10f9afc56cd4b8260287c7f6ff2:core/bench/slice-bound-sort/owners.vive"
+    ],
+    "cases": [],
+    "scope": "The separate 8a754a95 checked ownership client uses the release and fatal sanitizer exports plus the original Rust oracle and 128 Lean reference cases. The original profile restores all 3,264 input tapes, including 86 partial reorderings before comparator refusal.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_sort/run.py",
+        "--study",
+        "owners",
+        "--reference"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/scoped_sort/run.py",
+        "--study",
+        "owners",
+        "--reference"
+      ]
+    }
+  }
+]
