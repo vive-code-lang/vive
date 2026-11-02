@@ -1,0 +1,59 @@
+[
+  {
+    "id": "stdlib-mutable-disjoint-endpoints",
+    "source": "25a618972:core/bench/slice-disjoint/profile.py",
+    "title": "Mutable first and last endpoint splits with ordered disjoint visitation",
+    "metrics": [
+      "marked guest instructions",
+      "complete parent digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/mutable_region_variants/sources.json",
+      "benchmarks/studies/stdlib/mutable_region_variants/original.json.gz",
+      "benchmarks/studies/stdlib/mutable_region_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/mutable_region_variants/README.md"
+    ],
+    "cases": [
+      "std-slice-disjoint-gapped",
+      "std-slice-disjoint-nested-reversed"
+    ],
+    "scope": "The original marked worker grants two disjoint ranges and reverses both. Ten additional first/last geometry cells exercise 0, 1, 17, 4,096 and 65,536-word slices. The 24 other whole or nested geometries share operands with the earlier disjoint trial but use this endpoint-aware checked and Rust program. The 25a618972 and 5e2de8115 stages have the same generated C, complete linked text and all 68 instruction/digest results.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/mutable_region_variants/run.py",
+        "endpoint"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-mutable-chunk-short-boundary",
+    "source": "ca61b4da0:core/bench/slice-chunks/mutable/profile.py",
+    "title": "Consume the short mutable chunk at its boundary",
+    "metrics": [
+      "marked guest instructions",
+      "complete parent digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/mutable_region_variants/sources.json",
+      "benchmarks/studies/stdlib/mutable_region_variants/original.json.gz",
+      "benchmarks/studies/stdlib/mutable_region_variants/qualification-linux.json",
+      "benchmarks/studies/stdlib/mutable_region_variants/README.md"
+    ],
+    "cases": [
+      "std-slice-mutable-chunks-chunks",
+      "std-slice-mutable-chunks-reverse-alternating",
+      "std-slice-mutable-chunks-exact-remainder"
+    ],
+    "scope": "Fourteen original 4,096- and 65,536-word geometries count constructing, walking, reversing and closing the four fixed-width mutable chunk variants. This earlier implementation consumes a short chunk only at its boundary and retains its own instruction counts, including the 65,536 singleton run.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/mutable_region_variants/run.py",
+        "fixed"
+      ]
+    }
+  }
+]

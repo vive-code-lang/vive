@@ -523,7 +523,7 @@
   },
   {
     "source": "core/bench/slice-chunks/mutable/measure.vive",
-    "title": "Chunk cursors reverse whole children, handle an exact iterator\u2019s remainder, split a fixed-size endpoint, or read and edit the middle typed row",
+    "title": "Chunk cursors reverse whole children, handle an exact iterator’s remainder, split a fixed-size endpoint, or read and edit the middle typed row",
     "metrics": [
       "instructions",
       "runtime"
@@ -531,7 +531,8 @@
     "evidence": [
       "core/bench/slice-chunks/mutable/README.md",
       "core/bench/slice-chunks/mutable/profile.py",
-      "core/bench/slice-chunks/mutable/measure.rs"
+      "core/bench/slice-chunks/mutable/measure.rs",
+      "benchmarks/coverage/stdlib-mutable-region-variants.json"
     ],
     "cases": [
       "std-slice-mutable-chunks-chunks",
@@ -545,7 +546,7 @@
       "std-slice-mutable-chunks-mutable-middle",
       "std-slice-mutable-chunks-mutable-reverse-middle"
     ],
-    "scope": "The fast elapsed clock covers the same mutation region as the original guest-instruction profile. Historical instruction counts remain a separate metric."
+    "scope": "The fast elapsed clock covers the same mutation region as the original guest-instruction profile. Historical instruction counts remain a separate metric. The stdlib-mutable-chunk-short-boundary study measures the 28 original short-child and endpoint instruction observations."
   },
   {
     "source": "core/bench/slice-split/mutable/measure.vive",
@@ -586,14 +587,15 @@
       "core/bench/slice-disjoint/profile.py",
       "core/bench/slice-disjoint/measure.rs",
       "benchmarks/coverage/stdlib-disjoint-range-clock.json",
-      "benchmarks/coverage/stdlib-borrowed-ranges.json"
+      "benchmarks/coverage/stdlib-borrowed-ranges.json",
+      "benchmarks/coverage/stdlib-mutable-region-variants.json"
     ],
     "cases": [
       "std-slice-disjoint-gapped",
       "std-slice-disjoint-nested-reversed",
       "std-slice-disjoint-overlap-refused"
     ],
-    "scope": "The native cases time whole, nested and refused interval mutations. The stdlib-gapped-disjoint-ranges study counts marked instructions, and stdlib-disjoint-range-reversal-clock replays the separate eight-cell elapsed crossing for two reversals."
+    "scope": "The native cases time whole, nested and refused interval mutations. The stdlib-gapped-disjoint-ranges study counts marked instructions, and stdlib-disjoint-range-reversal-clock replays the separate eight-cell elapsed crossing for two reversals. The stdlib-mutable-disjoint-endpoints study reproduces the 68 marked entry and mutation cases for the earlier and selected mutable endpoint operators."
   },
   {
     "source": "core/bench/typed-slice-loans/lexical/profile_rotation.py",
