@@ -124,8 +124,24 @@ protected def Rule.refresh (r : Rule) (f : Observations) : Facts :=
 protected def Rule.normalize (r : Rule) (f : Observations) : Observations :=
   { f with remaining := r.refresh f }
 
-protected def Rule.advance (r : Rule) (op : Op) (ok : Bool) (f : Observations) : Observations :=
-  r.normalize ⟨r.transfer op ok (r.refresh f), boundedAfter r.view f.bounded ok op,r.zeroAfter f.cursorZero ok op⟩
+private structure Transfer (r : Rule) where
+  op : Op
+  ok : Bool
+  action : Action r op ok
+  index : Range.Effect
+  margin : Range.Effect
+  zero : Bool
+
+private def Rule.compile (r : Rule) (op : Op) (ok : Bool) : Transfer r :=
+  ⟨op,ok,r.action op ok,r.cursor.effect ok op,r.margin.effect ok op,zeroAssigned r.index op⟩
+
+private def Transfer.apply {r : Rule} (t : Transfer r) (f : Observations) :=
+  let facts := r.refresh f
+  r.normalize ⟨t.action.apply r (preserve facts t.index t.margin) facts,
+    boundedAfter r.view f.bounded t.ok t.op, t.zero || t.index.sameIndex && f.cursorZero⟩
+
+protected def Rule.advance (r : Rule) (op : Op) (ok : Bool) (f : Observations) :=
+  (r.compile op ok).apply f
 
 protected def Rule.edges (r : Rule) (p : CheckedProc) (pc : Nat) (f : Observations) :=
   match p.code[pc]? with
@@ -133,11 +149,34 @@ protected def Rule.edges (r : Rule) (p : CheckedProc) (pc : Nat) (f : Observatio
   | some (.step op yes no) => [(yes,r.advance op true f),(no,r.advance op false f)]
   | _ => []
 
+/-- Compile each edge's operand roles and cursor effects once for the worklist
+    and its independent closure check. The table keeps the original checked PCs. -/
+private def Rule.project (r : Rule) (p : CheckedProc) : Array (List (Nat × (Observations → Observations))) :=
+  p.code.map fun ins => match ins with
+    | .jump dst => [(dst,id)]
+    | .step op yes no => [(yes,(r.compile op true).apply),(no,(r.compile op false).apply)]
+    | _ => []
+
+private def propagate (graph : Array (List (Nat × (Observations → Observations)))) (pc : Nat) (f : Observations) :=
+  (graph[pc]?.getD []).map fun (dst,update) => (dst,update f)
+
+protected def Rule.solve (r : Rule) (p : CheckedProc) :=
+  Analysis.forward p.code.size {} intersect (propagate (r.project p))
+
+theorem Rule.solve_eq (r : Rule) (p : CheckedProc) :
+    r.solve p = Analysis.forward p.code.size {} intersect (r.edges p) := by
+  have same : propagate (r.project p) = r.edges p := by
+    funext pc f
+    cases h : p.code[pc]? with
+    | none => simp [propagate,Rule.project,Rule.edges,Rule.advance,Array.getElem?_map,h]
+    | some ins => cases ins <;> simp [propagate,Rule.project,Rule.edges,Rule.advance,Array.getElem?_map,h]
+  simp [Rule.solve,same]
+
 structure Certificate (proc : CheckedProc) where
   rule : Rule
   distinct : [rule.view,rule.index,rule.limit,rule.room].Nodup
   table : Array (Option Observations)
-  closed : Analysis.forward proc.code.size {} intersect (rule.edges proc) = some table
+  closed : rule.solve proc = some table
 
 protected def Certificate.admits (c : Certificate proc) (pc view index width : Nat) :=
   view == c.rule.view && index == c.rule.index && (c.table[pc]?).join.any fun observations =>

@@ -38,7 +38,8 @@ def analyze (p : CheckedProc) : Plan p := Id.run do
   let mut measured : Std.HashMap Nat (List Nat) := {}
   let mut links : Std.HashMap Nat (List Nat) := {}
   let mut tests : Std.HashMap Nat Nat := {}
-  unless p.code.any (fun ins => (access ins).isSome) do return []
+  unless p.code.any (fun ins => ins matches .step (.bin .sub _ (.reg _) (.reg _)) ..) &&
+         p.code.any (fun ins => (access ins).isSome) do return []
   for pc in [:p.code.size] do
     let ins := p.code[pc]!
     if let some (view,i,w) := access ins then
@@ -73,7 +74,7 @@ def analyze (p : CheckedProc) : Plan p := Id.run do
       let r : Rule := ⟨view,i,n,rem⟩
       unless (limits.get! view).contains n && sites.any (fun (_,w) => w ≤ tests.getD rem 0) do continue
       if h : [view,i,n,rem].Nodup then
-        match closed : Analysis.forward p.code.size {} intersect (r.edges p) with
+        match closed : r.solve p with
         | some table =>
           let c : Certificate p := ⟨r,h,table,closed⟩
           if sites.any (fun (pc,w) => c.admits pc view i w) then plans := c :: plans

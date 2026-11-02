@@ -320,7 +320,7 @@ private theorem edge_valid (c : Certificate p) (fit : Observed c.rule f s)
 private theorem Certificate.extent (c : Certificate p) (trace : History prog policy p start pc s)
     (admit : c.admits pc view i width = true) : Range.word s i + width ≤ Range.extent s view := by
   have init : Observed c.rule {} start := ⟨by constructor <;> simp [Analysis.Distance.holds,Analysis.Distance.unknown],by simp [Bounded],by simp⟩
-  obtain ⟨facts,found,h⟩ := Analysis.facts_on_visit c.closed init
+  obtain ⟨facts,found,h⟩ := Analysis.facts_on_visit ((c.rule.solve_eq p).symm.trans c.closed) init
     (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_valid c v e) (Range.history_visit trace)
   change (c.table[pc]?).join = some facts at found
   have h := refresh_sound h
