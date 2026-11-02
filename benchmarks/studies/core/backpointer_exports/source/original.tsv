@@ -1,5 +1,0 @@
-unit	same_c	same_object	parent_memmove_calls	current_memmove_calls
-production	1	1	0	0
-sequential	0	0	0	1
-adjacent	1	1	0	0
-gapped	1	1	0	0

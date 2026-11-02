@@ -1,9 +1,0 @@
-proc channelmap_mask in previous:word id:word result?:word ok = result err =
-  locals bit:word
-  lt id 63 -> append unknown
-append: shl bit 1 id
-  or result previous bit
-  return ok
-unknown: set result 0xffffffffffffffff
-  return ok
-end
