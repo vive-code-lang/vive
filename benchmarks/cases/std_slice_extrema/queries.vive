@@ -1,0 +1,111 @@
+import order.vive
+record Row order key:word id:word
+
+private proc observe in row:ref<Row> h:word ok = err =
+  locals field:ref<word> id:word
+  ref.field field row id
+  ref.word id field
+  drop field
+  mul h h 33
+  add h h id
+  return ok
+end
+
+private proc probe in span:slice<Row> mode:word h:word ok = err =
+  locals answer:word low:ref<Row> high:ref<Row>
+  eq mode 0 -> sorted test
+test:
+  eq mode 1 -> early extreme
+sorted:
+  call slice_sorted_prefix<Row> span answer else bad
+  jump mix
+early:
+  call slice_is_sorted<Row> span answer else bad
+mix:
+  mul h h 33
+  add h h answer
+  return ok
+extreme:
+  eq mode 2 -> together separate
+together:
+  call slice_minmax<Row> span low high else empty
+  jump pair
+separate:
+  call slice_min<Row> span low else empty
+  call slice_max<Row> span high else failed_low
+pair:
+  call observe low h else failed_pair
+  call observe high h else failed_pair
+  drop high
+  drop low
+  return ok
+empty:
+  mul h h 1089
+  return ok
+failed_pair:
+  drop high
+failed_low:
+  drop low
+bad:
+  return err
+end
+
+proc order_queries_run in n:word mode:word result?:word ok = result err =
+  locals v:Vector<Row> span:slice<Row> row:Row i:word id:word key:word q:word half:word start:word trim:word count:word h:word
+  buffer.init v n else refused
+  set i 0
+fill:
+  lt i n else ready
+  eq mode 0 -> increasing other
+other:
+  eq mode 1 -> decreasing scrambled
+increasing:
+  shr key i 2
+  jump push
+decreasing:
+  sub key n i
+  shr key key 2
+  jump push
+scrambled:
+  mul key i 2654435761
+  shr key key 8
+  and key key 31
+push:
+  set id i
+  pack row key id
+  buffer.put v row else held
+  add i i 1
+  jump fill
+ready:
+  shr half n 1
+  set q 0
+  set h 7
+next:
+  lt q 64 else done
+  mul start q 7
+  and start start 31
+  select.lt start half start half start
+  mul trim q 11
+  and trim trim 31
+  select.lt trim half trim half trim
+  sub count n start
+  sub count count trim
+  slice.open span v start count else bad
+  call probe span mode h else bad_span
+  drop span
+  add q q 1
+  jump next
+done:
+  drop v
+  set result h
+  return ok
+held:
+  drop row
+  jump bad
+bad_span:
+  drop span
+bad:
+  drop v
+refused:
+  return err
+end

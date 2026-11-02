@@ -1,0 +1,37 @@
+source = "core/bench/order-statistics/select_words.vive"
+procedure = "select_words_run"
+description = "Select the median of unsigned words"
+evidence = "core/bench/order-statistics/RESULTS.md"
+cpp = "core/bench/order-statistics/controls.cpp"
+rust = "core/bench/order-statistics/controls.rs"
+cpp_symbol = "run_select_words"
+rust_symbol = "run_select_words"
+support = ["benchmarks/cases/std_slice_common/scalar.hpp"]
+
+[[cases]]
+name = "std-slice-select-words-mixed"
+shape = "mixed"
+unit = "resident"
+units_per_call = 512
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-select-words-repeated"
+shape = "repeated"
+unit = "resident"
+units_per_call = 512
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-select-words-ascending"
+shape = "ascending"
+unit = "resident"
+units_per_call = 512
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-select-words-descending"
+shape = "descending"
+unit = "resident"
+units_per_call = 512
+probe_calls = 4

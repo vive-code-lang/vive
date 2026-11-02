@@ -1,0 +1,44 @@
+# Input distributions shared by the cached-sort and rank-selection clocks.
+proc order_input in i:word n:word shape:word item?:word ok = item err =
+  locals rank:word tmp:word quotient:word
+  eq shape 0 -> ascending check_reverse
+ascending:
+  set rank i
+  jump packed
+check_reverse:
+  eq shape 1 -> descending check_ties
+descending:
+  sub rank n i
+  jump packed
+check_ties:
+  eq shape 2 -> ties check_mix
+ties:
+  mul tmp i 11939
+  add tmp tmp 17
+  divmod quotient rank tmp 97 ?
+  jump packed
+check_mix:
+  eq shape 3 -> mix check_mountain
+mix:
+  shr tmp i 30
+  xor rank i tmp
+  mul rank rank 13787848793156543929
+  shr tmp rank 27
+  xor rank rank tmp
+  mul rank rank 10723151780598845931
+  shr tmp rank 31
+  xor rank rank tmp
+  jump packed
+check_mountain:
+  eq shape 4 -> mountain equal
+mountain:
+  sub tmp n i
+  select.lt rank i tmp i tmp
+  jump packed
+equal:
+  set rank 17
+packed:
+  move rank item
+  return ok
+end
+

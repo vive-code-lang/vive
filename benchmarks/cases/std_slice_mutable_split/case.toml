@@ -1,0 +1,100 @@
+source = "core/bench/slice-split/mutable/measure.vive"
+procedure = "mutation_case"
+description = "Mutable split on borrowed mutable slices"
+evidence = "core/bench/slice-split/mutable/README.md"
+rust = "core/bench/slice-split/mutable/measure.rs"
+cpp_symbol = "vive_mutation"
+rust_symbol = "vive_mutation"
+support = ["benchmarks/cases/std_slice_common/scalar.hpp", "benchmarks/cases/std_slice_common/resident.hpp", "benchmarks/cases/std_slice_common/mutation.hpp", "benchmarks/cases/std_slice_common/clock.c"]
+source_builder = "source.py"
+trusted_modules = ["benchmarks/cases/std_slice_common/clock.vive"]
+providers = ["benchmarks/cases/std_slice_common/clock.c"]
+cpp_standard = "c++20"
+
+[[cases]]
+name = "std-slice-mutable-split-forward"
+shape = "forward"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-reverse"
+shape = "reverse"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-inclusive"
+shape = "inclusive"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-bounded"
+shape = "bounded"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-reverse-bounded"
+shape = "reverse-bounded"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-adjacent-alternating"
+shape = "adjacent-alternating"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-adjacent-immediate"
+shape = "adjacent-immediate"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-adjacent-reverse"
+shape = "adjacent-reverse"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-detach-front"
+shape = "detach-front"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-detach-back"
+shape = "detach-back"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-mutable-split-detach-ends"
+shape = "detach-ends"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024

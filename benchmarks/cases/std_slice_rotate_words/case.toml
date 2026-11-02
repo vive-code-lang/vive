@@ -1,0 +1,41 @@
+source = "core/bench/typed-slice-loans/lexical/rotation_cost.vive.in"
+procedure = "timed_case"
+description = "Rotate words"
+evidence = "core/bench/typed-slice-loans/lexical/README.md"
+rust = "benchmarks/cases/std_slice_common/rotate.rs"
+cpp_symbol = "vive_rotate_case"
+rust_symbol = "vive_rotate_case"
+support = ["benchmarks/cases/std_slice_common/scalar.hpp", "benchmarks/cases/std_slice_common/resident.hpp", "benchmarks/cases/std_slice_common/mutation.hpp", "benchmarks/cases/std_slice_common/clock.c"]
+source_builder = "source.py"
+providers = ["benchmarks/cases/std_slice_common/clock.c"]
+trusted_modules = ["benchmarks/cases/std_slice_common/clock.vive"]
+cpp_standard = "c++20"
+rust_cfg = []
+
+[files]
+"historical.rs" = "core/bench/typed-slice-loans/lexical/rotation_meter.rs"
+"rotate.cpp" = "benchmarks/cases/std_slice_common/rotate.cpp"
+
+[[cases]]
+name = "std-slice-rotate-words-one-left"
+shape = "one-left"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-rotate-words-half-right"
+shape = "half-right"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-rotate-words-uneven-left"
+shape = "uneven-left"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024

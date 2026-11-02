@@ -1,0 +1,41 @@
+source = "core/bench/slice-match/workload.vive"
+procedure = "match_word"
+description = "Full word lifecycle for slice matching"
+evidence = "core/bench/slice-match/README.md"
+rust = "core/bench/slice-match/clock.rs"
+cpp_symbol = "run_match_word"
+rust_symbol = "run_match_word"
+support = ["benchmarks/cases/std_slice_common/scalar.hpp"]
+cpp_standard = "c++20"
+
+[files]
+"historical.cpp" = "core/bench/slice-match/query-only/stock.cpp"
+"lifecycle.cpp" = "benchmarks/cases/std_slice_common/lifecycle.cpp"
+
+[[cases]]
+name = "std-slice-match-lifecycle-word-allocation-control"
+shape = "allocation-control"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-match-lifecycle-word-contains-tail"
+shape = "contains-tail"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-match-lifecycle-word-prefix-last-miss"
+shape = "prefix-last-miss"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-match-lifecycle-word-sorted-last-miss"
+shape = "sorted-last-miss"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 4

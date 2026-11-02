@@ -1,0 +1,43 @@
+source = "core/bench/slice-bound-sort/cached_wide.vive"
+procedure = "wide_rows"
+source_builder = "source.py"
+description = "Stable cached sorting of full-width unsigned keys"
+evidence = "core/bench/slice-bound-sort/README.md"
+cpp_symbol = "vive_wide"
+rust_symbol = "vive_wide"
+cpp_standard = "c++20"
+trusted_modules = ["benchmarks/cases/std_slice_common/clock.vive"]
+providers = ["benchmarks/cases/std_slice_common/clock.c"]
+support = ["benchmarks/cases/std_slice_common/mutation.hpp", "benchmarks/cases/std_slice_common/clock.c"]
+
+[[cases]]
+name = "std-slice-wide-keys-low-byte"
+shape = "low-byte"
+unit = "projected resident"
+units_per_call = 240
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "std-slice-wide-keys-high-byte"
+shape = "high-byte"
+unit = "projected resident"
+units_per_call = 240
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "std-slice-wide-keys-three-bytes"
+shape = "three-bytes"
+unit = "projected resident"
+units_per_call = 240
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "std-slice-wide-keys-full-width"
+shape = "full-width"
+unit = "projected resident"
+units_per_call = 240
+probe_calls = 8
+max_calls = 512

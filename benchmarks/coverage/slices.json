@@ -1,0 +1,804 @@
+[
+  {
+    "source": "core/bench/algorithms/search.vive",
+    "title": "First-equal search with ordered and permuted keys",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/algorithms/RESULTS.md",
+      "core/bench/algorithms/results/28faa9d/timings.tsv",
+      "core/bench/algorithms/results/28faa9d/allocations.tsv"
+    ],
+    "cases": [
+      "std-slice-search-ordered",
+      "std-slice-search-permuted"
+    ],
+    "scope": "Complete lifecycle at 512 elements. Retained studies cover 4,096 and 65,536 entries."
+  },
+  {
+    "source": "core/bench/algorithms/stable.vive",
+    "title": "Stable ordering of records with independently owned payloads",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/algorithms/RESULTS.md",
+      "core/bench/algorithms/results/932d2f4/timings.tsv",
+      "core/bench/algorithms/results/932d2f4/allocations.tsv"
+    ],
+    "cases": [
+      "std-slice-stable-mixed",
+      "std-slice-stable-sorted",
+      "std-slice-stable-reverse",
+      "std-slice-stable-equal"
+    ],
+    "scope": "Complete lifecycle at 512 elements. Retained studies cover 4,096 and 65,536 entries."
+  },
+  {
+    "source": "core/bench/order-statistics/sort_words.vive",
+    "title": "Natural sort words",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/order-statistics/RESULTS.md",
+      "core/bench/order-statistics/results/timings.tsv",
+      "core/bench/order-statistics/results/adaptive/timings.tsv",
+      "core/bench/order-statistics/results/forward/timings.tsv",
+      "core/bench/order-statistics/results/forward/allocations.tsv"
+    ],
+    "cases": [
+      "std-slice-sort-words-mixed",
+      "std-slice-sort-words-repeated",
+      "std-slice-sort-words-ascending",
+      "std-slice-sort-words-descending"
+    ],
+    "scope": "Full lifecycle on all four historical distributions, downscoped to 512 residents."
+  },
+  {
+    "source": "core/bench/order-statistics/select_words.vive",
+    "title": "Natural select words",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/order-statistics/RESULTS.md",
+      "core/bench/order-statistics/results/timings.tsv",
+      "core/bench/order-statistics/results/adaptive/timings.tsv",
+      "core/bench/order-statistics/results/forward/timings.tsv",
+      "core/bench/order-statistics/results/forward/allocations.tsv"
+    ],
+    "cases": [
+      "std-slice-select-words-mixed",
+      "std-slice-select-words-repeated",
+      "std-slice-select-words-ascending",
+      "std-slice-select-words-descending"
+    ],
+    "scope": "Full lifecycle on all four historical distributions, downscoped to 512 residents."
+  },
+  {
+    "source": "core/bench/order-statistics/sort_owners.vive",
+    "title": "Natural sort owners",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/order-statistics/RESULTS.md",
+      "core/bench/order-statistics/results/timings.tsv",
+      "core/bench/order-statistics/results/adaptive/timings.tsv",
+      "core/bench/order-statistics/results/forward/timings.tsv",
+      "core/bench/order-statistics/results/forward/allocations.tsv"
+    ],
+    "cases": [
+      "std-slice-sort-owners-mixed",
+      "std-slice-sort-owners-repeated",
+      "std-slice-sort-owners-ascending",
+      "std-slice-sort-owners-descending"
+    ],
+    "scope": "Full lifecycle on all four historical distributions, downscoped to 512 residents."
+  },
+  {
+    "source": "core/bench/order-statistics/select_owners.vive",
+    "title": "Natural select owners",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/order-statistics/RESULTS.md",
+      "core/bench/order-statistics/results/timings.tsv",
+      "core/bench/order-statistics/results/adaptive/timings.tsv",
+      "core/bench/order-statistics/results/forward/timings.tsv",
+      "core/bench/order-statistics/results/forward/allocations.tsv"
+    ],
+    "cases": [
+      "std-slice-select-owners-mixed",
+      "std-slice-select-owners-repeated",
+      "std-slice-select-owners-ascending",
+      "std-slice-select-owners-descending"
+    ],
+    "scope": "Full lifecycle on all four historical distributions, downscoped to 512 residents."
+  },
+  {
+    "source": "core/bench/slice-fill/words.vive",
+    "title": "fill words",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-fill/results/native-fill.tsv",
+      "core/bench/slice-fill/model.py"
+    ],
+    "cases": [
+      "std-slice-fill-words-interior",
+      "std-slice-fill-words-full"
+    ],
+    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers."
+  },
+  {
+    "source": "core/bench/slice-fill/owners.vive",
+    "title": "fill owners",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-fill/results/native-fill.tsv",
+      "core/bench/slice-fill/model.py"
+    ],
+    "cases": [
+      "std-slice-fill-owners-generate",
+      "std-slice-fill-owners-reuse"
+    ],
+    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers."
+  },
+  {
+    "source": "core/bench/slice-fill/item.vive",
+    "title": "fill replace",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-fill/results/native-fill.tsv",
+      "core/bench/slice-fill/model.py"
+    ],
+    "cases": [
+      "std-slice-fill-replace-replace"
+    ],
+    "scope": "The quick cases clock only assignment. The retained Callgrind rows separately count guest instructions in the original assignment workers."
+  },
+  {
+    "source": "core/bench/slice-clone/words.vive",
+    "title": "Slice clone words",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-clone/results/clang-clone.tsv",
+      "core/bench/slice-clone/measure.py"
+    ],
+    "cases": [
+      "std-slice-clone-words-copy",
+      "std-slice-clone-words-repeat"
+    ],
+    "scope": "The quick cases time the original word-repeat or owning clone worker. Complete output and disposal are observed outside the region; the retained profiles count instructions."
+  },
+  {
+    "source": "core/bench/slice-clone/owners.vive",
+    "title": "Slice clone owners",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-clone/results/clang-clone.tsv",
+      "core/bench/slice-clone/measure.py"
+    ],
+    "cases": [
+      "std-slice-clone-owners-fresh",
+      "std-slice-clone-owners-extend",
+      "std-slice-clone-owners-partial"
+    ],
+    "scope": "The quick cases time the original word-repeat or owning clone worker. Complete output and disposal are observed outside the region; the retained profiles count instructions."
+  },
+  {
+    "source": "core/bench/slice-join/cost.vive.in",
+    "title": "Nested slice join with bulk word transfer",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-join/results/instructions.tsv",
+      "core/bench/slice-join/results/bulk-instructions.tsv",
+      "core/bench/slice-join/results/bulk-current-elapsed.tsv"
+    ],
+    "cases": [
+      "std-slice-join-words-many-short",
+      "std-slice-join-words-few-wide"
+    ],
+    "scope": "The quick and historical elapsed cases isolate the join after constructing the nested input and before draining the result. The retained Callgrind rows count guest instructions."
+  },
+  {
+    "source": "core/bench/slice-join/generic.vive.in",
+    "title": "Nested slice join with generic cloning",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-join/results/instructions.tsv",
+      "core/bench/slice-join/results/bulk-instructions.tsv",
+      "core/bench/slice-join/results/bulk-current-elapsed.tsv"
+    ],
+    "cases": [
+      "std-slice-join-generic-many-short",
+      "std-slice-join-generic-few-wide"
+    ],
+    "scope": "The quick and historical elapsed cases isolate the join after constructing the nested input and before draining the result. The retained Callgrind rows count guest instructions."
+  },
+  {
+    "source": "core/bench/slice-range-transforms/trace.vive.in",
+    "title": "Range transforms for word residents",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-range-transforms/results/clang-ranges.tsv",
+      "core/bench/slice-range-transforms/model.py",
+      "core/bench/slice-range-transforms/results/scalar-copy-elapsed.tsv",
+      "core/bench/slice-range-transforms/results/scalar-copy-ranges.tsv"
+    ],
+    "cases": [
+      "std-slice-ranges-word-separate",
+      "std-slice-ranges-word-siblings",
+      "std-slice-ranges-word-overlap-left",
+      "std-slice-ranges-word-overlap-right"
+    ],
+    "scope": "Only the selected checked transfer is timed. Overlap, siblings and separate buffers are tested on complete guarded output images."
+  },
+  {
+    "source": "core/bench/slice-range-transforms/cost.cpp",
+    "title": "Range transforms for owner residents",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-range-transforms/results/clang-ranges.tsv",
+      "core/bench/slice-range-transforms/model.py"
+    ],
+    "cases": [
+      "std-slice-ranges-owner-separate",
+      "std-slice-ranges-owner-siblings"
+    ],
+    "scope": "Only the selected checked transfer is timed. Overlap, siblings and separate buffers are tested on complete guarded output images."
+  },
+  {
+    "source": "core/bench/typed-slice-loans/lexical/reverse_cost.vive",
+    "title": "Checked lexical reverse on words",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/typed-slice-loans/lexical/results/child-reverse-checked-elapsed.tsv",
+      "core/bench/typed-slice-loans/lexical/results/child-reverse-descriptor-elapsed.tsv"
+    ],
+    "cases": [
+      "std-slice-reverse-words-prefix",
+      "std-slice-reverse-words-siblings"
+    ],
+    "scope": "Both the quick and historical clocks isolate the checked split and child reversals from construction and the final digest."
+  },
+  {
+    "source": "core/bench/typed-slice-loans/lexical/reverse_cost.cpp",
+    "title": "Checked lexical reverse on owning descriptors",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/typed-slice-loans/lexical/results/child-reverse-checked-elapsed.tsv",
+      "core/bench/typed-slice-loans/lexical/results/child-reverse-descriptor-elapsed.tsv"
+    ],
+    "cases": [
+      "std-slice-reverse-owners-prefix",
+      "std-slice-reverse-owners-siblings"
+    ],
+    "scope": "Both the quick and historical clocks isolate the checked split and child reversals from construction and the final digest."
+  },
+  {
+    "source": "core/bench/slice-iter/traversal/workload.vive",
+    "title": "Resident slice iter",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-iter/traversal/results/paired-rust.tsv",
+      "core/bench/slice-iter/traversal/owner-order/README.md"
+    ],
+    "cases": [
+      "std-slice-iter-word-forward",
+      "std-slice-iter-word-reverse",
+      "std-slice-iter-word-alternating",
+      "std-slice-iter-word-nth",
+      "std-slice-iter-word-nth-back",
+      "std-slice-iter-owner-forward",
+      "std-slice-iter-owner-alternating",
+      "std-slice-iter-owner-nth-back",
+      "std-slice-iter-owner-reverse"
+    ],
+    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts."
+  },
+  {
+    "source": "core/bench/slice-chunks/traversal/workload.vive",
+    "title": "Resident slice chunks",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-chunks/traversal/results/paired-rust.tsv",
+      "core/bench/slice-chunks/traversal/results/allocations.tsv"
+    ],
+    "cases": [
+      "std-slice-chunks-word-windows-three",
+      "std-slice-chunks-word-windows-alternating",
+      "std-slice-chunks-word-chunks-three",
+      "std-slice-chunks-word-chunks-alternating",
+      "std-slice-chunks-word-rchunks-alternating",
+      "std-slice-chunks-word-exact-remainder",
+      "std-slice-chunks-word-reverse-exact",
+      "std-slice-chunks-owner-windows-three",
+      "std-slice-chunks-owner-rchunks-alternating",
+      "std-slice-chunks-owner-reverse-exact"
+    ],
+    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts."
+  },
+  {
+    "source": "core/bench/slice-split/query/workload.vive",
+    "title": "Resident slice split",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/slice-split/query/measure.py",
+      "core/bench/slice-split/query/workload.vive"
+    ],
+    "cases": [
+      "std-slice-split-word-single-separator",
+      "std-slice-split-word-dense",
+      "std-slice-split-word-reverse",
+      "std-slice-split-word-alternating",
+      "std-slice-split-word-bounded",
+      "std-slice-split-word-reverse-bounded",
+      "std-slice-split-owner-single-separator",
+      "std-slice-split-owner-alternating",
+      "std-slice-split-owner-reverse-bounded"
+    ],
+    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts."
+  },
+  {
+    "source": "core/bench/slice-match/workload.vive",
+    "title": "Resident slice match",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/slice-match/query-only/results/three-way-cpp.tsv",
+      "core/bench/slice-match/query-only/results/three-way-rust.tsv",
+      "core/bench/slice-match/query-only/results/three-way-allocations.tsv"
+    ],
+    "cases": [
+      "std-slice-match-word-contains-tail",
+      "std-slice-match-word-prefix",
+      "std-slice-match-word-suffix",
+      "std-slice-match-word-prefix-last-miss",
+      "std-slice-match-word-strip-prefix",
+      "std-slice-match-word-sorted",
+      "std-slice-match-word-sorted-last-miss",
+      "std-slice-match-owner-contains-tail",
+      "std-slice-match-owner-prefix-last-miss",
+      "std-slice-match-owner-sorted"
+    ],
+    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts."
+  },
+  {
+    "source": "core/bench/slice-bound-sort/cached_clock.rs",
+    "title": "Stable projection and cycle permutation on tagged words",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/slice-bound-sort/prepare_cached_clock.py",
+      "core/bench/slice-bound-sort/cached_clock.cpp",
+      "core/bench/slice-bound-sort/host.vive"
+    ],
+    "cases": [
+      "std-slice-cached-words-scattered",
+      "std-slice-cached-words-repeated",
+      "std-slice-cached-words-already-ordered",
+      "std-slice-cached-words-equal",
+      "std-slice-cached-words-reverse-order",
+      "std-slice-cached-words-two-runs"
+    ],
+    "scope": "The quick cases preserve the timed suffix sort and complete stable-order digest, including single-projection and tied keys."
+  },
+  {
+    "source": "benchmarks/cases/std_slice_extrema/README.md",
+    "title": "Indexed and carried slice extrema over varying subranges",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "benchmarks/cases/std_slice_extrema/evidence/carried-ratios.tsv",
+      "benchmarks/cases/std_slice_extrema/evidence/indexed-ratios.tsv",
+      "benchmarks/cases/std_slice_extrema/evidence/allocations.json"
+    ],
+    "cases": [
+      "std-slice-extrema-full-prefix",
+      "std-slice-extrema-early-unsorted",
+      "std-slice-extrema-minmax",
+      "std-slice-extrema-separate-extrema",
+      "std-slice-extrema-short-minmax"
+    ],
+    "scope": "The quick cases retain the carried worker and both stock controls from 230051d1a0. The committed historical records separately compare indexed and carried workers, stock controls and allocation counts."
+  },
+  {
+    "source": "core/bench/slice-range-transforms/copy_from_perf.py",
+    "title": "Exact word and IEEE bit copying from separate source ranges",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/slice-range-transforms/results/copy-from-elapsed.tsv",
+      "core/bench/slice-range-transforms/copy_cost.c",
+      "core/bench/slice-range-transforms/check_scalar_bits.py"
+    ],
+    "cases": [
+      "std-slice-copy-word-whole",
+      "std-slice-copy-word-interior",
+      "std-slice-copy-f32-whole",
+      "std-slice-copy-f32-interior",
+      "std-slice-copy-f64-whole",
+      "std-slice-copy-f64-interior"
+    ],
+    "scope": "The inner-region clocks exclude all loads and output serialization. Two fast spans preserve the original interior and whole-buffer transfers."
+  },
+  {
+    "source": "core/bench/slice-edit/measure.vive",
+    "title": "Directional scans and indexed edits update the original resident in place",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/slice-edit/README.md",
+      "core/bench/slice-edit/profile.py",
+      "core/bench/slice-edit/measure.rs"
+    ],
+    "cases": [
+      "std-slice-edit-words-forward",
+      "std-slice-edit-words-reverse",
+      "std-slice-edit-words-permuted",
+      "std-slice-edit-owners-forward",
+      "std-slice-edit-owners-permuted"
+    ],
+    "scope": "The fast elapsed clock covers the same mutation region as the original guest-instruction profile. Historical instruction counts remain a separate metric."
+  },
+  {
+    "source": "core/bench/slice-chunks/mutable/measure.vive",
+    "title": "Chunk cursors reverse whole children, handle an exact iterator\u2019s remainder, split a fixed-size endpoint, or read and edit the middle typed row",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/slice-chunks/mutable/README.md",
+      "core/bench/slice-chunks/mutable/profile.py",
+      "core/bench/slice-chunks/mutable/measure.rs"
+    ],
+    "cases": [
+      "std-slice-mutable-chunks-chunks",
+      "std-slice-mutable-chunks-reverse-alternating",
+      "std-slice-mutable-chunks-exact-remainder",
+      "std-slice-mutable-chunks-reverse-exact",
+      "std-slice-mutable-chunks-first-child",
+      "std-slice-mutable-chunks-split-last",
+      "std-slice-mutable-chunks-shared-middle",
+      "std-slice-mutable-chunks-shared-reverse-middle",
+      "std-slice-mutable-chunks-mutable-middle",
+      "std-slice-mutable-chunks-mutable-reverse-middle"
+    ],
+    "scope": "The fast elapsed clock covers the same mutation region as the original guest-instruction profile. Historical instruction counts remain a separate metric."
+  },
+  {
+    "source": "core/bench/slice-split/mutable/measure.vive",
+    "title": "The original Rust measured branch and checked Core procedures use exclusive, inclusive, bounded and adjacent-predicate splits, immediate child visits and detached spans or endpoints",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/slice-split/mutable/README.md",
+      "core/bench/slice-split/mutable/profile.py",
+      "core/bench/slice-split/mutable/measure.rs"
+    ],
+    "cases": [
+      "std-slice-mutable-split-forward",
+      "std-slice-mutable-split-reverse",
+      "std-slice-mutable-split-inclusive",
+      "std-slice-mutable-split-bounded",
+      "std-slice-mutable-split-reverse-bounded",
+      "std-slice-mutable-split-adjacent-alternating",
+      "std-slice-mutable-split-adjacent-immediate",
+      "std-slice-mutable-split-adjacent-reverse",
+      "std-slice-mutable-split-detach-front",
+      "std-slice-mutable-split-detach-back",
+      "std-slice-mutable-split-detach-ends"
+    ],
+    "scope": "The fast elapsed clock covers the same mutation region as the original guest-instruction profile. Historical instruction counts remain a separate metric."
+  },
+  {
+    "source": "core/bench/slice-disjoint/measure.vive",
+    "title": "The checked client takes two mutable intervals at once on a whole or nested view",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/slice-disjoint/README.md",
+      "core/bench/slice-disjoint/profile.py",
+      "core/bench/slice-disjoint/measure.rs"
+    ],
+    "cases": [
+      "std-slice-disjoint-gapped",
+      "std-slice-disjoint-nested-reversed",
+      "std-slice-disjoint-overlap-refused"
+    ],
+    "scope": "The fast elapsed clock covers the same mutation region as the original guest-instruction profile. Historical instruction counts remain a separate metric."
+  },
+  {
+    "source": "core/bench/typed-slice-loans/lexical/profile_rotation.py",
+    "title": "Mutable lexical rotation of split word and owning children",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/typed-slice-loans/lexical/README.md",
+      "core/bench/typed-slice-loans/lexical/rotation_cost.vive.in",
+      "core/bench/typed-slice-loans/lexical/rotation_meter.rs"
+    ],
+    "cases": [
+      "std-slice-rotate-words-one-left",
+      "std-slice-rotate-words-half-right",
+      "std-slice-rotate-words-uneven-left",
+      "std-slice-rotate-owners-one-left",
+      "std-slice-rotate-owners-half-right",
+      "std-slice-rotate-owners-uneven-left"
+    ],
+    "scope": "Inner-region timings on the original split/rotate operations. The release profile records guest instructions."
+  },
+  {
+    "source": "core/bench/slice-bound-sort/owners.vive",
+    "title": "Stable comparator sorting and projected owning-key settlement",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/slice-bound-sort/check_cached_owners.py",
+      "core/bench/slice-bound-sort/README.md",
+      "core/bench/slice-bound-sort/owner_stock.rs"
+    ],
+    "cases": [
+      "std-slice-stable-residents-tied-suffix",
+      "std-slice-stable-residents-reverse-prefix",
+      "std-slice-projected-owners-tied-suffix",
+      "std-slice-projected-owners-reverse-prefix",
+      "std-slice-projected-owners-projection-refused",
+      "std-slice-settled-owners-tied-suffix",
+      "std-slice-settled-owners-reverse-prefix",
+      "std-slice-settled-owners-projection-refused",
+      "std-slice-settled-owners-settlement-refused"
+    ],
+    "scope": "The region includes key projection, refusal cleanup and stable permutation of size-matched owning records."
+  },
+  {
+    "source": "core/bench/slice-bound-sort/probe.vive",
+    "title": "Adaptive sorting with a borrowed directional comparator",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/slice-bound-sort/README.md",
+      "core/bench/slice-bound-sort/profile.py",
+      "core/bench/slice-bound-sort/stock.rs"
+    ],
+    "cases": [
+      "std-slice-bound-ascending-nearly-ordered",
+      "std-slice-bound-ascending-mixed",
+      "std-slice-bound-ascending-repeated-prefix",
+      "std-slice-bound-descending-nearly-ordered",
+      "std-slice-bound-descending-mixed",
+      "std-slice-bound-descending-repeated-prefix"
+    ],
+    "scope": "Times the chosen prefix or suffix on sparse inversions, repeated values and full-width mixed keys."
+  },
+  {
+    "source": "core/bench/slice-split/query/equal.vive",
+    "title": "Prefix-based forward equality split",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/slice-split/equality/elapsed.tsv",
+      "core/bench/slice-split/README.md"
+    ],
+    "cases": [
+      "std-slice-equal-word-unique",
+      "std-slice-equal-word-repeated",
+      "std-slice-equal-owner-unique",
+      "std-slice-equal-owner-repeated"
+    ],
+    "scope": "Only the equality scan is timed, for unique and repeated delimiters on word and owning inputs."
+  },
+  {
+    "source": "core/bench/slice-bound-sort/profile_select.py",
+    "title": "Checked endpoint and interior rank selection with a borrowed comparator",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/slice-bound-sort/select_meter.rs",
+      "core/bench/slice-bound-sort/README.md",
+      "core/bench/slice-bound-sort/host.vive"
+    ],
+    "cases": [
+      "std-slice-bound-select-minimum",
+      "std-slice-bound-select-maximum",
+      "std-slice-bound-select-mixed-middle",
+      "std-slice-bound-select-mountain-middle",
+      "std-slice-bound-select-repeated-middle"
+    ],
+    "scope": "The sampled region isolates selection on the actual sibling and comparator API. The independent sorted oracle ignores legal differences in partition order."
+  },
+  {
+    "source": "core/bench/slice-match/measure.py",
+    "title": "Matching and sortedness over complete constructed lifecycles",
+    "metrics": [
+      "runtime",
+      "payload_allocations",
+      "backing_allocations"
+    ],
+    "evidence": [
+      "core/bench/slice-match/results/paired-rust.tsv",
+      "core/bench/slice-match/results/allocations.tsv",
+      "core/bench/slice-match/clock.rs"
+    ],
+    "cases": [
+      "std-slice-match-lifecycle-word-allocation-control",
+      "std-slice-match-lifecycle-word-contains-tail",
+      "std-slice-match-lifecycle-word-prefix-last-miss",
+      "std-slice-match-lifecycle-word-sorted-last-miss",
+      "std-slice-match-lifecycle-owner-allocation-control",
+      "std-slice-match-lifecycle-owner-contains-tail",
+      "std-slice-match-lifecycle-owner-prefix-last-miss",
+      "std-slice-match-lifecycle-owner-sorted-last-miss"
+    ],
+    "scope": "Matched complete construction, source checksum, query and disposal; separate prebuilt clocks measure only the query."
+  },
+  {
+    "source": "core/bench/slice-iter/traversal/owner-order/README.md",
+    "title": "Lexicographic comparison of resident owner descriptors",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "conditional_branches",
+      "simulated_l1_read_misses"
+    ],
+    "evidence": [
+      "core/bench/slice-iter/traversal/owner-order/results/fast-ratios.tsv",
+      "core/bench/slice-iter/traversal/owner-order/results/controls-ratios.tsv",
+      "core/bench/slice-iter/traversal/owner-order/results/original-instructions.tsv",
+      "core/bench/slice-iter/traversal/owner-order/results/candidate-instructions.tsv"
+    ],
+    "cases": [
+      "std-slice-iter-owner-forward",
+      "std-slice-iter-owner-alternating",
+      "std-slice-iter-owner-reverse"
+    ],
+    "scope": "Forward, reverse and mixed-end traversal share the original two-word owning pivot. The retained profiles distinguish instruction counts and simulated cache misses from elapsed time."
+  },
+  {
+    "source": "core/bench/slice-chunk-by/README.md",
+    "title": "Adjacent comparisons and immediate mutable group visits",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/slice-chunk-by/check.py",
+      "core/bench/slice-split/mutable/profile.py"
+    ],
+    "cases": [
+      "std-slice-mutable-split-adjacent-alternating",
+      "std-slice-mutable-split-adjacent-immediate",
+      "std-slice-mutable-split-adjacent-reverse"
+    ],
+    "scope": "Three executable shapes cover alternating group ownership, the immediate forward visitor and the reverse immediate visitor on a cropped child."
+  },
+  {
+    "source": "core/bench/slice-chunks/rows/README.md",
+    "title": "Shared and mutable access to a middle fixed-width row and its remainder",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/slice-chunks/rows/README.md",
+      "core/bench/slice-chunks/rows/shared.vive",
+      "core/bench/slice-chunks/mutable/profile.py"
+    ],
+    "cases": [
+      "std-slice-mutable-chunks-shared-middle",
+      "std-slice-mutable-chunks-shared-reverse-middle",
+      "std-slice-mutable-chunks-mutable-middle",
+      "std-slice-mutable-chunks-mutable-reverse-middle"
+    ],
+    "scope": "The original Callgrind rows compared widths 8 and 127. The fast cases access the same middle row and remainder in both directions, with immutable digest and mutable reverse operations."
+  },
+  {
+    "source": "core/bench/slice-bound-sort/cached_wide.vive",
+    "title": "Cached word planner on byte-varying and full-width keys",
+    "metrics": [
+      "runtime",
+      "scratch_allocations",
+      "projection_calls"
+    ],
+    "evidence": [
+      "core/bench/slice-bound-sort/README.md",
+      "core/bench/slice-bound-sort/check_cached_wide.py",
+      "core/bench/slice-bound-sort/cached_wide.rs"
+    ],
+    "cases": [
+      "std-slice-wide-keys-low-byte",
+      "std-slice-wide-keys-high-byte",
+      "std-slice-wide-keys-three-bytes",
+      "std-slice-wide-keys-full-width"
+    ],
+    "scope": "The original receiver and byte-varying key distributions exercise pass selection, full-width stable output and refusal before permutation. The historical evidence counted allocations and projections separately."
+  }
+]

@@ -1,0 +1,18 @@
+private foreign trusted nounwind proc begin_clock c slice_clock_begin in mark:word ok = err =
+private foreign trusted nounwind proc end_clock c slice_clock_end in mark:word ok = err =
+private foreign trusted nounwind proc read_clock c slice_clock_elapsed in reset:word ticks?:word ok = ticks err =
+
+proc slice_begin in mark:word ok = err =
+  call begin_clock mark ?
+  return ok
+end
+
+proc slice_end in mark:word ok = err =
+  call end_clock mark ?
+  return ok
+end
+
+proc slice_elapsed in reset:word ticks?:word ok = ticks err =
+  call read_clock reset ticks ?
+  return ok
+end

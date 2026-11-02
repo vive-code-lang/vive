@@ -1,0 +1,30 @@
+source = "core/bench/slice-clone/words.vive"
+procedure = "timed_case"
+source_builder = "source.py"
+description = "Repeat words from a checked slice"
+evidence = "core/bench/slice-clone/README.md"
+cpp = "core/bench/slice-clone/cost.cpp"
+rust = "benchmarks/cases/std_slice_common/clone.rs"
+cpp_symbol = "vive_clone_cost"
+rust_symbol = "vive_clone_cost"
+trusted_modules = ["benchmarks/cases/std_slice_common/clock.vive"]
+providers = ["benchmarks/cases/std_slice_common/clock.c"]
+support = ["benchmarks/cases/std_slice_common/scalar.hpp", "benchmarks/cases/std_slice_common/resident.hpp", "benchmarks/cases/std_slice_common/clock.c"]
+rust_cfg = ["words"]
+
+
+[[cases]]
+name = "std-slice-clone-words-copy"
+shape = "copy"
+unit = "cloned element"
+units_per_call = 224
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-clone-words-repeat"
+shape = "repeat"
+unit = "cloned element"
+units_per_call = 512
+probe_calls = 8
+max_calls = 1024

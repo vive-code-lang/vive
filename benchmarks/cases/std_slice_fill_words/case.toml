@@ -1,0 +1,30 @@
+source = "core/bench/slice-fill/words.vive"
+procedure = "timed_case"
+source_builder = "source.py"
+description = "Fill a checked word range"
+evidence = "core/bench/slice-fill/README.md"
+cpp = "core/bench/slice-fill/cost.cpp"
+rust = "core/bench/slice-fill/cost.rs"
+cpp_symbol = "vive_fill"
+rust_symbol = "vive_fill"
+trusted_modules = ["benchmarks/cases/std_slice_common/clock.vive"]
+providers = ["benchmarks/cases/std_slice_common/clock.c"]
+support = ["benchmarks/cases/std_slice_common/scalar.hpp", "benchmarks/cases/std_slice_common/resident.hpp", "benchmarks/cases/std_slice_common/clock.c"]
+rust_cfg = ["words"]
+
+
+[[cases]]
+name = "std-slice-fill-words-interior"
+shape = "interior"
+unit = "assigned element"
+units_per_call = 192
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-fill-words-full"
+shape = "full"
+unit = "assigned element"
+units_per_call = 256
+probe_calls = 8
+max_calls = 1024

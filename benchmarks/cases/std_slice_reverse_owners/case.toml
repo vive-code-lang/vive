@@ -1,0 +1,33 @@
+source = "core/bench/typed-slice-loans/lexical/reverse_cost.vive"
+procedure = "timed_case"
+description = "Reverse split lexical views of size-matched owners"
+evidence = "core/bench/typed-slice-loans/lexical/README.md"
+rust = "benchmarks/cases/std_slice_common/reverse.rs"
+cpp_symbol = "vive_reverse_region"
+rust_symbol = "vive_reverse_region"
+trusted_modules = ["benchmarks/cases/std_slice_common/clock.vive"]
+providers = ["benchmarks/cases/std_slice_common/clock.c"]
+support = ["benchmarks/cases/std_slice_common/scalar.hpp", "benchmarks/cases/std_slice_common/resident.hpp", "benchmarks/cases/std_slice_common/clock.c"]
+source_builder = "source.py"
+rust_cfg = ["matched_owner"]
+
+[files]
+"historical.cpp" = "core/bench/typed-slice-loans/lexical/reverse_cost.cpp"
+"historical.rs" = "core/bench/typed-slice-loans/lexical/reverse_cost.rs"
+"reverse.cpp" = "benchmarks/cases/std_slice_common/reverse.cpp"
+
+[[cases]]
+name = "std-slice-reverse-owners-prefix"
+shape = "prefix"
+unit = "reversed element"
+units_per_call = 192
+probe_calls = 8
+max_calls = 256
+
+[[cases]]
+name = "std-slice-reverse-owners-siblings"
+shape = "siblings"
+unit = "reversed element"
+units_per_call = 256
+probe_calls = 8
+max_calls = 256
