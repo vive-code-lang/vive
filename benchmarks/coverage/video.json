@@ -31,11 +31,18 @@
       "png-adam7-noisy-128",
       "png-adam7-noisy-512"
     ],
-    "scope": "All five ordinary filters visit the original 512\u00d7384 repeating image. Noisy ordinary crops span all five filters at both sizes, and in-place Adam7 samples one row of each filter per pass, size and content. The original resident zlib, original/windowed full-frame PNG renderer, decoder registrations and complete standalone CLI retain their own boundaries."
+    "scope": "All five ordinary filters visit the original 512×384 repeating image. Noisy ordinary crops span all five filters at both sizes, and in-place Adam7 samples one row of each filter per pass, size and content. The original resident zlib, original/windowed full-frame PNG renderer, decoder registrations and complete standalone CLI retain their own boundaries.",
+    "studies": [
+      "ffmpeg-png-warm-inflate",
+      "ffmpeg-png-window-raster",
+      "ffmpeg-png-window-command",
+      "ffmpeg-command-png",
+      "ffmpeg-png-registered-decoder"
+    ]
   },
   {
     "source": "ports/ffmpeg/results/h264-idct/README.md",
-    "title": "Real H.264 4\u00d74 full and DC residuals",
+    "title": "Real H.264 4×4 full and DC residuals",
     "metrics": [
       "runtime",
       "instructions",
@@ -51,7 +58,12 @@
       "h264-idct-full",
       "h264-idct-dc"
     ],
-    "scope": "Both callbacks restore 128 equally spaced captured blocks outside the timer, retain the recorded +320 stride and rotate row alignment. Complete Baseline, High and stock-only High 10 decoder timings, original NEON dispatch and candidate instruction counts remain historical."
+    "scope": "The native cases use the retained +320-stride residuals and rotate row alignment. Separate registered receivers exercise FFmpeg SIMD/portable dispatch, the original/experimental/selected checked callbacks and the complete Baseline, High and High10 resident decoder. Original M5 NEON timings and instruction counts retain their historical receipts.",
+    "studies": [
+      "ffmpeg-h264-idct-dispatch",
+      "ffmpeg-h264-idct-decoder",
+      "ffmpeg-command-h264"
+    ]
   },
   {
     "source": "ports/ffmpeg/h264_mc_luma/fractional.md",
@@ -74,7 +86,12 @@
       "h264-luma-vertical10",
       "h264-luma-diagonal10"
     ],
-    "scope": "The public predictor sees four original xorshift-264 picture locations, positive/negative 128-byte strides, representative 8/10-bit integer, axis, corner and diagonal blocks, and all returned intermediates. Historical callback timings also include put/average destination transfer, every phase/width, and resident full decoder processes."
+    "scope": "The public predictor sees four original xorshift-264 picture locations, positive/negative 128-byte strides, representative 8/10-bit integer, axis, corner and diagonal blocks, and all returned intermediates. Historical callback timings also include put/average destination transfer, every phase/width, and resident full decoder processes.",
+    "studies": [
+      "ffmpeg-h264-luma-decoder",
+      "ffmpeg-h264-qpel-callbacks",
+      "ffmpeg-h264-qpel-conformance"
+    ]
   },
   {
     "source": "ports/ffmpeg/h264_mc_chroma/README.md",
@@ -92,7 +109,10 @@
       "h264-chroma-fractional",
       "h264-chroma-field10"
     ],
-    "scope": "Separate source/destination views cover integer, all 63 fractional phases, signed pitch and put/average on 8-bit and 10-bit fields. The historical study also includes shared backing, complete streams and stock SIMD dispatch."
+    "scope": "Separate source/destination views cover integer, all 63 fractional phases, signed pitch and put/average on 8-bit and 10-bit fields. The historical study also includes shared backing, complete streams and stock SIMD dispatch.",
+    "studies": [
+      "ffmpeg-h264-chroma-decoder"
+    ]
   },
   {
     "source": "ports/ffmpeg/results/h264/README.md",
@@ -113,7 +133,10 @@
       "h264-rbsp-tracked",
       "h264-rbsp-bits"
     ],
-    "scope": "The public planning, escape-removal and length operations are timed independently. The 8,192-byte escape cohort begins with forty 00 00 03 00 sequences and uses a clean nonzero suffix. The original combined callback also handles borrowed versus copied storage and FFmpeg workspace allocation."
+    "scope": "The public planning, escape-removal and length operations are timed independently. The 8,192-byte escape cohort begins with forty 00 00 03 00 sequences and uses a clean nonzero suffix. The original combined callback also handles borrowed versus copied storage and FFmpeg workspace allocation.",
+    "studies": [
+      "ffmpeg-h264-nal-workspace"
+    ]
   },
   {
     "source": "ports/ffmpeg/results/transcode/hflip/optimization/README.md",
@@ -136,7 +159,10 @@
       "hflip-319x1",
       "hflip-320x1"
     ],
-    "scope": "All six original row widths run the current checked public entry with alternating input buffers. The historical compiler-generated reverse map, bounded and packed-four controls, whole-command measurements and source token costs retain their original revisions."
+    "scope": "All six original row widths run the current checked public entry with alternating input buffers. The historical compiler-generated reverse map, bounded and packed-four controls, whole-command measurements and source token costs retain their original revisions.",
+    "studies": [
+      "ffmpeg-command-hflip"
+    ]
   },
   {
     "source": "ports/ffmpeg/transpose/BENCHMARK.md",
@@ -156,7 +182,10 @@
       "transpose-rgba-tile",
       "transpose-rgb48-tile"
     ],
-    "scope": "Measure 8- or 17-column slices using historical 321\u00d7183 or 1280\u00d7720 pitch, rotating direction, first/last slice and signs. RGB48 exercises a wider pixel. The registered graph, allocator, complete-frame routing, compact-tile and dispatch trials remain separate."
+    "scope": "Measure 8- or 17-column slices using historical 321×183 or 1280×720 pitch, rotating direction, first/last slice and signs. RGB48 exercises a wider pixel. The registered graph, allocator, complete-frame routing, compact-tile and dispatch trials remain separate.",
+    "studies": [
+      "ffmpeg-command-transpose"
+    ]
   },
   {
     "source": "ports/ffmpeg/results/qoi/bench/README.md",
@@ -176,7 +205,11 @@
       "qoi-decode-repeating",
       "qoi-decode-noisy"
     ],
-    "scope": "Encode and decode the first twelve rows of both original 128\u00d796 fixtures. Every packet is checked against independently generated stock FFmpeg output, and every pixel against the original RGBA data. Historical send/receive, release, full-resolution frames and CLI timing remain separate."
+    "scope": "Encode and decode the first twelve rows of both original 128×96 fixtures. Every packet is checked against independently generated stock FFmpeg output, and every pixel against the original RGBA data. Historical send/receive, release, full-resolution frames and CLI timing remain separate.",
+    "studies": [
+      "ffmpeg-command-qoi",
+      "ffmpeg-command-qoi-resident"
+    ]
   },
   {
     "source": "ports/ffmpeg/results/qtrle/opt/README.md",
@@ -197,7 +230,12 @@
       "qtrle-duplicate",
       "qtrle-mixed"
     ],
-    "scope": "Three 160-pixel rows reproduce each command regime, including changed-pixel classification and atomic malformed-packet refusal. AVFrame release/retention, full-frame replacement, 640\u00d7360 traces and rejected overlapping-store candidates remain part of the historical decoder cohorts."
+    "scope": "Three 160-pixel rows reproduce each command regime, including changed-pixel classification and atomic malformed-packet refusal. AVFrame release/retention, full-frame replacement, 640×360 traces and rejected overlapping-store candidates remain part of the historical decoder cohorts.",
+    "studies": [
+      "ffmpeg-qtrle-held-frame-first",
+      "ffmpeg-qtrle-held-frame-selected",
+      "ffmpeg-command-transcode"
+    ]
   },
   {
     "source": "ports/ffmpeg/avutil/backptr/README.md",
@@ -229,7 +267,11 @@
       "backptr-swap-64",
       "backptr-swap-2048"
     ],
-    "scope": "Seven original resident backpointer extents and all three adjacent-window swap widths run against matched controls. The historical byte loop, MSZH/G.723.1 CLI, allocation counts, compiler timings and edit-token study retain their original inputs and boundaries."
+    "scope": "The seven native back-pointer shapes and three adjacent swaps isolate checked calls. The bounded MSZH receiver runs the original 32-frame and 256-frame decode processes against stock, first and selected implementations. G.723.1 supplied functional output evidence. The compiler/export and source-count study covers its own original controls.",
+    "studies": [
+      "ffmpeg-command-mszh-backptr",
+      "core-backptr-export"
+    ]
   },
   {
     "source": "ports/ffmpeg/cyuv/README.md",
@@ -248,7 +290,10 @@
       "aura-predicted",
       "cyuv-raw"
     ],
-    "scope": "Four-row authored packets use the original film widths, distinct chroma lookup tables, and packed UYVY bottom-up storage. Output is graded by the independent packet decoder. Original AVI packets, 150/24-frame films, registered external/embedded builds and file/stdin CPU and wall timings remain historical."
+    "scope": "Four-row authored packets use the original film widths, distinct chroma lookup tables, and packed UYVY bottom-up storage. Output is graded by the independent packet decoder. Original AVI packets, 150/24-frame films, registered external/embedded builds and file/stdin CPU and wall timings remain historical.",
+    "studies": [
+      "ffmpeg-command-cyuv"
+    ]
   },
   {
     "source": "ports/ffmpeg/upstream/h264_pred.md",
@@ -276,7 +321,10 @@
       "h264-intra-chroma420",
       "h264-intra-chroma422"
     ],
-    "scope": "The 4\u00d74 and 16\u00d716 square predictor, all six directional 4\u00d74 modes, both chroma plane geometries, filtered 8\u00d78, and unfiltered/filtered directional lossless addition run as separate blocks. Stock FFmpeg predicts the captured 4\u00d74 and chroma pixels; lossless checks include cleared coefficients. The registered cohorts also measure grouped callbacks, other modes, full streams and architecture-specific dispatch."
+    "scope": "The 4×4 and 16×16 square predictor, all six directional 4×4 modes, both chroma plane geometries, filtered 8×8, and unfiltered/filtered directional lossless addition run as separate blocks. Stock FFmpeg predicts the captured 4×4 and chroma pixels; lossless checks include cleared coefficients. The registered cohorts also measure grouped callbacks, other modes, full streams and architecture-specific dispatch.",
+    "studies": [
+      "ffmpeg-command-h264-lossless"
+    ]
   },
   {
     "source": "ports/ffmpeg/mjpeg/jpegls_golomb/README.md",
@@ -294,7 +342,10 @@
       "jls-regular-encode",
       "jls-regular-decode"
     ],
-    "scope": "The Rice parameter and regular encode/decode mappings use the original guard distributions, including 16-bit residuals, negative bias and near-lossless contexts. The registered encoder and decoder timings include entropy I/O, FFmpeg adaptive state and process work."
+    "scope": "The Rice parameter and regular encode/decode mappings use the original guard distributions, including 16-bit residuals, negative bias and near-lossless contexts. The registered encoder and decoder timings include entropy I/O, FFmpeg adaptive state and process work.",
+    "studies": [
+      "ffmpeg-jpegls-golomb-products"
+    ]
   },
   {
     "source": "ports/ffmpeg/mjpeg/jpegls_state/README.md",
@@ -312,7 +363,10 @@
       "jls-parameters-defaults",
       "jls-parameters-overrides"
     ],
-    "scope": "The state-reset call writes all five original JLSState arrays. A separate native call derives the eleven reset and initialization scalars at 360 stock FFmpeg states across 2\u201316-bit depths, NEAR values, explicit thresholds and the reset-all option. Both byte orders and short destinations are checked. The complete registered timing includes packet processing and restart policy."
+    "scope": "The state-reset call writes all five original JLSState arrays. A separate native call derives the eleven reset and initialization scalars at 360 stock FFmpeg states across 2–16-bit depths, NEAR values, explicit thresholds and the reset-all option. Both byte orders and short destinations are checked. The complete registered timing includes packet processing and restart policy.",
+    "studies": [
+      "ffmpeg-jpegls-state-products"
+    ]
   },
   {
     "source": "ports/ffmpeg/mjpeg/jpegls_sample/README.md",
@@ -331,7 +385,10 @@
       "jls-sample-run",
       "jls-sample-interrupt"
     ],
-    "scope": "The original public row routine handles a 256-pixel lossless RGB24 gradient or flat row. A common scripted entropy callback supplies zero errors, full runs or interruptions; outputs, context selections, entropy consumption and carried run indices are checked independently. Retained private decoder and CharLS timings include entropy, allocation and media I/O. The public replay records correctness."
+    "scope": "The original public row routine handles a 256-pixel lossless RGB24 gradient or flat row. A common scripted entropy callback supplies zero errors, full runs or interruptions; outputs, context selections, entropy consumption and carried run indices are checked independently. Retained private decoder and CharLS timings include entropy, allocation and media I/O. The public replay records correctness.",
+    "studies": [
+      "ffmpeg-jpegls-sample-products"
+    ]
   },
   {
     "source": "ports/ffmpeg/mjpeg/mjpeg_tables/README.md",
@@ -357,7 +414,11 @@
       "mjpeg-marker-absent",
       "jpeg-restart-interval"
     ],
-    "scope": "Native calls preserve marker positions, repeated 0xff prefixes, stuffed bytes and restart terminators from FATE MXPEG and JPEG-LS windows. The DRI case rotates the original interval and retained guard vectors. The private timings include complete registered decode and command CPU. DQT/DHT padding and the public-source replay have separate functional results."
+    "scope": "Native calls preserve marker positions, repeated 0xff prefixes, stuffed bytes and restart terminators from FATE MXPEG and JPEG-LS windows. The DRI case rotates the original interval and retained guard vectors. The private timings include complete registered decode and command CPU. DQT/DHT padding and the public-source replay have separate functional results.",
+    "studies": [
+      "ffmpeg-jpeg-marker-scan",
+      "ffmpeg-jpegls-marker-scan"
+    ]
   },
   {
     "source": "90adf58c2:ports/ffmpeg/fieldorder/README.md",
@@ -377,7 +438,10 @@
       "fieldorder-down1920",
       "fieldorder-copy352"
     ],
-    "scope": "Eight full-width Gray8 rows exercise upward and downward in-place field shifts at 352 and 1,920 pixels, plus a disjoint-copy control. Input gradient and edge rows follow the original test, with state restored outside each batch. The archived registered graphs include writable-frame negotiation, metadata, rawvideo decode/encode and I/O across 288/1,080 rows."
+    "scope": "Eight full-width Gray8 rows exercise upward and downward in-place field shifts at 352 and 1,920 pixels, plus a disjoint-copy control. Input gradient and edge rows follow the original test, with state restored outside each batch. The archived registered graphs include writable-frame negotiation, metadata, rawvideo decode/encode and I/O across 288/1,080 rows.",
+    "studies": [
+      "ffmpeg-command-fieldorder"
+    ]
   },
   {
     "source": "64e5a9889:ports/ffmpeg/vflip/README.md",
@@ -395,7 +459,10 @@
       "vflip-bayer-1920",
       "vflip-view"
     ],
-    "scope": "The ordinary filter reverses only descriptor address and pitch. The Bayer filter reverses eight full-width RGGB16 lines in pairs while retaining each pair\u2019s phase. The archived 352\u00d7288 and 1,920\u00d71,080 process receipts separately measure the original registered gray, copy-gray and Bayer graphs."
+    "scope": "The ordinary filter reverses only descriptor address and pitch. The Bayer filter reverses eight full-width RGGB16 lines in pairs while retaining each pair’s phase. The archived 352×288 and 1,920×1,080 process receipts separately measure the original registered gray, copy-gray and Bayer graphs.",
+    "studies": [
+      "ffmpeg-command-vflip"
+    ]
   },
   {
     "source": "045298cec:ports/ffmpeg/h264_cabac/packed-performance.md",
@@ -413,7 +480,11 @@
       "h264-cabac-residual-zero",
       "h264-cabac-residual-coded"
     ],
-    "scope": "One category-2 luma transform retains the probability-state updates, arithmetic cursor and all significance, signed-level and quantization operations. Each class has 32 stock FFmpeg snapshots. Historical 720p, field and DC decoder FPS, CAVLC bypass and the discarded contended screen retain their registered process boundaries."
+    "scope": "One category-2 luma transform retains the probability-state updates, arithmetic cursor and all significance, signed-level and quantization operations. Each class has 32 stock FFmpeg snapshots. Historical 720p, field and DC decoder FPS, CAVLC bypass and the discarded contended screen retain their registered process boundaries.",
+    "studies": [
+      "ffmpeg-cabac-throughput",
+      "ffmpeg-cabac-unification"
+    ]
   },
   {
     "source": "53e31974f:ports/ffmpeg/h264_cabac/quad.md",
@@ -429,7 +500,11 @@
     "cases": [
       "h264-cabac-quad"
     ],
-    "scope": "Four adjacent 4\u00d74 transforms update the same 1,024 probability states and 120-byte nonzero cache. Stock FFmpeg supplies every coefficient and state transition. The 32 sampled groups include two field and eight wide-coefficient examples, with 12\u201336 nonzero coefficients per group. Historical stream FPS and single/four-block registration remain separate."
+    "scope": "Four adjacent 4×4 transforms update the same 1,024 probability states and 120-byte nonzero cache. Stock FFmpeg supplies every coefficient and state transition. The 32 sampled groups include two field and eight wide-coefficient examples, with 12–36 nonzero coefficients per group. Historical stream FPS and single/four-block registration remain separate.",
+    "studies": [
+      "ffmpeg-cabac-throughput",
+      "ffmpeg-cabac-unification"
+    ]
   },
   {
     "source": "64e5a9889:ports/ffmpeg/h264_cabac/skip.md",
@@ -448,7 +523,11 @@
       "h264-cabac-skip-continue",
       "h264-cabac-skip-end"
     ],
-    "scope": "The fused public entry handles coded, skipped-and-continued and end-of-slice macroblocks, with the original FFmpeg arithmetic state, probability changes and packed result. MBAFF pair order, syntax timing controls and complete registered decodes remain in the retained trial."
+    "scope": "The fused public entry handles coded, skipped-and-continued and end-of-slice macroblocks, with the original FFmpeg arithmetic state, probability changes and packed result. MBAFF pair order, syntax timing controls and complete registered decodes remain in the retained trial.",
+    "studies": [
+      "ffmpeg-cabac-throughput",
+      "ffmpeg-cabac-unification"
+    ]
   },
   {
     "source": "90b5795e4:ports/ffmpeg/h264_cabac/reference-performance.md",
@@ -467,7 +546,11 @@
       "h264-refs-frame",
       "h264-refs-field"
     ],
-    "scope": "Stock add_sorted and build_def_list grade B-picture order, default frames and both field parities with short/long references. The original 48-frame 720p registered process also includes picture marking, sliding windows, MMCO, list modifications and MBAFF frame ownership. Its relative timing retains the original candidate and pre-reference comparison."
+    "scope": "Stock add_sorted and build_def_list grade B-picture order, default frames and both field parities with short/long references. The original 48-frame 720p registered process also includes picture marking, sliding windows, MMCO, list modifications and MBAFF frame ownership. Its relative timing retains the original candidate and pre-reference comparison.",
+    "studies": [
+      "ffmpeg-cabac-throughput",
+      "ffmpeg-cabac-unification"
+    ]
   },
   {
     "id": "vp8-registered-baseline",
@@ -509,7 +592,10 @@
       "vp8-mv-small",
       "vp8-mv-large"
     ],
-    "scope": "The original receipt clocks AVCodec send, receive, frame release, drain and flush on preloaded 176\u00d7144 and 352\u00d7288 IVF packets. The native entries time individual checked operations. Edge and packet-state snapshots come from stock FFmpeg on those two clips. The FATE streams and full-frame AVCodec clocks have separate product coverage."
+    "scope": "The original receipt clocks AVCodec send, receive, frame release, drain and flush on preloaded 176×144 and 352×288 IVF packets. The native entries time individual checked operations. Edge and packet-state snapshots come from stock FFmpeg on those two clips. The FATE streams and full-frame AVCodec clocks have separate product coverage.",
+    "studies": [
+      "ffmpeg-command-vp8"
+    ]
   },
   {
     "id": "vp8-direct-reference",
@@ -535,7 +621,7 @@
       "vp8-edge-13",
       "vp8-edge-21"
     ],
-    "scope": "Interior integer, one-axis and two-axis native calls preserve the reference strides and interpolation phases. Three separate calls replay the selected fallback\u2019s 21-stride edge copy on 48 live stock source windows, from 64, 273 and 584 observed 9\u00d79, 13\u00d713 and 21\u00d721 calls. The historical quiet and contended registered runs also include decoding, edge dispatch and reconstruction."
+    "scope": "Interior integer, one-axis and two-axis native calls preserve the reference strides and interpolation phases. Three separate calls replay the selected fallback’s 21-stride edge copy on 48 live stock source windows, from 64, 273 and 584 observed 9×9, 13×13 and 21×21 calls. The historical quiet and contended registered runs also include decoding, edge dispatch and reconstruction."
   },
   {
     "id": "vp8-motion-profile",
@@ -698,6 +784,821 @@
       "vp8-mv-small",
       "vp8-mv-large"
     ],
-    "scope": "Key and inter 4\u00d74 prediction modes, zero/small/large signed motion components, all neighbor updates and the packed range cursor are replayed against 80 stock callback snapshots. The historical 576 registered processes include the surrounding entropy and frame decoder."
+    "scope": "Key and inter 4×4 prediction modes, zero/small/large signed motion components, all neighbor updates and the packed range cursor are replayed against 80 stock callback snapshots. The historical 576 registered processes include the surrounding entropy and frame decoder."
+  },
+  {
+    "id": "ffmpeg-png-warm-inflate",
+    "source": "ports/ffmpeg/results/png/packed/README.md",
+    "title": "Resident zlib inflation into PNG scanlines",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/png/packed/README.md",
+      "ports/ffmpeg/results/png/packed/rows/controls.json",
+      "ports/ffmpeg/results/png/packed/rows/summary.tsv",
+      "ports/ffmpeg/results/png/packed/rows/arm64-original.tsv",
+      "ports/ffmpeg/results/png/packed/rows/x86_64-selected.tsv",
+      "ports/ffmpeg/upstream/png_profile.c",
+      "ports/ffmpeg/upstream/png_timing.py"
+    ],
+    "cases": [],
+    "scope": "The original repeating and noisy 512×384 RGBA inputs produce 384 filtered 2,049-byte rows. The receiver validates every filtered byte, performs 12 allocation-denied warm resets, and clocks only zlib inflation into one reused row. Image generation, reset, unfilter, rendering and file I/O are outside the clock.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png.py",
+        "inflate",
+        "--fetch-reference"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png.py",
+        "inflate",
+        "--fetch-reference"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-png-window-raster",
+    "source": "ports/ffmpeg/results/png/windows/README.md",
+    "title": "Resident original, length-limited, offset and byte-window PNG raster",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/png/windows/README.md",
+      "ports/ffmpeg/results/png/windows/raster.c",
+      "ports/ffmpeg/results/png/windows/raster-bridge.c",
+      "ports/ffmpeg/results/png/windows/raster-forward.tsv",
+      "ports/ffmpeg/results/png/windows/raster-reverse.tsv",
+      "ports/ffmpeg/results/png/windows/raster-summary.tsv",
+      "ports/ffmpeg/results/png/windows/limit-control.patch",
+      "ports/ffmpeg/results/png/windows/offset-control.patch"
+    ],
+    "cases": [],
+    "scope": "The four complete checked renderers consume resident filtered RGB and RGBA images. Twenty grids and guarded truncations qualify both link orders before the original 64×48 and 512×384 ordinary and Adam7 cells. The clock includes geometry, unfiltering and pixel scatter. It excludes inflation and the command process.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png.py",
+        "raster"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png.py",
+        "raster"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-png-window-command",
+    "source": "ports/ffmpeg/results/png/windows/README.md",
+    "title": "Standalone PNG window, numeric offset and original complete commands",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/png/windows/README.md",
+      "ports/ffmpeg/results/png/windows/replay.py",
+      "ports/ffmpeg/results/png/windows/cli-clang.tsv",
+      "ports/ffmpeg/results/png/windows/cli-gcc.tsv",
+      "ports/ffmpeg/results/png/windows/cli-summary.tsv",
+      "ports/ffmpeg/results/png/windows/offset-control.patch",
+      "dee9f2332:ports/ffmpeg/build.py",
+      "3859745a7:ports/ffmpeg/png_file_raster.vive"
+    ],
+    "cases": [],
+    "scope": "Five original files run through stock FFmpeg 8.1.1, the standalone source under the original and integrated window compilers, the numeric-offset build and the checked byte-window build. Every complete RGBA output is compared before the command reads its compressed PNG and emits RGBA to stdout redirected to the null device. Historical private window-compiler and GCC cohorts retain their own raw records.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png.py",
+        "command"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png.py",
+        "command"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-jpeg-marker-scan",
+    "source": "ports/ffmpeg/mjpeg/mjpeg_tables/README.md",
+    "title": "Registered MJPEG and MXPEG marker and scan products",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/mjpeg/mjpeg_tables/README.md",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/scan-timing.tsv",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/scan-linux.json",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/public-source-linux.json",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/bench.c",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/ffmpeg.patch"
+    ],
+    "cases": [],
+    "scope": "The original insect JPEG, SMJPEG, field-order AVI and MXPEG file run through stock FFmpeg and the registered bounded-table and ordinary-marker/scan selections. The resident CPU clock opens, feeds, drains and closes the decoder on preloaded packets. The full command includes demux and rawvideo output. All decoded bytes are compared before timing.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "mjpeg-scan"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "mjpeg-scan"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-jpegls-marker-scan",
+    "source": "ports/ffmpeg/mjpeg/mjpeg_tables/README.md",
+    "title": "Registered JPEG-LS scan unescaping and restart products",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/mjpeg/mjpeg_tables/README.md",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/jpegls-timing.tsv",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/jpegls-linux.json",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/public-source-linux.json",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/bench.c",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/ffmpeg.patch"
+    ],
+    "cases": [],
+    "scope": "FATE 4.jls, 128.jls, and the ILV0/ILV1 restart images exercise stock, ordinary-scan and complete JPEG-LS registrations. The receiver records both resident decoder CPU and complete FFmpeg command CPU and wall time after byte-for-byte validation. The public builds recompose the documented previous callback selections.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "jls-scan"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "jls-scan"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-jpegls-sample-products",
+    "source": "ports/ffmpeg/mjpeg/jpegls_sample/README.md",
+    "title": "Registered JPEG-LS sample decoder products",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/mjpeg/jpegls_sample/README.md",
+      "ports/ffmpeg/mjpeg/jpegls_sample/timing.json",
+      "ports/ffmpeg/mjpeg/jpegls_sample/timing.tsv",
+      "ports/ffmpeg/mjpeg/jpegls_sample/build.py",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/bench.c",
+      "ports/ffmpeg/mjpeg/jpegls_sample/charls_bench.cpp",
+      "ports/ffmpeg/mjpeg/jpegls_sample/public-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two original 256×256 sample-interleaved conformance images and restart intervals 7/300 compare external and caller-local checked rows against the independent CharLS 2.4.2 decoder. Stock FFmpeg 8.1.1 cannot decode this interleave. The resident CPU clock and full output command each run through the real decoder.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "jls-sample"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "jls-sample"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-jpegls-state-products",
+    "source": "ports/ffmpeg/mjpeg/jpegls_state/README.md",
+    "title": "Registered JPEG-LS state decoder products",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/mjpeg/jpegls_state/README.md",
+      "ports/ffmpeg/mjpeg/jpegls_state/timing.json",
+      "ports/ffmpeg/mjpeg/jpegls_state/timing.tsv",
+      "ports/ffmpeg/mjpeg/jpegls_state/build.py",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/bench.c"
+    ],
+    "cases": [],
+    "scope": "The original ILV0 and ILV1 restart files and 8/16-bit CharLS conformance images compare stock FFmpeg against external and caller-local checked JPEG-LS state. Each complete output is compared before resident decoder CPU and complete command CPU/wall clocks.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "jls-state"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "jls-state"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-jpegls-golomb-products",
+    "source": "ports/ffmpeg/mjpeg/jpegls_golomb/README.md",
+    "title": "Registered JPEG-LS golomb decoder products",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/mjpeg/jpegls_golomb/README.md",
+      "ports/ffmpeg/mjpeg/jpegls_golomb/timing.json",
+      "ports/ffmpeg/mjpeg/jpegls_golomb/timing.tsv",
+      "ports/ffmpeg/mjpeg/jpegls_golomb/build.py",
+      "ports/ffmpeg/mjpeg/mjpeg_tables/bench.c"
+    ],
+    "cases": [],
+    "scope": "The original ILV0 and ILV1 restart files and 8/16-bit conformance images compare stock FFmpeg against external and caller-local regular Golomb reconstruction. The receiver validates every output before the resident decoder CPU and whole-command CPU/wall observations.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "jls-golomb"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "jls-golomb"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-h264-luma-decoder",
+    "source": "ports/ffmpeg/h264_mc_luma/performance.md",
+    "title": "Resident H.264 luma motion-compensation decoder products",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/h264_mc_luma/performance.md",
+      "ports/ffmpeg/h264_mc_luma/timings.json",
+      "ports/ffmpeg/h264_mc_luma/fractional.md",
+      "ports/ffmpeg/h264_mc_luma/native_build.py",
+      "ports/ffmpeg/h264_mc_luma/register.patch",
+      "870fa66cc:ports/ffmpeg/h264_mc_luma/qpel.vive",
+      "babc3a51a:ports/ffmpeg/h264_mc_luma/qpel.vive",
+      "ports/ffmpeg/h264_idct_bench.c"
+    ],
+    "cases": [],
+    "scope": "Five six-packet cuts from the measured motion corpus exercise baseline, 10-bit, all-phase 8/14-bit and complementary-field 4:2:2. Stock SIMD, first scalar, packed and four-sample luma callbacks are registered in separate otherwise matched H.264 decoders. Complete frames and resident packet/frame witnesses precede timing.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "h264-luma"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "h264-luma"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-h264-chroma-decoder",
+    "source": "ports/ffmpeg/h264_mc_chroma/README.md",
+    "title": "Resident H.264 chroma motion-compensation decoder products",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/h264_mc_chroma/README.md",
+      "ports/ffmpeg/h264_mc_chroma/timings.json",
+      "ports/ffmpeg/h264_mc_chroma/provenance.json",
+      "ports/ffmpeg/h264_mc_chroma/bench.py",
+      "ports/ffmpeg/h264_mc_chroma/native_build.py",
+      "ports/ffmpeg/h264_idct_bench.c"
+    ],
+    "cases": [],
+    "scope": "Stock SIMD, the original scalar chroma source and the selected packed implementation decode five cropped original inter-picture streams through the registered public decoder. The resident wall clock includes decoder creation, packet send/receive, drain and release. Complete outputs are compared across all three products.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "h264-chroma"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "h264-chroma"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-h264-qpel-callbacks",
+    "source": "ports/ffmpeg/h264_mc_luma/fractional.md",
+    "title": "Installed H.264 qpel put and average callbacks",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/h264_mc_luma/fractional.md",
+      "ports/ffmpeg/h264_mc_luma/fractional_bench.c",
+      "ports/ffmpeg/h264_mc_luma/fractional_bench.py",
+      "ports/ffmpeg/h264_mc_luma/h264_mc_luma_adapter.h",
+      "ports/ffmpeg/h264_mc_luma/qpel.vive",
+      "ports/ffmpeg/h264_mc_luma/six_tap_u8.vive"
+    ],
+    "cases": [],
+    "scope": "The actual FFmpeg qpel table dispatches alternating put and average at 8, 10 and 14 bits, widths 4/8/16, all 16 phases and both stride directions. The receiver compares all four destination blocks for each of the 96 classes per depth across stock, scalar, packed and four-sample products. Each timed class uses its original native monotonic clock.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "h264-callback"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "h264-callback"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-h264-qpel-conformance",
+    "source": "ports/ffmpeg/h264_mc_luma/fractional.md",
+    "title": "H.264 installed luma products on motion conformance commands",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/h264_mc_luma/fractional.md",
+      "ports/ffmpeg/h264_mc_luma/fractional_bench.py",
+      "ports/ffmpeg/h264_mc_luma/register.patch"
+    ],
+    "cases": [],
+    "scope": "The first six decoded frames from the original CVMANL2, CAMANL2 and MBAFF FATE streams run through each stock/scalar/packed/four-sample FFmpeg command. The bounded complete processes include file demux, the installed motion callbacks and rawvideo output. All decoded bytes are compared before the command clocks.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "h264-conformance"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/products.py",
+        "h264-conformance"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-extractplanes-rows",
+    "source": "core/bench/packed-lanes/packed-row.vive",
+    "title": "Packed lane selection in ExtractPlanes and AlphaExtract",
+    "metrics": [
+      "runtime",
+      "text_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "core/bench/packed-lanes/results/paired.tsv",
+      "core/bench/packed-lanes/results/products.json",
+      "core/bench/packed-lanes/results/cohort.json"
+    ],
+    "cases": [
+      "ffmpeg-extractplanes-ya8",
+      "ffmpeg-extractplanes-rgb24",
+      "ffmpeg-extractplanes-rgba-alpha",
+      "ffmpeg-extractplanes-rgb48"
+    ],
+    "scope": "One 352-pixel row preserves YA, RGB24 and RGBA selection and the generic RGB48 two-byte sample path. The checked historical alternate map is the source. The C++ and Rust controls select channels directly. The original measurements additionally compare stock FFmpeg, compact code generation, full frames and complete CLI binaries.",
+    "studies": [
+      "ffmpeg-extractplanes-registered",
+      "ffmpeg-extractplanes-code-size",
+      "ffmpeg-packed-lane-unaffected-exports"
+    ]
+  },
+  {
+    "id": "ffmpeg-netpbm-rows",
+    "source": "core/std/byte_swap.vive",
+    "title": "Netpbm 16-bit endian map",
+    "metrics": [
+      "runtime",
+      "text_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "core/bench/byte-map/NETPBM-RESULTS.md",
+      "core/bench/byte-map/FORWARD16.md",
+      "core/bench/byte-map/netpbm/groups.jsonl.gz",
+      "core/bench/byte-map/netpbm/setup.json"
+    ],
+    "cases": [
+      "ffmpeg-netpbm-gray16",
+      "ffmpeg-netpbm-rgb48"
+    ],
+    "scope": "The complete public endian-map export processes 320 grayscale or 960 RGB samples at a shifted address. The archived registered decoder and end-to-end FFmpeg rows retain decoder setup, dispatch, frame sizes, code-size differences and CLI work outside this kernel."
+  },
+  {
+    "id": "ffmpeg-qtrle-held-frame-first",
+    "source": "ports/ffmpeg/results/qtrle/opt/README.md",
+    "title": "Registered QTRLE first packet loops with held and released frames",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/qtrle/opt/README.md",
+      "ports/ffmpeg/results/qtrle/opt/m5-rounds.json",
+      "ports/ffmpeg/results/qtrle/opt/linux-rounds.json",
+      "ports/ffmpeg/results/qtrle/opt/measure.py",
+      "ports/ffmpeg/results/qtrle/opt/prepare.py",
+      "ports/ffmpeg/results/qtrle/opt/one-read.patch",
+      "ports/ffmpeg/results/qtrle/opt/packed-repeat.patch",
+      "ports/ffmpeg/results/qtrle/qualified-traces.json",
+      "46744decd:ports/ffmpeg/upstream/qtrle_timing.c",
+      "46744decd:ports/ffmpeg/qtrle_timing.py",
+      "e0ef85cc4:ports/ffmpeg/qtrle.vive"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/qtrle.py",
+        "first"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/qtrle.py",
+        "first"
+      ]
+    },
+    "scope": "Stock FFmpeg and the first source, cached repeat color and packed stores decode the original stock-encoded 160×90 and 640×360 literal, repeat, delta, duplicate and mixed traces. One registered AVCodec thread clocks send/receive, a three-pixel witness and previous-frame release or retention. Complete RGB output from two cycles per arm and the checked run boundary and short-buffer cases qualify the products first."
+  },
+  {
+    "id": "ffmpeg-qtrle-held-frame-selected",
+    "source": "ports/ffmpeg/results/qtrle/opt/README.md",
+    "title": "Registered QTRLE selected packet loops with held and released frames",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/qtrle/opt/README.md",
+      "ports/ffmpeg/results/qtrle/opt/measure.py",
+      "ports/ffmpeg/results/qtrle/opt/prepare.py",
+      "ports/ffmpeg/results/qtrle/opt/selected-m5-rounds.json",
+      "ports/ffmpeg/results/qtrle/opt/selected-linux-rounds.json",
+      "ports/ffmpeg/results/qtrle/opt/overlap.patch",
+      "ports/ffmpeg/results/qtrle/qualified-traces.json",
+      "46744decd:ports/ffmpeg/upstream/qtrle_timing.c",
+      "46744decd:ports/ffmpeg/qtrle_timing.py",
+      "e0ef85cc4:ports/ffmpeg/qtrle.vive"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/qtrle.py",
+        "selected"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/qtrle.py",
+        "selected"
+      ]
+    },
+    "scope": "Stock FFmpeg and the first source, overlapping stores and selected three-word stripes decode the original stock-encoded 160×90 and 640×360 literal, repeat, delta, duplicate and mixed traces. One registered AVCodec thread clocks send/receive, a three-pixel witness and previous-frame release or retention. Complete RGB output from two cycles per arm and the checked run boundary and short-buffer cases qualify the products first."
+  },
+  {
+    "id": "ffmpeg-extractplanes-registered",
+    "source": "core/bench/packed-lanes/RESULTS.md",
+    "title": "Registered ExtractPlanes and AlphaExtract graph and complete command CPU",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "2850ab0bd:core/bench/packed-lanes/RESULTS.md",
+      "2850ab0bd:core/bench/packed-lanes/results/cohort.json",
+      "2850ab0bd:core/bench/packed-lanes/results/ffmpeg-samples.jsonl.gz",
+      "2850ab0bd:core/bench/packed-lanes/results/products.json",
+      "core/bench/packed-lanes/packed-row.vive",
+      "d0dc43a13:core/Vive/Values/Native.lean",
+      "2aac4550c:core/Vive/Values/Native.lean"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/packed.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/packed.py"
+      ]
+    },
+    "scope": "Four original byte patterns feed all ten filter/format/resolution combinations. Native FFmpeg 8.1.1, previous compiler, packed-lane compiler and compact Clang controls run the resident AVFilter graph and the original multi-output CLI shapes. Each child records wait4 user and system CPU. The resident clock separately marks graph work after four warm frames. The bounded checked registration is reconstructed from the pinned FFmpeg source and retained 2,321-byte map. Child resource observations retain minor and major page faults and voluntary and involuntary context switches."
+  },
+  {
+    "id": "ffmpeg-extractplanes-code-size",
+    "source": "core/bench/packed-lanes/RESULTS.md",
+    "title": "Packed-lane row, linked FFmpeg and resident product sizes",
+    "metrics": [
+      "binary-size",
+      "code-size",
+      "correctness"
+    ],
+    "evidence": [
+      "2850ab0bd:core/bench/packed-lanes/RESULTS.md",
+      "2850ab0bd:core/bench/packed-lanes/results/cohort.json",
+      "2850ab0bd:core/bench/packed-lanes/results/ffmpeg-samples.jsonl.gz",
+      "2850ab0bd:core/bench/packed-lanes/results/products.json",
+      "core/bench/packed-lanes/packed-row.vive",
+      "d0dc43a13:core/Vive/Values/Native.lean",
+      "2aac4550c:core/Vive/Values/Native.lean"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/packed_build.py",
+        "sizes"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/packed_build.py",
+        "sizes"
+      ]
+    },
+    "scope": "The receiver reads ELF .text and whole-file sizes from the actually built FFmpeg, resident graph, row archives and row objects, and rechecks complete rows and short-input/short-output refusal prefixes. Parent, expanded and final issuers run with Clang and GCC -O2/-Os/-Oz. Clang hint toggles and the retained generic scalar body are checked separately. Historical private R20 shipping and absolute binary sizes remain in the original receipt."
+  },
+  {
+    "id": "ffmpeg-packed-lane-unaffected-exports",
+    "source": "core/bench/packed-lanes/results/products.json",
+    "title": "Packed-lane compiler control exports and typed Surface lowering",
+    "metrics": [
+      "code-size",
+      "binary-size",
+      "correctness"
+    ],
+    "evidence": [
+      "2850ab0bd:core/bench/packed-lanes/results/products.json",
+      "2850ab0bd:core/bench/packed-lanes/results/cohort.json",
+      "2850ab0bd:core/bench/packed-lanes/RESULTS.md",
+      "2aac4550c:ports/ffmpeg/h264_idct_blocks.vive",
+      "2aac4550c:ports/defradb/doc_index_key/key.vive",
+      "2aac4550c:ports/defradb/surface/doc_stream_action.vive",
+      "2aac4550c:ports/defradb/port.py"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/packed_exports.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/packed_exports.py"
+      ]
+    },
+    "scope": "The public release-parent and final native compilers re-emit the four H.264 block/group/DC procedures, DefraDB document index key and typed stream action. Clang and GCC build every emitted unit. Each generated C file and complete compiler object is compared byte for byte between policies. The typed Surface entry is lowered by its original frontend and its generated Core source is measured separately."
+  },
+  {
+    "id": "ffmpeg-png-registered-decoder",
+    "source": "ports/ffmpeg/results/png/packed/README.md",
+    "title": "Registered resident PNG packet decode and frame release",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/png/packed/README.md",
+      "ports/ffmpeg/results/png/packed/registered-x86_64/timings.tsv",
+      "ports/ffmpeg/results/png/packed/registered-arm64/timings.tsv",
+      "ports/ffmpeg/results/png/packed/registered-x86_64/metadata.json",
+      "ports/ffmpeg/upstream/png_compare.py",
+      "ports/ffmpeg/upstream/png_timing.py",
+      "ports/ffmpeg/upstream/png_timing.c",
+      "9126ce252:ports/ffmpeg/png.vive",
+      "d3407a784:ports/ffmpeg/png.vive"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png_registered.py",
+        "run"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png_registered.py",
+        "run"
+      ]
+    },
+    "scope": "The stock decoder, original checked rows and packed checked rows receive identical 128×96 and 512×384 noisy/repeating PNG packets in ordinary and Adam7 layout. The original native AVCodec client compares all RGBA bytes and warms three frames before timing send/receive/release. A damaged IDAT independently exercises all three registered refusals."
+  },
+  {
+    "id": "ffmpeg-h264-idct-dispatch",
+    "source": "ports/ffmpeg/results/h264-idct/README.md",
+    "title": "Installed H264DSP transform, portable C and packed-DC controls",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/h264-idct/README.md",
+      "ports/ffmpeg/results/h264-idct/m5max.json",
+      "ports/ffmpeg/results/h264-idct/packed-row-experiment.json",
+      "ports/ffmpeg/results/h264-idct/packed-selection-decoder.json",
+      "ports/ffmpeg/results/h264-idct/residuals.bin.gz",
+      "ports/ffmpeg/results/h264-idct/streams/baseline.h264",
+      "ports/ffmpeg/results/h264-idct/streams/high.h264",
+      "ports/ffmpeg/results/h264-idct/streams/high10.h264",
+      "fba61b1fe:ports/ffmpeg/h264_idct.vive",
+      "756b32f86:ports/ffmpeg/h264_idct.vive",
+      "756b32f86:ports/ffmpeg/h264_idct_bench.c",
+      "benchmarks/studies/ffmpeg/video/controls/h264-idct-experimental-dc.patch"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/idct.py",
+        "callback"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/idct.py",
+        "callback"
+      ]
+    },
+    "scope": "The real H264DSP table selects full and DC transforms. Stock SIMD, FFmpeg portable C, first checked, experimental packed-DC and selected checked implementations compare every retained predicted pixel and mutated coefficient before timing 512 records spread across each callback class. The original native loop restores 128 blocks outside each timed batch and warms 64 batches."
+  },
+  {
+    "id": "ffmpeg-h264-idct-decoder",
+    "source": "ports/ffmpeg/results/h264-idct/README.md",
+    "title": "Resident H.264 decoder under original and selected IDCT substitutions",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/h264-idct/README.md",
+      "ports/ffmpeg/results/h264-idct/m5max.json",
+      "ports/ffmpeg/results/h264-idct/packed-row-experiment.json",
+      "ports/ffmpeg/results/h264-idct/packed-selection-decoder.json",
+      "ports/ffmpeg/results/h264-idct/residuals.bin.gz",
+      "ports/ffmpeg/results/h264-idct/streams/baseline.h264",
+      "ports/ffmpeg/results/h264-idct/streams/high.h264",
+      "ports/ffmpeg/results/h264-idct/streams/high10.h264",
+      "fba61b1fe:ports/ffmpeg/h264_idct.vive",
+      "756b32f86:ports/ffmpeg/h264_idct.vive",
+      "756b32f86:ports/ffmpeg/h264_idct_bench.c",
+      "benchmarks/studies/ffmpeg/video/controls/h264-idct-experimental-dc.patch"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/idct.py",
+        "decode"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/idct.py",
+        "decode"
+      ]
+    },
+    "scope": "The stock, first checked and selected IDCT products decode the three original 48-frame 320×192 Baseline, High and High10 streams. Complete raw frames, frame counts and pixel witnesses are compared across all arms. The native wall clock includes decoder open, resident packet send/receive, drain and release."
+  },
+  {
+    "id": "ffmpeg-h264-nal-workspace",
+    "source": "ports/ffmpeg/results/h264/README.md",
+    "title": "Registered NAL extraction and bit length on reused FFmpeg workspace",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/h264/README.md",
+      "ports/ffmpeg/results/h264/packed-pairs.json",
+      "ports/ffmpeg/results/h264/packed-functional.json",
+      "ports/ffmpeg/h264_nal_results.json",
+      "7ce1aae13:ports/ffmpeg/h264_nal_compare.py",
+      "7ce1aae13:ports/ffmpeg/upstream/h264_nal_probe.c",
+      "56999925f:ports/ffmpeg/h264_nal.vive",
+      "32b6a250d:core/Vive/Values/Native.lean"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/nal.py",
+        "run"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/nal.py",
+        "run"
+      ]
+    },
+    "scope": "The original FFmpeg parser probe clocks extraction and bit-length computation together on the same reusable workspace. The 24-byte, clean 8,192-byte and 40-escape 8,192-byte source packets exercise both padding modes. The original stock/scalar/packed products first compare full data, position and bit-count results, direct view refusals and denied position allocation."
   }
 ]

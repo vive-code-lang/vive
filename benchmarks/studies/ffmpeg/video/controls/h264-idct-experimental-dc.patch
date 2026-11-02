@@ -1,0 +1,64 @@
+--- a/selected.vive
++++ b/selected.vive
+@@ -134,23 +134,51 @@
+   return err
+ end
+ 
++# Clip four predicted pixels after one checked row read. The write remains
++# checked as a u32le element. Visiting rows in source order preserves overlap.
++private proc clip_dc in pixel:word delta:word ok = err =
++  locals limit:word
++  and pixel pixel 255
++  add pixel pixel delta
++  select.lt limit pixel 256 pixel 255
++  select.lt pixel pixel 0x8000000000000000 limit 0
++  return ok
++end
++
++private proc dc_row in pixels:mutbytes pos:word delta:word ok = err =
++  locals input:word result:word lane:word
++  bytes.read input pixels pos u32le else refused
++  set result input
++  call clip_dc result delta else refused
++  shr lane input 8
++  call clip_dc lane delta else refused
++  shl lane lane 8
++  xor result result lane
++  shr lane input 16
++  call clip_dc lane delta else refused
++  shl lane lane 16
++  xor result result lane
++  shr lane input 24
++  call clip_dc lane delta else refused
++  shl lane lane 24
++  xor result result lane
++  bytes.write pixels pos u32le result else refused
++  return ok
++refused:
++  return err
++end
++
+ proc h264_idct_dc_add in pixels:mutbytes block:mutbytes stride:word out?:word ok = out err =
+-  locals origin:word row:word col:word at:word dc:word pos:word
++  locals origin:word row:word dc:word pos:word
+   call geometry pixels block stride origin else refused
+   set pos 0
+   call coefficient block pos dc else refused
+   add dc dc 32
+-  bytes.store block 0 0 else refused
+-  bytes.store block 1 0 else refused
++  sar dc dc 6 32
++  bytes.write block 0 u16le 0 else refused
+   set row 0
+ next_row:
+-  set col 0
+-pixel:
+-  add at origin col
+-  call add_pixel pixels at dc else refused
+-  add col col 1
+-  lt col 4 -> pixel advance
+-advance:
++  call dc_row pixels origin dc else refused
+   add origin origin stride
+   add row row 1
+   lt row 4 -> next_row done

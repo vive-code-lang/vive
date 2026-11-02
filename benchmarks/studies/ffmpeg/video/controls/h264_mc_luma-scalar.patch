@@ -1,0 +1,181 @@
+--- a/qpel.vive
++++ b/qpel.vive
+@@ -1,7 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # H.264 quarter-pixel interpolation, adapted from FFmpeg's h264qpel_template.c.
+ # Copyright (c) 2003-2010 Michael Niedermayer.
+-import six_tap_u8.vive
+ 
+ # Horizontal intermediates keep their signed, unrounded value for the vertical pass.
+ private proc sample in data:bytes at:word unit:word v?:word ok = v err =
+@@ -86,11 +85,6 @@
+   return ok
+ end
+ 
+-private proc diagonal_precision in shift?:word ok = shift err =
+-  set shift 10
+-  return ok
+-end
+-
+ private proc interpolate in src:bytes sums:bytes at:word mid:word stride:word row:word unit:word maximum:word x:word y:word out?:word ok = out err =
+   locals a:word b:word sy:word sx:word total:word temp_unit:word shift:word column:word
+   set column unit
+@@ -114,7 +108,7 @@
+   call half src sx stride unit maximum b ?
+   jump mean
+ center: set temp_unit 4
+-  call diagonal_precision shift ?
++  set shift 10
+   call six sums mid row temp_unit total ?
+   call clipped total shift maximum a ?
+   eq x 2 -> cross vertical_mix
+@@ -200,65 +194,8 @@
+ bad: return err
+ end
+ 
+-private proc load_chunk in data:bytes at:word chunk:word v?:word ok = v err =
+-  eq chunk 4 -> four eight
+-four: bytes.read v data at u32le ?
+-  return ok
+-eight: bytes.read v data at u64le ?
+-  return ok
+-end
+-
+-private proc store_chunk in data:mutbytes at:word chunk:word v:word ok = err =
+-  eq chunk 4 -> four eight
+-four: bytes.write data at u32le v ?
+-  return ok
+-eight: bytes.write data at u64le v ?
+-  return ok
+-end
+-
+-# A 4- or 8-byte chunk ends on a whole sample. The mask keeps the average
+-# within each lane when shifting right, regardless of the neighboring sample.
+-private proc transfer in src:bytes dst:mutbytes so:word doff:word ss:word ds:word side:word unit:word avg:word ok = err =
+-  locals width:word chunk:word mask:word row:word col:word si:word di:word a:word b:word mix:word sr:word dr:word
+-  mul width side unit
+-  select.lt chunk width 8 width 8
+-  select.eq mask unit 1 0x7f7f7f7f7f7f7f7f 0x7fff7fff7fff7fff
+-  set sr so
+-  set dr doff
+-  set row 0
+-next_row:
+-  set col 0
+-  set si sr
+-  set di dr
+-word:
+-  call load_chunk src si chunk a ?
+-  eq avg 0 -> store blend
+-blend:
+-  call load_chunk dst di chunk b ?
+-  xor mix a b
+-  and a a b
+-  add a a mix
+-  shr mix mix 1
+-  and mix mix mask
+-  sub a a mix
+-  drop b
+-store:
+-  call store_chunk dst di chunk a ?
+-  drop a
+-  add si si chunk
+-  add di di chunk
+-  add col col chunk
+-  lt col width -> word advance
+-advance:
+-  add sr sr ss
+-  add dr dr ds
+-  add row row 1
+-  lt row side -> next_row done
+-done: return ok
+-end
+-
+ proc h264_qpel_predict in src:bytes prediction:mutbytes sums:mutbytes stride:word depth:word side:word x:word y:word out?:word ok = out err =
+-  locals unit:word cols:word rows:word top:word left:word maximum:word at:word dst:word pos:word i:word j:word mid:word row:word v:word size:word need:word dense:word zero:word op:word
++  locals unit:word cols:word rows:word top:word left:word maximum:word at:word dst:word pos:word i:word j:word mid:word row:word v:word size:word need:word
+   call format side depth unit ?
+   lt 3 x -> bad check_y
+ check_y: lt 3 y -> bad shape
+@@ -277,35 +214,6 @@
+   bytes.len size prediction
+   lt size need -> bad geometry_ok
+ geometry_ok:
+-  add dst x y
+-  eq dst 0 -> integer fractional
+-integer:
+-  set zero 0
+-  set op 0
+-  mul dense side unit
+-  call transfer src prediction at zero stride dense side unit op ?
+-  jump done
+-fractional:
+-  eq depth 8 -> phase scalar
+-phase: eq y 0 -> horizontal vertical
+-horizontal:
+-  set op 1
+-  call qpel_u8_axis src prediction at stride side x op ?
+-  jump done
+-vertical: eq x 0 -> vertical_axis mixed
+-vertical_axis:
+-  call qpel_u8_axis src prediction at stride side y stride ?
+-  jump done
+-mixed: eq x 2 -> center8 check_center
+-check_center: eq y 2 -> center8 corners
+-center8:
+-  call qpel_u8_sums src sums at stride side ?
+-  call diagonal_precision mid ?
+-  call qpel_u8_centers src prediction sums at stride side x y mid ?
+-  jump done
+-corners: call qpel_u8_corners src prediction at stride side x y ?
+-  jump done
+-scalar:
+   mul row side 4
+   mul mid row 2
+   eq x 0 -> start nonzero_x
+@@ -343,7 +251,7 @@
+ # Prediction and destination are separate borrows, including when fields
+ # of one reference picture share a physical allocation.
+ proc h264_qpel_write in prediction:bytes dest:mutbytes stride:word depth:word side:word avg:word out?:word ok = out err =
+-  locals unit:word width:word at:word src:word size:word need:word top:word left:word
++  locals unit:word width:word at:word i:word j:word pos:word src:word v:word old:word size:word need:word top:word left:word
+   call format side depth unit ?
+   lt 1 avg -> bad extent
+ extent:
+@@ -355,9 +263,32 @@
+   set top 0
+   set left 0
+   call origin dest stride side width top left at ?
++  set i 0
+   set src 0
+-  call transfer prediction dest src at width stride side unit avg ?
+-  mul out side side
+-  return ok
+-bad: return err
+-end
++next_row:
++  set pos at
++  set j 0
++pixel:
++  call sample prediction src unit v ?
++  eq avg 0 -> store blend
++blend:
++  call sample dest pos unit old ?
++  add v v old
++  drop old
++  add v v 1
++  shr v v 1
++store:
++  call put dest pos unit v ?
++  drop v
++  add src src unit
++  add pos pos unit
++  add j j 1
++  lt j side -> pixel advance
++advance:
++  add at at stride
++  add i i 1
++  lt i side -> next_row done
++done: mul out side side
++  return ok
++bad: return err
++end

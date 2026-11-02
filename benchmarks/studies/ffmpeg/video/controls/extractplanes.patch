@@ -1,0 +1,45 @@
+--- a/libavfilter/vf_extractplanes.c
++++ b/libavfilter/vf_extractplanes.c
+@@ -304,6 +304,12 @@
+     }
+ }
+ 
++#include <stdbool.h>
++#include <stddef.h>
++extern bool vive_extract_packed(const uint8_t *, size_t, uint8_t *, size_t,
++                                uint64_t, uint64_t, uint64_t, uint64_t);
++extern bool vive_extract_planar(const uint8_t *, size_t, uint8_t *, size_t);
++
+ static int extract_plane(AVFilterLink *outlink, AVFrame *frame)
+ {
+     AVFilterContext *ctx = outlink->src;
+@@ -318,16 +322,19 @@
+     if (idx == 3 /* alpha */)
+         out->color_range = AVCOL_RANGE_JPEG;
+ 
+-    if (s->is_packed) {
+-        extract_from_packed(out->data[0], out->linesize[0],
+-                            frame->data[0], frame->linesize[0],
+-                            outlink->w, outlink->h,
+-                            s->depth,
+-                            s->step, idx);
+-    } else {
+-        av_image_copy_plane(out->data[0], out->linesize[0],
+-                            frame->data[idx], frame->linesize[idx],
+-                            s->linesize[idx], outlink->h);
++    for (int y = 0; y < outlink->h; y++) {
++        const int plane = s->is_packed ? 0 : idx;
++        const uint8_t *src = frame->data[plane] + y * (ptrdiff_t)frame->linesize[plane];
++        uint8_t *dst = out->data[0] + y * (ptrdiff_t)out->linesize[0];
++        const size_t active = s->is_packed ? (size_t)outlink->w * s->depth : s->linesize[idx];
++        bool ok = s->is_packed ?
++            vive_extract_packed(src, (size_t)outlink->w * s->step, dst, active,
++                                outlink->w, s->step, s->depth, idx) :
++            vive_extract_planar(src, active, dst, active);
++        if (!ok) {
++            av_frame_free(&out);
++            return AVERROR_INVALIDDATA;
++        }
+     }
+ 
+     return ff_filter_frame(outlink, out);
