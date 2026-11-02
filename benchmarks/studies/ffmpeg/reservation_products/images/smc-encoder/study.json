@@ -1,0 +1,78 @@
+{
+  "id": "smc-encoder",
+  "title": "Registered QuickTime SMC encoder and complete MOV commands",
+  "scope": "Time complete seekable-file and faststart-stdin MOV encodes and measure the registered smc_encode_frame callback on all 120 real film frames. Verify every encoded packet and every decoded RGB byte.",
+  "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
+  "compiler": "issuer",
+  "codec": "smc",
+  "format": "pal8",
+  "decoded_format": "rgb24",
+  "sample": "smc/cass_schi.qt",
+  "sources": {
+    "issuer": {
+      "issuer": "918b011b"
+    },
+    "checked": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "d5c55b7ddb8ef91e93b2b0128e13894069ce2a66",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_divmod.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/smc_encoder/build.py",
+        "ports/ffmpeg/smc_encoder/colors.vive",
+        "ports/ffmpeg/smc_encoder/ffmpeg.patch",
+        "ports/ffmpeg/smc_encoder/frame.vive",
+        "ports/ffmpeg/smc_encoder/runs.vive",
+        "ports/ffmpeg/smc_encoder/smc_encoder.h",
+        "ports/ffmpeg/smc_encoder/smc_encoder_adapter.h",
+        "ports/ffmpeg/smc_encoder/stream.vive",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patch": "checked.patch"
+    }
+  },
+  "arms": {
+    "release-stock": "release-stock/ffmpeg",
+    "release-checked": "release-checked/ffmpeg",
+    "git-stock": "git-stock/ffmpeg",
+    "git-checked": "git-checked/ffmpeg"
+  },
+  "guest_symbol": "smc_encode_frame",
+  "cases": [
+    {
+      "name": "film-file",
+      "transport": "file",
+      "guest": true,
+      "expected": {
+        "frames": 120,
+        "packet_bytes": 918777,
+        "decoded_bytes": 27648000,
+        "keyframes": 10,
+        "mov_bytes": 922075
+      }
+    },
+    {
+      "name": "film-faststart-stdin",
+      "transport": "stdin",
+      "expected": {
+        "frames": 120,
+        "packet_bytes": 918777,
+        "decoded_bytes": 27648000,
+        "keyframes": 10,
+        "mov_bytes": 922075
+      }
+    }
+  ]
+}

@@ -217,5 +217,42 @@
         "port-rpza-encoder"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-smc-encoder",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/smc-encoder/study.json",
+    "title": "Registered QuickTime SMC encoder and complete MOV commands",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "callback_ir",
+      "MOV bytes",
+      "encoded packet bytes, keyframes and full decoded RGB"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/smc-encoder/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/smc-encoder.json.gz"
+    ],
+    "cases": [
+      "film-file",
+      "film-file-guest",
+      "film-faststart-stdin"
+    ],
+    "scope": "Time complete seekable-file and faststart-stdin MOV encodes and measure the registered smc_encode_frame callback on all 120 real film frames. Verify every encoded packet and every decoded RGB byte.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build smc-encoder --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-smc-encoder"
+      ]
+    }
   }
 ]
