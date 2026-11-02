@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+proc separate in src:bytes dst:mutbytes first:word start:word limit:word stop:word seed:word enter:word rr?:word ww?:word last?:word phase?:word ok = rr ww last phase err =
+  locals r:word w:word v:word
+  set r first
+  set w start
+  set v seed
+  eq enter 0 -> header load
+header:
+  lt r limit -> load done
+load:
+  bytes.load v src r else short_input
+  bytes.store dst w v else short_output
+  add r 1 r
+  add w w 1
+  lt w stop -> header full
+full:
+  set phase 1
+  jump report
+done:
+  set phase 0
+  jump report
+short_input:
+  set phase 2
+  jump report
+short_output:
+  set phase 3
+report:
+  set rr r
+  set ww w
+  set last v
+  return ok
+end
+
+proc reverse_order in src:bytes dst:mutbytes first:word start:word limit:word stop:word seed:word enter:word rr?:word ww?:word last?:word phase?:word ok = rr ww last phase err =
+  locals r:word w:word v:word
+  set r first
+  set w start
+  set v seed
+  eq enter 0 -> header load
+header:
+  lt r limit -> load done
+load:
+  bytes.load v src r else short_input
+  bytes.store dst w v else short_output
+  add w 1 w
+  add r r 1
+  lt w stop -> header full
+full:
+  set phase 1
+  jump report
+done:
+  set phase 0
+  jump report
+short_input:
+  set phase 2
+  jump report
+short_output:
+  set phase 3
+report:
+  set rr r
+  set ww w
+  set last v
+  return ok
+end
+
+proc shared in dst:mutbytes first:word start:word limit:word stop:word seed:word enter:word rr?:word ww?:word last?:word phase?:word ok = rr ww last phase err =
+  locals r:word w:word v:word
+  set r first
+  set w start
+  set v seed
+  eq enter 0 -> header load
+header:
+  lt r limit -> load done
+load:
+  bytes.load v dst r else short_input
+  bytes.store dst w v else short_output
+  add r 1 r
+  add w w 1
+  lt w stop -> header full
+full:
+  set phase 1
+  jump report
+done:
+  set phase 0
+  jump report
+short_input:
+  set phase 2
+  jump report
+short_output:
+  set phase 3
+report:
+  set rr r
+  set ww w
+  set last v
+  return ok
+end
+
+proc dependent in dst:mutbytes first:word start:word limit:word stop:word seed:word enter:word rr?:word ww?:word last?:word phase?:word ok = rr ww last phase err =
+  locals r:word w:word v:word
+  set r first
+  set w start
+  set v seed
+  eq enter 0 -> header load
+header:
+  lt r v -> load done
+load:
+  bytes.load v dst r else short_input
+  bytes.store dst w v else short_output
+  add w 1 w
+  add r r 1
+  lt w stop -> header full
+full:
+  set phase 1
+  jump report
+done:
+  set phase 0
+  jump report
+short_input:
+  set phase 2
+  jump report
+short_output:
+  set phase 3
+report:
+  set rr r
+  set ww w
+  set last v
+  return ok
+end

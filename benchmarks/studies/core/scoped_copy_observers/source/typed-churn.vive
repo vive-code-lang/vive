@@ -1,0 +1,46 @@
+import storage
+
+private proc edit<T> in left:mutslice<T> right:mutslice<T> li:word ri:word x:T y:T ok = err =
+  slice.exchange left li x ?
+  slice.exchange right ri y ?
+  return ok
+end
+
+proc churn in turns:word cut:word seed:word answer?:word ok = answer err =
+  locals root:buffer<word> i:word cell:word x:word y:word state:word li:word ri:word q:word
+  buffer.init root 32 ?
+  set i 0
+fill:
+  eq i 32 -> start insert
+insert:
+  mul cell i 9
+  add cell cell 1
+  buffer.put root cell else failed
+  add i i 1
+  jump fill
+start:
+  set x 101
+  set y 202
+  set state seed
+  set i 0
+loop:
+  eq i turns -> done step
+step:
+  and li state 31
+  shr q state 11
+  and ri q 31
+  split.call edit<word> root cut li ri x y -> fold fold
+fold:
+  xor state state x
+  mul state state 2862933555777941757
+  add state state y
+  add i i 1
+  jump loop
+done:
+  set answer state
+  drop root
+  return ok
+failed:
+  drop root
+  return err
+end

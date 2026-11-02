@@ -1,0 +1,701 @@
+import storage
+
+proc cutoff_0 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 1 -> advance test_0
+test_0:
+  eq k 3 -> advance test_1
+test_1:
+  eq k 5 -> advance test_2
+test_2:
+  eq k 7 -> advance test_3
+test_3:
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_1 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 1 -> reject test_0
+test_0:
+  eq k 3 -> reject test_1
+test_1:
+  eq k 5 -> reject test_2
+test_2:
+  eq k 7 -> reject test_3
+test_3:
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_2 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 0 -> advance test_0
+test_0:
+  eq k 3 -> advance test_1
+test_1:
+  eq k 5 -> advance test_2
+test_2:
+  eq k 255 -> advance test_3
+test_3:
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_3 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 0 -> reject test_0
+test_0:
+  eq k 3 -> reject test_1
+test_1:
+  eq k 5 -> reject test_2
+test_2:
+  eq k 255 -> reject test_3
+test_3:
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_4 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 1 -> advance test_0
+test_0:
+  eq k 3 -> advance test_1
+test_1:
+  eq k 5 -> advance test_2
+test_2:
+  eq k 7 -> advance test_3
+test_3:
+  eq k 9 -> advance test_4
+test_4:
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_5 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 1 -> reject test_0
+test_0:
+  eq k 3 -> reject test_1
+test_1:
+  eq k 5 -> reject test_2
+test_2:
+  eq k 7 -> reject test_3
+test_3:
+  eq k 9 -> reject test_4
+test_4:
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_6 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 0 -> advance test_0
+test_0:
+  eq k 3 -> advance test_1
+test_1:
+  eq k 5 -> advance test_2
+test_2:
+  eq k 7 -> advance test_3
+test_3:
+  eq k 255 -> advance test_4
+test_4:
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_7 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 0 -> reject test_0
+test_0:
+  eq k 3 -> reject test_1
+test_1:
+  eq k 5 -> reject test_2
+test_2:
+  eq k 7 -> reject test_3
+test_3:
+  eq k 255 -> reject test_4
+test_4:
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_8 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 2 -> advance test_0
+test_0:
+  eq k 4 -> advance test_1
+test_1:
+  eq k 127 -> advance test_2
+test_2:
+  eq k 180 -> advance test_3
+test_3:
+  eq k 251 -> advance test_4
+test_4:
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_9 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 2 -> reject test_0
+test_0:
+  eq k 4 -> reject test_1
+test_1:
+  eq k 127 -> reject test_2
+test_2:
+  eq k 180 -> reject test_3
+test_3:
+  eq k 251 -> reject test_4
+test_4:
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_10 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 247 -> advance test_0
+test_0:
+  eq k 249 -> advance test_1
+test_1:
+  eq k 251 -> advance test_2
+test_2:
+  eq k 253 -> advance test_3
+test_3:
+  eq k 255 -> advance test_4
+test_4:
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_11 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 247 -> reject test_0
+test_0:
+  eq k 249 -> reject test_1
+test_1:
+  eq k 251 -> reject test_2
+test_2:
+  eq k 253 -> reject test_3
+test_3:
+  eq k 255 -> reject test_4
+test_4:
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_12 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 1 -> advance test_0
+test_0:
+  eq k 3 -> advance test_1
+test_1:
+  eq k 5 -> advance test_2
+test_2:
+  eq k 7 -> advance test_3
+test_3:
+  eq k 9 -> advance test_4
+test_4:
+  eq k 11 -> advance test_5
+test_5:
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_13 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 1 -> reject test_0
+test_0:
+  eq k 3 -> reject test_1
+test_1:
+  eq k 5 -> reject test_2
+test_2:
+  eq k 7 -> reject test_3
+test_3:
+  eq k 9 -> reject test_4
+test_4:
+  eq k 11 -> reject test_5
+test_5:
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_14 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 0 -> advance test_0
+test_0:
+  eq k 2 -> advance test_1
+test_1:
+  eq k 4 -> advance test_2
+test_2:
+  eq k 6 -> advance test_3
+test_3:
+  eq k 8 -> advance test_4
+test_4:
+  eq k 255 -> advance test_5
+test_5:
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_15 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  eq k 0 -> reject test_0
+test_0:
+  eq k 2 -> reject test_1
+test_1:
+  eq k 4 -> reject test_2
+test_2:
+  eq k 6 -> reject test_3
+test_3:
+  eq k 8 -> reject test_4
+test_4:
+  eq k 255 -> reject test_5
+test_5:
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_16 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  jump reject
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end
+
+proc cutoff_17 in src:bytes first:word limit:word pos?:word status?:word ok = pos status err =
+  locals i:word b:word k:word
+  set i first
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  xor k b 0
+  jump advance
+reject:
+  lt k 128 -> lower upper
+advance:
+  add i i 1
+  jump scan
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+lower:
+  set status 1
+  jump result
+upper:
+  set status 2
+result:
+  set pos i
+  return ok
+end

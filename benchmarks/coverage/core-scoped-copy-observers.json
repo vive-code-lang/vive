@@ -1,0 +1,291 @@
+[
+  {
+    "id": "core-surface-tag-guard-export-instructions",
+    "source": "benchmarks/studies/core/scoped_copy_observers/source/tag-guard/stock-inline.vive",
+    "title": "Whole nativeC exports of the original Surface tag-guard graphs",
+    "metrics": [
+      "whole compiler guest instructions",
+      "emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "One compiler exports the stock and changed inline graphs from a fixed input name. Full reissues all eight original inline and shared exports in their recorded order.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "tag-guard"
+      ]
+    }
+  },
+  {
+    "id": "core-storage-syntax-export-instructions",
+    "source": "benchmarks/studies/core/scoped_copy_observers/source/storage-syntax.patch.xz",
+    "title": "Storage-syntax compiler instruction counts for a derived key and trusted FFmpeg export",
+    "metrics": [
+      "whole compiler guest instructions",
+      "emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "Two original nativeC revisions export the same derived key. Full includes both original trusted FFmpeg exports and preserves all four whole-process measurements.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "storage-syntax"
+      ]
+    }
+  },
+  {
+    "id": "core-buffer-span-export-instructions",
+    "source": "benchmarks/studies/core/scoped_copy_observers/source/typed-churn.vive",
+    "title": "Compiler instructions for checked buffer-span exchange and three control roots",
+    "metrics": [
+      "whole compiler guest instructions",
+      "emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "The original held and changed compilers export the typed churn client. Full runs sixteen whole-process exports of churn, word product, DefraDB CID and FFmpeg RGB rows.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "buffer-span"
+      ]
+    }
+  },
+  {
+    "id": "core-cid-root-inline-export-instructions",
+    "source": "61aac706:ports/defradb/cid_frame/encode.vive",
+    "title": "Whole compiler exports before and after checked CID root inlining",
+    "metrics": [
+      "whole nativeC guest instructions",
+      "complete emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "Two fresh historical nativeC processes export CID framing. Full runs all 16 held/changed source compiler profiles across four original roots.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "root-inline"
+      ]
+    }
+  },
+  {
+    "id": "core-opcode-bounded-copy-export-instructions",
+    "source": "benchmarks/studies/core/scoped_copy_observers/sources.json",
+    "title": "Whole nativeC exports before and after opcode-bounded cursor copy",
+    "metrics": [
+      "whole compiler guest instructions",
+      "emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "Two original compilers export the checked cursor copy. Full runs sixteen exports across that copy, word product, DefraDB CID and FFmpeg RGB rows.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "opcode-copy"
+      ]
+    }
+  },
+  {
+    "id": "core-wide-field-copy-export-instructions",
+    "source": "benchmarks/studies/core/scoped_copy_observers/source/argument-copy.patch.xz",
+    "title": "Whole nativeC exports of the APNG copy before and after wide-field selection",
+    "metrics": [
+      "whole compiler guest instructions",
+      "emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "The two source-built compilers export the same APNG copy. Full reissues the original held, changed, changed, held sequence of four whole compiler processes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "wide-field"
+      ]
+    }
+  },
+  {
+    "id": "core-byte-order-rust-export-instructions",
+    "source": "benchmarks/studies/core/scoped_copy_observers/sources.json",
+    "title": "Whole nativeRust instruction counts for the checked byte-order export",
+    "metrics": [
+      "whole compiler guest instructions",
+      "emitted Rust bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "The original held and changed nativeRust programs export the same checked byte comparison. Full repeats both arms in the four-process original order.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "byte-order-rust"
+      ]
+    }
+  },
+  {
+    "id": "core-projected-cutoff-export-instructions",
+    "source": "benchmarks/studies/core/scoped_copy_observers/source/projected-cutoffs.vive",
+    "title": "Whole nativeC exports across the projected-region and cutoff selections",
+    "metrics": [
+      "whole compiler guest instructions",
+      "emitted C bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "The two original intervention pairs export their periodic and cutoff boundary cases. Full reissues 56 source compiler processes spanning the two stages and their production roots.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "projected-cutoff"
+      ]
+    }
+  },
+  {
+    "id": "core-dual-cursor-copy-instructions",
+    "source": "benchmarks/studies/core/scoped_copy_observers/source/copy-loops.vive",
+    "title": "Named checked dual-cursor copy regions before and after bounded and loan-separated code generation",
+    "metrics": [
+      "client-request guest instructions per 256 copies",
+      "complete frame and exit checks",
+      "residual whole-process guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_copy_observers/sources.json",
+      "benchmarks/studies/core/scoped_copy_observers/original-observations.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/original-emissions.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/products.py",
+      "benchmarks/studies/core/scoped_copy_observers/run.py",
+      "benchmarks/studies/core/scoped_copy_observers/qualification-linux.json",
+      "benchmarks/studies/core/scoped_copy_observers/fresh-observations-linux.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/README.md"
+    ],
+    "cases": [],
+    "scope": "The six distinct source-built treatment/toolchain clients run 324 named regions. Full repeats both original cohorts as eight processes and 432 named regions. The residual process count is reported separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_copy_observers/run.py",
+        "copies"
+      ]
+    }
+  }
+]

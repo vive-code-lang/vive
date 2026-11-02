@@ -1,0 +1,40 @@
+import storage
+
+proc project_30 in src:bytes first:word limit:word seed:word status?:word pos?:word raw?:word key?:word seen?:word ok = status pos raw key seen err =
+  locals i:word b:word k:word t:word
+  set i first
+  set b 1024
+  set k seed
+  set t 0
+scan:
+  lt i limit -> load done
+load:
+  bytes.load b src i else short
+  and k b 3
+  le 1 k -> upper reject
+upper:
+  le k 1 -> advance reject
+reject:
+  eq 2 k -> special other
+advance:
+  add i 1 i
+  jump scan
+special:
+  set status 1
+  jump result
+other:
+  set status 2
+  jump result
+short:
+  set status 3
+  jump result
+done:
+  set status 0
+  jump result
+result:
+  set pos i
+  set raw b
+  set key k
+  set seen t
+  return ok
+end

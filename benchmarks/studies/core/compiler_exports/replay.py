@@ -28,10 +28,10 @@ COUNTERS = {'clang-copies', 'label-conditions', 'resource-equations', 'foreign-w
 PARALLEL_PROFILES = {'label-conditions', 'resource-equations', 'foreign-worker'}
 
 
-def execute(argv, env, stdout, stderr, status):
+def execute(argv, env, stdout, stderr, status, *, cwd=None):
     with stdout.open('wb') as output, stderr.open('wb') as error:
         start = time.perf_counter_ns()
-        child = subprocess.Popen(argv, env=env, stdout=output, stderr=error)
+        child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=output, stderr=error)
         _, ended, usage = os.wait4(child.pid, 0)
         elapsed = time.perf_counter_ns() - start
         child.returncode = os.waitstatus_to_exitcode(ended)
