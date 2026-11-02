@@ -46,9 +46,9 @@ Use `--area core`, `surface`, `stdlib`, `ffmpeg` or `defradb` to filter native c
 
 The registry family supplies the default component. A record can add a `components` array when it measures another component or belongs to a mixed family. The same selection feeds `list`, `check`, `run`, `coverage` and `study`, so a record's linked native controls and replay IDs stay discoverable together. For example, the registered N64 decoder can be found through both FFmpeg and Core.
 
-Use `coverage` to find the benchmark behind an earlier performance result. Its `cases` are native comparison IDs. Its `workloads` are names within a particular study, such as registered FFmpeg jobs and held instruction-count regions. Each record names its original source, what the observer measures, and its runnable cases or bounded study. This example measures owned-set allocations using the compiled Core checkout from the comparison above. [History inventory](HISTORY.md)
+Use `coverage` to find the benchmark behind an earlier performance result. Its `cases` are native comparison IDs. Its `workloads` are names within a particular study, such as registered FFmpeg jobs and held instruction-count regions. Use `--details` to see the original source, the operation timed or counted, any required tools or SDKs, and the names you can pass to `run` or `study`. This example measures owned-set allocations using the compiled Core checkout from the comparison above. [History inventory](HISTORY.md)
 
-    ./benchmarks/bench coverage runtime-set-heap
+    ./benchmarks/bench coverage runtime-set-heap --details
     ./benchmarks/bench study --area runtime
     ./benchmarks/bench study runtime-set-heap --help
     ./benchmarks/bench study runtime-set-heap -- --core ../worktrees/vive-after/core --out /tmp/vive-set-heap

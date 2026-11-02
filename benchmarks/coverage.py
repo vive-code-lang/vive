@@ -70,6 +70,9 @@ def describe(rows, details):
         for row in rows:
             print(f'{row["id"]}  {row["title"]}\n  {row["scope"]}\n  Source: {row["source"]}')
             print("  Metrics: " + ", ".join(row["metrics"]))
+            requirements = row.get("requires")
+            if requirements:
+                print("  Requires: " + (requirements if isinstance(requirements, str) else ", ".join(requirements)))
             if row["cases"]:
                 print("  Native cases: " + ", ".join(row["cases"]))
             if row.get("workloads"):
