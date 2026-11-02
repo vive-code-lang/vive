@@ -24,3 +24,5 @@ Clang's 143-byte checked callback contains a zero branch immediately after subtr
 Clang++ checks the payload length before loading its first word. On mixed input, Clang++ reads 5,120 and 9,216 projected payloads at 17 and 257 residents. Vive and Rust read 6,144 and 10,240. All three read 13,312 at 4,096 residents. The complete record includes a separate 48-process shipping confirmation, 24 intervention marks, three address profiles and 36 per-address payload-read profiles. [Results by needle stream](results/xeon-8573c.json) · [Public API carry](https://github.com/vive-code-lang/vive/issues/34)
 
 Run `./benchmarks/bench study stdlib-c78-projected-owner-search -- --profile original --roles after after-positive-remainder after-no-empty-branch rust cpp` to compare the unchanged Clang 18 output with both controlled treatments.
+
+The marked cost of the redundant zero exit is tracked in [issue #252](https://github.com/vive-code-lang/vive/issues/252).
