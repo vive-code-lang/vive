@@ -144,8 +144,7 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
     (mayFault ieee embedded byValue : Bool) (frames : Frames) : Result Wrapper := do
   let banked := frames.banked entry.name
   if byValue then throw "copied-buffer exports publish one word through a result pointer"
-  if entry.isPrivate then throw "a private procedure cannot be a host entry"
-  if (entry.args.take 2).any (·.brand.isSome) then throw "host arguments and results must be raw slots"
+  entry.checkHostEntry (entry.args.take 2)
   let owner :: result :: scratch := entry.args | throw "buffer export needs an owner and a vacant word result"
   unless entry.params.isEmpty && owner.live && owner.ty == .owner && !result.live && result.ty == .word &&
     scratch.all (!·.live) do throw "buffer export needs an owner, a vacant word and vacant scratch"

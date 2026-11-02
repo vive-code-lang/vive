@@ -379,10 +379,15 @@ def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
 def Proc.isFreshSuccessResult (d : Proc) (s : Slot) : Bool :=
   !s.live && d.liveOnExit true s && !d.liveOnExit false s
 
+/-- A host can bind only the exposed, unbranded slots of a public procedure. -/
+def Proc.checkHostEntry (d : Proc) (exposed : List Slot) : Result Unit := do
+  if d.isPrivate then throw s!"'{d.name}': a private procedure cannot be a host entry"
+  if exposed.any (·.brand.isSome) then
+    throw s!"'{d.name}': host arguments and results must be raw slots; wrap the frame in a public procedure"
+
 /-- The checked exits select scalar results from vacant formal slots in declaration order. -/
 def Proc.hostEntryResults (d : Proc) (borrowOwner := false) : Result (List (Slot × Nat)) := do
-  if d.isPrivate then throw "a private procedure cannot be a host entry"
-  if d.args.any (·.brand.isSome) then throw "host arguments and results must be raw slots; wrap the frame in a public procedure"
+  d.checkHostEntry d.args
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
   unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || a.ty == .boolean ||
       ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner)) && a.live)) do
@@ -401,11 +406,10 @@ def Proc.hostEntryResult (d : Proc) : Result Nat := do
   return i
 
 def Proc.wordEntryResult (d : Proc) : Result Nat := do
-  if d.isPrivate then throw "a private procedure cannot be a host entry"
-  if d.args.any (·.brand.isSome) then throw "host arguments and results must be raw slots; wrap the frame in a public procedure"
-  unless d.params.isEmpty && d.args.all (·.ty == .word) do
+  let result ← d.hostEntryResult
+  unless d.args.all (·.ty == .word) do
     throw "value entry needs a non-generic procedure with only word arguments"
-  d.hostEntryResult
+  return result
 
 structure MethodBinding where
   method : String
