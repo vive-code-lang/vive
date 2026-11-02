@@ -1,0 +1,198 @@
+{
+  "id": "subtitle-html-lifetime",
+  "title": "HTML markup service and complete subtitle decoder lifetime",
+  "scope": "The original registered hTML markup service and complete subtitle decoder lifetime. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls.",
+  "arms": {
+    "candidate-checked": "candidate-checked/whole",
+    "checked": "checked/isolated",
+    "initial-checked": "initial-checked/whole",
+    "native-in-selected": "native-in-selected/whole",
+    "old-checked": "old-checked/isolated",
+    "original": "original/isolated",
+    "same-sdk-native": "same-sdk-native/isolated"
+  },
+  "default_jobs": [
+    "isolated-srt-badsyntax.srt",
+    "whole-sami-SAMI_capability_tester.smi"
+  ],
+  "compiler": "compiler",
+  "sources": {
+    "compiler": {
+      "issuer": "0a98cf40"
+    },
+    "html-recovery": {
+      "shared": "subtitles/html-recovery-html-subtitles",
+      "port": "html_subtitles"
+    },
+    "html-service": {
+      "shared": "subtitles/html-service-html-subtitles",
+      "port": "html_subtitles"
+    }
+  },
+  "original_clients": {
+    "official": {
+      "original": {
+        "isolated": "isolated/official/original/resident",
+        "whole": "whole/official/original/lifetime"
+      },
+      "old-checked": {
+        "isolated": "isolated/official/old-checked/resident"
+      },
+      "checked": {
+        "isolated": "isolated/official/checked/resident"
+      },
+      "same-sdk-native": {
+        "isolated": "isolated/official/same-sdk-native/resident"
+      },
+      "native-in-selected": {
+        "whole": "whole/official/native-in-selected/lifetime"
+      },
+      "initial-checked": {
+        "whole": "whole/official/initial-checked/lifetime"
+      },
+      "candidate-checked": {
+        "whole": "whole/official/candidate-checked/lifetime"
+      }
+    },
+    "git": {
+      "original": {
+        "isolated": "isolated/git/original/resident",
+        "whole": "whole/git/original/lifetime"
+      },
+      "old-checked": {
+        "isolated": "isolated/git/old-checked/resident"
+      },
+      "checked": {
+        "isolated": "isolated/git/checked/resident"
+      },
+      "same-sdk-native": {
+        "isolated": "isolated/git/same-sdk-native/resident"
+      },
+      "candidate-checked": {
+        "whole": "whole/git/candidate-checked/lifetime"
+      },
+      "initial-checked": {
+        "whole": "whole/git/initial-checked/lifetime"
+      },
+      "native-in-selected": {
+        "whole": "whole/git/native-in-selected/lifetime"
+      }
+    }
+  },
+  "registration": {
+    "clients": {
+      "isolated": {
+        "file": "html-lifetime-isolated.c",
+        "wrap": [
+          "ff_htmlmarkup_to_ass"
+        ]
+      },
+      "whole": {
+        "file": "html-lifetime-whole.c",
+        "wrap": [
+          "ff_htmlmarkup_to_ass"
+        ]
+      }
+    },
+    "profiles": {
+      "checked": {
+        "isolated": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ],
+            "patches": [
+              "../bindings/html-recovery-htmlsubtitles.patch"
+            ],
+            "providers": [
+              "html-recovery"
+            ]
+          }
+        ]
+      },
+      "old-checked": {
+        "isolated": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ],
+            "patches": [
+              "../bindings/html-recovery-htmlsubtitles.patch"
+            ],
+            "providers": [
+              "html-service"
+            ]
+          }
+        ]
+      },
+      "original": {
+        "isolated": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ]
+          }
+        ],
+        "whole": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ]
+          }
+        ]
+      },
+      "same-sdk-native": {
+        "isolated": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ]
+          }
+        ]
+      },
+      "candidate-checked": {
+        "whole": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ],
+            "patches": [
+              "../bindings/html-recovery-htmlsubtitles.patch"
+            ],
+            "providers": [
+              "html-recovery"
+            ]
+          }
+        ]
+      },
+      "initial-checked": {
+        "whole": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ],
+            "patches": [
+              "../bindings/html-recovery-htmlsubtitles.patch"
+            ],
+            "providers": [
+              "html-service"
+            ]
+          }
+        ]
+      },
+      "native-in-selected": {
+        "whole": [
+          {
+            "units": [
+              "libavcodec/htmlsubtitles"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "default_counters": [
+    "isolated-srt-badsyntax.srt",
+    "whole-sami-SAMI_capability_tester.smi"
+  ]
+}
