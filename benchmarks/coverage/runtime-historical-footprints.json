@@ -1,0 +1,57 @@
+[
+  {
+    "id": "core-observed-program-footprints",
+    "source": "40563a4c1:core/bench/native/README.md",
+    "title": "Default and observed chain and service executable footprints",
+    "metrics": [
+      "binary-size",
+      "ELF text size"
+    ],
+    "evidence": [
+      "fb0c6fd7f:core/bench/native/README.md",
+      "40563a4c1:core/bench/native/check.py",
+      "40563a4c1:core/examples/chain.vive",
+      "40563a4c1:core/examples/service.vive",
+      "benchmarks/studies/runtime/early_footprints.py",
+      "benchmarks/studies/runtime/early-footprints-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original Core issuer emits the complete chain and service programs. Clang builds four stripped dynamically linked Linux executables at -Os, crossing the ordinary runtime with VIVE_OBSERVE=1. The receiver reads each complete file and its .text section, checks the ordinary exit status and compares each observed execution history with the original independent fixture and reference machine.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/early_footprints.py",
+        "observed"
+      ]
+    }
+  },
+  {
+    "id": "core-foreign-job-footprints",
+    "source": "22ab1d4e7:core/bench/foreign/README.md",
+    "title": "Defined machine text of checked and hand-written two-job foreign clients",
+    "metrics": [
+      "binary-size",
+      "defined ELF symbol bytes"
+    ],
+    "evidence": [
+      "8e0ec4533:core/bench/foreign/README.md",
+      "22ab1d4e7:core/examples/resource/read-jobs.vive",
+      "22ab1d4e7:core/examples/resource/pending-read.vive",
+      "22ab1d4e7:core/bench/foreign/read-jobs-control.c",
+      "22ab1d4e7:core/bench/foreign/workers.rs",
+      "benchmarks/studies/runtime/early_footprints.py",
+      "benchmarks/studies/runtime/early-footprints-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The measured original issuer exports the two-job checked client against its original pending-read provider. Clang and GCC issue that client and the hand-written C control at -O3 and -Os for x86-64-v3. GNU nm sums the physically defined T/t function extents and exposes the individual Clang -O3 public entry and helper. Each of the eight objects links to the original Rust worker provider and exercises its real file, cancellation and join schedules.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/runtime/early_footprints.py",
+        "foreign"
+      ]
+    }
+  }
+]
