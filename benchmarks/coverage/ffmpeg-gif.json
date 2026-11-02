@@ -277,5 +277,34 @@
         "port-gif-unification"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-gif-unification-instructions",
+    "source": "ports/ffmpeg/gif_images/canvas.vive",
+    "title": "TC217 image and packet work inside the actual public FFmpeg calls",
+    "metrics": [
+      "guest_instructions",
+      "guest_instructions_per_unit",
+      "service_calls",
+      "service_guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/marked-instructions.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/object-sections.json",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Count the full parsed packet process, avformat_open_input, av_read_frame, avcodec_send_packet and avcodec_receive_frame separately. Collect the four changed image exports\u2019 call edges and inclusive guest instructions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "gif-unification"
+      ]
+    }
   }
 ]
