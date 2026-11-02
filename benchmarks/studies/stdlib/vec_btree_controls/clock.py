@@ -182,6 +182,9 @@ def run(args, data):
         programs = build(args, data)
     if args.cpu is not None:
         os.sched_setaffinity(0, {args.cpu})
+    if args.fresh_root_instructions:
+        from fresh_root_ir import measure as measure_instructions
+        return measure_instructions(args, programs)
     with tempfile.TemporaryDirectory(prefix="vive-unique-words-") as directory:
         checked = check_unique(programs, data, Path(directory)) if family.startswith("unique-") else 0
     fresh = []
@@ -216,6 +219,9 @@ def main():
     parser.add_argument("family", choices=sorted(ORIGINAL))
     parser.add_argument("--archive", action="store_true", help="regrade every original admitted block from raw children")
     parser.add_argument("--full", action="store_true", help="replay each original admitted order and batch count")
+    parser.add_argument("--fresh-root-instructions", action="store_true",
+                        help="count the first-duplicate operation on freshly constructed vectors")
+    parser.add_argument("--profile-dir", type=Path, help="retain raw fresh-root Callgrind profiles")
     parser.add_argument("--blocks", type=int, default=2)
     parser.add_argument("--calls", type=int, default=2)
     parser.add_argument("--cpu", type=int)
@@ -230,7 +236,16 @@ def main():
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     source = ORIGINAL[args.family]
-    report = {"family": args.family, "historical": regrade(args.family, source), "source": source["source"]}
+    if args.fresh_root_instructions:
+        if args.family != "first-duplicate":
+            parser.error("--fresh-root-instructions requires the first-duplicate study")
+        from fresh_root_ir import original
+        history = original()
+        grade = {k: history[k] for k in ("operator_source", "original_profile_occurrences",
+                                         "distinct_profiles", "original_complete_output_checks")}
+    else:
+        grade = regrade(args.family, source)
+    report = {"family": args.family, "historical": grade, "source": source["source"]}
     if not args.archive:
         model = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name"))
         report.update(host={"model": model, "architecture": platform.machine()}, full=args.full,

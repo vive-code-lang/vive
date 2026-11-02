@@ -1,0 +1,1040 @@
+{
+  "case_id": "stdlib-vector-first-duplicate-clock",
+  "option": "--fresh-root-instructions",
+  "host": {
+    "worker": "vive-products-history-nov02-0",
+    "cpu": 64,
+    "sibling": 65,
+    "processor": "Intel Xeon Platinum 8573C",
+    "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "callgrind": "valgrind-3.22.0"
+  },
+  "original_profile_occurrences": 48,
+  "distinct_original_marks": 24,
+  "literal_profile_pairs": 24,
+  "retained_complete_output_histories": 672,
+  "fresh_complete_output_histories": 672,
+  "sources": {
+    "checked_public": "ecc84913b5a0ae70dce7a4c86e442deeb3f90e81",
+    "checked_alternate": "4ff928a6e99d1754a4ad913d1158a09f5c26ea83",
+    "issuer": "cea48e724c203c2e491000de69fe9cd63ecdcc62",
+    "caller": "e52096740c0f7d75312442e0b765da32aca43da4"
+  },
+  "runs": {
+    "source-quick": {
+      "command": {
+        "argv": [
+          "/root/.pyenv/versions/3.12.13/bin/python3",
+          "-I",
+          "-S",
+          "-B",
+          "benchmarks/bench",
+          "study",
+          "stdlib-vector-first-duplicate-clock",
+          "--fresh-root-instructions",
+          "--out",
+          "/tmp/vive-first-duplicate-marks-1728/runs/source-quick/result.json",
+          "--profile-dir",
+          "/tmp/vive-first-duplicate-marks-1728/runs/source-quick/profiles"
+        ],
+        "wall_ns": 3399113874,
+        "start_utc_ns": 1793640570561401225,
+        "end_utc_ns": 1793640573960518440,
+        "status": 0,
+        "cpu": 64,
+        "sibling": 65
+      },
+      "profiles": 6,
+      "matching_original": 6
+    },
+    "source-full": {
+      "command": {
+        "argv": [
+          "/root/.pyenv/versions/3.12.13/bin/python3",
+          "-I",
+          "-S",
+          "-B",
+          "benchmarks/bench",
+          "study",
+          "stdlib-vector-first-duplicate-clock",
+          "--full",
+          "--fresh-root-instructions",
+          "--out",
+          "/tmp/vive-first-duplicate-marks-1728/runs/source-full/result.json",
+          "--profile-dir",
+          "/tmp/vive-first-duplicate-marks-1728/runs/source-full/profiles"
+        ],
+        "wall_ns": 5275128073,
+        "start_utc_ns": 1793640573961626306,
+        "end_utc_ns": 1793640579236757405,
+        "status": 0,
+        "cpu": 64,
+        "sibling": 65
+      },
+      "profiles": 24,
+      "matching_original": 24
+    },
+    "held-full": {
+      "command": {
+        "argv": [
+          "/root/.pyenv/versions/3.12.13/bin/python3",
+          "-I",
+          "-S",
+          "-B",
+          "benchmarks/bench",
+          "study",
+          "stdlib-vector-first-duplicate-clock",
+          "--full",
+          "--fresh-root-instructions",
+          "--products",
+          "/tmp/vive-r010-adjacent-append-1333/source-early",
+          "--out",
+          "/tmp/vive-first-duplicate-marks-1728/runs/held-full/result.json",
+          "--profile-dir",
+          "/tmp/vive-first-duplicate-marks-1728/runs/held-full/profiles"
+        ],
+        "wall_ns": 5278200668,
+        "start_utc_ns": 1793640579237463389,
+        "end_utc_ns": 1793640584515666460,
+        "status": 0,
+        "cpu": 64,
+        "sibling": 65
+      },
+      "profiles": 24,
+      "matching_original": 24
+    },
+    "normal-clock": {
+      "command": {
+        "argv": [
+          "/root/.pyenv/versions/3.12.13/bin/python3",
+          "-I",
+          "-S",
+          "-B",
+          "benchmarks/bench",
+          "study",
+          "stdlib-vector-first-duplicate-clock"
+        ],
+        "wall_ns": 374516571,
+        "start_utc_ns": 1793640584516413737,
+        "end_utc_ns": 1793640584890931885,
+        "status": 0,
+        "cpu": 64,
+        "sibling": 65
+      },
+      "profiles": null,
+      "matching_original": null
+    }
+  },
+  "physical_outputs": {
+    "source-quick": [
+      {
+        "program": "words/public/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/public/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715553,
+        "digest": 17920747751180273664,
+        "ir": 61453,
+        "original_ir": 61453
+      },
+      {
+        "program": "words/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/alternate/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715555,
+        "digest": 17920747751180273664,
+        "ir": 26630,
+        "original_ir": 26630
+      },
+      {
+        "program": "words/clang/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/clang/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715568,
+        "digest": 17920747751180273664,
+        "ir": 28673,
+        "original_ir": 28673
+      },
+      {
+        "program": "owners/public/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/public/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715570,
+        "digest": 18412135070152810496,
+        "ir": 490377,
+        "original_ir": 490377
+      },
+      {
+        "program": "owners/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/alternate/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715578,
+        "digest": 18412135070152810496,
+        "ir": 493991,
+        "original_ir": 493991
+      },
+      {
+        "program": "owners/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/clang/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715632,
+        "digest": 18412135070152810496,
+        "ir": 597278,
+        "original_ir": 597278
+      }
+    ],
+    "source-full": [
+      {
+        "program": "words/public/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/public/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715639,
+        "digest": 17920747751180273664,
+        "ir": 61453,
+        "original_ir": 61453
+      },
+      {
+        "program": "words/public/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/public/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715643,
+        "digest": 5680785377942659328,
+        "ir": 29200,
+        "original_ir": 29200
+      },
+      {
+        "program": "words/public/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/public/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715645,
+        "digest": 17920747751180273664,
+        "ir": 61453,
+        "original_ir": 61453
+      },
+      {
+        "program": "words/public/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/public/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715647,
+        "digest": 5680785377942659328,
+        "ir": 29200,
+        "original_ir": 29200
+      },
+      {
+        "program": "words/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/alternate/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715649,
+        "digest": 17920747751180273664,
+        "ir": 26630,
+        "original_ir": 26630
+      },
+      {
+        "program": "words/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/alternate/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715652,
+        "digest": 5680785377942659328,
+        "ir": 29216,
+        "original_ir": 29216
+      },
+      {
+        "program": "words/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/alternate/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715654,
+        "digest": 17920747751180273664,
+        "ir": 26630,
+        "original_ir": 26630
+      },
+      {
+        "program": "words/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/alternate/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715662,
+        "digest": 5680785377942659328,
+        "ir": 29216,
+        "original_ir": 29216
+      },
+      {
+        "program": "words/clang/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/clang/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715664,
+        "digest": 17920747751180273664,
+        "ir": 28673,
+        "original_ir": 28673
+      },
+      {
+        "program": "words/clang/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/clang/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715681,
+        "digest": 5680785377942659328,
+        "ir": 30212,
+        "original_ir": 30212
+      },
+      {
+        "program": "words/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/clang/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715684,
+        "digest": 17920747751180273664,
+        "ir": 28673,
+        "original_ir": 28673
+      },
+      {
+        "program": "words/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/words/clang/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715686,
+        "digest": 5680785377942659328,
+        "ir": 30212,
+        "original_ir": 30212
+      },
+      {
+        "program": "owners/public/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/public/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715688,
+        "digest": 12005332775778582528,
+        "ir": 110612,
+        "original_ir": 110612
+      },
+      {
+        "program": "owners/public/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/public/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715690,
+        "digest": 18412135070152810496,
+        "ir": 490377,
+        "original_ir": 490377
+      },
+      {
+        "program": "owners/public/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/public/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715692,
+        "digest": 12005332775778582528,
+        "ir": 110612,
+        "original_ir": 110612
+      },
+      {
+        "program": "owners/public/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/public/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715705,
+        "digest": 18412135070152810496,
+        "ir": 490377,
+        "original_ir": 490377
+      },
+      {
+        "program": "owners/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/alternate/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715707,
+        "digest": 12005332775778582528,
+        "ir": 73736,
+        "original_ir": 73736
+      },
+      {
+        "program": "owners/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/alternate/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715710,
+        "digest": 18412135070152810496,
+        "ir": 493991,
+        "original_ir": 493991
+      },
+      {
+        "program": "owners/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/alternate/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715711,
+        "digest": 12005332775778582528,
+        "ir": 73736,
+        "original_ir": 73736
+      },
+      {
+        "program": "owners/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/alternate/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715713,
+        "digest": 18412135070152810496,
+        "ir": 493991,
+        "original_ir": 493991
+      },
+      {
+        "program": "owners/clang/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/clang/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715715,
+        "digest": 12005332775778582528,
+        "ir": 155635,
+        "original_ir": 155635
+      },
+      {
+        "program": "owners/clang/clock-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/clang/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715717,
+        "digest": 18412135070152810496,
+        "ir": 597278,
+        "original_ir": 597278
+      },
+      {
+        "program": "owners/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/clang/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715729,
+        "digest": 12005332775778582528,
+        "ir": 155635,
+        "original_ir": 155635
+      },
+      {
+        "program": "owners/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-first-duplicate-marks-1728/cache/earlier-clock/owners/clang/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715731,
+        "digest": 18412135070152810496,
+        "ir": 597278,
+        "original_ir": 597278
+      }
+    ],
+    "held-full": [
+      {
+        "program": "words/public/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/public/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715738,
+        "digest": 17920747751180273664,
+        "ir": 61453,
+        "original_ir": 61453
+      },
+      {
+        "program": "words/public/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/public/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715740,
+        "digest": 5680785377942659328,
+        "ir": 29200,
+        "original_ir": 29200
+      },
+      {
+        "program": "words/public/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/public/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715744,
+        "digest": 17920747751180273664,
+        "ir": 61453,
+        "original_ir": 61453
+      },
+      {
+        "program": "words/public/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/public/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715746,
+        "digest": 5680785377942659328,
+        "ir": 29200,
+        "original_ir": 29200
+      },
+      {
+        "program": "words/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/alternate/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715748,
+        "digest": 17920747751180273664,
+        "ir": 26630,
+        "original_ir": 26630
+      },
+      {
+        "program": "words/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/alternate/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715750,
+        "digest": 5680785377942659328,
+        "ir": 29216,
+        "original_ir": 29216
+      },
+      {
+        "program": "words/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/alternate/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715751,
+        "digest": 17920747751180273664,
+        "ir": 26630,
+        "original_ir": 26630
+      },
+      {
+        "program": "words/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/alternate/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715756,
+        "digest": 5680785377942659328,
+        "ir": 29216,
+        "original_ir": 29216
+      },
+      {
+        "program": "words/clang/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/clang/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715770,
+        "digest": 17920747751180273664,
+        "ir": 28673,
+        "original_ir": 28673
+      },
+      {
+        "program": "words/clang/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/clang/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715773,
+        "digest": 5680785377942659328,
+        "ir": 30212,
+        "original_ir": 30212
+      },
+      {
+        "program": "words/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/clang/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715775,
+        "digest": 17920747751180273664,
+        "ir": 28673,
+        "original_ir": 28673
+      },
+      {
+        "program": "words/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/words/clang/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_words",
+        "pid": 715777,
+        "digest": 5680785377942659328,
+        "ir": 30212,
+        "original_ir": 30212
+      },
+      {
+        "program": "owners/public/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/public/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715792,
+        "digest": 12005332775778582528,
+        "ir": 110612,
+        "original_ir": 110612
+      },
+      {
+        "program": "owners/public/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/public/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715799,
+        "digest": 18412135070152810496,
+        "ir": 490377,
+        "original_ir": 490377
+      },
+      {
+        "program": "owners/public/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/public/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715800,
+        "digest": 12005332775778582528,
+        "ir": 110612,
+        "original_ir": 110612
+      },
+      {
+        "program": "owners/public/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/public/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715804,
+        "digest": 18412135070152810496,
+        "ir": 490377,
+        "original_ir": 490377
+      },
+      {
+        "program": "owners/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/alternate/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715806,
+        "digest": 12005332775778582528,
+        "ir": 73736,
+        "original_ir": 73736
+      },
+      {
+        "program": "owners/alternate/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/alternate/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715808,
+        "digest": 18412135070152810496,
+        "ir": 493991,
+        "original_ir": 493991
+      },
+      {
+        "program": "owners/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/alternate/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715809,
+        "digest": 12005332775778582528,
+        "ir": 73736,
+        "original_ir": 73736
+      },
+      {
+        "program": "owners/alternate/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/alternate/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715828,
+        "digest": 18412135070152810496,
+        "ir": 493991,
+        "original_ir": 493991
+      },
+      {
+        "program": "owners/clang/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/clang/clock-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715830,
+        "digest": 12005332775778582528,
+        "ir": 155635,
+        "original_ir": 155635
+      },
+      {
+        "program": "owners/clang/clock-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/clang/clock-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715839,
+        "digest": 18412135070152810496,
+        "ir": 597278,
+        "original_ir": 597278
+      },
+      {
+        "program": "owners/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/clang/kernel-first",
+          "4096",
+          "0",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715842,
+        "digest": 12005332775778582528,
+        "ir": 155635,
+        "original_ir": 155635
+      },
+      {
+        "program": "owners/clang/kernel-first",
+        "argv": [
+          "/tmp/vive-r010-adjacent-append-1333/source-early/clock/fresh-products/owners/clang/kernel-first",
+          "4096",
+          "1",
+          "1"
+        ],
+        "marker": "xatu_unique_owners",
+        "pid": 715844,
+        "digest": 18412135070152810496,
+        "ir": 597278,
+        "original_ir": 597278
+      }
+    ]
+  },
+  "product_fields": [
+    {
+      "kind": "words",
+      "role": "public",
+      "layout": "clock-first",
+      "marker": "xatu_unique_words",
+      "original_symbol_bytes": 512,
+      "reissued_symbol_bytes": 512,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "words",
+      "role": "public",
+      "layout": "kernel-first",
+      "marker": "xatu_unique_words",
+      "original_symbol_bytes": 512,
+      "reissued_symbol_bytes": 512,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "words",
+      "role": "alternate",
+      "layout": "clock-first",
+      "marker": "xatu_unique_words",
+      "original_symbol_bytes": 560,
+      "reissued_symbol_bytes": 560,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "words",
+      "role": "alternate",
+      "layout": "kernel-first",
+      "marker": "xatu_unique_words",
+      "original_symbol_bytes": 560,
+      "reissued_symbol_bytes": 560,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "words",
+      "role": "clang",
+      "layout": "clock-first",
+      "marker": "xatu_unique_words",
+      "original_symbol_bytes": 92,
+      "reissued_symbol_bytes": 92,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "words",
+      "role": "clang",
+      "layout": "kernel-first",
+      "marker": "xatu_unique_words",
+      "original_symbol_bytes": 92,
+      "reissued_symbol_bytes": 92,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "owners",
+      "role": "public",
+      "layout": "clock-first",
+      "marker": "xatu_unique_owners",
+      "original_symbol_bytes": 684,
+      "reissued_symbol_bytes": 684,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "owners",
+      "role": "public",
+      "layout": "kernel-first",
+      "marker": "xatu_unique_owners",
+      "original_symbol_bytes": 684,
+      "reissued_symbol_bytes": 684,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "owners",
+      "role": "alternate",
+      "layout": "clock-first",
+      "marker": "xatu_unique_owners",
+      "original_symbol_bytes": 898,
+      "reissued_symbol_bytes": 898,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "owners",
+      "role": "alternate",
+      "layout": "kernel-first",
+      "marker": "xatu_unique_owners",
+      "original_symbol_bytes": 898,
+      "reissued_symbol_bytes": 898,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "owners",
+      "role": "clang",
+      "layout": "clock-first",
+      "marker": "xatu_unique_owners",
+      "original_symbol_bytes": 306,
+      "reissued_symbol_bytes": 306,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    },
+    {
+      "kind": "owners",
+      "role": "clang",
+      "layout": "kernel-first",
+      "marker": "xatu_unique_owners",
+      "original_symbol_bytes": 306,
+      "reissued_symbol_bytes": 306,
+      "relocatable_marker_bytes_equal": true,
+      "linked_marker_bytes_equal": true,
+      "complete_file_bytes_equal": false,
+      "issued_timed_source_equal": true
+    }
+  ],
+  "source_host_payload": "stdlib-vector-first-duplicate-marks-linux"
+}

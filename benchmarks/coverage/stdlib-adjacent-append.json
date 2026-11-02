@@ -388,7 +388,8 @@
     "title": "Structural Vec dedup fresh-vector operation clock",
     "metrics": [
       "operation elapsed nanoseconds",
-      "paired quantiles"
+      "paired quantiles",
+      "fresh-root marked guest instructions"
     ],
     "evidence": [
       "benchmarks/studies/stdlib/vec_btree_controls/README.md",
@@ -396,10 +397,12 @@
       "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
       "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
       "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz",
-      "benchmarks/studies/stdlib/vec_btree_controls/results/earlier-originals.json.gz"
+      "benchmarks/studies/stdlib/vec_btree_controls/results/earlier-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/fresh-root-original.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/fresh-root-qualification-linux.json"
     ],
     "cases": [],
-    "scope": "Each operation receives a freshly constructed word or owning vector. The e5209674 caller clocks the actual dedup or unique/erase body at both original object link orders. The historical 24 paired cells use the alternating scan against published or Clang++ roles, three patterns and 65,536 residents. The 1,626 raw child observations include the 96 calibrations and all 765 offered pairs.",
+    "scope": "Each operation receives a freshly constructed word or owning vector. The e5209674 caller clocks the actual dedup or unique/erase body at both original object link orders. The historical 24 paired cells use the alternating scan against published or Clang++ roles, three patterns and 65,536 residents. The 1,626 raw child observations include the 96 calibrations and all 765 offered pairs. The --fresh-root-instructions option observes the separate 4,096-resident word and owning marks at both linked placements for the published, alternating and Clang++ roles. The two physical profile packets carry the same 24 observations.",
     "replay": {
       "cwd": ".",
       "argv": [
