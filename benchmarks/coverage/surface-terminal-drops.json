@@ -1,0 +1,36 @@
+[
+  {
+    "id": "surface-terminal-drop-artifacts",
+    "title": "Terminal scalar drops in replacement and preservation failure policies",
+    "source": "benchmarks/studies/surface/terminal_drops/run.py",
+    "metrics": [
+      "generated Core bytes",
+      "generated C bytes",
+      "optimized .text bytes",
+      "whole linked ELF bytes",
+      "native policy observations"
+    ],
+    "evidence": [
+      "docs/research/results/terminal-scalar-drops/sizes.json",
+      "d1fa1ad7a2:surface/tests/temporary-words/terminal-drops/README.md",
+      "11bdac21b8a6ffd50438cacf419f456265acde77:surface/tests/resources/failure-scope/check.py",
+      "33c16de9bc9e6cf59baefa7cc3d403d719dc80b7:surface/tests/temporary-words/emit.py"
+    ],
+    "cases": [],
+    "scope": "Rebuild the original explicit replacement and preservation policies with the original Surface temporary-output emitter, Core issuer, physical C provider and Clang O2 host. Compare the terminal-drop candidate against its before sources. The bounded input selects each distinct returned kind/payload. --original executes all original-provider histories.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/terminal_drops/run.py"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/terminal_drops/run.py"
+      ]
+    }
+  }
+]
