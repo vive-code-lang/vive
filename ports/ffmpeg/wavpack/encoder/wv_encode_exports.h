@@ -38,11 +38,11 @@ bool ff_vive_wv_frame_input(uint64_t, uint64_t, uint64_t, uint64_t *);
 bool ff_vive_wv_encode_block(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool ff_vive_wv_packet_publish(uint64_t, uint64_t, uint64_t);
 bool ff_vive_wv_packet_discard(uint64_t);
-bool vive_wv_block_preamble(uint8_t *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+bool vive_wv_block_preamble(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
                             uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
-bool vive_wv_block_extra_info(uint8_t *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+bool vive_wv_block_extra_info(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
-bool vive_wv_prime_words(const uint8_t *, uint64_t, uint8_t *, uint64_t, uint64_t, uint64_t, uint64_t);
+bool vive_wv_prime_words(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 bool ff_vive_wv_pool_slot(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool ff_vive_wv_slot_take(uint64_t, uint64_t *, uint64_t *);
 bool vive_wv_term_planes(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
