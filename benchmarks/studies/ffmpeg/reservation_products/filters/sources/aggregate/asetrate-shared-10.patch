@@ -1,0 +1,31 @@
+diff --git a/ports/ffmpeg/avfilter/planes/vive_filter_view.h b/ports/ffmpeg/avfilter/planes/vive_filter_view.h
+index a170e7f21..5e79debc5 100644
+--- a/ports/ffmpeg/avfilter/planes/vive_filter_view.h
++++ b/ports/ffmpeg/avfilter/planes/vive_filter_view.h
+@@ -11,23 +11,21 @@ typedef struct VivePlaneView {
+     int stride;
+ } VivePlaneView;
+ 
+-enum VivePlaneAccess { VIVE_PLANE_READ, VIVE_PLANE_WRITE, VIVE_PLANE_SERIAL_WRITE };
+-
+ static inline bool ff_vive_project_plane(VivePlaneView *view, const AVFrame *frame, int p,
+-                         size_t width, size_t rows, enum VivePlaneAccess access)
++                         size_t width, size_t rows, bool writable)
+ {
+     const uintptr_t top = (uintptr_t)frame->data[p];
+     const int stride = frame->linesize[p];
+     const uint64_t pitch = stride < 0 ? -(int64_t)stride : stride;
+     if (!width || !rows)
+         return true;
+-    if (!top || (access == VIVE_PLANE_WRITE && rows > 1 && pitch < width))
++    if (!top || (writable && rows > 1 && pitch < width))
+         return false;
+     if (frame->buf[0]) {
+         AVBufferRef *owner = ff_vive_plane_owner(frame, p, width, rows, stride);
+         if (!owner)
+             return false;
+-        if (access != VIVE_PLANE_READ && (owner->buffer->flags & AV_BUFFER_FLAG_READONLY)) {
++        if (writable && (owner->buffer->flags & AV_BUFFER_FLAG_READONLY)) {
+             /* A later covering view may carry an independent write grant. */
+             for (unsigned i = 0; i < AV_NUM_DATA_POINTERS + (unsigned)frame->nb_extended_buf; i++) {
+                 AVBufferRef *other = i < AV_NUM_DATA_POINTERS ? frame->buf[i] : frame->extended_buf[i - AV_NUM_DATA_POINTERS];

@@ -1,0 +1,39 @@
+diff --git a/core/std/strided_range.vive b/core/std/strided_range.vive
+index de0a69a8a..ed4d486e2 100644
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Check all nonempty rows against one allocation. Stride is a signed word.
+ proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
+@@ -29,6 +30,28 @@ invalid: set valid 0
+   return ok
+ end
+ 
++# Get the smallest span containing every active row and the offset of its
++# first display row. Repeated, overlapping and descending rows are valid.
++proc byte_rows_window in capacity:word offset:word pitch:word width:word rows:word low?:word span?:word first?:word ok = low span first err =
++  locals valid?:word steps:word travel:word stride:word
++  lt 0 rows ?
++  lt 0 width ?
++  call byte_rows_within offset capacity width rows pitch valid ?
++  eq valid 1 ?
++  sub steps rows 1
++  lt pitch 0x8000000000000000 -> forward backward
++forward: mul travel steps pitch
++  set low offset
++  set first 0
++  jump finish
++backward: sub stride 0 pitch
++  mul travel steps stride
++  sub low offset travel
++  set first travel
++finish: add span travel width
++  return ok
++end
++
+ # Locate a single active row window. Stride and y are signed words.
+ # A zero-width window can designate the one-past position.
+ proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =

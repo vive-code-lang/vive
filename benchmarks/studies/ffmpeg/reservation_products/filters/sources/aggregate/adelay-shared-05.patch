@@ -1,0 +1,85 @@
+diff --git a/core/runtime/ieee.h b/core/runtime/ieee.h
+index 85741425e..f8e990dad 100644
+--- a/core/runtime/ieee.h
++++ b/core/runtime/ieee.h
+@@ -5,6 +5,7 @@
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include <string.h>
++#include <fenv.h>
+ #include <float.h>
+ #include <math.h>
+ #if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
+@@ -33,6 +34,21 @@ static inline uint64_t vv_ieee_bits64(double value) {
+     uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
+ }
+ 
++/* Clang honors FENV_ACCESS for a plain comparison, including when its
++   result is discarded. GCC needs an observable unordered arm. */
++#if defined(__clang__)
++#define VV_IEEE_LT(a, b) ((a) < (b))
++#else
++static inline bool vv_ieee_unordered(void) {
++    feraiseexcept(FE_INVALID);
++    return false;
++}
++#define VV_IEEE_LT(a, b) (isunordered((a), (b)) ? vv_ieee_unordered() : (a) < (b))
++#endif
++static inline bool vv_ieee_lt32(float a, float b) { return VV_IEEE_LT(a, b); }
++static inline bool vv_ieee_lt64(double a, double b) { return VV_IEEE_LT(a, b); }
++#undef VV_IEEE_LT
++
+ /* An admitted synchronous export owns the thread's FP controls. Foreign calls
+    can change them. Restore the controls on both exits, before continuing. */
+ #if defined(__x86_64__)
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..ed9bee7d1 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -40,6 +42,14 @@ network: bytes.read value src offset u16be ?
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -72,9 +82,23 @@ proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
++  call write_u16_order dst offset big bits ?
++  return ok
++end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
+   eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
++little: bytes.write dst offset u64le value ?
+   return ok
+-network: bytes.write dst offset u16be bits ?
++network: bytes.write dst offset u64be value ?
+   return ok
+ end

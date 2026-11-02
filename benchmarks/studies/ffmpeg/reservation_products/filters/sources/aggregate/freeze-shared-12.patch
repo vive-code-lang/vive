@@ -1,0 +1,69 @@
+diff --git a/ports/ffmpeg/avfilter/flow/video_rows.h b/ports/ffmpeg/avfilter/flow/video_rows.h
+new file mode 100644
+index 000000000..94360ec2f
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/video_rows.h
+@@ -0,0 +1,63 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_VIDEO_ROWS_H
++#define VIVE_VIDEO_ROWS_H
++#include <stdatomic.h>
++#include <vive_filter_view.h>
++
++typedef bool (*ViveFilterRow)(const void *state, int plane, const VivePlaneView *input,
++                              uint64_t y, uint8_t *dst, uint64_t bytes);
++typedef bool (*VivePartition)(uint64_t height, uint64_t job, uint64_t jobs,
++                              uint64_t *first, uint64_t *stop);
++
++typedef struct ViveVideoRows {
++    VivePlaneView input[4], output[4];
++    const void *state;
++    ViveFilterRow row;
++    VivePartition partition;
++    int planes, direct;
++    atomic_int error;
++} ViveVideoRows;
++
++static inline uint8_t *ff_vive_row_address(const VivePlaneView *view, uint64_t y)
++{
++    return view->top + (int64_t)y * view->stride;
++}
++
++static int ff_vive_filter_rows(AVFilterContext *ctx, void *arg, int job, int jobs)
++{
++    ViveVideoRows *work = arg;
++    for (int p = 0; p < work->planes; p++) {
++        const VivePlaneView *out = &work->output[p], *in = &work->input[p];
++        uint64_t first, stop;
++        if (!work->partition(out->rows, job, jobs, &first, &stop))
++            goto invalid;
++        for (uint64_t y = first; y < stop; y++) {
++            uint8_t *dst = ff_vive_row_address(out, y);
++            if (!work->row(work->state, p, work->direct ? NULL : in, y, dst, out->width))
++                goto invalid;
++        }
++    }
++    return 0;
++invalid:
++    atomic_store_explicit(&work->error, AVERROR_INVALIDDATA, memory_order_relaxed);
++    return AVERROR_INVALIDDATA;
++}
++
++static inline int ff_vive_apply_video_rows(AVFilterContext *ctx, AVFrame *in, AVFrame *out,
++                                          const int *widths, const int *heights, int planes,
++                                          const void *state, ViveFilterRow row, VivePartition partition)
++{
++    ViveVideoRows work = { .state = state, .row = row, .partition = partition,
++                           .planes = planes, .direct = in == out };
++    int jobs = ff_filter_get_nb_threads(ctx);
++    atomic_init(&work.error, 0);
++    for (int p = 0; p < planes; p++) {
++        jobs = FFMIN(jobs, heights[p]);
++        if (!ff_vive_project_plane(&work.output[p], out, p, widths[p], heights[p], true) ||
++            (!work.direct && !ff_vive_project_plane(&work.input[p], in, p, widths[p], heights[p], false)))
++            return AVERROR_INVALIDDATA;
++    }
++    int ret = ff_filter_execute(ctx, ff_vive_filter_rows, &work, NULL, jobs);
++    return ret < 0 ? ret : atomic_load_explicit(&work.error, memory_order_relaxed);
++}
++#endif

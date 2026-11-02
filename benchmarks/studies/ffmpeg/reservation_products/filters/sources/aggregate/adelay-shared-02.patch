@@ -1,0 +1,28 @@
+diff --git a/core/std/work_partition.vive b/core/std/work_partition.vive
+new file mode 100644
+index 000000000..782f090eb
+--- /dev/null
++++ b/core/std/work_partition.vive
+@@ -0,0 +1,22 @@
++import storage
++
++# Word multiplication and addition wrap. Callers with wide counters can observe
++# those endpoints, including an empty range after a product wraps.
++proc wrapping_work_partition in count:word worker:word workers:word start?:word stop?:word ok = start stop err =
++  locals product:word remainder:word initial:word
++  mul product count worker
++  divmod initial remainder product workers ?
++  add product product count
++  divmod stop remainder product workers ?
++  set start initial
++  return ok
++end
++
++# For u32 counts those products fit in a word, so both endpoints are exact.
++proc u32_work_partition in count:word worker:word workers:word start?:word stop?:word ok = start stop err =
++  le count 0xffffffff ?
++  le workers 0xffffffff ?
++  lt worker workers ?
++  call wrapping_work_partition count worker workers start stop ?
++  return ok
++end

@@ -1,0 +1,122 @@
+diff --git a/ports/ffmpeg/avfilter/negate/pixels.vive b/ports/ffmpeg/avfilter/negate/pixels.vive
+new file mode 100644
+index 000000000..f46433571
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/negate/pixels.vive
+@@ -0,0 +1,116 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_copy.vive
++import ../../../../core/std/byte_xor.vive
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/work_partition.vive
++
++proc negate_plane_rows in start:word capacity:word width:word rows:word stride:word valid?:word ok = valid err =
++  call byte_rows_within start capacity width rows stride valid ?
++  return ok
++end
++
++proc negate_slice in height:word job:word jobs:word first?:word stop?:word ok = first stop err =
++  call u32_work_partition height job jobs first stop ?
++  return ok
++end
++
++proc negate_planes in request:word negate_alpha:word rgb:word count:word has_alpha:word planes?:word ok = planes err =
++  locals allowed:word available:word alpha:word bits:word tmp:word
++  eq request 0x77 -> default custom
++default: select.eq planes negate_alpha 0 7 15
++  return ok
++custom: eq rgb 0 -> yuv rgb_planes
++yuv: select.lt allowed 2 count 0x70 0x10
++  shr bits request 4
++  and bits bits 7
++  jump alpha
++rgb_planes: set allowed 7
++  and bits request 1
++  shl bits bits 2
++  and tmp request 6
++  shr tmp tmp 1
++  or bits bits tmp
++alpha: select.eq available has_alpha 0 0 8
++  or allowed allowed available
++  and tmp allowed request
++  eq tmp request ?
++  and alpha request 8
++  or planes bits alpha
++  return ok
++end
++
++proc negate_rgb_mask in request:word order:bytes mask?:word ok = mask err =
++  locals at:word result:word present:word target?:word bit:word
++  set at 0
++  set result 0
++next: lt at 4 else done
++  shl present 1 at
++  and present present request
++  eq present 0 -> advance selected
++selected: bytes.read target order at u8 ?
++  shl bit 1 target
++  or result result bit
++  drop target
++advance: add at at 1
++  jump next
++done: set mask result
++  return ok
++end
++
++private proc negate_channel in row:mutbytes first:word step:word max:word big:word ok = err =
++  locals size:word at:word stride:word value?:word
++  bytes.len size row
++  lt max 256 -> bytes halfwords
++bytes: set at first
++next_byte: lt at size else done
++  bytes.read value row at u8 ?
++  xor value value 255
++  bytes.write row at u8 value ?
++  drop value
++  add at at step
++  jump next_byte
++halfwords: shl at first 1
++  shl stride step 1
++next_half: lt at size else done
++  call read_u16_order row at big value ?
++  sub value max value
++  and value value 65535
++  eq big 0 -> little network
++little: bytes.write row at u16le value ?
++  jump advance
++network: bytes.write row at u16be value ?
++advance: drop value
++  add at at stride
++  jump next_half
++done: return ok
++end
++
++# The native caller supplies an empty source when the row is writable in place.
++proc negate_row in src:bytes dst:mutbytes max:word components:word step:word big:word ok = err =
++  locals size:word separate:word full:word lane:word bit:word copied?:word
++  bytes.len size dst
++  bytes.len separate src
++  eq separate 0 -> mask extent
++extent: eq separate size ?
++mask: shl full 1 step
++  sub full full 1
++  eq components full -> full_depth copy
++full_depth: eq max 255 -> invert full_word
++full_word: eq max 65535 -> invert copy
++invert: eq separate 0 -> direct_xor copied_xor
++direct_xor: call byte_xor dst 255 ?
++  return ok
++copied_xor: call byte_xor_copy src dst 255 copied ?
++  return ok
++copy: eq separate 0 -> channels copy_row
++copy_row: call byte_copy_into src dst ?
++channels: set lane 0
++next: lt lane step else done
++  shl bit 1 lane
++  and bit bit components
++  eq bit 0 -> advance apply
++apply: call negate_channel dst lane step max big ?
++advance: add lane lane 1
++  jump next
++done: return ok
++end

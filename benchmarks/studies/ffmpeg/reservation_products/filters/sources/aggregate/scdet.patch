@@ -1,0 +1,187 @@
+diff --git a/core/std/ieee_bits.vive b/core/std/ieee_bits.vive
+index 295619e8d..afe6956cb 100644
+--- a/core/std/ieee_bits.vive
++++ b/core/std/ieee_bits.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Classify the low 32 bits as a binary32 encoding. The upper word bits are ignored.
+ proc f32_bits_is_finite in bits:word yes?:word ok = yes err =
+@@ -16,21 +17,18 @@ proc f64_bits_is_finite in bits:word yes?:word ok = yes err =
+   return ok
+ end
+ 
+-# Finite magnitudes are ordered as unsigned words. Negative encodings reverse
+-# that order. Both zero encodings compare equal and neither NaN compares true.
++# IEEE ordered greater-than-or-equal. Opposite zero encodings compare equal;
++# either NaN makes the comparison false.
+ proc f64_bits_ge in left:word right:word yes?:word ok = yes err =
+-  locals a:word b:word
+-  and a left 0x7fffffffffffffff
+-  lt 0x7ff0000000000000 a -> miss right_nan
+-right_nan: and b right 0x7fffffffffffffff
+-  lt 0x7ff0000000000000 b -> miss zeros
+-zeros: or a a b
+-  eq a 0 -> hit sign
+-sign: lt left 0x8000000000000000 -> positive negative
+-positive: lt right 0x8000000000000000 -> ascending hit
+-negative: lt right 0x8000000000000000 -> miss descending
+-ascending: lt left right -> miss hit
+-descending: lt right left -> miss hit
++  locals a:f64 b:f64 below:word magnitude:word
++  fp.from_bits a left
++  fp.from_bits b right
++  fp.lt below a b
++  eq below 0 -> ordered miss
++ordered: and magnitude left 0x7fffffffffffffff
++  lt 0x7ff0000000000000 magnitude -> miss right_nan
++right_nan: and magnitude right 0x7fffffffffffffff
++  lt 0x7ff0000000000000 magnitude -> miss hit
+ hit: set yes 1
+   return ok
+ miss: set yes 0
+diff --git a/ports/ffmpeg/avfilter/scdet/scdet.vive b/ports/ffmpeg/avfilter/scdet/scdet.vive
+new file mode 100644
+index 000000000..a33610569
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/scdet/scdet.vive
+@@ -0,0 +1,74 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++import ../flow/link_status.vive
++import ../../../../core/std/ieee_bits.vive
++
++private foreign trusted nounwind proc measure c ff_vive_scd_measure in job:word old:word frame:word mafd?:word score?:word threshold?:word only?:word code?:word ok = mafd score threshold only err = code
++private foreign trusted nounwind proc detected c vive_scene_detected in score:word threshold:word yes?:word ok = yes err = yes
++private foreign trusted nounwind proc tag c ff_vive_scd_tag in job:word frame:word kind:word mafd:word score:word code?:word ok = err = code
++private foreign trusted nounwind proc remember c ff_vive_scd_remember in job:word mafd:word score:word ok = err =
++
++proc scene_detected in score:word threshold:word yes?:word ok = yes err =
++  call f64_bits_ge score threshold yes ?
++  return ok
++end
++
++private proc prepare in job:word current:ref<LinkFrame> old:word fresh?:LinkFrame mafd?:word score?:word send?:word code?:word ok job current old fresh mafd score send err job current old code
++  locals raw?:word threshold?:word only?:word cut?:word
++  call link_frame_address current raw -> inspect inspect
++inspect: call measure job old raw mafd score threshold only code else refused
++  call link_clone_borrowed raw fresh code else no_clone
++  call detected score threshold cut -> metadata metadata
++metadata: call tag job raw 0 mafd score code else undo
++  call tag job raw 1 mafd score code else undo
++  eq cut 0 -> not_cut cut_time
++cut_time: call tag job raw 2 mafd score code else undo
++  set send 1
++  return ok
++not_cut: select.eq send only 0 1 0
++  return ok
++undo: call link_drop_frame fresh -> no_clone no_clone
++no_clone: drop mafd
++  drop score
++refused: return err
++end
++
++proc scdet_activate in job:word input:word output:word slot:word pending:word code?:word ok = code err =
++  locals frame:LinkFrame previous:LinkFrame fresh:LinkFrame vacant:VacantLinkFrame current:ref<LinkFrame> last:ref<LinkFrame> old?:word mafd?:word score?:word send?:word result?:word
++  call link_forward_cancel input output -> done consume
++consume: call link_take_frame input frame result -> got no_frame
++got: ref.local current frame
++  call link_take_stored_frame slot vacant previous -> retained first
++retained: ref.local last previous
++  call link_frame_address last old -> compare compare
++compare: call prepare job current old fresh mafd score send code -> replace restore
++replace: drop last
++  call link_drop_frame previous -> install install
++restore: drop last
++  call link_store_frame vacant previous -> no_output no_output
++first: set old 0
++  call prepare job current old fresh mafd score send code -> install vacant_error
++vacant_error: call link_leave_frame_slot_empty vacant -> no_output no_output
++no_output: drop current
++  call link_drop_frame frame -> failed failed
++failed: return ok
++install: drop current
++  call link_store_frame vacant fresh -> commit commit
++commit: call remember job mafd score -> route route
++route: eq send 0 -> skip deliver
++deliver: call link_send_frame output frame code ?
++  return ok
++skip: call link_drop_frame frame -> idle idle
++no_frame: eq result 0 -> idle upstream_error
++upstream_error: set code result
++  return ok
++idle: call link_idle input output pending code ?
++  return ok
++done: set code 0
++  return ok
++end
++
++proc scdet_clear in slot:word ok = err =
++  call link_clear_stored_frame slot ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/scdet/scdet_adapter.h b/ports/ffmpeg/avfilter/scdet/scdet_adapter.h
+new file mode 100644
+index 000000000..4bfbba5b5
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/scdet/scdet_adapter.h
+@@ -0,0 +1,58 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SCDET_BODY
++#define VIVE_SCDET_BODY <vive_scdet.h>
++#endif
++#include VIVE_SCDET_BODY
++#include "libavutil/intfloat.h"
++
++bool ff_vive_scd_measure(uint64_t job, uint64_t old, uint64_t frame, uint64_t *mafd, uint64_t *score,
++                         uint64_t *threshold, uint64_t *only, uint64_t *code)
++{
++    SCDetContext *s = ((AVFilterContext *)(uintptr_t)job)->priv;
++    double m, value;
++    int ret = scene_values(s, (const AVFrame *)(uintptr_t)old, (const AVFrame *)(uintptr_t)frame, &m, &value);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    *mafd = av_double2int(m);
++    *score = av_double2int(value);
++    *threshold = av_double2int(s->threshold);
++    *only = s->sc_pass;
++    return true;
++}
++
++bool ff_vive_scd_tag(uint64_t job, uint64_t frame, uint64_t kind, uint64_t mafd, uint64_t score, uint64_t *code)
++{
++    int ret = scene_tag((AVFilterContext *)(uintptr_t)job, (AVFrame *)(uintptr_t)frame, kind,
++                        av_int2double(mafd), av_int2double(score));
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++bool ff_vive_scd_remember(uint64_t job, uint64_t mafd, uint64_t score)
++{
++    SCDetContext *s = ((AVFilterContext *)(uintptr_t)job)->priv;
++    s->prev_mafd = av_int2double(mafd);
++    s->scene_score = av_int2double(score);
++    return true;
++}
++
++static int activate(AVFilterContext *ctx)
++{
++    SCDetContext *s = ctx->priv;
++    uint64_t result;
++    if (!vive_scdet_activate((uintptr_t)ctx, (uintptr_t)ctx->inputs[0], (uintptr_t)ctx->outputs[0],
++                             (uintptr_t)&s->prev_picref, FFERROR_NOT_READY, &result))
++        return AVERROR(EINVAL);
++    return (int)result;
++}
++
++static av_cold void uninit(AVFilterContext *ctx)
++{
++    SCDetContext *s = ctx->priv;
++    vive_scdet_clear((uintptr_t)&s->prev_picref);
++}

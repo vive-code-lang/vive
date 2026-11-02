@@ -1,0 +1,53 @@
+diff --git a/ports/ffmpeg/avfilter/flow/video.py b/ports/ffmpeg/avfilter/flow/video.py
+new file mode 100644
+index 000000000..ebc71abdb
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/video.py
+@@ -0,0 +1,47 @@
++"""Build local pixel kernels with a shared AVFrame ownership path."""
++from pathlib import Path
++from shutil import copyfile
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++FRAME = HERE / 'video_frame.vive'
++LINK = HERE / 'link_frames.vive'
++FRAMESYNC = HERE / 'framesync_frame.vive'
++
++
++STD = HERE.parents[3] / 'core/std'
++
++
++def video_rows_library(out, native, cc, runtime, source, geometry, operations):
++    local = [(source, (geometry, *operations), ())]
++    return _rows_library(out, native, cc, runtime, source, local, (geometry,), FRAME, 'video_frame')
++
++
++def framesync_rows_library(out, native, cc, runtime, source, local, external):
++    shared = [(STD / 'strided_range.vive', ('byte_rows_within',), ()),
++              (STD / 'work_partition.vive', ('u32_work_partition',), ()),
++              (STD / 'byte_copy.vive', ('byte_copy_into',), ())]
++    groups = [(source, local, ())] if local else []
++    return _rows_library(out, native, cc, runtime, source, groups + shared, external,
++                         FRAMESYNC, 'framesync_frame')
++
++
++def _rows_library(out, native, cc, runtime, source, groups, external, frame, entry):
++    name = source.parent.name
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    header = name + '_vive.h'
++    adapter = name + '_adapter.h'
++    for filename in (header, adapter):
++        copyfile(source.with_name(filename), include / filename)
++    for filename in ('vive_filter_planes.h', 'vive_filter_view.h'):
++        copyfile(HERE.parent / 'planes' / filename, include / filename)
++    copyfile(HERE / 'video_rows.h', include / 'vive_video_rows.h')
++    copyfile(LINK.with_suffix('.h'), include / 'vive_link_frames.h')
++    if frame == FRAMESYNC:
++        copyfile(HERE / 'framesync.h', include / 'vive_framesync.h')
++        copyfile(HERE / 'input_rows.h', include / 'vive_input_rows.h')
++    embed_exports(include / adapter, native, runtime, 'VIVE_' + name.upper() + '_BODY', header,
++                  groups + [(frame, (entry,), (frame, LINK))])
++    return archive_exports(out, native, runtime, cc, 'include/' + header, 'libvive_' + name + '.a',
++                           [(source, external, ())])

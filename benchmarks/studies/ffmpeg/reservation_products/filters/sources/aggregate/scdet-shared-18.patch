@@ -1,0 +1,75 @@
+diff --git a/ports/ffmpeg/avfilter/flow/input_rows.h b/ports/ffmpeg/avfilter/flow/input_rows.h
+new file mode 100644
+index 000000000..1e623f6e5
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/input_rows.h
+@@ -0,0 +1,69 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_INPUT_ROWS_H
++#define VIVE_FFMPEG_INPUT_ROWS_H
++#define VIVE_PLANE_ROWS vive_byte_rows_within
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_video_rows.h>
++
++typedef struct ViveInputRow {
++    const uint8_t *base;
++    const VivePlaneView (*others)[4];
++    int plane;
++    uint64_t y;
++} ViveInputRow;
++
++static inline const uint8_t *ff_vive_other_row(const ViveInputRow *row, unsigned i)
++{
++    return ff_vive_row_address(&row->others[i][row->plane], row->y);
++}
++
++typedef bool (*ViveRenderInputs)(const void *, const ViveInputRow *, uint8_t *, uint64_t);
++
++typedef struct ViveInputRows {
++    const void *filter;
++    const VivePlaneView (*others)[4];
++    ViveRenderInputs render;
++    int mask;
++} ViveInputRows;
++
++static bool ff_vive_input_rows_render(const void *state, int p, const VivePlaneView *in,
++                                      uint64_t y, uint8_t *dst, uint64_t bytes)
++{
++    const ViveInputRows *rows = state;
++    const uint8_t *base = ff_vive_row_address(in, y);
++    if (!(rows->mask & (1 << p)))
++        return vive_byte_copy_into(base, bytes, dst, bytes);
++    const ViveInputRow row = { base, rows->others, p, y };
++    return rows->render(rows->filter, &row, dst, bytes);
++}
++
++/* The base input supplies inactive planes. The filter supplies one borrowed
++ * view per other input, in FFFrameSync order with the base omitted. */
++static inline bool ff_vive_framesync_rows(ViveFrameSyncEvent *event, uint64_t dst,
++                                         const int *widths, const int *heights, int planes,
++                                         int mask, unsigned base, VivePlaneView (*others)[4],
++                                         unsigned count, ViveRenderInputs render, uint64_t *code)
++{
++    FFFrameSync *fs = event->sync;
++    ViveInputRows rows = { fs->opaque, others, render, mask };
++    for (int p = 0; p < planes; p++) {
++        if (!(mask & (1 << p)))
++            continue;
++        for (unsigned i = 0; i < count; i++) {
++            AVFrame *frame = event->inputs[i < base ? i : i + 1];
++            if (!ff_vive_project_plane(&others[i][p], frame, p, widths[p], heights[p], false)) {
++                *code = (int64_t)AVERROR_INVALIDDATA;
++                return false;
++            }
++        }
++    }
++    int ret = ff_vive_apply_video_rows(fs->parent, event->inputs[base], (AVFrame *)(uintptr_t)dst,
++                                       widths, heights, planes, &rows, ff_vive_input_rows_render,
++                                       vive_u32_work_partition);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++#endif

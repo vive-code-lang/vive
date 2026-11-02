@@ -1,0 +1,157 @@
+diff --git a/ports/ffmpeg/avfilter/flow/link_status.h b/ports/ffmpeg/avfilter/flow/link_status.h
+new file mode 100644
+index 000000000..4131bafc9
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_status.h
+@@ -0,0 +1,58 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_LINK_STATUS_H
++#define VIVE_FFMPEG_LINK_STATUS_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++static inline bool ff_vive_link_output_closed(uint64_t output, uint64_t *status)
++{
++    int value = ff_outlink_get_status((AVFilterLink *)(uintptr_t)output);
++    if (!value)
++        return false;
++    *status = (int64_t)value;
++    return true;
++}
++
++static inline bool ff_vive_link_close_input(uint64_t input, uint64_t status)
++{
++    ff_inlink_set_status((AVFilterLink *)(uintptr_t)input, (int)status);
++    return true;
++}
++
++static inline bool ff_vive_link_acknowledge(uint64_t input, uint64_t *status, uint64_t *pts)
++{
++    int code;
++    int64_t time;
++    if (!ff_inlink_acknowledge_status((AVFilterLink *)(uintptr_t)input, &code, &time))
++        return false;
++    *status = (int64_t)code;
++    *pts = time;
++    return true;
++}
++
++static inline bool ff_vive_link_close_output(uint64_t output, uint64_t status, uint64_t pts)
++{
++    ff_outlink_set_status((AVFilterLink *)(uintptr_t)output, (int)status, (int64_t)pts);
++    return true;
++}
++
++static inline bool ff_vive_link_wants_frame(uint64_t output)
++{
++    return ff_outlink_frame_wanted((AVFilterLink *)(uintptr_t)output);
++}
++
++static inline bool ff_vive_link_request_frame(uint64_t input)
++{
++    ff_inlink_request_frame((AVFilterLink *)(uintptr_t)input);
++    return true;
++}
++#else
++bool ff_vive_link_output_closed(uint64_t, uint64_t *);
++bool ff_vive_link_close_input(uint64_t, uint64_t);
++bool ff_vive_link_acknowledge(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_close_output(uint64_t, uint64_t, uint64_t);
++bool ff_vive_link_wants_frame(uint64_t);
++bool ff_vive_link_request_frame(uint64_t);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/link_status.vive b/ports/ffmpeg/avfilter/flow/link_status.vive
+new file mode 100644
+index 000000000..5df98611f
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_status.vive
+@@ -0,0 +1,53 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# One-input, one-output scheduling from FFmpeg libavfilter/filters.h.
++
++private foreign trusted nounwind proc output_closed c ff_vive_link_output_closed in output:word status?:word ok = status err =
++private foreign trusted nounwind proc close_input c ff_vive_link_close_input in input:word status:word ok = err =
++private foreign trusted nounwind proc acknowledge c ff_vive_link_acknowledge in input:word status?:word pts?:word ok = status pts err =
++private foreign trusted nounwind proc close_output c ff_vive_link_close_output in output:word status:word pts:word ok = err =
++private foreign trusted nounwind proc wants_frame c ff_vive_link_wants_frame in output:word ok = err =
++private foreign trusted nounwind proc request_frame c ff_vive_link_request_frame in input:word ok = err =
++
++# Succeed when downstream closed and all queued input frames have been released.
++proc link_forward_cancel in input:word output:word ok = err =
++  locals status?:word
++  call output_closed output status ?
++  call close_input input status ?
++  return ok
++end
++
++# Succeed after forwarding the upstream terminal status and its timestamp.
++proc link_forward_status in input:word output:word ok = err =
++  locals status?:word pts?:word
++  call acknowledge input status pts ?
++  call close_output output status pts ?
++  return ok
++end
++
++proc link_demand in input:word output:word pending:word code?:word ok = code err =
++  call wants_frame output -> request idle
++request: call request_frame input ?
++  set code 0
++  return ok
++idle: set code pending
++  return ok
++end
++
++proc link_idle in input:word output:word pending:word code?:word ok = code err =
++  call link_forward_status input output -> closed demand
++closed: set code 0
++  return ok
++demand: call link_demand input output pending code ?
++  return ok
++end
++
++# Some filters transform the terminal timestamp before closing their output.
++proc link_take_status in input:word status?:word pts?:word ok = status pts err =
++  call acknowledge input status pts ?
++  return ok
++end
++
++proc link_set_status in output:word status:word pts:word ok = err =
++  call close_output output status pts ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/flow/video_frame.vive b/ports/ffmpeg/avfilter/flow/video_frame.vive
+new file mode 100644
+index 000000000..feafac7ff
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/video_frame.vive
+@@ -0,0 +1,28 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import link_frames.vive
++
++private foreign trusted nounwind proc pixels c ff_vive_video_pixels in link:word src:word dst:word code?:word ok = err = code
++
++proc video_frame in link:word outlink:word input:word writable:word status?:word ok link outlink writable status err link outlink writable
++  locals original:LinkFrame output:LinkFrame raw:word dst:word held:ref<LinkFrame> field:ref<word>
++  set raw input
++  call link_adopt_frame input original ?
++  eq writable 0 -> allocate inplace
++inplace: call pixels link raw raw status -> send_original drop_original
++send_original: call link_send_frame outlink original status ?
++  return ok
++allocate: call link_video_buffer outlink output status -> allocated drop_original
++allocated: call link_copy_properties output original status -> copied drop_both
++copied: ref.local held output
++  ref.field field held address
++  ref.word dst field
++  drop field
++  drop held
++  call pixels link raw dst status -> applied drop_both
++applied: call link_drop_frame original -> send_output send_output
++send_output: call link_send_frame outlink output status ?
++  return ok
++drop_both: call link_drop_frame output -> drop_original drop_original
++drop_original: call link_drop_frame original -> failed failed
++failed: return ok
++end

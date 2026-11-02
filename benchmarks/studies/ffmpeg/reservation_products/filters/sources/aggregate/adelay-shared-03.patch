@@ -1,0 +1,116 @@
+diff --git a/ports/ffmpeg/avfilter/flow/link_frames.h b/ports/ffmpeg/avfilter/flow/link_frames.h
+new file mode 100644
+index 000000000..64c7db28f
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_frames.h
+@@ -0,0 +1,110 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_LINK_FRAMES_H
++#define VIVE_FFMPEG_LINK_FRAMES_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "libavfilter/audio.h"
++#include "libavfilter/video.h"
++static inline bool ff_vive_link_received(int value, AVFrame *frame, uint64_t *address, uint64_t *code)
++{
++    if (value > 0) {
++        *address = (uintptr_t)frame;
++        return true;
++    }
++    *code = (int64_t)value;
++    return false;
++}
++
++static inline bool ff_vive_link_take(uint64_t input, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_frame((AVFilterLink *)(uintptr_t)input, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_take_samples(uint64_t input, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_samples((AVFilterLink *)(uintptr_t)input, (int)n, (int)n, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_audio_buffer(uint64_t output, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = ff_get_audio_buffer((AVFilterLink *)(uintptr_t)output, (int)n);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_video_buffer(uint64_t output, uint64_t *address, uint64_t *code)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)output;
++    AVFrame *frame = ff_get_video_buffer(link, link->w, link->h);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_clone(uint64_t source, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = av_frame_clone((const AVFrame *)(uintptr_t)source);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_take_stored(uint64_t slot, uint64_t *address)
++{
++    AVFrame **stored = (AVFrame **)(uintptr_t)slot;
++    if (!*stored)
++        return false;
++    *address = (uintptr_t)*stored;
++    *stored = NULL;
++    return true;
++}
++
++static inline bool ff_vive_link_store(uint64_t slot, uint64_t address)
++{
++    *(AVFrame **)(uintptr_t)slot = (AVFrame *)(uintptr_t)address;
++    return true;
++}
++
++static inline bool ff_vive_link_copy_properties(uint64_t dst, uint64_t src, uint64_t *code)
++{
++    int ret = av_frame_copy_props((AVFrame *)(uintptr_t)dst, (const AVFrame *)(uintptr_t)src);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++static inline bool ff_vive_link_send(uint64_t output, uint64_t address, uint64_t *code)
++{
++    *code = (int64_t)ff_filter_frame((AVFilterLink *)(uintptr_t)output, (AVFrame *)(uintptr_t)address);
++    return true;
++}
++
++static inline bool ff_vive_link_send_at(uint64_t output, uint64_t address, uint64_t pts, uint64_t *code)
++{
++    ((AVFrame *)(uintptr_t)address)->pts = (int64_t)pts;
++    return ff_vive_link_send(output, address, code);
++}
++
++static inline bool ff_vive_link_release(uint64_t address)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)address;
++    av_frame_free(&frame);
++    return true;
++}
++#else
++bool ff_vive_link_take(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_take_samples(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_audio_buffer(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_video_buffer(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_clone(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_take_stored(uint64_t, uint64_t *);
++bool ff_vive_link_store(uint64_t, uint64_t);
++bool ff_vive_link_copy_properties(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_send(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_send_at(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_release(uint64_t);
++#endif
++#endif

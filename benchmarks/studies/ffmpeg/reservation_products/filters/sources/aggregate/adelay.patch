@@ -1,0 +1,1012 @@
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+index 6664cc56e..4eb5597f1 100644
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,15 +1,5 @@
+ import byte_copy.vive
+ 
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+-
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+ private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
+@@ -90,6 +80,24 @@ invalid:
+   return err
+ end
+ 
++# Fill a view by repeating its initialized prefix, including a final partial copy.
++proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
++  locals size:word filled:word count:word
++  bytes.len size data
++  le prefix size ?
++  eq size 0 -> done start
++start: lt 0 prefix ?
++  set filled prefix
++loop: lt filled size else done
++  sub count size filled
++  le count filled -> copy double
++double: set count filled
++copy: call byte_move data 0 filled count ?
++  add filled filled count
++  jump loop
++done: return ok
++end
++
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+   locals n:word i:word tile:word
+   bytes.len n data
+@@ -113,26 +121,11 @@ end
+ # bytes untouched. The implementation does not read the existing contents.
+ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+   le value 255 else invalid
+-  call byte_fill_view data[first,count] value ?
++  eq count 1 -> single fill
++single: bytes.store data first value ?
++  return ok
++fill: call byte_fill_view data[first,count] value ?
+   return ok
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+diff --git a/core/std/ring_ranges.vive b/core/std/ring_ranges.vive
+new file mode 100644
+index 000000000..b38cb6bf2
+--- /dev/null
++++ b/core/std/ring_ranges.vive
+@@ -0,0 +1,42 @@
++import storage
++
++# Positions and lengths are in elements. A zero-capacity ring has one valid
++# empty interval at position zero. Otherwise start must be a physical index.
++private proc ring_suffix in cap:word start:word count:word room?:word ok = room err =
++  le count cap else invalid
++  lt start cap -> valid empty
++empty:
++  eq cap 0 else invalid
++  eq start 0 else invalid
++valid:
++  sub room cap start
++  return ok
++invalid:
++  return err
++end
++
++# [start, start+first) and [0, second) cover count elements in logical order.
++proc ring_split in cap:word start:word count:word first?:word second?:word ok = first second err =
++  locals room:word
++  call ring_suffix cap start count room else invalid
++  select.lt first count room count room
++  sub second count first
++  return ok
++invalid:
++  return err
++end
++
++# Advance by at most one revolution. The nonwrapping sum is less than cap.
++proc ring_advance in cap:word start:word count:word next?:word ok = next err =
++  locals room:word
++  call ring_suffix cap start count room else invalid
++  lt count room -> inside wrap
++inside:
++  add next start count
++  return ok
++wrap:
++  sub next count room
++  return ok
++invalid:
++  return err
++end
+diff --git a/ports/ffmpeg/avfilter/adelay/adelay.vive b/ports/ffmpeg/avfilter/adelay/adelay.vive
+new file mode 100644
+index 000000000..321854ed0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/adelay/adelay.vive
+@@ -0,0 +1,46 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++
++private foreign trusted nounwind proc shape c ff_vive_adelay_shape in link:word src:word dst:word channels?:word code?:word ok = channels err = code
++private foreign trusted nounwind proc render_one c ff_vive_adelay_plane in link:word src:word dst:word channel:word code?:word ok = err = code
++private foreign trusted nounwind proc stamp c ff_vive_adelay_stamp in link:word src:word dst:word ok = err =
++
++# Take two borrowed frame addresses; preflight every plane before changing any ring.
++private proc render in link:word src:LinkFrame dst:LinkFrame code?:word ok link src dst err link src dst code
++  locals inref:ref<LinkFrame> outref:ref<LinkFrame> input?:word output?:word channels?:word i:word
++  ref.local inref src
++  ref.local outref dst
++  call link_frame_address inref input -> output_address output_address
++output_address: call link_frame_address outref output -> check check
++check: call shape link input output channels code else failed
++  set i 0
++loop: lt i channels -> channel ready
++channel: call render_one link input output i code else failed
++  add i i 1
++  jump loop
++ready: call stamp link input output -> done done
++done: drop outref
++  drop inref
++  return ok
++failed: drop outref
++  drop inref
++  return err
++end
++
++proc delay_frame in link:word output:word address:word count:word bypass:word code?:word ok link output count bypass code err link output count bypass
++  locals src:LinkFrame dst:LinkFrame
++  call link_adopt_frame address src ?
++  eq bypass 0 -> allocate passthrough
++passthrough: call link_send_frame output src code ?
++  return ok
++allocate: call link_audio_buffer output count dst code -> props drop_src
++props: call link_copy_properties dst src code -> samples drop_both
++samples: call render link src dst code -> copied drop_both
++copied: call link_drop_frame src -> send send
++send: call link_send_frame output dst code ?
++  return ok
++drop_both: call link_drop_frame src -> drop_dst drop_dst
++drop_dst: call link_drop_frame dst -> fail fail
++drop_src: call link_drop_frame src -> fail fail
++fail: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/adelay/adelay_adapter.h b/ports/ffmpeg/avfilter/adelay/adelay_adapter.h
+new file mode 100644
+index 000000000..b4d815393
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/adelay/adelay_adapter.h
+@@ -0,0 +1,49 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_ADELAY_BODY
++#define VIVE_ADELAY_BODY <vive_adelay.h>
++#endif
++#include VIVE_ADELAY_BODY
++
++static int delay_frame_shape(AVFilterLink *, const AVFrame *, const AVFrame *);
++static void delay_stamp(AVFilterLink *, const AVFrame *, AVFrame *);
++
++static inline bool ff_vive_adelay_shape(uint64_t raw, uint64_t src, uint64_t dst,
++                                        uint64_t *channels, uint64_t *code)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)raw;
++    const AudioDelayContext *s = link->dst->priv;
++    int ret = delay_frame_shape(link, (AVFrame *)(uintptr_t)src, (AVFrame *)(uintptr_t)dst);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    *channels = s->nb_delays;
++    return true;
++}
++
++static inline bool ff_vive_adelay_plane(uint64_t raw, uint64_t src, uint64_t dst,
++                                        uint64_t channel, uint64_t *code)
++{
++    AudioDelayContext *s = ((AVFilterLink *)(uintptr_t)raw)->dst->priv;
++    const AVFrame *input = (const AVFrame *)(uintptr_t)src;
++    AVFrame *out = (AVFrame *)(uintptr_t)dst;
++    ChanDelay *d = &s->chandelay[channel];
++    const size_t bytes = (size_t)input->nb_samples * s->block_align;
++    uint64_t used, next;
++    if (!vive_delay_plane(input->extended_data[channel], bytes, out->extended_data[channel], bytes,
++                          d->samples, d->delay * (size_t)s->block_align, input->nb_samples, d->delay,
++                          d->delay_index, d->index, s->block_align, input->format == AV_SAMPLE_FMT_U8P ? 128 : 0,
++                          &used, &next)) {
++        *code = (int64_t)AVERROR(EINVAL);
++        return false;
++    }
++    d->delay_index = used;
++    d->index = next;
++    return true;
++}
++
++static inline bool ff_vive_adelay_stamp(uint64_t raw, uint64_t src, uint64_t dst)
++{
++    delay_stamp((AVFilterLink *)(uintptr_t)raw, (AVFrame *)(uintptr_t)src, (AVFrame *)(uintptr_t)dst);
++    return true;
++}
+diff --git a/ports/ffmpeg/avfilter/adelay/build.py b/ports/ffmpeg/avfilter/adelay/build.py
+new file mode 100644
+index 000000000..c5b3fe62b
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/adelay/build.py
+@@ -0,0 +1,25 @@
++"""Compile the checked planar delay and the registered FFmpeg frame callback."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('vive_adelay.h', 'adelay_adapter.h'):
++        copyfile(HERE / name, include / name)
++    flow = HERE.parent / 'flow'
++    for name in ('link_status', 'link_frames'):
++        copyfile(flow / (name + '.h'), include / ('vive_' + name + '.h'))
++    frames = HERE / 'adelay.vive'
++    groups = [
++        (HERE / 'samples.vive', ('delay_plane', 'delay_resize'), ()),
++        (frames, ('delay_frame',), (frames, flow / 'link_frames.vive', flow / 'link_status.vive')),
++    ]
++    embed_exports(include / 'adelay_adapter.h', native, runtime, 'VIVE_ADELAY_BODY',
++                  'vive_adelay.h', groups)
++    return archive_exports(out, native, runtime, cc, 'include/vive_adelay.h', 'libvive_adelay.a', groups)
+diff --git a/ports/ffmpeg/avfilter/adelay/ffmpeg.patch b/ports/ffmpeg/avfilter/adelay/ffmpeg.patch
+new file mode 100644
+index 000000000..e8c6569fc
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/adelay/ffmpeg.patch
+@@ -0,0 +1,125 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-adelay    use checked planar audio delays [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_adelay"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_adelay && { require libvive_adelay vive_adelay.h vive_delay_resize -lvive_adelay;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_adelay_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/af_adelay.c
+++++ b/libavfilter/af_adelay.c
++@@ -64,6 +64,9 @@
++ 
++ AVFILTER_DEFINE_CLASS(adelay);
++ 
+++#if CONFIG_LIBVIVE_ADELAY
+++#include <adelay_adapter.h>
+++#else
++ #define DELAY(name, type, fill)                                           \
++ static void delay_channel_## name ##p(ChanDelay *d, int nb_samples,       \
++                                       const uint8_t *ssrc, uint8_t *ddst) \
++@@ -98,12 +101,12 @@
++ DELAY(s32, int32_t, 0)
++ DELAY(flt, float,   0)
++ DELAY(dbl, double,  0)
+++#endif
++ 
++ /* Store the retained samples oldest first. A shorter history discards the oldest
++  * queued samples; a longer delay emits silence until the new buffer is full. */
++ static int prepare_delay(const ChanDelay *old, ChanDelay *fresh, int64_t target, size_t width)
++ {
++-    size_t count, start, first;
++     if ((uint64_t)target > SIZE_MAX / width)
++         return AVERROR(EINVAL);
++     *fresh = (ChanDelay){ .delay = target };
++@@ -112,7 +115,16 @@
++     fresh->samples = av_malloc_array(target, width);
++     if (!fresh->samples)
++         return AVERROR(ENOMEM);
++-    count = FFMIN(old->delay_index, target);
+++#if CONFIG_LIBVIVE_ADELAY
+++    uint64_t kept;
+++    if (!vive_delay_resize(old->samples, old->delay * width, fresh->samples, target * width,
+++                           old->delay, old->delay_index, old->index, target, width, &kept)) {
+++        av_freep(&fresh->samples);
+++        return AVERROR(EINVAL);
+++    }
+++    fresh->delay_index = kept;
+++#else
+++    size_t count = FFMIN(old->delay_index, target), start, first;
++     if (count) {
++         start = old->index + (old->delay_index - count);
++         if (start >= old->delay)
++@@ -122,6 +134,7 @@
++         memcpy(fresh->samples + first * width, old->samples, (count - first) * width);
++     }
++     fresh->delay_index = count;
+++#endif
++     return 0;
++ }
++ 
++@@ -220,6 +233,7 @@
++         s->max_delay = FFMAX(s->max_delay, d->delay);
++     }
++ 
+++#if !CONFIG_LIBVIVE_ADELAY
++     switch (inlink->format) {
++     case AV_SAMPLE_FMT_U8P : s->delay_channel = delay_channel_u8p ; break;
++     case AV_SAMPLE_FMT_S16P: s->delay_channel = delay_channel_s16p; break;
++@@ -227,6 +241,7 @@
++     case AV_SAMPLE_FMT_FLTP: s->delay_channel = delay_channel_fltp; break;
++     case AV_SAMPLE_FMT_DBLP: s->delay_channel = delay_channel_dblp; break;
++     }
+++#endif
++ 
++     return 0;
++ }
++@@ -308,6 +323,7 @@
++     return 0;
++ }
++ 
+++#if !CONFIG_LIBVIVE_ADELAY
++ static int delay_samples(AVFilterLink *inlink, const AVFrame *frame, AVFrame *out)
++ {
++     AudioDelayContext *s = inlink->dst->priv;
++@@ -324,6 +340,8 @@
++     return 0;
++ }
++ 
+++#endif
+++
++ static void delay_stamp(AVFilterLink *inlink, const AVFrame *frame, AVFrame *out)
++ {
++     AudioDelayContext *s = inlink->dst->priv;
++@@ -337,6 +355,15 @@
++ 
++ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
+++#if CONFIG_LIBVIVE_ADELAY
+++    AVFilterContext *ctx = inlink->dst;
+++    AudioDelayContext *s = ctx->priv;
+++    uint64_t code;
+++    s->input = NULL;
+++    return vive_delay_frame((uintptr_t)inlink, (uintptr_t)ctx->outputs[0], (uintptr_t)frame,
+++                            frame->nb_samples, ctx->is_disabled || !s->delays, &code)
+++           ? (int)(int64_t)code : AVERROR_BUG;
+++#else
++     AVFilterContext *ctx = inlink->dst;
++     AVFilterLink *outlink = ctx->outputs[0];
++     AudioDelayContext *s = ctx->priv;
++@@ -363,6 +390,7 @@
++     av_frame_free(&frame);
++     av_frame_free(&out);
++     return ret;
+++#endif
++ }
++ 
++ static int activate(AVFilterContext *ctx)
+diff --git a/ports/ffmpeg/avfilter/adelay/native.patch b/ports/ffmpeg/avfilter/adelay/native.patch
+new file mode 100644
+index 000000000..e28d1356b
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/adelay/native.patch
+@@ -0,0 +1,486 @@
++--- a/libavutil/frame.c
+++++ b/libavutil/frame.c
++@@ -17,6 +17,7 @@
++  */
++ 
++ #include "channel_layout.h"
+++#include "audio_frame_range.h"
++ #include "avassert.h"
++ #include "buffer.h"
++ #include "dict.h"
++@@ -688,30 +689,6 @@
++     return 0;
++ }
++ 
++-static int audio_buffer_covers(const AVBufferRef *ref, uintptr_t ptr, size_t bytes)
++-{
++-    if (!ref || ptr < (uintptr_t)ref->data)
++-        return 0;
++-    uintptr_t offset = ptr - (uintptr_t)ref->data;
++-    return offset <= ref->size && bytes <= ref->size - offset;
++-}
++-
++-static int audio_plane_covers(const AVFrame *frame, int plane, size_t bytes)
++-{
++-    uintptr_t ptr = (uintptr_t)frame->extended_data[plane];
++-    if (!ptr)
++-        return 0;
++-    if (!bytes || !frame->buf[0])
++-        return 1;
++-    for (int i = 0; i < FF_ARRAY_ELEMS(frame->buf); i++)
++-        if (audio_buffer_covers(frame->buf[i], ptr, bytes))
++-            return 1;
++-    for (int i = 0; i < frame->nb_extended_buf; i++)
++-        if (audio_buffer_covers(frame->extended_buf[i], ptr, bytes))
++-            return 1;
++-    return 0;
++-}
++-
++ static int frame_copy_audio(AVFrame *dst, const AVFrame *src)
++ {
++     int planar   = av_sample_fmt_is_planar(dst->format);
++@@ -727,7 +704,7 @@
++         return AVERROR(EINVAL);
++     size_t bytes = dst->nb_samples * block;
++     for (int i = 0; i < planes; i++)
++-        if (!audio_plane_covers(src, i, bytes) || !audio_plane_covers(dst, i, bytes))
+++        if (!ff_audio_plane_covers(src, i, bytes) || !ff_audio_plane_covers(dst, i, bytes))
++             return AVERROR(EINVAL);
++ 
++     av_samples_copy(dst->extended_data, src->extended_data, 0, 0,
++--- /dev/null
+++++ b/libavutil/audio_frame_range.h
++@@ -0,0 +1,32 @@
+++/* SPDX-License-Identifier: LGPL-2.1-or-later */
+++#ifndef AVUTIL_AUDIO_FRAME_RANGE_H
+++#define AVUTIL_AUDIO_FRAME_RANGE_H
+++
+++#include "common.h"
+++#include "frame.h"
+++
+++static inline int ff_audio_buffer_covers(const AVBufferRef *ref, uintptr_t ptr, size_t bytes)
+++{
+++    if (!ref || ptr < (uintptr_t)ref->data)
+++        return 0;
+++    uintptr_t offset = ptr - (uintptr_t)ref->data;
+++    return offset <= ref->size && bytes <= ref->size - offset;
+++}
+++
+++static inline int ff_audio_plane_covers(const AVFrame *frame, int plane, size_t bytes)
+++{
+++    uintptr_t ptr = (uintptr_t)frame->extended_data[plane];
+++    if (!ptr)
+++        return 0;
+++    if (!bytes || !frame->buf[0])
+++        return 1;
+++    for (int i = 0; i < FF_ARRAY_ELEMS(frame->buf); i++)
+++        if (ff_audio_buffer_covers(frame->buf[i], ptr, bytes))
+++            return 1;
+++    for (int i = 0; i < frame->nb_extended_buf; i++)
+++        if (ff_audio_buffer_covers(frame->extended_buf[i], ptr, bytes))
+++            return 1;
+++    return 0;
+++}
+++
+++#endif
++--- a/libavfilter/af_adelay.c
+++++ b/libavfilter/af_adelay.c
++@@ -19,6 +19,7 @@
++  */
++ 
++ #include "libavutil/avstring.h"
+++#include "libavutil/audio_frame_range.h"
++ #include "libavutil/mem.h"
++ #include "libavutil/opt.h"
++ #include "libavutil/samplefmt.h"
++@@ -30,7 +31,6 @@
++     int64_t delay;
++     size_t delay_index;
++     size_t index;
++-    unsigned int samples_size;
++     uint8_t *samples;
++ } ChanDelay;
++ 
++@@ -51,7 +51,6 @@
++ 
++     void (*delay_channel)(ChanDelay *d, int nb_samples,
++                           const uint8_t *src, uint8_t *dst);
++-    int (*resize_channel_samples)(ChanDelay *d, int64_t new_delay);
++ } AudioDelayContext;
++ 
++ #define OFFSET(x) offsetof(AudioDelayContext, x)
++@@ -100,61 +99,31 @@
++ DELAY(flt, float,   0)
++ DELAY(dbl, double,  0)
++ 
++-#define CHANGE_DELAY(name, type, fill)                                                                  \
++-static int resize_samples_## name ##p(ChanDelay *d, int64_t new_delay)                                  \
++-{                                                                                                       \
++-    type *samples;                                                                                      \
++-                                                                                                        \
++-    if (new_delay == d->delay) {                                                                        \
++-        return 0;                                                                                       \
++-    }                                                                                                   \
++-                                                                                                        \
++-    if (new_delay == 0) {                                                                               \
++-        av_freep(&d->samples);                                                                          \
++-        d->samples_size = 0;                                                                            \
++-        d->delay = 0;                                                                                   \
++-        d->index = 0;                                                                                   \
++-        d->delay_index = 0;                                                                             \
++-        return 0;                                                                                       \
++-    }                                                                                                   \
++-                                                                                                        \
++-    samples = (type *) av_fast_realloc(d->samples, &d->samples_size, new_delay * sizeof(type));         \
++-    if (!samples) {                                                                                     \
++-        return AVERROR(ENOMEM);                                                                         \
++-    }                                                                                                   \
++-                                                                                                        \
++-    if (new_delay < d->delay) {                                                                         \
++-        if (d->index > new_delay) {                                                                     \
++-            d->index -= new_delay;                                                                      \
++-            memmove(samples, &samples[new_delay], d->index * sizeof(type));                             \
++-            d->delay_index = new_delay;                                                                 \
++-        } else if (d->delay_index > d->index) {                                                         \
++-            memmove(&samples[d->index], &samples[d->index+(d->delay-new_delay)],                        \
++-                    (new_delay - d->index) * sizeof(type));                                             \
++-            d->delay_index -= d->delay - new_delay;                                                     \
++-        }                                                                                               \
++-    } else {                                                                                            \
++-        size_t block_size;                                                                              \
++-        if (d->delay_index >= d->delay) {                                                               \
++-            block_size = (d->delay - d->index) * sizeof(type);                                          \
++-            memmove(&samples[d->index+(new_delay - d->delay)], &samples[d->index], block_size);         \
++-            d->delay_index = new_delay;                                                                 \
++-        } else {                                                                                        \
++-            d->delay_index += new_delay - d->delay;                                                     \
++-        }                                                                                               \
++-        block_size = (new_delay - d->delay) * sizeof(type);                                             \
++-        memset(&samples[d->index], fill, block_size);                                                   \
++-    }                                                                                                   \
++-    d->delay = new_delay;                                                                               \
++-    d->samples = (void *) samples;                                                                      \
++-    return 0;                                                                                           \
++-}
++-
++-CHANGE_DELAY(u8,  uint8_t, 0x80)
++-CHANGE_DELAY(s16, int16_t, 0)
++-CHANGE_DELAY(s32, int32_t, 0)
++-CHANGE_DELAY(flt, float,   0)
++-CHANGE_DELAY(dbl, double,  0)
+++/* Store the retained samples oldest first. A shorter history discards the oldest
+++ * queued samples; a longer delay emits silence until the new buffer is full. */
+++static int prepare_delay(const ChanDelay *old, ChanDelay *fresh, int64_t target, size_t width)
+++{
+++    size_t count, start, first;
+++    if ((uint64_t)target > SIZE_MAX / width)
+++        return AVERROR(EINVAL);
+++    *fresh = (ChanDelay){ .delay = target };
+++    if (!target)
+++        return 0;
+++    fresh->samples = av_malloc_array(target, width);
+++    if (!fresh->samples)
+++        return AVERROR(ENOMEM);
+++    count = FFMIN(old->delay_index, target);
+++    if (count) {
+++        start = old->index + (old->delay_index - count);
+++        if (start >= old->delay)
+++            start -= old->delay;
+++        first = FFMIN(count, old->delay - start);
+++        memcpy(fresh->samples, old->samples + start * width, first * width);
+++        memcpy(fresh->samples + first * width, old->samples, (count - first) * width);
+++    }
+++    fresh->delay_index = count;
+++    return 0;
+++}
++ 
++ static int parse_delays(char *p, char **saveptr, int64_t *result, AVFilterContext *ctx, int sample_rate) {
++     float delay, div;
++@@ -247,22 +216,16 @@
++         d->samples = av_malloc_array(d->delay, s->block_align);
++         if (!d->samples)
++             return AVERROR(ENOMEM);
++-        d->samples_size = d->delay * s->block_align;
++ 
++         s->max_delay = FFMAX(s->max_delay, d->delay);
++     }
++ 
++     switch (inlink->format) {
++-    case AV_SAMPLE_FMT_U8P : s->delay_channel = delay_channel_u8p ;
++-                             s->resize_channel_samples = resize_samples_u8p; break;
++-    case AV_SAMPLE_FMT_S16P: s->delay_channel = delay_channel_s16p;
++-                             s->resize_channel_samples = resize_samples_s16p; break;
++-    case AV_SAMPLE_FMT_S32P: s->delay_channel = delay_channel_s32p;
++-                             s->resize_channel_samples = resize_samples_s32p; break;
++-    case AV_SAMPLE_FMT_FLTP: s->delay_channel = delay_channel_fltp;
++-                             s->resize_channel_samples = resize_samples_fltp; break;
++-    case AV_SAMPLE_FMT_DBLP: s->delay_channel = delay_channel_dblp;
++-                             s->resize_channel_samples = resize_samples_dblp; break;
+++    case AV_SAMPLE_FMT_U8P : s->delay_channel = delay_channel_u8p ; break;
+++    case AV_SAMPLE_FMT_S16P: s->delay_channel = delay_channel_s16p; break;
+++    case AV_SAMPLE_FMT_S32P: s->delay_channel = delay_channel_s32p; break;
+++    case AV_SAMPLE_FMT_FLTP: s->delay_channel = delay_channel_fltp; break;
+++    case AV_SAMPLE_FMT_DBLP: s->delay_channel = delay_channel_dblp; break;
++     }
++ 
++     return 0;
++@@ -271,55 +234,105 @@
++ static int process_command(AVFilterContext *ctx, const char *cmd, const char *args,
++                            char *res, int res_len, int flags)
++ {
++-    int ret = AVERROR(ENOSYS);
+++    AudioDelayContext *s = ctx->priv;
++     AVFilterLink *inlink = ctx->inputs[0];
++-    AudioDelayContext *s = ctx->priv;
++-
++-    if (!strcmp(cmd, "delays")) {
++-        int64_t delay;
++-        char *p, *saveptr = NULL;
++-        int64_t all_delay = -1;
++-        int64_t max_delay = 0;
++-        char *args_cpy = av_strdup(args);
++-        if (args_cpy == NULL) {
++-            return AVERROR(ENOMEM);
++-        }
++-
++-        ret = 0;
++-        p = args_cpy;
++-
++-        if (!strncmp(args, "all:", 4)) {
++-            p = &args_cpy[4];
++-            ret = parse_delays(p, &saveptr, &all_delay, ctx, inlink->sample_rate);
++-            if (ret == 1)
++-                ret = AVERROR(EINVAL);
++-            else if (ret == 0)
++-                delay = all_delay;
++-        }
++-
++-        if (!ret) {
++-            for (int i = 0; i < s->nb_delays; i++) {
++-                ChanDelay *d = &s->chandelay[i];
++-
++-                if (all_delay < 0) {
++-                    ret = parse_delays(p, &saveptr, &delay, ctx, inlink->sample_rate);
++-                    if (ret != 0) {
++-                        ret = 0;
++-                        break;
++-                    }
++-                    p = NULL;
++-                }
++-
++-                ret = s->resize_channel_samples(d, delay);
++-                if (ret)
++-                    break;
++-                max_delay = FFMAX(max_delay, d->delay);
+++    char *text, *p, *saveptr = NULL;
+++    ChanDelay *next;
+++    int64_t delay = 0;
+++    int all, used = 0, ret = 0;
+++
+++    if (strcmp(cmd, "delays"))
+++        return AVERROR(ENOSYS);
+++    text = av_strdup(args);
+++    next = av_calloc(s->nb_delays, sizeof(*next));
+++    if (!text || !next) {
+++        ret = AVERROR(ENOMEM);
+++        goto done;
+++    }
+++    all = !strncmp(text, "all:", 4);
+++    p = text + (all ? 4 : 0);
+++    for (; used < s->nb_delays; used++) {
+++        ChanDelay *old = &s->chandelay[used];
+++        if (!all || !used) {
+++            ret = parse_delays(p, &saveptr, &delay, ctx, inlink->sample_rate);
+++            if (ret == 1) {
+++                ret = all ? AVERROR(EINVAL) : 0;
+++                break;
++             }
++-            s->max_delay = FFMAX(s->max_delay, max_delay);
++-        }
++-        av_freep(&args_cpy);
++-    }
+++            if (ret < 0)
+++                break;
+++            p = NULL;
+++        }
+++        if (delay != old->delay) {
+++            ret = prepare_delay(old, &next[used], delay, s->block_align);
+++            if (ret < 0)
+++                break;
+++        } else {
+++            next[used].delay = -1;
+++        }
+++    }
+++    if (!ret) {
+++        s->max_delay = 0;
+++        for (int i = 0; i < s->nb_delays; i++) {
+++            ChanDelay *old = &s->chandelay[i];
+++            if (i < used && next[i].delay >= 0) {
+++                av_freep(&old->samples);
+++                *old = next[i];
+++                next[i].samples = NULL;
+++            }
+++            s->max_delay = FFMAX(s->max_delay, old->delay);
+++        }
+++    }
+++done:
+++    if (next)
+++        for (int i = 0; i < s->nb_delays; i++)
+++            av_freep(&next[i].samples);
+++    av_free(next);
+++    av_free(text);
++     return ret;
+++}
+++
+++static int delay_frame_shape(AVFilterLink *inlink, const AVFrame *frame, const AVFrame *out)
+++{
+++    const AudioDelayContext *s = inlink->dst->priv;
+++    size_t size;
+++    if (frame->nb_samples < 0 || (size_t)frame->nb_samples > SIZE_MAX / s->block_align ||
+++        frame->format != inlink->format || out->format != inlink->format ||
+++        frame->ch_layout.nb_channels != s->nb_delays || out->ch_layout.nb_channels != s->nb_delays ||
+++        !frame->extended_data || !out->extended_data)
+++        return AVERROR(EINVAL);
+++    size = (size_t)frame->nb_samples * s->block_align;
+++    for (int i = 0; i < s->nb_delays; i++)
+++        if (!ff_audio_plane_covers(frame, i, size) || !ff_audio_plane_covers(out, i, size))
+++            return AVERROR(EINVAL);
+++    return 0;
+++}
+++
+++static int delay_samples(AVFilterLink *inlink, const AVFrame *frame, AVFrame *out)
+++{
+++    AudioDelayContext *s = inlink->dst->priv;
+++    int ret = delay_frame_shape(inlink, frame, out);
+++    if (ret < 0)
+++        return ret;
+++    for (int i = 0; i < s->nb_delays; i++) {
+++        ChanDelay *d = &s->chandelay[i];
+++        if (d->delay)
+++            s->delay_channel(d, frame->nb_samples, frame->extended_data[i], out->extended_data[i]);
+++        else
+++            memcpy(out->extended_data[i], frame->extended_data[i], (size_t)frame->nb_samples * s->block_align);
+++    }
+++    return 0;
+++}
+++
+++static void delay_stamp(AVFilterLink *inlink, const AVFrame *frame, AVFrame *out)
+++{
+++    AudioDelayContext *s = inlink->dst->priv;
+++    AVFilterLink *outlink = inlink->dst->outputs[0];
+++    const int64_t pts = frame->pts == AV_NOPTS_VALUE ? AV_NOPTS_VALUE :
+++                        av_rescale_q(frame->pts, inlink->time_base, outlink->time_base);
+++    out->duration = av_rescale_q(out->nb_samples, (AVRational){1, outlink->sample_rate}, outlink->time_base);
+++    out->pts = pts == AV_NOPTS_VALUE ? pts : av_sat_add64(pts, s->offset);
+++    s->next_pts = pts == AV_NOPTS_VALUE ? pts : av_sat_add64(pts, out->duration);
++ }
++ 
++ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
++@@ -327,41 +340,29 @@
++     AVFilterContext *ctx = inlink->dst;
++     AVFilterLink *outlink = ctx->outputs[0];
++     AudioDelayContext *s = ctx->priv;
++-    AVFrame *out_frame;
++-    int i;
++-
++-    if (ctx->is_disabled || !s->delays) {
++-        s->input = NULL;
+++    AVFrame *out = NULL;
+++    int ret;
+++    s->input = NULL;
+++    if (ctx->is_disabled || !s->delays)
++         return ff_filter_frame(outlink, frame);
++-    }
++-
++-    s->next_pts = av_rescale_q(frame->pts, inlink->time_base, outlink->time_base);
++-
++-    out_frame = ff_get_audio_buffer(outlink, frame->nb_samples);
++-    if (!out_frame) {
++-        s->input = NULL;
++-        av_frame_free(&frame);
++-        return AVERROR(ENOMEM);
++-    }
++-    av_frame_copy_props(out_frame, frame);
++-
++-    for (i = 0; i < s->nb_delays; i++) {
++-        ChanDelay *d = &s->chandelay[i];
++-        const uint8_t *src = frame->extended_data[i];
++-        uint8_t *dst = out_frame->extended_data[i];
++-
++-        if (!d->delay)
++-            memcpy(dst, src, frame->nb_samples * s->block_align);
++-        else
++-            s->delay_channel(d, frame->nb_samples, src, dst);
++-    }
++-
++-    out_frame->pts = s->next_pts + s->offset;
++-    out_frame->duration = av_rescale_q(out_frame->nb_samples, (AVRational){1, outlink->sample_rate}, outlink->time_base);
++-    s->next_pts += out_frame->duration;
+++    out = ff_get_audio_buffer(outlink, frame->nb_samples);
+++    if (!out) {
+++        ret = AVERROR(ENOMEM);
+++        goto fail;
+++    }
+++    ret = av_frame_copy_props(out, frame);
+++    if (ret < 0)
+++        goto fail;
+++    ret = delay_samples(inlink, frame, out);
+++    if (ret < 0)
+++        goto fail;
+++    delay_stamp(inlink, frame, out);
++     av_frame_free(&frame);
++-    s->input = NULL;
++-    return ff_filter_frame(outlink, out_frame);
+++    return ff_filter_frame(outlink, out);
+++fail:
+++    av_frame_free(&frame);
+++    av_frame_free(&out);
+++    return ret;
++ }
++ 
++ static int activate(AVFilterContext *ctx)
++@@ -384,12 +385,14 @@
++     if (ff_inlink_acknowledge_status(inlink, &status, &pts)) {
++         if (status == AVERROR_EOF)
++             s->eof = 1;
++-    }
++-
++-    if (s->next_pts == AV_NOPTS_VALUE && pts != AV_NOPTS_VALUE)
++-        s->next_pts = av_rescale_q(pts, inlink->time_base, outlink->time_base);
+++        if (s->next_pts == AV_NOPTS_VALUE && pts != AV_NOPTS_VALUE)
+++            s->next_pts = av_rescale_q(pts, inlink->time_base, outlink->time_base);
+++    }
+++
++ 
++     if (s->padding) {
+++        if (s->input && s->next_pts == AV_NOPTS_VALUE && s->input->pts != AV_NOPTS_VALUE)
+++            s->next_pts = av_rescale_q(s->input->pts, inlink->time_base, outlink->time_base);
++         int nb_samples = FFMIN(s->padding, 2048);
++ 
++         frame = ff_get_audio_buffer(outlink, nb_samples);
++@@ -406,7 +409,8 @@
++                                        (AVRational){1, outlink->sample_rate},
++                                        outlink->time_base);
++         frame->pts = s->next_pts;
++-        s->next_pts += frame->duration;
+++        if (s->next_pts != AV_NOPTS_VALUE)
+++            s->next_pts = av_sat_add64(s->next_pts, frame->duration);
++ 
++         return ff_filter_frame(outlink, frame);
++     }
++@@ -431,7 +435,6 @@
++                                        (AVRational){1, outlink->sample_rate},
++                                        outlink->time_base);
++         frame->pts = s->next_pts;
++-        s->next_pts += frame->duration;
++         return filter_frame(inlink, frame);
++     }
++ 
++@@ -455,6 +458,7 @@
++             av_freep(&s->chandelay[i].samples);
++     }
++     av_freep(&s->chandelay);
+++    av_frame_free(&s->input);
++ }
++ 
++ static const AVFilterPad adelay_inputs[] = {
+diff --git a/ports/ffmpeg/avfilter/adelay/samples.vive b/ports/ffmpeg/avfilter/adelay/samples.vive
+new file mode 100644
+index 000000000..23e39d476
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/adelay/samples.vive
+@@ -0,0 +1,92 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/ring_ranges.vive
++import ../../../../core/std/byte_ranges.vive
++
++# Positions and counts are samples. Every complete byte span was checked
++# by delay_plane before it changed the output or the ring.
++private proc copy_run in src:bytes dst:mutbytes input:word output:word samples:word width:word ok = err =
++  locals a:word b:word n:word
++  mul a input width
++  mul b output width
++  mul n samples width
++  call byte_copy_into src[a,n] dst[b,n] ?
++  return ok
++end
++
++proc delay_plane in src:bytes dst:mutbytes ring:mutbytes count:word capacity:word used:word cursor:word width:word silence:word filled?:word next?:word ok = filled next err =
++  locals new_used:word new_cursor:word limit:word rem:word bytes:word warm:word avail:word active:word take:word first?:word second?:word offset:word n:word motion:word write_at:word from:word suffix?:word prefix?:word
++  bytes.len bytes src
++  divmod limit rem bytes width ?
++  le count limit else invalid
++  bytes.len bytes dst
++  divmod limit rem bytes width ?
++  le count limit else invalid
++  bytes.len bytes ring
++  divmod limit rem bytes width ?
++  le capacity limit else invalid
++  le used capacity else invalid
++  le silence 255 else invalid
++  eq capacity 0 -> passthrough stocked
++passthrough: call copy_run src dst 0 0 count width ?
++  set filled 0
++  set next 0
++  return ok
++stocked: lt cursor capacity else invalid
++  sub avail capacity used
++  select.lt warm count avail count avail
++  add new_used used warm
++  call copy_run src ring 0 used warm width ?
++  mul n warm width
++  call byte_fill dst 0 n silence ?
++  sub active count warm
++  eq active 0 -> waiting play
++waiting: set filled new_used
++  set next cursor
++  return ok
++play: select.lt take active capacity active capacity
++  call ring_split capacity cursor take first second ?
++  call copy_run ring dst cursor warm first width ?
++  add offset warm first
++  call copy_run ring dst 0 offset second width ?
++  sub n active take
++  add offset warm take
++  call copy_run src dst warm offset n width ?
++  divmod limit motion active capacity ?
++  call ring_advance capacity cursor motion new_cursor ?
++  le active capacity -> short wrapped
++short: set write_at cursor
++  set from warm
++  jump store
++wrapped: set write_at new_cursor
++  add from warm n
++store: call ring_split capacity write_at take suffix prefix ?
++  call copy_run src ring from write_at suffix width ?
++  add from from suffix
++  call copy_run src ring from 0 prefix width ?
++  set filled new_used
++  set next new_cursor
++  return ok
++invalid: return err
++end
++
++# Resize into a separate buffer. Keep the newest samples in oldest-first
++# order; the unfilled prefix of the delay is emitted as silence on demand.
++proc delay_resize in old:bytes fresh:mutbytes capacity:word used:word cursor:word target:word width:word kept?:word ok = kept err =
++  locals bytes:word limit:word rem:word count:word skip:word start?:word first?:word second?:word
++  bytes.len bytes old
++  divmod limit rem bytes width ?
++  le capacity limit else invalid
++  bytes.len bytes fresh
++  divmod limit rem bytes width ?
++  le target limit else invalid
++  le used capacity else invalid
++  select.lt count used target used target
++  sub skip used count
++  call ring_advance capacity cursor skip start ?
++  call ring_split capacity start count first second ?
++  call copy_run old fresh start 0 first width ?
++  call copy_run old fresh 0 first second width ?
++  set kept count
++  return ok
++invalid: return err
++end
+diff --git a/ports/ffmpeg/avfilter/adelay/vive_adelay.h b/ports/ffmpeg/avfilter/adelay/vive_adelay.h
+new file mode 100644
+index 000000000..d24f5ee2d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/adelay/vive_adelay.h
+@@ -0,0 +1,23 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_ADELAY_H
++#define VIVE_ADELAY_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++static inline bool ff_vive_adelay_shape(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++static inline bool ff_vive_adelay_plane(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_adelay_stamp(uint64_t, uint64_t, uint64_t);
++#else
++bool ff_vive_adelay_shape(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_adelay_plane(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_adelay_stamp(uint64_t, uint64_t, uint64_t);
++bool vive_delay_resize(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
++                       uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_delay_plane(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                      uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                      uint64_t *, uint64_t *);
++bool vive_delay_frame(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif

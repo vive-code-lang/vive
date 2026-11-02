@@ -1,0 +1,355 @@
+diff --git a/core/runtime/zip.h b/core/runtime/zip.h
+new file mode 100644
+index 000000000..c8ead6717
+--- /dev/null
++++ b/core/runtime/zip.h
+@@ -0,0 +1,107 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_ZIP_H
++#define VIVE_ZIP_H
++#include <stdint.h>
++#include <string.h>
++
++#if (defined(__clang__) || defined(__GNUC__)) && (defined(__x86_64__) || defined(__aarch64__)) && \
++    defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
++#define VV_ZIP_VECTOR 1
++#if defined(__x86_64__) && defined(__ELF__)
++#define VV_ZIP_AVX2 __attribute__((target("avx2")))
++#endif
++typedef uint8_t vv_v8 __attribute__((vector_size(16)));
++typedef uint16_t vv_v16 __attribute__((vector_size(16)));
++typedef uint32_t vv_v32 __attribute__((vector_size(16)));
++#define vv_zip_select(mask, yes, no) (((mask) & (yes)) | (~(mask) & (no)))
++static inline vv_v8 vv_zip_splat8(uint64_t n) { return (vv_v8){0} + (uint8_t)n; }
++static inline vv_v16 vv_zip_splat16(uint64_t n) { return (vv_v16){0} + (uint16_t)n; }
++static inline vv_v32 vv_zip_splat32(uint64_t n) { return (vv_v32){0} + (uint32_t)n; }
++
++#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_ZIP_SWAP(big) (!(big))
++#else
++#define VV_ZIP_SWAP(big) (big)
++#endif
++static inline vv_v16 vv_zip_order16(vv_v16 v, int big) {
++    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
++}
++static inline vv_v32 vv_zip_order32(vv_v32 v, int big) {
++    if (!VV_ZIP_SWAP(big)) return v;
++    return (v << 24) | ((v & UINT32_C(0xff00)) << 8) |
++           ((v >> 8) & UINT32_C(0xff00)) | (v >> 24);
++}
++static inline vv_v8 vv_zip_load8(const uint8_t *p, int big) {
++    vv_v8 x; (void)big; memcpy(&x,p,sizeof x); return x;
++}
++static inline vv_v16 vv_zip_load16(const uint8_t *p, int big) {
++    vv_v16 x; memcpy(&x,p,sizeof x); return vv_zip_order16(x,big);
++}
++static inline vv_v32 vv_zip_load32(const uint8_t *p, int big) {
++    vv_v32 x; memcpy(&x,p,sizeof x); return vv_zip_order32(x,big);
++}
++static inline void vv_zip_store8(uint8_t *p, vv_v8 v, int big) {
++    (void)big; memcpy(p,&v,sizeof v);
++}
++static inline void vv_zip_store16(uint8_t *p, vv_v16 v, int big) {
++    v=vv_zip_order16(v,big); memcpy(p,&v,sizeof v);
++}
++static inline void vv_zip_store32(uint8_t *p, vv_v32 v, int big) {
++    v=vv_zip_order32(v,big); memcpy(p,&v,sizeof v);
++}
++
++/* The load and store touch exactly as many storage elements as there are
++   arithmetic lanes. A byte view may begin at any address. */
++typedef uint8_t vv_zip_u8x8 __attribute__((vector_size(8)));
++typedef uint8_t vv_zip_u8x4 __attribute__((vector_size(4)));
++typedef uint16_t vv_zip_u16x4 __attribute__((vector_size(8)));
++static inline vv_zip_u16x4 vv_zip_order16x4(vv_zip_u16x4 v, int big) {
++    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
++}
++#define VV_ZIP_WIDEN(storage, bits, narrow, order)                            \
++static inline vv_v##bits vv_zip_load##storage##as##bits(const uint8_t *p, int big) { \
++    narrow v; (void)big; memcpy(&v,p,sizeof v);                                \
++    return __builtin_convertvector(order,vv_v##bits);                         \
++}                                                                             \
++static inline void vv_zip_store##storage##as##bits(uint8_t *p, vv_v##bits x, int big) { \
++    narrow v=__builtin_convertvector(x,narrow); (void)big;                     \
++    narrow stored=order; memcpy(p,&stored,sizeof stored);                     \
++}
++VV_ZIP_WIDEN(8,16,vv_zip_u8x8,v)
++VV_ZIP_WIDEN(8,32,vv_zip_u8x4,v)
++VV_ZIP_WIDEN(16,32,vv_zip_u16x4,vv_zip_order16x4(v,big))
++#undef VV_ZIP_WIDEN
++
++#define VV_ZIP_FIT(bits)                                                       \
++static inline int vv_zip_fit##bits(vv_v##bits v, uint64_t mask) {             \
++    uint64_t halves[2]; v &= ~vv_zip_splat##bits(mask);                         \
++    memcpy(halves,&v,sizeof halves);                                           \
++    return (halves[0] | halves[1]) == 0;                                      \
++}
++VV_ZIP_FIT(16)
++VV_ZIP_FIT(32)
++#undef VV_ZIP_FIT
++typedef float vv_f4 __attribute__((vector_size(16)));
++static inline vv_f4 vv_zip_f32(vv_v32 bits) {
++    vv_f4 f; memcpy(&f,&bits,sizeof f); return f;
++}
++static inline vv_v32 vv_zip_bits32(vv_f4 f) {
++    vv_v32 bits; memcpy(&bits,&f,sizeof bits); return bits;
++}
++#endif
++#endif
++
++#if defined(VV_ZIP_VECTOR) && defined(VIVE_IEEE_H) && !defined(VIVE_ZIP_IEEE_H)
++#define VIVE_ZIP_IEEE_H
++static inline vv_v32 vv_zip_lt32(vv_f4 a, vv_f4 b) {
++#if !defined(__clang__)
++    /* GCC can remove an unused comparison. Preserve invalid independently of
++       whether its result is live, as in the scalar signaling operation. */
++    const vv_v32 u=vv_zip_bits32(a), v=vv_zip_bits32(b);
++    const vv_v32 nan=((u & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000)) |
++                     ((v & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000));
++    if (nan[0] | nan[1] | nan[2] | nan[3]) feraiseexcept(FE_INVALID);
++#endif
++    return ((vv_v32)(a < b)) & 1;
++}
++#endif
+diff --git a/core/std/strided_range.vive b/core/std/strided_range.vive
+index de0a69a8a..c25fe0316 100644
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Check all nonempty rows against one allocation. Stride is a signed word.
+ proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
+@@ -29,6 +30,45 @@ invalid: set valid 0
+   return ok
+ end
+ 
++# Open a borrowed row descriptor [first byte, width in bytes, signed pitch].
++proc byte_rows_open in data:bytes shape:span field:word count:word at?:word width?:word pitch?:word ok = at width pitch err =
++  locals next:word first:word bytes:word stride:word capacity:word valid?:word
++  span.load first shape field ?
++  add next field 1
++  span.load bytes shape next ?
++  add next next 1
++  span.load stride shape next ?
++  bytes.len capacity data
++  call byte_rows_within first capacity bytes count stride valid ?
++  eq valid 1 ?
++  set at first
++  set width bytes
++  set pitch stride
++  return ok
++end
++
++# Get the smallest span containing every active row and the offset of its
++# first display row. Repeated, overlapping and descending rows are valid.
++proc byte_rows_window in capacity:word offset:word pitch:word width:word rows:word low?:word span?:word first?:word ok = low span first err =
++  locals valid?:word steps:word travel:word stride:word
++  lt 0 rows ?
++  lt 0 width ?
++  call byte_rows_within offset capacity width rows pitch valid ?
++  eq valid 1 ?
++  sub steps rows 1
++  lt pitch 0x8000000000000000 -> forward backward
++forward: mul travel steps pitch
++  set low offset
++  set first 0
++  jump finish
++backward: sub stride 0 pitch
++  mul travel steps stride
++  sub low offset travel
++  set first travel
++finish: add span travel width
++  return ok
++end
++
+ # Locate a single active row window. Stride and y are signed words.
+ # A zero-width window can designate the one-past position.
+ proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
+diff --git a/ports/ffmpeg/avfilter/flow/input_rows.h b/ports/ffmpeg/avfilter/flow/input_rows.h
+new file mode 100644
+index 000000000..e315ca9df
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/input_rows.h
+@@ -0,0 +1,95 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_INPUT_ROWS_H
++#define VIVE_FFMPEG_INPUT_ROWS_H
++#define VIVE_PLANE_ROWS vive_byte_rows_within
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_video_rows.h>
++
++typedef struct ViveInputRow {
++    const uint8_t *base;
++    const VivePlaneView (*others)[4];
++    int plane;
++    uint64_t y;
++} ViveInputRow;
++
++static inline const uint8_t *ff_vive_other_row(const ViveInputRow *row, unsigned i)
++{
++    return ff_vive_row_address(&row->others[i][row->plane], row->y);
++}
++
++typedef bool (*ViveRenderInputs)(const void *, const ViveInputRow *, uint8_t *, uint64_t);
++
++/* A job's smallest enclosing grant and the offset of its first display row. */
++typedef struct ViveRowWindow {
++    uint8_t *data;
++    size_t size, first, width;
++    int pitch;
++} ViveRowWindow;
++
++static inline ViveRowWindow ff_vive_row_window(const VivePlaneView *view, size_t first, size_t stop)
++{
++    const size_t pitch = view->stride < 0 ? -(int64_t)view->stride : view->stride;
++    const size_t travel = (stop - first - 1) * pitch;
++    const size_t low = view->stride < 0 ? stop - 1 : first;
++    return (ViveRowWindow){ ff_vive_row_address(view, low), travel + view->width,
++                            view->stride < 0 ? travel : 0, view->width, view->stride };
++}
++
++typedef struct ViveInputRows {
++    const void *filter;
++    const VivePlaneView (*others)[4];
++    ViveRenderInputs render;
++    int mask;
++} ViveInputRows;
++
++static bool ff_vive_input_rows_render(const void *state, int p, const VivePlaneView *in,
++                                      uint64_t y, uint8_t *dst, uint64_t bytes)
++{
++    const ViveInputRows *rows = state;
++    const uint8_t *base = ff_vive_row_address(in, y);
++    if (!(rows->mask & (1 << p)))
++        return vive_byte_copy_into(base, bytes, dst, bytes);
++    const ViveInputRow row = { base, rows->others, p, y };
++    return rows->render(rows->filter, &row, dst, bytes);
++}
++
++/* The base input supplies inactive planes. The filter supplies one borrowed
++ * view per other input, in FFFrameSync order with the base omitted. */
++static inline bool ff_vive_framesync_row_groups(ViveFrameSyncEvent *event, uint64_t dst,
++                                         const int *widths, const int *heights, int planes,
++                                         int mask, unsigned base, VivePlaneView (*others)[4],
++                                         unsigned count, ViveRenderInputs render, ViveFilterRows group,
++                                         uint64_t *code)
++{
++    FFFrameSync *fs = event->sync;
++    ViveInputRows rows = { fs->opaque, others, render, mask };
++    for (int p = 0; p < planes; p++) {
++        if (!(mask & (1 << p)))
++            continue;
++        for (unsigned i = 0; i < count; i++) {
++            AVFrame *frame = event->inputs[i < base ? i : i + 1];
++            if (!ff_vive_project_plane(&others[i][p], frame, p, widths[p], heights[p], false)) {
++                *code = (int64_t)AVERROR_INVALIDDATA;
++                return false;
++            }
++        }
++    }
++    int ret = ff_vive_apply_video_row_groups(fs->parent, event->inputs[base], (AVFrame *)(uintptr_t)dst,
++                                             widths, heights, planes, &rows, ff_vive_input_rows_render,
++                                             vive_u32_work_partition, group);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++static inline bool ff_vive_framesync_rows(ViveFrameSyncEvent *event, uint64_t dst,
++                                         const int *widths, const int *heights, int planes,
++                                         int mask, unsigned base, VivePlaneView (*others)[4],
++                                         unsigned count, ViveRenderInputs render, uint64_t *code)
++{
++    return ff_vive_framesync_row_groups(event, dst, widths, heights, planes, mask, base, others,
++                                        count, render, NULL, code);
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/video_rows.h b/ports/ffmpeg/avfilter/flow/video_rows.h
+new file mode 100644
+index 000000000..6b97d9e5d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/video_rows.h
+@@ -0,0 +1,79 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_VIDEO_ROWS_H
++#define VIVE_VIDEO_ROWS_H
++#include <stdatomic.h>
++#include <vive_filter_view.h>
++
++typedef bool (*ViveFilterRow)(const void *state, int plane, const VivePlaneView *input,
++                              uint64_t y, uint8_t *dst, uint64_t bytes);
++typedef bool (*ViveFilterRows)(const void *state, int plane, const VivePlaneView *input,
++                               const VivePlaneView *output, size_t first, size_t stop);
++typedef bool (*VivePartition)(uint64_t height, uint64_t job, uint64_t jobs,
++                              uint64_t *first, uint64_t *stop);
++
++typedef struct ViveVideoRows {
++    VivePlaneView input[4], output[4];
++    const void *state;
++    ViveFilterRow row;
++    ViveFilterRows rows;
++    VivePartition partition;
++    int planes, direct;
++    atomic_int error;
++} ViveVideoRows;
++
++static inline uint8_t *ff_vive_row_address(const VivePlaneView *view, uint64_t y)
++{
++    return view->top + (int64_t)y * view->stride;
++}
++
++static int ff_vive_filter_rows(AVFilterContext *ctx, void *arg, int job, int jobs)
++{
++    ViveVideoRows *work = arg;
++    for (int p = 0; p < work->planes; p++) {
++        const VivePlaneView *out = &work->output[p], *in = &work->input[p];
++        uint64_t first, stop;
++        if (!work->partition(out->rows, job, jobs, &first, &stop))
++            goto invalid;
++        if (work->rows) {
++            if (first < stop && !work->rows(work->state, p, work->direct ? NULL : in, out, first, stop))
++                goto invalid;
++            continue;
++        }
++        for (uint64_t y = first; y < stop; y++) {
++            uint8_t *dst = ff_vive_row_address(out, y);
++            if (!work->row(work->state, p, work->direct ? NULL : in, y, dst, out->width))
++                goto invalid;
++        }
++    }
++    return 0;
++invalid:
++    atomic_store_explicit(&work->error, AVERROR_INVALIDDATA, memory_order_relaxed);
++    return AVERROR_INVALIDDATA;
++}
++
++static inline int ff_vive_apply_video_row_groups(AVFilterContext *ctx, AVFrame *in, AVFrame *out,
++                                          const int *widths, const int *heights, int planes,
++                                          const void *state, ViveFilterRow row, VivePartition partition,
++                                          ViveFilterRows rows)
++{
++    ViveVideoRows work = { .state = state, .row = row, .rows = rows, .partition = partition,
++                           .planes = planes, .direct = in == out };
++    int jobs = ff_filter_get_nb_threads(ctx);
++    atomic_init(&work.error, 0);
++    for (int p = 0; p < planes; p++) {
++        jobs = FFMIN(jobs, heights[p]);
++        if (!ff_vive_project_plane(&work.output[p], out, p, widths[p], heights[p], true) ||
++            (!work.direct && !ff_vive_project_plane(&work.input[p], in, p, widths[p], heights[p], false)))
++            return AVERROR_INVALIDDATA;
++    }
++    int ret = ff_filter_execute(ctx, ff_vive_filter_rows, &work, NULL, jobs);
++    return ret < 0 ? ret : atomic_load_explicit(&work.error, memory_order_relaxed);
++}
++
++static inline int ff_vive_apply_video_rows(AVFilterContext *ctx, AVFrame *in, AVFrame *out,
++                                          const int *widths, const int *heights, int planes,
++                                          const void *state, ViveFilterRow row, VivePartition partition)
++{
++    return ff_vive_apply_video_row_groups(ctx, in, out, widths, heights, planes, state, row, partition, NULL);
++}
++#endif

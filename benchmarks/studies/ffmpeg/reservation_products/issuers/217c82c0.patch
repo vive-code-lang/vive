@@ -1,0 +1,140 @@
+diff --git a/core/Vive/Values/LiteralTable.lean b/core/Vive/Values/LiteralTable.lean
+index 6bf65b6..3a5765e 100644
+--- a/core/Vive/Values/LiteralTable.lean
++++ b/core/Vive/Values/LiteralTable.lean
+@@ -44,6 +44,12 @@ def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : Wor
+     for token in row.words do
+       let i := data.size
+       let atRow := fun msg => s!"{row.location}: table '{name}'[{i}]: {msg}"
++      if token.startsWith "\"" then
++        unless width == .u8 do throw <| atRow "a quoted byte sequence requires a u8 table"
++        let bytes ← (ByteLiterals.decode token).mapError atRow
++        if i + bytes.size > TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
++        data := bytes.foldl (fun words byte => words.push byte.toUInt64) data
++        continue
+       if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
+       let n ← match ← (wordLiteral? token).mapError atRow with
+         | some n => pure n
+diff --git a/core/Vive/Values/Native/ZipMap.lean b/core/Vive/Values/Native/ZipMap.lean
+index 6bdd457..cd559b2 100644
+--- a/core/Vive/Values/Native/ZipMap.lean
++++ b/core/Vive/Values/Native/ZipMap.lean
+@@ -187,19 +187,20 @@ private structure Packed where
+   loop : List String
+   fits : Bool
+   widened : Bool
++  guardedCapture : Bool
+ 
+ private def laneIO (verb : String) (layout : ByteLayout) (bits : Nat) :=
+   let storage := layout.bytes*8
+   s!"vv_zip_{verb}{storage}" ++ (if storage == bits then "" else s!"as{bits}")
+ 
+ private def packAt? (bits : Nat) (spec : MapSpec) (inputs : List (ByteLayout × Nat)) (mapper : CheckedProc)
+-    (place : Nat → String) (name : String) : Option Packed := do
++    (place : Nat → String) (name : String) (captureLimit : Option Nat) : Option Packed := do
+   guard (spec.output.bytes*8 ≤ bits && inputs.all (fun (l,_) => l.bytes*8 ≤ bits))
+   let lanes := 128/bits
+   let dest := place inputs.length
+   let capture := place (inputs.length+1)
+   let argValues := inputs.map (fun (l,i) => (⟨s!"in{i}", l.maxValue.toNat, false, none⟩ : Word)) ++
+-    (if spec.capturesWord then [⟨"context",(UInt64.size - 1),true,none⟩] else [])
++    (if spec.capturesWord then [⟨"context",captureLimit.getD (UInt64.size - 1),true,none⟩] else [])
+   let (steps,mapped) ← compile bits mapper argValues
+   let fits := mapped.bound ≤ spec.output.maxValue.toNat
+   -- A wider integer calculation may finish outside the destination layout.
+@@ -229,14 +230,26 @@ private def packAt? (bits : Nat) (spec : MapSpec) (inputs : List (ByteLayout ×
+   let body := if fits then [pack ++ ";", s!"  if (i != count && count >= {lanes})" ++ " {",
+     s!"    i = count - {lanes}; " ++ pack ++ ";", "    i = count;", "  }"]
+     else ["if (!" ++ pack ++ ") break;"]
+-  let loop := ["#ifdef VV_ZIP_VECTOR", s!"  for (; count - i >= {lanes}; i += {lanes})"] ++ body ++ ["#endif"]
+-  return ⟨kernel,loop,fits,spec.output.bytes*8 < bits || inputs.any (fun (l,_) => l.bytes*8 < bits)⟩
++  let traversal := [s!"  for (; count - i >= {lanes}; i += {lanes})"] ++ body
++  let traversal := match captureLimit with
++    | none => traversal
++    | some limit => [s!"  if ({capture} <= UINT64_C({limit})) " ++ "{"] ++
++      traversal.map (fun s => "  " ++ s) ++ ["  }"]
++  let loop := ["#ifdef VV_ZIP_VECTOR"] ++ traversal ++ ["#endif"]
++  return ⟨kernel,loop,fits,spec.output.bytes*8 < bits || inputs.any (fun (l,_) => l.bytes*8 < bits),
++          captureLimit.isSome⟩
+ 
+ private def packed? (spec : MapSpec) (inputs : List (ByteLayout × Nat)) (mapper : CheckedProc)
+     (place : Nat → String) (name : String) : Option Packed := do
+   guard (spec.output.bytes == 1 || spec.output.bytes == 2 || spec.output.bytes == 4)
+   guard (inputs.all fun (l,_) => [1,2,4].contains l.bytes)
+-  [8,16,32].findSome? fun bits => packAt? bits spec inputs mapper place name
++  let pack := fun limit => [8,16,32].findSome? fun bits => packAt? bits spec inputs mapper place name limit
++  if let some unrestricted := pack none then return unrestricted
++  guard spec.capturesWord
++  -- A scalar capture is fixed for the row. Check it once before packing it
++  -- into integer lanes. Larger values keep the full-width scalar semantics.
++  let limit := inputs.foldl (fun n (l,_) => max n l.maxValue.toNat) spec.output.maxValue.toNat
++  pack (some limit)
+ 
+ structure Lowering where
+   kernel : String
+@@ -260,21 +273,41 @@ def render? (p : Checked) (proc : CheckedProc) (place : Nat → String)
+   let packed := packed? spec inputs mapper place (procedure proc.decl.name ++ "_lanes")
+   let kernel := packed.map (·.kernel) |>.getD ""
+   let loop := packed.map (·.loop) |>.getD []
+-  let address := fun (view : String) (l : ByteLayout) => s!"{view}.data + i * {l.bytes}"
+-  let scalars := inputs.flatMap fun (l,i) =>
+-    ["    uint64_t in" ++ toString i ++ "; {"] ++ readElement l (address (place i) l) ++ ["      in" ++ toString i ++ " = value; }"]
+-  let cap := if spec.capturesWord then [s!"    uint64_t arg = {capture};"] else []
+   let callArgs := inputs.map (fun (_,i) => s!"&in{i}") ++ (if spec.capturesWord then ["&arg"] else [])
+   let invoke := s!"{procedure mapper.decl.name}({String.intercalate ", " callArgs})"
+-  let call := if packed.isSome then ["    " ++ invoke ++ ";"] else
++  let call := if packed.any (fun shape => !shape.guardedCapture) then ["    " ++ invoke ++ ";"] else
+     ["    int status = " ++ invoke ++ ";", "    if (status != 1) return status;"]
+-  let check := if packed.any (·.fits) then [] else (oversizedElement spec.output).toList.map fun test =>
++  let check := if packed.any (fun shape => shape.fits && !shape.guardedCapture) then [] else (oversizedElement spec.output).toList.map fun test =>
+     "    if (" ++ test ++ ") return false;"
+-  let scalar := ["  for (; i < count; ++i) {"] ++ scalars ++ cap ++ call ++
+-    ["    const uint64_t value = in0;"] ++ check ++ writeElement spec.output (address dest spec.output) ++ ["  }"]
++  let element := fun (base : Nat → String) (context : String) =>
++    let address := fun (i : Nat) (l : ByteLayout) => s!"{base i} + i * {l.bytes}"
++    let reads := inputs.flatMap fun (l,i) =>
++      [s!"    uint64_t in{i}; " ++ "{"] ++ readElement l (address i l) ++ [s!"      in{i} = value; " ++ "}"]
++    let cap := if spec.capturesWord then [s!"    uint64_t arg = {context};"] else []
++    reads ++ cap ++ call ++ ["    const uint64_t value = in0;"] ++ check ++
++      writeElement spec.output (address inputs.length spec.output)
++  let scalar := ["  for (; i < count; ++i) {"] ++ element (fun i => place i ++ ".data") capture ++ ["  }"]
++  -- Selects and moves keep the source lanes' width. Arithmetic maps retain the
++  -- packed lowering's narrow differences and widened products.
++  let selects := mapper.code.all fun
++    | .step (.set ..) .. | .step (.select ..) .. | .ret true => true
++    | _ => false
++  let nativeLoop := selects && packed.any (fun shape => shape.fits && !shape.guardedCapture)
++  let wideName := procedure proc.decl.name ++ "_avx2"
++  let nativeArgs := inputs.map (fun (_,i) => s!"const uint8_t *p{i}") ++
++    [s!"uint8_t *restrict p{inputs.length}", "size_t count"] ++ (if spec.capturesWord then ["uint64_t context"] else [])
++  let wideKernel := if !nativeLoop then [] else
++    ["#ifdef VV_ZIP_AVX2", "static VV_ZIP_AVX2 void " ++ wideName ++ "(" ++ String.intercalate ", " nativeArgs ++ ") {",
++     "  for (size_t i = 0; i < count; ++i) {"] ++ element (fun i => s!"p{i}") "context" ++ ["  }", "}", "#endif"]
++  let values := inputs.map (fun (_,i) => place i ++ ".data") ++ [dest ++ ".data", "count"] ++
++    (if spec.capturesWord then [capture] else [])
++  let wideCall := if !nativeLoop then [] else
++    ["#ifdef VV_ZIP_AVX2", s!"  if (count >= {128 / spec.output.bytes} && __builtin_cpu_supports(\"avx2\")) " ++ "{",
++     "    " ++ wideName ++ "(" ++ String.intercalate ", " values ++ ");",
++     s!"    {result} = {dest}.len; return true;", "  }", "#endif"]
+   let entry := ["if (" ++ String.intercalate " && " guards ++ ") {",
+-    s!"  const size_t count = {dest}.len / {spec.output.bytes};", "  size_t i = 0;"] ++ loop ++ scalar ++
++    s!"  const size_t count = {dest}.len / {spec.output.bytes};", "  size_t i = 0;"] ++ wideCall ++ loop ++ scalar ++
+     [s!"  {result} = {dest}.len; return true;", "}"]
+-  return ⟨kernel,entry,packed.any (·.widened)⟩
++  return ⟨String.intercalate "\n" (kernel :: wideKernel),entry,packed.any (·.widened)⟩
+ 
+ end Vive.Values.Native.ZipMap
+diff --git a/core/runtime/zip.h b/core/runtime/zip.h
+index dbfdf17..c8ead67 100644
+--- a/core/runtime/zip.h
++++ b/core/runtime/zip.h
+@@ -7,6 +7,9 @@
+ #if (defined(__clang__) || defined(__GNUC__)) && (defined(__x86_64__) || defined(__aarch64__)) && \
+     defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+ #define VV_ZIP_VECTOR 1
++#if defined(__x86_64__) && defined(__ELF__)
++#define VV_ZIP_AVX2 __attribute__((target("avx2")))
++#endif
+ typedef uint8_t vv_v8 __attribute__((vector_size(16)));
+ typedef uint16_t vv_v16 __attribute__((vector_size(16)));
+ typedef uint32_t vv_v32 __attribute__((vector_size(16)));

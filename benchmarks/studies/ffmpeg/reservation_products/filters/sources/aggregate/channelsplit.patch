@@ -1,0 +1,390 @@
+diff --git a/ports/ffmpeg/avfilter/channelsplit/build.py b/ports/ffmpeg/avfilter/channelsplit/build.py
+new file mode 100644
+index 000000000..a08e5f3d6
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/channelsplit/build.py
+@@ -0,0 +1,9 @@
++"""Build the FFmpeg channel projection and its checked frame transfers."""
++from pathlib import Path
++from avfilter.flow.provider import link_library
++
++SOURCE = Path(__file__).with_name('channelsplit.vive')
++
++def library(out, native, cc, runtime):
++    return link_library(out, native, cc, runtime, SOURCE, ('channelsplit_frame',),
++                        ('channel_bytes', 'channelsplit_frame'), frames=True)
+diff --git a/ports/ffmpeg/avfilter/channelsplit/channelsplit.vive b/ports/ffmpeg/avfilter/channelsplit/channelsplit.vive
+new file mode 100644
+index 000000000..b2256c2f4
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/channelsplit/channelsplit.vive
+@@ -0,0 +1,51 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++
++# FFmpeg represents plane strides and sample counts as signed int.
++proc channel_bytes in samples:word width:word bytes?:word ok = bytes err =
++  locals max:word remainder:word
++  divmod max remainder 0x7fffffff width ?
++  le samples max else invalid
++  mul bytes samples width
++  return ok
++invalid: return err
++end
++
++private foreign trusted nounwind proc open_output c ff_vive_channel_output in ctx:word index:word link?:word ok = link err =
++private foreign trusted nounwind proc project c ff_vive_channel_project in link:word frame:word plane?:word code?:word ok = plane err = code
++
++# The borrowed input owns all of its planes until projection has acquired
++# the selected owner. Sending transfers the new mono frame, even on failure.
++private proc send_channel in source:ref<LinkFrame> link:word code?:word ok = code err =
++  locals address?:word raw?:word plane:LinkFrame
++  call link_frame_address source address -> view view
++view: call project link address raw code else done
++  call link_adopt_frame raw plane ?
++  call link_send_frame link plane code ?
++done: return ok
++end
++
++proc channelsplit_frame in ctx:word count:word address:word code?:word ok ctx count code err ctx count
++  locals input:LinkFrame borrowed:ref<LinkFrame> index:word link?:word status?:word negative:word
++  call link_adopt_frame address input ?
++  ref.local borrowed input
++  set index 0
++next: lt index count else ready
++  call open_output ctx index link -> active advance
++active: call send_channel borrowed link status else internal
++  shr negative status 63
++  eq negative 0 else stopped
++  drop status
++  drop link
++advance: add index index 1
++  jump next
++stopped: set code status
++  jump release
++ready: set code 0
++release: drop borrowed
++  call link_drop_frame input -> done done
++done: return ok
++internal: drop borrowed
++  call link_drop_frame input -> failed failed
++failed: return err
++end
+diff --git a/ports/ffmpeg/avfilter/channelsplit/channelsplit_adapter.h b/ports/ffmpeg/avfilter/channelsplit/channelsplit_adapter.h
+new file mode 100644
+index 000000000..ac9fb5512
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/channelsplit/channelsplit_adapter.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_CHANNELSPLIT_BODY
++#define VIVE_CHANNELSPLIT_BODY <vive_channelsplit.h>
++#endif
++#include VIVE_CHANNELSPLIT_BODY
++
++static inline bool ff_vive_channel_output(uint64_t ctx, uint64_t index, uint64_t *address)
++{
++    AVFilterLink *link = ((AVFilterContext *)(uintptr_t)ctx)->outputs[index];
++    if (ff_outlink_get_status(link))
++        return false;
++    *address = (uintptr_t)link;
++    return true;
++}
++
++static inline bool ff_vive_channel_project(uint64_t link, uint64_t input, uint64_t *address, uint64_t *code)
++{
++    AVFrame *out;
++    int ret = channel_view((AVFilterLink *)(uintptr_t)link, (const AVFrame *)(uintptr_t)input, &out);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    *address = (uintptr_t)out;
++    return true;
++}
++
++static int route_channels(AVFilterContext *ctx, AVFrame *input)
++{
++    uint64_t code;
++    return vive_channelsplit_frame((uintptr_t)ctx, ctx->nb_outputs, (uintptr_t)input, &code)
++           ? (int)(int64_t)code : AVERROR_BUG;
++}
+diff --git a/ports/ffmpeg/avfilter/channelsplit/ffmpeg.patch b/ports/ffmpeg/avfilter/channelsplit/ffmpeg.patch
+new file mode 100644
+index 000000000..2748ccdd0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/channelsplit/ffmpeg.patch
+@@ -0,0 +1,65 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-channelsplit    use checked planar channel projection [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_channelsplit"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_channelsplit && { require libvive_channelsplit vive_channelsplit.h vive_channel_bytes -lvive_channelsplit;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_channelsplit_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/af_channelsplit.c
+++++ b/libavfilter/af_channelsplit.c
++@@ -169,18 +169,28 @@
++     return 0;
++ }
++ 
+++#if CONFIG_LIBVIVE_CHANNELSPLIT
+++static int channel_view(AVFilterLink *, const AVFrame *, AVFrame **);
+++#include <channelsplit_adapter.h>
+++#endif
+++
++ /* Project one planar channel, retaining only storage that owns its samples. */
++ static int channel_view(AVFilterLink *outlink, const AVFrame *frame, AVFrame **out)
++ {
++     const ChannelSplitContext *s = outlink->src->priv;
++     int plane = s->map[FF_OUTLINK_IDX(outlink)];
++     int width = av_get_bytes_per_sample(frame->format);
++-    int bytes;
+++    uint64_t bytes;
++     AVBufferRef *owner;
++     AVFrame view;
+++#if CONFIG_LIBVIVE_CHANNELSPLIT
+++    if (!vive_channel_bytes(frame->nb_samples, width, &bytes))
+++        return AVERROR(EINVAL);
+++#else
++     if (width <= 0 || frame->nb_samples < 0 || frame->nb_samples > INT_MAX / width)
++         return AVERROR(EINVAL);
++     bytes = frame->nb_samples * width;
+++#endif
++     if (!frame->extended_data[plane])
++         return AVERROR(EINVAL);
++     owner = ff_audio_plane_owner(frame, plane, bytes);
++@@ -208,6 +218,7 @@
++     return *out ? 0 : AVERROR(ENOMEM);
++ }
++ 
+++#if !CONFIG_LIBVIVE_CHANNELSPLIT
++ static int route_channels(AVFilterContext *ctx, AVFrame *in)
++ {
++     int ret = 0;
++@@ -226,6 +237,8 @@
++     av_frame_free(&in);
++     return ret;
++ }
+++
+++#endif
++ 
++ static int activate(AVFilterContext *ctx)
++ {
+diff --git a/ports/ffmpeg/avfilter/channelsplit/native.patch b/ports/ffmpeg/avfilter/channelsplit/native.patch
+new file mode 100644
+index 000000000..b92f9bfae
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/channelsplit/native.patch
+@@ -0,0 +1,178 @@
++--- a/libavutil/audio_frame_range.h
+++++ b/libavutil/audio_frame_range.h
++@@ -13,20 +13,22 @@
++     return offset <= ref->size && bytes <= ref->size - offset;
++ }
++ 
+++static inline AVBufferRef *ff_audio_plane_owner(const AVFrame *frame, int plane, size_t bytes)
+++{
+++    uintptr_t ptr = (uintptr_t)frame->extended_data[plane];
+++    for (int i = 0; i < FF_ARRAY_ELEMS(frame->buf); i++)
+++        if (ff_audio_buffer_covers(frame->buf[i], ptr, bytes))
+++            return frame->buf[i];
+++    for (int i = 0; i < frame->nb_extended_buf; i++)
+++        if (ff_audio_buffer_covers(frame->extended_buf[i], ptr, bytes))
+++            return frame->extended_buf[i];
+++    return NULL;
+++}
+++
++ static inline int ff_audio_plane_covers(const AVFrame *frame, int plane, size_t bytes)
++ {
++-    uintptr_t ptr = (uintptr_t)frame->extended_data[plane];
++-    if (!ptr)
++-        return 0;
++-    if (!bytes || !frame->buf[0])
++-        return 1;
++-    for (int i = 0; i < FF_ARRAY_ELEMS(frame->buf); i++)
++-        if (ff_audio_buffer_covers(frame->buf[i], ptr, bytes))
++-            return 1;
++-    for (int i = 0; i < frame->nb_extended_buf; i++)
++-        if (ff_audio_buffer_covers(frame->extended_buf[i], ptr, bytes))
++-            return 1;
++-    return 0;
+++    return frame->extended_data[plane] &&
+++           (!bytes || !frame->buf[0] || ff_audio_plane_owner(frame, plane, bytes));
++ }
++ 
++ #endif
++--- a/libavfilter/af_channelsplit.c
+++++ b/libavfilter/af_channelsplit.c
++@@ -22,6 +22,7 @@
++  *
++  * Split an audio stream into per-channel streams.
++  */
+++#include "libavutil/audio_frame_range.h"
++ #include "libavutil/avassert.h"
++ #include "libavutil/attributes.h"
++ #include "libavutil/channel_layout.h"
++@@ -70,8 +71,10 @@
++     }
++ 
++     s->map = av_calloc(channel_layout.nb_channels, sizeof(*s->map));
++-    if (!s->map)
++-        return AVERROR(ENOMEM);
+++    if (!s->map) {
+++        ret = AVERROR(ENOMEM);
+++        goto fail;
+++    }
++ 
++     for (i = 0; i < channel_layout.nb_channels; i++) {
++         enum AVChannel channel = av_channel_layout_channel_from_index(&channel_layout, i);
++@@ -166,28 +169,62 @@
++     return 0;
++ }
++ 
++-static int filter_frame(AVFilterLink *outlink, AVFrame *buf)
++-{
++-    AVFrame *buf_out;
++-    AVFilterContext *ctx = outlink->src;
++-    ChannelSplitContext *s = ctx->priv;
++-    const int i = FF_OUTLINK_IDX(outlink);
++-    int ret;
++-
++-    buf_out = av_frame_clone(buf);
++-    if (!buf_out)
++-        return AVERROR(ENOMEM);
++-
++-    buf_out->data[0] = buf_out->extended_data[0] = buf_out->extended_data[s->map[i]];
++-
++-    av_channel_layout_uninit(&buf_out->ch_layout);
++-    ret = av_channel_layout_copy(&buf_out->ch_layout, &outlink->ch_layout);
++-    if (ret < 0) {
++-        av_frame_free(&buf_out);
++-        return ret;
++-    }
++-
++-    return ff_filter_frame(ctx->outputs[i], buf_out);
+++/* Project one planar channel, retaining only storage that owns its samples. */
+++static int channel_view(AVFilterLink *outlink, const AVFrame *frame, AVFrame **out)
+++{
+++    const ChannelSplitContext *s = outlink->src->priv;
+++    int plane = s->map[FF_OUTLINK_IDX(outlink)];
+++    int width = av_get_bytes_per_sample(frame->format);
+++    int bytes;
+++    AVBufferRef *owner;
+++    AVFrame view;
+++    if (width <= 0 || frame->nb_samples < 0 || frame->nb_samples > INT_MAX / width)
+++        return AVERROR(EINVAL);
+++    bytes = frame->nb_samples * width;
+++    if (!frame->extended_data[plane])
+++        return AVERROR(EINVAL);
+++    owner = ff_audio_plane_owner(frame, plane, bytes);
+++    if (frame->buf[0] && !owner)
+++        return AVERROR(EINVAL);
+++
+++    /* av_frame_clone copies properties and side-data references from the view.
+++     * Its borrowed channel layout and plane pointer are valid up to that call. */
+++    view = *frame;
+++    memset(view.data, 0, sizeof(view.data));
+++    memset(view.buf, 0, sizeof(view.buf));
+++    view.ch_layout = outlink->ch_layout;
+++    view.extended_data = view.data;
+++    view.data[0] = frame->extended_data[plane];
+++    view.buf[0] = owner;
+++    view.extended_buf = NULL;
+++    view.nb_extended_buf = 0;
+++    if (owner) {
+++        size_t available = owner->size - ((uintptr_t)view.data[0] - (uintptr_t)owner->data);
+++        if (view.linesize[0] > 0 && (size_t)view.linesize[0] > available)
+++            view.linesize[0] = available;
+++    }
+++
+++    *out = av_frame_clone(&view);
+++    return *out ? 0 : AVERROR(ENOMEM);
+++}
+++
+++static int route_channels(AVFilterContext *ctx, AVFrame *in)
+++{
+++    int ret = 0;
+++    for (int i = 0; i < ctx->nb_outputs; i++) {
+++        AVFilterLink *link = ctx->outputs[i];
+++        AVFrame *out;
+++        if (ff_outlink_get_status(link))
+++            continue;
+++        ret = channel_view(link, in, &out);
+++        if (ret < 0)
+++            break;
+++        ret = ff_filter_frame(link, out);
+++        if (ret < 0)
+++            break;
+++    }
+++    av_frame_free(&in);
+++    return ret;
++ }
++ 
++ static int activate(AVFilterContext *ctx)
++@@ -197,24 +234,20 @@
++     AVFrame *in;
++     int64_t pts;
++ 
++-    for (int i = 0; i < ctx->nb_outputs; i++) {
++-        FF_FILTER_FORWARD_STATUS_BACK_ALL(ctx->outputs[i], ctx);
+++    unsigned open;
+++    for (open = 0; open < ctx->nb_outputs; open++)
+++        if (!ff_outlink_get_status(ctx->outputs[open]))
+++            break;
+++    if (open == ctx->nb_outputs) {
+++        ff_inlink_set_status(inlink, ff_outlink_get_status(ctx->outputs[0]));
+++        return 0;
++     }
++ 
++     ret = ff_inlink_consume_frame(inlink, &in);
++     if (ret < 0)
++         return ret;
++     if (ret > 0) {
++-        for (int i = 0; i < ctx->nb_outputs; i++) {
++-            if (ff_outlink_get_status(ctx->outputs[i]))
++-                continue;
++-
++-            ret = filter_frame(ctx->outputs[i], in);
++-            if (ret < 0)
++-                break;
++-        }
++-
++-        av_frame_free(&in);
+++        ret = route_channels(ctx, in);
++         if (ret < 0)
++             return ret;
++     }
+diff --git a/ports/ffmpeg/avfilter/channelsplit/vive_channelsplit.h b/ports/ffmpeg/avfilter/channelsplit/vive_channelsplit.h
+new file mode 100644
+index 000000000..23464ba84
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/channelsplit/vive_channelsplit.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_CHANNELSPLIT_H
++#define VIVE_CHANNELSPLIT_H
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_channel_bytes(uint64_t, uint64_t, uint64_t *);
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++static inline bool ff_vive_channel_output(uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_channel_project(uint64_t, uint64_t, uint64_t *, uint64_t *);
++#else
++bool ff_vive_channel_output(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_channel_project(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_channelsplit_frame(uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif

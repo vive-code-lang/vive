@@ -1,0 +1,298 @@
+diff --git a/ports/ffmpeg/avfilter/scdet/build.py b/ports/ffmpeg/avfilter/scdet/build.py
+new file mode 100644
+index 000000000..dc4810859
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/scdet/build.py
+@@ -0,0 +1,11 @@
++"""Build the native library selected by the registered FFmpeg scene detector."""
++from pathlib import Path
++
++from avfilter.flow.provider import link_library
++
++SOURCE = Path(__file__).with_name('scdet.vive')
++
++
++def library(out, native, cc, runtime):
++    return link_library(out, native, cc, runtime, SOURCE,
++                        ('scdet_activate', 'scdet_clear'), ('scene_detected',), frames=True)
+diff --git a/ports/ffmpeg/avfilter/scdet/ffmpeg.patch b/ports/ffmpeg/avfilter/scdet/ffmpeg.patch
+new file mode 100644
+index 000000000..162ea4f09
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/scdet/ffmpeg.patch
+@@ -0,0 +1,58 @@
++--- a/configure
+++++ b/configure
++@@ -179,4 +179,5 @@
++   --enable-filter=NAME     enable filter NAME
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-scdet   use checked scene metadata and retained frames [no]
++   --disable-filters        disable all filters
++ 
++@@ -2197,4 +2198,6 @@
++     avutil
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_scdet"
++ 
++ LICENSE_LIST="
++@@ -7021,4 +7024,6 @@
++ 
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_scdet && { require libvive_scdet vive_scdet.h vive_scene_detected -lvive_scdet;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_scdet_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++ enabled avfoundation && check_apple_framework AVFoundation
++--- a/libavfilter/vf_scdet.c
+++++ b/libavfilter/vf_scdet.c
++@@ -22,4 +22,5 @@
++  */
++ 
+++#include "config.h"
++ #include "libavutil/imgutils.h"
++ #include "libavutil/opt.h"
++@@ -106,4 +107,5 @@
++ }
++ 
+++#if !CONFIG_LIBVIVE_SCDET
++ static av_cold void uninit(AVFilterContext *ctx)
++ {
++@@ -112,4 +114,6 @@
++     av_frame_free(&s->prev_picref);
++ }
+++
+++#endif
++ 
++ static int scene_values(SCDetContext *s, const AVFrame *prev, const AVFrame *frame,
++@@ -163,4 +167,7 @@
++ }
++ 
+++#if CONFIG_LIBVIVE_SCDET
+++#include <scdet_adapter.h>
+++#else
++ static int activate(AVFilterContext *ctx)
++ {
++@@ -217,4 +224,6 @@
++ }
++ 
+++#endif
+++
++ static const AVFilterPad scdet_inputs[] = {
++     {
+diff --git a/ports/ffmpeg/avfilter/scdet/native.patch b/ports/ffmpeg/avfilter/scdet/native.patch
+new file mode 100644
+index 000000000..58196271e
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/scdet/native.patch
+@@ -0,0 +1,192 @@
++--- a/libavfilter/vf_scdet.c
+++++ b/libavfilter/vf_scdet.c
++@@ -38,5 +38,6 @@
++     ptrdiff_t height[4];
++     int nb_planes;
++-    int bitdepth;
+++    int bitdepth, geometry_w, geometry_h;
+++    enum AVPixelFormat geometry_format;
++     ff_scene_sad_fn sad;
++     double prev_mafd;
++@@ -74,20 +75,21 @@
++ };
++ 
++-static int config_input(AVFilterLink *inlink)
++-{
++-    AVFilterContext *ctx = inlink->dst;
++-    SCDetContext *s = ctx->priv;
++-    const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(inlink->format);
+++static int set_geometry(SCDetContext *s, enum AVPixelFormat format, int w, int h)
+++{
+++    const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(format);
++     int is_yuv = !(desc->flags & AV_PIX_FMT_FLAG_RGB) &&
++         (desc->flags & AV_PIX_FMT_FLAG_PLANAR) &&
++         desc->nb_components >= 3;
++ 
+++    s->geometry_w = w;
+++    s->geometry_h = h;
+++    s->geometry_format = format;
++     s->bitdepth = desc->comp[0].depth;
++-    s->nb_planes = is_yuv ? 1 : av_pix_fmt_count_planes(inlink->format);
+++    s->nb_planes = is_yuv ? 1 : av_pix_fmt_count_planes(format);
++ 
++     for (int plane = 0; plane < 4; plane++) {
++-        ptrdiff_t line_size = av_image_get_linesize(inlink->format, inlink->w, plane);
+++        ptrdiff_t line_size = av_image_get_linesize(format, w, plane);
++         s->width[plane] = line_size >> (s->bitdepth > 8);
++-        s->height[plane] = inlink->h >> ((plane == 1 || plane == 2) ? desc->log2_chroma_h : 0);
+++        s->height[plane] = h >> ((plane == 1 || plane == 2) ? desc->log2_chroma_h : 0);
++     }
++ 
++@@ -99,4 +101,9 @@
++ }
++ 
+++static int config_input(AVFilterLink *inlink)
+++{
+++    return set_geometry(inlink->dst->priv, inlink->format, inlink->w, inlink->h);
+++}
+++
++ static av_cold void uninit(AVFilterContext *ctx)
++ {
++@@ -106,19 +113,24 @@
++ }
++ 
++-static double get_scene_score(AVFilterContext *ctx, AVFrame *frame)
++-{
++-    double ret = 0;
++-    SCDetContext *s = ctx->priv;
++-    AVFrame *prev_picref = s->prev_picref;
++-
++-    if (prev_picref && frame->height == prev_picref->height
++-                    && frame->width  == prev_picref->width) {
+++static int scene_values(SCDetContext *s, const AVFrame *prev, const AVFrame *frame,
+++                        double *mafd, double *score)
+++{
+++    *mafd = s->prev_mafd;
+++    *score = 0;
+++    if (prev && frame->height == prev->height && frame->width == prev->width &&
+++        frame->format == prev->format) {
++         uint64_t sad = 0;
++-        double mafd, diff;
+++        double diff;
++         uint64_t count = 0;
++ 
+++        if (frame->width != s->geometry_w || frame->height != s->geometry_h ||
+++            frame->format != s->geometry_format) {
+++            int ret = set_geometry(s, frame->format, frame->width, frame->height);
+++            if (ret < 0)
+++                return ret;
+++        }
++         for (int plane = 0; plane < s->nb_planes; plane++) {
++             uint64_t plane_sad;
++-            s->sad(prev_picref->data[plane], prev_picref->linesize[plane],
+++            s->sad(prev->data[plane], prev->linesize[plane],
++                     frame->data[plane], frame->linesize[plane],
++                     s->width[plane], s->height[plane], &plane_sad);
++@@ -127,17 +139,26 @@
++         }
++ 
++-        mafd = (double)sad * 100. / count / (1ULL << s->bitdepth);
++-        diff = fabs(mafd - s->prev_mafd);
++-        ret  = av_clipf(FFMIN(mafd, diff), 0, 100.);
++-        s->prev_mafd = mafd;
++-        av_frame_free(&prev_picref);
++-    }
++-    s->prev_picref = av_frame_clone(frame);
++-    return ret;
++-}
++-
++-static int set_meta(SCDetContext *s, AVFrame *frame, const char *key, const char *value)
++-{
++-    return av_dict_set(&frame->metadata, key, value, 0);
+++        *mafd = (double)sad * 100. / count / (1ULL << s->bitdepth);
+++        diff = fabs(*mafd - s->prev_mafd);
+++        *score = av_clipf(FFMIN(*mafd, diff), 0, 100.);
+++    }
+++    return 0;
+++}
+++
+++enum SceneTag { SCENE_MAFD, SCENE_SCORE, SCENE_TIME };
+++
+++static int scene_tag(AVFilterContext *ctx, AVFrame *frame, enum SceneTag tag,
+++                     double mafd, double score)
+++{
+++    static const char *const keys[] = { "lavfi.scd.mafd", "lavfi.scd.score", "lavfi.scd.time" };
+++    char buf[64];
+++
+++    if (tag == SCENE_TIME) {
+++        const char *stamp = av_ts2timestr(frame->pts, &ctx->inputs[0]->time_base);
+++        av_log(ctx, AV_LOG_INFO, "lavfi.scd.score: %.3f, lavfi.scd.time: %s\n", score, stamp);
+++        return av_dict_set(&frame->metadata, keys[tag], stamp, 0);
+++    }
+++    snprintf(buf, sizeof(buf), "%0.3f", tag == SCENE_MAFD ? mafd : score);
+++    return av_dict_set(&frame->metadata, keys[tag], buf, 0);
++ }
++ 
++@@ -148,5 +169,5 @@
++     AVFilterLink *outlink = ctx->outputs[0];
++     SCDetContext *s = ctx->priv;
++-    AVFrame *frame;
+++    AVFrame *frame, *replacement = NULL;
++ 
++     FF_FILTER_FORWARD_STATUS_BACK(outlink, inlink);
++@@ -157,25 +178,30 @@
++ 
++     if (frame) {
++-        char buf[64];
++-        s->scene_score = get_scene_score(ctx, frame);
++-        snprintf(buf, sizeof(buf), "%0.3f", s->prev_mafd);
++-        set_meta(s, frame, "lavfi.scd.mafd", buf);
++-        snprintf(buf, sizeof(buf), "%0.3f", s->scene_score);
++-        set_meta(s, frame, "lavfi.scd.score", buf);
++-
++-        if (s->scene_score >= s->threshold) {
++-            av_log(ctx, AV_LOG_INFO, "lavfi.scd.score: %.3f, lavfi.scd.time: %s\n",
++-                    s->scene_score, av_ts2timestr(frame->pts, &inlink->time_base));
++-            set_meta(s, frame, "lavfi.scd.time",
++-                    av_ts2timestr(frame->pts, &inlink->time_base));
+++        double mafd, score;
+++        int detected;
+++        ret = scene_values(s, s->prev_picref, frame, &mafd, &score);
+++        if (ret < 0)
+++            goto fail;
+++        replacement = av_frame_clone(frame);
+++        if (!replacement) {
+++            ret = AVERROR(ENOMEM);
+++            goto fail;
++         }
++-        if (s->sc_pass) {
++-            if (s->scene_score >= s->threshold)
++-                return ff_filter_frame(outlink, frame);
++-            else {
++-                av_frame_free(&frame);
++-            }
++-        } else
+++        detected = score >= s->threshold;
+++        ret = scene_tag(ctx, frame, SCENE_MAFD, mafd, score);
+++        if (ret >= 0)
+++            ret = scene_tag(ctx, frame, SCENE_SCORE, mafd, score);
+++        if (ret >= 0 && detected)
+++            ret = scene_tag(ctx, frame, SCENE_TIME, mafd, score);
+++        if (ret < 0)
+++            goto fail;
+++
+++        av_frame_free(&s->prev_picref);
+++        s->prev_picref = replacement;
+++        s->prev_mafd = mafd;
+++        s->scene_score = score;
+++        if (!s->sc_pass || detected)
++             return ff_filter_frame(outlink, frame);
+++        av_frame_free(&frame);
++     }
++ 
++@@ -184,4 +210,9 @@
++ 
++     return FFERROR_NOT_READY;
+++
+++fail:
+++    av_frame_free(&replacement);
+++    av_frame_free(&frame);
+++    return ret;
++ }
++ 
+diff --git a/ports/ffmpeg/avfilter/scdet/vive_scdet.h b/ports/ffmpeg/avfilter/scdet/vive_scdet.h
+new file mode 100644
+index 000000000..ee00ad30d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/scdet/vive_scdet.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_SCDET_H
++#define VIVE_FFMPEG_SCDET_H
++#include <stdbool.h>
++#include <stdint.h>
++#include "vive_link_frames.h"
++#include "vive_link_status.h"
++
++bool vive_scene_detected(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_scd_measure(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_scd_tag(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_scd_remember(uint64_t, uint64_t, uint64_t);
++#endif

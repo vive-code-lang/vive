@@ -1,0 +1,660 @@
+diff --git a/core/std/byte_xor.vive b/core/std/byte_xor.vive
+new file mode 100644
+index 000000000..6a2f4dd44
+--- /dev/null
++++ b/core/std/byte_xor.vive
+@@ -0,0 +1,90 @@
++import storage
++
++# Apply the same mask to each little-endian 16-bit element of a mutable span.
++proc byte_xor_u16le in data:mutbytes mask:word ok = err =
++  locals left:word at:word pattern:word bits:word value:word
++  le mask 65535 ?
++  bytes.len left data
++  and bits left 1
++  eq bits 0 ?
++  mul pattern mask 0x0001000100010001
++  set at 0
++words: lt left 8 -> tail wide
++wide: bytes.read value data at u64le ?
++  xor value value pattern
++  bytes.write data at u64le value ?
++  add at at 8
++  sub left left 8
++  jump words
++tail: eq left 0 -> done half
++half: bytes.read value data at u16le ?
++  xor value value mask
++  bytes.write data at u16le value ?
++  add at at 2
++  sub left left 2
++  jump tail
++done: return ok
++end
++
++# Copy little-endian 16-bit elements into the destination prefix and xor each
++# with the mask. All size checks precede the first write.
++proc byte_xor_copy_u16le in src:bytes dst:mutbytes mask:word count?:word ok = count err =
++  locals size:word room:word left:word at:word pattern:word bits:word value:word
++  le mask 65535 ?
++  bytes.len size src
++  bytes.len room dst
++  le size room ?
++  and bits size 1
++  eq bits 0 ?
++  mul pattern mask 0x0001000100010001
++  set left size
++  set at 0
++words: lt left 8 -> tail wide
++wide: bytes.read value src at u64le ?
++  xor value value pattern
++  bytes.write dst at u64le value ?
++  add at at 8
++  sub left left 8
++  jump words
++tail: eq left 0 -> done half
++half: bytes.read value src at u16le ?
++  xor value value mask
++  bytes.write dst at u16le value ?
++  add at at 2
++  sub left left 2
++  jump tail
++done: set count size
++  return ok
++end
++
++# Repeat a byte mask, including a trailing byte on an odd-length span.
++proc byte_xor in data:mutbytes mask:word ok = err =
++  locals size:word pairs:word pair_mask:word value:word
++  le mask 255 ?
++  bytes.len size data
++  and pairs size 0xfffffffffffffffe
++  mul pair_mask mask 257
++  call byte_xor_u16le data[0,pairs] pair_mask ?
++  eq pairs size -> done tail
++tail: bytes.read value data pairs u8 ?
++  xor value value mask
++  bytes.write data pairs u8 value ?
++done: return ok
++end
++
++proc byte_xor_copy in src:bytes dst:mutbytes mask:word count?:word ok = count err =
++  locals size:word room:word pairs:word pair_mask:word written?:word value:word
++  le mask 255 ?
++  bytes.len size src
++  bytes.len room dst
++  le size room ?
++  and pairs size 0xfffffffffffffffe
++  mul pair_mask mask 257
++  call byte_xor_copy_u16le src[0,pairs] dst[0,pairs] pair_mask written ?
++  eq pairs size -> done tail
++tail: bytes.read value src pairs u8 ?
++  xor value value mask
++  bytes.write dst pairs u8 value ?
++done: set count size
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/flow/link_frames.h b/ports/ffmpeg/avfilter/flow/link_frames.h
+new file mode 100644
+index 000000000..b0a3a2292
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_frames.h
+@@ -0,0 +1,78 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_LINK_FRAMES_H
++#define VIVE_FFMPEG_LINK_FRAMES_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "libavfilter/audio.h"
++#include "libavfilter/video.h"
++static inline bool ff_vive_link_received(int value, AVFrame *frame, uint64_t *address, uint64_t *code)
++{
++    if (value > 0) {
++        *address = (uintptr_t)frame;
++        return true;
++    }
++    *code = (int64_t)value;
++    return false;
++}
++
++static inline bool ff_vive_link_take(uint64_t input, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_frame((AVFilterLink *)(uintptr_t)input, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_take_samples(uint64_t input, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_samples((AVFilterLink *)(uintptr_t)input, (int)n, (int)n, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_audio_buffer(uint64_t output, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = ff_get_audio_buffer((AVFilterLink *)(uintptr_t)output, (int)n);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_video_buffer(uint64_t output, uint64_t *address, uint64_t *code)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)output;
++    AVFrame *frame = ff_get_video_buffer(link, link->w, link->h);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_copy_properties(uint64_t dst, uint64_t src, uint64_t *code)
++{
++    int ret = av_frame_copy_props((AVFrame *)(uintptr_t)dst, (const AVFrame *)(uintptr_t)src);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++static inline bool ff_vive_link_send(uint64_t output, uint64_t address, uint64_t *code)
++{
++    *code = (int64_t)ff_filter_frame((AVFilterLink *)(uintptr_t)output, (AVFrame *)(uintptr_t)address);
++    return true;
++}
++
++static inline bool ff_vive_link_release(uint64_t address)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)address;
++    av_frame_free(&frame);
++    return true;
++}
++#else
++bool ff_vive_link_take(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_take_samples(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_audio_buffer(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_video_buffer(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_copy_properties(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_send(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_release(uint64_t);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/link_frames.vive b/ports/ffmpeg/avfilter/flow/link_frames.vive
+new file mode 100644
+index 000000000..954507614
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_frames.vive
+@@ -0,0 +1,83 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# A successful take transfers one FFmpeg frame to the caller. An empty queue
++# or a negative error leaves the frame slot vacant.
++import storage
++
++resource LinkFrame read address:word
++
++private foreign trusted nounwind proc take c ff_vive_link_take in input:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc take_samples c ff_vive_link_take_samples in input:word n:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc audio_buffer c ff_vive_link_audio_buffer in output:word n:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc video_buffer c ff_vive_link_video_buffer in output:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc copy_props c ff_vive_link_copy_properties in dst:word src:word code?:word ok = err = code
++private foreign trusted nounwind proc send c ff_vive_link_send in output:word address:word code?:word ok = code err =
++private foreign trusted nounwind proc release c ff_vive_link_release in address:word ok = err =
++
++# filter_frame receives ownership of an existing AVFrame from FFmpeg.
++proc link_adopt_frame in address:word frame?:LinkFrame ok frame err -
++  pack frame address
++  return ok
++end
++
++proc link_copy_properties in dst:LinkFrame src:LinkFrame code?:word ok dst src err dst src code
++  locals held:ref<LinkFrame> field:ref<word> out:word in_addr:word
++  ref.local held dst
++  ref.field field held address
++  ref.word out field
++  drop field
++  drop held
++  ref.local held src
++  ref.field field held address
++  ref.word in_addr field
++  drop field
++  drop held
++  call copy_props out in_addr code else refused
++  return ok
++refused: return err
++end
++
++proc link_video_buffer in output:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call video_buffer output raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_take_frame in input:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call take input raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_take_samples in input:word n:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call take_samples input n raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_audio_buffer in output:word n:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call audio_buffer output n raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_send_frame in output:word frame:LinkFrame code?:word ok output code err output
++  locals raw:word
++  unpack frame raw
++  call send output raw code ?
++  return ok
++end
++
++proc link_drop_frame in frame:LinkFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call release raw ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/flow/video.py b/ports/ffmpeg/avfilter/flow/video.py
+new file mode 100644
+index 000000000..2de86852a
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/video.py
+@@ -0,0 +1,25 @@
++"""Build local pixel kernels with a shared AVFrame ownership path."""
++from pathlib import Path
++from shutil import copyfile
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++FRAME = HERE / 'video_frame.vive'
++LINK = HERE / 'link_frames.vive'
++
++
++def video_rows_library(out, native, cc, runtime, source, geometry, operations):
++    name = source.parent.name
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    header = name + '_vive.h'
++    adapter = name + '_adapter.h'
++    for filename in (header, adapter):
++        copyfile(source.with_name(filename), include / filename)
++    for filename in ('vive_filter_planes.h', 'vive_filter_view.h'):
++        copyfile(HERE.parent / 'planes' / filename, include / filename)
++    copyfile(LINK.with_suffix('.h'), include / 'vive_link_frames.h')
++    embed_exports(include / adapter, native, runtime, 'VIVE_' + name.upper() + '_BODY', header,
++                  [(source, (geometry, *operations), ()), (FRAME, ('video_frame',), (FRAME, LINK))])
++    return archive_exports(out, native, runtime, cc, 'include/' + header, 'libvive_' + name + '.a',
++                           [(source, (geometry,), ())])
+diff --git a/ports/ffmpeg/avfilter/negate/build.py b/ports/ffmpeg/avfilter/negate/build.py
+new file mode 100644
+index 000000000..19d3d7d91
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/negate/build.py
+@@ -0,0 +1,8 @@
++"""Build FFmpeg's packed and planar negate rows."""
++from pathlib import Path
++from avfilter.flow.video import video_rows_library
++
++
++def library(out, native, cc, runtime):
++    return video_rows_library(out, native, cc, runtime, Path(__file__).with_name('pixels.vive'),
++                              'negate_plane_rows', ('negate_slice', 'negate_planes', 'negate_rgb_mask', 'negate_row'))
+diff --git a/ports/ffmpeg/avfilter/negate/ffmpeg.patch b/ports/ffmpeg/avfilter/negate/ffmpeg.patch
+new file mode 100644
+index 000000000..e49f72927
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/negate/ffmpeg.patch
+@@ -0,0 +1,123 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-negate  use checked negate filter rows [no]
++   --disable-filters        disable all filters
++@@ -2199,3 +2200,5 @@
++ 
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_negate"
+++
++ LICENSE_LIST="
++     gpl
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_negate && { require libvive_negate negate_vive.h vive_negate_plane_rows -lvive_negate;
+++                            avfilter_extralibs="$avfilter_extralibs libvive_negate_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/vf_negate.c
+++++ b/libavfilter/vf_negate.c
++@@ -107,6 +107,9 @@
++     AV_PIX_FMT_NONE
++ };
++ 
+++#if CONFIG_LIBVIVE_NEGATE
+++#include <negate_adapter.h>
+++#else
++ static void negate8(const uint8_t *src, uint8_t *dst,
++                      ptrdiff_t slinesize, ptrdiff_t dlinesize,
++                      int w, int h, int max, int step,
++@@ -184,17 +187,31 @@
++     }
++ }
++ 
+++#endif
+++
++ static int config_input(AVFilterLink *inlink)
++ {
++     AVFilterContext *ctx = inlink->dst;
++     NegateContext *s = ctx->priv;
++     const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(inlink->format);
++     int depth, vsub, hsub, ret, is_packed;
+++#if !CONFIG_LIBVIVE_NEGATE
++     int comp_avail;
+++#endif
++ 
++     s->planes = s->negate_alpha ? 0xF : 0x7;
++     is_packed = !(desc->flags & AV_PIX_FMT_FLAG_PLANAR) &&
++                  (desc->nb_components > 1);
+++#if CONFIG_LIBVIVE_NEGATE
+++    uint64_t planes;
+++    if (!vive_negate_planes(s->requested_components, s->negate_alpha,
+++                            !!(desc->flags & AV_PIX_FMT_FLAG_RGB), desc->nb_components,
+++                            !!(desc->flags & AV_PIX_FMT_FLAG_ALPHA), &planes)) {
+++        av_log(ctx, AV_LOG_ERROR, "Requested components not available.\n");
+++        return AVERROR(EINVAL);
+++    }
+++    s->planes = planes;
+++#else
++     if (s->requested_components != 0x77) {
++         comp_avail = ((desc->flags & AV_PIX_FMT_FLAG_RGB) ? COMP_R|COMP_G|COMP_B :
++                                                      COMP_Y |
++@@ -226,12 +243,19 @@
++                 s->planes |= 8;
++         }
++     }
+++#endif
++     s->nb_planes = av_pix_fmt_count_planes(inlink->format);
++ 
++     s->components = 0;
++     if (desc->flags & AV_PIX_FMT_FLAG_RGB) {
++         ff_fill_rgba_map(s->rgba_map, inlink->format);
++ 
+++#if CONFIG_LIBVIVE_NEGATE
+++        uint64_t components;
+++        if (!vive_negate_rgb_mask(s->requested_components, s->rgba_map, sizeof(s->rgba_map), &components))
+++            return AVERROR_BUG;
+++        s->components = components;
+++#else
++         if (s->requested_components & COMP_R)
++             s->components |= 1 << s->rgba_map[0];
++         if (s->requested_components & COMP_G)
++@@ -240,6 +264,7 @@
++             s->components |= 1 << s->rgba_map[2];
++         if (s->requested_components & COMP_A)
++             s->components |= 1 << s->rgba_map[3];
+++#endif
++     }
++ 
++     if ((ret = av_image_fill_linesizes(s->linesize, inlink->format, inlink->w)) < 0)
++@@ -253,11 +278,16 @@
++     s->width[1]  = s->width[2]  = AV_CEIL_RSHIFT(inlink->w, hsub);
++     s->width[0]  = s->width[3]  = inlink->w;
++ 
+++#if CONFIG_LIBVIVE_NEGATE
+++    if (is_packed)
+++        s->planes = 1;
+++#else
++     s->negate = depth <= 8 ? negate8 : negate16;
++     if (is_packed) {
++         s->negate = depth <= 8 ? negate_packed8 : negate_packed16;
++         s->planes = 1;
++     }
+++#endif
++     s->max = (1 << depth) - 1;
++     s->step = av_get_bits_per_pixel(desc) >> 3;
++     if (depth > 8)
++@@ -266,6 +296,7 @@
++     return 0;
++ }
++ 
+++#if !CONFIG_LIBVIVE_NEGATE
++ static int filter_slice(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     NegateContext *s = ctx->priv;
++@@ -331,6 +362,8 @@
++ 
++     return ff_filter_frame(outlink, out);
++ }
+++
+++#endif
++ 
++ static int process_command(AVFilterContext *ctx, const char *cmd, const char *args,
++                            char *res, int res_len, int flags)
+diff --git a/ports/ffmpeg/avfilter/negate/native.patch b/ports/ffmpeg/avfilter/negate/native.patch
+new file mode 100644
+index 000000000..cdef8db18
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/negate/native.patch
+@@ -0,0 +1,110 @@
++--- a/libavfilter/vf_negate.c
+++++ b/libavfilter/vf_negate.c
++@@ -18,6 +18,7 @@
++ 
++ #include "libavutil/common.h"
++ #include "libavutil/imgutils.h"
+++#include "libavutil/intreadwrite.h"
++ #include "libavutil/opt.h"
++ #include "libavutil/pixdesc.h"
++ #include "avfilter.h"
++@@ -148,19 +149,18 @@
++                      int w, int h, int max, int step,
++                      int components)
++ {
++-    const uint16_t *src = (const uint16_t *)ssrc;
++-    uint16_t *dst = (uint16_t *)ddst;
++-
++-    dlinesize /= 2;
++-    slinesize /= 2;
++-
++     for (int y = 0; y < h; y++) {
+++        const uint8_t *src = ssrc + y * slinesize;
+++        uint8_t *dst = ddst + y * dlinesize;
++         for (int x = 0; x < w; x++)
++-            dst[x] = max - src[x];
++-
++-        dst += dlinesize;
++-        src += slinesize;
++-    }
+++            AV_WN16(dst + (size_t)2*x, max - AV_RN16(src + (size_t)2*x));
+++    }
+++}
+++
+++static inline void negate_component16(const uint8_t *src, uint8_t *dst, int max, int selected)
+++{
+++    const unsigned value = AV_RN16(src);
+++    AV_WN16(dst, selected ? max - value : value);
++ }
++ 
++ static void negate_packed16(const uint8_t *ssrc, uint8_t *ddst,
++@@ -169,19 +169,17 @@
++                             int components)
++ {
++     for (int y = 0; y < h; y++) {
++-        const uint16_t *src = (const uint16_t *)(ssrc + y * slinesize);
++-        uint16_t *dst = (uint16_t *)(ddst + y * dlinesize);
++-
+++        const uint8_t *src = ssrc + y * slinesize;
+++        uint8_t *dst = ddst + y * dlinesize;
++         for (int x = 0; x < w; x++) {
++             switch (step) {
++-            case 4:  dst[3] = components & 8 ? max - src[3] : src[3];
++-            case 3:  dst[2] = components & 4 ? max - src[2] : src[2];
++-            case 2:  dst[1] = components & 2 ? max - src[1] : src[1];
++-            default: dst[0] = components & 1 ? max - src[0] : src[0];
+++            case 4:  negate_component16(src + 6, dst + 6, max, components & 8); // Fall-through
+++            case 3:  negate_component16(src + 4, dst + 4, max, components & 4); // Fall-through
+++            case 2:  negate_component16(src + 2, dst + 2, max, components & 2); // Fall-through
+++            default: negate_component16(src, dst, max, components & 1);
++             }
++-
++-            src += step;
++-            dst += step;
+++            src += 2*step;
+++            dst += 2*step;
++         }
++     }
++ }
++@@ -277,21 +275,21 @@
++ 
++     for (int p = 0; p < s->nb_planes; p++) {
++         const int h = s->height[p];
++-        const int slice_start = (h * jobnr) / nb_jobs;
++-        const int slice_end = (h * (jobnr+1)) / nb_jobs;
+++        const int slice_start = ((int64_t)h * jobnr) / nb_jobs;
+++        const int slice_end = ((int64_t)h * (jobnr+1)) / nb_jobs;
++ 
++         if (!((1 << p) & s->planes)) {
++             if (out != in)
++-                av_image_copy_plane(out->data[p] + slice_start * out->linesize[p],
+++                av_image_copy_plane(out->data[p] + (int64_t)slice_start * out->linesize[p],
++                                     out->linesize[p],
++-                                    in->data[p] + slice_start * in->linesize[p],
+++                                    in->data[p] + (int64_t)slice_start * in->linesize[p],
++                                     in->linesize[p],
++                                     s->linesize[p], slice_end - slice_start);
++             continue;
++         }
++ 
++-        s->negate(in->data[p] + slice_start * in->linesize[p],
++-                  out->data[p] + slice_start * out->linesize[p],
+++        s->negate(in->data[p] + (int64_t)slice_start * in->linesize[p],
+++                  out->data[p] + (int64_t)slice_start * out->linesize[p],
++                   in->linesize[p], out->linesize[p],
++                   s->width[p], slice_end - slice_start,
++                   s->max, s->step, s->components);
++@@ -316,7 +314,12 @@
++             av_frame_free(&in);
++             return AVERROR(ENOMEM);
++         }
++-        av_frame_copy_props(out, in);
+++        int ret = av_frame_copy_props(out, in);
+++        if (ret < 0) {
+++            av_frame_free(&out);
+++            av_frame_free(&in);
+++            return ret;
+++        }
++     }
++ 
++     td.out = out;
+diff --git a/ports/ffmpeg/avfilter/negate/negate_adapter.h b/ports/ffmpeg/avfilter/negate/negate_adapter.h
+new file mode 100644
+index 000000000..d731e8a40
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/negate/negate_adapter.h
+@@ -0,0 +1,75 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <stdatomic.h>
++#ifndef VIVE_NEGATE_BODY
++#define VIVE_NEGATE_BODY <negate_vive.h>
++#endif
++#include VIVE_NEGATE_BODY
++#define VIVE_PLANE_ROWS vive_negate_plane_rows
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_filter_view.h>
++
++typedef struct NegateWork {
++    VivePlaneView source[4], output[4];
++    unsigned masks[4];
++    int planes, step, max, direct;
++    atomic_int error;
++} NegateWork;
++
++static int negate_slice(AVFilterContext *ctx, void *arg, int job, int jobs)
++{
++    NegateWork *work = arg;
++    for (int p = 0; p < work->planes; p++) {
++        const VivePlaneView *out = &work->output[p];
++        const VivePlaneView *in = &work->source[p];
++        uint64_t first, stop;
++        if (!vive_negate_slice(out->rows, job, jobs, &first, &stop))
++            goto invalid;
++        for (uint64_t y = first; y < stop; y++) {
++            uint8_t *dst = out->top + (int64_t)y * out->stride;
++            const uint8_t *src = work->direct ? NULL : in->top + (int64_t)y * in->stride;
++            if (!vive_negate_row(src, src ? in->width : 0, dst, out->width,
++                                 work->max, work->masks[p], work->step, HAVE_BIGENDIAN))
++                goto invalid;
++        }
++    }
++    return 0;
++invalid:
++    atomic_store_explicit(&work->error, AVERROR_INVALIDDATA, memory_order_relaxed);
++    return AVERROR_INVALIDDATA;
++}
++
++static inline bool ff_vive_negate_pixels(uint64_t link, uint64_t src, uint64_t dst, uint64_t *code)
++{
++    AVFilterContext *ctx = ((AVFilterLink *)(uintptr_t)link)->dst;
++    const NegateContext *s = ctx->priv;
++    AVFrame *in = (AVFrame *)(uintptr_t)src;
++    AVFrame *out = (AVFrame *)(uintptr_t)dst;
++    const int packed = s->nb_planes == 1 && s->step > 1;
++    NegateWork work = { .planes = s->nb_planes, .step = packed ? s->step : 1,
++                        .max = s->max, .direct = in == out };
++    atomic_init(&work.error, 0);
++    for (int p = 0; p < work.planes; p++) {
++        if (!ff_vive_project_plane(&work.output[p], out, p, s->linesize[p], s->height[p], true) ||
++            (!work.direct && !ff_vive_project_plane(&work.source[p], in, p, s->linesize[p], s->height[p], false))) {
++            *code = (int64_t)AVERROR_INVALIDDATA;
++            return false;
++        }
++        work.masks[p] = s->planes & (1 << p) ? (packed ? s->components : 1) : 0;
++    }
++    int ret = ff_filter_execute(ctx, negate_slice, &work, NULL,
++                                FFMIN(s->height[2], ff_filter_get_nb_threads(ctx)));
++    if (ret >= 0)
++        ret = atomic_load_explicit(&work.error, memory_order_relaxed);
++    if (ret >= 0)
++        return true;
++    *code = (int64_t)ret;
++    return false;
++}
++
++static int filter_frame(AVFilterLink *link, AVFrame *in)
++{
++    uint64_t code;
++    return vive_video_frame((uintptr_t)link, (uintptr_t)link->dst->outputs[0],
++                            (uintptr_t)in, av_frame_is_writable(in), &code)
++           ? (int)(int64_t)code : AVERROR_BUG;
++}
+diff --git a/ports/ffmpeg/avfilter/negate/negate_vive.h b/ports/ffmpeg/avfilter/negate/negate_vive.h
+new file mode 100644
+index 000000000..b9dd3d7f9
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/negate/negate_vive.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NEGATE_H
++#define VIVE_NEGATE_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "vive_link_frames.h"
++#define ff_vive_video_pixels ff_vive_negate_pixels
++static inline bool ff_vive_negate_pixels(uint64_t, uint64_t, uint64_t, uint64_t *);
++#else
++bool vive_negate_plane_rows(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif

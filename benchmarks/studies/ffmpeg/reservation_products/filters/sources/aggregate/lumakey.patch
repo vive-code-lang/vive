@@ -1,0 +1,413 @@
+diff --git a/ports/ffmpeg/avfilter/lumakey/build.py b/ports/ffmpeg/avfilter/lumakey/build.py
+new file mode 100644
+index 000000000..a8c471234
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/lumakey/build.py
+@@ -0,0 +1,9 @@
++"""Build the checked luma and alpha slice workers."""
++from pathlib import Path
++from avfilter.flow.video import video_rows_library
++
++
++def library(out, native, cc, runtime):
++    source = Path(__file__).with_name('pixels.vive')
++    return video_rows_library(out, native, cc, runtime, source, 'lumakey_plane_rows',
++                              ('lumakey_slice', 'lumakey_row', 'lumakey_shared_row'))
+diff --git a/ports/ffmpeg/avfilter/lumakey/ffmpeg.patch b/ports/ffmpeg/avfilter/lumakey/ffmpeg.patch
+new file mode 100644
+index 000000000..818914dcd
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/lumakey/ffmpeg.patch
+@@ -0,0 +1,82 @@
++--- a/configure
+++++ b/configure
++@@ -178,6 +178,7 @@
++   --disable-devices        disable all devices
++   --enable-filter=NAME     enable filter NAME
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-lumakey use checked luma key slices [no]
++   --disable-filters        disable all filters
++ 
++ External library support:
++@@ -2122,6 +2123,8 @@
++     vulkan_static
++     whisper
++ "
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_lumakey"
+++
++ 
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7020,6 +7023,8 @@
++ check_lib camera2ndk "stdbool.h stdint.h camera/NdkCameraManager.h" ACameraManager_create -lcamera2ndk
++ 
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_lumakey && { require libvive_lumakey lumakey_vive.h vive_lumakey_plane_rows -lvive_lumakey;
+++                             avfilter_extralibs="$avfilter_extralibs libvive_lumakey_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++ enabled avfoundation && check_apple_framework AVFoundation
++ enabled coreimage    && check_apple_framework CoreImage
++--- a/libavfilter/vf_lumakey.c
+++++ b/libavfilter/vf_lumakey.c
++@@ -54,6 +54,9 @@
++     return FFMIN(frame->height, threads);
++ }
++ 
+++#if CONFIG_LIBVIVE_LUMAKEY
+++#include <lumakey_adapter.h>
+++#else
++ static int do_lumakey_slice8(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     LumakeyContext *s = ctx->priv;
++@@ -119,6 +122,8 @@
++     return 0;
++ }
++ 
+++#endif
+++
++ static int config_input(AVFilterLink *inlink)
++ {
++     const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(inlink->format);
++@@ -131,18 +136,23 @@
++     if (depth == 8) {
++         s->white = av_clip_uint8((s->threshold + s->tolerance) * 255);
++         s->black = av_clip_uint8((s->threshold - s->tolerance) * 255);
+++#if !CONFIG_LIBVIVE_LUMAKEY
++         s->do_lumakey_slice = do_lumakey_slice8;
+++#endif
++         s->so = s->softness * 255;
++     } else {
++         s->white = av_clip((s->threshold + s->tolerance) * s->max, 0, s->max);
++         s->black = av_clip((s->threshold - s->tolerance) * s->max, 0, s->max);
+++#if !CONFIG_LIBVIVE_LUMAKEY
++         s->do_lumakey_slice = do_lumakey_slice16;
+++#endif
++         s->so = s->softness * s->max;
++     }
++ 
++     return 0;
++ }
++ 
+++#if !CONFIG_LIBVIVE_LUMAKEY
++ static int filter_frame(AVFilterLink *link, AVFrame *frame)
++ {
++     AVFilterContext *ctx = link->dst;
++@@ -159,6 +169,8 @@
++ 
++     return ff_filter_frame(ctx->outputs[0], frame);
++ }
+++
+++#endif
++ 
++ static const enum AVPixelFormat pixel_fmts[] = {
++     AV_PIX_FMT_YUVA444P, AV_PIX_FMT_YUVA422P, AV_PIX_FMT_YUVA420P,
+diff --git a/ports/ffmpeg/avfilter/lumakey/lumakey_adapter.h b/ports/ffmpeg/avfilter/lumakey/lumakey_adapter.h
+new file mode 100644
+index 000000000..f541bc3b4
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/lumakey/lumakey_adapter.h
+@@ -0,0 +1,74 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_LUMAKEY_BODY
++#define VIVE_LUMAKEY_BODY <lumakey_vive.h>
++#endif
++#include VIVE_LUMAKEY_BODY
++#define VIVE_PLANE_ROWS vive_lumakey_plane_rows
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_video_rows.h>
++
++typedef struct LumakeyRows {
++    VivePlaneView luma, alpha;
++    int step;
++    atomic_int error;
++} LumakeyRows;
++
++static int checked_slice(AVFilterContext *ctx, void *arg, int job, int jobs)
++{
++    LumakeyRows *rows = arg;
++    const LumakeyContext *s = ctx->priv;
++    const int step = rows->step;
++    uint64_t first, stop;
++    if (!vive_lumakey_slice(rows->luma.rows, job, jobs, &first, &stop))
++        goto invalid;
++    for (uint64_t y = first; y < stop; y++) {
++        uint8_t *luma = ff_vive_row_address(&rows->luma, y);
++        uint8_t *alpha = ff_vive_row_address(&rows->alpha, y);
++        const size_t bytes = rows->luma.width;
++        if (vv_byte_ranges_overlap(luma, bytes, alpha, bytes)) {
++            const uintptr_t lo = FFMIN((uintptr_t)luma, (uintptr_t)alpha);
++            const size_t read = (uintptr_t)luma - lo, write = (uintptr_t)alpha - lo;
++            if (!vive_lumakey_shared_row((uint8_t *)lo, FFMAX(read, write) + bytes,
++                    read, write, bytes / step, step, HAVE_BIGENDIAN, s->black, s->white, s->so, s->max))
++                goto invalid;
++        } else if (!vive_lumakey_row(luma, bytes, alpha, bytes, step, HAVE_BIGENDIAN,
++                                     s->black, s->white, s->so, s->max)) {
++            goto invalid;
++        }
++    }
++    return 0;
++invalid:
++    atomic_store_explicit(&rows->error, AVERROR_INVALIDDATA, memory_order_relaxed);
++    return AVERROR_INVALIDDATA;
++}
++
++static inline bool ff_vive_lumakey_pixels(uint64_t link, uint64_t src, uint64_t dst, uint64_t *code)
++{
++    AVFilterContext *ctx = ((AVFilterLink *)(uintptr_t)link)->dst;
++    AVFrame *frame = (AVFrame *)(uintptr_t)dst;
++    const LumakeyContext *s = ctx->priv;
++    LumakeyRows rows = { .step = s->max > 255 ? 2 : 1 };
++    const size_t width = (size_t)frame->width * rows.step;
++    int ret = AVERROR_INVALIDDATA;
++    if (!ff_vive_project_plane(&rows.luma, frame, 0, width, frame->height, VIVE_PLANE_READ) ||
++        !ff_vive_project_plane(&rows.alpha, frame, 3, width, frame->height, VIVE_PLANE_SERIAL_WRITE))
++        goto error;
++    atomic_init(&rows.error, 0);
++    ret = ff_filter_execute(ctx, checked_slice, &rows, NULL,
++                            lumakey_jobs(frame, width, ff_filter_get_nb_threads(ctx)));
++    if (ret >= 0)
++        ret = atomic_load_explicit(&rows.error, memory_order_relaxed);
++    if (ret >= 0)
++        return true;
++error:
++    *code = (int64_t)ret;
++    return false;
++}
++
++static int filter_frame(AVFilterLink *link, AVFrame *frame)
++{
++    uint64_t code;
++    /* AVFILTERPAD_FLAG_NEEDS_WRITABLE supplies the writable frame here. */
++    return vive_video_frame((uintptr_t)link, (uintptr_t)link->dst->outputs[0],
++                            (uintptr_t)frame, 1, &code) ? (int)(int64_t)code : AVERROR_BUG;
++}
+diff --git a/ports/ffmpeg/avfilter/lumakey/lumakey_vive.h b/ports/ffmpeg/avfilter/lumakey/lumakey_vive.h
+new file mode 100644
+index 000000000..5c2f81979
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/lumakey/lumakey_vive.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_LUMAKEY_H
++#define VIVE_LUMAKEY_H
++#include <stdbool.h>
++#include <stdint.h>
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "vive_link_frames.h"
++#define ff_vive_video_pixels ff_vive_lumakey_pixels
++static inline bool ff_vive_lumakey_pixels(uint64_t, uint64_t, uint64_t, uint64_t *);
++#else
++bool vive_lumakey_plane_rows(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/lumakey/native.patch b/ports/ffmpeg/avfilter/lumakey/native.patch
+new file mode 100644
+index 000000000..6f27cdf3e
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/lumakey/native.patch
+@@ -0,0 +1,127 @@
++--- a/libavfilter/vf_lumakey.c
+++++ b/libavfilter/vf_lumakey.c
++@@ -18,6 +18,7 @@
++  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++  */
++ 
+++#include "libavutil/intreadwrite.h"
++ #include "libavutil/opt.h"
++ #include "libavutil/pixdesc.h"
++ #include "avfilter.h"
++@@ -39,14 +40,28 @@
++     int (*do_lumakey_slice)(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs);
++ } LumakeyContext;
++ 
+++/* Active writes may feed a later luma read, or alias the next alpha row.
+++ * Preserve display order for those layouts. Ordinary planes remain sliceable. */
+++static int lumakey_jobs(const AVFrame *frame, size_t width, int threads)
+++{
+++    const int64_t rows = frame->height - 1;
+++    const int64_t ytail = rows * frame->linesize[0], atail = rows * frame->linesize[3];
+++    const uintptr_t y = (uintptr_t)frame->data[0], a = (uintptr_t)frame->data[3];
+++    if ((rows && llabs((int64_t)frame->linesize[3]) < width) ||
+++        (y + FFMIN(ytail, 0) < a + FFMAX(atail, 0) + width &&
+++         a + FFMIN(atail, 0) < y + FFMAX(ytail, 0) + width))
+++        return 1;
+++    return FFMIN(frame->height, threads);
+++}
+++
++ static int do_lumakey_slice8(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     LumakeyContext *s = ctx->priv;
++     AVFrame *frame = arg;
++-    const int slice_start = (frame->height * jobnr) / nb_jobs;
++-    const int slice_end = (frame->height * (jobnr + 1)) / nb_jobs;
++-    uint8_t *alpha = frame->data[3] + slice_start * frame->linesize[3];
++-    const uint8_t *luma = frame->data[0] + slice_start * frame->linesize[0];
+++    const int slice_start = ((int64_t)frame->height * jobnr) / nb_jobs;
+++    const int slice_end = ((int64_t)frame->height * (jobnr + 1)) / nb_jobs;
+++    uint8_t *alpha = frame->data[3] + (int64_t)slice_start * frame->linesize[3];
+++    const uint8_t *luma = frame->data[0] + (int64_t)slice_start * frame->linesize[0];
++     const int so = s->so;
++     const int w = s->white;
++     const int b = s->black;
++@@ -75,30 +90,30 @@
++ {
++     LumakeyContext *s = ctx->priv;
++     AVFrame *frame = arg;
++-    const int slice_start = (frame->height * jobnr) / nb_jobs;
++-    const int slice_end = (frame->height * (jobnr + 1)) / nb_jobs;
++-    uint16_t *alpha = (uint16_t *)(frame->data[3] + slice_start * frame->linesize[3]);
++-    const uint16_t *luma = (const uint16_t *)(frame->data[0] + slice_start * frame->linesize[0]);
++-    const int so = s->so;
++-    const int w = s->white;
++-    const int b = s->black;
++-    const int m = s->max;
++-    int x, y;
++-
++-    for (y = slice_start; y < slice_end; y++) {
++-        for (x = 0; x < frame->width; x++) {
++-            if (luma[x] >= b && luma[x] <= w) {
++-                alpha[x] = 0;
++-            } else if (luma[x] > b - so && luma[x] < w + so) {
++-                if (luma[x] < b) {
++-                    alpha[x] = m - (luma[x] - b + so) * m / so;
++-                } else {
++-                    alpha[x] = (luma[x] - w) * m / so;
++-                }
+++    const int slice_start = ((int64_t)frame->height * jobnr) / nb_jobs;
+++    const int slice_end = ((int64_t)frame->height * (jobnr + 1)) / nb_jobs;
+++    uint8_t *alpha = frame->data[3] + (int64_t)slice_start * frame->linesize[3];
+++    const uint8_t *luma = frame->data[0] + (int64_t)slice_start * frame->linesize[0];
+++    const int so = s->so, w = s->white, b = s->black, m = s->max;
+++
+++    for (int y = slice_start; y < slice_end; y++) {
+++        for (int x = 0; x < frame->width; x++) {
+++            const int sample = AV_RN16(luma + 2 * (ptrdiff_t)x);
+++            int value;
+++            if (sample >= b && sample <= w) {
+++                value = 0;
+++            } else if (sample > b - so && sample < w + so) {
+++                if (sample < b)
+++                    value = m - (uint32_t)(sample - b + so) * m / so;
+++                else
+++                    value = (uint32_t)(sample - w) * m / so;
+++            } else {
+++                continue;
++             }
+++            AV_WN16(alpha + 2 * (ptrdiff_t)x, value);
++         }
++-        luma += frame->linesize[0] / 2;
++-        alpha += frame->linesize[3] / 2;
+++        luma += frame->linesize[0];
+++        alpha += frame->linesize[3];
++     }
++ 
++     return 0;
++@@ -112,13 +127,13 @@
++     int depth;
++ 
++     depth = desc->comp[0].depth;
+++    s->max = (1 << depth) - 1;
++     if (depth == 8) {
++         s->white = av_clip_uint8((s->threshold + s->tolerance) * 255);
++         s->black = av_clip_uint8((s->threshold - s->tolerance) * 255);
++         s->do_lumakey_slice = do_lumakey_slice8;
++         s->so = s->softness * 255;
++     } else {
++-        s->max = (1 << depth) - 1;
++         s->white = av_clip((s->threshold + s->tolerance) * s->max, 0, s->max);
++         s->black = av_clip((s->threshold - s->tolerance) * s->max, 0, s->max);
++         s->do_lumakey_slice = do_lumakey_slice16;
++@@ -134,9 +149,13 @@
++     LumakeyContext *s = ctx->priv;
++     int ret;
++ 
++-    if (ret = ff_filter_execute(ctx, s->do_lumakey_slice, frame, NULL,
++-                                FFMIN(frame->height, ff_filter_get_nb_threads(ctx))))
+++    ret = ff_filter_execute(ctx, s->do_lumakey_slice, frame, NULL,
+++                            lumakey_jobs(frame, (size_t)frame->width * (s->max > 255 ? 2 : 1),
+++                                         ff_filter_get_nb_threads(ctx)));
+++    if (ret) {
+++        av_frame_free(&frame);
++         return ret;
+++    }
++ 
++     return ff_filter_frame(ctx->outputs[0], frame);
++ }
+diff --git a/ports/ffmpeg/avfilter/lumakey/pixels.vive b/ports/ffmpeg/avfilter/lumakey/pixels.vive
+new file mode 100644
+index 000000000..9738a354a
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/lumakey/pixels.vive
+@@ -0,0 +1,72 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/plane_samples.vive
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/work_partition.vive
++
++proc lumakey_plane_rows in start:word capacity:word width:word rows:word stride:word valid?:word ok = valid err =
++  call byte_rows_within start capacity width rows stride valid ?
++  return ok
++end
++
++proc lumakey_slice in height:word job:word jobs:word first?:word stop?:word ok = first stop err =
++  call u32_work_partition height job jobs first stop ?
++  return ok
++end
++
++# 65536 means leave the existing alpha untouched, including at both soft edges.
++private proc alpha_for_luma in y:word black:word white:word soft:word maximum:word alpha?:word ok = alpha err =
++  locals distance:word product:word quotient:word remainder:word
++  lt y black -> below upper
++upper: le y white -> clear above
++clear: set alpha 0
++  return ok
++below: sub distance black y
++  lt distance soft else keep
++  sub distance soft distance
++  mul product distance maximum
++  divmod quotient remainder product soft ?
++  sub alpha maximum quotient
++  return ok
++above: sub distance y white
++  lt distance soft else keep
++  mul product distance maximum
++  divmod quotient remainder product soft ?
++  set alpha quotient
++  return ok
++keep: set alpha 65536
++  return ok
++end
++
++proc lumakey_row in luma:bytes alpha:mutbytes step:word big:word black:word white:word soft:word maximum:word ok = err =
++  locals at:word size:word y?:word value?:word
++  bytes.len size luma
++  set at 0
++pixel: lt at size else done
++  call plane_read_component luma at step big y ?
++  call alpha_for_luma y black white soft maximum value ?
++  eq value 65536 -> next write
++write: call plane_write_component alpha at step big value ?
++next: drop y
++  drop value
++  add at at step
++  jump pixel
++done: return ok
++end
++
++# With overlapping active rows, read and write one backing in display order.
++proc lumakey_shared_row in row:mutbytes luma_at:word alpha_at:word width:word step:word big:word black:word white:word soft:word maximum:word ok = err =
++  locals left:word y?:word value?:word
++  set left width
++pixel: eq left 0 -> done apply
++apply: call plane_read_component row luma_at step big y ?
++  call alpha_for_luma y black white soft maximum value ?
++  eq value 65536 -> next write
++write: call plane_write_component row alpha_at step big value ?
++next: drop y
++  drop value
++  add luma_at luma_at step
++  add alpha_at alpha_at step
++  sub left left 1
++  jump pixel
++done: return ok
++end

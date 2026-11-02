@@ -1,0 +1,504 @@
+diff --git a/ports/ffmpeg/avfilter/flow/three_rows.h b/ports/ffmpeg/avfilter/flow/three_rows.h
+new file mode 100644
+index 000000000..511ac22a8
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/three_rows.h
+@@ -0,0 +1,51 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_THREE_ROWS_H
++#define VIVE_FFMPEG_THREE_ROWS_H
++#define VIVE_PLANE_ROWS vive_byte_rows_within
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_video_rows.h>
++
++typedef bool (*ViveThreeRow)(const void *, const uint8_t *, const uint8_t *, const uint8_t *, uint8_t *, uint64_t);
++
++typedef struct ViveThreeRows {
++    const void *state;
++    VivePlaneView second[4], third[4];
++    ViveThreeRow render;
++    int mask;
++} ViveThreeRows;
++
++static bool ff_vive_three_row(const void *state, int p, const VivePlaneView *in,
++                              uint64_t y, uint8_t *dst, uint64_t bytes)
++{
++    const ViveThreeRows *rows = state;
++    const uint8_t *base = ff_vive_row_address(in, y);
++    if (!(rows->mask & (1 << p)))
++        return vive_byte_copy_into(base, bytes, dst, bytes);
++    return rows->render(rows->state, base, ff_vive_row_address(&rows->second[p], y),
++                        ff_vive_row_address(&rows->third[p], y), dst, bytes);
++}
++
++static inline bool ff_vive_three_input_rows(ViveFrameSyncEvent *event, uint64_t dst,
++                                            const int *widths, const int *heights, int planes,
++                                            int mask, ViveThreeRow render, uint64_t *code)
++{
++    FFFrameSync *fs = event->sync;
++    ViveThreeRows rows = { .state = fs->opaque, .mask = mask, .render = render };
++    for (int p = 0; p < planes; p++) {
++        if (!(mask & (1 << p)))
++            continue;
++        if (!ff_vive_project_plane(&rows.second[p], event->inputs[1], p, widths[p], heights[p], false) ||
++            !ff_vive_project_plane(&rows.third[p], event->inputs[2], p, widths[p], heights[p], false)) {
++            *code = (int64_t)AVERROR_INVALIDDATA;
++            return false;
++        }
++    }
++    int ret = ff_vive_apply_video_rows(fs->parent, event->inputs[0], (AVFrame *)(uintptr_t)dst,
++                                       widths, heights, planes, &rows, ff_vive_three_row, vive_u32_work_partition);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/freezedetect/build.py b/ports/ffmpeg/avfilter/freezedetect/build.py
+new file mode 100644
+index 000000000..d7d2b5eeb
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/freezedetect/build.py
+@@ -0,0 +1,11 @@
++"""Build the registered FFmpeg freeze detector."""
++from pathlib import Path
++
++from avfilter.flow.provider import link_library
++
++SOURCE = Path(__file__).with_name('freezedetect.vive')
++
++
++def library(out, native, cc, runtime):
++    return link_library(out, native, cc, runtime, SOURCE,
++                        ('freezedetect_activate', 'freezedetect_clear'), ('freeze_clock',), frames=True)
+diff --git a/ports/ffmpeg/avfilter/freezedetect/ffmpeg.patch b/ports/ffmpeg/avfilter/freezedetect/ffmpeg.patch
+new file mode 100644
+index 000000000..530e02e13
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/freezedetect/ffmpeg.patch
+@@ -0,0 +1,58 @@
++--- a/configure
+++++ b/configure
++@@ -179,4 +179,5 @@
++   --enable-filter=NAME     enable filter NAME
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-freezedetect use checked freeze events and retained frames [no]
++   --disable-filters        disable all filters
++ 
++@@ -2197,4 +2198,6 @@
++     avutil
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_freezedetect"
++ 
++ LICENSE_LIST="
++@@ -7021,4 +7024,6 @@
++ 
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_freezedetect && { require libvive_freezedetect vive_freezedetect.h vive_freeze_clock -lvive_freezedetect;
+++                                 avfilter_extralibs="$avfilter_extralibs libvive_freezedetect_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++ enabled avfoundation && check_apple_framework AVFoundation
++--- a/libavfilter/vf_freezedetect.c
+++++ b/libavfilter/vf_freezedetect.c
++@@ -22,4 +22,5 @@
++  */
++ 
+++#include "config.h"
++ #include "libavutil/imgutils.h"
++ #include "libavutil/opt.h"
++@@ -111,4 +112,5 @@
++ }
++ 
+++#if !CONFIG_LIBVIVE_FREEZEDETECT
++ static av_cold void uninit(AVFilterContext *ctx)
++ {
++@@ -116,4 +118,6 @@
++     av_frame_free(&s->reference_frame);
++ }
+++
+++#endif
++ 
++ static int is_frozen(FreezeDetectContext *s, AVFrame *reference, AVFrame *frame)
++@@ -142,4 +146,7 @@
++ }
++ 
+++#if CONFIG_LIBVIVE_FREEZEDETECT
+++#include <freezedetect_adapter.h>
+++#else
++ static int activate(AVFilterContext *ctx)
++ {
++@@ -211,4 +218,6 @@
++ }
++ 
+++#endif
+++
++ static const AVFilterPad freezedetect_inputs[] = {
++     {
+diff --git a/ports/ffmpeg/avfilter/freezedetect/freezedetect.vive b/ports/ffmpeg/avfilter/freezedetect/freezedetect.vive
+new file mode 100644
+index 000000000..392bc7326
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/freezedetect/freezedetect.vive
+@@ -0,0 +1,116 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# A frozen interval retains its first frame, even after a failed output.
++import ../flow/link_frames.vive
++import ../flow/link_status.vive
++
++private foreign trusted nounwind proc tick c ff_vive_freeze_tick in job:word ok = err =
++private foreign trusted nounwind proc measure c ff_vive_freeze_measure in job:word current:word old:word duration?:word threshold?:word similar?:word active?:word ok = duration threshold similar active err = duration threshold similar active
++private foreign trusted nounwind proc tag c ff_vive_freeze_tag in job:word frame:word old:word duration:word kind:word code?:word ok = err = code
++private foreign trusted nounwind proc remember c ff_vive_freeze_remember in job:word ok = err =
++private foreign trusted nounwind proc set_active c ff_vive_freeze_set_active in job:word active:word ok = err =
++
++# Use the reference PTS for monotonic timestamps. Missing or backwards PTS
++# use the frame distance and the input frame rate instead.
++proc freeze_clock in current:word old:word age:word ticks?:word by_frames?:word ok = ticks by_frames err =
++  locals now_key:word old_key:word
++  eq current 9223372036854775808 -> fallback test_old
++test_old: eq old 9223372036854775808 -> fallback compare
++compare: xor now_key current 9223372036854775808
++  xor old_key old 9223372036854775808
++  lt now_key old_key -> fallback timestamps
++timestamps: sub ticks current old
++  lt ticks 9223372036854775808 -> scaled saturated
++saturated: set ticks 9223372036854775807
++scaled: set by_frames 0
++  return ok
++fallback: set ticks age
++  set by_frames 1
++  return ok
++end
++
++private proc events in job:word frame:word old:word similar?:word next?:word code?:word ok = similar next err = code
++  locals duration?:word threshold?:word active?:word
++  call measure job frame old duration threshold similar active -> interval interval
++interval: lt duration 9223372036854775808 -> finite short
++finite: lt duration threshold -> short eligible
++short: set next active
++  return ok
++eligible: eq active 0 -> start end_test
++start: call tag job frame old duration 0 code else failed
++end_test: eq similar 0 -> elapsed commit
++elapsed: call tag job frame old duration 1 code else failed
++  call tag job frame old duration 2 code else failed
++commit: set next similar
++  return ok
++failed: drop similar
++  return err
++end
++
++private proc first in job:word vacant:VacantLinkFrame output:word frame:LinkFrame code?:word ok job output code err job output
++  locals held:ref<LinkFrame> raw?:word fresh:LinkFrame
++  ref.local held frame
++  call link_frame_address held raw -> clone clone
++clone: call link_clone_borrowed raw fresh code -> acquired refused
++acquired: drop held
++  call link_store_frame vacant fresh -> installed installed
++installed: call remember job -> send send
++send: call link_send_frame output frame code ?
++  return ok
++refused: drop held
++  call link_leave_frame_slot_empty vacant -> release release
++release: call link_drop_frame frame -> failed failed
++failed: return ok
++end
++
++private proc compare_frame in job:word vacant:VacantLinkFrame output:word frame:LinkFrame previous:LinkFrame code?:word ok job output code err job output
++  locals held:ref<LinkFrame> retained:ref<LinkFrame> raw?:word old?:word similar?:word active?:word fresh:LinkFrame
++  ref.local held frame
++  ref.local retained previous
++  call link_frame_address held raw -> prev prev
++prev: call link_frame_address retained old -> inspect inspect
++inspect: call events job raw old similar active code -> evaluated bad_event
++evaluated: drop retained
++  eq similar 0 -> replace keep
++keep: drop held
++  call link_store_frame vacant previous -> commit commit
++replace: call link_clone_borrowed raw fresh code -> acquired refused
++acquired: drop held
++  call link_drop_frame previous -> replace_slot replace_slot
++replace_slot: call link_store_frame vacant fresh -> reset reset
++reset: call remember job -> commit commit
++commit: call set_active job active -> send send
++send: call link_send_frame output frame code ?
++  return ok
++bad_event: drop retained
++refused: drop held
++  call link_store_frame vacant previous -> release release
++release: call link_drop_frame frame -> failed failed
++failed: return ok
++end
++
++proc freezedetect_activate in job:word input:word output:word slot:word pending:word code?:word ok = code err =
++  locals frame:LinkFrame previous:LinkFrame vacant:VacantLinkFrame result?:word
++  call link_forward_cancel input output -> done consume
++consume: call link_take_frame input frame result -> count no_frame
++count: call tick job -> reference reference
++reference: call link_take_stored_frame slot vacant previous -> existing empty
++existing: call compare_frame job vacant output frame previous code ?
++  return ok
++empty: call first job vacant output frame code ?
++  return ok
++no_frame: eq result 0 -> idle failed
++failed: set code result
++  return ok
++idle: call link_idle input output pending code ?
++  return ok
++done: set code 0
++  return ok
++end
++
++proc freezedetect_clear in slot:word ok = err =
++  locals previous:LinkFrame vacant:VacantLinkFrame
++  call link_take_stored_frame slot vacant previous -> release empty
++release: call link_drop_frame previous -> empty empty
++empty: call link_leave_frame_slot_empty vacant ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/freezedetect/freezedetect_adapter.h b/ports/ffmpeg/avfilter/freezedetect/freezedetect_adapter.h
+new file mode 100644
+index 000000000..ac70e86a1
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/freezedetect/freezedetect_adapter.h
+@@ -0,0 +1,78 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FREEZEDETECT_BODY
++#define VIVE_FREEZEDETECT_BODY <vive_freezedetect.h>
++#endif
++#include VIVE_FREEZEDETECT_BODY
++
++bool ff_vive_freeze_tick(uint64_t job)
++{
++    FreezeDetectContext *s = ((AVFilterContext *)(uintptr_t)job)->priv;
++    s->n++;
++    return true;
++}
++
++bool ff_vive_freeze_measure(uint64_t job, uint64_t current, uint64_t old,
++                            uint64_t *duration, uint64_t *threshold, uint64_t *similar, uint64_t *active)
++{
++    AVFilterContext *ctx = (AVFilterContext *)(uintptr_t)job;
++    FreezeDetectContext *s = ctx->priv;
++    AVFilterLink *input = ctx->inputs[0];
++    AVRational rate = ff_filter_link(input)->frame_rate;
++    AVFrame *frame = (AVFrame *)(uintptr_t)current, *reference = (AVFrame *)(uintptr_t)old;
++    uint64_t ticks, by_frames;
++    vive_freeze_clock(frame->pts, reference->pts, s->n - s->reference_n, &ticks, &by_frames);
++    *duration = by_frames && rate.num <= 0 ? 0 :
++        av_rescale_q((int64_t)ticks, by_frames ? av_inv_q(rate) : input->time_base, AV_TIME_BASE_Q);
++    *threshold = s->duration;
++    *similar = is_frozen(s, reference, frame);
++    *active = s->frozen;
++    return true;
++}
++
++bool ff_vive_freeze_tag(uint64_t job, uint64_t current, uint64_t old, uint64_t duration,
++                        uint64_t kind, uint64_t *code)
++{
++    static const char *const keys[] = { "lavfi.freezedetect.freeze_start",
++                                       "lavfi.freezedetect.freeze_duration",
++                                       "lavfi.freezedetect.freeze_end" };
++    AVFilterContext *ctx = (AVFilterContext *)(uintptr_t)job;
++    AVFrame *frame = (AVFrame *)(uintptr_t)current, *reference = (AVFrame *)(uintptr_t)old;
++    int64_t stamp = kind == 0 ? reference->pts : kind == 1 ? (int64_t)duration : frame->pts;
++    AVRational time_base = kind == 1 ? AV_TIME_BASE_Q : ctx->inputs[0]->time_base;
++    int ret = set_meta(ctx, frame, keys[kind], av_ts2timestr(stamp, &time_base));
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++bool ff_vive_freeze_remember(uint64_t job)
++{
++    FreezeDetectContext *s = ((AVFilterContext *)(uintptr_t)job)->priv;
++    s->reference_n = s->n;
++    return true;
++}
++
++bool ff_vive_freeze_set_active(uint64_t job, uint64_t active)
++{
++    FreezeDetectContext *s = ((AVFilterContext *)(uintptr_t)job)->priv;
++    s->frozen = active;
++    return true;
++}
++
++static int activate(AVFilterContext *ctx)
++{
++    FreezeDetectContext *s = ctx->priv;
++    uint64_t result;
++    if (!vive_freezedetect_activate((uintptr_t)ctx, (uintptr_t)ctx->inputs[0], (uintptr_t)ctx->outputs[0],
++                                    (uintptr_t)&s->reference_frame, FFERROR_NOT_READY, &result))
++        return AVERROR(EINVAL);
++    return (int)result;
++}
++
++static av_cold void uninit(AVFilterContext *ctx)
++{
++    FreezeDetectContext *s = ctx->priv;
++    vive_freezedetect_clear((uintptr_t)&s->reference_frame);
++}
+diff --git a/ports/ffmpeg/avfilter/freezedetect/native.patch b/ports/ffmpeg/avfilter/freezedetect/native.patch
+new file mode 100644
+index 000000000..91e00daf9
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/freezedetect/native.patch
+@@ -0,0 +1,133 @@
++--- a/libavfilter/scene_sad.c
+++++ b/libavfilter/scene_sad.c
++@@ -23,20 +23,14 @@
++ 
++ #include "scene_sad.h"
+++#include "libavutil/intreadwrite.h"
++ 
++ void ff_scene_sad16_c(SCENE_SAD_PARAMS)
++ {
++     uint64_t sad = 0;
++-    const uint16_t *src1w = (const uint16_t *)src1;
++-    const uint16_t *src2w = (const uint16_t *)src2;
++-    int x, y;
++-
++-    stride1 /= 2;
++-    stride2 /= 2;
++-
++-    for (y = 0; y < height; y++) {
++-        for (x = 0; x < width; x++)
++-            sad += FFABS(src1w[x] - src2w[x]);
++-        src1w += stride1;
++-        src2w += stride2;
+++    for (int y = 0; y < height; y++) {
+++        for (int x = 0; x < width; x++)
+++            sad += FFABS((int)AV_RN16(src1 + 2 * (ptrdiff_t)x) - (int)AV_RN16(src2 + 2 * (ptrdiff_t)x));
+++        src1 += stride1;
+++        src2 += stride2;
++     }
++     *sum = sad;
++--- a/libavfilter/x86/scene_sad_init.c
+++++ b/libavfilter/x86/scene_sad_init.c
++@@ -28,5 +28,6 @@
++     ptrdiff_t awidth = width & ~(MMSIZE - 1);                                 \
++     *sum = 0;                                                                 \
++-    ASM_FUNC_NAME(src1, stride1, src2, stride2, awidth, height, sad);         \
+++    if (awidth && height)                                                     \
+++        ASM_FUNC_NAME(src1, stride1, src2, stride2, awidth, height, sad);     \
++     for (int i = 0; i < MMSIZE / 8; i++)                                      \
++         *sum += sad[i];                                                       \
++@@ -44,5 +45,6 @@
++     ptrdiff_t bytes = (width << 1) & ~(MMSIZE - 1);                           \
++     *sum = 0;                                                                 \
++-    ASM_FUNC_NAME(src1, stride1, src2, stride2, bytes, height, sad);          \
+++    if (bytes && height)                                                      \
+++        ASM_FUNC_NAME(src1, stride1, src2, stride2, bytes, height, sad);      \
++     for (int i = 0; i < MMSIZE / 8; i++)                                      \
++         *sum += sad[i];                                                       \
++--- a/libavfilter/x86/scene_sad.asm
+++++ b/libavfilter/x86/scene_sad.asm
++@@ -42,5 +42,10 @@
++ %macro PSADQ 4 ; depth, dst, [src2], tmp
++ %if %1 == 8
+++%if mmsize == 16
+++        movu m2, %3
+++        psadbw %2, m2
+++%else
++         psadbw %2, %3
+++%endif
++ %else
++         psubw     %2, %3
++--- a/libavfilter/vf_freezedetect.c
+++++ b/libavfilter/vf_freezedetect.c
++@@ -101,5 +101,5 @@
++         ptrdiff_t line_size = av_image_get_linesize(inlink->format, inlink->w, plane);
++         s->width[plane] = line_size >> (s->bitdepth > 8);
++-        s->height[plane] = inlink->h >> ((plane == 1 || plane == 2) ? pix_desc->log2_chroma_h : 0);
+++        s->height[plane] = AV_CEIL_RSHIFT(inlink->h, (plane == 1 || plane == 2) ? pix_desc->log2_chroma_h : 0);
++     }
++ 
++@@ -158,5 +158,5 @@
++ 
++     if (frame) {
++-        int frozen = 0;
+++        int frozen = 0, next_frozen = s->frozen;
++         s->n++;
++ 
++@@ -166,27 +166,36 @@
++                 duration = l->frame_rate.num > 0 ? av_rescale_q(s->n - s->reference_n, av_inv_q(l->frame_rate), AV_TIME_BASE_Q) : 0;
++             else
++-                duration = av_rescale_q(frame->pts - s->reference_frame->pts, inlink->time_base, AV_TIME_BASE_Q);
+++                duration = av_rescale_q(av_sat_sub64(frame->pts, s->reference_frame->pts), inlink->time_base, AV_TIME_BASE_Q);
++ 
++             frozen = is_frozen(s, s->reference_frame, frame);
++             if (duration >= s->duration) {
++-                if (!s->frozen)
++-                    set_meta(ctx, frame, "lavfi.freezedetect.freeze_start", av_ts2timestr(s->reference_frame->pts, &inlink->time_base));
+++                if (!s->frozen) {
+++                    ret = set_meta(ctx, frame, "lavfi.freezedetect.freeze_start", av_ts2timestr(s->reference_frame->pts, &inlink->time_base));
+++                    if (ret < 0)
+++                        goto fail;
+++                }
++                 if (!frozen) {
++-                    set_meta(ctx, frame, "lavfi.freezedetect.freeze_duration", av_ts2timestr(duration, &AV_TIME_BASE_Q));
++-                    set_meta(ctx, frame, "lavfi.freezedetect.freeze_end", av_ts2timestr(frame->pts, &inlink->time_base));
+++                    ret = set_meta(ctx, frame, "lavfi.freezedetect.freeze_duration", av_ts2timestr(duration, &AV_TIME_BASE_Q));
+++                    if (ret < 0)
+++                        goto fail;
+++                    ret = set_meta(ctx, frame, "lavfi.freezedetect.freeze_end", av_ts2timestr(frame->pts, &inlink->time_base));
+++                    if (ret < 0)
+++                        goto fail;
++                 }
++-                s->frozen = frozen;
+++                next_frozen = frozen;
++             }
++         }
++ 
++         if (!frozen) {
+++            AVFrame *replacement = av_frame_clone(frame);
+++            if (!replacement) {
+++                ret = AVERROR(ENOMEM);
+++                goto fail;
+++            }
++             av_frame_free(&s->reference_frame);
++-            s->reference_frame = av_frame_clone(frame);
+++            s->reference_frame = replacement;
++             s->reference_n = s->n;
++-            if (!s->reference_frame) {
++-                av_frame_free(&frame);
++-                return AVERROR(ENOMEM);
++-            }
++         }
+++        s->frozen = next_frozen;
++         return ff_filter_frame(outlink, frame);
++     }
++@@ -196,4 +205,8 @@
++ 
++     return FFERROR_NOT_READY;
+++
+++fail:
+++    av_frame_free(&frame);
+++    return ret;
++ }
++ 
+diff --git a/ports/ffmpeg/avfilter/freezedetect/vive_freezedetect.h b/ports/ffmpeg/avfilter/freezedetect/vive_freezedetect.h
+new file mode 100644
+index 000000000..81274b9a4
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/freezedetect/vive_freezedetect.h
+@@ -0,0 +1,15 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_FREEZEDETECT_H
++#define VIVE_FFMPEG_FREEZEDETECT_H
++#include <stdbool.h>
++#include <stdint.h>
++#include "vive_link_frames.h"
++#include "vive_link_status.h"
++
++bool vive_freeze_clock(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_freeze_tick(uint64_t);
++bool ff_vive_freeze_measure(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_freeze_tag(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_freeze_remember(uint64_t);
++bool ff_vive_freeze_set_active(uint64_t, uint64_t);
++#endif

@@ -1,0 +1,536 @@
+diff --git a/core/std/signed_divmod.vive b/core/std/signed_divmod.vive
+index 5f5c63707..f7fd3c8a7 100644
+--- a/core/std/signed_divmod.vive
++++ b/core/std/signed_divmod.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Divide two signed 64-bit words toward zero. The remainder follows the
+ # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+diff --git a/ports/ffmpeg/avfilter/asetrate/asetrate.vive b/ports/ffmpeg/avfilter/asetrate/asetrate.vive
+new file mode 100644
+index 000000000..0ec07a484
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/asetrate/asetrate.vive
+@@ -0,0 +1,67 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Change the playback rate of existing audio without touching its sample buffer.
++import ../flow/link_frames.vive
++import ../../avutil/time/time.vive
++
++private foreign trusted nounwind proc offer_rate c ff_vive_asetrate_offer in config:word rate:word code?:word ok = code err =
++private foreign trusted nounwind proc set_frame_rate c ff_vive_asetrate_stamp in address:word rate:word pts?:word ok = pts err =
++
++proc rate_query in input:word output:word rate:word code?:word ok = code err =
++  locals all:word negative:word
++  set all 0
++  call offer_rate input all code ?
++  shr negative code 63
++  eq negative 0 else done
++  drop code
++  call offer_rate output rate code ?
++done: return ok
++end
++
++proc rate_config in num:word den:word source:word target:word out_num?:word out_den?:word rescale?:word warn?:word ok = out_num out_den rescale warn err =
++  locals largest:word numerator:word
++  eq num 1 else preserve
++  eq den source else preserve
++  set out_num 1
++  set out_den target
++  set rescale 0
++  set warn 0
++  return ok
++preserve: set out_num num
++  set out_den den
++  set rescale 1
++  select.lt largest source target target source
++  mul numerator num largest
++  select.lt warn den numerator 1 0
++  return ok
++end
++
++proc rate_pts in pts:word source:word target:word rescale:word out?:word ok = out err =
++  eq rescale 0 -> unchanged valid
++valid: eq pts 0x8000000000000000 -> unchanged scale
++scale: call av_rescale_rnd pts source target 5 out ?
++  return ok
++unchanged: set out pts
++  return ok
++end
++
++private proc frame_rate in frame:LinkFrame rate:word pts?:word ok frame rate pts err frame rate
++  locals held:ref<LinkFrame> addr?:word
++  ref.local held frame
++  call link_frame_address held addr -> stamp stamp
++stamp: call set_frame_rate addr rate pts -> ready fault
++ready: drop held
++  return ok
++fault: drop held
++  return err
++end
++
++proc rate_frame in output:word address:word source:word target:word rescale:word code?:word ok output source target rescale code err output source target rescale
++  locals frame:LinkFrame pts?:word when?:word
++  call link_adopt_frame address frame ?
++  call frame_rate frame target pts else dispose
++  call rate_pts pts source target rescale when else dispose
++  call link_send_frame_at output frame when code ?
++  return ok
++dispose: call link_drop_frame frame -> failed failed
++failed: return err
++end
+diff --git a/ports/ffmpeg/avfilter/asetrate/asetrate_adapter.h b/ports/ffmpeg/avfilter/asetrate/asetrate_adapter.h
+new file mode 100644
+index 000000000..13a0647a7
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/asetrate/asetrate_adapter.h
+@@ -0,0 +1,40 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_ASETRATE_BODY
++#define VIVE_ASETRATE_BODY <vive_asetrate.h>
++#endif
++#include VIVE_ASETRATE_BODY
++
++static int query_formats(const AVFilterContext *ctx, AVFilterFormatsConfig **in,
++                         AVFilterFormatsConfig **out)
++{
++    const ASetRateContext *state = ctx->priv;
++    uint64_t code;
++    return vive_rate_query((uintptr_t)in[0], (uintptr_t)out[0], state->sample_rate, &code)
++           ? (int)(int64_t)code : AVERROR_BUG;
++}
++
++static int config_props(AVFilterLink *out)
++{
++    AVFilterContext *ctx = out->src;
++    AVFilterLink *in = ctx->inputs[0];
++    ASetRateContext *state = ctx->priv;
++    uint64_t num, den, rescale, warn;
++    if (!vive_rate_config(in->time_base.num, in->time_base.den, in->sample_rate,
++                          out->sample_rate, &num, &den, &rescale, &warn))
++        return AVERROR_BUG;
++    out->time_base = (AVRational){ (int)num, (int)den };
++    state->rescale_pts = rescale;
++    if (warn)
++        av_log(ctx, AV_LOG_WARNING, "Time base is inaccurate\n");
++    return 0;
++}
++
++static int filter_frame(AVFilterLink *in, AVFrame *frame)
++{
++    AVFilterLink *out = in->dst->outputs[0];
++    ASetRateContext *state = in->dst->priv;
++    uint64_t code;
++    return vive_rate_frame((uintptr_t)out, (uintptr_t)frame, in->sample_rate,
++                           out->sample_rate, state->rescale_pts, &code)
++           ? (int)(int64_t)code : AVERROR_BUG;
++}
+diff --git a/ports/ffmpeg/avfilter/asetrate/build.py b/ports/ffmpeg/avfilter/asetrate/build.py
+new file mode 100644
+index 000000000..ce78fb8ff
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/asetrate/build.py
+@@ -0,0 +1,10 @@
++"""Compile the FFmpeg sample-rate negotiation, timestamp, and frame callback."""
++from pathlib import Path
++from avfilter.flow.provider import link_library
++
++SOURCE = Path(__file__).with_name('asetrate.vive')
++ENTRY = ('rate_query', 'rate_config', 'rate_frame')
++
++
++def library(out, native, cc, runtime):
++    return link_library(out, native, cc, runtime, SOURCE, ENTRY, ENTRY, frames=True)
+diff --git a/ports/ffmpeg/avfilter/asetrate/ffmpeg.patch b/ports/ffmpeg/avfilter/asetrate/ffmpeg.patch
+new file mode 100644
+index 000000000..2f89cae74
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/asetrate/ffmpeg.patch
+@@ -0,0 +1,37 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-asetrate    use checked sample-rate and timestamp changes [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_asetrate"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_asetrate && { require libvive_asetrate vive_asetrate.h vive_rate_config -lvive_asetrate;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_asetrate_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/af_asetrate.c
+++++ b/libavfilter/af_asetrate.c
++@@ -47,6 +47,9 @@
++ 
++ AVFILTER_DEFINE_CLASS(asetrate);
++ 
+++#if CONFIG_LIBVIVE_ASETRATE
+++#include <asetrate_adapter.h>
+++#else
++ static av_cold int query_formats(const AVFilterContext *ctx,
++                                  AVFilterFormatsConfig **cfg_in,
++                                  AVFilterFormatsConfig **cfg_out)
++@@ -96,6 +99,8 @@
++     return ff_filter_frame(outlink, frame);
++ }
++ 
+++#endif
+++
++ static const AVFilterPad asetrate_inputs[] = {
++     {
++         .name         = "default",
+diff --git a/ports/ffmpeg/avfilter/asetrate/native.patch b/ports/ffmpeg/avfilter/asetrate/native.patch
+new file mode 100644
+index 000000000..2ebfdd675
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/asetrate/native.patch
+@@ -0,0 +1,19 @@
++--- a/libavfilter/af_asetrate.c
+++++ b/libavfilter/af_asetrate.c
++@@ -71,6 +71,7 @@
++     int inrate = inlink->sample_rate;
++ 
++     if (intb.num == 1 && intb.den == inrate) {
+++        sr->rescale_pts = 0;
++         outlink->time_base.num = 1;
++         outlink->time_base.den = outlink->sample_rate;
++     } else {
++@@ -89,7 +90,7 @@
++     AVFilterLink *outlink = ctx->outputs[0];
++ 
++     frame->sample_rate = outlink->sample_rate;
++-    if (sr->rescale_pts)
+++    if (sr->rescale_pts && frame->pts != AV_NOPTS_VALUE)
++         frame->pts = av_rescale(frame->pts, inlink->sample_rate,
++                                            outlink->sample_rate);
++     return ff_filter_frame(outlink, frame);
+diff --git a/ports/ffmpeg/avfilter/asetrate/vive_asetrate.h b/ports/ffmpeg/avfilter/asetrate/vive_asetrate.h
+new file mode 100644
+index 000000000..ec08bf3a6
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/asetrate/vive_asetrate.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_ASETRATE_H
++#define VIVE_ASETRATE_H
++#include <stdbool.h>
++#include <stdint.h>
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++
++static inline bool ff_vive_asetrate_offer(uint64_t raw, uint64_t rate, uint64_t *code)
++{
++    AVFilterFormatsConfig *cfg = (AVFilterFormatsConfig *)(uintptr_t)raw;
++    int values[] = { (int)rate, -1 };
++    AVFilterFormats *list = rate ? ff_make_format_list(values) : ff_all_samplerates();
++    *code = (int64_t)ff_formats_ref(list, &cfg->samplerates);
++    return true;
++}
++
++static inline bool ff_vive_asetrate_stamp(uint64_t raw, uint64_t rate, uint64_t *pts)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)raw;
++    *pts = frame->pts;
++    frame->sample_rate = rate;
++    return true;
++}
++#else
++bool vive_rate_query(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_rate_config(uint64_t, uint64_t, uint64_t, uint64_t,
++                      uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_rate_frame(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_asetrate_offer(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_asetrate_stamp(uint64_t, uint64_t, uint64_t *);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avutil/rational/reduce.vive b/ports/ffmpeg/avutil/rational/reduce.vive
+index b283b67f1..99dbcfad2 100644
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -1,29 +1,12 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+ # See ../../upstream/licenses/COPYING.LGPLv2.1.
+-
+-# C's signed quotient rounds towards zero. A word retains the magnitude of
+-# INT64_MIN without invoking a signed negation in the native adapter.
+-private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
+-  locals am:word bm:word n:word d:word sign:word
+-  sar am a 63 64
+-  sar bm b 63 64
+-  xor n a am
+-  sub n n am
+-  xor d b bm
+-  sub d d bm
+-  divmod q r n d ?
+-  xor sign am bm
+-  xor q q sign
+-  sub q q sign
+-  xor r r am
+-  sub r r am
+-  return ok
+-end
++import storage
++import ../../../../core/std/signed_divmod.vive
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+-private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++proc rat_gcd in a:word b:word g?:word ok = g err =
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -34,16 +17,42 @@ absolute:
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
+   return ok
++one:
++  set g 1
++  return ok
+ take_a:
+   set g a
+   return ok
+@@ -68,13 +77,32 @@ proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok =
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
+-  call rat_divmod n p quo residue ?
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
++  call signed_divmod n p quo residue ?
+   set n quo
+   drop quo
+   drop residue
+-  call rat_divmod d p quo residue ?
++  call signed_divmod d p quo residue ?
+   set d quo
+   drop quo
+   drop residue
+@@ -95,7 +123,7 @@ approximate:
+ convergent:
+   eq d 0 -> best step
+ step:
+-  call rat_divmod n d quo residue ?
++  call signed_divmod n d quo residue ?
+   set q quo
+   drop quo
+   set rem residue
+@@ -122,7 +150,7 @@ limit:
+   eq curN 0 -> limit_den limit_num
+ limit_num:
+   sub scratch max oldN
+-  call rat_divmod scratch curN quo residue ?
++  call signed_divmod scratch curN quo residue ?
+   set cap quo
+   drop quo
+   drop residue
+@@ -130,7 +158,7 @@ limit_den:
+   eq curD 0 -> choose den_cap
+ den_cap:
+   sub scratch max oldD
+-  call rat_divmod scratch curD quo residue ?
++  call signed_divmod scratch curD quo residue ?
+   set bound quo
+   drop quo
+   drop residue
+@@ -169,10 +197,21 @@ end
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+-  call rat_divmod ad g q rem ?
++  call signed_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+diff --git a/ports/ffmpeg/avutil/time/time.vive b/ports/ffmpeg/avutil/time/time.vive
+index 91e77723b..387113d26 100644
+--- a/ports/ffmpeg/avutil/time/time.vive
++++ b/ports/ffmpeg/avutil/time/time.vive
+@@ -1,8 +1,8 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
+ # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ import ../rational/reduce.vive
+-import ../../../../core/std/signed_arithmetic.vive
+ 
+ private proc i32 in x:word out?:word ok = out err =
+   shl out x 32
+@@ -229,6 +229,20 @@ end
+ 
+ # Check the signed intermediates used by the stateful functions. The two-word
+ # rescale above handles its own sentinel as part of the published FFmpeg API.
++private proc signed_add in a:word b:word out?:word ok = out err =
++  locals sum:word ab:word ax:word
++  add sum a b
++  xor ab a b
++  shr ab ab 63
++  eq ab 1 -> valid same_sign
++same_sign:
++  xor ax a sum
++  le ax 9223372036854775807 ?
++valid:
++  set out sum
++  return ok
++end
++
+ private proc signed_sub in a:word b:word out?:word ok = out err =
+   locals diff:word ab:word ax:word
+   sub diff a b
+@@ -242,6 +256,19 @@ valid:
+   return ok
+ end
+ 
++private proc saturated_add in a:word b:word out?:word ok = out err =
++  call signed_add a b out -> done clamp
++clamp:
++  lt a 9223372036854775808 -> high low
++high:
++  set out 9223372036854775807
++  return ok
++low:
++  set out 9223372036854775808
++done:
++  return ok
++end
++
+ proc av_add_stable in tn:word td:word ts:word inum:word iden:word inc:word out?:word ok = out err =
+   locals n:word d:word m:word scale:word ma:word da:word q:word rem:word sign:word limit:word less:word smaller:word near:word old:word oldTs:word next:word offset:word
+   eq inc 1 -> original multiply
+@@ -289,7 +316,7 @@ advance:
+   add old old 1
+   call av_rescale_q_rnd old n d tn td near next ?
+   call signed_sub ts oldTs offset ?
+-  call i64_saturating_add next offset out ?
++  call saturated_add next offset out ?
+   return ok
+ unchanged:
+   set out ts
+@@ -315,7 +342,7 @@ scales:
+   eq less 0 -> simple bounds
+ simple:
+   call av_rescale_q_rnd ts inum iden fn fd near base ?
+-  call i64_checked_add base dur next ?
++  call signed_add base dur next ?
+   call av_rescale_q_rnd ts inum iden onum oden near published ?
+   jump done
+ bounds:
+@@ -323,22 +350,22 @@ bounds:
+   set down 2
+   set up 3
+   set copy ts
+-  call i64_checked_add ts copy twice ?
++  call signed_add ts copy twice ?
+   call signed_sub twice one early ?
+-  call i64_checked_add twice one late ?
++  call signed_add twice one late ?
+   call av_rescale_q_rnd early inum iden fn fd down a ?
+   sar a a 1 64
+   call av_rescale_q_rnd late inum iden fn fd up rounded ?
+-  call i64_checked_add rounded one plus ?
++  call signed_add rounded one plus ?
+   sar b plus 1 64
+   set copy a
+-  call i64_checked_add a copy lowTwice ?
++  call signed_add a copy lowTwice ?
+   call signed_sub lowTwice b lo ?
+   call signed_less last lo below ?
+   eq below 1 -> simple upper
+ upper:
+   set copy b
+-  call i64_checked_add b copy highTwice ?
++  call signed_add b copy highTwice ?
+   call signed_sub highTwice a hi ?
+   call signed_less hi last above ?
+   eq above 1 -> simple clip
+@@ -359,7 +386,7 @@ at_b:
+ inside:
+   set pos last
+ clipped:
+-  call i64_checked_add pos dur next ?
++  call signed_add pos dur next ?
+   call av_rescale_q_rnd pos fn fd onum oden near published ?
+ done:
+   set out published

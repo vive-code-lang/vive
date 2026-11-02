@@ -1,0 +1,1052 @@
+diff --git a/core/std/ieee_bits.vive b/core/std/ieee_bits.vive
+index 295619e8d..ea686380b 100644
+--- a/core/std/ieee_bits.vive
++++ b/core/std/ieee_bits.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Classify the low 32 bits as a binary32 encoding. The upper word bits are ignored.
+ proc f32_bits_is_finite in bits:word yes?:word ok = yes err =
+@@ -15,24 +16,3 @@ proc f64_bits_is_finite in bits:word yes?:word ok = yes err =
+   select.eq yes exponent 9218868437227405312 0 1
+   return ok
+ end
+-
+-# Finite magnitudes are ordered as unsigned words. Negative encodings reverse
+-# that order. Both zero encodings compare equal and neither NaN compares true.
+-proc f64_bits_ge in left:word right:word yes?:word ok = yes err =
+-  locals a:word b:word
+-  and a left 0x7fffffffffffffff
+-  lt 0x7ff0000000000000 a -> miss right_nan
+-right_nan: and b right 0x7fffffffffffffff
+-  lt 0x7ff0000000000000 b -> miss zeros
+-zeros: or a a b
+-  eq a 0 -> hit sign
+-sign: lt left 0x8000000000000000 -> positive negative
+-positive: lt right 0x8000000000000000 -> ascending hit
+-negative: lt right 0x8000000000000000 -> miss descending
+-ascending: lt left right -> miss hit
+-descending: lt right left -> miss hit
+-hit: set yes 1
+-  return ok
+-miss: set yes 0
+-  return ok
+-end
+diff --git a/ports/ffmpeg/avfilter/biquads/finite.vive b/ports/ffmpeg/avfilter/biquads/finite.vive
+index 414d5cd47..7cd02740f 100644
+--- a/ports/ffmpeg/avfilter/biquads/finite.vive
++++ b/ports/ffmpeg/avfilter/biquads/finite.vive
+@@ -1,18 +1,20 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import sample_io.vive
++import ../../../../core/std/ieee_bits.vive
+ 
+ # Different native builds choose different NaN payloads when both operands
+ # are NaNs. Check the active samples and histories before modifying either.
+ private proc finite_span in data:bytes length:word stride:word big:word ok = err =
+-  locals at:word bits:word
++  locals at:word bits:word finite:word
+   set at 0
+   eq stride 8 -> wide narrow
+ wide:
+   eq at length -> done read64
+ read64:
+   call read_u64_order data at big bits ?
+-  and bits bits 0x7ff0000000000000
+-  lt bits 0x7ff0000000000000 ?
++  call f64_bits_is_finite bits finite ?
++  eq finite 1 ?
++  drop finite
+   drop bits
+   add at at 8
+   jump wide
+@@ -20,8 +22,9 @@ narrow:
+   eq at length -> done read32
+ read32:
+   call read_u32_order data at big bits ?
+-  and bits bits 0x7f800000
+-  lt bits 0x7f800000 ?
++  call f32_bits_is_finite bits finite ?
++  eq finite 1 ?
++  drop finite
+   drop bits
+   add at at 4
+   jump narrow
+diff --git a/ports/ffmpeg/avfilter/biquads/sample_io.vive b/ports/ffmpeg/avfilter/biquads/sample_io.vive
+index 777451b7e..d8c008fd2 100644
+--- a/ports/ffmpeg/avfilter/biquads/sample_io.vive
++++ b/ports/ffmpeg/avfilter/biquads/sample_io.vive
+@@ -1,18 +1,2 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import ../../../../core/std/byte_io.vive
+-
+-proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u64le ?
+-  return ok
+-network: bytes.read value src offset u64be ?
+-  return ok
+-end
+-
+-proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
+-  eq big 0 -> little network
+-little: bytes.write dst offset u64le value ?
+-  return ok
+-network: bytes.write dst offset u64be value ?
+-  return ok
+-end
+diff --git a/ports/ffmpeg/avfilter/supercut/build.py b/ports/ffmpeg/avfilter/supercut/build.py
+new file mode 100644
+index 000000000..6d8a46f93
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/build.py
+@@ -0,0 +1,22 @@
++"""Issue the checked planar sections for FFmpeg's four high-order audio filters."""
++from pathlib import Path
++
++from bsf import annexb_build
++
++HERE = Path(__file__).resolve().parent
++SECTIONS = ("supercut_section_f32", "supercut_section_f64")
++FRAMES = ("supercut_frame", "supercut_config", "supercut_uninit", "supercut_command")
++POLES = ("supercut_pole_factors",)
++CUTOFF = ("supercut_cutoff_coefficients",)
++ROOTS = SECTIONS + FRAMES + POLES + CUTOFF
++
++
++def library(out, native, cc, runtime):
++    return annexb_build.library(
++        HERE, out, runtime.parent, native, cc,
++        ("-fno-fast-math", "-frounding-math", "-ffp-contract=off"), False,
++        {"cascade.vive": SECTIONS, "frames.vive": FRAMES, "poles.vive": POLES,
++         "single_cutoff.vive": CUTOFF}, "supercut.h", "VIVE_SUPERCUT_LOCAL",
++        extra_headers=(HERE / "supercut_frame_io.h",),
++        trusted_imports={"single_cutoff.vive": ("poles.vive",)},
++    )
+diff --git a/ports/ffmpeg/avfilter/supercut/cascade.vive b/ports/ffmpeg/avfilter/supercut/cascade.vive
+new file mode 100644
+index 000000000..848311885
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/cascade.vive
+@@ -0,0 +1,158 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../biquads/finite.vive
++
++private proc supercut_scalar in bits:word width:word ok = err =
++  locals yes:word
++  eq width 8 -> wide narrow
++wide: call f64_bits_is_finite bits yes ?
++  eq yes 1 ?
++  return ok
++narrow: le bits 4294967295 ?
++  call f32_bits_is_finite bits yes ?
++  eq yes 1 ?
++  return ok
++end
++
++# Validate the complete section before modifying either destination or history.
++private proc supercut_prepare in src:bytes dst:bytes history:bytes a1:word a2:word b0:word b1:word b2:word level:word first:word big:word width:word n:word separate:word ok = err =
++  locals size:word mask:word delays:word
++  sub mask width 1
++  and size n mask
++  eq size 0 ?
++  bytes.len delays history
++  add size width width
++  eq size delays ?
++  le first 1 ?
++  eq separate 0 -> values separate_input
++separate_input: eq separate n ?
++values:
++  call supercut_scalar a1 width ?
++  call supercut_scalar a2 width ?
++  call supercut_scalar b0 width ?
++  call supercut_scalar b1 width ?
++  call supercut_scalar b2 width ?
++  call supercut_scalar level 8 ?
++  call biquad_finite_row src dst history n delays width big ?
++  return ok
++end
++
++# Match the native f32 accumulation order and keep both delays in registers.
++proc supercut_section_f32 in src:bytes dst:mutbytes history:mutbytes aa1:word aa2:word bb0:word bb1:word bb2:word gain:word first:word big:word ok = err =
++  locals n:word separate:word at:word raw:word out:word a1:f32 a2:f32 b0:f32 b1:f32 b2:f32 x:f32 y:f32 w0:f32 w1:f32 t:f32 m:f32 level:f64 wide:f64
++  bytes.len n dst
++  bytes.len separate src
++  call supercut_prepare src dst history aa1 aa2 bb0 bb1 bb2 gain first big 4 n separate ?
++  fp.from_bits a1 aa1 ?
++  fp.from_bits a2 aa2 ?
++  fp.from_bits b0 bb0 ?
++  fp.from_bits b1 bb1 ?
++  fp.from_bits b2 bb2 ?
++  fp.from_bits level gain
++  call read_u32_order history 0 big raw ?
++  fp.from_bits w0 raw ?
++  drop raw
++  call read_u32_order history 4 big raw ?
++  fp.from_bits w1 raw ?
++  drop raw
++  set at 0
++loop:
++  lt at n -> read save
++read:
++  eq separate 0 -> inplace copied
++inplace: call read_u32_order dst at big raw ?
++  jump decode
++copied: call read_u32_order src at big raw ?
++decode:
++  fp.from_bits x raw ?
++  eq first 0 -> apply scale
++scale:
++  fp.convert wide x
++  fp.mul wide wide level
++  fp.convert x wide
++  drop wide
++apply:
++  fp.mul y x b0
++  fp.add y y w0
++  fp.mul t b1 x
++  fp.add t t w1
++  fp.mul m a1 y
++  fp.add w0 t m
++  fp.mul t b2 x
++  fp.mul m a2 y
++  fp.add w1 t m
++  fp.bits out y
++  call write_u32_order dst at big out ?
++  drop raw
++  drop out
++  drop x
++  drop y
++  drop t
++  drop m
++  add at at 4
++  jump loop
++save:
++  fp.bits out w0
++  call write_u32_order history 0 big out ?
++  fp.bits out w1
++  call write_u32_order history 4 big out ?
++  return ok
++end
++
++# Match the native f64 accumulation order and keep both delays in registers.
++proc supercut_section_f64 in src:bytes dst:mutbytes history:mutbytes aa1:word aa2:word bb0:word bb1:word bb2:word gain:word first:word big:word ok = err =
++  locals n:word separate:word at:word raw:word out:word a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 x:f64 y:f64 w0:f64 w1:f64 t:f64 m:f64 level:f64
++  bytes.len n dst
++  bytes.len separate src
++  call supercut_prepare src dst history aa1 aa2 bb0 bb1 bb2 gain first big 8 n separate ?
++  fp.from_bits a1 aa1
++  fp.from_bits a2 aa2
++  fp.from_bits b0 bb0
++  fp.from_bits b1 bb1
++  fp.from_bits b2 bb2
++  fp.from_bits level gain
++  call read_u64_order history 0 big raw ?
++  fp.from_bits w0 raw
++  drop raw
++  call read_u64_order history 8 big raw ?
++  fp.from_bits w1 raw
++  drop raw
++  set at 0
++loop:
++  lt at n -> read save
++read:
++  eq separate 0 -> inplace copied
++inplace: call read_u64_order dst at big raw ?
++  jump decode
++copied: call read_u64_order src at big raw ?
++decode:
++  fp.from_bits x raw
++  eq first 0 -> apply scale
++scale:
++  fp.mul x x level
++apply:
++  fp.mul y x b0
++  fp.add y y w0
++  fp.mul t b1 x
++  fp.add t t w1
++  fp.mul m a1 y
++  fp.add w0 t m
++  fp.mul t b2 x
++  fp.mul m a2 y
++  fp.add w1 t m
++  fp.bits out y
++  call write_u64_order dst at big out ?
++  drop raw
++  drop out
++  drop x
++  drop y
++  drop t
++  drop m
++  add at at 8
++  jump loop
++save:
++  fp.bits out w0
++  call write_u64_order history 0 big out ?
++  fp.bits out w1
++  call write_u64_order history 8 big out ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/supercut/ffmpeg.patch b/ports/ffmpeg/avfilter/supercut/ffmpeg.patch
+new file mode 100644
+index 000000000..26942640d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/ffmpeg.patch
+@@ -0,0 +1,159 @@
++--- a/configure
+++++ b/configure
++@@ -279,4 +279,5 @@
++   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++   --enable-libsoxr         enable Include libsoxr resampling [no]
+++  --enable-libvive-supercut use checked high-order audio filter sections [no]
++   --enable-libspeex        enable Speex de/encoding via libspeex [no]
++   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++@@ -2086,4 +2087,5 @@
++     libsnappy
++     libsoxr
+++    libvive_supercut
++     libspeex
++     libsrt
++@@ -7372,4 +7374,8 @@
++ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+++enabled libvive_supercut && { enabled x86_64 || die "--enable-libvive-supercut requires x86-64";
+++                              test_cpp_condition stddef.h 'defined(__clang__) && !defined(__FMA__)' || die "--enable-libvive-supercut requires Clang without target FMA";
+++                              require libvive_supercut supercut.h vive_supercut_section_f32 "-lvive_supercut $libm_extralibs";
+++                              avfilter_extralibs="$avfilter_extralibs libvive_supercut_extralibs"; }
++ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
++ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
++--- a/libavfilter/af_asupercut.c
+++++ b/libavfilter/af_asupercut.c
++@@ -27,4 +27,10 @@
++ #include "filters.h"
++ 
+++#if CONFIG_LIBVIVE_SUPERCUT
+++#include "supercut_adapter.h"
+++#else
+++#define VIVE_SUPERCUT_SECTION(name, ...) 0
+++#endif
+++
++ typedef struct BiquadCoeffs {
++     double a1, a2;
++@@ -60,6 +66,54 @@
++ }
++ 
+++#if CONFIG_LIBVIVE_SUPERCUT
+++bool ff_vive_supercut_cos(uint64_t angle, uint64_t *cosine)
+++{
+++    *cosine = av_double2int(cos(av_int2double(angle)));
+++    return true;
+++}
+++
+++bool ff_vive_supercut_tan(uint64_t angle, uint64_t *tangent)
+++{
+++    *tangent = av_double2int(tan(av_int2double(angle)));
+++    return true;
+++}
+++
+++static int supercut_single_config(AVFilterContext *ctx)
+++{
+++    ASuperCutContext *s = ctx->priv;
+++    int sub = !strcmp(ctx->filter->name, "asubcut");
+++    BiquadCoeffs rows[10];
+++    double q[10];
+++    uint64_t bypass, count;
+++
+++    if (!sub && strcmp(ctx->filter->name, "asupercut"))
+++        return 0;
+++    if (!vive_supercut_cutoff_coefficients((uint8_t *)rows, sizeof(rows), (uint8_t *)q, sizeof(q),
+++                                           av_double2int(s->cutoff), ctx->inputs[0]->sample_rate,
+++                                           s->order, sub, HAVE_BIGENDIAN, &bypass, &count))
+++        return 0;
+++    s->bypass = bypass;
+++    if (!bypass) {
+++        s->filter_count = count;
+++        memcpy(s->coeffs, rows, count * sizeof(*rows));
+++    }
+++    return 1;
+++}
+++
+++static void supercut_q_factors(int n, double *q)
+++{
+++    if (!vive_supercut_pole_factors((uint8_t *)q, (n / 2) * sizeof(*q), n, HAVE_BIGENDIAN))
+++        calc_q_factors(n, q);
+++}
+++#else
+++#define supercut_q_factors calc_q_factors
+++#endif
+++
++ static int get_coeffs(AVFilterContext *ctx)
++ {
+++#if CONFIG_LIBVIVE_SUPERCUT
+++    if (supercut_single_config(ctx))
+++        return 0;
+++#endif
++     ASuperCutContext *s = ctx->priv;
++     AVFilterLink *inlink = ctx->inputs[0];
++@@ -75,5 +129,5 @@
++         s->filter_count = s->order / 2 + (s->order & 1);
++ 
++-        calc_q_factors(s->order, q);
+++        supercut_q_factors(s->order, q);
++ 
++         if (s->order & 1) {
++@@ -102,5 +156,5 @@
++         s->filter_count = s->order / 2 + (s->order & 1);
++ 
++-        calc_q_factors(s->order, q);
+++        supercut_q_factors(s->order, q);
++ 
++         if (s->order & 1) {
++@@ -228,4 +282,7 @@
++             type *w = ((type *)s->w->extended_data[ch]) + b * 2;    \
++                                                                     \
+++            if (VIVE_SUPERCUT_SECTION(name, src, dst, w, in->nb_samples,\
+++                                      b, level, a1, a2, b0, b1, b2))\
+++                continue;                                           \
++             for (int n = 0; n < in->nb_samples; n++) {              \
++                 type sin = b ? dst[n] : src[n] * level;             \
++@@ -246,4 +303,8 @@
++ FILTER(dblp, double)
++ 
+++#if CONFIG_LIBVIVE_SUPERCUT
+++#include "supercut_frame_io.h"
+++#endif
+++
++ static int config_input(AVFilterLink *inlink)
++ {
++@@ -256,4 +317,8 @@
++     }
++ 
+++#if CONFIG_LIBVIVE_SUPERCUT
+++    uint64_t why;
+++    return vive_supercut_config((uintptr_t)inlink, (uintptr_t)ctx, &why) ? -(int64_t)why : AVERROR_BUG;
+++#endif
++     s->w = ff_get_audio_buffer(inlink, 2 * 10);
++     if (!s->w)
++@@ -271,4 +336,8 @@
++     AVFrame *out;
++ 
+++#if CONFIG_LIBVIVE_SUPERCUT
+++    uint64_t why;
+++    return vive_supercut_frame((uintptr_t)inlink, (uintptr_t)in, s->bypass, &why) ? -(int64_t)why : AVERROR_BUG;
+++#endif
++     if (s->bypass)
++         return ff_filter_frame(outlink, in);
++@@ -299,4 +368,9 @@
++     int ret;
++ 
+++#if CONFIG_LIBVIVE_SUPERCUT
+++    uint64_t why;
+++    return vive_supercut_command((uintptr_t)ctx, (uintptr_t)cmd, (uintptr_t)args, (uintptr_t)res,
+++                                res_len, flags, &why) ? -(int64_t)why : AVERROR_BUG;
+++#endif
++     ret = ff_filter_process_command(ctx, cmd, args, res, res_len, flags);
++     if (ret < 0)
++@@ -310,4 +384,8 @@
++     ASuperCutContext *s = ctx->priv;
++ 
+++#if CONFIG_LIBVIVE_SUPERCUT
+++    vive_supercut_uninit((uintptr_t)ctx);
+++    return;
+++#endif
++     av_frame_free(&s->w);
++ }
+diff --git a/ports/ffmpeg/avfilter/supercut/frames.vive b/ports/ffmpeg/avfilter/supercut/frames.vive
+new file mode 100644
+index 000000000..25ef9affc
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/frames.vive
+@@ -0,0 +1,105 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource SupercutFrame shell:word
++
++private foreign trusted nounwind proc owned_free c vscut_free in raw:word ok = err =
++private foreign trusted nounwind proc owned_forward c vscut_forward in link:word raw:word why?:word ok = why err =
++private foreign trusted nounwind proc can_reuse c vscut_writable in raw:word writable?:word ok = writable err =
++private foreign trusted nounwind proc new_output c vscut_output in link:word input:word out?:word why?:word ok = out err = why
++private foreign trusted nounwind proc apply_channels c vscut_channels in link:word input:word output:word ok = err =
++private foreign trusted nounwind proc new_history c vscut_new_history in link:word out?:word why?:word ok = out err = why
++private foreign trusted nounwind proc enter_history c vscut_enter_history in ctx:word raw:word ok = err =
++private foreign trusted nounwind proc take_history c vscut_take_history in ctx:word raw?:word ok = raw err =
++private foreign trusted nounwind proc coefficients c vscut_coefficients in ctx:word why?:word ok = why err =
++private foreign trusted nounwind proc change c vscut_change in ctx:word command:word args:word result:word length:word flags:word why?:word ok = err = why
++
++private proc release in frame:SupercutFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call owned_free raw -> done done
++done: return ok
++end
++
++private proc forward in link:word frame:SupercutFrame why?:word ok link why err link
++  locals raw:word
++  unpack frame raw
++  call owned_forward link raw why ?
++  return ok
++end
++
++# A retained input needs its own output. A writable or bypassed frame is
++# forwarded as its original owner and never passed to the release callback.
++proc supercut_frame in link:word input:word bypass:word result?:word ok = result err =
++  locals original:SupercutFrame replacement:SupercutFrame raw:word out:word writable:word why:word
++  set raw input
++  pack original raw
++  eq bypass 0 -> check send_original
++check:
++  call can_reuse input writable else abort_original
++  eq writable 0 -> allocate inplace
++inplace:
++  call apply_channels link input input else abort_original
++send_original:
++  call forward link original result ?
++  return ok
++allocate:
++  call new_output link input out why -> copied allocation_failed
++allocation_failed:
++  call release original -> failed_status failed_status
++failed_status:
++  set result why
++  return ok
++copied:
++  set raw out
++  pack replacement raw
++  call apply_channels link input out else abort_both
++  call release original -> send_copy send_copy
++send_copy:
++  call forward link replacement result ?
++  return ok
++abort_both:
++  call release replacement -> abort_original abort_original
++abort_original:
++  call release original -> refused refused
++refused: return err
++end
++
++private proc retain_history in ctx:word frame:SupercutFrame ok ctx err ctx
++  locals raw:word
++  unpack frame raw
++  call enter_history ctx raw ?
++  return ok
++end
++
++proc supercut_config in link:word ctx:word result?:word ok = result err =
++  locals raw:word history:SupercutFrame why:word
++  call new_history link raw why -> created failure
++failure:
++  set result why
++  return ok
++created:
++  pack history raw
++  call retain_history ctx history ?
++  call coefficients ctx result ?
++  return ok
++end
++
++proc supercut_uninit in ctx:word ok = err =
++  locals raw:word history:SupercutFrame
++  call take_history ctx raw ?
++  pack history raw
++  call release history ?
++  return ok
++end
++
++proc supercut_command in ctx:word command:word args:word output:word length:word flags:word result?:word ok = result err =
++  locals why:word
++  call change ctx command args output length flags why -> recalculate failure
++failure:
++  set result why
++  return ok
++recalculate:
++  call coefficients ctx result ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/supercut/poles.vive b/ports/ffmpeg/avfilter/supercut/poles.vive
+new file mode 100644
+index 000000000..97c2ad502
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/poles.vive
+@@ -0,0 +1,47 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_io.vive
++
++private foreign trusted nounwind proc pole_cos c ff_vive_supercut_cos in angle:word cosine?:word ok = cosine err =
++
++# The platform cosine remains the same libm function as the original filter.
++proc supercut_pole_factors in out:mutbytes order:word big:word ok = err =
++  locals length:word count:word i:word pos:word bits:word result:word n:f64 pi:f64 one:f64 two:f64 minus_two:f64 den:f64 angle:f64 q:f64
++  le 3 order ?
++  le order 20 ?
++  shr count order 1
++  mul pos count 8
++  bytes.len length out
++  le pos length ?
++  fp.of_word n order
++  fp.from_bits pi 0x400921fb54442d18
++  fp.from_bits one 0x3ff0000000000000
++  fp.from_bits two 0x4000000000000000
++  fp.neg minus_two two
++  fp.mul den two n
++  set i 0
++loop:
++  lt i count -> pole done
++pole:
++  add pos i 1
++  fp.of_word angle pos
++  fp.mul angle two angle
++  fp.add angle angle n
++  fp.sub angle angle one
++  fp.mul angle pi angle
++  fp.div angle angle den
++  fp.bits bits angle
++  call pole_cos bits result ?
++  fp.from_bits q result
++  fp.mul q minus_two q
++  fp.div q one q
++  fp.bits bits q
++  mul pos i 8
++  call write_u64_order out pos big bits ?
++  drop result
++  drop bits
++  drop angle
++  drop q
++  add i i 1
++  jump loop
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/supercut/single_cutoff.vive b/ports/ffmpeg/avfilter/supercut/single_cutoff.vive
+new file mode 100644
+index 000000000..1ecbc2129
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/single_cutoff.vive
+@@ -0,0 +1,154 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import poles.vive
++import ../../../../core/std/ieee_bits.vive
++
++private foreign trusted nounwind proc cutoff_tan c ff_vive_supercut_tan in angle:word tangent?:word ok = tangent err =
++
++private proc supercut_finite in bits:word ok = err =
++  locals yes:word
++  call f64_bits_is_finite bits yes ?
++  eq yes 1 ?
++  return ok
++end
++
++private proc supercut_store in out:mutbytes big:word a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 ok = err =
++  locals size:word wa1:word wa2:word wb0:word wb1:word wb2:word
++  bytes.len size out
++  le 40 size ?
++  fp.bits wa1 a1
++  fp.bits wa2 a2
++  fp.bits wb0 b0
++  fp.bits wb1 b1
++  fp.bits wb2 b2
++  call supercut_finite wa1 ?
++  call supercut_finite wa2 ?
++  call supercut_finite wb0 ?
++  call supercut_finite wb1 ?
++  call supercut_finite wb2 ?
++  call write_u64_order out 0 big wa1 ?
++  call write_u64_order out 8 big wa2 ?
++  call write_u64_order out 16 big wb0 ?
++  call write_u64_order out 24 big wb1 ?
++  call write_u64_order out 32 big wb2 ?
++  return ok
++end
++
++private proc supercut_odd_coefficients in out:mutbytes sub:word omega_bits:word big:word ok = err =
++  locals omega:f64 two:f64 den:f64 a1:f64 b0:f64 b1:f64 zero:f64
++  call supercut_finite omega_bits ?
++  fp.from_bits omega omega_bits
++  fp.from_bits two 0x4000000000000000
++  fp.from_bits zero 0
++  fp.add den two omega
++  fp.sub a1 omega two
++  fp.neg a1 a1
++  fp.div a1 a1 den
++  eq sub 0 -> low high
++low: fp.div b0 omega den
++  call supercut_store out big a1 zero b0 b0 zero ?
++  return ok
++high: fp.div b0 two den
++  fp.neg b1 b0
++  call supercut_store out big a1 zero b0 b1 zero ?
++  return ok
++end
++
++private proc supercut_even_coefficients in out:mutbytes sub:word k_bits:word q_bits:word big:word ok = err =
++  locals k:f64 q:f64 div:f64 sq:f64 norm:f64 one:f64 two:f64 minus_two:f64 a1:f64 a2:f64 b0:f64 b1:f64
++  call supercut_finite k_bits ?
++  call supercut_finite q_bits ?
++  fp.from_bits k k_bits
++  fp.from_bits q q_bits
++  fp.from_bits one 0x3ff0000000000000
++  fp.from_bits two 0x4000000000000000
++  fp.neg minus_two two
++  fp.div div k q
++  fp.mul sq k k
++  fp.add norm one div
++  fp.add norm norm sq
++  fp.div norm one norm
++  fp.sub a1 sq one
++  fp.mul a1 minus_two a1
++  fp.mul a1 a1 norm
++  fp.sub a2 one div
++  fp.add a2 a2 sq
++  fp.neg a2 a2
++  fp.mul a2 a2 norm
++  eq sub 0 -> low high
++low: fp.mul b0 sq norm
++  fp.mul b1 two b0
++  call supercut_store out big a1 a2 b0 b1 b0 ?
++  return ok
++high: fp.mul b1 minus_two norm
++  call supercut_store out big a1 a2 norm b1 norm ?
++  return ok
++end
++
++# Build the original Butterworth bank in unpublished scratch. A bypass changes
++# only bypass state at the native caller, preserving the old filter count/rows.
++proc supercut_cutoff_coefficients in out:mutbytes q:mutbytes cutoff:word rate:word order:word sub:word big:word bypass?:word count?:word ok = bypass count err =
++  locals n:word odd:word half:word at:word idx:word pos:word bits:word kbits:word qbits:word length:word room:word nrows:word w0:f64 sr:f64 pi:f64 angle:f64 k:f64 omega:f64 two:f64
++  le 3 order ?
++  le order 20 ?
++  le 1 rate ?
++  le rate 2147483647 ?
++  le sub 1 ?
++  le big 1 ?
++  call supercut_finite cutoff ?
++  le cutoff 0x7fefffffffffffff ?
++  shr half order 1
++  and odd order 1
++  add nrows half odd
++  bytes.len length out
++  mul room nrows 40
++  le room length ?
++  bytes.len length q
++  mul room half 8
++  le room length ?
++  fp.from_bits w0 cutoff
++  fp.of_word sr rate
++  fp.div w0 w0 sr
++  fp.from_bits pi 0x400921fb54442d18
++  fp.mul angle pi w0
++  fp.bits bits angle
++  call cutoff_tan bits kbits ?
++  fp.bits bits w0
++  # Finite nonnegative binary64 values are ordered by their unsigned words.
++  le 0x3fe0000000000000 bits -> bypassed active
++bypassed:
++  set bypass 1
++  set count 0
++  return ok
++active:
++  call supercut_pole_factors q order big ?
++  eq odd 0 -> even odd_row
++odd_row:
++  fp.bits bits angle
++  call cutoff_tan bits qbits ?
++  fp.from_bits k qbits
++  fp.from_bits two 0x4000000000000000
++  fp.mul omega two k
++  fp.bits bits omega
++  call supercut_odd_coefficients out[0,40] sub bits big ?
++  drop qbits
++  drop k
++  drop two
++  drop omega
++even:
++  set at odd
++loop:
++  lt at nrows -> row done
++row:
++  sub idx at odd
++  mul pos idx 8
++  call read_u64_order q pos big qbits ?
++  mul pos at 40
++  call supercut_even_coefficients out[pos,40] sub kbits qbits big ?
++  drop qbits
++  add at at 1
++  jump loop
++done:
++  set bypass 0
++  set count nrows
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/supercut/supercut.h b/ports/ffmpeg/avfilter/supercut/supercut.h
+new file mode 100644
+index 000000000..51ae88fda
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/supercut.h
+@@ -0,0 +1,37 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_SUPERCUT_H
++#define VIVE_FFMPEG_SUPERCUT_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++typedef bool ViveSupercutSection(const uint8_t *, size_t, uint8_t *, size_t,
++                                 uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
++                                 uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++ViveSupercutSection vive_supercut_section_f32;
++ViveSupercutSection vive_supercut_section_f64;
++
++bool vive_supercut_pole_factors(uint8_t *, size_t, uint64_t, uint64_t);
++bool ff_vive_supercut_cos(uint64_t, uint64_t *);
++bool ff_vive_supercut_tan(uint64_t, uint64_t *);
++bool vive_supercut_cutoff_coefficients(uint8_t *, size_t, uint8_t *, size_t,
++                                       uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                                       uint64_t *, uint64_t *);
++
++bool vive_supercut_frame(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_supercut_config(uint64_t, uint64_t, uint64_t *);
++bool vive_supercut_uninit(uint64_t);
++bool vive_supercut_command(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vscut_free(uint64_t);
++bool vscut_forward(uint64_t, uint64_t, uint64_t *);
++bool vscut_writable(uint64_t, uint64_t *);
++bool vscut_output(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vscut_channels(uint64_t, uint64_t, uint64_t);
++bool vscut_new_history(uint64_t, uint64_t *, uint64_t *);
++bool vscut_enter_history(uint64_t, uint64_t);
++bool vscut_take_history(uint64_t, uint64_t *);
++bool vscut_coefficients(uint64_t, uint64_t *);
++bool vscut_change(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++
++#endif
+diff --git a/ports/ffmpeg/avfilter/supercut/supercut_adapter.h b/ports/ffmpeg/avfilter/supercut/supercut_adapter.h
+new file mode 100644
+index 000000000..ef2f259ef
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/supercut_adapter.h
+@@ -0,0 +1,26 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_SUPERCUT_ADAPTER_H
++#define VIVE_FFMPEG_SUPERCUT_ADAPTER_H
++
++#include "supercut.h"
++#include "libavutil/intfloat.h"
++
++#define SUPERCUT_SECTION(name, type, bits, function)                        \
++static inline bool vive_supercut_##name(const type *src, type *dst,         \
++        type *w, size_t samples, unsigned section, double level,            \
++        type a1, type a2, type b0, type b1, type b2)                        \
++{                                                                           \
++    const uint8_t *in = !section && src != dst ? (const uint8_t *)src : NULL; \
++    const size_t bytes = samples * sizeof(*dst);                            \
++    return function(in, in ? bytes : 0, (uint8_t *)dst, bytes,              \
++                    (uint8_t *)w, 2 * sizeof(*w), bits(a1), bits(a2),       \
++                    bits(b0), bits(b1), bits(b2), av_double2int(level),     \
++                    !section, HAVE_BIGENDIAN);                              \
++}
++
++SUPERCUT_SECTION(fltp, float, av_float2int, vive_supercut_section_f32)
++SUPERCUT_SECTION(dblp, double, av_double2int, vive_supercut_section_f64)
++#undef SUPERCUT_SECTION
++#define VIVE_SUPERCUT_SECTION(name, ...) vive_supercut_##name(__VA_ARGS__)
++
++#endif
+diff --git a/ports/ffmpeg/avfilter/supercut/supercut_frame_io.h b/ports/ffmpeg/avfilter/supercut/supercut_frame_io.h
+new file mode 100644
+index 000000000..d02b990a5
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/supercut/supercut_frame_io.h
+@@ -0,0 +1,95 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static AVFilterLink *vscut_link(uint64_t link) { return (AVFilterLink *)(uintptr_t)link; }
++static AVFilterContext *vscut_ctx(uint64_t ctx) { return (AVFilterContext *)(uintptr_t)ctx; }
++static AVFrame *vscut_frame(uint64_t raw) { return (AVFrame *)(uintptr_t)raw; }
++
++bool vscut_free(uint64_t raw)
++{
++    AVFrame *frame = vscut_frame(raw);
++    av_frame_free(&frame);
++    return true;
++}
++
++bool vscut_forward(uint64_t link, uint64_t raw, uint64_t *why)
++{
++    *why = -(int64_t)ff_filter_frame(vscut_link(link)->dst->outputs[0], vscut_frame(raw));
++    return true;
++}
++
++bool vscut_writable(uint64_t raw, uint64_t *writable)
++{
++    *writable = av_frame_is_writable(vscut_frame(raw));
++    return true;
++}
++
++bool vscut_output(uint64_t link, uint64_t input, uint64_t *raw, uint64_t *why)
++{
++    AVFrame *in = vscut_frame(input);
++    AVFrame *out = ff_get_audio_buffer(vscut_link(link)->dst->outputs[0], in->nb_samples);
++    if (!out) {
++        *why = -(int64_t)AVERROR(ENOMEM);
++        return false;
++    }
++    av_frame_copy_props(out, in);
++    *raw = (uintptr_t)out;
++    return true;
++}
++
++bool vscut_channels(uint64_t link, uint64_t input, uint64_t output)
++{
++    AVFilterLink *in = vscut_link(link);
++    AVFilterContext *ctx = in->dst;
++    ASuperCutContext *s = ctx->priv;
++    ThreadData td = { vscut_frame(input), vscut_frame(output) };
++    ff_filter_execute(ctx, s->filter_channels, &td, NULL,
++                      FFMIN(in->ch_layout.nb_channels, ff_filter_get_nb_threads(ctx)));
++    return true;
++}
++
++bool vscut_new_history(uint64_t link, uint64_t *raw, uint64_t *why)
++{
++    AVFilterLink *in = vscut_link(link);
++    AVFrame *frame = ff_get_audio_buffer(in, 2 * 10);
++    if (!frame) {
++        ASuperCutContext *s = in->dst->priv;
++        s->w = NULL;
++        *why = -(int64_t)AVERROR(ENOMEM);
++        return false;
++    }
++    *raw = (uintptr_t)frame;
++    return true;
++}
++
++bool vscut_enter_history(uint64_t ctx, uint64_t raw)
++{
++    ASuperCutContext *s = vscut_ctx(ctx)->priv;
++    s->w = vscut_frame(raw);
++    return true;
++}
++
++bool vscut_take_history(uint64_t ctx, uint64_t *raw)
++{
++    ASuperCutContext *s = vscut_ctx(ctx)->priv;
++    *raw = (uintptr_t)s->w;
++    s->w = NULL;
++    return true;
++}
++
++bool vscut_coefficients(uint64_t ctx, uint64_t *why)
++{
++    *why = -(int64_t)get_coeffs(vscut_ctx(ctx));
++    return true;
++}
++
++bool vscut_change(uint64_t ctx, uint64_t command, uint64_t args, uint64_t output,
++                  uint64_t length, uint64_t flags, uint64_t *why)
++{
++    int ret = ff_filter_process_command(vscut_ctx(ctx), (const char *)(uintptr_t)command,
++                                 (const char *)(uintptr_t)args, (char *)(uintptr_t)output,
++                                 (int)length, (int)flags);
++    if (ret < 0) {
++        *why = -(int64_t)ret;
++        return false;
++    }
++    return true;
++}
+diff --git a/ports/ffmpeg/bsf/annexb_build.py b/ports/ffmpeg/bsf/annexb_build.py
+index fe728a6bb..d785fe3f6 100644
+--- a/ports/ffmpeg/bsf/annexb_build.py
++++ b/ports/ffmpeg/bsf/annexb_build.py
+@@ -13,29 +13,33 @@ COMMON = ["--disable-everything", "--disable-autodetect", "--disable-network", "
+           "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le", "--enable-filter=scale,format,anull,null"]
+ 
+ 
+-def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, extra_headers=()):
++def library(here, out, core, native, cc, cflags, local, groups, header, macro, *,
++            component=None, extra_headers=(), trusted_imports=None):
+     out.mkdir(exist_ok=True, parents=True)
+-    adapter = here.name + "_adapter.h"
++    component = component or here.name
++    adapter = component + "_adapter.h"
+     for name in (header, adapter):
+         shutil.copyfile(here/name, out/name)
+     for dependency in extra_headers:
+         shutil.copyfile(dependency, out/dependency.name)
++    trusted_imports = trusted_imports or {}
++    entries = [(here/file, names, [here/file, *(here/source for source in trusted_imports.get(file, ()))])
++               for file, names in groups.items()]
+     if local:
+         from avutil.local_exports import embed_exports
+-        entries = [(here/file, names, True) for file, names in groups.items()]
+         embed_exports(out/adapter, native, core/"runtime", macro, header, entries)
+     objects = []
+-    for file, names in groups.items():
+-        module = here/file
++    for module, names, grants in entries:
+         pairs = [arg for name in names for arg in (name, "vive_" + name)]
+-        subprocess.run([native, "export-many", module, out, *pairs, "--trust-foreign-module", module], check=True)
++        trust = [arg for source in grants for arg in ("--trust-foreign-module", source)]
++        subprocess.run([native, "export-many", module, out, *pairs, *trust], check=True)
+         for name in names:
+             unit = out/("vive_" + name + ".c")
+             obj = unit.with_suffix(".o")
+             subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", core/"runtime",
+                             "-include", here/header, "-c", unit, "-o", obj], check=True)
+             objects.append(obj)
+-    archive = out/("libvive_" + here.name + ".a")
++    archive = out/("libvive_" + component + ".a")
+     subprocess.run(["ar", "rcs", archive, *objects], check=True)
+     return archive
+ 
+@@ -51,7 +55,7 @@ def check_registered_exports(target, unit, groups, local):
+ 
+ 
+ def registered(a, here, components, build_library, *, unit=None, groups=None,
+-               programs=("ffprobe", "ffmpeg"), version3=True):
++               programs=("ffprobe", "ffmpeg"), component=None, prerequisites=(), version3=True):
+     out, core = a.out.resolve(), a.core.resolve()
+     out.mkdir(exist_ok=True, parents=True)
+     src, target = out/("src-" + a.mode), out/a.mode
+@@ -64,12 +68,16 @@ def registered(a, here, components, build_library, *, unit=None, groups=None,
+     if a.mode == "vive":
+         link = out/"link"
+         build_library(link, core, a.native or core/".lake/build/bin/nativeC", a.cc, san, a.local_exports)
+-        patch = here/"ffmpeg.patch"
+-        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
+-            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        # The feature patch can change the lines used to recognize its prerequisites.
++        feature = here/"ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", feature], cwd=src, env=env, capture_output=True).returncode:
++            for patch in prerequisites:
++                if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++                    subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++            subprocess.run(["git", "apply", feature], cwd=src, env=env, check=True)
+         if version3:
+             flags.append("--enable-version3")
+-        flags.append("--enable-libvive-" + here.name.replace("_","-"))
++        flags.append("--enable-libvive-" + (component or here.name).replace("_","-"))
+         cflags += ["-I" + str(link)]
+         ldflags += ["-L" + str(link)]
+     if cflags:
+@@ -89,7 +97,7 @@ def options(here, description):
+     p.add_argument("--archive", type=Path, required=True)
+     p.add_argument("--core", type=Path, default=Path(__file__).resolve().parents[3]/"core")
+     p.add_argument("--native", type=Path)
+-    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
++    p.add_argument("--cc", default="cc")
+     p.add_argument("--sanitize", action="store_true")
+     p.add_argument("--local-exports", action="store_true",
+                    help="compile checked functions in the registered FFmpeg translation unit")
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

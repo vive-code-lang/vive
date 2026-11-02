@@ -1,0 +1,179 @@
+diff --git a/ports/ffmpeg/avfilter/flow/framesync.h b/ports/ffmpeg/avfilter/flow/framesync.h
+new file mode 100644
+index 000000000..e4c70faae
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/framesync.h
+@@ -0,0 +1,35 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_FRAMESYNC_H
++#define VIVE_FFMPEG_FRAMESYNC_H
++#include <vive_link_frames.h>
++
++typedef struct ViveFrameSyncEvent {
++    FFFrameSync *sync;
++    AVFrame **inputs;
++} ViveFrameSyncEvent;
++
++static inline bool ff_vive_framesync_render(uint64_t, uint64_t, uint64_t *);
++
++static inline bool ff_vive_framesync_pts(uint64_t event, uint64_t *pts)
++{
++    FFFrameSync *fs = ((ViveFrameSyncEvent *)(uintptr_t)event)->sync;
++    *pts = (uint64_t)av_rescale_q(fs->pts, fs->time_base, fs->parent->outputs[0]->time_base);
++    return true;
++}
++
++typedef bool (*ViveFrameSyncRun)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++
++static inline int ff_vive_framesync_event(FFFrameSync *fs, AVFrame **inputs, unsigned count,
++                                          ViveFrameSyncRun run)
++{
++    ViveFrameSyncEvent event = { fs, inputs };
++    uint64_t status;
++    for (unsigned i = 0; i < count; i++) {
++        int ret = ff_framesync_get_frame(fs, i, &inputs[i], 0);
++        if (ret < 0)
++            return ret;
++    }
++    return run((uintptr_t)&event, (uintptr_t)fs->parent->outputs[0], (uintptr_t)inputs[0],
++               fs->parent->is_disabled, &status) ? (int)(int64_t)status : AVERROR_BUG;
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/framesync_frame.vive b/ports/ffmpeg/avfilter/flow/framesync_frame.vive
+new file mode 100644
+index 000000000..f8dea5cc3
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/framesync_frame.vive
+@@ -0,0 +1,33 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import link_frames.vive
++
++private foreign trusted nounwind proc render c ff_vive_framesync_render in event:word dst:word code?:word ok = err = code
++private foreign trusted nounwind proc event_time c ff_vive_framesync_pts in event:word pts?:word ok = pts err =
++
++# FFFrameSync borrows the inputs for the duration of the event. Rendering
++# borrows the destination too, so it remains ours on both returns.
++private proc render_frame in event:word out:LinkFrame status?:word ok event out err event out status
++  locals held:ref<LinkFrame> field:ref<word> dst:word
++  ref.local held out
++  ref.field field held address
++  ref.word dst field
++  drop field
++  drop held
++  call render event dst status else failed
++  return ok
++failed: return err
++end
++
++proc framesync_frame in event:word outlink:word first:word disabled:word status?:word ok event outlink first disabled status err event outlink first disabled
++  locals out:LinkFrame pts?:word
++  call event_time event pts ?
++  eq disabled 0 -> allocate clone
++clone: call link_clone_borrowed first out status -> send failed
++allocate: call link_video_buffer outlink out status -> props failed
++props: call link_copy_borrowed_properties out first status -> rows drop_out
++rows: call render_frame event out status -> send drop_out
++send: call link_send_frame_at outlink out pts status ?
++  return ok
++drop_out: call link_drop_frame out -> failed failed
++failed: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/flow/plane_samples.vive b/ports/ffmpeg/avfilter/flow/plane_samples.vive
+new file mode 100644
+index 000000000..e60be9c5d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/plane_samples.vive
+@@ -0,0 +1,19 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_io.vive
++
++# FFmpeg planar integer components occupy one byte or one native-order halfword.
++proc plane_read_component in row:bytes offset:word step:word big:word value?:word ok = value err =
++  eq step 1 -> byte wide
++byte: bytes.read value row offset u8 ?
++  return ok
++wide: call read_u16_order row offset big value ?
++  return ok
++end
++
++proc plane_write_component in row:mutbytes offset:word step:word big:word value:word ok = err =
++  eq step 1 -> byte wide
++byte: bytes.write row offset u8 value ?
++  return ok
++wide: call write_u16_order row offset big value ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+index 2ca45f534..bffb89529 100644
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,50 +1,52 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+-
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
