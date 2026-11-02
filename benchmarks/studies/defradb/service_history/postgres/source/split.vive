@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/byte_order.vive
+
+# Find the next byte that can change the nesting depth or start the delimiter.
+private proc next_event in text:bytes start:word size:word lead:word at?:word ok = at err =
+  locals cursor:word byte:word
+  set cursor start
+scan:
+  lt cursor size else found
+  bytes.load byte text cursor ?
+  eq byte 40 -> found right
+right:
+  eq byte 41 -> found candidate
+candidate:
+  eq byte lead -> found next
+next:
+  add cursor cursor 1
+  jump scan
+found:
+  set at cursor
+  return ok
+end
+
+# Return the first unparenthesized delimiter offset, or the text length on a miss.
+proc having_split in text:bytes delimiter:bytes at?:word ok = at err =
+  locals size:word width:word lead:word active:word pos:word event:word byte:word depth:word remaining:word equal:word
+  bytes.len size text
+  bytes.len width delimiter
+  set pos 0
+  set depth 0
+  set lead 0
+  eq width 0 -> head load
+load:
+  bytes.load lead delimiter 0 ?
+head:
+  lt pos size else done
+  eq width 0 -> visit search
+search:
+  select.eq active depth 0 lead 256
+  call next_event text pos size active event ?
+  set pos event
+  drop event
+  lt pos size else done
+visit:
+  bytes.load byte text pos ?
+  eq byte 40 -> open right
+right:
+  eq byte 41 -> close match
+open:
+  add depth depth 1
+  jump nested
+close:
+  sub depth depth 1
+nested:
+  and depth depth 0xffffffff
+next:
+  add pos pos 1
+  jump head
+match:
+  eq depth 0 else next
+  sub remaining size pos
+  le width remaining else next
+  call byte_equal text[pos,width] delimiter equal ?
+  eq equal 0 -> different done
+different:
+  drop equal
+  jump next
+done:
+  set at pos
+  return ok
+end

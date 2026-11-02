@@ -1,0 +1,62 @@
+{
+  "splitter": {
+    "boundary": "First unparenthesized delimiter byte offset over sixteen shifted string addresses; the captured C loop and inputs exclude setup.",
+    "blocks": 13,
+    "original_observations": 2028,
+    "grade": {
+      "cases": 28000,
+      "miss": 15153,
+      "split": 12847,
+      "arms": [
+        "stock",
+        "parent",
+        "ship"
+      ],
+      "targets": [
+        "generic",
+        "native"
+      ]
+    },
+    "offsets": {
+      "flat-hit/257": 257,
+      "flat-hit/3": 3,
+      "flat-hit/31": 31,
+      "flat-hit/4096": 4096,
+      "flat-hit/63": 63,
+      "flat-miss/257": 257,
+      "flat-miss/3": 3,
+      "flat-miss/31": 31,
+      "flat-miss/4096": 4096,
+      "flat-miss/63": 63,
+      "nested-hit/257": 266,
+      "nested-hit/3": 12,
+      "nested-hit/31": 40,
+      "nested-hit/4096": 4105,
+      "nested-hit/63": 72,
+      "nested-miss/257": 266,
+      "nested-miss/3": 12,
+      "nested-miss/31": 40,
+      "nested-miss/4096": 4105,
+      "nested-miss/63": 72,
+      "nested-spaces/257": 259,
+      "nested-spaces/3": 5,
+      "nested-spaces/31": 33,
+      "nested-spaces/4096": 4098,
+      "nested-spaces/63": 65,
+      "short/0": 15
+    }
+  },
+  "encoder": {
+    "boundary": "Upstream encode_grouped_response over 32 in-memory documents, including construction and collection of complete PostgreSQL data-row bytes.",
+    "blocks": 17,
+    "original_observations": 306,
+    "bytes_per_response": {
+      "and": 33,
+      "long": 33,
+      "nested": 352,
+      "none": 0,
+      "or": 341,
+      "simple": 363
+    }
+  }
+}

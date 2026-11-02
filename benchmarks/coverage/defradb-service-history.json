@@ -1,0 +1,123 @@
+[
+  {
+    "id": "defradb-postgres-having-loopback",
+    "source": "b7c43d88f3398149ef0996b5976a4cd95a6f6354:ports/defradb/sql_having/split.vive",
+    "title": "DefraDB PostgreSQL grouped HAVING over loopback",
+    "metrics": [
+      "complete query wall ns",
+      "paired query latency ratio",
+      "complete returned rows",
+      "persisted document IDs"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/service_history/postgres/history.json",
+      "benchmarks/studies/defradb/service_history/postgres/run.py",
+      "benchmarks/studies/defradb/service_history/postgres/source/split.vive",
+      "benchmarks/studies/defradb/service_history/postgres/source/previous.rs",
+      "benchmarks/studies/defradb/service_history/postgres/source/selected.rs",
+      "benchmarks/studies/defradb/service_history/postgres/RESULTS.md",
+      "benchmarks/studies/defradb/service_history/postgres/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Seed ten actual records in four groups. Reopen each server and check all six original SQL answers. The bounded clock measures psycopg2 execute and fetchall for short HAVING and the original 4,102-byte identifier. Default arms are pristine Rust76 and the two frozen Core compilers. The historical cohort uses the two original retained Rust exports.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/postgres/run.py"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/postgres/run.py",
+        "--cohort",
+        "historical",
+        "--original"
+      ]
+    }
+  },
+  {
+    "id": "defradb-postgres-having-splitter",
+    "source": "b7c43d88f3398149ef0996b5976a4cd95a6f6354:ports/defradb/sql_having/split.vive",
+    "title": "DefraDB PostgreSQL HAVING delimiter scan",
+    "metrics": [
+      "elapsed ns per splitter call",
+      "paired latency ratio",
+      "delimiter offsets"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/service_history/postgres/component_history.json",
+      "benchmarks/studies/defradb/service_history/postgres/components.py",
+      "benchmarks/studies/defradb/service_history/postgres/source/splitter_timer.c",
+      "benchmarks/studies/defradb/service_history/postgres/source/splitter.cpp",
+      "benchmarks/studies/defradb/service_history/postgres/source/stock_binding.rs",
+      "benchmarks/studies/defradb/service_history/postgres/RESULTS.md",
+      "benchmarks/studies/defradb/service_history/postgres/qualification-linux.json.gz",
+      "benchmarks/studies/defradb/service_history/postgres/layouts.py",
+      "benchmarks/studies/defradb/service_history/postgres/source/scan_plan.lean",
+      "benchmarks/studies/defradb/service_history/postgres/crossings.py"
+    ],
+    "cases": [],
+    "scope": "Replay the original 16-address native timer and independent UTF-8, parenthesis and delimiter corpus. Compare public upstream Rust, a Clang++ scalar control and both frozen nativeRust exports. The historical cohort uses the exact previous and selected Rust exports.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/postgres/components.py",
+        "splitter"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/postgres/components.py",
+        "splitter",
+        "--original",
+        "--cohort",
+        "historical"
+      ]
+    }
+  },
+  {
+    "id": "defradb-postgres-grouped-response",
+    "source": "b7c43d88f3398149ef0996b5976a4cd95a6f6354:ports/defradb/sql_having/split.vive",
+    "title": "DefraDB grouped PostgreSQL response encoder",
+    "metrics": [
+      "elapsed ns per encoder call",
+      "paired latency ratio",
+      "complete PG data-row bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/service_history/postgres/component_history.json",
+      "benchmarks/studies/defradb/service_history/postgres/components.py",
+      "benchmarks/studies/defradb/service_history/postgres/source/encoder.rs",
+      "benchmarks/studies/defradb/service_history/postgres/encoder_rows.json",
+      "benchmarks/studies/defradb/service_history/postgres/RESULTS.md",
+      "benchmarks/studies/defradb/service_history/postgres/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Replay the original private in-crate encoder through the actual upstream Rust module, including complete 8-document protocol-byte grading and 32-document clocks. The SQL socket and persisted document store are exercised separately by the loopback study.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/postgres/components.py",
+        "encoder"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/service_history/postgres/components.py",
+        "encoder",
+        "--original",
+        "--cohort",
+        "historical"
+      ]
+    }
+  }
+]
