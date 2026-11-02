@@ -1,0 +1,164 @@
+[
+  {
+    "id": "stdlib-cached-key-adaptive",
+    "source": "benchmarks/studies/stdlib/cached_key_sort/README.md",
+    "title": "Adaptive cached word keys against word radix and public generic keys",
+    "metrics": [
+      "elapsed",
+      "whole_child_cpu",
+      "sibling_ticks",
+      "entry_symbol_offset",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/cached_key_sort/original.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/original-providers.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Prepared owning cached-key suffix sort on seven original shapes and two link placements. Full order and owner disposal are checked after each operation. Historical paired roles and shipping issuer/native controls have separate schedules.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/cached_key_sort/run.py",
+        "adaptive"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-cached-key-public-radix",
+    "source": "benchmarks/studies/stdlib/cached_key_sort/README.md",
+    "title": "Same-issuer word radix against public generic cached keys",
+    "metrics": [
+      "elapsed",
+      "whole_child_cpu",
+      "sibling_ticks",
+      "entry_symbol_offset",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/cached_key_sort/original.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/original-providers.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Prepared owning cached-key suffix sort on seven original shapes and two link placements. Full order and owner disposal are checked after each operation. Historical paired roles and shipping issuer/native controls have separate schedules.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/cached_key_sort/run.py",
+        "public-radix"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-cached-key-clang",
+    "source": "benchmarks/studies/stdlib/cached_key_sort/README.md",
+    "title": "Indirect cached keys against the Clang++ positioned-key permutation",
+    "metrics": [
+      "elapsed",
+      "whole_child_cpu",
+      "sibling_ticks",
+      "entry_symbol_offset",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/cached_key_sort/original.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/original-providers.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Prepared owning cached-key suffix sort on seven original shapes and two link placements. Full order and owner disposal are checked after each operation. Historical paired roles and shipping issuer/native controls have separate schedules.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/cached_key_sort/run.py",
+        "clang"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-cached-key-rust",
+    "source": "benchmarks/studies/stdlib/cached_key_sort/README.md",
+    "title": "Indirect cached keys against Rust sort_by_cached_key",
+    "metrics": [
+      "elapsed",
+      "whole_child_cpu",
+      "sibling_ticks",
+      "entry_symbol_offset",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/cached_key_sort/original.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/original-providers.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Prepared owning cached-key suffix sort on seven original shapes and two link placements. Full order and owner disposal are checked after each operation. Historical paired roles and shipping issuer/native controls have separate schedules.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/cached_key_sort/run.py",
+        "rust"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-cached-key-dense",
+    "source": "benchmarks/studies/stdlib/cached_key_sort/README.md",
+    "title": "Dense projected keys against the original indirect permutation",
+    "metrics": [
+      "elapsed",
+      "whole_child_cpu",
+      "sibling_ticks",
+      "entry_symbol_offset",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/cached_key_sort/original.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/original-providers.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Prepared owning cached-key suffix sort on seven original shapes and two link placements. Full order and owner disposal are checked after each operation. Historical paired roles and shipping issuer/native controls have separate schedules.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/cached_key_sort/run.py",
+        "dense"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-cached-key-radix",
+    "source": "benchmarks/studies/stdlib/cached_key_sort/README.md",
+    "title": "Word radix against the earlier indirect cached-key provider",
+    "metrics": [
+      "elapsed",
+      "whole_child_cpu",
+      "sibling_ticks",
+      "entry_symbol_offset",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/cached_key_sort/original.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/original-providers.json.gz",
+      "benchmarks/studies/stdlib/cached_key_sort/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Prepared owning cached-key suffix sort on seven original shapes and two link placements. Full order and owner disposal are checked after each operation. Historical paired roles and shipping issuer/native controls have separate schedules.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/cached_key_sort/run.py",
+        "radix"
+      ]
+    }
+  }
+]
