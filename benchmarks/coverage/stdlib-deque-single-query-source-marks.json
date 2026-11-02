@@ -1,0 +1,32 @@
+[
+  {
+    "id": "stdlib-deque-single-query-source-marks",
+    "source": "benchmarks/studies/stdlib/deque_query_marks/README.md",
+    "title": "Single deque contains and projected binary search across five source treatments",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_query_marks/history.json.gz",
+      "benchmarks/studies/stdlib/deque_query_marks/source/revisions.json.gz",
+      "benchmarks/studies/stdlib/deque_query_marks/run.py",
+      "benchmarks/studies/stdlib/deque_query_marks/qualification-linux.json",
+      "benchmarks/studies/stdlib/deque_query_marks/measurements-linux.json.gz"
+    ],
+    "scope": "Five original 11-frame panels compare a checked and a Clang++ resident single query. They observe the result, projected-key calls and complete return words. Both shipping issuers run the held operator alongside C++ and Rust.",
+    "requires": [
+      "Linux x86-64, Valgrind, Clang 18, Rust 1.88 and the selected Lean Core issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/deque_query_marks/run.py"
+      ]
+    }
+  }
+]

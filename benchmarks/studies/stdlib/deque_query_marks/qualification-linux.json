@@ -1,0 +1,369 @@
+{
+  "id": "stdlib-deque-single-query-source-marks",
+  "platform": {
+    "cpu": "Intel Xeon Platinum 8573C",
+    "target": "x86-64-v3",
+    "clang": "18.1.3",
+    "rust": "1.88.0",
+    "valgrind": "3.22.0"
+  },
+  "issuers": {
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "historical": {
+    "source_stages": [
+      {
+        "stage": "deque-branch-predicate-clang",
+        "source": "a7be83824f206438a9b3f31e791e056d22868285",
+        "frames": 11,
+        "marks": 22,
+        "matching_original_ir": 22,
+        "program_name_bytes": {
+          "cpp": 80,
+          "vive": 80
+        }
+      },
+      {
+        "stage": "deque-final-projected-cost",
+        "source": "4dca083bd45fd2814128821868dae9f19cdc6b9d",
+        "frames": 11,
+        "marks": 22,
+        "matching_original_ir": 22,
+        "program_name_bytes": {
+          "cpp": 78,
+          "vive": 78
+        }
+      },
+      {
+        "stage": "deque-four-keys-clang-r2",
+        "source": "6f3711efed9125fc400f81b0a33b0ff9e6be791b",
+        "frames": 11,
+        "marks": 22,
+        "matching_original_ir": 22,
+        "program_name_bytes": {
+          "cpp": 76,
+          "vive": 76
+        }
+      },
+      {
+        "stage": "deque-physical-runs-clang",
+        "source": "f29165116eb633b0acd3a76dae761242530cd6ab",
+        "frames": 11,
+        "marks": 22,
+        "matching_original_ir": 22,
+        "program_name_bytes": {
+          "cpp": 77,
+          "vive": 77
+        }
+      },
+      {
+        "stage": "deque-projected-clang",
+        "source": "5ae50039cee81aa7d00200bec1c45b363dc2f9cc",
+        "frames": 11,
+        "marks": 22,
+        "matching_original_ir": 22,
+        "program_name_bytes": {
+          "cpp": 73,
+          "vive": 73
+        }
+      }
+    ],
+    "frames": 55,
+    "marks": 110,
+    "exact_original_ir": 110,
+    "ordinary_witnesses": 110,
+    "returned_words": 251630,
+    "complete_C_equal": {
+      "deque-branch-predicate-clang": true,
+      "deque-final-projected-cost": true,
+      "deque-four-keys-clang-r2": true,
+      "deque-physical-runs-clang": true,
+      "deque-projected-clang": true
+    },
+    "admission_controls": {
+      "deque-branch-predicate-clang": [
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          0,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          18446744073709551615
+        ]
+      ],
+      "deque-final-projected-cost": [
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          0,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          18446744073709551615
+        ]
+      ],
+      "deque-four-keys-clang-r2": [
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          0,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          18446744073709551615
+        ]
+      ],
+      "deque-physical-runs-clang": [
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          0,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          18446744073709551615
+        ]
+      ],
+      "deque-projected-clang": [
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          0,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          18446744073709551615
+        ]
+      ]
+    }
+  },
+  "shipping": {
+    "frames": 11,
+    "marks": 44,
+    "ordinary_witnesses": 44,
+    "equal_before_after_counts": 11,
+    "after_over_baseline_ir": {
+      "before": {
+        "minimum": 1.0,
+        "maximum": 1.0,
+        "maximum_input": 10
+      },
+      "cpp": {
+        "minimum": 0.6071428571428571,
+        "maximum": 1.1259196378041878,
+        "maximum_input": 5
+      },
+      "rust": {
+        "minimum": 0.6181818181818182,
+        "maximum": 7.641192021148762,
+        "maximum_input": 4
+      }
+    },
+    "role_counts": {
+      "before": 11,
+      "after": 11,
+      "cpp": 11,
+      "rust": 11
+    },
+    "admission_controls": {
+      "before": [
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          0,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          18446744073709551615
+        ]
+      ],
+      "after": [
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          0,
+          18446744073709551615,
+          0,
+          18446744073709551615,
+          18446744073709551615
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          18446744073709551615
+        ]
+      ]
+    },
+    "current_library_admission": {
+      "before": {
+        "accepted": false,
+        "reason": "unknown procedure project_deque_key"
+      },
+      "after": {
+        "accepted": false,
+        "reason": "unknown procedure project_deque_key"
+      }
+    }
+  },
+  "normal": {
+    "wall_seconds": 1.0216071661561728,
+    "marks": 4,
+    "ordinary_witnesses": 4,
+    "inputs": [
+      {
+        "stage": "deque-final-projected-cost",
+        "actor": "vive",
+        "index": 2,
+        "n": 257
+      },
+      {
+        "stage": "deque-final-projected-cost",
+        "actor": "vive",
+        "index": 7,
+        "n": 257
+      },
+      {
+        "stage": "deque-final-projected-cost",
+        "actor": "cpp",
+        "index": 2,
+        "n": 257
+      },
+      {
+        "stage": "deque-final-projected-cost",
+        "actor": "cpp",
+        "index": 7,
+        "n": 257
+      }
+    ]
+  }
+}
