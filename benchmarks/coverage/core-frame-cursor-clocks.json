@@ -1,0 +1,82 @@
+[
+  {
+    "id": "core-entry-span-frame-cursor-clocks",
+    "title": "Historical required entry spans in the DefraDB frame and cursor",
+    "source": "d0cfb9353ca889be171496dedb92fb817558a1f5:core/bench/optimizer/entry-spans/RESULTS.md",
+    "metrics": [
+      "nanoseconds per resident call",
+      "paired elapsed time at matched linked entry residues",
+      "public symbol bytes",
+      "per-call allocations and frees",
+      "checked output digest"
+    ],
+    "cases": [],
+    "workloads": [
+      "limit",
+      "cursor",
+      "lower",
+      "upper",
+      "binary",
+      "start",
+      "middle",
+      "either",
+      "many"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/frame_cursor_clocks/entry-spans.json",
+      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/entry-spans.json.gz"
+    ],
+    "scope": "Run the original paired Core placement driver at addresses modulo 64 of 0, 16 and 32. The separate language-control driver calls the five-word limit frame and four-word cursor through Vive span, scalar, copy, Rust, checked Rust, C++ and checked C++ roles and runs its original search controls.",
+    "requires": [
+      "Public historical Vive Git snapshots, Linux x86-64, Lean 4.19.0, Clang 18 and Rust 1.88.0"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/frame_cursor_clocks/run.py",
+        "entry-spans"
+      ]
+    }
+  },
+  {
+    "id": "core-fixed-load-frame-cursor-clocks",
+    "title": "Historical fixed word loads in the DefraDB frame and cursor",
+    "source": "b2b93b0ed291e4f21d279ee80032de7c00ac19c3:core/bench/optimizer/fixed-loads/RESULTS.md",
+    "metrics": [
+      "nanoseconds per resident call",
+      "paired elapsed time at matched linked entry residues",
+      "public symbol bytes",
+      "per-call allocations and frees",
+      "checked output digest"
+    ],
+    "cases": [],
+    "workloads": [
+      "limit",
+      "cursor",
+      "lower",
+      "upper",
+      "binary",
+      "start",
+      "middle",
+      "either",
+      "many"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/frame_cursor_clocks/fixed-loads.json",
+      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/fixed-loads.json.gz"
+    ],
+    "scope": "Run the original paired Core placement driver at addresses modulo 64 of 0, 16 and 32. The separate language-control driver calls the five-word limit frame and four-word cursor through Vive span, scalar, copy, Rust, checked Rust, C++ and checked C++ roles and runs its original search controls.",
+    "requires": [
+      "Public historical Vive Git snapshots, Linux x86-64, Lean 4.19.0, Clang 18 and Rust 1.88.0"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/frame_cursor_clocks/run.py",
+        "fixed-loads"
+      ]
+    }
+  }
+]
