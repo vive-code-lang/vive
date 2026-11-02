@@ -74,7 +74,7 @@ def plan(args, original, modes):
     return jobs
 
 
-def execute(args, original, modes, resolve, *, jobs=None):
+def execute(args, original, modes, resolve, *, jobs=None, process=False):
     config = original["config"]
     historical = args.comparison == "historical"
     candidate = "candidate" if historical else "after"
@@ -90,7 +90,7 @@ def execute(args, original, modes, resolve, *, jobs=None):
             for side in order:
                 role = candidate if side == "vive" else baseline
                 result = observe(args, resolve(args, role, layout), config["case_args"][index],
-                                 calls, original["digests"][str(index)])
+                                 calls, original["digests"][str(index)], process=process)
                 cells[role] = result
             accepted = all(r["cpu_wall"] >= args.min_cpu_wall and
                            (args.sibling is None or not r["sibling_ticks"]) for r in cells.values())

@@ -1,0 +1,76 @@
+[
+  {
+    "id": "stdlib-scalar-slice-copy-clocks",
+    "source": "da0a53f3:core/std/slice_range_transfer.vive",
+    "title": "Original checked word, f32 and f64 disjoint slice-copy clocks",
+    "metrics": [
+      "operation nanoseconds per checked copy",
+      "complete source and destination digest",
+      "paired time ratio and inclusive quartiles",
+      "child CPU/wall ratio and sibling busy ticks"
+    ],
+    "evidence": [
+      "core/bench/slice-range-transforms/copy_from_perf.py",
+      "core/bench/slice-range-transforms/copy_cost.c",
+      "core/bench/slice-range-transforms/copy_cost.cpp",
+      "core/bench/slice-range-transforms/copy_cost.rs",
+      "core/bench/slice-range-transforms/results/copy-from-elapsed.tsv",
+      "benchmarks/studies/stdlib/scalar_slice_copy/original-observations.json.gz",
+      "benchmarks/studies/stdlib/scalar_slice_copy/products.py",
+      "benchmarks/studies/stdlib/scalar_slice_copy/run.py",
+      "benchmarks/studies/stdlib/scalar_slice_copy/qualification-linux.json",
+      "benchmarks/studies/stdlib/scalar_slice_copy/fresh-observations-linux.json.gz",
+      "benchmarks/studies/stdlib/scalar_slice_copy/README.md"
+    ],
+    "cases": [],
+    "scope": "Twelve original shapes, two link placements and genuine Rust and Clang++ peers make 48 bounded pairs. Full reissues eight admitted historical orders per cell at their original calls per child.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/scalar_slice_copy/run.py",
+        "historical"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scalar-slice-copy-frozen",
+    "source": "da0a53f3:core/std/slice_range_transfer.vive",
+    "title": "Frozen compiler clocks for checked word, f32 and f64 disjoint copies",
+    "metrics": [
+      "operation nanoseconds per checked copy",
+      "complete source and destination digest",
+      "paired time ratio and inclusive quartiles",
+      "child CPU/wall ratio and sibling busy ticks"
+    ],
+    "evidence": [
+      "core/bench/slice-range-transforms/copy_from_perf.py",
+      "core/bench/slice-range-transforms/copy_cost.c",
+      "core/bench/slice-range-transforms/copy_cost.cpp",
+      "core/bench/slice-range-transforms/copy_cost.rs",
+      "core/bench/slice-range-transforms/results/copy-from-elapsed.tsv",
+      "benchmarks/studies/stdlib/scalar_slice_copy/original-observations.json.gz",
+      "benchmarks/studies/stdlib/scalar_slice_copy/products.py",
+      "benchmarks/studies/stdlib/scalar_slice_copy/run.py",
+      "benchmarks/studies/stdlib/scalar_slice_copy/qualification-linux.json",
+      "benchmarks/studies/stdlib/scalar_slice_copy/fresh-observations-linux.json.gz",
+      "benchmarks/studies/stdlib/scalar_slice_copy/README.md"
+    ],
+    "cases": [],
+    "scope": "Two frozen compilers issue the same three original checked clients. Each native peer and the earlier compiler is paired separately against the later compiler in 72 cells across all original shapes and both placements.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/scalar_slice_copy/run.py",
+        "unification"
+      ]
+    }
+  }
+]

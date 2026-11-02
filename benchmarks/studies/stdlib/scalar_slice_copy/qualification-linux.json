@@ -1,0 +1,390 @@
+{
+  "platform": "Linux x86-64 Intel Xeon Platinum 8573C",
+  "historical_source_and_issuer": "da0a53f36cf905c21b1e51241d37bf73f6b11e19",
+  "original_qualification": {
+    "cells": 48,
+    "pilots": 356,
+    "subjects": 1136,
+    "attempts": 390,
+    "admitted": 384,
+    "min_cpu_wall": 0.9973056652230711,
+    "max_sibling_ticks": 0
+  },
+  "runs": {
+    "retained-normal-qualified": {
+      "comparison": "historical",
+      "origin": "original retained executables",
+      "cells": 48,
+      "offers": 48,
+      "accepted_pairs": 48,
+      "source_processes": 96,
+      "by_role": {
+        "cpp": 24,
+        "candidate": 48,
+        "rust": 24
+      },
+      "outer_wall_seconds": 0.320537379,
+      "cpu": 78,
+      "sibling": null,
+      "minimum_admitted_cpu_wall": 0.6335247367043347,
+      "maximum_admitted_sibling_ticks": 0
+    },
+    "historical-prepare": {
+      "comparison": "historical",
+      "origin": "source reissued",
+      "cells": 48,
+      "offers": 48,
+      "accepted_pairs": 48,
+      "source_processes": 96,
+      "by_role": {
+        "cpp": 24,
+        "candidate": 48,
+        "rust": 24
+      },
+      "outer_wall_seconds": 12.329254876,
+      "cpu": 78,
+      "sibling": null,
+      "minimum_admitted_cpu_wall": 0.07370683104787325,
+      "maximum_admitted_sibling_ticks": 0
+    },
+    "historical-quick-1": {
+      "comparison": "historical",
+      "origin": "source reissued",
+      "cells": 48,
+      "offers": 48,
+      "accepted_pairs": 48,
+      "source_processes": 96,
+      "by_role": {
+        "cpp": 24,
+        "candidate": 48,
+        "rust": 24
+      },
+      "outer_wall_seconds": 0.464106244,
+      "cpu": 78,
+      "sibling": null,
+      "minimum_admitted_cpu_wall": 0.07547110639048406,
+      "maximum_admitted_sibling_ticks": 0
+    },
+    "historical-quick-2": {
+      "comparison": "historical",
+      "origin": "source reissued",
+      "cells": 48,
+      "offers": 48,
+      "accepted_pairs": 48,
+      "source_processes": 96,
+      "by_role": {
+        "cpp": 24,
+        "candidate": 48,
+        "rust": 24
+      },
+      "outer_wall_seconds": 0.414225762,
+      "cpu": 78,
+      "sibling": null,
+      "minimum_admitted_cpu_wall": 0.08014957422334719,
+      "maximum_admitted_sibling_ticks": 0
+    },
+    "historical-full": {
+      "comparison": "historical",
+      "origin": "source reissued",
+      "cells": 48,
+      "offers": 396,
+      "accepted_pairs": 384,
+      "source_processes": 792,
+      "by_role": {
+        "candidate": 396,
+        "cpp": 204,
+        "rust": 192
+      },
+      "outer_wall_seconds": 152.915850329,
+      "cpu": 78,
+      "sibling": 79,
+      "minimum_admitted_cpu_wall": 0.9904323065857803,
+      "maximum_admitted_sibling_ticks": 0
+    },
+    "unification-prepare": {
+      "comparison": "unification",
+      "origin": "source reissued",
+      "cells": 72,
+      "offers": 72,
+      "accepted_pairs": 72,
+      "source_processes": 144,
+      "by_role": {
+        "rust": 24,
+        "after": 72,
+        "before": 24,
+        "cpp": 24
+      },
+      "outer_wall_seconds": 2.091802627,
+      "cpu": 80,
+      "sibling": null,
+      "minimum_admitted_cpu_wall": 0.676469868011852,
+      "maximum_admitted_sibling_ticks": 0
+    },
+    "unification-quick-1": {
+      "comparison": "unification",
+      "origin": "source reissued",
+      "cells": 72,
+      "offers": 72,
+      "accepted_pairs": 72,
+      "source_processes": 144,
+      "by_role": {
+        "rust": 24,
+        "after": 72,
+        "before": 24,
+        "cpp": 24
+      },
+      "outer_wall_seconds": 0.380656823,
+      "cpu": 80,
+      "sibling": null,
+      "minimum_admitted_cpu_wall": 0.6366912634221673,
+      "maximum_admitted_sibling_ticks": 0
+    },
+    "unification-quick-2": {
+      "comparison": "unification",
+      "origin": "source reissued",
+      "cells": 72,
+      "offers": 72,
+      "accepted_pairs": 72,
+      "source_processes": 144,
+      "by_role": {
+        "rust": 24,
+        "after": 72,
+        "before": 24,
+        "cpp": 24
+      },
+      "outer_wall_seconds": 0.381990233,
+      "cpu": 80,
+      "sibling": null,
+      "minimum_admitted_cpu_wall": 0.7267109511349246,
+      "maximum_admitted_sibling_ticks": 0
+    },
+    "unification-full": {
+      "comparison": "unification",
+      "origin": "source reissued",
+      "cells": 72,
+      "offers": 583,
+      "accepted_pairs": 576,
+      "source_processes": 1166,
+      "by_role": {
+        "after": 583,
+        "rust": 194,
+        "cpp": 195,
+        "before": 194
+      },
+      "outer_wall_seconds": 221.950004082,
+      "cpu": 80,
+      "sibling": 81,
+      "minimum_admitted_cpu_wall": 0.9962362724259873,
+      "maximum_admitted_sibling_ticks": 0
+    }
+  },
+  "source_builds": {
+    "historical": {
+      "complete_control_children": 72,
+      "compiler": "da0a53f36cf905c21b1e51241d37bf73f6b11e19",
+      "source": "da0a53f36cf905c21b1e51241d37bf73f6b11e19",
+      "toolchains": {
+        "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+        "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+      },
+      "generated_C": {
+        "word": {
+          "bytes": 6726,
+          "equals_original": true,
+          "object_bytes": 2648,
+          "object_equals_original": true
+        },
+        "f32": {
+          "bytes": 6760,
+          "equals_original": true,
+          "object_bytes": 2648,
+          "object_equals_original": true
+        },
+        "f64": {
+          "bytes": 6725,
+          "equals_original": true,
+          "object_bytes": 2648,
+          "object_equals_original": true
+        }
+      },
+      "executables": {
+        "vive/clock-first": {
+          "bytes": 20936,
+          "equals_original": false
+        },
+        "vive/clock-padded": {
+          "bytes": 20936,
+          "equals_original": false
+        },
+        "cpp/clock-first": {
+          "bytes": 21392,
+          "equals_original": false
+        },
+        "cpp/clock-padded": {
+          "bytes": 21392,
+          "equals_original": false
+        },
+        "rust/clock-first": {
+          "bytes": 4562696,
+          "equals_original": false
+        },
+        "rust/clock-padded": {
+          "bytes": 4562696,
+          "equals_original": false
+        }
+      }
+    },
+    "before": {
+      "complete_control_children": 72,
+      "compiler": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "source": "da0a53f36cf905c21b1e51241d37bf73f6b11e19",
+      "toolchains": {
+        "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+        "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+      },
+      "generated_C": {
+        "word": {
+          "bytes": 6630,
+          "equals_original": false,
+          "object_bytes": 2648,
+          "object_equals_original": false
+        },
+        "f32": {
+          "bytes": 6664,
+          "equals_original": false,
+          "object_bytes": 2648,
+          "object_equals_original": false
+        },
+        "f64": {
+          "bytes": 6629,
+          "equals_original": false,
+          "object_bytes": 2648,
+          "object_equals_original": false
+        }
+      },
+      "executables": {
+        "vive/clock-first": {
+          "bytes": 20936,
+          "equals_original": false
+        },
+        "vive/clock-padded": {
+          "bytes": 20936,
+          "equals_original": false
+        },
+        "cpp/clock-first": {
+          "bytes": 21392,
+          "equals_original": false
+        },
+        "cpp/clock-padded": {
+          "bytes": 21392,
+          "equals_original": false
+        },
+        "rust/clock-first": {
+          "bytes": 4562696,
+          "equals_original": false
+        },
+        "rust/clock-padded": {
+          "bytes": 4562696,
+          "equals_original": false
+        }
+      }
+    },
+    "after": {
+      "complete_control_children": 72,
+      "compiler": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "source": "da0a53f36cf905c21b1e51241d37bf73f6b11e19",
+      "toolchains": {
+        "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+        "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+      },
+      "generated_C": {
+        "word": {
+          "bytes": 6522,
+          "equals_original": false,
+          "object_bytes": 2648,
+          "object_equals_original": false
+        },
+        "f32": {
+          "bytes": 6556,
+          "equals_original": false,
+          "object_bytes": 2648,
+          "object_equals_original": false
+        },
+        "f64": {
+          "bytes": 6521,
+          "equals_original": false,
+          "object_bytes": 2648,
+          "object_equals_original": false
+        }
+      },
+      "executables": {
+        "vive/clock-first": {
+          "bytes": 20936,
+          "equals_original": false
+        },
+        "vive/clock-padded": {
+          "bytes": 20936,
+          "equals_original": false
+        },
+        "cpp/clock-first": {
+          "bytes": 21392,
+          "equals_original": false
+        },
+        "cpp/clock-padded": {
+          "bytes": 21392,
+          "equals_original": false
+        },
+        "rust/clock-first": {
+          "bytes": 4562696,
+          "equals_original": false
+        },
+        "rust/clock-padded": {
+          "bytes": 4562696,
+          "equals_original": false
+        }
+      }
+    }
+  },
+  "independent_functional": {
+    "kinds": {
+      "word": {
+        "cases": 1548,
+        "refused": 678,
+        "copied": 182,
+        "invalid_source": 688,
+        "reference": "33 complete scalar copy images",
+        "frontend": "checked 34 typed procedures"
+      },
+      "f32": {
+        "cases": 1548,
+        "refused": 678,
+        "copied": 182,
+        "invalid_source": 688,
+        "reference": "33 complete scalar copy images",
+        "frontend": "checked 34 typed procedures"
+      },
+      "f64": {
+        "cases": 1548,
+        "refused": 678,
+        "copied": 182,
+        "invalid_source": 688,
+        "reference": "33 complete scalar copy images",
+        "frontend": "checked 34 typed procedures"
+      }
+    },
+    "total_images": 4644,
+    "negative_source_and_export_checks": [
+      "borrowed-call/check",
+      "borrowed-call/export",
+      "borrowed-destination/check",
+      "borrowed-destination/export",
+      "f32/check",
+      "f32/export",
+      "owner/check",
+      "owner/export"
+    ],
+    "issuer": "da0a53f36cf905c21b1e51241d37bf73f6b11e19",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+    "outer_wall_seconds": 6.233747327
+  }
+}
