@@ -693,5 +693,47 @@
         "samplefmt"
       ]
     }
+  },
+  {
+    "id": "avutil-rational-public",
+    "source": "9cdaf1136:ports/ffmpeg/avutil/rational/benchmark/run.py",
+    "title": "Public rational arithmetic on media clocks and frame rates",
+    "metrics": [
+      "wall_ns_per_call",
+      "thread_cpu_ns_per_call",
+      "paired_wall_ratio",
+      "context_switches",
+      "cpu_affinity",
+      "public_result_image",
+      "checksum",
+      "guest_instructions",
+      "simulated_conditional_branches"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/rational/linux.json.gz",
+      "benchmarks/studies/avutil/evidence/rational/samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/rational/linux-bounded-2026-11-02.json.gz",
+      "benchmarks/studies/avutil/evidence/rational/linux-repeat-2026-11-02.json.gz",
+      "benchmarks/studies/avutil/evidence/rational/linux-target-2026-11-02.json.gz",
+      "benchmarks/studies/avutil/evidence/rational/linux-target-repeat-2026-11-02.json.gz",
+      "benchmarks/studies/avutil/evidence/rational/linux-reducer-profile-2026-11-02.json.gz",
+      "benchmarks/studies/avutil/evidence/rational/linux-original-providers-2026-11-02.json.gz",
+      "benchmarks/studies/avutil/evidence/rational/linux-portable-stock-control-2026-11-02.json.gz",
+      "benchmarks/studies/avutil/subjects/rational/calls.c",
+      "benchmarks/studies/avutil/subjects/rational/inputs.h",
+      "983aa94b9:ports/ffmpeg/avutil/rational/reduce.vive",
+      "00ae0ba10:ports/ffmpeg/avutil/rational/float.vive",
+      "9cdaf1136:ports/ffmpeg/avutil/rational/benchmark/linux.json",
+      "9cdaf1136:ports/ffmpeg/avutil/rational/benchmark/samples.tsv"
+    ],
+    "cases": [],
+    "scope": "Ten real FFmpeg public C ABIs run separately on all 1,024 original signed media-clock operands and nearest-rate inputs. Stock FFmpeg and the released, first Stein, portable bit-count and selected checked sources use identical argument and result images. Supply --before-core to compare issuers and --archive to regrade the original five cohorts, including their split released provider. Startup, input generation, warmup and result printing stay outside the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/rational.py"
+      ]
+    }
   }
 ]

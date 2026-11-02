@@ -80,19 +80,24 @@ def source(args):
     return dest
 
 
-def stock(args, upstream):
+def stock(args, upstream, *, target_features=False, optflags="-O2"):
     if args.stock_build:
         return args.stock_build.resolve()
-    version = re.search(r"clang version ([\d.]+)", run([args.cc, "--version"])).group(1)
+    version = run([args.cc, "-dumpversion"]).strip()
     target = run([args.cc, "-dumpmachine"]).strip()
-    out = args.cache / f"stock-{target}-{version}"
+    profile = ""
+    if target_features or optflags != "-O2":
+        architecture = "target" if target_features else "portable"
+        profile = f"-{Path(args.cc).name}-{architecture}-{optflags[1:]}"
+    out = args.cache / f"stock-{target}-{version}{profile}"
+    assembly = "--disable-x86asm" if target_features else "--disable-asm"
     with lock(args.cache / (out.name + ".lock")):
         out.mkdir(exist_ok=True)
         if not (out / "ffbuild/config.mak").exists():
             run([upstream / "configure", "--disable-everything", "--disable-programs", "--disable-doc",
-                 "--disable-autodetect", "--disable-network", "--disable-asm", "--disable-shared",
+                 "--disable-autodetect", "--disable-network", assembly, "--disable-shared",
                  "--enable-static", "--disable-avdevice", "--disable-avformat", "--disable-swscale",
-                 "--disable-swresample", "--disable-avcodec", "--optflags=-O2", "--cc=" + args.cc], cwd=out)
+                 "--disable-swresample", "--disable-avcodec", "--optflags=" + optflags, "--cc=" + args.cc], cwd=out)
         run(["make", "-j" + str(args.jobs), "libavutil/libavutil.a", "libavfilter/framepool.o"], cwd=out)
     return out
 
