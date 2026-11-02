@@ -1,3 +1,4 @@
+import Vive.Compiler.Load
 import ReceiptCallers
 import Lean.Elab.Deriving.FromToJson
 
@@ -79,7 +80,7 @@ def main : IO Unit := do
   for (name,src,ackGuard,targetGuard,zeroWrite) in [
       ("original",source,true,true,false), ("no-ack-guard",badAck,false,true,false),
       ("no-target-guard",badTarget,true,false,false), ("other-success-write",otherWrite,true,true,true)] do
-    let p ← IO.ofExcept (parseProgram [("protocol.vive",src)] >>= check)
+    let p ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("protocol.vive",src)]})
     let some _ := receiptMatcher? p | throw (IO.userError "missing checked comparison")
     let ack ← IO.ofExcept (findProc p "late_ack")
     let take ← IO.ofExcept (findProc p "take_target")

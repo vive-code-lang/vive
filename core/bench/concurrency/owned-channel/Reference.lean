@@ -1,4 +1,5 @@
-import Vive.Frontend
+import Vive.Compiler.Load
+import Vive.Core.KeyLower
 import Vive.Core.Check
 import Vive.Core.Run
 
@@ -17,8 +18,7 @@ private def scheduled (p : Checked) (refuse : Option String) :
     | .next next rest after => scheduled p refuse fuel next rest after
 
 private def checkNested (file : String) : IO Nat := do
-  let parsed ← ((·.program) <$> Vive.Frontend.load file)
-  let checked ← IO.ofExcept <| check parsed
+  let checked ← Vive.Compiler.load file
   let p ← IO.ofExcept <| lowerKeys checked "nested"
   let root ← IO.ofExcept <| Reference.Machine.findProc p "nested"
   let [pc] := Parallel.gates root | throw <| IO.userError "expected one outer dispatch"
@@ -40,8 +40,7 @@ private def checkNested (file : String) : IO Nat := do
 
 def main (args : List String) : IO Unit := do
   let [source, nested] := args | throw <| IO.userError "expected outcomes.vive and nested.vive"
-  let program ← ((·.program) <$> Vive.Frontend.load source)
-  let p ← IO.ofExcept <| check program
+  let p ← Vive.Compiler.load source
   let root ← IO.ofExcept <| prepareHostEntry p "outcomes"
   let mut seen := 0
   for launch in [false, true] do

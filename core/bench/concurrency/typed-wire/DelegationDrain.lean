@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.WordDrain
-import Vive.Frontend
+import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Parallel
 
@@ -96,9 +96,8 @@ private def grantDrain (p : Checked) (q : CheckedProc) (id : UInt64) (cap : Nat)
 
 def main (args : List String) : IO Unit := do
   let [file] := args | throw <| IO.userError "expected delegate_receiver.vive"
-  let src ← IO.ofExcept <| parseProgram (← Vive.Source.load file).texts
-  let lower ← IO.ofExcept <| prepareSourceLowering src
-  let p ← IO.ofExcept <| lower "net"
+  let checked ← Vive.Compiler.load file
+  let p ← IO.ofExcept <| checked.reachable "net"
   let some root := p.findProc? "net" | throw <| IO.userError "missing net"
   let [gate] := Parallel.gates root | throw <| IO.userError "expected one dispatch"
   let site ← IO.ofExcept <| Parallel.site root gate

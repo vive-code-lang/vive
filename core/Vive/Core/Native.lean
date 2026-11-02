@@ -80,10 +80,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let copied := decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
   let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true)
   if copied then
-    let ops := l.graph.procs.flatMap fun q => q.code.toList.filterMap fun
-      | .step (.protocol op) .. => some op
-      | _ => none
-    let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ ops
+    let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
   Capabilities.checkCallable l.graph
   let providers ← Native.checkForeignSymbols l symbol

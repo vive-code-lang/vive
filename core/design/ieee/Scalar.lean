@@ -59,7 +59,7 @@ inductive Operation : List Kind → Kind → Type
   | fma (p) : Operation [.fp p, .fp p, .fp p] (.fp p)
 
 def Operation.eval : Operation ts t → Values ts → Option t.Value
-  | .subWord, .cons a (.cons b .nil) => some (Vive.Core.Bin.sub.eval a b)
+  | .subWord, .cons a (.cons b .nil) => some (Vive.Core.IR.Bin.sub.eval a b)
   | .fromBits p, .cons n .nil =>
     if n.toNat < 2^p.width then some (BitVec.ofNat p.width n.toNat) else none
   | .bits _, .cons a .nil => some a.toNat.toUInt64

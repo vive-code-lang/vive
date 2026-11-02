@@ -9,9 +9,7 @@ namespace Vive.Core.MatroskaPosition
 open Reference
 
 private def checked : Checked :=
-  (do
-    let source ← Source.parse (include_str "position.vive") (some "position.vive")
-    return (← Compiler.check [source]).graph).toOption.get!
+  (Compiler.fromFiles {texts := [("position.vive", include_str "position.vive")]}).toOption.get!
 
 private def body : Array Instr := #[
   .step (.cmp .le (.reg 0) (.reg 1)) 1 5,

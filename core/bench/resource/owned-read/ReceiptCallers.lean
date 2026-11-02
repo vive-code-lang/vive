@@ -15,18 +15,18 @@ structure RefusalRoute (d : CheckedProc) (notice : Nat) (fields : List Nat) wher
   guardCall : d.code[2]? = some (.step (.call "matches" [] [4,notice] []) yes no)
   repack : d.code[no]? = some (.step (.pack 1 fields) done done)
   terminal : d.code[done]? = some (.ret false)
-  locals : d.decl.locals.length = 2
+  locals : VacantLocals d 2
 
 def refusalRoute? (d : CheckedProc) (notice : Nat) (fields : List Nat) : Option (RefusalRoute d notice fields) :=
   match e0 : d.code[0]?, e1 : d.code[1]?, e2 : d.code[2]? with
-  | some (Instr.step (Op.unpack 2 [n]) 1 1), some (Instr.step (Op.unpack 1 fs) 2 2),
-    some (Instr.step (Op.call "matches" [] [4,j] []) yes no) =>
+  | some (IR.Instruction.step (Op.unpack 2 [n]) 1 1), some (IR.Instruction.step (Op.unpack 1 fs) 2 2),
+    some (IR.Instruction.step (Op.call "matches" [] [4,j] []) yes no) =>
     if args : n = notice ∧ fs = fields ∧ j = notice then
       match e3 : d.code[no]? with
-      | some (Instr.step (Op.pack 1 restored) done other) =>
-        if returns : restored = fields ∧ other = done ∧ d.decl.locals.length = 2 then
+      | some (IR.Instruction.step (Op.pack 1 restored) done other) =>
+        if returns : restored = fields ∧ other = done ∧ VacantLocals d 2 then
           match e4 : d.code[done]? with
-          | some (Instr.ret false) => some ⟨yes,no,done,by simpa [args.1] using e0,
+          | some (IR.Instruction.ret false) => some ⟨yes,no,done,by simpa [args.1] using e0,
               by simpa [args.2.1] using e1,by simpa [args.2.2] using e2,
               by simpa [returns.1,returns.2.1] using e3,e4,returns.2.2⟩
           | _ => none
@@ -101,8 +101,8 @@ theorem late_ack_stale {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc)
     exec p policy 9 (frame d #[some view,some late,some receipt,none]) [] mem =
       .ok (.returned false #[some view,some late,none,none,none,some (.word received)],mem) := by
   dsimp only
-  unfold frame entrySlots
-  rw [route.locals]
+  unfold frame
+  rw [entry_vacant_locals route.locals]
   exact refuse g d route policy mem _
     #[some view,some (.record [permit gen]),none,none,none,some (.word received)]
     #[some view,none,none,none,some (permit gen),some (.word received)] _
@@ -117,8 +117,8 @@ private theorem target_refusal {p : Checked} (g : ReceiptMatcher p) (d : Checked
     exec p policy (fuel+9) (frame d #[some view,some op,some receipt,some (.word value),none,none]) stack mem =
       refused p policy fuel #[some view,some op,none,some (.word value),none,none,some (.word received),none] stack mem := by
   dsimp only
-  unfold frame entrySlots
-  rw [route.locals]
+  unfold frame
+  rw [entry_vacant_locals route.locals]
   exact refuse g d route policy mem _
     #[some view,some (.record [permit gen,.buffer cap cells]),none,some (.word value),none,none,some (.word received),none]
     #[some view,none,none,some (.word value),some (permit gen),some (.buffer cap cells),some (.word received),none] _
@@ -139,7 +139,7 @@ structure TargetCall (p : Checked) (outer : CheckedProc) where
   found : p.findProc? "take_target" = some worker
   internal : worker.decl.foreignSymbol = none
   refuses : RefusalRoute worker 6 [4,5]
-  locals : outer.decl.locals.length = 1
+  locals : VacantLocals outer 1
   yes : Nat
   no : Nat
   calls : outer.code[0]? = some (.step (.call "take_target" [.named "Both" []] [0,1,2,3,6,4] []) yes no)
@@ -150,11 +150,11 @@ def targetCall? (p : Checked) (outer : CheckedProc) : Option (TargetCall p outer
   | none => none
   | some worker =>
     let route ← refusalRoute? worker 6 [4,5]
-    if layout : worker.decl.foreignSymbol = none ∧ outer.decl.locals.length = 1 then
+    if layout : worker.decl.foreignSymbol = none ∧ VacantLocals outer 1 then
       match call : outer.code[0]? with
-      | some (Instr.step (Op.call "take_target" [Ty.named "Both" []] [0,1,2,3,6,4] []) yes no) =>
+      | some (IR.Instruction.step (Op.call "take_target" [Ty.named "Both" []] [0,1,2,3,6,4] []) yes no) =>
         match terminal : outer.code[no]? with
-        | some (Instr.ret false) => return ⟨worker,h,layout.1,route,layout.2,yes,no,call,terminal⟩
+        | some (IR.Instruction.ret false) => return ⟨worker,h,layout.1,route,layout.2,yes,no,call,terminal⟩
         | _ => none
       | _ => none
     else none
@@ -174,8 +174,8 @@ theorem target_first_stale {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc
   let indices := [0,1,2,3,6,4]
   let k : Continuation := ⟨⟨d,0,moveArgs input indices⟩,indices,[],c.yes,c.no⟩
   have entry : frame d args = ⟨d,0,input⟩ := by
-    unfold frame entrySlots
-    rw [c.locals]
+    unfold frame
+    rw [entry_vacant_locals c.locals]
     rfl
   have lookup : findProc p "take_target" = .ok c.worker := by
     unfold findProc

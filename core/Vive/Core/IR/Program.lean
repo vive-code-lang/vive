@@ -195,4 +195,7 @@ def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc :=
     p.findProc? name = p.procs.find? (·.decl.name == name) :=
   List.findM?_id _ _
 
+def Checked.entry (p : Checked) (name : String) : Result CheckedProc :=
+  (p.findProc? name).elim (.error (if name == "main" then "expected a main procedure" else s!"unknown procedure '{name}'")) pure
+
 end Vive.Core

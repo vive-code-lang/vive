@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 import Vive.Core.Run
 
 open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
@@ -30,7 +31,7 @@ private def observe (p : Checked) (names : List (String × String)) (fuel : Nat)
 
 def main (args : List String) : IO Unit := do
   let [source] := args | throw <| IO.userError "expected Core source"
-  let original := (← Vive.Compiler.load source).graph
+  let original ← Vive.Compiler.load source
   let entry := "surface_export"
   let p ← IO.ofExcept <| lowerKeys original entry
   let root ← IO.ofExcept <| findProc p entry

@@ -6,7 +6,7 @@ open Vive.Core Lean
 
 def main (args : List String) : IO UInt32 := do
   let path :: cases := args | IO.eprintln "expected source then inputs/denied-attempt cases"; return 2
-  let program := (← Vive.Compiler.load path).graph
+  let program ← Vive.Compiler.load path
   for item in cases do
     let [words, denied] := item.splitOn "/" | throw (IO.userError "expected inputs/denial")
     let inputs ← (words.splitOn ",").mapM fun word => do

@@ -37,7 +37,7 @@ private theorem effect_size (q : Exchange) (cells : Array Value) :
   · simp [effect, localIndex]
 
 private theorem observed_effect (p : Checked) (policy : RunPolicy) (worker : CheckedProc)
-    (body : Body worker.code.toList) (oneLocal : worker.decl.locals.length = 1)
+    (body : Body worker.code.toList) (oneLocal : VacantLocals worker 1)
     (cap fuel : Nat) (mem : Memory) (q : Exchange) (cells : Array Value) (size : UInt64)
     (extent : size.toNat = cells.size) (fits : q.first.toNat + q.count.toNat ≤ size.toNat) :
     Observed p policy worker cap fuel mem q cells (effect q cells).1 (effect q cells).2 := by
@@ -55,7 +55,7 @@ private theorem observed_effect (p : Checked) (policy : RunPolicy) (worker : Che
     executions have the same final cells and give each caller its own result.
     Either child may refuse, including after a successful sibling exchange. -/
 theorem commute (p : Checked) (policy : RunPolicy) (worker : CheckedProc)
-    (body : Body worker.code.toList) (oneLocal : worker.decl.locals.length = 1)
+    (body : Body worker.code.toList) (oneLocal : VacantLocals worker 1)
     (cap fuel : Nat) (mem : Memory) (cells : Array Value) (size : UInt64)
     (left right : Exchange) (extent : size.toNat = cells.size)
     (separate : left.first.toNat + left.count.toNat ≤ right.first.toNat)
@@ -89,7 +89,7 @@ theorem commute (p : Checked) (policy : RunPolicy) (worker : CheckedProc)
 
 /-- A valid split supplies the disjoint ranges, including either empty child. -/
 theorem split_commute (p : Checked) (policy : RunPolicy) (worker : CheckedProc)
-    (body : Body worker.code.toList) (oneLocal : worker.decl.locals.length = 1)
+    (body : Body worker.code.toList) (oneLocal : VacantLocals worker 1)
     (cap fuel : Nat) (mem : Memory) (cells : Array Value) (size cut li ri : UInt64)
     (leftItem rightItem : Value) (extent : size.toNat = cells.size) (valid : cut ≤ size) :
     BothOrders p policy worker cap fuel mem cells ⟨0,cut,li,leftItem⟩ ⟨cut,size-cut,ri,rightItem⟩ := by

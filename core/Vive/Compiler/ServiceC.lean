@@ -9,10 +9,7 @@ def executable (graph : Core.Checked) : Frontend.Result C.TranslationUnit := do
   Core.checkForeignOrigins graph []
   let l ← Core.Native.Lowering.prepare graph "main" "vv_" true
   let unit ← l.render
-  let ops := l.graph.procs.flatMap fun q => q.code.toList.filterMap fun
-    | .step (.protocol op) .. => some op
-    | _ => none
-  let libs := Std.Native.link grants ops
+  let libs := Std.Native.link grants l.protocolOps
   let args := root.decl.args.zipIdx
   let count := args.length
   let mask := fun ok => if args.isEmpty then "0" else String.intercalate ", " (args.map fun (s,_) =>

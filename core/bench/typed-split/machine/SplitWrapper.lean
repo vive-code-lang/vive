@@ -58,10 +58,10 @@ private def staged (cap : Nat) (cells : Array Value) (cut : UInt64) (a : Extras)
 def children (cap : Nat) (cells : Array Value) (first count second length : UInt64) (a : Extras) : Slots :=
   #[some (.buffer cap cells),some (.word first),some (.word count),some (.word second),some (.word length)] ++ extra a
 
-private theorem entered (d : CheckedProc) (locals : d.decl.locals.length = 3) (cap cells cut a) :
+private theorem entered (d : CheckedProc) (locals : VacantLocals d 3) (cap cells cut a) :
     frame d (inputs cap cells cut a) = ⟨d,0,staged cap cells cut a none none none⟩ := by
-  unfold frame entrySlots
-  rw [locals]
+  unfold frame
+  rw [entry_vacant_locals locals]
   rfl
 
 private theorem setZero (policy : RunPolicy) (mem : Memory) (cap cells cut a) :
@@ -87,7 +87,7 @@ private theorem prepareSplit (cap cells cut a size) :
 /-- A cut beyond the live prefix refuses before the callback. The original
     owner and six ordinary operands remain in place. Only scratch locals changed. -/
 theorem refuses (p : Checked) (policy : RunPolicy) (d : CheckedProc)
-    (binding : Binding wrapperCode d.code.toList) (locals : d.decl.locals.length = 3)
+    (binding : Binding wrapperCode d.code.toList) (locals : VacantLocals d 3)
     (cap : Nat) (cells : Array Value) (cut size : UInt64) (a : Extras) (mem : Memory)
     (extent : size.toNat = cells.size) (bad : ¬ cut ≤ size) (stack : List Continuation) (fuel : Nat) :
     exec p policy (fuel+4) (frame d (inputs cap cells cut a)) stack mem =
@@ -101,7 +101,7 @@ theorem refuses (p : Checked) (policy : RunPolicy) (d : CheckedProc)
 /-- The first callback frame receives one backing and the exact two children
     of the admitted cut. The saved caller holds the actual move/restore map. -/
 theorem enters (p : Checked) (policy : RunPolicy) (d callee : CheckedProc)
-    (binding : Binding wrapperCode d.code.toList) (locals : d.decl.locals.length = 3)
+    (binding : Binding wrapperCode d.code.toList) (locals : VacantLocals d 3)
     (linked : findProc p binding.target.name = .ok callee) (ordinary : callee.decl.foreignSymbol.isSome = false)
     (cap : Nat) (cells : Array Value) (cut size : UInt64) (a : Extras) (mem : Memory)
     (extent : size.toNat = cells.size) (valid : cut ≤ size) (stack : List Continuation) (fuel : Nat) :
@@ -118,7 +118,7 @@ theorem enters (p : Checked) (policy : RunPolicy) (d callee : CheckedProc)
 /-- Forwarding a pair moves the root once and carries each start and length
     together, in the source-selected order. Both continuations keep their edges. -/
 theorem forwards (p : Checked) (policy : RunPolicy) (d callee : CheckedProc) (reversed : Bool)
-    (binding : Binding (forwardCode reversed) d.code.toList) (locals : d.decl.locals.length = 0)
+    (binding : Binding (forwardCode reversed) d.code.toList) (locals : VacantLocals d 0)
     (linked : findProc p binding.target.name = .ok callee) (ordinary : callee.decl.foreignSymbol.isSome = false)
     (cap : Nat) (cells : Array Value) (first count second length : UInt64) (a : Extras) (mem : Memory)
     (stack : List Continuation) (fuel : Nat) :
@@ -130,8 +130,8 @@ theorem forwards (p : Checked) (policy : RunPolicy) (d callee : CheckedProc) (re
   dsimp only
   have body := Array.toList_inj.mp binding.exactBody
   have entry : frame d (children cap cells first count second length a) = ⟨d,0,children cap cells first count second length a⟩ := by
-    unfold frame entrySlots
-    rw [locals]
+    unfold frame
+    rw [entry_vacant_locals locals]
     rfl
   rw [entry]
   cases reversed <;> simp [exec, advance, body, forwardCode, pairOrder, prepare_empty, linked,
@@ -241,8 +241,10 @@ theorem cut_retained (p : Checked) (policy : RunPolicy) (callback : CheckedProc)
     (cap : Nat) (cells : Array Value) (cut size : UInt64) (initial : Extras) (pc : Nat) (out : Slots)
     (path : History p policy callback (entrySlots callback (children cap cells 0 cut cut (size-cut) initial)) pc out) :
     out[2]? = some (some (.word cut)) ∧ out[3]? = some (some (.word cut)) := by
-  obtain ⟨left,right⟩ := child_cut_slots cap cells 0 cut cut (size-cut) initial
-    (Array.replicate callback.decl.locals.length none)
+  let inputs := children cap cells 0 cut cut (size-cut) initial
+  obtain ⟨tail, slots⟩ : ∃ tail : Slots, entrySlots callback inputs = inputs ++ tail := ⟨_, rfl⟩
+  rw [slots] at path
+  obtain ⟨left,right⟩ := child_cut_slots cap cells 0 cut cut (size-cut) initial tail
   exact ⟨(ScalarInputs.preserves_slot found accepted.1 path).trans left,
          (ScalarInputs.preserves_slot found accepted.2 path).trans right⟩
 

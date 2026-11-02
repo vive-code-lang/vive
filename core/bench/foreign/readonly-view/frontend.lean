@@ -1,5 +1,5 @@
 import Vive.Core.Check
-import Vive.Frontend
+import Vive.Compiler.Load
 import Vive.Core.Reference.Host
 
 open Vive.Core
@@ -17,7 +17,7 @@ example (d : Proc) (s : Slot) (ty : s.ty = .bytes) :
 private def wordLeaf := "import storage\nprivate foreign trusted nounwind proc read c raw in a:word ok = err =\n"
 
 private def fromFrontend (optIn : Bool) : Result Checked := do
-  let p ← parseProgram [("client.vive",wordLeaf)]
+  let p := (← Vive.Frontend.fromFiles {texts := [("client.vive",wordLeaf)]}).program
   let [d] := p.procs | throw "expected exactly one procedure"
   let args := d.args.map fun slot => { slot with ty := .bytes }
   check { p with procs := [{ d with args, foreignMode := if optIn then .noescape else .localCall }] }
@@ -29,7 +29,7 @@ def main : IO Unit := do
     IO.println "Core rejects a frontend's unmarked foreign byte input and admits the explicit binding."
   | _, _ => throw <| IO.userError "unexpected foreign declaration admission"
   let input ← Vive.Source.load "bench/foreign/readonly-view/views.vive"
-  let p ← IO.ofExcept <| parseProgram input.texts >>= check
+  let p ← IO.ofExcept <| Vive.Compiler.fromFiles input
   match prepareHostEntry p "direct" with
   | .error why =>
     unless why.startsWith "reference execution does not support trusted foreign leaf" do

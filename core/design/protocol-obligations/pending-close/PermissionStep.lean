@@ -1,7 +1,7 @@
 import PendingClose
 import Vive.Core.Check
 import Vive.Core.ForeignWords
-import Vive.Frontend
+import Vive.Compiler.Load
 
 namespace PermissionStep
 open Vive.Core Vive.Core.Reference
@@ -82,10 +82,11 @@ theorem selected (p : Checked) (raw : Proc) (proc : CheckedProc) (code : proc.co
       (if status then none else some (held id answer))
       (if status then some (.record [held id answer]) else none) final := by
   cases proc with
-  | mk decl body unwind =>
+  | mk source unwind occupied =>
+    rcases source with ⟨decl,body⟩
     change body = authorizeCode at code
     subst body
-    let c : CheckedProc := ⟨decl, authorizeCode, unwind⟩
+    let c : CheckedProc := ⟨⟨decl, authorizeCode⟩, unwind, occupied⟩
     let h := some (held id answer)
     let v := some (Value.reference (held id answer))
     let w := some (Value.reference (.word id))
@@ -117,7 +118,7 @@ structure Source where
   retry : caller.code[4]? = some (.step (.call "authorize" [] [4, 5] []) 5 4)
   release : caller.code[5]? = some (.step (.call "release" [] [5, 1] []) 6 7)
   body : proc.code = authorizeCode
-  locals : proc.decl.locals.length = 3
+  locals : VacantLocals proc 3
 
 private def sources := [("drive.vive", include_str "drive.vive"),
                         ("ticket.vive", include_str "ticket.vive")]
@@ -129,9 +130,9 @@ private def certify (p : Checked) (proc : CheckedProc) (resolution : findProc p 
     throw "authorization provider is not the retained word leaf"
   let some ⟨body⟩ := recognize proc.code | throw "authorization body is outside the certified slice"
   match retry : (caller.code[4]? : Option Instr), release : (caller.code[5]? : Option Instr) with
-  | some (Instr.step (Vive.Core.Op.call "authorize" [] [4, 5] []) 5 4),
-    some (Instr.step (Vive.Core.Op.call "release" [] [5, 1] []) 6 7) =>
-      if locals : proc.decl.locals.length = 3 then
+  | some (IR.Instruction.step (Vive.Core.Op.call "authorize" [] [4, 5] []) 5 4),
+    some (IR.Instruction.step (Vive.Core.Op.call "release" [] [5, 1] []) 6 7) =>
+      if locals : VacantLocals proc 3 then
         if localBody : proc.decl.foreignSymbol = none then
           return ⟨p, caller, proc, raw, resolution, localBody, retry, release, body, locals⟩
         else throw "authorization body is foreign"
@@ -139,7 +140,7 @@ private def certify (p : Checked) (proc : CheckedProc) (resolution : findProc p 
   | _, _ => throw "authorization retry or release continuation differs"
 
 def fromSource : Result Source := do
-  let p ← parseProgram sources >>= check
+  let p ← Vive.Compiler.fromFiles {texts := sources}
   match h : findProc p "authorize" with
   | .ok proc => certify p proc h
   | .error e => throw e
@@ -150,7 +151,7 @@ theorem checkedEntry (s : Source) (id answer : UInt64) (m : Memory) (status : Bo
       [.word id] status (if status then none else some (held id answer))
       (if status then some (.record [held id answer]) else none) final := by
   have entry : frame s.proc #[some (held id answer), none] = start s.proc id answer := by
-    simp only [frame, entrySlots, s.locals, start]
+    simp only [frame, entry_vacant_locals s.locals, start]
     rfl
   rw [entry]
   exact selected _ _ _ s.body _ _ _ _ _

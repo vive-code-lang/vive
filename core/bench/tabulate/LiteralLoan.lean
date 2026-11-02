@@ -12,7 +12,7 @@ private def probe (dropFirst : Bool) : Result Checked := do
     (if dropFirst then close else []) ++ ["table.lookup index else miss"] ++
     (if dropFirst then [] else close) ++ ["return ok", "miss:"] ++
     (if dropFirst then [] else ["drop loan"]) ++ ["return err", "end"]
-  let p ← parseProgram [("Programmatic.vive", String.intercalate "\n" lines)]
+  let p := (← Vive.Frontend.fromFiles {texts := [("Programmatic.vive", String.intercalate "\n" lines)]}).program
   let attach (line : Line) : Line :=
     if line.words.head? == some "table.lookup" then
       { line with literalTable := some ⟨.u8, #[7]⟩ }

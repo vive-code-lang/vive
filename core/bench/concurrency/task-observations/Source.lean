@@ -1,16 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Frontend
+import Vive.Compiler.Load
 import Vive.Core.Run
 
 namespace Vive.Core.TaskObservation
 open Reference
 
 private def named (s : String) : Ty := .named s []
-private def source := (parseProgram [
+private def source := (Vive.Compiler.fromFiles {texts := [
     ("compaction.vive", include_str "../../../std/compaction.vive"),
     ("owned_vector.vive", include_str "../../../std/owned_vector.vive"),
     ("scope.vive", include_str "scope.vive"),
-    ("client.vive", include_str "client.vive")] >>= check).toOption
+    ("client.vive", include_str "client.vive")]}).toOption
 
 /-- Check the actual library declarations and the closing operation's two exits. -/
 private def shape (p : Checked) : Bool := Id.run do

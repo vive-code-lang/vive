@@ -15,7 +15,7 @@ private def pendingCancel := include_str "transaction-pending-cancel.vive"
 private def executable (source : String) : Bool :=
   match Compiler.fromSource source with
   | .error _ => false
-  | .ok program => program.checkExecutable.isOk
+  | .ok program => (Vive.Compiler.checkExecutable program).isOk
 
 -- No channel endpoints or publication capability are needed by this client.
 #guard executable client

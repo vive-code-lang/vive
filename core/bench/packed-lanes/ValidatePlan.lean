@@ -11,7 +11,7 @@ private def checkEntry (p : Checked) (f : CheckedProc) (plan : PackedLane.Plan p
   for i in [body:finish] do
     let ins := f.code[i]!
     let mismatch := match ins with
-      | .step _ y no => Instr.step (.set plan.body.written (.lit 99)) y no
+      | .step _ y no => IR.Instruction.step (.set plan.body.written (.lit 99)) y no
       | .jump _ => Instr.jump finish
       | _ => Instr.ret false
     let changed := {f with code := f.code.set! i mismatch}

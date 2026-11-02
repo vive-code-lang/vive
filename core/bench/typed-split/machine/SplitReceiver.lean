@@ -57,14 +57,14 @@ private def inspectFile (path : String) (reversed : Bool) : IO Unit := do
   let entry ← IO.ofExcept (findProc p "edit_forwarded_halves")
   let entryOp : Option Instr := entry.code[1]?
   let name ← match entryOp with
-    | some (Instr.step (Op.call name _ [0,1,2,3,4,5,6,7] []) 2 2) => pure name
+    | some (IR.Instruction.step (Op.call name _ [0,1,2,3,4,5,6,7] []) 2 2) => pure name
     | _ => throw (IO.userError "outer split entry differs")
   let wrapper ← IO.ofExcept (findProc p name)
   let some bound := inspectWrapper wrapper.code.toList | throw (IO.userError (reprStr wrapper.code))
   let forwarder ← IO.ofExcept (findProc p bound.target.name)
   let some next := inspectForward reversed forwarder.code.toList | throw (IO.userError (reprStr forwarder.code))
   let callback ← IO.ofExcept (findProc p next.target.name)
-  unless wrapper.decl.args.length == 8 && wrapper.decl.locals.length == 3 &&
+  unless wrapper.decl.args.length == 8 && decide (Vive.Core.Reference.VacantLocals wrapper 3) &&
       forwarder.decl.args.length == 11 && forwarder.decl.locals.isEmpty &&
       wrapper.decl.isPrivate && forwarder.decl.isPrivate && callback.decl.isPrivate &&
       forwarder.decl.foreignSymbol.isNone && callback.decl.foreignSymbol.isNone do

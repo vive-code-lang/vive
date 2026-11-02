@@ -1,6 +1,6 @@
 import Vive.Core.Reference.FiniteWorker
 import Vive.Core.FiniteWorker.Captures
-import Vive.Frontend
+import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Parallel
 import Vive.Deadlock.Effects
@@ -101,10 +101,8 @@ def main (args : List String) : IO Unit := do
   let owned :: session :: paths := args | throw <| IO.userError "expected owned_channel.vive, buffer_session.vive and clients"
   for path in paths do
     IO.println path
-    let src ← IO.ofExcept <| parseProgram (← Vive.Source.load path).texts
-    let raw ← IO.ofExcept <| check src
-    let lower ← IO.ofExcept <| prepareSourceLowering src
-    let p ← IO.ofExcept <| lower "net"
+    let raw ← Vive.Compiler.load path
+    let p ← IO.ofExcept <| raw.reachable "net"
     let (q, before) ← site raw
     let (_, after) ← site p
     unless before.gate == after.gate && before.left.slots == after.left.slots && before.right.slots == after.right.slots do

@@ -1,15 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Frontend
+import Vive.Compiler.Load
 import Vive.Core.Run
 
 namespace Vive.Core.LinearResult
 open Reference
 
-private def source := (parseProgram [
+private def source := (Vive.Compiler.fromFiles {texts := [
     ("compaction.vive", include_str "../../../std/compaction.vive"),
     ("owned_vector.vive", include_str "../../../std/owned_vector.vive"),
     ("files.vive", include_str "files.vive"),
-    ("client.vive", include_str "client.vive")] >>= check).toOption
+    ("client.vive", include_str "client.vive")]}).toOption
 
 private def recover : Array Instr := #[
   .step (.unpack 0 [2]) 1 1, .step (.pack 1 [2]) 2 2, .ret true]
@@ -62,7 +62,7 @@ theorem start_recovery (p : Checked) (d : CheckedProc) (body : d.code = recover)
     (policy : RunPolicy) (mem : Memory) (h : UInt64) :
     Machine.exec p policy 3 ⟨d,0,#[some (owned h),none,none]⟩ [] mem =
       .ok (.returned true #[none,some (owned h),none],mem) := by
-  rcases d with ⟨decl,code,unwind⟩
+  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
   change code = recover at body
   subst code
   rfl
@@ -73,7 +73,7 @@ theorem selected_owner (p : Checked) (d : CheckedProc) (body : d.code = selectin
     (policy : RunPolicy) (mem : Memory) (h k : UInt64) :
     Machine.exec p policy 3 ⟨d,2,#[none,none,some (.word h),some (.word k)]⟩ [] mem =
       .ok (.returned true #[none,some (.record [owned h,.word k]),none,none],mem) := by
-  rcases d with ⟨decl,code,unwind⟩
+  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
   change code = selecting at body
   subst code
   rfl
@@ -82,7 +82,7 @@ theorem selection_refused (p : Checked) (d : CheckedProc) (body : d.code = selec
     (policy : RunPolicy) (mem : Memory) (h : UInt64) :
     Machine.exec p policy 2 ⟨d,5,#[none,none,some (.word h),none]⟩ [] mem =
       .ok (.returned false #[some (owned h),none,none,none],mem) := by
-  rcases d with ⟨decl,code,unwind⟩
+  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
   change code = selecting at body
   subst code
   rfl
@@ -93,7 +93,7 @@ theorem result_present (p : Checked) (d : CheckedProc) (body : d.code = taking)
     (policy : RunPolicy) (mem : Memory) (h k fd : UInt64) :
     Machine.exec p policy 3 ⟨d,3,#[none,none,none,some (.word h),some (.word k),some (.word fd)]⟩ [] mem =
       .ok (.returned true #[none,some (owned h),some (owned fd),none,some (.word k),none],mem) := by
-  rcases d with ⟨decl,code,unwind⟩
+  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
   change code = taking at body
   subst code
   rfl
@@ -102,7 +102,7 @@ theorem result_absent (p : Checked) (d : CheckedProc) (body : d.code = taking)
     (policy : RunPolicy) (mem : Memory) (h k : UInt64) :
     Machine.exec p policy 2 ⟨d,6,#[none,none,none,some (.word h),some (.word k),none]⟩ [] mem =
       .ok (.returned false #[none,some (owned h),none,none,some (.word k),none],mem) := by
-  rcases d with ⟨decl,code,unwind⟩
+  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
   change code = taking at body
   subst code
   rfl

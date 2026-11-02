@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import GroupEmit
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 
 open Vive
 

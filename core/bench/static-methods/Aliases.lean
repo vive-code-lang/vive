@@ -18,7 +18,7 @@ private def exercise (root : String) (collisions : Nat) : Result Nat := do
   let base := root ++ "<word>"
   let existing := (List.range collisions).map fun n => occupied (base ++ marks n)
   let p : Checked := { (default : Checked) with procs := generic root :: existing }
-  let source := p.procs.map CheckedProc.decl
+  let source := p.procs.map (·.decl)
   let plain : ProcInstance := ⟨root,[]⟩
   let word : ProcInstance := ⟨root,[.word]⟩
   let nominal : ProcInstance := ⟨root,[.named "word" []]⟩

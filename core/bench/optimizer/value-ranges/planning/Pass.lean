@@ -1,6 +1,6 @@
 import Vive.Core.Check
 import Vive.Core.RangeBounds
-import Vive.Frontend
+import Vive.Compiler.Load
 
 open Vive.Core
 
@@ -11,8 +11,7 @@ open Vive.Core
 def main (args : List String) : IO Unit := do
   let [path, name, loops] := args | throw <| IO.userError "expected PATH ENTRY ROUNDS"
   let some rounds := loops.toNat? | throw <| IO.userError "invalid rounds"
-  let source ← ((·.program) <$> Vive.Frontend.load path)
-  let .ok checked := check source | throw <| IO.userError "source failed typechecking"
+  let checked ← Vive.Compiler.load path
   let procs := checked.procs.filter fun p => name == "*" || p.decl.name == name
   if procs.isEmpty then throw <| IO.userError "no matching procedure"
   let inputs ← IO.mkRef procs

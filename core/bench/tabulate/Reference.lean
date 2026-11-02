@@ -112,7 +112,7 @@ private def failure (p : Checked) (name : String) (index : Nat) (why : String) (
       throw (IO.userError e)
 
 def main : IO Unit := do
-  let source ← IO.ofExcept (parseProgram [("Reference.vive", program)])
+  let source := (← IO.ofExcept (Vive.Frontend.fromFiles {texts := [("Reference.vive", program)]})).program
   let p ← IO.ofExcept (check source)
   let rows ← IO.ofExcept (tabulateWords p "squares" 256 16)
   unless rows == (List.range 256).toArray.map (fun i => (i*i).toUInt64) do
@@ -126,7 +126,8 @@ def main : IO Unit := do
   -- A constructed program can give different initializers the same diagnostic labels.
   let sharedLabels := { source with procs := source.procs.map fun proc =>
     { proc with tabulate := proc.tabulate.map fun spec => { spec with location := "same", sourceName := "same" } } }
-  let (lower, tables) ← IO.ofExcept <| withSourceLowering sharedLabels fun source lower =>
+  let checkedLabels ← IO.ofExcept (check sharedLabels)
+  let (lower, tables) := withCheckedLowering checkedLabels fun source lower =>
     (lower, PreparedTables.ofSource source lower)
   for (name, expected) in [("squares", rows), ("hashed", hashes)] do
     let lowered ← IO.ofExcept (lower name)

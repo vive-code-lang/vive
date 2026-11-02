@@ -94,6 +94,28 @@ private def initialLocal (args : Slots) (s : Slot) : Option Reference.Value :=
 def Reference.entrySlots (p : CheckedProc) (args : Slots) : Slots :=
   args ++ p.decl.locals.toArray.map (initialLocal args)
 
+/-- These locals have no byte initializer and enter the reference frame vacant. -/
+abbrev Reference.VacantLocals (p : CheckedProc) (count : Nat) : Prop :=
+  p.decl.locals.length = count ∧ p.decl.locals.all (·.byteSource.isNone) = true
+
+private theorem initialLocals_vacant (args : Slots) (locals : List Slot)
+    (empty : locals.all (·.byteSource.isNone) = true) :
+    locals.map (initialLocal args) = List.replicate locals.length none := by
+  induction locals with
+  | nil => rfl
+  | cons s rest ih =>
+    simp only [List.all_cons, Bool.and_eq_true] at empty
+    have source : s.byteSource = none := Option.isNone_iff_eq_none.mp empty.1
+    simp [initialLocal, source, ih empty.2, List.replicate_succ]
+
+theorem Reference.entry_vacant_locals {p : CheckedProc} {count : Nat}
+    (vacant : VacantLocals p count) (args : Slots) :
+    entrySlots p args = args ++ Array.replicate count none := by
+  unfold entrySlots
+  congr 1
+  apply Array.toList_inj.mp
+  simpa [vacant.1] using initialLocals_vacant args p.decl.locals vacant.2
+
 /-- Capturing an input preserves its region, start and length. -/
 theorem Reference.entry_input_view (p : CheckedProc) (args : Slots) {j src : Nat} {s : Slot} {view : ByteView}
     (localSlot : p.decl.locals[j]? = some s) (source : s.byteSource = some (.input src))

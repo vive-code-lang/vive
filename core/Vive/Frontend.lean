@@ -13,10 +13,12 @@ import Vive.Core.Syntax.RawProc
 
 /-! Resolve a linked Core program. Each procedure has one signature, one lexical
     scope and one body, including its data operations and library grants. -/
-namespace Vive.Core
+namespace Vive.Frontend
+
+open Vive.Core
 
 open Vive.SourceSlots (identifier)
-open Syntax (RawProc)
+open Vive.Core.Syntax (RawProc)
 
 private abbrev Resolve := List String → String → Result Ty
 
@@ -374,19 +376,11 @@ private def parseLinked (modules : List Vive.Source.Module) : Result SourceDecla
                origin := f.path, location := line.location : MethodBinding }
     return ⟨{ records, procs, bindings }, fields⟩
 
-def _root_.Vive.Frontend.declarations (modules : List Vive.Source.Module) : Result SourceDeclarations :=
+def declarations (modules : List Vive.Source.Module) : Result SourceDeclarations :=
   parseLinked modules
 
-/-- Decode the checked-source declaration facts and the program in one pass. -/
-def parseSourceDeclarations (sources : Vive.Source.Texts) : Result SourceDeclarations :=
-  ({texts := sources} : Vive.Source.Files).modules >>= Vive.Frontend.declarations
+/-- Elaborate a linked source set with its module identities and import edges. -/
+def fromFiles (input : Vive.Source.Files) : Result SourceDeclarations :=
+  input.modules >>= declarations
 
-/-- Resolve linked source texts, including forward declarations. The source
-    identity also determines authority to open a private record. -/
-def parseProgram (sources : Vive.Source.Texts) : Result Program :=
-  (·.program) <$> parseSourceDeclarations sources
-
-def _root_.Vive.Frontend.load (path : System.FilePath) : IO SourceDeclarations := do
-  IO.ofExcept ((← Vive.Source.load path).modules >>= Vive.Frontend.declarations)
-
-end Vive.Core
+end Vive.Frontend

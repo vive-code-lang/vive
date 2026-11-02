@@ -1,3 +1,4 @@
+import Vive.Model.Scheduler
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Runtime.Observation
 
@@ -247,11 +248,11 @@ theorem initial_irrelevant (a : Vive.Runtime.Service.Grants) (noTxn : a.transact
   | mk slots ends publication transaction =>
     cases transaction <;> first | rfl | contradiction
 
-def check (p : Model.Scheduler.Checked) (e : Model.Scheduler.Executable p) (n : Nat) : Verdict :=
+def check (p : Vive.Model.Scheduler.Checked) (e : Vive.Model.Scheduler.Executable p) (n : Nat) : Verdict :=
   if e.grants.transaction then .inconclusive
   else inspect p.image n (.active e.mainId 0 (e.initial 0)) e.shared
 
-theorem checked_bound {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n : Nat}
+theorem checked_bound {p : Vive.Model.Scheduler.Checked} {e : Vive.Model.Scheduler.Executable p} {n : Nat}
     (accepted : check p e n = .bounded) (id : Nat) (ts : List (Turn Event)) (enough : n ≤ ts.length) :
     ∃ ok x h, run rt p.image (.active e.mainId 0 (e.initial id)) e.shared ts =
       some (.returned ok x,h) := by
@@ -267,7 +268,7 @@ theorem checked_bound {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executa
       rw [eq]
       exact finishes_sound cert ts enough
 
-theorem checked_wait {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n : Nat} {w : Witness}
+theorem checked_wait {p : Vive.Model.Scheduler.Checked} {e : Vive.Model.Scheduler.Executable p} {n : Nat} {w : Witness}
     (found : check p e n = .wait w) (id : Nat) :
     ∃ x h, run rt p.image (.active e.mainId 0 (e.initial id)) e.shared (w.choices.map turn) =
       some (.active w.proc w.pc x,h) ∧ ∀ ts : List (Turn Event), (∀ t ∈ ts, t.env.1.2 = true) →

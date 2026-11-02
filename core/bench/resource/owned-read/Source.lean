@@ -1,4 +1,4 @@
-import Vive.Frontend
+import Vive.Compiler.Load
 import Vive.Core.Run
 import Vive.DeviceGrants
 
@@ -33,7 +33,7 @@ private def renewWitness (d : CheckedProc) : Option (PLift (d.code = renewed)) :
     some ⟨by apply Array.toList_inj.mp; rw [found]; rfl⟩
   | _ => none
 
-private def checked := (parseProgram [("protocol.vive", include_str "protocol.vive")] >>= check).toOption
+private def checked := (Vive.Compiler.fromFiles {texts := [("protocol.vive", include_str "protocol.vive")]}).toOption
 #guard checked.any fun p =>
   (p.findProc? "matches").any (matchWitness · |>.isSome) &&
   (p.findProc? "recycle").any (renewWitness · |>.isSome)
@@ -48,7 +48,7 @@ private theorem match_exec (p : Checked) (d : CheckedProc) (body : d.code = matc
     | [] => .ok (.returned (gen == received) (matchingSlots gen received),mem)
     | k :: tail => Machine.exec p policy fuel ⟨k.caller.proc, if gen == received then k.yes else k.no,
         restoreArgs k.caller.slots k.args (restoreParents k.parents (matchingSlots gen received))⟩ tail mem := by
-  rcases d with ⟨decl,code,unwind⟩
+  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
   change code = matched at body
   subst code
   by_cases same : gen = received
@@ -71,14 +71,14 @@ structure ReceiptMatcher (p : Checked) where
   proc : CheckedProc
   found : p.findProc? "matches" = some proc
   internal : proc.decl.foreignSymbol = none
-  locals : proc.decl.locals.length = 1
+  locals : VacantLocals proc 1
   compares : proc.code = matched
 
 def receiptMatcher? (p : Checked) : Option (ReceiptMatcher p) :=
   match h : p.findProc? "matches" with
   | some d => do
     let ⟨body⟩ ← matchWitness d
-    if closed : d.decl.foreignSymbol = none ∧ d.decl.locals.length = 1 then
+    if closed : d.decl.foreignSymbol = none ∧ VacantLocals d 1 then
       return ⟨d,h,closed.1,closed.2,body⟩
     else none
   | none => none
@@ -95,8 +95,8 @@ theorem ReceiptMatcher.resume {p : Checked} (g : ReceiptMatcher p)
   dsimp only
   have entry : Machine.frame g.proc #[some (.record [.word gen]),some (.word received)] =
       ⟨g.proc,0,matchingSlots gen received⟩ := by
-    unfold Machine.frame entrySlots
-    rw [g.locals]
+    unfold Machine.frame
+    rw [entry_vacant_locals g.locals]
     rfl
   rw [entry]
   exact match_exec p g.proc g.compares policy mem gen received (k::tail) fuel
@@ -114,7 +114,7 @@ theorem recycle_generation (p : Checked) (d : CheckedProc) (body : d.code = rene
     (policy : RunPolicy) (mem : Memory) (view : Value) (g : UInt64) :
     Machine.exec p policy 7 ⟨d,0,renewIn view g⟩ [] mem =
     .ok (.returned (decide (g < 18446744073709551615)) (renewOut view g), mem) := by
-  rcases d with ⟨decl,code,unwind⟩
+  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
   change code = renewed at body
   subst code
   by_cases room : g < 18446744073709551615 <;>

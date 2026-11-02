@@ -76,7 +76,7 @@ def main (files : List String) : IO UInt32 := do
     let [worker] := p.procs.filter (fun d => d.decl.origin == "<mutslice>")
       | throw (IO.userError "expected one generated exchange worker")
     let some ⟨_⟩ := inspect worker.code.toList | throw (IO.userError (reprStr worker.code))
-    unless worker.decl.args.length == 5 && worker.decl.locals.length == 1 do
+    unless worker.decl.args.length == 5 && decide (Vive.Core.Reference.VacantLocals worker 1) do
       throw (IO.userError "unexpected exchange frame")
     let mut cells := #[ticket 1, ticket 2, ticket 3, ticket 4]
     let mut offered := #[ticket 5, ticket 6]

@@ -1,12 +1,12 @@
 import Vive.Core.Run
-import Vive.Compiler.Program
+import Vive.Compiler.Load
 import Lean
 
 open Vive.Core Lean
 
 def main (args : List String) : IO UInt32 := do
   let path :: entry :: cases := args | IO.eprintln "expected source, entry, then comma-separated input cases"; return 2
-  let program := (← Vive.Compiler.load path).graph
+  let program ← Vive.Compiler.load path
   for words in cases do
     let fields := if words == "-" then [] else words.splitOn ","
     let inputs ← fields.mapM fun word => do

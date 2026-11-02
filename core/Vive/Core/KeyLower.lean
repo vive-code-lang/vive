@@ -95,11 +95,8 @@ def withCheckedLowering (checked : Checked) (finish : Checked → (String → Re
   if multipleEntries then KeyLower.withSourceGraphs checked lowerWith
     else lowerWith (concreteInstances checked) (sourceGraph? checked)
 
-def withSourceLowering (source : Program) (finish : Checked → (String → Result Checked) → α)
-    (multipleEntries := false) : Result α :=
-  (fun checked => withCheckedLowering checked finish multipleEntries) <$> check source
 
-def prepareSourceLowering (source : Program) : Result (String → Result Checked) :=
-  withSourceLowering source fun _ lower => lower
+def Checked.reachable (p : Checked) : String → Result Checked :=
+  withCheckedLowering p (fun _ lower => lower)
 
 end Vive.Core

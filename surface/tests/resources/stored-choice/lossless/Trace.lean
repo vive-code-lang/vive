@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 import Vive.Core.Run
 
 open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
@@ -33,7 +34,7 @@ private def trace (p : Checked) (names : List (String × String)) (policy : RunP
 def main (args : List String) : IO Unit := do
   let [source, entry] := args
     | throw (IO.userError "expected source entry; rows on stdin: a b x y flow denied")
-  let checked := (← Vive.Compiler.load source).graph
+  let checked ← Vive.Compiler.load source
   let names ← IO.ofExcept ((["open", "release", "primary"] : List String).mapM fun name => do
     let target ← findProc checked ("observe_" ++ name)
     return (target.decl.location, name))

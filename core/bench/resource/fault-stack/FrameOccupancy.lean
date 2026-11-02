@@ -1,3 +1,5 @@
+import Vive.Core.Check
+import Vive.Frontend
 import Vive.Core.Run
 import Vive.Core.Reference.FrameOccupancy.Certificate
 
@@ -9,10 +11,13 @@ private def run (program : Checked) (proc : CheckedProc) (args : Slots) (policy 
   let .returned edge slots := result | throw (IO.userError "unexpected fault")
   return (edge, slots, mem)
 
+private def loadCertificateSource (file : System.FilePath) : IO (Program × Checked) := do
+  let source ← IO.ofExcept (Vive.Frontend.fromFiles (← Vive.Source.load file))
+  return (source.program, ← IO.ofExcept (check source.program))
+
 def main (args : List String) : IO Unit := do
   let [file, outside] := args | throw (IO.userError "expected resource fixture and existing call fixture")
-  let source ← ((·.program) <$> Vive.Frontend.load file)
-  let program ← IO.ofExcept (check source)
+  let (source,program) ← loadCertificateSource file
   let transfer ← IO.ofExcept (Machine.findProc program "transfer")
   let route ← IO.ofExcept (Machine.findProc program "route")
   let joined ← IO.ofExcept (Machine.findProc program "scalar_join")
@@ -85,8 +90,8 @@ def main (args : List String) : IO Unit := do
       unless edge && result == (if deny then receipt + 1 else receipt) do
         throw (IO.userError s!"observed caller {receipt}/{deny}: got {result}")
       IO.println s!"observer {receipt}/{deny}: output={result}"
-  let other ← ((·.program) <$> Vive.Frontend.load outside)
-  let callee ← IO.ofExcept ((check other).bind (Machine.findProc · "main"))
-  unless (FrameOccupancy.certify? other callee).isNone do
+  let (source,other) ← loadCertificateSource outside
+  let callee ← IO.ofExcept (Machine.findProc other "main")
+  unless (FrameOccupancy.certify? source callee).isNone do
     throw (IO.userError "procedure with calls unexpectedly got a resource-only certificate")
   IO.println "ordinary checker admitted the existing call fixture, outside the certificate"

@@ -37,7 +37,7 @@ private def schedule (n : Nat) (mode : Mode) : List Policy :=
 private def exercise (name source : String) (n : Nat) (expected : Bool) (mode : Mode) :
     IO Unit := do
   let p ← IO.ofExcept ((Compiler.fromSource source >>= Compiler.Scheduler.project))
-  let e ← IO.ofExcept (Model.Scheduler.checkExecutable p)
+  let e ← IO.ofExcept (Vive.Model.Scheduler.checkExecutable p)
   let c := initial e 19
   let policies := schedule n mode
   let some (z,turns) := drive p.image c policies | throw (IO.userError "round execution failed")

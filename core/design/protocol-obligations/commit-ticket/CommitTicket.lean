@@ -1,7 +1,7 @@
 import Vive.Interface
 import Vive.Core.Check
 import Vive.Core.Reference.Machine
-import Vive.Frontend
+import Vive.Compiler.Load
 
 namespace CommitTicket
 open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
@@ -56,8 +56,8 @@ structure Source where
   driver : CheckedProc
   reads : closed program observedFamily = true
   code : key.code = keyCode
-  keyLocals : key.decl.locals.length = 2
-  submitLocals : submit.decl.locals.length = 5
+  keyLocals : VacantLocals key 2
+  submitLocals : VacantLocals submit 5
   openReady : submit.code[0]? = some (.step (.unpack 0 [3]) 1 1)
   wrapTicket : submit.code[1]? = some (.step (.pack 1 [3]) 2 2)
   writer : submit.code[5]? = some (.step (.call "raw_write" [] [5,6] []) 6 9)
@@ -72,8 +72,8 @@ private def certify (p : Checked) (key : CheckedProc) (found : findProc p "key" 
   unless raw.decl.foreignSymbol == some "ct_write" do throw "different writer"
   let some ⟨code⟩ := recognize key.code | throw "different instance projection"
   if reads : closed p observedFamily = true then
-    if kn : key.decl.locals.length = 2 then
-      if sn : submit.decl.locals.length = 5 then
+    if kn : VacantLocals key 2 then
+      if sn : VacantLocals submit 5 then
         match a : (submit.code[0]? : Option Instr), b : (submit.code[1]? : Option Instr),
               c : (submit.code[5]? : Option Instr), d : (driver.code[7]? : Option Instr) with
         | some (.step (.unpack 0 [3]) 1 1), some (.step (.pack 1 [3]) 2 2),
@@ -88,8 +88,8 @@ private def certify (p : Checked) (key : CheckedProc) (found : findProc p "key" 
   else throw "resolution calls outside its read/receipt family"
 
 def fromSource : Result Source := do
-  let p ← parseProgram [("client.vive", include_str "client.vive"),
-                        ("attempt.vive", include_str "attempt.vive")] >>= check
+  let p ← Vive.Compiler.fromFiles {texts := [("client.vive", include_str "client.vive"),
+                        ("attempt.vive", include_str "attempt.vive")]}
   match h : findProc p "key" with
   | .ok key => certify p key h
   | .error e => throw e
@@ -142,11 +142,11 @@ theorem keyPrefix (s : Source) (site serial : UInt64) (stack : List Continuation
     let v := some (Value.reference (ticket site serial))
     ∃ final, ordinarySteps s.program 8 ⟨frame s.key #[v,none,none],stack,m⟩ =
       .ok ⟨⟨s.key, 8, #[v,some (.word site),some (.word serial),none,none]⟩,stack,final⟩ := by
-  obtain ⟨p, ⟨decl, body, unwind⟩, submit, driver, reads, h, n, rest⟩ := s
+  obtain ⟨p, ⟨⟨decl, body⟩, unwind, occupied⟩, submit, driver, reads, h, n, rest⟩ := s
   change body = keyCode at h
   subst body
-  change decl.locals.length = 2 at n
-  let proc : CheckedProc := ⟨decl, keyCode, unwind⟩
+  let proc : CheckedProc := ⟨⟨decl, keyCode⟩, unwind, occupied⟩
+  change VacantLocals proc 2 at n
   let view := some (Value.reference (ticket site serial))
   let tx := some (Value.reference (.record [.word site, .word serial]))
   let a := some (Value.word site)
@@ -158,7 +158,7 @@ theorem keyPrefix (s : Source) (site serial : UInt64) (stack : List Continuation
   let m2 := dropMemory #[view, a, b, tx, rb] m1 4
   let m3 := dropMemory #[view, a, b, tx, none] m2 3
   have entry : frame proc #[view, none, none] = atPc 0 none none none none := by
-    simp only [frame, entrySlots, proc, n]
+    simp only [frame, entry_vacant_locals n]
     rfl
   refine ⟨m3, ?_⟩
   change ordinarySteps p 8 ⟨frame proc #[view, none, none],stack,m⟩ = _
@@ -194,7 +194,7 @@ theorem beforeWrite (s : Source) (tx : Value) (m : Memory) :
     Machine.advance s.program {} middle [] m =
       .ok (.next ⟨s.submit, 2, #[none, some (.record [tx]), none, none, none, none, none, none]⟩ [] m) := by
   constructor
-  · simp only [Machine.advance, frame, entrySlots, s.submitLocals, s.openReady]
+  · simp only [Machine.advance, frame, entry_vacant_locals s.submitLocals, s.openReady]
     rfl
   · simp only [Machine.advance, s.wrapTicket]
     rfl
@@ -206,7 +206,7 @@ structure Observation where
   localBody : resolve.decl.foreignSymbol = none
   call : resolve.code[3]? = some (.step (.call "raw_observe" [] [3,4,5] []) 4 6)
   refused : resolve.code[6]? = some (.ret false)
-  locals : resolve.decl.locals.length = 4
+  locals : VacantLocals resolve 4
   borrow : resolve.code[0]? = some (.step (.borrowLocal 2 0) 1 1)
   keyCall : resolve.code[1]? = some (.step (.call "key" [] [2,3,4] []) 2 2)
   releaseView : resolve.code[2]? = some (.step (.drop 2) 3 3)
@@ -224,7 +224,7 @@ def observation : Result Observation := do
             refused : (proc.code[6]? : Option Instr) with
       | some (.step (.borrowLocal 2 0) 1 1), some (.step (.call "key" [] [2,3,4] []) 2 2),
         some (.step (.drop 2) 3 3), some (.step (.call "raw_observe" [] [3,4,5] []) 4 6), some (.ret false) =>
-        if arity : proc.decl.locals.length = 4 then
+        if arity : VacantLocals proc 4 then
           return ⟨s,proc,found,localBody,call,refused,arity,borrow,key,ended⟩
         else throw "different observation frame"
       | _, _, _, _, _ => throw "different observer or refusal"
@@ -292,7 +292,7 @@ theorem completeRefusal (o : Observation) (site serial policy : UInt64) (back : 
   let k : Continuation := ⟨atPc 1 none none none none,[2,3,4],[],2,2⟩
   let keyEntry : State := ⟨frame o.s.key #[v,none,none], k :: stack, m⟩
   have entry : frame o.resolve #[t,none] = atPc 0 none none none none := by
-    simp only [frame, entrySlots, o.locals]
+    simp only [frame, entry_vacant_locals o.locals]
     rfl
   have lend : Machine.advance p {} (atPc 0 none none none none) stack m =
       .ok (.next (atPc 1 v none none none) stack m) := by

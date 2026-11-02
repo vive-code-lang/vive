@@ -1,4 +1,4 @@
-import Vive.Frontend
+import Vive.Compiler.Load
 import Vive.Core.Run
 
 /-! The executable guard obtains the instruction witness from the imported library source.
@@ -58,7 +58,7 @@ private def matchesBody (d : CheckedProc) : Option (PLift (d.code = body)) :=
     some ⟨by apply Array.toList_inj.mp; rw [found]; rfl⟩
   | _ => none
 
-private def checked := (parseProgram [("int_float.vive", include_str "../../../std/int_float.vive")] >>= check).toOption
+private def checked := (Vive.Compiler.fromFiles {texts := [("int_float.vive", include_str "../../../std/int_float.vive")]}).toOption
 
 #guard checked.any (fun p => p.procs.length == 1 &&
   p.procs[0]!.decl.name == "i64_to_f64" && (matchesBody p.procs[0]!).isSome)
@@ -76,7 +76,7 @@ private def output (w : UInt64) : Slots :=
 theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
     (policy : RunPolicy) (mem : Memory) (w : UInt64) :
     Machine.exec p policy 5 ⟨d,0,input w⟩ [] mem = .ok (.returned true (output w),mem) := by
-  rcases d with ⟨decl,code,unwind⟩
+  rcases d with ⟨⟨decl,code⟩,unwind,occupied⟩
   change code = body at h
   subst code
   by_cases lt : w < 0x8000000000000000

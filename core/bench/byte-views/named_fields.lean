@@ -1,6 +1,6 @@
 import Vive.Core.Check
 import Vive.Core.Reference.Host
-import Vive.Frontend
+import Vive.Compiler.Load
 
 open Vive.Core
 
@@ -11,7 +11,7 @@ private def program (named : Bool) : IO Checked := do
   let source := "import storage\n" ++ header ++
     "proc update in view:mutbytes a:word b:word ok = err =\n" ++
     s!"  bytes.write view {first} a ?\nnext: bytes.write view {last} b ?\n  return ok\nend\n"
-  IO.ofExcept do check (← parseProgram [("fixture.vive", source)])
+  IO.ofExcept (Vive.Compiler.fromFiles {texts := [("fixture.vive", source)]})
 
 private def observe (entry : HostEntry) (input : ByteArray) (fuel : Nat) : String :=
   match entry.runObserved [.mutbytes input, .word 0x1234, .word 0x56789a] fuel with

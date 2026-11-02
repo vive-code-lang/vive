@@ -35,12 +35,12 @@ def arguments (cap : Nat) (cells : Array Value) (first count i : UInt64) (item :
 def registers (cap : Nat) (cells : Array Value) (first count i : UInt64)
     (item : Value) (pos : Option Value) : Slots := arguments cap cells first count i item ++ #[pos]
 
-private theorem entered (d : CheckedProc) (oneLocal : d.decl.locals.length = 1)
+private theorem entered (d : CheckedProc) (oneLocal : VacantLocals d 1)
     (cap cells first count i item) :
     frame d (arguments cap cells first count i item) =
       ⟨d, 0, registers cap cells first count i item none⟩ := by
-  unfold frame entrySlots
-  rw [oneLocal]
+  unfold frame
+  rw [entry_vacant_locals oneLocal]
   rfl
 
 /-- A root returns its complete frame. A nested worker resumes the original
@@ -63,7 +63,7 @@ private theorem addRun (policy : RunPolicy) (mem : Memory) (cap cells first coun
 /-- A refused local index does not reach the backing. The complete starting
     frame, replacement and allocator state are returned on the error edge. -/
 theorem refused (p : Checked) (policy : RunPolicy) (d : CheckedProc) (body : Body d.code.toList)
-    (oneLocal : d.decl.locals.length = 1) (stack : List Continuation)
+    (oneLocal : VacantLocals d 1) (stack : List Continuation)
     (mem : Memory) (cap : Nat) (cells : Array Value) (first count i : UInt64) (item : Value)
     (outside : ¬ i < count) (fuel : Nat) :
     let s := registers cap cells first count i item none
@@ -77,7 +77,7 @@ theorem refused (p : Checked) (policy : RunPolicy) (d : CheckedProc) (body : Bod
 /-- The successful four-instruction path replaces the addressed resident and
     returns that exact value in the caller's item slot. No allocator state changes. -/
 theorem accepted (p : Checked) (policy : RunPolicy) (d : CheckedProc) (body : Body d.code.toList)
-    (oneLocal : d.decl.locals.length = 1) (stack : List Continuation)
+    (oneLocal : VacantLocals d 1) (stack : List Continuation)
     (mem : Memory) (cap : Nat) (cells : Array Value) (first count i size : UInt64) (item : Value)
     (extent : size.toNat = cells.size) (fits : first.toNat + count.toNat ≤ size.toNat)
     (localIndex : i < count) (fuel : Nat) :

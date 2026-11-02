@@ -105,7 +105,7 @@ private def check (p : Proc) : Result Procedure := do
 
 /-- Elaborate the restricted calculus as an independent design witness. -/
 def elaborate (sources : List (String × String)) : Result (List Procedure) := do
-  let parsed ← Vive.Core.parseProgram sources
+  let parsed := (← Vive.Frontend.fromFiles {texts := sources}).program
   unless parsed.records.isEmpty do throw "this proposal accepts scalar procedures only"
   parsed.procs.mapM fun p => (check p).mapError (fun e => s!"{p.location}: {e}")
 

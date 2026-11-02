@@ -8,6 +8,10 @@ namespace Vive.Compiler.Service
 
 open Core
 
+/-- Select the observable ABI for a capability-bearing or non-word main procedure. -/
+def selected (graph : Core.Checked) : Bool :=
+  (graph.findProc? "main").any fun proc => proc.decl.capabilities.used || !proc.decl.wordEntryResult.isOk
+
 def entry (graph : Core.Checked) : Frontend.Result (Core.CheckedProc × Vive.Runtime.Service.Grants) := do
   let p ← Core.Reference.Machine.findProc graph "main"
   if p.decl.isPrivate then throw "private procedure 'main' is not a host entry"

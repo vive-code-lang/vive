@@ -1,3 +1,4 @@
+import Vive.Compiler.Load
 import Vive.Core.Run
 
 open Vive.Core
@@ -47,10 +48,10 @@ private def expectError (result : Result Checked) (message : String) : IO Unit :
   | .error err => unless (err.splitOn message).length > 1 do throw (IO.userError s!"expected {message}, got {err}")
   | .ok _ => throw (IO.userError s!"expected failure: {message}")
 
-private def reject (text message : String) := expectError (parseProgram [("bad.vive", text)] >>= check) message
+private def reject (text message : String) := expectError (Vive.Compiler.fromFiles {texts := [("bad.vive", text)]}) message
 
 def main : IO Unit := do
-  let parsed ← IO.ofExcept (parseProgram [("maps.vive", source)])
+  let parsed := (← IO.ofExcept (Vive.Frontend.fromFiles {texts := [("maps.vive", source)]})).program
   let p ← IO.ofExcept (check parsed)
   expect p "widen" [1, 2, 5, 6] [9,9,9,9,9,9,9,9,9] [2,1,0,0,6,5,0,0,9] (some 8)
   expect p "widen" [] [42] [42] (some 0)
@@ -73,6 +74,6 @@ def main : IO Unit := do
   reject (source.replace "proc same in x:word ok = err =" "proc same in x:word ok = err -")
     "must retain one in-place word on both exits"
   reject (source.replace "proc same in" "proc same<T> in") "must retain one in-place word on both exits"
-  expectError (parseProgram [("library.vive", source), ("client.vive", "map leak u8 u8 same")] >>= check)
+  expectError (Vive.Compiler.fromFiles {texts := [("library.vive", source), ("client.vive", "map leak u8 u8 same")]})
     "procedure 'same' is private to its module"
   IO.println "byte maps: endian layouts, preflight, checked narrowing, partial writes, faults and mapper signatures passed"

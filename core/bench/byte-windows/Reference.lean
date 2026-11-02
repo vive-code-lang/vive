@@ -16,13 +16,13 @@ private def expect (p : Checked) (name : String) (inputs : List HostInput) (want
     throw (IO.userError s!"{name}: {repr r}, external memory {memory.map ByteArray.data}")
 
 private def denied (src reason : String) : IO Unit := do
-  match parseProgram [("invalid-window.vive", src)] >>= check with
+  match Vive.Compiler.fromFiles {texts := [("invalid-window.vive", src)]} with
   | .error message => unless (message.splitOn reason).length > 1 do throw (IO.userError message)
   | .ok _ => throw (IO.userError s!"expected '{reason}'")
 
 private def checkPng (source : String) : IO Unit := do
   let client := "import storage\nproc picture in input:bytes prev:bytes dest:mutbytes kind:word bpp:word out?:word ok = out err =\n  call png_unfilter input[1,3] prev[1,3] dest[2,3] kind bpp out else no\n  return ok\nno:\n  return err\nend\n"
-  let p ← IO.ofExcept <| parseProgram [(source, ← IO.FS.readFile source), ("picture.vive", client)] >>= check
+  let p ← IO.ofExcept <| Vive.Compiler.fromFiles {texts := [(source, ← IO.FS.readFile source), ("picture.vive", client)]}
   let src : List UInt8 := [250,3,5,7,90]
   let prev : List UInt8 := [91,40,10,90,92]
   let dest : List UInt8 := [18,27,0,0,0,36]

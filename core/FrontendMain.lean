@@ -10,9 +10,9 @@ def main (args : List String) : IO UInt32 := do
     let program ← Compiler.load path
     let result : Frontend.Result String := do
       match cmd with
-      | "check" => pure program.description
-      | "check-exe" => program.checkExecutable; return "checked executable entry and exits"
-      | _ => program.reference flags
+      | "check" => pure s!"checked {program.procs.length} procedures"
+      | "check-exe" => Compiler.checkExecutable program; return "checked executable entry and exits"
+      | _ => Compiler.reference program flags
     IO.println (← IO.ofExcept result)
     return 0
   catch err => IO.eprintln (toString err); return 1

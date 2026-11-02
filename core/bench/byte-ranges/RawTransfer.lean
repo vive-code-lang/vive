@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 import Vive.Core.Native
 import Vive.Core.Run
 

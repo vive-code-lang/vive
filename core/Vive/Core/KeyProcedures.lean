@@ -28,7 +28,7 @@ private def call (callee : String) (args : List String) (failure : String) : Lis
 
 /-- Capturing the source keeps parsing inside the first request for key procedures. -/
 private def library (source : String) : Thunk (Result Program) := Thunk.mk fun _ =>
-  parseProgram [("std/structural_keys.vive", source)]
+  (·.program) <$> Vive.Frontend.fromFiles {texts := [("std/structural_keys.vive", source)]}
 
 private def template (library : Program) (which : String) : Result Proc :=
   (library.procs.find? (·.name == which)).elim

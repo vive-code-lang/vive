@@ -1,3 +1,4 @@
+import Vive.Core.Span
 import Vive.Core.Reference.Operations
 
 namespace Vive.Std.SliceIter

@@ -42,7 +42,7 @@ private def checkModuleCalls : IO Unit := IO.FS.withTempDir fun dir => do
   let checkFiles := fun (a b : String) => do
     IO.FS.writeFile root a
     IO.FS.writeFile lib b
-    return (← Source.load root).modules >>= Compiler.check >>= Compiler.Scheduler.project
+    return Compiler.fromFiles (← Source.load root) >>= Compiler.Scheduler.project
   let p ← IO.ofExcept (← checkFiles (withTxn caller) (withTxn helper))
   unless p.cold == #[false, true, false] do throw (IO.userError "lost cold procedure annotation")
   for (a, b) in [(caller, withTxn helper), (withTxn caller, helper)] do

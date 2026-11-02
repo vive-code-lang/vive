@@ -53,6 +53,11 @@ private def Lowering.atLayout (optimized : Optimizer.Program) (layout : Layout) 
   let emitters := Emitter.plan graph layout names faulty ieee admittedByteLoans optimized.procedures inputs frames
   return {graph, layout, inputs, names, faulty, frames, emitters, widths, fixedReads, ieee}
 
+def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
+  l.graph.procs.flatMap fun proc => proc.code.toList.filterMap fun
+    | .step (.protocol op) .. => some op
+    | _ => none
+
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
     (freshBanks := true) (admittedByteLoans := false) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none) : Result Lowering := do
   let optimized ← Optimizer.run graph root freshBanks

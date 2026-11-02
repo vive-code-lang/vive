@@ -1,3 +1,4 @@
+import Vive.Core.Span
 import Vive.Core.Compaction
 import Vive.Core.Reference.Operations
 

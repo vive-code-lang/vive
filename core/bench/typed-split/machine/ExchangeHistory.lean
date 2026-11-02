@@ -55,7 +55,7 @@ variable {p : Checked} {policy : RunPolicy} {worker : CheckedProc} {s t : Custod
 
 /-- Every valid incoming descriptor with a live replacement has a represented
     ordinary return. An out-of-range child index takes the refusal edge. -/
-theorem call_has_step (body : Body worker.code.toList) (oneLocal : worker.decl.locals.length = 1)
+theorem call_has_step (body : Body worker.code.toList) (oneLocal : VacantLocals worker 1)
     (cells : Array Value) (front back : List Value) (incoming : Value) (before : Memory)
     (cap fuel : Nat) (first count index size : UInt64) (extent : size.toNat = cells.size)
     (fits : first.toNat + count.toNat ≤ size.toNat) :
@@ -76,7 +76,7 @@ theorem call_has_step (body : Body worker.code.toList) (oneLocal : worker.decl.l
 
 /-- On an admitted child extent, an ordinary return preserves the exact multiset
     of caller-held values, backing length and allocator state, even on refusal. -/
-theorem step_preserves (body : Body worker.code.toList) (oneLocal : worker.decl.locals.length = 1)
+theorem step_preserves (body : Body worker.code.toList) (oneLocal : VacantLocals worker 1)
     (step : Step p policy worker s t) :
     t.cells.size = s.cells.size ∧ t.memory = s.memory ∧ t.values.Perm s.values := by
   cases step with
@@ -97,7 +97,7 @@ theorem step_preserves (body : Body worker.code.toList) (oneLocal : worker.decl.
 
 /-- The sequence may visit either child, use any caller replacement and stop
     after any prefix. Each recorded step comes from `Reference.Machine.exec`. -/
-theorem history_preserves (body : Body worker.code.toList) (oneLocal : worker.decl.locals.length = 1)
+theorem history_preserves (body : Body worker.code.toList) (oneLocal : VacantLocals worker 1)
     (history : s = t ∨ Relation.TransGen (Step p policy worker) s t) :
     t.cells.size = s.cells.size ∧ t.memory = s.memory ∧ t.values.Perm s.values := by
   rcases history with rfl | steps
@@ -111,7 +111,7 @@ theorem history_preserves (body : Body worker.code.toList) (oneLocal : worker.de
 /-- A record, buffer or foreign token may contribute any list of obligations.
     Projection preserves their multiplicities without comparing runtime values. -/
 theorem obligations_preserved (owners : Value → List α) (body : Body worker.code.toList)
-    (oneLocal : worker.decl.locals.length = 1)
+    (oneLocal : VacantLocals worker 1)
     (history : s = t ∨ Relation.TransGen (Step p policy worker) s t) :
     (t.values.flatMap owners).Perm (s.values.flatMap owners) :=
   (history_preserves body oneLocal history).2.2.flatMap_right owners
