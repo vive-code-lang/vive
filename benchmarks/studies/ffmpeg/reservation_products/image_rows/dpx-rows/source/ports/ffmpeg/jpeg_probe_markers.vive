@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Shared SOF, SOS and EOI transitions for raw MJPEG and still-picture probing.
+# Return the normalized marker, or 256 for a reserved or out-of-order marker.
+import storage
+
+proc jpeg_probe_step in marker:word state:word repeated_scan:word event:word ok = err =
+  set event marker
+  lt marker 0xc0 -> reserved frame_range
+reserved: le marker 1 -> done invalid
+frame_range: le marker 0xc7 -> huffman other
+huffman: eq marker 0xc4 -> done frame
+frame: eq state 0xd8 -> set_frame invalid
+set_frame: set event 0xc0
+  set state 0xc0
+  return ok
+other: eq marker 0xc8 -> invalid scan
+scan: eq marker 0xda -> scan_state end_marker
+scan_state: eq state 0xc0 -> set_scan repeat
+repeat: eq repeated_scan 0 -> invalid check_scan
+check_scan: eq state 0xda -> set_scan invalid
+set_scan: set state 0xda
+  return ok
+end_marker: eq marker 0xd9 -> end_state done
+end_state: eq state 0xda -> set_end invalid
+set_end: set state 0xd9
+done: return ok
+invalid: set event 256
+  return ok
+end

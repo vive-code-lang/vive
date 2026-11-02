@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/parser.c, Fabrice Bellard and Michael Niedermayer.
+import ../../../core/std/byte_ranges.vive
+
+# Restore bytes belonging to the successor of the last emitted frame.
+proc parser_carry in saved:mutbytes index:word from:word count:word end?:word after?:word ok = end after err =
+  call byte_move saved from index count ?
+  add end index count
+  add after from count
+  return ok
+end
+
+# action 0 borrows an input frame, 1 saves an unfinished prefix, 2 finishes it.
+proc parser_join_plan in index:word next:word size:word padding:word action?:word length?:word need?:word copy?:word ok = action length need copy err =
+  locals back:word
+  eq next 0xffffffffffffff9c -> no_boundary boundary
+no_boundary:
+  eq size 0 -> flush incomplete
+incomplete:
+  set action 1
+  add length index size
+  add need length padding
+  set copy size
+  return ok
+flush:
+  set next 0
+boundary:
+  lt next 0x8000000000000000 -> forward backward
+forward:
+  le next size ?
+  add length index next
+  add copy next padding
+  jump route
+backward:
+  sub back 0 next
+  le back index ?
+  sub length index back
+  select.lt copy back padding padding back
+  sub copy copy back
+  jump route
+route:
+  eq index 0 -> borrowed saved
+borrowed:
+  set action 0
+  set need 0
+  set copy 0
+  return ok
+saved:
+  set action 2
+  add need length padding
+  return ok
+end
+
+# A finished frame copies input padding; a partial frame zeros its own padding.
+proc parser_append in input:bytes saved:mutbytes index:word copy:word zeros:word ok = err =
+  locals end:word written?:word
+  call byte_copy_bulk input[0,copy] saved[index,copy] written ?
+  eq zeros 0 -> done pad
+pad:
+  add end index copy
+  call byte_fill saved end zeros 0 ?
+done:
+  return ok
+end
+
+# Carry every overread byte but only fold the last eight into the registers.
+proc parser_overread in saved:bytes index:word count:word state:word state64:word short?:word long?:word ok = short long err =
+  locals used:word at:word b:word
+  select.lt used count 8 count 8
+  le used index ?
+  sub at index used
+loop:
+  lt at index -> byte done
+byte:
+  bytes.load b saved at ?
+  shl state state 8
+  or state state b
+  shl state64 state64 8
+  or state64 state64 b
+  add at at 1
+  jump loop
+done:
+  and short state 0xffffffff
+  set long state64
+  return ok
+end
+
+# Only a nonnegative boundary inside the incoming chunk may borrow it.
+proc parser_borrow in next:word size:word length?:word ok = length err =
+  le next size ?
+  set length next
+  return ok
+end

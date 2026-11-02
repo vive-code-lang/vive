@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/dpx_parser.c, Copyright 2013 Paul B Mahol.
+# A fragment may split either the magic or the 32-bit file length.
+import storage
+proc dpx_frame_end in src:bytes rolling:word started:word cursor:word length:word left:word big:word state?:word found?:word index?:word size?:word remaining?:word endian?:word boundary?:word ok = state found index size remaining endian boundary err =
+  locals n:word i:word value:word next:word partial:word tmp:word
+  bytes.len n src
+  set i 0
+  sub next 0 100
+  eq n 0 -> flush begin
+flush: set next 0
+  jump publish
+begin: eq started 0 -> find skip
+find: lt i n -> prefix publish
+prefix: bytes.load value src i ?
+  shl rolling rolling 8
+  or rolling rolling value
+  and rolling rolling 0xffffffff
+  eq rolling 0x53445058 -> network check_little
+check_little: eq rolling 0x58504453 -> little advance
+advance: add i i 1
+  jump find
+network: set big 1
+  jump start
+little: set big 0
+start: set started 1
+  set cursor 0
+  jump scan
+skip: select.lt i left n left n
+  sub left left i
+  lt 0 left -> publish scan
+scan: lt i n -> byte publish
+byte: bytes.load value src i ?
+  shl rolling rolling 8
+  or rolling rolling value
+  and rolling rolling 0xffffffff
+  add cursor cursor 1
+  and cursor cursor 0xffffffff
+  eq cursor 17 -> length_field after_header
+length_field: eq big 0 -> reverse copy
+copy: set length rolling
+  jump minimum
+reverse: and length rolling 255
+  shl length length 24
+  and tmp rolling 0xff00
+  shl tmp tmp 8
+  or length length tmp
+  shr tmp rolling 8
+  and tmp tmp 0xff00
+  or length length tmp
+  shr tmp rolling 24
+  or length length tmp
+minimum: le length 1664 -> reset discard
+reset: set started 0
+  jump publish
+discard: sub partial n i
+  add partial partial 19
+  le length partial -> inside tail
+inside: add i i length
+  sub i i 19
+  jump scan
+tail: sub left length partial
+  jump publish
+after_header: lt 17 cursor -> marker continue
+marker: eq rolling 0x53445058 -> finish second
+second: eq rolling 0x58504453 -> finish continue
+finish: sub next i 3
+  jump publish
+continue: add i i 1
+  jump scan
+publish: set state rolling
+  set found started
+  set index cursor
+  set size length
+  set remaining left
+  set endian big
+  set boundary next
+  return ok
+end

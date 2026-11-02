@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# All FFmpeg packet sizes and line sizes have signed 32-bit storage.
+import storage
+private proc dpx_row_bytes in width:word channels:word depth:word packing:word row?:word ok = row err =
+  locals samples:word q:word rem:word
+  le width 2147483647 ?
+  le channels 4 ?
+  mul samples width channels
+  eq depth 8 -> bytes check_ten
+bytes: set row samples
+  return ok
+check_ten: eq depth 10 -> ten check_twelve
+ten: lt 0 packing ?
+  add q samples 2
+  divmod q rem q 3 ?
+  shl row q 2
+  return ok
+check_twelve: eq depth 12 -> twelve check_sixteen
+twelve: eq packing 0 -> packed halves
+packed: mul q samples 3
+  add q q 7
+  shr q q 3
+  shl row q 2
+  return ok
+check_sixteen: eq depth 16 -> halves check_word
+halves: shl row samples 1
+  return ok
+check_word: eq depth 32 ?
+  shl row samples 2
+  return ok
+end
+
+proc dpx_output_layout in width:word height:word channels:word depth:word row?:word packet?:word ok = row packet err =
+  locals n?:word maximum:word rem:word stride:word
+  call dpx_row_bytes width channels depth 1 n ?
+  add stride n 3
+  and stride stride 0xfffffffffffffffc
+  divmod maximum rem 2147481983 stride ?
+  le height maximum ?
+  set row stride
+  mul packet height row
+  add packet packet 1664
+  return ok
+end
+
+proc dpx_input_layout in width:word height:word channels:word depth:word packing:word compact:word available:word stride?:word padding?:word ok = stride padding err =
+  locals n?:word padded:word size:word pixels:word rem:word
+  le height 2147483647 ?
+  le available 2147483647 ?
+  call dpx_row_bytes width channels depth packing n ?
+  le n 2147483644 ?
+  add padded n 3
+  and padded padded 0xfffffffffffffffc
+  mul size padded height
+  le size available -> aligned short
+short: eq compact 0 -> legacy scanity
+legacy: mul size n height
+  le size available ?
+  set stride n
+  set padding 0
+  return ok
+scanity: le 1 channels ?
+  eq depth 10 ?
+  mul pixels width height
+  # A valid compact stream has at most three samples per encoded word.
+  le pixels available ?
+  mul size pixels channels
+  add size size 2
+  divmod size rem size 3 ?
+  shl size size 2
+  le size available ?
+aligned: set stride padded
+  sub padding padded n
+  return ok
+end

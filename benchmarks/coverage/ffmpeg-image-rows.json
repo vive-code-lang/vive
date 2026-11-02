@@ -1,0 +1,27 @@
+[
+  {
+    "id": "ffmpeg-port-dpx-rows",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/image_rows/dpx-rows/study.json",
+    "title": "Registered DPX whole 720p images and row-object replacement",
+    "metrics": [
+      "whole_process_wall_ns",
+      "complete_encoded_bytes",
+      "complete_decoded_bytes",
+      "paired_elapsed_ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/image_rows/dpx-rows/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/image_rows/dpx-rows/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Four seeded 1280×720 raw pixel shapes cover eight encode/decode operations, file and stdin input, and both original FFmpeg 8.1.1 source distributions. The two-way repaired-C and checked comparison and the three-way substitution of only the previous checked raster row objects have separate jobs. Every job compares all encoded or decoded bytes before timing complete child processes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-dpx-rows"
+      ]
+    }
+  }
+]

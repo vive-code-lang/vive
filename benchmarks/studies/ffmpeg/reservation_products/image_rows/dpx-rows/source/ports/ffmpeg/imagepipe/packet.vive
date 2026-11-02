@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg img2dec.c pipe packet sizing and AVIO read completion.
+import storage
+
+# An explicit frame size wins. Otherwise a parser consumes 4 KiB chunks and a
+# parserless image consumes the reported input size. Ask AVIO for the size only
+# in that last case. Its negative error and a file larger than INT_MAX both fail.
+proc imagepipe_size in eof:word frame_size:word parser:word queried:word extent:word action?:word size?:word ok = action size err =
+  locals amount:word
+  eq eof 0 -> frame end_of_file
+frame: eq frame_size 0 -> parse positive
+positive: le frame_size 0x7fffffff -> fixed parse
+fixed: set amount frame_size
+  jump validate
+parse: eq parser 0 -> whole chunks
+chunks: set amount 4096
+  jump validate
+whole: eq queried 0 -> ask measured
+measured: set amount extent
+validate: le amount 0x7fffffff ?
+  set action 0
+  set size amount
+  return ok
+ask: set action 1
+  set size 0
+  return ok
+end_of_file: set action 2
+  set size 0
+  return ok
+end
+
+# Reading EOF can rewind once in loop mode. A zero-length read also ends the
+# input. Other AVIO errors keep their original value, and short reads publish
+# only the bytes actually delivered.
+proc imagepipe_finish in count:word can_rewind:word action?:word value?:word ok = action value err =
+  eq count 0 -> eof signed
+signed: le count 0x7fffffff -> data error
+error: eq count 0xffffffffdfb9b0bb -> retry passthrough
+retry: eq can_rewind 0 -> eof rewind
+rewind: set action 1
+  set value 0
+  return ok
+eof: set action 2
+  set value 0
+  return ok
+passthrough: set action 3
+  set value count
+  return ok
+data: set action 0
+  set value count
+  return ok
+end
+
+# The successful allocation creates one outstanding packet. Only publication or
+# disposal consumes it. AVIO performs reads/seeks; its status stays a signed
+# FFmpeg code represented in a word at the host boundary.
+resource ImagePacket handle:word
+private foreign trusted nounwind proc io_eof c ff_vive_img_eof in job:word eof?:word ok = eof err =
+private foreign trusted nounwind proc io_seek c ff_vive_img_seek in job:word pos?:word ok = pos err =
+private foreign trusted nounwind proc io_extent c ff_vive_img_extent in job:word size?:word ok = size err =
+private foreign trusted nounwind proc allocate c ff_vive_img_alloc in job:word size:word code?:word pos?:word ok = code pos err =
+private foreign trusted nounwind proc read_bytes c ff_vive_img_read in job:word size:word count?:word ok = count err =
+private foreign trusted nounwind proc publish c ff_vive_img_publish in job:word size:word pos:word stream:word key:word count:word number:word pts:word ok = err =
+private foreign trusted nounwind proc dispose c ff_vive_img_dispose in job:word ok = err =
+
+private proc read_packet in packet:ImagePacket size:word count?:word ok packet size count err packet size
+  locals job:word got?:word
+  unpack packet job
+  call read_bytes job size got -> read failed
+read: pack packet job
+  set count got
+  return ok
+failed: pack packet job
+  return err
+end
+
+private proc publish_packet in packet:ImagePacket size:word pos:word count:word number:word pts:word ok size pos count number pts err size pos count number pts
+  locals job:word
+  unpack packet job
+  call publish job size pos 0 1 count number pts -> done done
+done: return ok
+end
+
+private proc discard_packet in packet:ImagePacket ok - err -
+  locals job:word
+  unpack packet job
+  call dispose job -> done done
+done: return ok
+end
+
+proc imagepipe_read in job:word eof_set:word loop:word frame:word parser:word count:word number:word pts:word invalid:word range:word status?:word ok = status err =
+  locals packet:ImagePacket handle:word eof?:word pos?:word extent?:word act?:word size?:word code?:word got?:word actual?:word retry:word packet_pos:word failure:word next_count:word next_number:word next_pts:word
+  # avio_feof only refills when AVIO has already observed EOF.
+  eq eof_set 0 -> ready first
+ready: set eof 0
+  jump size_packet
+first: call io_eof job eof ?
+  eq eof 0 -> size_packet initial
+initial: eq loop 0 -> check seek
+seek: call io_seek job pos ?
+  drop pos
+check: drop eof
+  call io_eof job eof ?
+size_packet: call imagepipe_size eof frame parser 0 0 act size else bad
+  eq act 2 -> eof_status query
+query: eq act 0 -> acquire measure
+measure: call io_extent job extent ?
+  drop act
+  drop size
+  call imagepipe_size eof frame parser 1 extent act size else bad
+acquire: drop act
+  call allocate job size code pos ?
+  eq code 0 -> take refused
+take: set handle job
+  pack packet handle
+  set packet_pos pos
+  set retry loop
+  set failure invalid
+read: call read_packet packet size got else abandon
+  call imagepipe_finish got retry act actual else abandon
+  eq act 0 -> counters again
+again: eq act 1 -> rewind terminal
+rewind: drop pos
+  call io_seek job pos else abandon
+  le pos 0x7fffffffffffffff -> retry_once end_of_input
+retry_once: set packet_pos 0
+  set retry 0
+  drop got
+  drop actual
+  drop act
+  jump read
+terminal: eq act 2 -> end_of_input io_error
+io_error: set failure actual
+  jump abandon
+end_of_input: set failure 0xffffffffdfb9b0bb
+  jump abandon
+counters: eq count 0x7fffffff -> overflow number_limit
+number_limit: eq number 0x7fffffff -> overflow pts_limit
+pts_limit: eq pts 0x7fffffffffffffff -> overflow advance
+advance: add next_count count 1
+  add next_number number 1
+  add next_pts pts 1
+  call publish_packet packet actual packet_pos next_count next_number next_pts -> committed committed
+committed: set status 0
+  return ok
+overflow: set failure range
+abandon: call discard_packet packet -> dropped dropped
+dropped: set status failure
+  return ok
+refused: set status code
+  return ok
+eof_status: set status 0xffffffffdfb9b0bb
+  return ok
+bad: set status invalid
+  return ok
+end

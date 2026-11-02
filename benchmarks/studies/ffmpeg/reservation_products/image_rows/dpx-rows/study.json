@@ -1,0 +1,141 @@
+{
+  "id": "dpx-rows",
+  "title": "Registered DPX software encode/decode and checked raster row substitution",
+  "scope": "Original 1280\u00d7720 gray/RGB raster product clocks, with file and stdin delivery. The measured inputs are GBRP10LE, GBRP12BE and interleaved RGB48LE at 16 or 12 coded bits. The repaired C and checked FFmpeg SDKs share the admitted formats and upstream fixes. The previous/final row comparison replaces just dpx_pack_row and dpx_unpack_row in the final registration.",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "sources": {
+    "checked": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "1b211e40963a10ea5509326c449eb14c64772be8",
+      "directory": "source",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/dpx/build.py",
+        "ports/ffmpeg/dpx/decode.vive",
+        "ports/ffmpeg/dpx/encode.vive",
+        "ports/ffmpeg/dpx/ffmpeg.patch",
+        "ports/ffmpeg/dpx/header.vive",
+        "ports/ffmpeg/dpx/layout.vive",
+        "ports/ffmpeg/dpx/native.patch",
+        "ports/ffmpeg/dpx/parser.vive",
+        "ports/ffmpeg/dpx/vive_dpx.h",
+        "ports/ffmpeg/imagepipe/build.py",
+        "ports/ffmpeg/imagepipe/controls.py",
+        "ports/ffmpeg/imagepipe/ffmpeg.patch",
+        "ports/ffmpeg/imagepipe/formats.vive",
+        "ports/ffmpeg/imagepipe/header.vive",
+        "ports/ffmpeg/imagepipe/header_check.py",
+        "ports/ffmpeg/imagepipe/imagepipe_adapter.h",
+        "ports/ffmpeg/imagepipe/jpegls_check.py",
+        "ports/ffmpeg/imagepipe/jpegls_controls.py",
+        "ports/ffmpeg/imagepipe/packet.vive",
+        "ports/ffmpeg/imagepipe/probe.vive",
+        "ports/ffmpeg/imagepipe/probe_check.py",
+        "ports/ffmpeg/imagepipe/safety.py",
+        "ports/ffmpeg/imagepipe/transaction_bench.py",
+        "ports/ffmpeg/imagepipe/transaction_check.py",
+        "ports/ffmpeg/imagepipe/transaction_controls.py",
+        "ports/ffmpeg/imagepipe/vive_imagepipe.h",
+        "ports/ffmpeg/jpeg_probe_markers.vive",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/parser_combine/build.py",
+        "ports/ffmpeg/parser_combine/combine.vive",
+        "ports/ffmpeg/parser_combine/ffmpeg.patch",
+        "ports/ffmpeg/parser_combine/parser_combine_adapter.h",
+        "ports/ffmpeg/parser_combine/parser_combine_vive.h",
+        "ports/ffmpeg/parser_combine/replay.py",
+        "ports/ffmpeg/upstream/build.py"
+      ]
+    },
+    "previous": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "d624908f79a86f20938583a9449bc02772b98f59",
+      "directory": "previous",
+      "files": []
+    },
+    "compiler": {
+      "issuer": "ff407853"
+    }
+  },
+  "arms": {
+    "official-repaired": "official/repaired/ffmpeg",
+    "official-previous": "official/previous/ffmpeg",
+    "official-checked": "official/checked/ffmpeg",
+    "git-repaired": "git/repaired/ffmpeg",
+    "git-previous": "git/previous/ffmpeg",
+    "git-checked": "git/checked/ffmpeg"
+  },
+  "configure": {
+    "repaired": [
+      "--disable-autodetect",
+      "--disable-everything",
+      "--disable-doc",
+      "--disable-debug",
+      "--disable-ffplay",
+      "--enable-protocol=file,pipe",
+      "--enable-demuxer=image2,image2pipe,rawvideo,image_dpx_pipe",
+      "--enable-muxer=image2,image2pipe,rawvideo,crc,framecrc,framemd5,md5,null",
+      "--enable-parser=dpx",
+      "--enable-decoder=dpx,pgmyuv,rawvideo",
+      "--enable-encoder=dpx,rawvideo,wrapped_avframe",
+      "--enable-filter=scale,format,null",
+      "--disable-libvive-dpx",
+      "--disable-libvive-parser-combine",
+      "--disable-libvive-imagepipe"
+    ],
+    "checked": [
+      "--disable-autodetect",
+      "--disable-everything",
+      "--disable-doc",
+      "--disable-debug",
+      "--disable-ffplay",
+      "--enable-protocol=file,pipe",
+      "--enable-demuxer=image2,image2pipe,rawvideo,image_dpx_pipe",
+      "--enable-muxer=image2,image2pipe,rawvideo,crc,framecrc,framemd5,md5,null",
+      "--enable-parser=dpx",
+      "--enable-decoder=dpx,pgmyuv,rawvideo",
+      "--enable-encoder=dpx,rawvideo,wrapped_avframe",
+      "--enable-filter=scale,format,null",
+      "--enable-version3",
+      "--enable-libvive-dpx",
+      "--enable-libvive-parser-combine",
+      "--enable-libvive-imagepipe",
+      "--extra-cflags=-I{provider}",
+      "--extra-ldflags=-L{provider}"
+    ]
+  },
+  "issuer_revision": "ff4078534545975636b19739b790edbaad074970",
+  "ffmpeg_patches": {
+    "common": [
+      [
+        "dpx/native.patch"
+      ],
+      [
+        "dpx/ffmpeg.patch"
+      ],
+      [
+        "imagepipe/ffmpeg.patch"
+      ],
+      [
+        "parser_combine/ffmpeg.patch",
+        "--include=configure"
+      ]
+    ]
+  },
+  "compiler": "compiler"
+}

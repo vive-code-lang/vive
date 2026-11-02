@@ -1,0 +1,437 @@
+--- a/configure
++++ b/configure
+@@ -303,6 +303,7 @@
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
++  --enable-libvive-dpx     use checked DPX headers, raster rows and parser [no]
+   --enable-libxeve         enable EVC encoding via libxeve [no]
+   --enable-libxeveb        enable EVC encoding via libxeve (Base profile) [no]
+   --enable-libxevd         enable EVC decoding via libxevd [no]
+@@ -2104,6 +2105,7 @@
+     libvvenc
+     libwebp
+     libxevd
++    libvive_dpx
+     libxevdb
+     libxeve
+     libxeveb
+@@ -7433,6 +7435,8 @@
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_dpx       && { require libvive_dpx vive_dpx.h vive_dpx_pack_row -lvive_dpx;
++                               avcodec_extralibs="$avcodec_extralibs libvive_dpx_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+--- a/libavcodec/dpx_parser.c
++++ b/libavcodec/dpx_parser.c
+@@ -30,6 +30,10 @@
+ #include "parser.h"
+ #include "parser_internal.h"
+ 
++#if CONFIG_LIBVIVE_DPX
++#include <value-results/vive_dpx_frame_end.h>
++#endif
++
+ typedef struct DPXParseContext {
+     ParseContext pc;
+     uint32_t index;
+@@ -43,13 +47,29 @@
+                      const uint8_t *buf, int buf_size)
+ {
+     DPXParseContext *d = s->priv_data;
++    int next;
++#if !CONFIG_LIBVIVE_DPX
+     uint32_t state = d->pc.state;
+-    int next = END_NOT_FOUND;
+     int i = 0;
++#endif
+ 
+     s->pict_type = AV_PICTURE_TYPE_I;
+ 
+     *poutbuf_size = 0;
++#if CONFIG_LIBVIVE_DPX
++    struct vive_dpx_frame_end_result step = vive_dpx_frame_end(buf, buf_size, d->pc.state,
++        d->pc.frame_start_found, d->index, d->fsize, d->remaining_size, d->is_be);
++    if (!step.ok)
++        return AVERROR_INVALIDDATA;
++    d->pc.state = step.out_state;
++    d->pc.frame_start_found = step.out_found;
++    d->index = step.out_index;
++    d->fsize = step.out_size;
++    d->remaining_size = step.out_remaining;
++    d->is_be = step.out_endian;
++    next = (int)step.out_boundary;
++#else
++    next = END_NOT_FOUND;
+     if (buf_size == 0)
+         next = 0;
+ 
+@@ -100,6 +120,7 @@
+     }
+ 
+ flush:
++#endif
+     if (ff_combine_frame(&d->pc, next, &buf, &buf_size) < 0)
+         return buf_size;
+ 
+--- a/libavcodec/dpx.c
++++ b/libavcodec/dpx.c
+@@ -33,7 +33,13 @@
+ #include "hwconfig.h"
+ #include "hwaccel_internal.h"
+ #include "config_components.h"
+-
++#if CONFIG_LIBVIVE_DPX
++#include <vive_dpx.h>
++#include <value-results/vive_dpx_header.h>
++#include <value-results/vive_dpx_input_layout.h>
++#endif
++
++#if !CONFIG_LIBVIVE_DPX
+ static unsigned int read16(const uint8_t **ptr, int is_big)
+ {
+     unsigned int temp;
+@@ -46,6 +52,8 @@
+     return temp;
+ }
+ 
++#endif
++
+ static unsigned int read32(const uint8_t **ptr, int is_big)
+ {
+     unsigned int temp;
+@@ -58,6 +66,38 @@
+     return temp;
+ }
+ 
++#if CONFIG_LIBVIVE_DPX
++static int unpack_frame(AVCodecContext *avctx, AVFrame *p, const uint8_t *src, size_t available)
++{
++    const DPXDecContext *dpx = avctx->priv_data;
++    const size_t width = avctx->width, channels = dpx->components;
++    const int depth = avctx->bits_per_raw_sample, words = depth == 10 || depth == 12;
++    const int yuv = avctx->pix_fmt == AV_PIX_FMT_YUV444P || avctx->pix_fmt == AV_PIX_FMT_YUVA444P;
++    const size_t plane = words ? width * 2 : yuv ? width : width * channels * (depth / 8);
++    const int planes = words || yuv ? channels : 1;
++
++    for (int y = 0; y < avctx->height; y++) {
++        uint8_t *out[4] = { NULL };
++        size_t start = (size_t)y * (yuv ? width * channels : dpx->stride);
++        size_t phase = 0;
++        if (dpx->unpadded_10bit) {
++            const uint64_t sample = (uint64_t)y * width * channels;
++            start = sample / 3 * 4;
++            phase = sample % 3;
++        }
++        for (int ch = 0; ch < planes; ch++)
++            out[ch] = p->data[ch] + (ptrdiff_t)y * p->linesize[ch];
++        if (start > available ||
++            !vive_dpx_unpack_row(src + start, available - start, out[0], plane,
++                                 out[1], planes > 1 ? plane : 0, out[2], planes > 2 ? plane : 0,
++                                 out[3], planes > 3 ? plane : 0, width, channels, phase,
++                                 dpx->endian, HAVE_BIGENDIAN, depth, dpx->packing, yuv))
++            return AVERROR_INVALIDDATA;
++    }
++    return 0;
++}
++
++#else
+ static uint16_t read10in32_gray(const uint8_t **ptr, uint32_t *lbuf,
+                                 int *n_datum, int is_big, int shift)
+ {
+@@ -263,6 +303,7 @@
+     }
+ }
+ 
++#endif
+ static enum AVPixelFormat get_pixel_format(AVCodecContext *avctx,
+                                            enum AVPixelFormat pix_fmt)
+ {
+@@ -290,7 +331,9 @@
+     char input_device[33] = { 0 };
+ 
+     unsigned int offset;
++#if !CONFIG_LIBVIVE_DPX
+     int magic_num;
++#endif
+     int i, j, ret;
+     int w, h, descriptor;
+     int yuv, color_trc, color_spec;
+@@ -301,6 +344,18 @@
+         return AVERROR_INVALIDDATA;
+     }
+ 
++#if CONFIG_LIBVIVE_DPX
++    struct vive_dpx_header_result hdr = vive_dpx_header(avpkt->data, avpkt->size);
++    if (!hdr.ok)
++        return AVERROR_INVALIDDATA;
++    dpx->endian = hdr.out_endian;
++    offset = hdr.out_offset;
++    header_version = hdr.out_version;
++    if (header_version == MKTAG('V','1','.','0'))
++        version = 1;
++    if (header_version == MKTAG('V','2','.','0'))
++        version = 2;
++#else
+     magic_num = AV_RB32(buf);
+     buf += 4;
+ 
+@@ -326,13 +381,18 @@
+         version = 1;
+     if (header_version == MKTAG('V','2','.','0'))
+         version = 2;
++#endif
+     if (!version)
+         av_log(avctx, AV_LOG_WARNING, "Unknown header format version %s.\n",
+                av_fourcc2str(header_version));
+ 
+     // Check encryption
++#if CONFIG_LIBVIVE_DPX
++    ret = hdr.out_encryption;
++#else
+     buf = avpkt->data + 660;
+     ret = read32(&buf, dpx->endian);
++#endif
+     if (ret != 0xFFFFFFFF) {
+         avpriv_report_missing_feature(avctx, "Encryption");
+         av_log(avctx, AV_LOG_WARNING, "The image is encrypted and may "
+@@ -340,14 +400,27 @@
+     }
+ 
+     // Need to end in 0x304 offset from start of file
++#if CONFIG_LIBVIVE_DPX
++    w = hdr.out_width;
++    h = hdr.out_height;
++#else
+     buf = avpkt->data + 0x304;
+     w = read32(&buf, dpx->endian);
+     h = read32(&buf, dpx->endian);
+ 
++#endif
+     if ((ret = ff_set_dimensions(avctx, w, h)) < 0)
+         return ret;
+ 
+     // Need to end in 0x320 to read the descriptor
++#if CONFIG_LIBVIVE_DPX
++    descriptor = hdr.out_descriptor;
++    color_trc = hdr.out_transfer;
++    color_spec = hdr.out_color;
++    avctx->bits_per_raw_sample = hdr.out_depth;
++    dpx->packing = hdr.out_packing;
++    encoding = hdr.out_encoding;
++#else
+     buf += 20;
+     descriptor = buf[0];
+     color_trc = buf[1];
+@@ -360,6 +433,7 @@
+     dpx->packing = read16(&buf, dpx->endian);
+     encoding = read16(&buf, dpx->endian);
+ 
++#endif
+     if (encoding) {
+         avpriv_report_missing_feature(avctx, "Encoding %d", encoding);
+         return AVERROR_PATCHWELCOME;
+@@ -368,9 +442,14 @@
+     if (avctx->bits_per_raw_sample > 31)
+         return AVERROR_INVALIDDATA;
+ 
++#if CONFIG_LIBVIVE_DPX
++    avctx->sample_aspect_ratio.num = hdr.out_aspect_n;
++    avctx->sample_aspect_ratio.den = hdr.out_aspect_d;
++#else
+     buf += 820;
+     avctx->sample_aspect_ratio.num = read32(&buf, dpx->endian);
+     avctx->sample_aspect_ratio.den = read32(&buf, dpx->endian);
++#endif
+     if (avctx->sample_aspect_ratio.num > 0 && avctx->sample_aspect_ratio.den > 0)
+         av_reduce(&avctx->sample_aspect_ratio.num, &avctx->sample_aspect_ratio.den,
+                    avctx->sample_aspect_ratio.num,  avctx->sample_aspect_ratio.den,
+@@ -489,6 +568,12 @@
+         return AVERROR_PATCHWELCOME;
+     }
+ 
++#if CONFIG_LIBVIVE_DPX
++    if (avctx->bits_per_raw_sample == 10 && !dpx->packing)
++        return -1;
++    if (avctx->bits_per_raw_sample == 1)
++        return AVERROR_PATCHWELCOME;
++#else
+     switch (avctx->bits_per_raw_sample) {
+     case 8:
+         dpx->stride = avctx->width * dpx->components;
+@@ -528,6 +613,7 @@
+         return AVERROR_INVALIDDATA;
+     }
+ 
++#endif
+     switch (color_trc) {
+     case DPX_TRC_LINEAR:
+         avctx->color_trc = AVCOL_TRC_LINEAR;
+@@ -625,6 +711,15 @@
+     // Unfortunately, the encoder produced invalid files, so attempt
+     // to detect it
+     // Also handle special case with unpadded content
++#if CONFIG_LIBVIVE_DPX
++    struct vive_dpx_input_layout_result layout = vive_dpx_input_layout(
++        avctx->width, avctx->height, dpx->components, avctx->bits_per_raw_sample,
++        dpx->packing, dpx->unpadded_10bit, avpkt->size - offset);
++    if (!layout.ok)
++        return AVERROR_INVALIDDATA;
++    dpx->stride = layout.out_stride;
++    dpx->need_align = layout.out_padding;
++#else
+     dpx->need_align = FFALIGN(dpx->stride, 4);
+     if (dpx->need_align*avctx->height + (int64_t)offset > avpkt->size &&
+         (!dpx->unpadded_10bit || (avctx->width * avctx->height * dpx->components + 2) / 3 * 4 + (int64_t)offset > avpkt->size)) {
+@@ -642,6 +737,7 @@
+         dpx->stride = FFALIGN(dpx->stride, 4);
+     }
+ 
++#endif
+     switch (1000 * descriptor + 10 * avctx->bits_per_raw_sample + dpx->endian) {
+     case 1081:
+     case 1080:
+@@ -791,7 +887,13 @@
+ 
+         av_refstruct_unref(&dpx->hwaccel_picture_private);
+     } else {
++#if CONFIG_LIBVIVE_DPX
++        ret = unpack_frame(avctx, p, buf, avpkt->size - offset);
++        if (ret < 0)
++            return ret;
++#else
+         unpack_frame(avctx, p, buf, dpx->components, dpx->endian);
++#endif
+     }
+ 
+     p->pict_type = AV_PICTURE_TYPE_I;
+--- a/libavcodec/dpxenc.c
++++ b/libavcodec/dpxenc.c
+@@ -27,6 +27,10 @@
+ #include "encode.h"
+ #include "version.h"
+ #include "dpx.h"
++#if CONFIG_LIBVIVE_DPX
++#include <vive_dpx.h>
++#include <value-results/vive_dpx_output_layout.h>
++#endif
+ 
+ typedef struct DPXContext {
+     int big_endian;
+@@ -75,6 +79,7 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_DPX
+ static av_always_inline void write16_internal(int big_endian, void *p, int value)
+ {
+     if (big_endian) AV_WB16(p, value);
+@@ -189,15 +194,35 @@
+     }
+ }
+ 
++#endif
++
+ static int encode_frame(AVCodecContext *avctx, AVPacket *pkt,
+                         const AVFrame *frame, int *got_packet)
+ {
+     DPXContext *s = avctx->priv_data;
+-    int size, ret, need_align, len;
++    int size, ret;
++#if !CONFIG_LIBVIVE_DPX
++    int need_align, len;
++#endif
+     uint8_t *buf;
+     int color_trc, color_spec;
+ 
+ #define HEADER_SIZE 1664  /* DPX Generic header */
++#if CONFIG_LIBVIVE_DPX
++    struct vive_dpx_output_layout_result layout = vive_dpx_output_layout(
++        avctx->width, avctx->height, s->num_components, s->bits_per_component);
++    if (s->bits_per_component != 8 && s->bits_per_component != 10 &&
++        s->bits_per_component != 12 && s->bits_per_component != 16)
++        return -1;
++    if (!layout.ok)
++        return AVERROR(EINVAL);
++    /* The RGB48 eight-bit request historically takes the image-copy path
++     * on aligned rows. Its native source plane exceeds the packet size. */
++    if (s->bits_per_component == 8 && !(avctx->width & 3) &&
++        (avctx->pix_fmt == AV_PIX_FMT_RGB48LE || avctx->pix_fmt == AV_PIX_FMT_RGB48BE))
++        return AVERROR(EINVAL);
++    size = (int)layout.out_packet - HEADER_SIZE;
++#else
+     if (s->bits_per_component == 10)
+         size = avctx->height * avctx->width * 4;
+     else if (s->bits_per_component == 12) {
+@@ -213,10 +238,12 @@
+         need_align = size - len;
+         size *= avctx->height;
+     }
++#endif
+     if ((ret = ff_get_encode_buffer(avctx, pkt, size + HEADER_SIZE, 0)) < 0)
+         return ret;
+     buf = pkt->data;
+ 
++#if !CONFIG_LIBVIVE_DPX
+     memset(buf, 0, HEADER_SIZE);
+ 
+     /* File information header */
+@@ -236,6 +263,8 @@
+     write32(buf + 776, avctx->height);
+     buf[800] = s->descriptor;
+ 
++#endif
++
+     switch (avctx->color_trc) {
+     case AVCOL_TRC_BT709:
+         color_trc = DPX_TRC_ITU_R_709_4;
+@@ -255,7 +284,9 @@
+         color_trc = DPX_TRC_LINEAR;
+         break;
+     }
++#if !CONFIG_LIBVIVE_DPX
+     buf[801] = color_trc;
++#endif
+ 
+     switch (avctx->color_primaries) {
+     case AVCOL_PRI_BT709:
+@@ -273,6 +304,28 @@
+         color_spec = DPX_COL_SPEC_SMPTE_170;
+         break;
+     }
++#if CONFIG_LIBVIVE_DPX
++    const int depth = s->bits_per_component;
++    const size_t w = avctx->width;
++    const size_t src_width = (depth == 10 || depth == 12) ? w * (s->planar ? 2 : 6)
++                                                            : w * s->num_components * (depth / 8);
++    const size_t aux = s->planar ? 2 * w : 0;
++    const size_t ident = avctx->flags & AV_CODEC_FLAG_BITEXACT ? 0 : FFMIN(sizeof(LIBAVCODEC_IDENT), 100);
++    if (!vive_dpx_write_header(buf, HEADER_SIZE, (const uint8_t *)LIBAVCODEC_IDENT, ident,
++                               s->big_endian, layout.out_packet, w, avctx->height,
++                               s->descriptor, color_trc, color_spec, depth,
++                               (uint32_t)avctx->sample_aspect_ratio.num, (uint32_t)avctx->sample_aspect_ratio.den))
++        return AVERROR(EINVAL);
++    for (int y = 0; y < avctx->height; y++) {
++        const uint8_t *g = frame->data[0] + (ptrdiff_t)y * frame->linesize[0];
++        const uint8_t *b = aux ? frame->data[1] + (ptrdiff_t)y * frame->linesize[1] : NULL;
++        const uint8_t *r = aux ? frame->data[2] + (ptrdiff_t)y * frame->linesize[2] : NULL;
++        if (!vive_dpx_pack_row(g, src_width, b, aux, r, aux, buf + HEADER_SIZE + y * layout.out_row,
++                               layout.out_row, w, s->big_endian, s->planar, depth))
++            return AVERROR(EINVAL);
++    }
++
++#else
+     buf[802] = color_spec;
+ 
+     buf[803] = s->bits_per_component;
+@@ -325,6 +378,7 @@
+ 
+     write32(buf + 16, size); /* file size */
+ 
++#endif
+     *got_packet = 1;
+ 
+     return 0;
