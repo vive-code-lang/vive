@@ -18,6 +18,6 @@ The WavPack function copies an exact 32-byte header into a disjoint caller buffe
 | Reuse validated span endpoints for the overlap check | 147 |
 | Test the shape first and reuse the endpoints | 94 |
 
-The order matters because early shape admission makes the source extent a known 32 bytes before physical range checks. Reusing the endpoints then avoids computing a second overlap relation. The complete HTML object exercises the restored copy at compile time. The separate packet-prefix controls exercise the WavPack export directly.
+Early shape admission makes the source extent a known 32 bytes before physical range checks. Reusing the endpoints then avoids computing a second overlap relation. [Issue #239](https://github.com/vive-code-lang/vive/issues/239) The complete HTML object exercises the restored copy at compile time. The separate packet-prefix controls exercise the WavPack export directly.
 
 Run the original four products with `./benchmarks/bench study core-foreign-worker-products -- --stock-core STOCK/core --trial-core TRIAL/core --before-core BEFORE/core --core AFTER/core --full`. Use `--copy-control` with the two selected unification issuers to compile and exercise the matched C++/Rust and checked-entry variants. The full report retains file, text, rodata and per-section sizes for all 248 artifacts and the byte-equality names for both issuer pairs.

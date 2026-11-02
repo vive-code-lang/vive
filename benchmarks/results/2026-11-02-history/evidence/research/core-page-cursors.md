@@ -18,3 +18,5 @@ Each cell below gives the paired median for seed 4107 and then 7112026. Ratios b
 The M5 pre/post objects are byte-identical. The Xeon pre/post objects have identical text, and the two measured conversions retired equal guest instruction counts. On Xeon, Rust finished the wide page 1.124× and 1.129× faster. Both Vive arms retired 311,433 marked instructions per wide conversion, compared with 393,365 for Rust. On the partial-destination tape, the corresponding counts were 19,577 and 24,705. The measured Rust advantage on those two Xeon tapes coexists with fewer Vive instructions.
 
 The [case sources and controls](../../../../cases/core/optimizer/mixed_endian_page/case.toml) and the adjacent compressed file retain the input identities, four-arm correctness receipts, per-block timings and marked counts.
+
+The two Xeon/Rust gaps, `core-page-cursor-wide-page` and `core-page-cursor-partial-dst`, have matched checked-prefix controls. [Issue #237](https://github.com/vive-code-lang/vive/issues/237)
