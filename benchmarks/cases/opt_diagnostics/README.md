@@ -29,8 +29,10 @@ On Linux, add `--compiler-ir` before the probe name to run a separate Callgrind 
 
 ```sh
 ./benchmarks/bench check defradb-lww-genesis-fields --out /tmp/vive-genesis
-python3 benchmarks/cases/opt_diagnostics/instructions.py defradb-lww-genesis-fields --built /tmp/vive-genesis --out /tmp/vive-genesis-ir
+python3 benchmarks/cases/opt_diagnostics/instructions.py defradb-lww-genesis-fields --built /tmp/vive-genesis --target-cpu x86-64-v3 --out /tmp/vive-genesis-ir
 ```
+
+Valgrind 3.22 on the Xeon cannot decode every instruction in an AVX-512 host-native driver. `--target-cpu x86-64-v3` replays the build's recorded C, C++ and Rust commands at the same ISA in a separate directory. The timing build remains available. Add `--cache --branches` for simulated read/write/cache-miss and branch events alongside Ir. These counters describe the instrumented ISA.
 
 `kernel_dsl.py` compiles the original Lean `kernelC` affine/AXPY DSL and independent C++/Rust implementations, then checks and measures 23-lane tails and 256-lane rows. `--epilogue` adds the historical LLVM minimum-vector-width intervention as a fourth arm. The output identifies these ratios as `kernelC_over`; they are measurements of that DSL. Ordinary Core pre/post comparisons use `benchmarks/bench`.
 
