@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 from .catalog import MODULE, ROOT, case_rows
 from .toolchain_sources import issuer_lock
@@ -45,6 +46,16 @@ def lake_for(core, requested):
     raise ValueError(f"Install Lean {version} with elan or pass --lake /path/to/lake")
 
 
+def compiler_module_prerequisites(core):
+    manifest = core / "lakefile.toml"
+    if not manifest.is_file():
+        return []
+    with manifest.open("rb") as f:
+        executables = tomllib.load(f).get("lean_exe", [])
+    target = next((entry for entry in executables if entry["name"] == "nativeC"), {})
+    return [name for name in target.get("needs", []) if name.startswith("+") and name.endswith(":olean")]
+
+
 def build_compiler(core, lake):
     compiler = core / ".lake/build/bin/nativeC"
     env = os.environ.copy()
@@ -53,13 +64,17 @@ def build_compiler(core, lake):
     darwin = platform.system() == "Darwin"
     if darwin:
         env.setdefault("MACOSX_DEPLOYMENT_TARGET", "14.0")
-    with issuer_lock(compiler) if darwin else nullcontext():
+    prerequisites = compiler_module_prerequisites(core)
+    with issuer_lock(compiler) if darwin or prerequisites else nullcontext():
         if darwin and compiler.is_file():
             # Lake can reuse an image linked for macOS 99. Relink only the failed executable.
             cached = subprocess.run([compiler, "--help"], cwd=core, env=env,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             if cached.returncode < 0 and b"__DATA_CONST segment missing SG_READ_ONLY flag" in cached.stderr:
                 compiler.unlink()
+        if prerequisites:
+            # Lake 4.19 can schedule the same module writer from the explicit facet and executable.
+            command([lake, "build", *prerequisites], cwd=core, env=env)
         command([lake, "build", "nativeC"], cwd=core, env=env)
     return compiler
 
