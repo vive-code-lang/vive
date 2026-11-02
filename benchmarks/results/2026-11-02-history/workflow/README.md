@@ -1,5 +1,11 @@
 # Cost of running the native suite
 
+## One native case
+
+The ordinary quick start builds the case's native driver and three libraries, checks its outputs and times eight balanced blocks. Both hosts began with the current Core compiler already built. On this run, `./benchmarks/bench run compact-mixed --quick --out "$OUT"` took **1.57 s on the Xeon Platinum 8573C** and **8.22 s on the Apple M5 Max**. [Measured checkout](https://github.com/vive-code-lang/vive/tree/a25ef68ca42213323bc8b14fd9a54aacc9882e2c) · [Both hosts' toolchains, timings and witnesses](2113/developer-quick-start.json.gz)
+
+Running `./benchmarks/bench diagnose compact-mixed --out "$OUT"` produced the Vive, Clang C++ and Rust disassemblies in 0.095 s on Linux and 0.317 s on macOS. On Linux, `./benchmarks/bench replay compact-mixed --built "$OUT" --arm rust --calls 8 --seed 71` took 0.056 s and returned checksum `9689079785657621856`. The benchmark module's 19 tests took 1.35 s on the same Linux host. [Commands and prerequisites](../../../README.md)
+
 ## Complete 2,113-input run
 
 Both hosts built 477 drivers and 1,908 native libraries from the same clean suite checkout. Each checked 8,452 arm/input combinations and timed 33,808 arm intervals using four balanced blocks, a 0.15 ms target and seed 20261102. All 2,113 one-call output witnesses also agreed across hosts. The pre-unification and post-unification Core compilers were already built. [Suite revision](https://github.com/vive-code-lang/vive/tree/79e571d68426041a134a46443de326d126839cd0) · [Qualification and tool versions](2113/qualification.json)
