@@ -1,0 +1,278 @@
+{
+  "worker_targets": {
+    "generic": [
+      "-O3"
+    ],
+    "original": [
+      "-O3",
+      "-march=x86-64-v3",
+      "-fPIC"
+    ]
+  },
+  "marked_calls": 30,
+  "returned_bytes": 240085,
+  "provider_crossing": [
+    {
+      "role": "held-clang-18",
+      "target": "generic",
+      "argument_geometry": "prepared",
+      "argument_bytes": [
+        81,
+        75
+      ],
+      "pid": 3473045,
+      "instructions": 466863
+    },
+    {
+      "role": "held-clang-18",
+      "target": "generic",
+      "argument_geometry": "original",
+      "argument_bytes": [
+        87,
+        64
+      ],
+      "pid": 3473060,
+      "instructions": 467951
+    },
+    {
+      "role": "held-clang-18",
+      "target": "original",
+      "argument_geometry": "prepared",
+      "argument_bytes": [
+        81,
+        75
+      ],
+      "pid": 3473076,
+      "instructions": 466915
+    },
+    {
+      "role": "held-clang-18",
+      "target": "original",
+      "argument_geometry": "original",
+      "argument_bytes": [
+        87,
+        64
+      ],
+      "pid": 3473084,
+      "instructions": 468003
+    },
+    {
+      "role": "new-clang-18",
+      "target": "generic",
+      "argument_geometry": "prepared",
+      "argument_bytes": [
+        80,
+        75
+      ],
+      "pid": 3473142,
+      "instructions": 434805
+    },
+    {
+      "role": "new-clang-18",
+      "target": "generic",
+      "argument_geometry": "original",
+      "argument_bytes": [
+        86,
+        64
+      ],
+      "pid": 3473180,
+      "instructions": 435893
+    },
+    {
+      "role": "new-clang-18",
+      "target": "original",
+      "argument_geometry": "prepared",
+      "argument_bytes": [
+        80,
+        75
+      ],
+      "pid": 3473227,
+      "instructions": 434857
+    },
+    {
+      "role": "new-clang-18",
+      "target": "original",
+      "argument_geometry": "original",
+      "argument_bytes": [
+        86,
+        64
+      ],
+      "pid": 3473280,
+      "instructions": 435945
+    },
+    {
+      "role": "held-gcc-13",
+      "target": "generic",
+      "argument_geometry": "prepared",
+      "argument_bytes": [
+        79,
+        75
+      ],
+      "pid": 3473382,
+      "instructions": 434051
+    },
+    {
+      "role": "held-gcc-13",
+      "target": "generic",
+      "argument_geometry": "original",
+      "argument_bytes": [
+        85,
+        64
+      ],
+      "pid": 3473388,
+      "instructions": 435139
+    },
+    {
+      "role": "held-gcc-13",
+      "target": "original",
+      "argument_geometry": "prepared",
+      "argument_bytes": [
+        79,
+        75
+      ],
+      "pid": 3473399,
+      "instructions": 461195
+    },
+    {
+      "role": "held-gcc-13",
+      "target": "original",
+      "argument_geometry": "original",
+      "argument_bytes": [
+        85,
+        64
+      ],
+      "pid": 3473412,
+      "instructions": 462283
+    },
+    {
+      "role": "new-gcc-13",
+      "target": "generic",
+      "argument_geometry": "prepared",
+      "argument_bytes": [
+        78,
+        75
+      ],
+      "pid": 3473438,
+      "instructions": 435039
+    },
+    {
+      "role": "new-gcc-13",
+      "target": "generic",
+      "argument_geometry": "original",
+      "argument_bytes": [
+        84,
+        64
+      ],
+      "pid": 3473445,
+      "instructions": 436127
+    },
+    {
+      "role": "new-gcc-13",
+      "target": "original",
+      "argument_geometry": "prepared",
+      "argument_bytes": [
+        78,
+        75
+      ],
+      "pid": 3473449,
+      "instructions": 435091
+    },
+    {
+      "role": "new-gcc-13",
+      "target": "original",
+      "argument_geometry": "original",
+      "argument_bytes": [
+        84,
+        64
+      ],
+      "pid": 3473458,
+      "instructions": 436179
+    }
+  ],
+  "stock_tape_path_crossing": [
+    {
+      "program": "pilot",
+      "operand_path": "pilot-path",
+      "repeat": 0,
+      "path_bytes": 50,
+      "instructions": 430099
+    },
+    {
+      "program": "pilot",
+      "operand_path": "original-length",
+      "repeat": 0,
+      "path_bytes": 64,
+      "instructions": 432898
+    },
+    {
+      "program": "pilot",
+      "operand_path": "registered-path",
+      "repeat": 0,
+      "path_bytes": 75,
+      "instructions": 431810
+    },
+    {
+      "program": "registered",
+      "operand_path": "pilot-path",
+      "repeat": 0,
+      "path_bytes": 50,
+      "instructions": 430099
+    },
+    {
+      "program": "registered",
+      "operand_path": "original-length",
+      "repeat": 0,
+      "path_bytes": 64,
+      "instructions": 432898
+    },
+    {
+      "program": "registered",
+      "operand_path": "registered-path",
+      "repeat": 0,
+      "path_bytes": 75,
+      "instructions": 431810
+    },
+    {
+      "program": "pilot",
+      "operand_path": "pilot-path",
+      "repeat": 1,
+      "path_bytes": 50,
+      "instructions": 430099
+    },
+    {
+      "program": "pilot",
+      "operand_path": "original-length",
+      "repeat": 1,
+      "path_bytes": 64,
+      "instructions": 432898
+    },
+    {
+      "program": "pilot",
+      "operand_path": "registered-path",
+      "repeat": 1,
+      "path_bytes": 75,
+      "instructions": 431810
+    },
+    {
+      "program": "registered",
+      "operand_path": "pilot-path",
+      "repeat": 1,
+      "path_bytes": 50,
+      "instructions": 430099
+    },
+    {
+      "program": "registered",
+      "operand_path": "original-length",
+      "repeat": 1,
+      "path_bytes": 64,
+      "instructions": 432898
+    },
+    {
+      "program": "registered",
+      "operand_path": "registered-path",
+      "repeat": 1,
+      "path_bytes": 75,
+      "instructions": 431810
+    }
+  ]
+}

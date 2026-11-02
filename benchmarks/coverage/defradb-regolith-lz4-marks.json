@@ -1,0 +1,118 @@
+[
+  {
+    "id": "defradb-regolith-lz4-overlap-instructions",
+    "source": "f8aeba1fe7e9a840dc73aff2829f0508ef125ff9:ports/defradb/regolith_lz4/expand.vive",
+    "title": "Initial held and periodic checked overlap worker on the 30 captured Regolith blocks",
+    "metrics": [
+      "guest_instructions",
+      "complete_decoded_bytes",
+      "neighbor_responses"
+    ],
+    "cases": [
+      "defradb-regolith-overlap"
+    ],
+    "evidence": [
+      "f8aeba1fe7e9a840dc73aff2829f0508ef125ff9:ports/defradb/regolith_lz4/expand.vive",
+      "benchmarks/studies/defradb/regolith_lz4_markers/README.md",
+      "benchmarks/studies/defradb/regolith_lz4_markers/original.json",
+      "benchmarks/studies/defradb/regolith_lz4_markers/original-marks.tar.gz"
+    ],
+    "scope": "Five original stock and Clang/GCC-linked processes. The marked Rust example expands all 30 size-prefixed blocks and retains the newly owned outputs. The complete decoded bytes and 210 original truncated-neighbor responses are graded outside the marker. The separate native case measures a bounded overlap call.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/regolith_lz4_markers/run.py",
+        "overlap"
+      ]
+    },
+    "requires": "Linux x86-64, Rust 1.95, Clang 18, GCC 13 and Valgrind. The source reissue uses Lean 4.19."
+  },
+  {
+    "id": "defradb-regolith-lz4-bounded-instructions",
+    "source": "f8aeba1fe7e9a840dc73aff2829f0508ef125ff9:ports/defradb/regolith_lz4/expand.vive",
+    "title": "Bounded-copy compiler integration on the 30 captured Regolith blocks",
+    "metrics": [
+      "guest_instructions",
+      "complete_decoded_bytes",
+      "neighbor_responses"
+    ],
+    "cases": [
+      "defradb-regolith-overlap"
+    ],
+    "evidence": [
+      "f8aeba1fe7e9a840dc73aff2829f0508ef125ff9:ports/defradb/regolith_lz4/expand.vive",
+      "benchmarks/studies/defradb/regolith_lz4_markers/README.md",
+      "benchmarks/studies/defradb/regolith_lz4_markers/original.json",
+      "benchmarks/studies/defradb/regolith_lz4_markers/original-marks.tar.gz"
+    ],
+    "scope": "Ten original processes, including the public and joined compiler and both earlier provider controls. The marked Rust example expands all 30 size-prefixed blocks and retains the newly owned outputs. The complete decoded bytes and 210 original truncated-neighbor responses are graded outside the marker. The separate native case measures a bounded overlap call.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/regolith_lz4_markers/run.py",
+        "bounded"
+      ]
+    },
+    "requires": "Linux x86-64, Rust 1.95, Clang 18, GCC 13 and Valgrind. The source reissue uses Lean 4.19."
+  },
+  {
+    "id": "defradb-regolith-lz4-prefix-instructions",
+    "source": "f8aeba1fe7e9a840dc73aff2829f0508ef125ff9:ports/defradb/regolith_lz4/expand.vive",
+    "title": "Initialized prefix, zeroed output and spare-capacity append on the 30 captured Regolith blocks",
+    "metrics": [
+      "guest_instructions",
+      "complete_decoded_bytes",
+      "neighbor_responses"
+    ],
+    "cases": [
+      "defradb-regolith-overlap"
+    ],
+    "evidence": [
+      "f8aeba1fe7e9a840dc73aff2829f0508ef125ff9:ports/defradb/regolith_lz4/expand.vive",
+      "benchmarks/studies/defradb/regolith_lz4_markers/README.md",
+      "benchmarks/studies/defradb/regolith_lz4_markers/original.json",
+      "benchmarks/studies/defradb/regolith_lz4_markers/original-marks.tar.gz"
+    ],
+    "scope": "Sixteen original processes under eight Rust allocation, expansion and checked-worker policies. The marked Rust example expands all 30 size-prefixed blocks and retains the newly owned outputs. The complete decoded bytes and 210 original truncated-neighbor responses are graded outside the marker. The separate native case measures a bounded overlap call.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/regolith_lz4_markers/run.py",
+        "prefix"
+      ]
+    },
+    "requires": "Linux x86-64, Rust 1.95, Clang 18, GCC 13 and Valgrind. The source reissue uses Lean 4.19."
+  },
+  {
+    "id": "defradb-regolith-lz4-composed-instructions",
+    "source": "f8aeba1fe7e9a840dc73aff2829f0508ef125ff9:ports/defradb/regolith_lz4/expand.vive",
+    "title": "Composed copy and comparison compiler integration on the 30 captured Regolith blocks",
+    "metrics": [
+      "guest_instructions",
+      "complete_decoded_bytes",
+      "neighbor_responses"
+    ],
+    "cases": [
+      "defradb-regolith-overlap"
+    ],
+    "evidence": [
+      "f8aeba1fe7e9a840dc73aff2829f0508ef125ff9:ports/defradb/regolith_lz4/expand.vive",
+      "benchmarks/studies/defradb/regolith_lz4_markers/README.md",
+      "benchmarks/studies/defradb/regolith_lz4_markers/original.json",
+      "benchmarks/studies/defradb/regolith_lz4_markers/original-marks.tar.gz"
+    ],
+    "scope": "Ten original processes, with the composed checked worker and the earlier physical comparator roles. The marked Rust example expands all 30 size-prefixed blocks and retains the newly owned outputs. The complete decoded bytes and 210 original truncated-neighbor responses are graded outside the marker. The separate native case measures a bounded overlap call.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/regolith_lz4_markers/run.py",
+        "composed"
+      ]
+    },
+    "requires": "Linux x86-64, Rust 1.95, Clang 18, GCC 13 and Valgrind. The source reissue uses Lean 4.19."
+  }
+]

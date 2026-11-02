@@ -1,0 +1,23 @@
+diff --git a/src/engine/sstable.rs b/src/engine/sstable.rs
+index c50fd59..65be69c 100644
+--- a/src/engine/sstable.rs
++++ b/src/engine/sstable.rs
+@@ -785,8 +785,16 @@ fn check_data_block_header(frame: u64, header: &[u8], limit: Option<usize>) -> i
+ fn decompress_block(compression_type: u8, payload: &[u8]) -> io::Result<Vec<u8>> {
+     match compression_type {
+         COMPRESSION_NONE => Ok(payload.to_vec()),
+-        COMPRESSION_LZ4 => lz4_flex::decompress_size_prepended(payload)
+-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string())),
++        COMPRESSION_LZ4 => {
++            let bytes = lz4_flex::decompress_size_prepended(payload)
++                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
++            static SEQUENCE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
++            let n = SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            let folder = std::path::PathBuf::from(std::env::var_os("VIVE_REGOLITH_TAPE").unwrap());
++            std::fs::write(folder.join(format!("{n:05}.lz4")), payload).unwrap();
++            std::fs::write(folder.join(format!("{n:05}.raw")), &bytes).unwrap();
++            Ok(bytes)
++        },
+         COMPRESSION_SNAPPY => {
+             if payload.len() < 4 {
+                 return Err(invalid_data("snappy block too short"));

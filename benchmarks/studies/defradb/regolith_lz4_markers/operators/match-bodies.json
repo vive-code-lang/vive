@@ -1,0 +1,6 @@
+{
+  "scalar": "let dest = self.bytes.len();\n        self.bytes.resize(dest + num_bytes, 0);\n        for i in 0..num_bytes { self.bytes[dest + i] = self.bytes[start + i]; }",
+  "push": "for i in start..start + num_bytes { self.bytes.push(self.bytes[i]); }",
+  "doubling": "let stop = self.bytes.len() + num_bytes;\n        while self.bytes.len() < stop {\n            let n = (self.bytes.len() - start).min(stop - self.bytes.len());\n            self.bytes.extend_from_within(start..start + n);\n        }",
+  "vive": "let dest = self.bytes.len();\n        self.bytes.resize(dest + num_bytes, 0);\n        let next = vive_regolith_lz4::expand_match(&mut self.bytes, start, start + num_bytes, dest)\n            .expect(\"checked LZ4 match extent\");\n        self.bytes.truncate(next);"
+}
