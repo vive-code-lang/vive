@@ -1,0 +1,40 @@
+{
+  "source": "9c0906ba1f11836b7541f26a922647581eba76e8",
+  "compiler": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "stdlib_runtime_source": "9c0906ba1f11836b7541f26a922647581eba76e8",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "mov_helper": "8ba5c2a8705aa2fd5fddaf97317d75aafdff73bc",
+  "measurement": "The two full dispatchers execute the file/pipe copy commands. The named MOV helper and pinned public libavformat client supply the packet/index observations and source mutation.",
+  "profiles": {
+    "native": {
+      "elf_bytes": 1023488,
+      "dynamic_dependencies": [
+        "libz.so.1",
+        "libc.so.6"
+      ],
+      "links_ffmpeg_archives": false
+    },
+    "linked": {
+      "elf_bytes": 7106560,
+      "dynamic_dependencies": [
+        "libz.so.1",
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "links_ffmpeg_archives": true
+    }
+  },
+  "original_record": "93a5d2af68df5c093bc835a7f2e19300c7069b50:ports/ffmpeg/mov/dispatcher-linux.json",
+  "comparison": {
+    "stock": [
+      "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "built with Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "configuration: --disable-autodetect --disable-doc --disable-debug --disable-ffplay --cc=clang --enable-version3 --enable-zlib"
+    ],
+    "packet_observations": 734,
+    "packet_bytes_compared": 584236,
+    "public_index_seeks": 294,
+    "stock_stream_copies": 38
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "architecture": "x86_64",
+  "host_compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "source_host_payload": "ffmpeg-format-elf-footprints",
+  "profiles": {
+    "imagepipe": {
+      "original": {
+        "registered_img2dec_text_bytes": 7461,
+        "provider_bytes": 49990,
+        "portability_archive_bytes": {
+          "normal": 49990,
+          "checked": 177218
+        }
+      },
+      "registered_img2dec_text_bytes": 7461,
+      "provider_archive_bytes": 49990,
+      "provider_imports": 35,
+      "named_demuxers": 36,
+      "native_controls": [
+        "jpegxl_pipe",
+        "image2pipe",
+        "image2"
+      ],
+      "ordinary_lgpl_version3": false,
+      "portability_reexports": {
+        "normal": {
+          "generated_units": 37,
+          "archive_bytes": 49990
+        },
+        "checked": {
+          "generated_units": 37,
+          "archive_bytes": 177922
+        }
+      },
+      "sanitizer_relocation": {
+        "generated_units": 37,
+        "long_archive_bytes": 177922,
+        "short_archive_bytes": 176626
+      },
+      "observations": [
+        {
+          "arm": "stock",
+          "route": "file",
+          "packet_bytes": 351,
+          "rgb24_bytes": 9216
+        },
+        {
+          "arm": "stock",
+          "route": "stdin",
+          "packet_bytes": 351,
+          "rgb24_bytes": 9216
+        },
+        {
+          "arm": "checked",
+          "route": "file",
+          "packet_bytes": 351,
+          "rgb24_bytes": 9216
+        },
+        {
+          "arm": "checked",
+          "route": "stdin",
+          "packet_bytes": 351,
+          "rgb24_bytes": 9216
+        }
+      ]
+    },
+    "mov-helper": {
+      "original_normal_binary_bytes": 49144,
+      "profiles": {
+        "helper": {
+          "elf_bytes": 49144,
+          "needed": [
+            "libc.so.6"
+          ]
+        }
+      },
+      "fixture_bytes": 32482,
+      "observations": [
+        {
+          "arm": "helper",
+          "route": "file",
+          "streams": 1,
+          "packets": 19,
+          "packet_bytes": 31358
+        },
+        {
+          "arm": "helper",
+          "route": "stdin",
+          "streams": 1,
+          "packets": 19,
+          "packet_bytes": 31358
+        }
+      ],
+      "partial_read_repair_8ba5c2a87_bytes": 49224
+    },
+    "mov-dispatcher": {
+      "original_elf_bytes": {
+        "native": 1023488,
+        "linked": 7106560
+      },
+      "profiles": {
+        "native": {
+          "elf_bytes": 1023488,
+          "needed": [
+            "libz.so.1",
+            "libc.so.6"
+          ]
+        },
+        "linked": {
+          "elf_bytes": 7106560,
+          "needed": [
+            "libz.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ]
+        }
+      },
+      "fixture_bytes": 32482,
+      "observations": [
+        {
+          "arm": "native",
+          "route": "file",
+          "streams": 1,
+          "packets": 19,
+          "packet_bytes": 31358
+        },
+        {
+          "arm": "linked",
+          "route": "file",
+          "streams": 1,
+          "packets": 19,
+          "packet_bytes": 31358
+        },
+        {
+          "arm": "native",
+          "route": "stdin",
+          "streams": 1,
+          "packets": 19,
+          "packet_bytes": 31358
+        },
+        {
+          "arm": "linked",
+          "route": "stdin",
+          "streams": 1,
+          "packets": 19,
+          "packet_bytes": 31358
+        }
+      ],
+      "media_sdk": {
+        "source": "127e50ccb34c74efd6cb1a29c4f5945ac1faf27b",
+        "compiler_and_runtime": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+        "runtime_files": 8,
+        "provider_archives_reissued": 27,
+        "provider_archives_byte_equal": 27,
+        "registered": {
+          "decoders": 52,
+          "encoders": 42,
+          "demuxers": 36,
+          "muxers": 36,
+          "filters": 21,
+          "bsfs": 10
+        }
+      },
+      "link_controls_bytes": {
+        "unrestricted_builtin_stock_serial": 22017584,
+        "restricted_9c0906ba1_stock_serial": 6728104,
+        "restricted_9c0906ba1_checked_serial": 7040752,
+        "restricted_9c0906ba1_stock_parallel": 6785904,
+        "restricted_9c0906ba1_checked_parallel": 7102640,
+        "restricted_127e50ccb_checked_serial": 7044672,
+        "restricted_127e50ccb_checked_parallel": 7106560
+      }
+    }
+  },
+  "host_assembler": "NASM version 2.16.01"
+}

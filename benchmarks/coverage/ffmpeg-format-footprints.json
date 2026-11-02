@@ -1,0 +1,127 @@
+[
+  {
+    "id": "ffmpeg-image2-macho-footprint",
+    "source": "9f8569c52:ports/ffmpeg/results/io/image2/macos-build.json",
+    "title": "Builtin image2 reader Mach-O objects, libavformat archives and linked programs",
+    "metrics": [
+      "img2dec.o bytes",
+      "libavformat.a bytes",
+      "ffmpeg and ffprobe bytes",
+      "registered component names",
+      "descriptor deltas and packet bytes"
+    ],
+    "evidence": [
+      "9f8569c52:ports/ffmpeg/results/io/image2/macos-build.json",
+      "0316e1041:ports/ffmpeg/upstream/media_build.py",
+      "9f8569c52:ports/ffmpeg/results/io/image2/macos-arm64.json",
+      "benchmarks/studies/ffmpeg/format_footprints/qualification-m5.json",
+      "benchmarks/studies/ffmpeg/format_footprints/README.md",
+      "benchmarks/studies/ffmpeg/format_footprints/run.py"
+    ],
+    "cases": [],
+    "scope": "The original M5 and rebuilt M5 use different Apple Clang 21 build IDs. Each replay measures the stock, corrected and preceding hybrid translation units, archive members and stripped builtin executables, then exercises 72 registered descriptor and packet reads.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/format_footprints/run.py",
+        "image2"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-imagepipe-elf-footprint",
+    "source": "2850ab0bd:ports/ffmpeg/imagepipe/qualification.json",
+    "title": "Ordinary LGPL imagepipe provider archive and registered ELF reader code",
+    "metrics": [
+      "registered img2dec .text bytes",
+      "provider archive bytes",
+      "registered demuxer names",
+      "provider imports",
+      "complete PNG packet and RGB24 bytes",
+      "normal public re-export archive bytes",
+      "ASan/UBSan public re-export archive bytes",
+      "reissued C and object unit count"
+    ],
+    "evidence": [
+      "2850ab0bd:ports/ffmpeg/imagepipe/qualification.json",
+      "2850ab0bd:ports/ffmpeg/imagepipe/build.py",
+      "2850ab0bd:ports/ffmpeg/imagepipe/ffmpeg.patch",
+      "benchmarks/studies/ffmpeg/format_footprints/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/format_footprints/README.md",
+      "benchmarks/studies/ffmpeg/format_footprints/run.py"
+    ],
+    "cases": [],
+    "scope": "This measures the ordinary non-version-3 registered Linux img2dec .text and libvive_imagepipe.a, verifies the 35 linked callbacks and 36 image demuxers, then reads and decodes the original authored PNG through file and stdin. The portability fields separately measure ordinary and instrumented archives produced by all 37 public issuer exports.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/format_footprints/run.py",
+        "imagepipe"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-mov-helper-elf-footprint",
+    "source": "babc3a51a:ports/ffmpeg/mov/linux-results.json",
+    "title": "Standalone MOV helper linked ELF and public packet reads",
+    "metrics": [
+      "normal standalone ELF bytes",
+      "dynamic libraries",
+      "packet fields and bytes"
+    ],
+    "evidence": [
+      "babc3a51a:ports/ffmpeg/mov/linux-results.json",
+      "e666b9e83:ports/ffmpeg/mov/build.py",
+      "e666b9e83:ports/ffmpeg/mov/fixtures.py",
+      "benchmarks/studies/ffmpeg/format_footprints/mov-helper.patch",
+      "benchmarks/studies/ffmpeg/format_footprints/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/format_footprints/README.md",
+      "benchmarks/studies/ffmpeg/format_footprints/run.py"
+    ],
+    "cases": [],
+    "scope": "The real 22-export standalone helper is built with its original e7c2ebc45 compiler and linked with its original dead-section collection. Its file and stdin paths compare the complete 19-packet H.264 tape and packet fields against pinned FFmpeg 8.1.1.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/format_footprints/run.py",
+        "mov-helper"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-mov-dispatcher-elf-footprint",
+    "source": "93a5d2af6:ports/ffmpeg/mov/dispatcher-linux.json",
+    "title": "Complete standalone and FFmpeg-linked MOV command dispatcher ELF files",
+    "metrics": [
+      "native dispatcher ELF bytes",
+      "FFmpeg-linked dispatcher ELF bytes",
+      "dynamic libraries",
+      "complete file and pipe stream-copy bytes"
+    ],
+    "evidence": [
+      "93a5d2af6:ports/ffmpeg/mov/dispatcher-linux.json",
+      "9c0906ba1:ports/ffmpeg/build.py",
+      "benchmarks/studies/ffmpeg/format_footprints/original-mov-dispatcher.json",
+      "ports/ffmpeg/results/combined/127e50cc-linux/checked-build.json",
+      "benchmarks/studies/ffmpeg/format_footprints/mov-sdk-sources.json",
+      "9c0906ba1:ports/ffmpeg/main.c",
+      "benchmarks/studies/ffmpeg/format_footprints/mov-dispatcher.patch",
+      "benchmarks/studies/ffmpeg/format_footprints/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/format_footprints/README.md",
+      "benchmarks/studies/ffmpeg/format_footprints/run.py"
+    ],
+    "cases": [],
+    "scope": "Both complete historical dispatchers execute MOV file and stdin stream copies against the stock 8.1.1 packet tape. The parallel-recode linked product uses the restricted 127e50cc checked media SDK. The builtin stock FFmpeg is the independent packet oracle. The separate MOV helper supplies the public packet/index comparison in the original report.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/format_footprints/run.py",
+        "mov-dispatcher"
+      ]
+    }
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "088506924bb73425656df8c89c4ea84f1f79342d": [
+    "ports/ffmpeg/bsf/movsub.vive"
+  ],
+  "5b4c763ef5a39c8f8a0c4d707be2f21f184d8081": [
+    "ports/ffmpeg/bsf/packet.vive"
+  ],
+  "59b640f8dd55a92d9a7b48f2fa8b62acdf3a6376": [
+    "ports/ffmpeg/build.py",
+    "ports/ffmpeg/main.c"
+  ],
+  "607e143480310bbdd2fe841a34fc9e6c735bb13b": [
+    "ports/ffmpeg/fftools/build.py",
+    "ports/ffmpeg/fftools/ffcli.h",
+    "ports/ffmpeg/fftools/ffmpeg.patch",
+    "ports/ffmpeg/fftools/options.vive"
+  ],
+  "ff1758d63c972a516fea521c06e002c9a4d22fdb": [
+    "ports/ffmpeg/mpaudio/client.c"
+  ],
+  "436f694d7a81475550267799c5d7b9d8a59e9ac5": [
+    "ports/ffmpeg/mpaudio/client.h",
+    "ports/ffmpeg/mpaudio/command.c",
+    "ports/ffmpeg/mpaudio/fixed.c",
+    "ports/ffmpeg/mpaudio/fixed.h",
+    "ports/ffmpeg/mpaudio/fixed_command.c"
+  ],
+  "6774884d170e9f41b247ea26eeabb48440ee3639": [
+    "ports/ffmpeg/ogg/page.vive"
+  ],
+  "3bf5b82988fe535e2b82e7c0fe15fe324634d862": [
+    "ports/ffmpeg/swscale/weights.vive"
+  ]
+}

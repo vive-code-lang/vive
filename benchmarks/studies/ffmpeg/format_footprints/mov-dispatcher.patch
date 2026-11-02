@@ -1,0 +1,173 @@
+diff --git a/ports/ffmpeg/build.py b/ports/ffmpeg/build.py
+index 37383440c..6971b08f2 100644
+--- a/ports/ffmpeg/build.py
++++ b/ports/ffmpeg/build.py
+@@ -104,8 +104,11 @@ def main():
+     libraries = [library]
+     if not args.audio_only:
+         from avi.build import EXPORTS as AVI_EXPORTS
++        from mov.build import NAMES as MOV_EXPORTS
+         formats += export("index", AVI_EXPORTS, PORT / "avi")
+         host += [PORT / "avi/command.c", PORT / "avi/reader.c", PORT / "avi/writer.c"]
++        formats += export("fragment", (*MOV_EXPORTS, "av_rescale_rnd"), PORT / "mov")
++        host += [PORT / "mov/command.c", PORT / "mov/reader.c", PORT / "mov/movie.c", PORT / "mov/fragments.c"]
+         formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
+                                      "mkv_m4v_copy", "mkv_data_copy", "mkv_head_need", "mkv_open_prefix", "mkv_block",
+                                      "mkv_pick", "mkv_stream_plan", "mkv_stream_time", "mkv_stream_end",
+diff --git a/ports/ffmpeg/main.c b/ports/ffmpeg/main.c
+index d2c0cd5b4..c000c2ccc 100644
+--- a/ports/ffmpeg/main.c
++++ b/ports/ffmpeg/main.c
+@@ -14,6 +14,7 @@
+ #include "apng/command.h"
+ #include "avi/avi.h"
+ #include "matroska/command.h"
++#include "mov/mov.h"
+ #endif
+ #ifdef VIVE_WITH_ENCODE
+ #include "encode/encode.h"
+@@ -363,6 +364,7 @@ int main(int argc, char **argv) {
+     if (vive_aiff_requested(argc, argv)) return vive_aiff_command(argc, argv);
+ #ifdef VIVE_WITH_VIDEO
+     if (vive_avi_requested(argc, argv)) return vive_avi_command(argc, argv);
++    if (vive_mov_requested(argc, argv)) return vive_mov_command(argc, argv);
+     if (apng_command_requested(argc, argv)) return image_command(argc, argv);
+     if (vive_matroska_copy_requested(argc, argv)) return vive_matroska_copy_command(argc, argv);
+ #endif
+diff --git a/ports/ffmpeg/mpaudio/client.c b/ports/ffmpeg/mpaudio/client.c
+index a80e7414d..a920d14a3 100644
+--- a/ports/ffmpeg/mpaudio/client.c
++++ b/ports/ffmpeg/mpaudio/client.c
+@@ -21,6 +21,8 @@ struct MpaClient {
+     AVPacket *packet;
+     AVFrame *decoded, *packed;
+     SwrContext *pack;
++    AVChannelLayout output_layout;
++    int output_rate;
+     void (*on_packet)(void *, const struct MpaPacket *);
+     void *observer;
+ };
+@@ -158,13 +160,18 @@ static int feed(struct MpaClient *c)
+     return ret == AVERROR_EOF ? avcodec_send_packet(c->decoder, NULL) : ret;
+ }
+ 
+-static int publish(struct MpaClient *c, struct MpaFrame *out)
++static int publish(struct MpaClient *c, const AVFrame *f, bool raw, struct MpaFrame *out)
+ {
+-    AVFrame *f = c->decoded, *p = c->packed;
++    AVFrame *p = c->packed;
++    if (!c->output_rate) {
++        int ret = av_channel_layout_copy(&c->output_layout, &f->ch_layout);
++        if (ret < 0) return ret;
++        c->output_rate = f->sample_rate;
++    }
+     av_frame_unref(p);
+     p->format = c->output;
+-    p->sample_rate = f->sample_rate;
+-    int ret = av_channel_layout_copy(&p->ch_layout, &f->ch_layout);
++    p->sample_rate = raw ? c->output_rate : f->sample_rate;
++    int ret = av_channel_layout_copy(&p->ch_layout, raw ? &c->output_layout : &f->ch_layout);
+     if (ret < 0) return ret;
+     ret = swr_convert_frame(c->pack, p, f);
+     if (ret == AVERROR_INPUT_CHANGED || ret == AVERROR_OUTPUT_CHANGED ||
+@@ -172,7 +179,7 @@ static int publish(struct MpaClient *c, struct MpaFrame *out)
+         swr_close(c->pack);
+         ret = swr_convert_frame(c->pack, p, f);
+     }
+-    if (ret < 0) return ret;
++    if (ret < 0 || !p->nb_samples) return ret;
+     int width = av_get_bytes_per_sample(c->output);
+     size_t bytes = (size_t)p->nb_samples * p->ch_layout.nb_channels * width;
+ #if AV_HAVE_BIGENDIAN
+@@ -182,28 +189,44 @@ static int publish(struct MpaClient *c, struct MpaFrame *out)
+     }
+ #endif
+     *out = (struct MpaFrame){p->data[0], bytes, p->nb_samples, p->ch_layout.nb_channels,
+-                             p->sample_rate, f->pts, f->pkt_dts, f->duration, p->buf[0]};
++                             p->sample_rate, raw ? AV_NOPTS_VALUE : f->pts, raw ? AV_NOPTS_VALUE : f->pkt_dts,
++                             raw ? 0 : f->duration, p->buf[0]};
+     p->buf[0] = NULL;  /* Transfer the packed plane independently of both AVFrames. */
+     return 1;
+ }
+ 
+-int mpa_client_next(struct MpaClient *c, struct MpaFrame *out)
++static int next_frame(struct MpaClient *c, bool raw, struct MpaFrame *out)
+ {
+     int ret = c->terminal;
+     while (!ret) {
+         ret = avcodec_receive_frame(c->decoder, c->decoded);
+         if (ret >= 0) {
+-            ret = publish(c, out);
++            ret = publish(c, c->decoded, raw, out);
+             av_frame_unref(c->decoded);
+             if (ret > 0) return ret;
+         } else if (ret == AVERROR(EAGAIN)) {
+             ret = feed(c);
+         }
+     }
++    if (!c->terminal && ret == AVERROR_EOF && raw && c->output_rate) {
++        int tail = publish(c, NULL, true, out);
++        if (tail > 0) return tail;
++        if (tail < 0) ret = tail;
++    }
+     c->terminal = ret;
+     return ret == AVERROR_EOF ? 0 : ret;
+ }
+ 
++int mpa_client_next(struct MpaClient *c, struct MpaFrame *out)
++{
++    return next_frame(c, false, out);
++}
++
++int mpa_client_next_output(struct MpaClient *c, struct MpaFrame *out)
++{
++    return next_frame(c, true, out);
++}
++
+ void mpa_client_frame_release(struct MpaFrame *frame)
+ {
+     av_buffer_unref(&frame->owner);
+@@ -223,7 +246,7 @@ int mpa_client_write(struct MpaClient *c, FILE *output)
+ {
+     struct MpaFrame frame;
+     int ret;
+-    while ((ret = mpa_client_next(c, &frame)) > 0) {
++    while ((ret = mpa_client_next_output(c, &frame)) > 0) {
+         ret = mpa_client_frame_write(&frame, output);
+         if (ret < 0) break;
+     }
+@@ -234,6 +257,7 @@ void mpa_client_close(struct MpaClient **client)
+ {
+     struct MpaClient *c = *client;
+     if (!c) return;
++    av_channel_layout_uninit(&c->output_layout);
+     swr_free(&c->pack);
+     av_frame_free(&c->packed);
+     av_frame_free(&c->decoded);
+diff --git a/ports/ffmpeg/mpaudio/client.h b/ports/ffmpeg/mpaudio/client.h
+index 3adb20baa..59ddd2481 100644
+--- a/ports/ffmpeg/mpaudio/client.h
++++ b/ports/ffmpeg/mpaudio/client.h
+@@ -45,6 +45,9 @@ void mpa_client_observe(struct MpaClient *c, void (*on_packet)(void *, const str
+    error out is untouched. Release each transferred frame after its last use;
+    its PCM remains live across pulls and even after closing the client. */
+ int mpa_client_next(struct MpaClient *c, struct MpaFrame *out);
++/* Pull raw PCM at the first decoded frame's rate and layout, including any
++   resampler delay at EOF. Use mpa_client_next for timestamps of decoder frames. */
++int mpa_client_next_output(struct MpaClient *c, struct MpaFrame *out);
+ void mpa_client_frame_release(struct MpaFrame *frame);
+ /* Write and release a transferred frame on success or failure. */
+ int mpa_client_frame_write(struct MpaFrame *frame, FILE *output);
+diff --git a/ports/ffmpeg/mpaudio/command.c b/ports/ffmpeg/mpaudio/command.c
+index 955bb223e..9f9352355 100644
+--- a/ports/ffmpeg/mpaudio/command.c
++++ b/ports/ffmpeg/mpaudio/command.c
+@@ -16,7 +16,7 @@ bool mpa_command_requested(int argc, char **argv)
+ static int write_audio(struct MpaClient *client, FILE *input, const struct MpaCommandArgs *opts)
+ {
+     struct MpaFrame first;
+-    int ret = mpa_client_next(client, &first);
++    int ret = mpa_client_next_output(client, &first);
+     if (ret < 0) return ret;
+ 
+     FILE *output = open_output(input, opts->output, opts->overwrite);

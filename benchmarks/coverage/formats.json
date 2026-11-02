@@ -406,7 +406,10 @@
       "ports/ffmpeg/bsf/pcm_rechunk/check.py"
     ],
     "cases": [],
-    "scope": "Conformance only. The published release explicitly records no performance measurement. The retained benchmark script is a runner, and the public 101-context comparison is functional evidence."
+    "scope": "Conformance only. The published release explicitly records no performance measurement. The retained benchmark script is a runner, and the public 101-context comparison is functional evidence. The separate historical PCM rechunk study runs the registered FFmpeg filter command.",
+    "studies": [
+      "ffmpeg-pcm-rechunk-command"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/vp9_raw_reorder/order.vive",
@@ -420,7 +423,10 @@
       "ports/ffmpeg/bsf/vp9_raw_reorder/vp9_reorder_adapter.h"
     ],
     "cases": [],
-    "scope": "Conformance only. The tracked source and release describe packet ordering, buffer ownership and registered integration. A timing cohort is not retained in this package."
+    "scope": "Conformance only. The tracked source and release describe packet ordering, buffer ownership and registered integration. A timing cohort is not retained in this package. The later R52 study measures this registered raw-reorder boundary on real and reorder-heavy packet sequences.",
+    "studies": [
+      "ffmpeg-port-vp9-reorder"
+    ]
   },
   {
     "source": "ports/ffmpeg/av1_obu/header.vive",
@@ -435,7 +441,15 @@
       "ports/ffmpeg/av1_obu/write.vive"
     ],
     "cases": [],
-    "scope": "Conformance only. Registered readers, bitstream filters and writers consume the checked fields. The tracked release describes source and integration rather than a runtime cohort."
+    "scope": "Conformance only. Registered readers, bitstream filters and writers consume the checked fields. The tracked release describes source and integration rather than a runtime cohort. The related R47 studies retain the separate probe, registered packet, sequence reader and full MP4 command measurements.",
+    "studies": [
+      "ffmpeg-port-av1-format-probes",
+      "ffmpeg-port-av1-annexb-packets",
+      "ffmpeg-port-av1-raw-packets",
+      "ffmpeg-port-av1-sequence-reader",
+      "ffmpeg-port-av1-s9-sequence",
+      "ffmpeg-port-av1-s8-s9-remux"
+    ]
   },
   {
     "source": "ports/ffmpeg/amr_parser/parser.vive",
@@ -452,7 +466,10 @@
       "02ec1af23:ports/ffmpeg/amr/format.vive"
     ],
     "cases": [],
-    "scope": "Conformance only. The tracked clients verify fragmented input, flushing, frame sizing and bitrate on both FFmpeg distributions. Separate parser-state and format-probe timing cohorts were recorded outside the public integration."
+    "scope": "Conformance only. The tracked clients verify fragmented input, flushing, frame sizing and bitrate on both FFmpeg distributions. Separate parser-state and format-probe timing cohorts were recorded outside the public integration. The separately recorded registered AMR parser command is replayed on its original source and speech inputs.",
+    "studies": [
+      "ffmpeg-command-amr-parser"
+    ]
   },
   {
     "source": "ports/ffmpeg/html_subtitles/convert.vive",
@@ -470,14 +487,19 @@
       "9bd432fa8:ports/ffmpeg/subtitle_clock/timestamp.vive"
     ],
     "cases": [],
-    "scope": "Conformance only. The release includes source for bulk font-frame copies, owned probe literals and RealText/SubViewer input. Its tracked code and integration patches provide no numeric timing series."
+    "scope": "Conformance only. The release includes source for bulk font-frame copies, owned probe literals and RealText/SubViewer input. Its tracked code and integration patches provide no numeric timing series. The later registered studies count the HTML-to-ASS callback and the complete SRT or SAMI decoder packet lifetime separately.",
+    "studies": [
+      "ffmpeg-port-subtitle-html-service",
+      "ffmpeg-port-subtitle-html-lifetime"
+    ]
   },
   {
     "source": "ports/ffmpeg/srt/mux.vive",
     "title": "SubRip mux timestamps and callback reentry, and Scenarist caption I/O",
     "metrics": [
       "correctness",
-      "registered_scc_callgrind_ir"
+      "registered_scc_callgrind_ir",
+      "SubRip release and instrumented provider archive bytes"
     ],
     "evidence": [
       "ports/ffmpeg/srt/README.md",
@@ -488,9 +510,10 @@
       "benchmarks/coverage/ffmpeg-scc.json"
     ],
     "cases": [],
-    "scope": "The public SubRip and Scenarist releases record callback ordering, preserved outer packets, timestamp behavior and byte-for-byte caption output. The archived Scenarist reader/writer additionally measured guest instructions across real 120-packet FATE witch.scc registrations. The bounded study repeats that counter with independent stock SDKs and checked issuers.",
+    "scope": "The public SubRip and Scenarist releases record callback ordering, preserved outer packets, timestamp behavior and byte-for-byte caption output. The archived Scenarist reader/writer additionally measured guest instructions across real 120-packet FATE witch.scc registrations. The bounded study repeats that counter with independent stock SDKs and checked issuers. The separate SubRip provider archive receiver measures both original compile profiles.",
     "studies": [
-      "ffmpeg-scc-lifetime"
+      "ffmpeg-scc-lifetime",
+      "core-srt-mux-archives"
     ]
   },
   {
@@ -535,17 +558,25 @@
     "source": "ports/ffmpeg/mov/tables.vive",
     "title": "MOV/MP4 sample tables, fragment traversal, AAC edits and registered sample sizes",
     "metrics": [
-      "correctness"
+      "correctness",
+      "standalone MOV helper ELF bytes",
+      "native and FFmpeg-linked command ELF bytes"
     ],
     "evidence": [
       "ports/ffmpeg/mov/README.md",
       "ports/ffmpeg/mov/linux-results.json",
       "ports/ffmpeg/mov/compat-results.json",
       "ports/ffmpeg/mov/aac-edit-linux.json",
-      "ports/ffmpeg/mov/registered/linux-results.json"
+      "ports/ffmpeg/mov/registered/linux-results.json",
+      "93a5d2af6:ports/ffmpeg/mov/dispatcher-linux.json",
+      "benchmarks/studies/ffmpeg/format_footprints/original-mov-dispatcher.json"
     ],
     "cases": [],
-    "scope": "Conformance only. The registered and standalone checks compare packet metadata, physical bytes, edits and seek outcomes."
+    "scope": "The registered and standalone checks compare packet metadata, bytes, edits and seek outcomes. The footprint receivers separately measure the original standalone MOV helper, complete native command and complete FFmpeg-linked parallel-recode command. Each copies the retained 19-packet stream through a real file and stdin.",
+    "studies": [
+      "ffmpeg-mov-helper-elf-footprint",
+      "ffmpeg-mov-dispatcher-elf-footprint"
+    ]
   },
   {
     "source": "ports/ffmpeg/ogg/registered.vive",
@@ -580,13 +611,20 @@
       "ports/ffmpeg/apng/cli-results-macos.json"
     ],
     "cases": [],
-    "scope": "Conformance only. These format releases cover on-wire fields, output bytes, command behavior and refusal. APNG pixel composition and decoding have separate code paths."
+    "scope": "Conformance only. These format releases cover on-wire fields, output bytes, command behavior and refusal. APNG pixel composition and decoding have separate code paths. Later registered GIF mux and IRCAM input studies cover the corresponding product boundaries. The APNG container observation remains a functional comparison.",
+    "studies": [
+      "ffmpeg-port-gif-mux",
+      "ffmpeg-port-ircam"
+    ]
   },
   {
     "source": "ports/ffmpeg/imagepipe/packet.vive",
     "title": "Image-pipe packets, PNM framing and image2 descriptor cleanup",
     "metrics": [
-      "correctness"
+      "correctness",
+      "Darwin image2 object, archive and program bytes",
+      "registered ELF reader .text bytes",
+      "ordinary and instrumented provider archive bytes"
     ],
     "evidence": [
       "ports/ffmpeg/imagepipe/packet.vive",
@@ -594,10 +632,16 @@
       "ports/ffmpeg/pnm/packet_results.json",
       "ports/ffmpeg/results/io/image2/README.md",
       "ports/ffmpeg/results/io/image2/linux-hybrid.tsv",
-      "ports/ffmpeg/results/io/image2/macos-arm64.json"
+      "ports/ffmpeg/results/io/image2/macos-arm64.json",
+      "9f8569c52:ports/ffmpeg/results/io/image2/macos-build.json",
+      "2850ab0bd:ports/ffmpeg/imagepipe/qualification.json"
     ],
     "cases": [],
-    "scope": "Conformance only. These fixtures compare parser and packet effects and count live descriptors across read failures. They do not report timing."
+    "scope": "The packet and PNM fixtures compare registered reads, probe results and live descriptors. The Darwin size record covers the stock, corrected and preceding hybrid image2 products. The Linux size record covers the ordinary registered imagepipe reader, its provider and the separate 37-unit ordinary and instrumented public re-exports.",
+    "studies": [
+      "ffmpeg-image2-macho-footprint",
+      "ffmpeg-imagepipe-elf-footprint"
+    ]
   },
   {
     "source": "ports/ffmpeg/avutil/time/README.md",
@@ -963,7 +1007,7 @@
       "amr-parser-wb-byte",
       "amr-parser-wb-complete"
     ],
-    "scope": "The original eight-profile complete-parser study includes parser allocation, fragment assembly and output accounting. The fast stream replay validates all seven checked state words through 61-byte narrowband, one-byte wideband and complete 1,024-byte chunks. The published integration records the source and public conformance client. The original resident timer is packaged for all eight profiles, including the initial multiple-output and selected state-buffer linkages.",
+    "scope": "The original eight-profile complete-parser study includes parser allocation, fragment assembly and output accounting. The fast stream replay validates all seven checked state words through 61-byte narrowband, one-byte wideband and complete 1,024-byte chunks. The published integration records the source and public conformance client. The original resident timer is packaged for all eight profiles, including the initial multiple-output and selected state-buffer linkages. The separately recorded registered AMR parser command is replayed on its original source and speech inputs.",
     "studies": [
       "ffmpeg-command-amr-parser"
     ]
@@ -1095,7 +1139,7 @@
       "pcm-rechunk-append",
       "pcm-rechunk-fractional"
     ],
-    "scope": "The registered stock and checked FFmpeg AVBSFs stream the first complete THX D-Cinema FATE packet or its decoded six-channel PCM through aligned, 64-sample split, 4,096-sample append and fractional 30,000/1,001 schedules. Every output byte is compared with the input before timing paired child CPU and elapsed process time. The default repeats two and 32 packets. The original profile restores 466 large packets, 40 alternating pairs and 1,600 processes. Native cases separately isolate packet ownership and policy.",
+    "scope": "The registered stock and checked FFmpeg AVBSFs stream the first complete THX D-Cinema FATE packet or its decoded six-channel PCM through aligned, 64-sample split, 4,096-sample append and fractional 30,000/1,001 schedules. Every output byte is compared with the input before timing paired child CPU and elapsed process time. The default repeats two and 32 packets. The original profile restores 466 large packets, 40 alternating pairs and 1,600 processes. Native cases separately isolate packet ownership and policy. The separate historical PCM rechunk study runs the registered FFmpeg filter command.",
     "id": "ffmpeg-pcm-rechunk-command",
     "replay": {
       "cwd": ".",
@@ -1103,7 +1147,10 @@
         "python3",
         "benchmarks/studies/ffmpeg/pcm_rechunk/replay.py"
       ]
-    }
+    },
+    "studies": [
+      "ffmpeg-pcm-rechunk-command"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/mov_audio_group.vive",

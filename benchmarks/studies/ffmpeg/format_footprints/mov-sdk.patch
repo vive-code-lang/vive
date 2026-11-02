@@ -1,0 +1,336 @@
+diff --git a/ports/ffmpeg/bsf/bsf_vive.h b/ports/ffmpeg/bsf/bsf_vive.h
+index 6c7958863..de1d6f1c9 100644
+--- a/ports/ffmpeg/bsf/bsf_vive.h
++++ b/ports/ffmpeg/bsf/bsf_vive.h
+@@ -14,20 +14,15 @@ struct AVBSFContext;
+ struct AVPacket;
+ bool vive_bsf_filter_chomp(uint64_t, uint64_t *);
+ bool vive_bsf_filter_dump(uint64_t, uint64_t *);
+-bool vive_bsf_filter_transform(uint64_t, uint64_t *);
+-bool vive_bsf_adts_plan(const uint8_t *, size_t, uint64_t, uint64_t, uint8_t *, size_t,
+-                        uint64_t *, uint64_t *, uint64_t *);
+ bool vive_bsf_filter_mov2text(uint64_t, uint64_t *);
+ bool vive_bsf_filter_text2mov(uint64_t, uint64_t *);
+ bool vive_bsf_movtext_slice(const uint8_t *, size_t, uint64_t *, uint64_t *);
+ bool vive_bsf_textmov_write(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+ int ff_vive_bsf_run(struct AVBSFContext *, struct AVPacket *input, struct AVPacket *output,
+-                    unsigned option, bool (*filter)(uint64_t, uint64_t *),
+-                    int (*transform)(struct AVBSFContext *, struct AVPacket *));
++                    unsigned all, bool (*filter)(uint64_t, uint64_t *));
+ 
+ bool vbsf_receive_inline(uint64_t, uint64_t *, uint64_t *, uint64_t *);
+ bool vbsf_receive_heap(uint64_t *, uint64_t *, uint64_t *);
+-bool vbsf_transform(uint64_t, uint64_t *);
+ bool vbsf_chomp(uint64_t, uint64_t *);
+ bool vbsf_movtext(uint64_t, uint64_t *);
+ bool vbsf_prefix(uint64_t, uint64_t, uint64_t *, uint64_t *);
+diff --git a/ports/ffmpeg/bsf/build.py b/ports/ffmpeg/bsf/build.py
+index 5ffb48e85..8ac875e4d 100644
+--- a/ports/ffmpeg/bsf/build.py
++++ b/ports/ffmpeg/bsf/build.py
+@@ -8,9 +8,9 @@ import sys
+ HERE = Path(__file__).resolve().parent
+ POLICIES = ("bsf_chomp", "bsf_prefix", "bsf_prepend")
+ SUBTITLES = ("bsf_movtext_slice", "bsf_textmov_write")
+-FILTERS = ("bsf_filter_chomp", "bsf_filter_dump", "bsf_filter_mov2text", "bsf_filter_text2mov", "bsf_filter_transform")
+-MODULES = {"packet.vive": POLICIES, "movsub.vive": SUBTITLES, "custody.vive": FILTERS, "adts.vive": ("bsf_adts_plan",)}
+-ENTRIES = tuple(name for entries in MODULES.values() for name in entries)
++FILTERS = ("bsf_filter_chomp", "bsf_filter_dump", "bsf_filter_mov2text", "bsf_filter_text2mov")
++MODULES = {"packet.vive": POLICIES, "movsub.vive": SUBTITLES, "custody.vive": FILTERS}
++ENTRIES = POLICIES + SUBTITLES + FILTERS
+ 
+ 
+ def library(directory, native, cc, runtime=None):
+@@ -40,9 +40,8 @@ def registered(a):
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(base))
+     flags = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug", "--disable-ffplay",
+              "--enable-version3", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
+-             "--enable-demuxer=data,mov,srt,aac", "--enable-muxer=data,ipod", "--enable-decoder=mpeg4,movtext,srt,subrip,aac",
+-             "--enable-parser=aac",
+-             "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub,aac_adtstoasc", "--cc=" + a.cc]
++             "--enable-demuxer=data,mov,srt", "--enable-muxer=data", "--enable-decoder=mpeg4,movtext,srt,subrip",
++             "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub", "--cc=" + a.cc]
+     if a.mode == "vive":
+         link = base / "link"
+         link.mkdir(exist_ok=True)
+diff --git a/ports/ffmpeg/bsf/custody.vive b/ports/ffmpeg/bsf/custody.vive
+index 16c5597e3..1db2bce26 100644
+--- a/ports/ffmpeg/bsf/custody.vive
++++ b/ports/ffmpeg/bsf/custody.vive
+@@ -16,10 +16,9 @@ type BsfWithProperties = BsfOutput<BsfPropsCopied>
+ 
+ private foreign trusted nounwind proc io_receive c vbsf_receive_inline in kind:word h?:word size?:word why?:word ok = h size err = why
+ private foreign trusted nounwind proc io_receive_heap c vbsf_receive_heap in h?:word size?:word why?:word ok h size err why
+-private foreign trusted nounwind proc io_transform c vbsf_transform in h:word why?:word ok = err = why
+ private foreign trusted nounwind proc io_chomp c vbsf_chomp in h:word why?:word ok = err = why
+ private foreign trusted nounwind proc io_movtext c vbsf_movtext in h:word why?:word ok = err = why
+-private foreign trusted nounwind proc io_prefix c vbsf_prefix in h:word frequency:word prefix?:word why?:word ok = prefix err = why
++private foreign trusted nounwind proc io_prefix c vbsf_prefix in h:word all:word prefix?:word why?:word ok = prefix err = why
+ private foreign trusted nounwind proc io_allocate c vbsf_allocate in h:word size:word allocated?:word why?:word ok = allocated err = why
+ private foreign trusted nounwind proc io_props c vbsf_props in input:word out:word why?:word ok = err = why
+ private foreign trusted nounwind proc io_fill c vbsf_fill in input:word out:word why?:word ok = err = why
+@@ -62,10 +61,7 @@ end
+ private proc trim in input:BsfInput policy:word why?:word ok policy err = why
+   locals h:word
+   unpack input h
+-  eq policy 0 -> chomp other
+-other: eq policy 1 -> timed_text transform
+-transform: call io_transform h why else retained
+-  return ok
++  eq policy 0 -> chomp timed_text
+ chomp:
+   call io_chomp h why else retained
+   return ok
+@@ -75,10 +71,10 @@ retained: pack input h
+   return err
+ end
+ 
+-private proc prefix_size in input:BsfInput frequency:word prefix?:word why?:word ok = prefix err = why
++private proc prefix_size in input:BsfInput all:word prefix?:word why?:word ok = prefix err = why
+   locals h:word
+   unpack input h
+-  call io_prefix h frequency prefix why else retained
++  call io_prefix h all prefix why else retained
+   pack input h
+   return ok
+ retained: pack input h
+@@ -177,11 +173,11 @@ proc bsf_filter_mov2text in option:word status?:word ok = status err =
+   return ok
+ end
+ 
+-proc bsf_filter_dump in frequency:word status?:word ok = status err =
++proc bsf_filter_dump in all:word status?:word ok = status err =
+   locals input:BsfInput kind:word prefix:word size:word policy:word
+   set kind 1
+   call acquire_inline kind input size status else done
+-  call prefix_size input frequency prefix status else discard
++  call prefix_size input all prefix status else discard
+   eq prefix 0 -> reuse rewrite
+ reuse: call forward input -> success success
+ rewrite: add size size prefix
+@@ -194,14 +190,6 @@ discard: call release_input input -> done done
+ done: return ok
+ end
+ 
+-# An in-place transform retains the caller-owned shell and releases the payload on error.
+-proc bsf_filter_transform in option:word status?:word ok = status err =
+-  locals policy:word
+-  set policy 2
+-  call slice_packet policy status ?
+-  return ok
+-end
+-
+ proc bsf_filter_text2mov in option:word status?:word ok = status err =
+   locals input:BsfDetached size:word total:word policy:word
+   call acquire_heap input size status else done
+diff --git a/ports/ffmpeg/bsf/ffmpeg.patch b/ports/ffmpeg/bsf/ffmpeg.patch
+index 8ea6bb305..599b8e5d8 100644
+--- a/ports/ffmpeg/bsf/ffmpeg.patch
++++ b/ports/ffmpeg/bsf/ffmpeg.patch
+@@ -56,7 +56,7 @@
+  static int chomp_filter(AVBSFContext *ctx, AVPacket *pkt)
+  {
+ +#if CONFIG_LIBVIVE_BSF
+-+    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_chomp, NULL);
+++    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_chomp);
+ +#else
+      int ret;
+  
+@@ -88,7 +88,7 @@
+  {
+      DumpExtradataContext *s = ctx->priv_data;
+ +#if CONFIG_LIBVIVE_BSF
+-+    return ff_vive_bsf_run(ctx, &s->pkt, out, s->freq, vive_bsf_filter_dump, NULL);
+++    return ff_vive_bsf_run(ctx, &s->pkt, out, s->freq == DUMP_FREQ_ALL, vive_bsf_filter_dump);
+ +#else
+      AVPacket *in = &s->pkt;
+      int ret = 0;
+@@ -118,7 +118,7 @@
+  static int text2movsub(AVBSFContext *ctx, AVPacket *out)
+  {
+ +#if CONFIG_LIBVIVE_BSF
+-+    return ff_vive_bsf_run(ctx, NULL, out, 0, vive_bsf_filter_text2mov, NULL);
+++    return ff_vive_bsf_run(ctx, NULL, out, 0, vive_bsf_filter_text2mov);
+ +#else
+      AVPacket *in;
+      int ret = 0;
+@@ -136,7 +136,7 @@
+  static int mov2textsub(AVBSFContext *ctx, AVPacket *pkt)
+  {
+ +#if CONFIG_LIBVIVE_BSF
+-+    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_mov2text, NULL);
+++    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_mov2text);
+ +#else
+      int ret = 0;
+  
+@@ -149,34 +149,3 @@
+  }
+  
+  const FFBitStreamFilter ff_mov2textsub_bsf = {
+---- a/libavcodec/bsf/aac_adtstoasc.c
+-+++ b/libavcodec/bsf/aac_adtstoasc.c
+-@@ -32,12 +32,20 @@
+-     int first_frame_done;
+- } AACBSFContext;
+- 
+-+#include "config.h"
+-+#if CONFIG_LIBVIVE_BSF
+-+#include "adts_io.h"
+-+#endif
+-+
+- /**
+-  * This filter creates an MPEG-4 AudioSpecificConfig from an MPEG-2/4
+-  * ADTS header and removes the ADTS header.
+-  */
+- static int aac_adtstoasc_filter(AVBSFContext *bsfc, AVPacket *pkt)
+- {
+-+#if CONFIG_LIBVIVE_BSF
+-+    return ff_vive_bsf_run(bsfc, pkt, pkt, 0, vive_bsf_filter_transform, vive_adts_packet);
+-+#else
+-     AACBSFContext *ctx = bsfc->priv_data;
+- 
+-     PutBitContext pb;
+-@@ -125,6 +133,7 @@
+- fail:
+-     av_packet_unref(pkt);
+-     return ret;
+-+#endif
+- }
+- 
+- static int aac_adtstoasc_init(AVBSFContext *ctx)
+diff --git a/ports/ffmpeg/bsf/packet_io.h b/ports/ffmpeg/bsf/packet_io.h
+index b00dc0ca9..408dcd4a9 100644
+--- a/ports/ffmpeg/bsf/packet_io.h
++++ b/ports/ffmpeg/bsf/packet_io.h
+@@ -15,21 +15,20 @@ struct ViveBsfCall {
+     AVBSFContext *ctx;
+     AVPacket *input, *output;
+     enum ViveBsfSlot slot;
+-    int (*transform)(AVBSFContext *, AVPacket *);
+     bool claimed;
+ };
+ 
+ static _Thread_local struct ViveBsfCall *vive_bsf_current;
+ 
+-int ff_vive_bsf_run(AVBSFContext *ctx, AVPacket *input, AVPacket *output, unsigned option,
+-                    bool (*filter)(uint64_t, uint64_t *), int (*transform)(AVBSFContext *, AVPacket *))
++int ff_vive_bsf_run(AVBSFContext *ctx, AVPacket *input, AVPacket *output, unsigned all,
++                    bool (*filter)(uint64_t, uint64_t *))
+ {
+     struct ViveBsfCall *previous = vive_bsf_current;
+     enum ViveBsfSlot slot = !input ? VBSF_HEAP_PACKET : input == output ? VBSF_CALLER_SLOT : VBSF_CONTEXT_SLOT;
+-    struct ViveBsfCall call = { ctx, input, output, slot, transform, false };
++    struct ViveBsfCall call = { ctx, input, output, slot, false };
+     uint64_t status;
+     vive_bsf_current = &call;
+-    bool returned = filter(option, &status);
++    bool returned = filter(all, &status);
+     vive_bsf_current = previous;
+     return returned ? -(int64_t)status : AVERROR_INVALIDDATA;
+ }
+@@ -70,14 +69,6 @@ bool vbsf_receive_heap(uint64_t *handle, uint64_t *size, uint64_t *why)
+     return vbsf_take(VBSF_HEAP_PACKET, handle, size, why);
+ }
+ 
+-bool vbsf_transform(uint64_t handle, uint64_t *why)
+-{
+-    struct ViveBsfCall *call = (void *)(uintptr_t)handle;
+-    int ret = call->transform(call->ctx, call->input);
+-    BSF_EVENT("transform", ret);
+-    return vbsf_result(ret, why);
+-}
+-
+ bool vbsf_chomp(uint64_t handle, uint64_t *why)
+ {
+     AVPacket *p = ((struct ViveBsfCall *)(uintptr_t)handle)->input;
+@@ -103,13 +94,13 @@ bool vbsf_movtext(uint64_t handle, uint64_t *why)
+     return true;
+ }
+ 
+-bool vbsf_prefix(uint64_t handle, uint64_t frequency, uint64_t *prefix, uint64_t *why)
++bool vbsf_prefix(uint64_t handle, uint64_t all, uint64_t *prefix, uint64_t *why)
+ {
+     struct ViveBsfCall *call = (void *)(uintptr_t)handle;
+     const AVCodecParameters *par = call->ctx->par_in;
+     const AVPacket *p = call->input;
+     bool ok = vive_bsf_prefix(p->data, p->size, 0, p->size, par->extradata, par->extradata_size,
+-                              0, par->extradata_size, frequency, (unsigned)p->flags, prefix);
++                              0, par->extradata_size, all, p->flags & AV_PKT_FLAG_KEY, prefix);
+     BSF_EVENT("prefix", ok ? 0 : AVERROR(ERANGE));
+     if (!ok)
+         return vbsf_result(AVERROR(ERANGE), why);
+diff --git a/ports/ffmpeg/upstream/media_build.py b/ports/ffmpeg/upstream/media_build.py
+index e704b26ae..adda67c13 100644
+--- a/ports/ffmpeg/upstream/media_build.py
++++ b/ports/ffmpeg/upstream/media_build.py
+@@ -84,7 +84,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
+            "libavcodec/bsf/movsub": ("bsf_filter_text2mov", "bsf_filter_mov2text"),
+            "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write"),
+            "libavcodec/mpegaudiodec_fixed": (*MP3, "mp3_antialias_fixed"),
+-           "libavcodec/mpegaudiodec_float": MP3, "fftools/cmdutils": ("ff_cli_key", "ff_cli_split", "ff_cli_apply"),
++           "libavcodec/mpegaudiodec_float": MP3, "fftools/cmdutils": ("ff_cli_key", "ff_cli_split"),
+            "libswresample/resample": ("swr_fir_integer", "swr_point"), "libavfilter/vf_transpose": ("transpose_slice",),
+            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
+            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
+@@ -116,20 +116,13 @@ def apply_patches(stock, src, out):
+             run("git", "apply", "--include=configure", patch, cwd=directory, env=env)
+             result = run("git", "merge-file", "-p", "--union", merged, ancestor, variant, stdout=subprocess.PIPE)
+             merged.write_bytes(result.stdout)
+-        # A later patch can change the context of an earlier one. Rebuild
+-        # their shared files from stock even when resuming a partial build.
+-        patches = [HERE / (name + ".patch") for name in (*PATCHES.values(), *CODEC_PATCHES, *UPSTREAM_FIXES)]
+-        stats = run("git", "apply", "--numstat", "-z", "--exclude=configure", *patches,
+-                    cwd=directory, env=env, stdout=subprocess.PIPE, text=True).stdout
+-        paths = {entry.split("\t", 2)[2] for entry in stats.split("\0") if entry}
+-        for path in paths:
+-            (directory / path).parent.mkdir(parents=True, exist_ok=True)
+-            shutil.copyfile(stock / path, directory / path)
+-        for patch in patches:
+-            run("git", "apply", "--exclude=configure", patch, cwd=directory, env=env)
+-        for path in paths:
+-            shutil.copyfile(directory / path, src / path)
+         shutil.copyfile(merged, src / "configure")
++    for name in (*PATCHES.values(), *CODEC_PATCHES, *UPSTREAM_FIXES):
++        patch = HERE / (name + ".patch")
++        check = subprocess.run(["git", "apply", "--exclude=configure", "--reverse", "--check", patch],
++                               cwd=src, env=env, capture_output=True)
++        if check.returncode:
++            run("git", "apply", "--exclude=configure", patch, cwd=src, env=env)
+ 
+ 
+ def libraries(out, compiler, cc):
+@@ -181,15 +174,6 @@ def registered(exe):
+     return inventory
+ 
+ 
+-def tool_registries(target):
+-    inventory = registered(target / "ffmpeg")
+-    probe = registered(target / "ffprobe")
+-    for kind, names in inventory.items():
+-        if names != probe[kind]:
+-            raise RuntimeError(f"{target}: ffmpeg and ffprobe report different {kind}")
+-    return inventory
+-
+-
+ def build(args):
+     out, archive = args.out.resolve(), args.archive.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+@@ -231,15 +215,14 @@ def build(args):
+                       f"--extra-ldflags=-L{link}"]
+         run(src / "configure", *flags, cwd=target, env=env)
+         run("make", f"-j{args.jobs}", "ffmpeg", "ffprobe", cwd=target, env=env)
+-        registry = tool_registries(target)
++        registry = registered(target / "ffmpeg")
+         receipt["builds"][mode] = {"ffmpeg_bytes": (target / "ffmpeg").stat().st_size,
+             "ffprobe_bytes": (target / "ffprobe").stat().st_size, "callback_imports": symbols(target, mode),
+-            "registered": {key: len(names) for key, names in registry.items()},
+-            "ffprobe_registered_names_match_ffmpeg": True}
++            "registered": {key: len(names) for key, names in registry.items()}}
+         if mode == "vive":
+             receipt["builds"][mode]["upstream_fixes"] = list(UPSTREAM_FIXES)
+         if mode == "vive" and (out / "stock/ffmpeg").is_file():
+-            if registry != tool_registries(out / "stock"):
++            if registry != registered(out / "stock/ffmpeg"):
+                 raise RuntimeError("stock and substituted FFmpeg report different available components")
+             receipt["registered_names_match_stock"] = True
+     return receipt
