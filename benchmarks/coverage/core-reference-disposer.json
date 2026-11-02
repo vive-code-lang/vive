@@ -1,0 +1,46 @@
+[
+  {
+    "id": "core-reference-disposer-proofs",
+    "source": "419af4f96da48be3b3199787093df02e57f634c7:core/bench/resource/fault-stack/timing/README.md",
+    "title": "Partial, membership-proof and direct-fold reference disposers",
+    "metrics": [
+      "elapsed ns within the retained compiled Lean release loop",
+      "paired implementation/partial-parent ratio and middle half",
+      "accepted/rejected process orders and sibling busy ticks",
+      "whole nativeC ELF and executable text bytes",
+      "complete released-memory digest",
+      "guest Ir for two runOne calls on the same original shape",
+      "generated C bytes and byte equality of the original fault-stack and file/heap application exports"
+    ],
+    "evidence": [
+      "419af4f96da48be3b3199787093df02e57f634c7:core/bench/resource/fault-stack/timing/README.md",
+      "419af4f96da48be3b3199787093df02e57f634c7:core/bench/resource/fault-stack/timing/ReleaseBench.lean",
+      "419af4f96da48be3b3199787093df02e57f634c7:core/bench/resource/fault-stack/timing/explicit.tsv",
+      "419af4f96da48be3b3199787093df02e57f634c7:core/bench/resource/fault-stack/timing/direct.tsv",
+      "419af4f96da48be3b3199787093df02e57f634c7:core/bench/resource/fault-stack/timing/replay.tsv",
+      "benchmarks/studies/core/reference_disposer/README.md",
+      "419af4f96da48be3b3199787093df02e57f634c7:core/bench/resource/fault-stack/stack.vive",
+      "c331b77748ea2a6aa96df6e481cb58a793c6c5ec:core/bench/resource/escaping-choice/unwind.vive",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-reference-disposer-proofs.md",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-reference-disposer-proofs.json.gz"
+    ],
+    "cases": [],
+    "scope": "Compile the original reference release workload against c331b777, af391c04 and 419af4f9. The default measures record8 in four balanced process pairs. --full restores all five original shapes and 24 accepted pairs per implementation; an idle sibling is required for measured pairs. The selected b5/c601 reference study is independently registered. --instructions profiles the warm and one scored call without counting construction or formatting.",
+    "requires": [
+      "Linux x86-64",
+      "Lean 4.19.0",
+      "Clang",
+      "GNU binutils",
+      "Git history",
+      "idle physical core for elapsed comparisons",
+      "Valgrind Callgrind for --instructions"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/reference_disposer/run.py"
+      ]
+    }
+  }
+]
