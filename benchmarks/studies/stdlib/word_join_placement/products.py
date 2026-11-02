@@ -57,11 +57,11 @@ def marked(body):
     return "".join(lines).replace(declaration, wrapper, 1).replace(definition, worker + " {", 1)
 
 
-def body(args, role, core, binary, runtime):
+def body(args, role, core, binary, runtime, *, generic=False, library=None):
     dest = args.build / role
     dest.mkdir(parents=True, exist_ok=True)
     bench = core / "bench/slice-join"
-    std = core / "std"
+    std = library or core / "std"
     if role in ("after", "stock", "scalar"):
         adapted = dest / "std"
         shutil.copytree(std, adapted, dirs_exist_ok=True)
@@ -75,8 +75,10 @@ def body(args, role, core, binary, runtime):
         std = adapted
     caller = dest / "caller.vive"
     template = (bench / "cost.vive.in").read_text()
+    clone = (bench / "generic.vive.in").read_text() if generic else ""
+    operation = "join_generic" if generic else "slice_join_words"
     caller.write_text(template.replace("@LIBRARY@", os.path.relpath(std / "slice_join.vive", dest))
-                      .replace("@GENERIC@", "").replace("@JOIN@", "slice_join_words"))
+                      .replace("@GENERIC@", clone).replace("@JOIN@", operation))
     generated = subprocess.check_output([binary, "export", caller, "measure_join", "vive_measure_join"],
                                         env=os.environ | {"VIVE_STDLIB": str(std), "LEAN_NUM_THREADS": "1"}, text=True)
     (dest / "unit.c").write_text(generated)

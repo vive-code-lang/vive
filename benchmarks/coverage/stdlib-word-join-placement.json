@@ -34,5 +34,33 @@
         "regrade"
       ]
     }
+  },
+  {
+    "id": "stdlib-word-generic-join-instructions",
+    "title": "Original word and generic clone-cursor joins over nested word rows",
+    "source": "003b8bebb:core/bench/slice-join/results/instructions.tsv",
+    "metrics": [
+      "guest instructions inside one allocating join",
+      "complete output digest"
+    ],
+    "evidence": [
+      "003b8bebb:core/bench/slice-join/results/instructions.tsv",
+      "290f9dade:core/bench/slice-join/results/bulk-instructions.tsv",
+      "590a8fd10:core/bench/slice-join/profile.py",
+      "64e489ec1:core/bench/slice-join/generic.vive.in",
+      "benchmarks/studies/stdlib/word_join_placement/marked_grids.py",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/word-generic-join-instructions.json.gz",
+      "benchmarks/studies/stdlib/word_join_placement/observations/first-bulk.tsv",
+      "benchmarks/studies/stdlib/word_join_placement/observations/empty-fast-path.tsv"
+    ],
+    "cases": [],
+    "scope": "Compare the pre-bulk and bulk checked word worker, generic word clone cursor, Clang++ vector and Rust slice join. Each eager-bound Callgrind interval includes allocation and the full join. Setup, digest and destruction are outside the interval. The default selects two reduced row distributions. --original checks all seven original shapes against each producer\u2019s table. --edition frozen measures the same four roles with the actual frozen standard libraries and Core issuers. --edition transitions rebuilds the initial bulk copy and empty-row fast path against their independent 28-cell physical records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/word_join_placement/marked_grids.py"
+      ]
+    }
   }
 ]
