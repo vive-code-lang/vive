@@ -1,0 +1,28 @@
+[
+  {
+    "id": "hash-default-set-storage-allocations",
+    "source": "benchmarks/studies/stdlib/hash_set_allocations/operators/driver.c",
+    "title": "Original short-set allocation attempts, requested bytes and releases",
+    "metrics": [
+      "successful allocation attempts",
+      "requested bytes",
+      "releases",
+      "complete returned digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_set_allocations/README.md",
+      "benchmarks/studies/stdlib/hash_set_allocations/original.json.gz",
+      "benchmarks/studies/stdlib/hash_set_allocations/qualification-linux.json",
+      "benchmarks/studies/stdlib/hash_set_allocations/measurements-linux.json.gz"
+    ],
+    "scope": "Fourteen set sizes from zero to 64, two salts and seven reservation counts cross the original public and selected Vive storage with the independent Clang++ unordered_set. Allocator observations use the original separately instrumented executables.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_set_allocations/run.py"
+      ]
+    }
+  }
+]

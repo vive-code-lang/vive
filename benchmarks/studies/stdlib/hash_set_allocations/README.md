@@ -1,0 +1,5 @@
+# Short HashSet allocations
+
+`./benchmarks/bench study hash-default-set-storage-allocations` runs three prepared inputs through both original Vive set implementations and Clang++’s `std::unordered_set`. Add `-- --full` to run all 14 set sizes, two salts and seven reserve sizes. Each child builds, queries and destroys one set. The driver observes allocation attempts, requested bytes, releases and the complete returned value. The original set and map experiments used independent clients and grids.
+
+The retained programs and source rebuilds each reproduced all 588 original results. The same two Vive library sources under the before- and after-unification compilers also reproduced every field. The earlier empty unreserved set allocated and released 132 bytes in two requests. The selected Vive set and Clang++ requested zero bytes. The original source issues and runtime follow the shared [hash storage study](../hash_storage_sources/README.md). [Qualification and original measurements](qualification-linux.json) · [Complete replay results](measurements-linux.json.gz).
