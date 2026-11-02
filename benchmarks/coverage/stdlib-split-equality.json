@@ -1,0 +1,132 @@
+[
+  {
+    "id": "stdlib-split-equality-resident-clock",
+    "title": "First-resident equality across general, direct, reborrowed and held cursor implementations",
+    "source": "benchmarks/studies/stdlib/split_equality/run.py",
+    "metrics": [
+      "child region nanoseconds per prepared traversal",
+      "paired elapsed ratios",
+      "guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/split_equality/original-observations.json.gz",
+      "d05969719:core/bench/slice-split/equality/elapsed.tsv",
+      "01f515bd7:core/bench/slice-split/query/equal.vive"
+    ],
+    "cases": [],
+    "scope": "Traverse the original prebuilt words or owning two-word elements. Query timing excludes construction and release. The full schedule retains both link orders, eight admitted pairs per cell and independent child calibration to 175 ms. The bounded schedule selects two genuine cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/split_equality/run.py",
+        "--edition",
+        "resident"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-split-equality-public-clock",
+    "title": "Public borrowed-key split compared with the first-resident controls",
+    "source": "benchmarks/studies/stdlib/split_equality/run.py",
+    "metrics": [
+      "child region nanoseconds per prepared traversal",
+      "paired elapsed ratios",
+      "guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/split_equality/original-observations.json.gz",
+      "d05969719:core/bench/slice-split/equality/elapsed.tsv",
+      "01f515bd7:core/bench/slice-split/query/equal.vive"
+    ],
+    "cases": [],
+    "scope": "Traverse the original prebuilt words or owning two-word elements. Query timing excludes construction and release. The full schedule retains both link orders, eight admitted pairs per cell and independent child calibration to 175 ms. The bounded schedule selects two genuine cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/split_equality/run.py",
+        "--edition",
+        "public"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-split-equality-held-clock",
+    "title": "Matched held-key split with pure and counted Rust predicates",
+    "source": "benchmarks/studies/stdlib/split_equality/run.py",
+    "metrics": [
+      "child region nanoseconds per prepared traversal",
+      "paired elapsed ratios",
+      "guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/split_equality/original-observations.json.gz",
+      "d05969719:core/bench/slice-split/equality/elapsed.tsv",
+      "01f515bd7:core/bench/slice-split/query/equal.vive"
+    ],
+    "cases": [],
+    "scope": "Traverse the original prebuilt words or owning two-word elements. Query timing excludes construction and release. The full schedule retains both link orders, eight admitted pairs per cell and independent child calibration to 175 ms. The bounded schedule selects two genuine cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/split_equality/run.py",
+        "--edition",
+        "held"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-split-equality-clang-clock",
+    "title": "Original Clang++ range split compared with the public borrowed-key query",
+    "source": "benchmarks/studies/stdlib/split_equality/run.py",
+    "metrics": [
+      "child region nanoseconds per prepared traversal",
+      "paired elapsed ratios",
+      "guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/split_equality/original-observations.json.gz",
+      "d05969719:core/bench/slice-split/equality/elapsed.tsv",
+      "01f515bd7:core/bench/slice-split/query/equal.vive"
+    ],
+    "cases": [],
+    "scope": "Traverse the original prebuilt words or owning two-word elements. Query timing excludes construction and release. The full schedule retains both link orders, eight admitted pairs per cell and independent child calibration to 175 ms. The bounded schedule selects two genuine cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/split_equality/run.py",
+        "--edition",
+        "clang"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-split-equality-prefix-clock",
+    "title": "Single-index checked forward equality split under both original link orders",
+    "source": "benchmarks/studies/stdlib/split_equality/run.py",
+    "metrics": [
+      "child region nanoseconds per prepared traversal",
+      "paired elapsed ratios",
+      "guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/split_equality/original-observations.json.gz",
+      "d05969719:core/bench/slice-split/equality/elapsed.tsv",
+      "01f515bd7:core/bench/slice-split/query/equal.vive"
+    ],
+    "cases": [],
+    "scope": "Traverse the original prebuilt words or owning two-word elements. Query timing excludes construction and release. The full schedule retains both link orders, eight admitted pairs per cell and independent child calibration to 175 ms. The bounded schedule selects two genuine cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/split_equality/run.py",
+        "--edition",
+        "prefix"
+      ]
+    }
+  }
+]

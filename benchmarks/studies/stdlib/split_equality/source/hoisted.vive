@@ -1,0 +1,190 @@
+import storage
+
+# Specialize the equality predicate and its forward visit order before the loop.
+private proc first_only<T:key> in data:slice<T> h?:word ok = h err =
+  locals n:word pos:word start:word calls:word part:word hit:word needle:ref<T> resident:ref<T>
+  slice.len n data
+  set pos 0
+  set start 0
+  set calls 0
+  set h 7
+  eq n 0 -> finish open
+open:
+  slice.get needle data 0 else bad
+walk:
+  lt pos n else release
+  slice.get resident data pos else bad_needle
+  ref.eq hit resident needle
+  drop resident
+  add calls calls 1
+  eq hit 0 -> advance found
+found:
+  sub part pos start
+  mul h h 33
+  add h h part
+  add start pos 1
+advance:
+  add pos pos 1
+  jump walk
+release:
+  drop needle
+finish:
+  sub part n start
+  mul h h 33
+  add h h part
+  mul h h 33
+  add h h calls
+  return ok
+bad_needle:
+  drop needle
+bad:
+  drop h
+  return err
+end
+
+# Checked index-loop control for the same stateful separator and visit order.
+# The caller opens each borrowed element and the same first-resident needle.
+private proc traverse<T:key> in data:slice<T> mode:word h?:word ok = h err =
+  locals lo:word hi:word left:word right:word pos:word back:word calls:word limit:word piece:word last:word mask:word equal:word tick:word periodic:word yes:word length:word item:ref<T> needle:ref<T>
+  eq mode 2 -> equality dynamic
+equality:
+  call first_only<T> data h else refused
+  return ok
+refused:
+  return err
+dynamic:
+  slice.len hi data
+  set lo 0
+  set calls 0
+  set piece 0
+  set h 7
+  select.eq mask mode 2 0 7
+  select.lt back mode 4 0 1
+  select.eq back mode 6 0 back
+  lt mode 2 -> short others
+short:
+  set limit mode
+  jump part
+others:
+  lt mode 6 -> all bounded
+all:
+  set limit 18446744073709551615
+  jump part
+bounded:
+  set limit 4
+part:
+  lt piece limit else done
+  set left lo
+  set right hi
+  add piece piece 1
+  eq piece limit -> remainder scan
+scan:
+  lt lo hi else remainder
+  eq back 0 -> front tail
+front:
+  set pos lo
+  add lo lo 1
+  jump compare
+tail:
+  sub hi hi 1
+  set pos hi
+compare:
+  slice.get item data pos else bad
+  slice.get needle data 0 else bad_item
+  ref.eq equal item needle
+  drop needle
+  drop item
+  and tick calls mask
+  select.eq periodic tick mask 1 0
+  select.eq periodic mask 0 0 periodic
+  or yes equal periodic
+  add calls calls 1
+  eq yes 0 -> scan separator
+separator:
+  eq back 0 -> leading trailing
+leading:
+  sub length pos left
+  jump fold
+trailing:
+  add last pos 1
+  sub length right last
+fold:
+  mul h h 33
+  add h h length
+  eq mode 5 -> alternate part
+alternate:
+  xor back back 1
+  jump part
+remainder:
+  sub length right left
+  mul h h 33
+  add h h length
+done:
+  mul h h 33
+  add h h calls
+  return ok
+bad_item:
+  drop item
+bad:
+  drop h
+  return err
+end
+
+proc split_word in n:word mode:word h?:word ok = h err =
+  locals vec:buffer<word> i:word id:word item:word data:slice<word>
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else view
+  mul id i 33
+  add id id 7
+  set item id
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+view:
+  slice.open data vec 0 n else discard
+  call traverse<word> data mode h else bad_view
+  drop data
+  drop vec
+  return ok
+bad_view:
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+bad_item:
+  drop item
+  jump discard
+end
+
+proc split_owner in n:word mode:word h?:word ok = h err =
+  locals vec:buffer<owner> i:word id:word item:owner data:slice<owner> tail:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else view
+  mul id i 33
+  add id id 7
+  xor tail id 90
+  owner.from item id tail else discard
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+view:
+  slice.open data vec 0 n else discard
+  call traverse<owner> data mode h else bad_view
+  drop data
+  drop vec
+  return ok
+bad_view:
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+bad_item:
+  drop item
+  jump discard
+end

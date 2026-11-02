@@ -1,0 +1,71 @@
+diff --git a/core/std/slice_split_predicate.vive b/core/std/slice_split_predicate.vive
+index 895bcd364..4d8581f0d 100644
+--- a/core/std/slice_split_predicate.vive
++++ b/core/std/slice_split_predicate.vive
+@@ -160,50 +160,31 @@ pending:
+   return err
+ end
+ 
+-# A fixed borrowed key can be compared directly through the inner loop. The
+-# common finish operation still creates the borrowed subslice and updates bounds.
++# Advance the existing cursor with an equality answer and the caller's held key.
+ private proc split_equal_part<T:key,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> other:word part?:slice<T>@data ok = part err =
+-  locals bounds:SplitBounds scan:SplitScan<T,D>@data first:word end:word left:word reverse:word capped:word pos:word back:word matched:word last:word resident:ref<T>
+-  unpack it bounds
+-  unpack bounds first end left reverse capped
+-  eq left 0 -> refused start
+-start:
+-  xor back reverse other
+-  select.eq pos back 0 first end
+-  select.eq last left 1 capped 0
+-  set matched 0
+-  eq last 1 -> finish direction
+-direction:
+-  eq back 0 -> front tail
+-front:
+-  lt pos end else finish
+-  slice.get resident data pos else refused
+-  ref.eq matched resident needle
++  locals scan:SplitScan<T,D>@data probe:SplitProbe<T,D>@data resident:ref<T> yes:word bounds:SplitBounds pos:word back:word matched:word
++  call split_scan<T,D> data it other scan else exhausted
++visit:
++  call slice_split_probe<T,D> data scan probe resident -> compare finish
++compare:
++  ref.eq yes resident needle
+   drop resident
+-  eq matched 0 -> advance finish
++  call slice_split_answer<T,D> data probe yes scan -> advance restore_probe
+ advance:
+-  add pos pos 1
+-  jump front
+-tail:
+-  lt first pos else finish
+-  sub pos pos 1
+-  slice.get resident data pos else refused
+-  ref.eq matched resident needle
+-  drop resident
+-  eq matched 0 -> tail finish
++  drop yes
++  jump visit
+ finish:
+-  pack bounds first end left reverse capped
+-  pack scan bounds pos back matched
+-  call slice_split_finish<T,D> data scan it part -> done restore
++  call slice_split_finish<T,D> data scan it part -> done restore_scan
+ done:
+   return ok
+-restore:
+-  unpack scan bounds pos back matched
++restore_probe:
++  unpack probe bounds pos back
+   pack it bounds
+   return err
+-refused:
+-  pack bounds first end left reverse capped
++restore_scan:
++  unpack scan bounds pos back matched
+   pack it bounds
++exhausted:
+   return err
+ end
+ 
