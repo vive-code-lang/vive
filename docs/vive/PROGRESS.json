@@ -40,16 +40,17 @@
       "remaining": "General CLI, most codecs and containers, broad filtering, network protocols and devices remain to be ported. Source-token measurements do not measure total agent work. Core execution and the native host boundary have separate assurance levels."
     },
     "rust_module_probe": {
-      "implementation": "core/bench/defradb-ordering/RustProbe.lean",
-      "scope": "Experimental structured Rust rendering of checked scalar/read-only Core leaves; not a proved host-borrow correspondence or production backend.",
+      "implementation": "core/Vive/Core/Rust.lean; core/bench/defradb-ordering/rust_export_check.py",
+      "scope": "Compact ordering control over a retained word buffer admitted by the read-only Rust ABI.",
       "checks": "251199 compact ordering cases; nested loops, empty/truncated slices, wrapping arithmetic, and rejection of owner writes passed.",
       "measurements": "core/bench/defradb-ordering/results/rust-module-macos.json: 504 unpinned prepared-input samples. Generated code remains slower than compact Rust on forward cases.",
-      "remaining": "Superseded for original-host inputs by the typed direct Rust backend below; this token experiment remains a separate diagnostic control."
+      "remaining": "Prepared-input timing remains separate from the direct original-object comparison.",
+      "measured_renderer": "https://github.com/vive-code-lang/vive/blob/e37fc17951b2129f77b4fa42d79a3aeb6afb125e/core/bench/defradb-ordering/RustProbe.lean"
     },
     "word_collections": "Checked Core libraries: word vector, ring deque, hash map and set. Their storage, public word fields, construction states and private helpers are declared in Vive. Named frames erase to checked slots. Source conformance, model traces and native timings are in core/bench/collections/.",
     "owned_vector": {
       "source": "core/std/owned_vector.vive; core/std/owned-vector.md; core/examples/owned-records.vive",
-      "scope": "Generic, contiguous vector of words, owners or client-defined records. Storage primitives and structural drops are checked in Vive.Values; capacity policy, push, pop and vector destruction are ordinary Vive procedures. This subset is separate from the concurrent Core machine.",
+      "scope": "Generic, contiguous vector of words, owners or client-defined records. Storage primitives and structural drops are checked in Vive.Core; capacity policy, push, pop and vector destruction are ordinary Vive procedures. This subset is separate from the concurrent Core machine.",
       "checks": "Native and interpreted source agree. Forced growth failure preserves the caller's input, successful relocation preserves child allocation addresses, destruction releases popped and retained owned fields once, and invalid move/return paths are rejected. The separate Lean initialized-prefix model proves conservation; no refinement proof of the checker or C backend is claimed.",
       "measurements": "core/bench/owned-vector/README.md; 288 pinned Linux measurements. At 65,536 records the median paired Vive/Rust time ratios were 1.027 growing and 1.065 reserved; Vive/C++ ratios were 0.844 and 0.963.",
       "remaining": "Public raw borrows and a formal connection between the value checker, its execution model and native lowering remain open. See owned_collections for the generic deque, map and set."
@@ -76,7 +77,7 @@
     "defra_operand": "2,169 pairs per target/profile against Go/Rust controls; added native static FFI fixture compares pinned StoredDocument::apply and encoded records",
     "domain_frontend": "Named domains; local/private monomorphic inference; canonical API fingerprint; checked signed64 ABI; public exports only",
     "direct_rust_host": {
-      "implementation": "core/Vive/RustHost.lean; core/RustHostMain.lean; lake exe nativeRust export FILE PROCEDURE",
+      "implementation": "core/Vive/Core/Rust.lean; core/Vive/HostView/Rust.lean; nativeRust export FILE PROCEDURE",
       "scope": "Read-only records, slices and strings borrowed for one call; scalar results. Host-specific type rules use the shared parser and elaborator. Safe Rust code uses monomorphized Host projections, without packing, allocation or runtime callbacks.",
       "checks": "251199 original-string cases plus 18 additional string cases and 652 actual DefraDB query tests. First and 40000 repeated helper calls made zero GlobalAlloc attempts. Ten negative admission tests and executable name-collision cases pass. A separate interpreter agrees on 2736 inputs across 76 accepted control-flow programs.",
       "measurements": "Actual binding explicitly inlines the public helper and adapter. Published raw 7/31/61-round actual root/child planner captures retain both Rust controls. Fixed61 pointwise one-sided bounds meet the working 5% margin for all 8 selected warm comparisons and 78/80 overall; two root/two-field/forward comparisons remain unresolved and three secondary small slowdowns remain. The separate fixed31 first-plan cohort meets all 8 selected bounds. No exact-zero-slowdown, simultaneous equivalence or universal Rust win is claimed.",
@@ -234,7 +235,7 @@
     "measurement_provenance": "Imported raw benchmark tables and captured C/assembly/IR/diffs unchanged; timings were not rerun",
     "limits": "Theorems cover the modeled core. C rendering, C compiler and OS adapters remain trusted. No full DefraDB parity claim.",
     "unified_target": {
-      "entry": "core/Vive/LowLevel.lean",
+      "entry": "core/Vive/Model/Scheduler.lean",
       "source": "One .vive procedure language with file-local named imports and relative procedure libraries. The text reader and direct named IR entry target the same checked graph.",
       "libraries": [
         "channel",
@@ -299,5 +300,75 @@
       ".venv/bin/python scripts/check_site.py"
     ],
     "core_folder_policy": "Preserved from origin/main without modifications; consolidation deferred at owner request"
+  },
+  "core_compiler": {
+    "frontend": "core/Vive/Frontend.lean",
+    "admission": "core/Vive/Compiler/Load.lean",
+    "checked_graph": "core/Vive/Core/IR/Program.lean",
+    "optimizer": "core/Vive/Core/Optimize/Pipeline.lean",
+    "c_lowering": "core/Vive/Core/Native/Lowering.lean",
+    "c_emitter": "core/Vive/Core/Native/WorkerBody.lean",
+    "integration": "core/tests/integration/host_views.py",
+    "scope": "Core procedures share one checked graph and optimizer, including bounds analysis. Lowering chooses frames for the reachable operations and exit slots. Host and observation adapters render the same workers. The scheduler theorem covers the operations modeled by its projection.",
+    "qualification": {
+      "implementation_revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+      "sources": {
+        "procedure_files": 1640,
+        "admitted": 1444,
+        "previously_rejected": 174,
+        "frozen_controls": 22
+      },
+      "c": {
+        "translation_units_compiled": 2393
+      },
+      "rust": {
+        "export_candidates": 3617,
+        "exports_compiled": 989,
+        "lost_live_exports": 0,
+        "archived_prior_roots": 13
+      },
+      "surface": {
+        "execution_cases": 391,
+        "exports": 26,
+        "reference_calls": 393,
+        "rust_calls": 393
+      },
+      "borrowed_bytes": {
+        "declaration_cases": 16,
+        "commands": 118,
+        "source_revision": "78fd5b7b104a835ac3e2247becbd1de6b1c6a91d"
+      },
+      "linux": {
+        "native_optimizer_groups": 17,
+        "host_groups": 5,
+        "project_groups": 12,
+        "standalone_lean_clients": 268,
+        "independent_lean_fixtures": 33,
+        "named_byte_field_retest_revision": "4ffbb9f652fe37aaecaa98c66bae3d93ad40d55b"
+      },
+      "defradb": {
+        "upstream_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+        "tested_crates": [
+          "query",
+          "crdt",
+          "storage",
+          "docid",
+          "db"
+        ],
+        "direct_rust_test_groups": 62,
+        "mixed_c_rust_test_groups": 64,
+        "array_field_validation_inputs": 524288
+      },
+      "ffmpeg": {
+        "upstream_release": "8.1.1",
+        "stock_packed_pixel_cases": 34,
+        "rgb_block_controls": 4,
+        "reproduced_table_generators": [
+          "h264_entropy",
+          "mpaudio"
+        ]
+      },
+      "spec_conformance": "docs/spec/results/conformance.json"
+    }
   }
 }
