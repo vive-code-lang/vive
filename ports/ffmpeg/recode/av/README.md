@@ -39,7 +39,7 @@ python3 ports/ffmpeg/recode/av/duration.py --stock-build "$STOCK" --app "$DIAGNO
 
 ## What the type system guarantees
 
-The writer is part of the pending packet. A caller cannot substitute another live writer, write the packet twice or extract its native handle outside the defining module. For arbitrary payload values and slot indices, Lean proves that the interpreter moves both values into the record, clears both source slots and leaves all other slots intact. Unpacking restores the complete frame and allocator state. Run `lake env lean design/protocol-obligations/PacketReceipt.lean` from `core/`. The proof covers the Values instructions. The native adapter establishes the writer identity, moves the actual FFmpeg references and joins the decoder. [Lean proof](../../../../core/design/protocol-obligations/PacketReceipt.lean) · [Compiler refusals](../parallel_custody_check.py)
+The writer is part of the pending packet. A caller cannot substitute another live writer, write the packet twice or extract its native handle outside the defining module. For arbitrary payload values and slot indices, Lean proves that the interpreter moves both values into the record, clears both source slots and leaves all other slots intact. Unpacking restores the complete frame and allocator state. Run `lake env lean design/protocol-obligations/PacketReceipt.lean` from `core/`. The proof covers the checked Core instructions. The native adapter establishes the writer identity, moves the actual FFmpeg references and joins the decoder. [Lean proof](../../../../core/design/protocol-obligations/PacketReceipt.lean) · [Compiler refusals](../parallel_custody_check.py)
 
 ## Linked size on Linux
 

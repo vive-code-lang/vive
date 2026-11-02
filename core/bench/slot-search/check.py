@@ -1,4 +1,4 @@
-"""Check slots.find through the Values exporter and directly at guard pages."""
+"""Check slots.find through the Core C exporter and directly at guard pages."""
 import argparse
 import os
 from pathlib import Path

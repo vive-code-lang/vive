@@ -1,6 +1,6 @@
 # Recovering linear task results
 
-A child can finish before anyone takes its open file. Its scope still owns that file after the worker joins and even if the last observation disappears. In this ordinary Values library, beginning recovery transfers that obligation to an affine `FileRecovery`. A client can explicitly take each result or hand the recovery object to another procedure. The checker rejects forgetting it.
+A child can finish before anyone takes its open file. Its scope still owns that file after the worker joins and even if the last observation disappears. In this Core library, beginning recovery transfers that obligation to an affine `FileRecovery`. A client can explicitly take each result or hand the recovery object to another procedure. The checker rejects forgetting it.
 
 | Operation | Success | Refusal |
 | --- | --- | --- |

@@ -7,7 +7,7 @@ DefraDB’s native limit and backward cursor entries can read the caller’s sta
 | Limit | 32.90 | 5.10 | 2.33 | 2.52 | 4.62 | 2.21 | 3.89 | 0.159 [0.152, 0.166] |
 | Cursor | 38.95 | 4.21 | 2.58 | 2.10 | 3.76 | 2.69 | 3.77 | 0.107 [0.104, 0.113] |
 
-The copied arm made one allocation and one free per call. The other arms made none. Median paired borrowed/scalar ratios were 2.228 [2.123, 2.316] for limit and 1.625 [1.535, 1.687] for cursor. The scalar cursor is the retained four-argument Values control. The scalar limit uses the same policy body with its five input words passed individually. Rust and C++ use their slice APIs over valid host input. The checked Rust and C++ arms add the same count, address and output-alias checks as Vive at the C boundary. The timed inputs satisfy all of these APIs. Each implementation is linked without LTO and remains an external call. Rust can inline a policy into its own caller in a different build.
+The copied arm made one allocation and one free per call. The other arms made none. Median paired borrowed/scalar ratios were 2.228 [2.123, 2.316] for limit and 1.625 [1.535, 1.687] for cursor. The scalar cursor is the retained four-argument Core control. The scalar limit uses the same policy body with its five input words passed individually. Rust and C++ use their slice APIs over valid host input. The checked Rust and C++ arms add the same count, address and output-alias checks as Vive at the C boundary. The timed inputs satisfy all of these APIs. Each implementation is linked without LTO and remains an external call. Rust can inline a policy into its own caller in a different build.
 
 ## Standard-library searches
 

@@ -1,4 +1,4 @@
-"""Compare fixed-target float antialias through Values, typed IEEE regions and pinned FFmpeg."""
+"""Compare fixed-target float antialias through Core, typed IEEE regions and pinned FFmpeg."""
 import argparse
 from collections import Counter
 import ctypes as C
@@ -268,7 +268,7 @@ def main():
                 'stock_object_observation':{'target':'arm64 Apple Clang 21, FFmpeg 8.1.1 stock mpegaudiodec_float.o',
                     'two_boundary_loop':'FMUL.2S at 0x5d78 and FMLA.2S at 0x5d80; second output at 0x5d84/0x5d8c',
                     'one_boundary_tail':'FMUL.4S at 0x5fac and FMLA.4S at 0x5fc0; second output at 0x5fd0/0x5fd8'},
-                'boundary':'Values stages all active pairs. The typed region checks its calling thread before any arithmetic.',
+                'boundary':'Core stages all active pairs. The typed region checks its calling thread before any arithmetic.',
                 'source_arithmetic':'low=fma(x,cs,round32(y*(-ca))); high=fma(x,ca,round32(y*cs)).',
                 'discriminator':{'coefficient_row':0,'input_hex':['3f421738','3fc6747a'],
                     'fused_output_hex':['3fb951e9','3f707d19'],'split_output_hex':['3fb951e8','3f707d18']},

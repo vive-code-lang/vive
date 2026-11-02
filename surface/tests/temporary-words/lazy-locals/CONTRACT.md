@@ -6,8 +6,8 @@ The source and fifteen literal helper histories here precede implementation.
 Reuse the already frozen output-word, consumed-input, singleton and owner/resource
 corpora as well; no expectation may be inferred from generated code.
 
-Core's `Values/Check/Flow.lean` joins differing scalar occupancy as `maybeScalar`.
-`Values/Check/Effects.lean` requires definite presence on reads and exact call
+Core's `core/Vive/Core/Check/Flow.lean` joins differing scalar occupancy as `maybeScalar`.
+`core/Vive/Core/Check/Effects.lean` requires definite presence on reads and exact call
 entry occupancy, permits scalar overwrites, and does not require scalar locals
 to be vacant on return. Resource locals retain the stricter return obligation.
 These source facts motivate a Surface-only experiment:

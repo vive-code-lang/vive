@@ -46,7 +46,7 @@ private theorem pow_bytes (n : Nat) : 2^(8*n) = 256^n := by
   rw [Nat.pow_mul]
 
 /-- A byte-aligned, nonempty field of any one- through eight-byte representation.
-    These are the actual Values word operations, including their masked shift. -/
+    These are Core word operations, including their masked shift. -/
 theorem slice_word (xs : List UInt8) (j n : Nat) (fits : xs.length ≤ 8)
     (positive : 0 < n) (inside : j+n ≤ xs.length) :
     ((.band : Bin).eval ((.shr : Bin).eval (packLE xs).toUInt64 (8*j).toUInt64)

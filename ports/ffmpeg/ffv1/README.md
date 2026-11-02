@@ -28,7 +28,7 @@ A separately linked ASan/UBSan executable uses only the generated functions and 
 
 ## Reproduce
 
-The measured toolchain was Core `fc5d5d5307b5efda65744ae73528238c06740a34`, Lean 4.19.0 and Apple Clang 21.0.0 on arm64 macOS. The source archive is upstream FFmpeg 8.1.1 at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. The build uses ordinary checked Values exports. The diagnostic relink wraps those exports under private names so it can count actual calls and force refusal. The release exports have no fault or trace environment switch. Matroska UIDs and whole-container bytes are outside the packet comparison.
+The measured toolchain was Core `fc5d5d5307b5efda65744ae73528238c06740a34`, Lean 4.19.0 and Apple Clang 21.0.0 on arm64 macOS. The source archive is upstream FFmpeg 8.1.1 at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. The build uses checked Core exports. The diagnostic relink wraps those exports under private names so it can count actual calls and force refusal. The release exports have no fault or trace environment switch. Matroska UIDs and whole-container bytes are outside the packet comparison.
 
 ```sh
 python3 ports/ffmpeg/ffv1/build.py --mode both \

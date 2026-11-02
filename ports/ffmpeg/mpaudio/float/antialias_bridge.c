@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 /* Region emitter entries take raw words, return int status and check the
- * calling thread's floating environment. Values' trusted leaf returns bool. */
+ * calling thread's floating environment. The trusted Core leaf returns bool. */
 int mp3_aa_arm_low(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t*);
 int mp3_aa_arm_high(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t*);
 

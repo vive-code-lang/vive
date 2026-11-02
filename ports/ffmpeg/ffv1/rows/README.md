@@ -39,7 +39,7 @@ A separate comparison covers 150 footers across FFV1 versions 0–4, both CRC se
 
 ## Reproduce
 
-The tested environment was FFmpeg `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`, Core nativeC and runtime headers `fc5d5d5307b5efda65744ae73528238c06740a34`, Apple Clang 21.0.0 and arm64 macOS. The implementation uses ordinary checked Values exports, including a tabulated scalar CRC byte step. No timings were taken.
+The tested environment was FFmpeg `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`, Core nativeC and runtime headers `fc5d5d5307b5efda65744ae73528238c06740a34`, Apple Clang 21.0.0 and arm64 macOS. The implementation uses checked Core exports, including a tabulated scalar CRC byte step. No timings were taken.
 
 ```sh
 python3 ports/ffmpeg/ffv1/rows/build.py --mode all \

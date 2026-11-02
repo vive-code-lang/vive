@@ -83,7 +83,7 @@ theorem other_arm_absent {d : Core.Proc} {left right : List (Nat × Core.Ty)}
   simp only [List.map_append, List.count_append] at once
   omega
 
-/-- For an actual Values signature, a named slot may be live on precisely one
+/-- For a Core procedure signature, a named slot may be live on precisely one
     exit. Two independent calls with that signature cannot recover which caller
     slots remain live from their combined success bit. -/
 theorem changing_slot {d : Core.Proc} {slot : Core.Slot}

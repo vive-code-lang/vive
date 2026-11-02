@@ -10,7 +10,7 @@ Local checking also admits a single worker that sends to mailbox 5, then waits o
 
 ## Native mailbox experiment
 
-Two calls to an ordinary Values driver run on pthreads. The first has already acquired a backing allocation and submitted a transaction when the second starts. They have distinct instance IDs, share request number 19 and use the stock one-word FIFO. The checked transaction library compares both fields before releasing the pending owner and making a receipt. The C adapter controls which worker reads next. Each worker records the actual word dequeued, the exported result and the allocation it releases. [Checked driver](route.vive) · [Transaction library](../../../examples/resource/transaction.vive) · [FIFO and allocator fixture](native.c)
+Two calls to a Core driver run on pthreads. The first has already acquired a backing allocation and submitted a transaction when the second starts. They have distinct instance IDs, share request number 19 and use the stock one-word FIFO. The checked transaction library compares both fields before releasing the pending owner and making a receipt. The C adapter controls which worker reads next. Each worker records the actual word dequeued, the exported result and the allocation it releases. [Checked driver](route.vive) · [Transaction library](../../../examples/resource/transaction.vive) · [FIFO and allocator fixture](native.c)
 
 | Delivery | Observed result |
 | --- | --- |

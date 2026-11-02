@@ -1,6 +1,6 @@
 import Scalar
 
-/-! Elaborate straight-line scalar procedures using the ordinary Values parser,
+/-! Elaborate straight-line scalar procedures using the Core parser,
     slot declarations, word literals, comparisons and primitive FP types. -/
 namespace Vive.IEEE.Scalar
 open Vive.Core (Cmp Line Slot Proc Ty Result)

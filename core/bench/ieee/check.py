@@ -1,4 +1,4 @@
-"""Compare scalar storage, byte views and foreign-call boundaries to checked Values."""
+"""Compare scalar storage, byte views and foreign-call boundaries to checked Core."""
 import argparse
 import ctypes as C
 import json

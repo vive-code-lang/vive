@@ -1,7 +1,7 @@
 import Vive.Core.Reference.Operations
 
 /-! Moving two live fields into a record and unpacking it restores the entire
-    Values reference frame. The fields can hold arbitrary values, including
+    Core reference frame. The fields can hold arbitrary values, including
     nested resources. The lemmas use the real pack and unpack instructions. -/
 namespace Vive.Core.Reference.PacketReceipt
 

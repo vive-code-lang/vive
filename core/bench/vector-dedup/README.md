@@ -22,7 +22,7 @@ CC=clang CXX=clang++ RUSTC=rustc python3 bench/vector-dedup/measure.py \
 
 The Rust 1.88 comparison covers 3,484 histories, including a first duplicate at either end or in the middle of a 32-element vector. Across words and separately allocated owners, the alternating scan matched 6,968 native histories and 23,746 original owner releases. The Reference interpreter matched 210 selected cases.
 
-The elapsed comparison used the Values issuer at `cea48e72`, structural scan `4ff928a6`, and the fresh-vector driver at `e5209674`. Each operation received a freshly constructed vector. The clock excluded construction and destruction of the returned vector. Clang++ 18 used libstdc++ `std::unique` followed by `erase`. Two link layouts each contributed eight admitted pairs per case. Across 24 cases, 192 of 765 pairs passed the CPU controls.
+The elapsed comparison used the Core compiler at `cea48e72`, structural scan `4ff928a6`, and the fresh-vector driver at `e5209674`. Each operation received a freshly constructed vector. The clock excluded construction and destruction of the returned vector. Clang++ 18 used libstdc++ `std::unique` followed by `erase`. Two link layouts each contributed eight admitted pairs per case. Across 24 cases, 192 of 765 pairs passed the CPU controls.
 
 For 65,536 distinct items, the new scan took 0.501–0.502 times the previous Vive elapsed time for words and 0.764–0.771 times for owners. With runs of eight words the ratios were 0.556 and 1.076. For owning values the largest repeated-key regression was 2.5%. The instruction table uses mode 0 for distinct keys, 1 for runs of eight, 2 for all equal, and 3 for alternating keys. [Paired timings](results/borrow-scan/elapsed.tsv) · [Instructions](results/borrow-scan/instructions.tsv)
 
