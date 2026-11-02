@@ -1,0 +1,12 @@
+source = "ports/defradb/regolith_lz4/expand.vive"
+procedure = "expand_match"
+description = "Expand one overlapping LZ4 match through the Regolith decoder's borrowed output ABI."
+evidence = "ports/defradb/regolith_lz4/README.md"
+support = ["benchmarks/cases/db_cbor_head/byte_abi.hpp", "benchmarks/cases/db_cbor_head/byte_abi.rs"]
+
+[[cases]]
+name = "defradb-regolith-overlap"
+shape = "overlap"
+unit = "copied byte"
+units_per_call = 96
+probe_calls = 16384

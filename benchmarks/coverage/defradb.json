@@ -1,0 +1,1673 @@
+[
+  {
+    "source": "core/bench/defradb-ordering/README.md",
+    "title": "Index ordering with original strings, packed inputs and fresh interning",
+    "metrics": [
+      "ns per helper call",
+      "ns per name-interning and packing call",
+      "ns per packing-plus-Vive call",
+      "Rust harness build ns",
+      "conformance ns"
+    ],
+    "evidence": [
+      "core/bench/defradb-ordering/results/native-macos.json",
+      "core/bench/defradb-ordering/results/native-linux.json",
+      "core/bench/defradb-ordering/results/rust-control-macos.json",
+      "core/bench/defradb-ordering/harness.rs",
+      "docs/vive/research/defradb-2026-10-25/ordering-oracle/result.json"
+    ],
+    "cases": [
+      "defradb-ordering-two",
+      "defradb-ordering-sixteen",
+      "defradb-ordering-pack-sixteen"
+    ],
+    "scope": "The suite covers the copied callee at 2 and 16 fields and the common C++ caller freshly interning and packing 16 fields. Every shape rotates forward, reverse, first-name and last-name rejection. The original study includes five widths through 64, its Rust HashMap packer, a direct Rust helper on host structs and packing alone. The bounded study runs all five original methods on 260 deterministic original-string fixtures, including fresh packing.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "core/bench/defradb-ordering/check.py",
+        "--rust-repo",
+        ".research-cache/defradb-rust-substitution",
+        "--corpus",
+        "/tmp/defra-ordering-cases.jsonl",
+        "--library",
+        "/tmp/libvive_ordering.so",
+        "--output",
+        "/tmp/defra-ordering.json"
+      ]
+    },
+    "id": "defradb-rust-packing",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "foreign-ordering"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/defradb-ordering/INTEROP.md",
+    "title": "Prepared compact ordering and Rust host calls",
+    "metrics": [
+      "ns per original Rust helper call",
+      "ns per prepared compact Rust call",
+      "ns per generated Rust module call"
+    ],
+    "evidence": [
+      "core/bench/defradb-ordering/results/rust-module-macos.json",
+      "core/bench/defradb-ordering/compact.vive",
+      "core/bench/defradb-ordering/rust_export_bench.py",
+      "core/bench/defradb-ordering/borrowed.py"
+    ],
+    "cases": [],
+    "scope": "The retained macOS module cohort has 504 samples across 24 synthetic shapes and excludes all field preparation. The separate borrowed C driver can measure full and schema-reuse preparation when supplied a library and corpus. Its source alone supplies no timing result. The bounded replay uses the original three prepared-word methods and all 24 distributions. The current Rust export declares the original scratch words as private locals and keeps the original body and observed result word.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "core/bench/defradb-ordering/rust_export_bench.py",
+        "--rust-repo",
+        ".research-cache/defradb-rust-substitution",
+        "--output",
+        "/tmp/defra-compact-ordering.json"
+      ]
+    },
+    "id": "defradb-compact-ordering",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "compact-ordering"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/defradb-ordering/host.vive",
+    "title": "Direct host ordering helper and inlining controls",
+    "metrics": [
+      "ns per direct typed helper call",
+      "Rust GlobalAlloc attempts",
+      "first and repeated call counts"
+    ],
+    "evidence": [
+      "core/bench/defradb-ordering/results/direct-host-macos.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/helper/default/helper-timings-summary.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/helper/inline-always-full/helper-timings-summary.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/helper/inline-never/helper-timings-summary.json",
+      "core/bench/defradb-ordering/integration/direct/allocation.json"
+    ],
+    "cases": [],
+    "scope": "The generated Rust host module borrows original field names and slices. It performs no caller-side packing. The allocator probe checked first calls and 40,000 repeated calls. The four-arm copied-word benchmark covers another ABI. The host check requires Lean, the pinned Rust checkout and the independent corpus. The bounded study runs the original Rust helper, short-circuit Rust control and generated direct Rust host helper on the original 24 distributions.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "core/bench/defradb-ordering/host_check.py",
+        "--rust-repo",
+        ".research-cache/defradb-rust-substitution",
+        "--corpus",
+        "/tmp/defra-ordering-cases.jsonl",
+        "--output",
+        "/tmp/defra-host-ordering.json",
+        "--bench"
+      ]
+    },
+    "id": "defradb-direct-host",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "direct-host"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/defradb-ordering/integration/README.md",
+    "title": "Linked query-crate ordering substitution",
+    "metrics": [
+      "linked original-string oracle cases",
+      "planner tests passed",
+      "native calls and matched fetched row order"
+    ],
+    "evidence": [
+      "core/bench/defradb-ordering/integration/planner-result.json",
+      "core/bench/defradb-ordering/integration/substituted-query-result.json",
+      "core/bench/defradb-ordering/integration/direct/correctness.json",
+      "core/bench/defradb-ordering/integration/direct/string-edge-cases.json"
+    ],
+    "cases": [],
+    "scope": "The packed native replacement exercised 251,199 original-string cases and 97 planner-module tests in the real query crate. The later direct Rust host record covers 652 query tests, 18 edge cases and the same corpus. The planner test fetcher simulates physical ordering. The command requires the built patched example and the separate corpus. The bounded study checks the original allocation and linked-test receipts. Supplied original or substituted query drivers execute 260 independently labeled string cases through the actual linked crate.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "core/bench/defradb-ordering/integration/check_real_query.py",
+        "--implementation",
+        "vive",
+        "--driver",
+        "/tmp/defra-ordering-target/super-dev/examples/ordering_pilot",
+        "--cases",
+        "/tmp/defra-ordering-cases.jsonl",
+        "--report",
+        "/tmp/defra-query-substitution.json"
+      ]
+    },
+    "id": "defradb-linked-query",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "linked-query"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/defradb-ordering/results/direct-host-linux/RESULTS.md",
+    "title": "Root and child planner construction and drop",
+    "metrics": [
+      "wall ns per plan construction and drop",
+      "within-round median time ratios",
+      "pointwise one-sided and two-sided bounds"
+    ],
+    "evidence": [
+      "core/bench/defradb-ordering/results/direct-host-linux/planner-inline-results.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/planner-inline-extended-results.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/planner-inline-final61-results.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/fixed61-analysis/final61-audit.csv"
+    ],
+    "cases": [],
+    "scope": "Root/child, retained/new planners, widths 2 and 16 and five order outcomes in actual release query plans. The final 61-round cohort has 7,320 observations. Eight selected width-16 forward comparisons meet the pointwise one-sided 1.05 bound; the first-plan cohort and two-sided conclusions are reported separately. The saved three planner executables are prerequisites. The replay recalculates each median from all saved raw samples. Supplying the three saved Linux planner products runs the same warm process boundary.",
+    "command": {
+      "cwd": "core/bench/defradb-ordering/results/direct-host-linux",
+      "argv": [
+        "python3",
+        "run_planner_matrix.py",
+        "--binaries",
+        "planner-inline-binaries",
+        "--output",
+        "/tmp/defra-planner61.json",
+        "--iterations",
+        "5000",
+        "--repeats",
+        "61",
+        "--cpu",
+        "95"
+      ]
+    },
+    "id": "defradb-warm-plans",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "planner-matrix",
+        "--phase",
+        "warm"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/defradb-ordering/results/direct-host-linux/run_planner_first_matrix.py",
+    "title": "First planner call in a fresh process",
+    "metrics": [
+      "wall ns for first plan construction",
+      "within-round median time ratios and bounds"
+    ],
+    "evidence": [
+      "core/bench/defradb-ordering/results/direct-host-linux/planner-first-results.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/planner-inline-first-results.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/planner-inline-extended-first-results.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/fixed31-two-sided/paired-uncertainty-31.json"
+    ],
+    "cases": [],
+    "scope": "The first-plan timer starts after process and fixture setup. Fresh mode includes the schema clone and Planner construction/drop. Retained mode starts with a prepared Planner. Both stop before dropping the plan result. The fixed 31-round extension covers four width-16 forward cells. The command repeats the original 7-round full matrix using the saved binaries. The replay recalculates each median from saved fresh-process samples. Supplying the three saved Linux planner products executes the same boundary.",
+    "command": {
+      "cwd": "core/bench/defradb-ordering/results/direct-host-linux",
+      "argv": [
+        "python3",
+        "run_planner_first_matrix.py",
+        "--binaries",
+        "planner-inline-binaries",
+        "--output",
+        "/tmp/defra-first-plan.json",
+        "--repeats",
+        "7",
+        "--cpu",
+        "95"
+      ]
+    },
+    "id": "defradb-first-plans",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "planner-matrix",
+        "--phase",
+        "first"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/bench/query_policy/node.rs",
+    "title": "Limit and cursor node lifecycle, linking and allocation",
+    "metrics": [
+      "wall ns per completed node lifecycle",
+      "process CPU ns per completed lifecycle",
+      "allocation calls and bytes",
+      "free and realloc counts",
+      "child polls",
+      "rows and page flags"
+    ],
+    "evidence": [
+      "ports/defradb/bench/query_policy/check.py",
+      "ports/defradb/bench/query_policy/link-results/README.md",
+      "ports/defradb/bench/query_policy/link-results/absolute.tsv",
+      "ports/defradb/bench/query_policy/link-results/paired.tsv"
+    ],
+    "cases": [
+      "defradb-limit-single",
+      "defradb-limit-offset",
+      "defradb-cursor-single",
+      "defradb-cursor-page"
+    ],
+    "scope": "The 12 constructed child fixtures ran in fresh and initialized phases. The retained five-arm linking cohort covers 3,600 measured node processes. The four-arm cases replay selected native policy inputs only. The released three-arm runner requires its separately built binaries and excluded pilot repetition file; it does not reproduce the separate five-arm linker matrix. The default replay checks the published per-cell summaries. Supplying a saved original/scalar/native binary manifest executes the three real Rust nodes and audits allocation counts.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/defradb/bench/query_policy/run.py",
+        "measure",
+        "--binaries",
+        "/tmp/defra-query/binaries",
+        "--output",
+        "/tmp/defra-query/measured",
+        "--cpu",
+        "68",
+        "--repetitions",
+        "/tmp/defra-query/repetitions.json"
+      ]
+    },
+    "id": "defradb-node-lifecycle",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "node-policy"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/bench/query_policy/stored-link-results/README.md",
+    "title": "First and repeated stored DefraDB HTTP queries",
+    "metrics": [
+      "batch_wall_ns_per_request",
+      "request_sum_ns_per_request",
+      "server_cpu_ticks_per_request",
+      "within-block paired time ratios and deltas"
+    ],
+    "evidence": [
+      "ports/defradb/bench/query_policy/stored-link-results/absolute.tsv",
+      "ports/defradb/bench/query_policy/stored-link-results/paired.tsv",
+      "ports/defradb/bench/query_policy/public_link.py",
+      "ports/defradb/bench/query_policy/seek.py"
+    ],
+    "cases": [],
+    "scope": "Five normal server products, 12 query shapes, 1,800 fresh server copies and 117,000 timed requests. First requests and 64-request batches have separate clocks; fixture copies, startup and warmups are outside those clocks. The runner needs its prebuilt manifest, stored fixture, frozen plan and seek proof. The bounded server replay uses 65 persisted rows, an offset/limit query and a backward query with no token. It preserves first and warm timing and verifies ordered row IDs and cursor flags. The stock product runs alone unless a matching substitution binary is supplied.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/defradb/bench/query_policy/public_link.py",
+        "measure",
+        "/tmp/defra-query-link",
+        "--manifest",
+        "/tmp/defra-query-link/manifest.json",
+        "--server-cpus",
+        "64,70",
+        "--client-cpu",
+        "72",
+        "--seek-proof",
+        "/tmp/defra-query-link/diagnostics/seek-proof.json"
+      ]
+    },
+    "id": "defradb-stored-requests",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "stored-requests",
+        "--fetch-products"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/bench/page_comparison/README.md",
+    "title": "Scalar and word byte comparison in stored backward pagination",
+    "metrics": [
+      "HTTP request wall ns",
+      "paired median ratios and inclusive quartiles",
+      "server ELF file bytes",
+      "server .text bytes",
+      "Page_scan and IndexedScan_append calls"
+    ],
+    "evidence": [
+      "ports/defradb/bench/page_comparison/blocks.tsv",
+      "ports/defradb/bench/page_comparison/summarize.py"
+    ],
+    "cases": [],
+    "scope": "Two cohorts of 216 fresh Rust servers exercised slow and indexed queries at three page sizes. The original HTTP runner, generated store and responses are external. The included command recomputes paired statistics from the retained block medians; it does not start servers.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/defradb/bench/page_comparison/summarize.py"
+      ]
+    },
+    "id": "defradb-page-comparison",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/defradb/bench/page_comparison/summarize.py"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/unique_index/compare.vive",
+    "title": "Borrowed document IDs at unique-index conflict resolution",
+    "metrics": [
+      "ns per checked byte comparison",
+      "paired native time ratios",
+      "linked entry instructions"
+    ],
+    "evidence": [
+      "benchmarks/cases/key_compare/README.md",
+      "ports/defradb/unique_index/binding.rs",
+      "benchmarks/results/2026-11-02-unification/README.md",
+      "9061b923c:ports/defradb/unique_delete/action.vive"
+    ],
+    "cases": [
+      "defradb-docid-early",
+      "defradb-docid-equal",
+      "defradb-docid-late"
+    ],
+    "scope": "The native suite times distinct real 40-byte public IDs, equal IDs and a constructed final-byte difference. It excludes index access and transaction arbitration. The stored pagination comparator has a different call site."
+  },
+  {
+    "source": "core/bench/read-span/HOST.md",
+    "title": "Copied, borrowed and scalar limit/cursor host ABI",
+    "metrics": [
+      "ns per external policy call",
+      "paired median time ratios and quartiles",
+      "allocations and frees per call",
+      "native node action frequencies"
+    ],
+    "evidence": [
+      "core/bench/read-span/results/host-timings.tsv",
+      "core/bench/read-span/results/host-allocations.tsv",
+      "core/bench/read-span/results/host-node.json",
+      "core/bench/read-span/results/host-environment.json"
+    ],
+    "cases": [
+      "defradb-limit-single",
+      "defradb-limit-offset",
+      "defradb-cursor-single",
+      "defradb-cursor-page"
+    ],
+    "scope": "The original seven-arm comparison calls copied, borrowed and scalar Vive plus checked and direct Rust/C++ on prepared valid frames. The suite exercises the borrowed checked ABI over selected node histories. Reproduction needs the two built historical emitters and the 2c77020 port source.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/read-span/timing/measure.py",
+        "--parent",
+        "/tmp/defra-host-ab8aad873/core/.lake/build/bin/nativeC",
+        "--candidate",
+        "/tmp/defra-host-400976bea/core/.lake/build/bin/nativeC",
+        "--ports",
+        "/tmp/defra-host-2c77020fb/ports/defradb",
+        "--parent-revision",
+        "ab8aad873d50495024a1ebcbd86ddff42337a23d",
+        "--candidate-revision",
+        "400976bea5bd0b35a9ce53f661dd409472e7f077",
+        "--port-revision",
+        "2c77020fb8d22f93370182dec1376c52d8c56313",
+        "--cpu",
+        "68",
+        "--out",
+        "/tmp/defra-host-measure"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/read-span/RANGES.md",
+    "title": "Host overlap-check code generation at matched entry addresses",
+    "metrics": [
+      "ns per native call",
+      "candidate/parent paired time ratios by address residue",
+      "linked entry address and size"
+    ],
+    "evidence": [
+      "core/bench/read-span/results/range-offset.tsv",
+      "core/bench/read-span/results/range-offset-layout.tsv",
+      "core/bench/read-span/results/range-offset-environment.json"
+    ],
+    "cases": [
+      "defradb-limit-single",
+      "defradb-limit-offset",
+      "defradb-cursor-single",
+      "defradb-cursor-page"
+    ],
+    "scope": "The 54-cell Linux two-revision study includes borrowed limit, backward cursor and scalar limit controls at three placements, plus searches and multi-view admission. The suite times the borrowed policy on its own corpus. Reproduction needs both built historical compiler checkouts and the pinned port.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/read-span/timing/measure_ranges.py",
+        "--parent",
+        "/tmp/defra-host-dacf037b3/core",
+        "--candidate",
+        "/tmp/defra-host-004fb2ba4/core",
+        "--ports",
+        "/tmp/defra-host-2c77020fb/ports/defradb",
+        "--parent-revision",
+        "dacf037b36e7b2606337b9513889e13c026836a2",
+        "--candidate-revision",
+        "004fb2ba403b27049f1163bc4f517b778ac8408a",
+        "--port-revision",
+        "2c77020fb8d22f93370182dec1376c52d8c56313",
+        "--cpu",
+        "68",
+        "--out",
+        "/tmp/defra-host-measure_ranges"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/fixed-loads/RESULTS.md",
+    "title": "Fixed word loads in the native limit and cursor exports",
+    "metrics": [
+      "ns per checked full/short frame",
+      "paired wall-time ratios by entry placement",
+      "native symbol bytes",
+      "emission wall time",
+      "allocation events"
+    ],
+    "evidence": [
+      "core/bench/optimizer/fixed-loads/results/native.tsv",
+      "core/bench/optimizer/fixed-loads/results/controls.tsv",
+      "core/bench/optimizer/fixed-loads/results/layout.tsv",
+      "core/bench/optimizer/fixed-loads/results/compile.tsv",
+      "core/bench/optimizer/fixed-loads/results/allocations.tsv"
+    ],
+    "cases": [
+      "defradb-limit-single",
+      "defradb-limit-offset",
+      "defradb-cursor-single",
+      "defradb-cursor-page"
+    ],
+    "scope": "The original compiler study times fixed-size direct frame reads at three entry-address residues, including short-frame and unchanged controls. The registered node-history replays preserve real decision distributions. They do not reproduce code-placement treatments. The original command needs those two built revisions under /tmp/defra-fixed-{parent,candidate} and Linux CPU 68.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/optimizer/fixed-loads/measure_fixed.py",
+        "--parent",
+        "/tmp/defra-fixed-parent/core",
+        "--candidate",
+        "/tmp/defra-fixed-candidate/core",
+        "--ports",
+        "/tmp/defra-fixed-candidate/ports/defradb",
+        "--parent-revision",
+        "fe16c8de79261f95a8c395a67ffd99f0879c7580",
+        "--candidate-revision",
+        "9187b7a309ace55a2106b0c3e74b80286f634c8a",
+        "--port-revision",
+        "9187b7a309ace55a2106b0c3e74b80286f634c8a",
+        "--cpu",
+        "68",
+        "--out",
+        "/tmp/defra-fixed-loads"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/bench/number_projection/README.md",
+    "title": "serde_json number projection at the DefraDB sort boundary",
+    "metrics": [
+      "matched native and reference outcomes",
+      "integer-conversion refusals under upward rounding",
+      "exact transported floating-point bits"
+    ],
+    "evidence": [
+      "ports/defradb/bench/number_projection/results.json",
+      "ports/defradb/bench/number_projection/results-ordinary.json",
+      "ports/defradb/bench/number_projection/results-ordinary-f48.json",
+      "ports/defradb/bench/number_projection/oracle.rs"
+    ],
+    "cases": [],
+    "scope": "Pinned serde_json factories exercise 3,376 x86-64 inputs with Clang and GCC. This checks bit projection and environment-sensitive refusal. It does not measure sorting, storage or HTTP latency. Supply the pinned Lean executable and built Core.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/defradb/bench/number_projection/check.py",
+        "--lean",
+        "/path/to/lean",
+        "--work",
+        "/tmp/defra-number-projection"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/doc_index_key/key.vive",
+    "title": "Document primary keys, alias prefixes and ordered unsigned integers",
+    "metrics": [
+      "ns per complete encoded key",
+      "written length and exact bytes",
+      "refusal and untouched suffixes"
+    ],
+    "evidence": [
+      "ports/defradb/doc_index_key/upstream.patch",
+      "ports/defradb/doc_index_key/binding.rs",
+      "ports/defradb/uvarint/encode.vive",
+      "ports/defradb/tests/upstream/uvarint.rs",
+      "ports/defradb/tests/upstream/storage_reopen.py"
+    ],
+    "cases": [
+      "defradb-document-key"
+    ],
+    "scope": "The registered key writer covers both primary and alias forms over eight constructed width boundaries. Separate pinned storage tests check ascending varints, short/noncanonical reads and actual reopening. Timings exclude allocation of the Rust result and storage calls."
+  },
+  {
+    "source": "ports/defradb/head_set/compose.vive",
+    "title": "CRDT head-set function composition",
+    "metrics": [
+      "ns per state-image selection",
+      "selected operand image",
+      "refusal outcome"
+    ],
+    "evidence": [
+      "ports/defradb/head_set/operand.vive",
+      "ports/defradb/head_set/upstream.patch",
+      "ports/defradb/head_set/binding.rs"
+    ],
+    "cases": [
+      "defradb-head-compose"
+    ],
+    "scope": "The four-arm scalar C ABI exercises all 48 state-image selections for identity, add, supersede and supersede-ahead. The storage port uses generated Rust, retains priorities, canonicalizes composed operands and persists them through Regolith."
+  },
+  {
+    "source": "ports/defradb/dag_cbor_head/README.md",
+    "title": "Canonical DAG-CBOR block item heads",
+    "metrics": [
+      "ns per item head",
+      "written prefix bytes",
+      "preserved suffix and refusal outcome"
+    ],
+    "evidence": [
+      "ports/defradb/dag_cbor_head/block.rs",
+      "ports/defradb/dag_cbor_head/upstream.patch",
+      "ports/defradb/block_sha256/parent.cbor"
+    ],
+    "cases": [
+      "defradb-cbor-parent-heads"
+    ],
+    "scope": "The fast case visits all 31 original item heads of the pinned 334-byte parent. The head writer has a separate registered 255-byte LWW payload test. Complete canonical block construction and streaming sink writes remain separate."
+  },
+  {
+    "source": "ports/defradb/block_sha256/digest.vive",
+    "title": "Canonical block SHA-256 and downstream CID verification",
+    "metrics": [
+      "ns per hashed byte",
+      "complete SHA-256 digest",
+      "observable chaining state, count and schedule",
+      "verified or refused inbound or stored CID"
+    ],
+    "evidence": [
+      "ports/defradb/block_sha256/parent.cbor",
+      "ports/defradb/block_sha256/digest.rs",
+      "ports/defradb/sha256/README.md",
+      "ports/defradb/block_verify/README.md",
+      "ports/defradb/genesis_identity/README.md"
+    ],
+    "cases": [
+      "defradb-sha256-parent"
+    ],
+    "scope": "The fast hash covers the complete parent bytes, padding and scratch state. Portable C++ and Rust controls share x86 SHA instruction dispatch where available. Separate fixtures cover stored and inbound CID checking and SHA-1 UUIDv5 derivation. The fast case does not time those operations."
+  },
+  {
+    "source": "ports/defradb/regolith_lz4/README.md",
+    "title": "Regolith SSTable decode and overlapping LZ4 matches",
+    "metrics": [
+      "marked decoder guest instructions",
+      "matched complete/truncated decoder responses",
+      "ns per overlapping match byte"
+    ],
+    "evidence": [
+      "ports/defradb/regolith_lz4/upstream.patch",
+      "ports/defradb/regolith_lz4/bridge/lib.rs",
+      "docs/vive/20-vive-2-design.md",
+      "e8713b66d:ports/defradb/regolith_lz4/README.md"
+    ],
+    "cases": [
+      "defradb-regolith-overlap"
+    ],
+    "scope": "The historical instruction cohorts cover 30 captured SSTable blocks and 240,085 decoded bytes; the prefix-initialized sink and scalar/extend-from-within controls isolate allocation policy. The original trace tape and guest counter runner are external. The four-arm case times only the checked copy for four constructed overlapping distances."
+  },
+  {
+    "source": "core/bench/defradb-slices/README.md",
+    "title": "Pinned K-means assignment, cutoff and scoped traversal",
+    "metrics": [
+      "elapsed ns per complete assignment",
+      "paired assignment-time ratios",
+      "bitwise centroid and inertia agreement",
+      "worker refusal and visited indices"
+    ],
+    "evidence": [
+      "core/bench/defradb-slices/results/assign.tsv",
+      "core/bench/defradb-slices/integration.py",
+      "core/bench/defradb-slices/harness.rs"
+    ],
+    "cases": [],
+    "scope": "The pinned Rust K-means module, substituted scoped traversal and cutoff-first control run actual assignments on one or four available CPUs. The study also checks complete fits and the upstream K-means test module. The Lean-emitted Rust traversal has its own backend and cannot be reproduced by substituting a C scalar export. The bounded replay compiles the exercised pinned assign closure, its unchanged actual Regolith queue, original cutoff-first Rust control and checked scoped traversal. All five original sizes and the independent squared-distance oracle are retained.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/defradb-slices/integration.py",
+        "--rust-repo",
+        "../.research-cache/defradb-rust-substitution",
+        "--bench",
+        "--upstream-cases",
+        "--output",
+        "/tmp/defra-kmeans.json"
+      ]
+    },
+    "id": "defradb-kmeans-assignment",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "kmeans-assign"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/defradb-slices/cost.py",
+    "title": "Scoped traversal word update and linked entry sizes",
+    "metrics": [
+      "ns per complete traversal",
+      "entry symbol bytes excluding callees"
+    ],
+    "evidence": [
+      "core/bench/defradb-slices/results/word-update.tsv",
+      "core/bench/defradb-slices/cost.cpp",
+      "core/bench/defradb-slices/cost.rs"
+    ],
+    "cases": [],
+    "scope": "The separate Linux x86-64-v3 direct Rust/C++/generated-Rust traversal updates 0 through 4,095 words. The word operation and its entry size do not measure the K-means assignment or a database request. The bounded replay runs all four original word lengths, full output checks and six method orders. Linux additionally reports fresh ELF entry sizes.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/defradb-slices/cost.py",
+        "--output",
+        "/tmp/defra-slice-cost.json"
+      ]
+    },
+    "id": "defradb-scoped-word-update",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "scoped-word-update"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/results/defradb-vector-suite.md",
+    "title": "Default Rust database vector-suite readiness",
+    "metrics": [
+      "discovered tests",
+      "passed tests",
+      "ignored tests",
+      "suite elapsed seconds"
+    ],
+    "evidence": [
+      "docs/vive/results/defradb-vector-suite.json",
+      "docs/vive/21-defradb-compute-port.md"
+    ],
+    "cases": [],
+    "scope": "A reused pinned super-dev database test binary with the direct-host ordering overlay completed 255 tests and ignored 16. The elapsed 330.40 seconds is the complete test process on a shared host. The run contains no new Vive numerical implementation. The bounded replay reconciles all 271 original statuses. A saved vector libtest binary executes two exact non-ignored cases.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "taskset",
+        "-c",
+        "20",
+        "/path/to/vector-test-binary",
+        "--test-threads=1"
+      ]
+    },
+    "id": "defradb-vector-suite",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "vector-suite"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/21-defradb-compute-port.md",
+    "title": "Pinned Flat search engine and ready top-k streams",
+    "metrics": [
+      "ns per full Flat query",
+      "ns per ready ranking stream",
+      "paired median and inclusive quartile ratios",
+      "ID and distance-bit agreement"
+    ],
+    "evidence": [
+      "891a340f1:core/bench/heap-topk/README.md",
+      "891a340f1:core/bench/heap-topk/results/ratios.tsv",
+      "891a340f1:core/bench/heap-topk/results/timing.jsonl.gz",
+      "891a340f1:core/bench/heap-topk/results/flat.patch"
+    ],
+    "cases": [
+      "flat-rank-8d-k8-fused",
+      "flat-rank-8d-k8-composed",
+      "flat-rank-8d-k64-fused",
+      "flat-rank-8d-k64-composed",
+      "flat-rank-128d-k8-fused",
+      "flat-rank-128d-k8-composed",
+      "flat-rank-128d-k64-fused",
+      "flat-rank-128d-k64-composed"
+    ],
+    "scope": "The historical five-arm experiment includes full Flat Euclidean searches at 4,096 candidates, dimensions 8/128 and k 8/64, plus isolated ready streams. The command runs from the saved revision with the five-arm release executable and original target dependencies. IVF-PQ, IVF-Flat and a server request are outside the measured cohort. The native controls replay the saved 3,084 admitted neighbors. The bounded study grades the original Flat engine and ready-stream records, or runs a supplied original ranked product.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "core/bench/heap-topk/component/measure.py",
+        "--exe",
+        "/tmp/defra-ranked",
+        "--out",
+        "/tmp/defra-flat-results",
+        "--cpu",
+        "32"
+      ]
+    },
+    "id": "defradb-flat",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb_flat/run.py",
+        "--scope",
+        "both"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/15-defra-baselines.md",
+    "title": "Pinned Go default CLI and stripped build",
+    "metrics": [
+      "ELF file bytes",
+      "executable section bytes",
+      "dynamic dependencies",
+      "retained unique symbol bytes",
+      "CLI launch and CRDT unit results"
+    ],
+    "evidence": [
+      "docs/vive/results/defra-baseline-go.json",
+      "experiments/defra_baseline.py"
+    ],
+    "cases": [],
+    "scope": "Go a19570c8, upstream make and a stripped control. Debug/symbol removal changes file size while executable-section size is unchanged. The command requires the isolated pinned checkout and Go toolchain. Complete installed footprint, RSS and matched capability parity were unrun. The bounded replay sums the original ELF executable sections and reads the saved artifact-level Go and Rust measurements.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "experiments/defra_baseline.py",
+        "go",
+        "--build"
+      ]
+    },
+    "id": "defradb-go-artifacts",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "archived-artifacts"
+      ]
+    }
+  },
+  {
+    "source": "experiments/defra_baseline.py",
+    "title": "Pinned Rust default release CLI build and upstream checks",
+    "metrics": [
+      "ELF file bytes",
+      "executable section bytes",
+      "dynamic dependencies",
+      "retained symbol bytes",
+      "CLI launch and CRDT library test results"
+    ],
+    "evidence": [
+      "docs/vive/results/defra-baseline-rust.json",
+      "docs/vive/15-defra-baselines.md"
+    ],
+    "cases": [],
+    "scope": "Rust 53981f6b default release CLI, 60,249,696 file bytes. Rust release-full and FFI are distinct capability bundles. The Go default has different capabilities; these artifacts give no feature-equivalent deployment ratio. The original command requires the pinned isolated checkout and Rust 1.98. The bounded replay independently recomputes the original ELF section totals. The later 76e33a06 Linux release is measured separately.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "experiments/defra_baseline.py",
+        "rust",
+        "--build"
+      ]
+    },
+    "id": "defradb-rust-artifacts",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "archived-artifacts"
+      ]
+    }
+  },
+  {
+    "source": "experiments/retained_families.py",
+    "title": "Repeated Rust machine-code families in the default DefraDB CLI",
+    "metrics": [
+      "unique executable symbol bytes",
+      "repeated physical bodies",
+      "repeated family code bytes",
+      "runtime family bytes"
+    ],
+    "evidence": [
+      "docs/vive/results/defra-retained-families.json",
+      "docs/vive/results/defra-baseline-rust.json"
+    ],
+    "cases": [],
+    "scope": "The attribution uses normalized symbol families and unique executable ranges. It does not measure savings from sharing or removal. Rerun after the pinned CLI build and its nm inventory. The bounded replay preserves the original diagnostic-symbol inventory and recomputes the separate default/ICF-safe ELF difference from their records.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "experiments/retained_families.py"
+      ]
+    },
+    "id": "defradb-retained-code",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "linker-footprint"
+      ]
+    }
+  },
+  {
+    "source": "experiments/defra_linker_control.py",
+    "title": "Conservative identical-code folding in the pinned Rust CLI",
+    "metrics": [
+      "ELF file bytes",
+      "executable section bytes",
+      "file and executable bytes saved",
+      "build seconds",
+      "launch smoke status"
+    ],
+    "evidence": [
+      "docs/vive/results/defra-linker-control.json",
+      "docs/vive/results/defra-baseline-rust.json"
+    ],
+    "cases": [],
+    "scope": "Safe linker ICF under the same release profile saved zero file or executable-section bytes. It was not a Vive build. No throughput, startup, RSS or full database integration ran in this control. The bounded replay subtracts the actual recorded default and folded ELF file and executable-section sizes.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "experiments/defra_linker_control.py"
+      ]
+    },
+    "id": "defradb-linker-footprint",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "linker-footprint"
+      ]
+    }
+  },
+  {
+    "source": "experiments/defra_counter.py",
+    "title": "Wrapping Int64 counter operand across native and Wasm profiles",
+    "metrics": [
+      "operand pair outcomes",
+      "native file and executable section bytes",
+      "bare Wasm file bytes",
+      "checked and wrapping overflow outcomes"
+    ],
+    "evidence": [
+      "docs/vive/results/defra-counter.json",
+      "docs/vive/data/defra-counter.vive",
+      "docs/vive/15-defra-baselines.md"
+    ],
+    "cases": [],
+    "scope": "The separate numeric frontend measured a scalar modulo-2^64 merge on 2,169 pairs against pinned-source semantics. It does not validate or time a complete CRDT merge, I/O or delivery deduplication. The bounded replay compiles the original numeric prototype to a fresh host-native scalar and checks all 2,169 arithmetic cases. Historical native/Wasm sizes retain their original target and compiler.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "./vive",
+        "experiment",
+        "defra-counter"
+      ]
+    },
+    "id": "defradb-counter-operand",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "counter-operand"
+      ]
+    }
+  },
+  {
+    "source": "experiments/defra_counter_ffi.py",
+    "title": "Native counter operand linked to the pinned stored-document merge",
+    "metrics": [
+      "static archive file bytes",
+      "fixture build seconds",
+      "FFI test outcomes and stored encoding equality"
+    ],
+    "evidence": [
+      "docs/vive/results/defra-counter-ffi.json",
+      "experiments/fixtures/defra_counter_ffi.rs"
+    ],
+    "cases": [],
+    "scope": "The original runner links the operand into an added pinned Rust fixture and compares stored-document merge/encoding. Archive bytes are not final executable bytes or a complete installation. The replay verifies the original three stored-document test receipts. Supplying --counter-test runs those exact tests through the saved source-matched Rust FFI product.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "experiments/defra_counter_ffi.py"
+      ]
+    },
+    "id": "defradb-counter-ffi",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "counter-operand"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/research/defradb-2026-10-25/footprint-performance.md",
+    "title": "Upstream Rust planner Criterion cases",
+    "metrics": [
+      "ns per planner iteration",
+      "Criterion estimate intervals"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/current-ci-metrics.json"
+    ],
+    "cases": [],
+    "scope": "Retrieved upstream run 40167502469 covers nested join, simple scan, equality filter and range filter. These Criterion results are independent of Vive substitution. The command requires the pinned Rust checkout at 76e33a06 and its bench toolchain. The bounded replay reads the upstream measured CI groups with their original units and source revision. The stock server process study measures its own distinct boundary.",
+    "command": {
+      "cwd": ".research-cache/defradb-rust-substitution",
+      "argv": [
+        "cargo",
+        "bench",
+        "-p",
+        "benches",
+        "--bench",
+        "planner",
+        "--",
+        "--warm-up-time",
+        "1",
+        "--measurement-time",
+        "3",
+        "--sample-size",
+        "30"
+      ]
+    },
+    "id": "defradb-upstream-planner",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "archived-upstream"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/research/defradb-2026-10-25/footprint-performance.md",
+    "title": "Upstream Rust in-memory query reads and create",
+    "metrics": [
+      "ns per end-to-end QueryRunner iteration",
+      "corpus-normalized rate"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/current-ci-metrics.json"
+    ],
+    "cases": [],
+    "scope": "The fixture uses in-memory Regolith, 100/1,000/5,000 rows and a separate create operation. Reported corpus-normalized rates do not count actual returned or scanned rows. The command requires the pinned Rust checkout at 76e33a06 and its bench toolchain. The bounded replay reads the upstream measured CI groups with their original units and source revision. The stock server process study measures its own distinct boundary.",
+    "command": {
+      "cwd": ".research-cache/defradb-rust-substitution",
+      "argv": [
+        "cargo",
+        "bench",
+        "-p",
+        "benches",
+        "--bench",
+        "query_e2e",
+        "--",
+        "--warm-up-time",
+        "1",
+        "--measurement-time",
+        "3",
+        "--sample-size",
+        "30"
+      ]
+    },
+    "id": "defradb-upstream-query",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "archived-upstream"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/research/defradb-2026-10-25/footprint-performance.md",
+    "title": "Upstream Rust per-operation allocation counts",
+    "metrics": [
+      "whole-process allocations per operation"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/current-ci-metrics.json"
+    ],
+    "cases": [],
+    "scope": "Document, schema and query operations use a single-thread runtime; counters include ambient process allocations and provide an upper bound for individual operations. The command requires the pinned Rust checkout at 76e33a06 and its bench toolchain. The bounded replay reads the upstream measured CI groups with their original units and source revision. The stock server process study measures its own distinct boundary.",
+    "command": {
+      "cwd": ".research-cache/defradb-rust-substitution",
+      "argv": [
+        "cargo",
+        "bench",
+        "-p",
+        "benches",
+        "--bench",
+        "allocs",
+        "--",
+        "--warm-up-time",
+        "1",
+        "--measurement-time",
+        "3",
+        "--sample-size",
+        "30"
+      ]
+    },
+    "id": "defradb-upstream-allocation",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "archived-upstream"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/research/defradb-2026-10-25/footprint-performance.md",
+    "title": "Upstream Rust startup and database directory footprint",
+    "metrics": [
+      "database open seconds by collection count",
+      "on-disk database bytes by collection count"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/current-ci-metrics.json"
+    ],
+    "cases": [],
+    "scope": "Server and embedded profiles reopen 0/1/10/100-collection databases. The startup harness reopens within a process; OS-cache and fresh-process startup are separate boundaries. The retained aggregate also reports corresponding database directory bytes. The command requires the pinned Rust checkout at 76e33a06 and its bench toolchain. The bounded replay reads the upstream measured CI groups with their original units and source revision. The stock server process study measures its own distinct boundary.",
+    "command": {
+      "cwd": ".research-cache/defradb-rust-substitution",
+      "argv": [
+        "cargo",
+        "bench",
+        "-p",
+        "benches",
+        "--bench",
+        "startup",
+        "--",
+        "--warm-up-time",
+        "1",
+        "--measurement-time",
+        "3",
+        "--sample-size",
+        "30"
+      ]
+    },
+    "id": "defradb-upstream-startup-disk",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "archived-upstream"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/research/defradb-2026-10-25/footprint-performance.md",
+    "title": "Upstream Rust resident-memory profile",
+    "metrics": [
+      "peak process RSS bytes for baseline, open, seed and scan"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/current-ci-metrics.json"
+    ],
+    "cases": [],
+    "scope": "Server, embedded and memory profiles use one process per workload. The baseline floor, empty open, 1,000-document seed and subsequent scan each have their own RSS. No matched Vive process was measured. The command requires the pinned Rust checkout at 76e33a06 and its bench toolchain. The bounded replay reads the upstream measured CI groups with their original units and source revision. The stock server process study measures its own distinct boundary.",
+    "command": {
+      "cwd": ".research-cache/defradb-rust-substitution",
+      "argv": [
+        "cargo",
+        "bench",
+        "-p",
+        "benches",
+        "--bench",
+        "memory",
+        "--",
+        "--warm-up-time",
+        "1",
+        "--measurement-time",
+        "3",
+        "--sample-size",
+        "30"
+      ]
+    },
+    "id": "defradb-upstream-rss",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "archived-upstream"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/research/defradb-2026-10-25/current-ci-metrics.json",
+    "title": "Upstream Rust native and browser artifact sizes",
+    "metrics": [
+      "default release CLI file bytes",
+      "Wasm module raw bytes",
+      "gzip-9 bytes",
+      "Brotli-11 bytes"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/current-ci-metrics.json",
+      "docs/vive/research/defradb-2026-10-25/footprint-performance.md"
+    ],
+    "cases": [],
+    "scope": "The downloaded 76e33a06 upstream artifact weighs the default CLI and the .wasm file. The published release-full feature set, JavaScript, assets and installed deployment are separate. Reproduction needs that upstream workflow and both built inputs. The archived study exposes the original Linux default-release and browser-module sizes. Saved native and Wasm files can be inspected independently with the live-artifacts study.",
+    "command": {
+      "cwd": ".research-cache/defradb-rust-substitution",
+      "argv": [
+        "python3",
+        "tools/perf-site/artifact_sizes.py",
+        "--out",
+        "/tmp/defra-upstream-size.jsonl",
+        "defra=target/release/defra",
+        "defra-wasm=pkg/wasm/defra_wasm_bg.wasm"
+      ]
+    },
+    "id": "defradb-upstream-sizes",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "archived-artifacts"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/research/defradb-2026-10-25/semantic-probes.md",
+    "title": "Pinned Rust public GraphQL and indexed cursor behavior",
+    "metrics": [
+      "complete HTTP status and response",
+      "row multiplicity and order",
+      "cursor page contents",
+      "observed plan paths before and after index creation"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/semantic-probes/results-valid.json",
+      "docs/vive/research/defradb-2026-10-25/semantic-probes/results-before-after.json",
+      "docs/vive/research/defradb-2026-10-25/semantic-probes/results-acp-limit.json",
+      "docs/vive/research/defradb-2026-10-25/independent-controls/cursor-results.json",
+      "docs/vive/research/defradb-2026-10-25/independent-controls.md",
+      "docs/vive/research/defradb-2026-10-25/semantic-probes/artifact.json"
+    ],
+    "cases": [],
+    "scope": "Original Rust 76e33a06 CLI/server histories exercise numeric, text, array, access-control and indexed-pagination behavior. They compare returned rows and expose changes after index creation. The replay command expects the pinned server executable and a temporary copy of the public before_after.py driver beside its outputs. These histories supply semantic evidence for porting, without a latency or throughput measure. The bounded replay runs the original public semantic probe on the exact stock CLI and compares every recorded HTTP status and body. The independent cursor/ACP probes retain their separate evidence.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "env",
+        "DEFRA_PROBE_BINARY=/tmp/defra-76e33a06",
+        "python3",
+        "/tmp/defra-semantic-probes/before_after.py"
+      ]
+    },
+    "id": "defradb-public-graphql",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "public-graphql",
+        "--fetch-products"
+      ]
+    }
+  },
+  {
+    "source": "docs/vive/research/defradb-2026-10-25/go-helper-probes.md",
+    "title": "Pinned Go comparison and quantifier helper outcomes",
+    "metrics": [
+      "exact integer and mixed-type comparison outcomes",
+      "timestamp-shaped string equality",
+      "empty and nonempty universal predicate results"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/go-helper-probes/results.json",
+      "docs/vive/research/defradb-2026-10-25/go-helper-probes/command.sh",
+      "docs/vive/research/defradb-2026-10-25/go-helper-probes/helper_probe_test.go",
+      "docs/vive/research/defradb-2026-10-25/go-helper-probes/overlay.json"
+    ],
+    "cases": [],
+    "scope": "Six focused cases exercise actual Go internal/connor helpers at a19570c8 through a Go test overlay. Replaying requires that checkout, its dependencies and an overlay with local absolute paths to the checked-in test. The package test duration covers execution of the test binary and supplies no comparable query timing.",
+    "command": {
+      "cwd": ".research-cache/defradb-go-20261025",
+      "argv": [
+        "go",
+        "test",
+        "-mod=readonly",
+        "-vet=off",
+        "-p=4",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestDefraLensGoHelperProbe$",
+        "-overlay=/tmp/defra-go-helper/overlay.json",
+        "./internal/connor"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/README.md",
+    "title": "Registered Rust/Go port validation and physical database histories",
+    "metrics": [
+      "exact rows and error outcomes",
+      "storage-key bytes",
+      "replication IDs and revisions",
+      "reopened indexed postings",
+      "query/crdt/storage/db integration test results"
+    ],
+    "evidence": [
+      "ports/defradb/port.py",
+      "ports/defradb/lww/transactions.rs",
+      "ports/defradb/tests/upstream/counter_delta.rs",
+      "ports/defradb/tests/upstream/uvarint.rs",
+      "ports/defradb/tests/upstream/http_replication.py",
+      "ports/defradb/tests/upstream/storage_reopen.py",
+      "ports/defradb/tests/upstream/cursor_pages.py",
+      "ports/defradb/tests/upstream/docid_crud.py",
+      "ports/defradb/fixes/indexed_window/README.md",
+      "45cdf8029:ports/defradb/tests/uvarint.rs",
+      "45cdf8029:ports/defradb/tests/storage_reopen.py",
+      "415a87587:ports/defradb/port.py",
+      "a05d8d4fa:ports/defradb/natural_rest_server/registry.c"
+    ],
+    "cases": [],
+    "scope": "The materializer checks named Rust packages on the original and isolated replacement tree. The standalone HTTP, reopen, authorization-window and replication runners require built binaries. These are functional workloads. The named microbenchmarks exercise only individual mechanisms. The earlier storage-key codec record reports 90,789 exact observations and both cross-reopen directions. The batched Rust installer separately qualified 24 literal modules and nine refused requests. Prepared schema VersionID prefixes are a registered implementation with no retained timing here. The bounded application replay exercises the original two-byte physical index-prefix fixture across three fresh public Rust CLI processes. A supplied source-matched candidate additionally runs both cross-binary directions.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/defradb/port.py",
+        ".research-cache/defradb-rust-substitution",
+        "/tmp/defra-port-checkout",
+        "--native-core",
+        "core",
+        "--check",
+        "query",
+        "crdt",
+        "storage",
+        "db"
+      ]
+    },
+    "id": "defradb-physical-reopen",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "stored-reopen",
+        "--fetch-products"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/genesis_block/README.md",
+    "title": "Canonical genesis, update, counter and delete block histories",
+    "metrics": [
+      "ns per canonical priority-1 LWW field block",
+      "exact DAG-CBOR bytes",
+      "head/link CIDs",
+      "stored or refused lineage and output lengths"
+    ],
+    "evidence": [
+      "ports/defradb/genesis_block/test_create.py",
+      "ports/defradb/genesis_block/test_update.py",
+      "ports/defradb/genesis_block/test_increment.py",
+      "ports/defradb/genesis_block/test_delete.py",
+      "ports/defradb/dag_history/README.md",
+      "ports/defradb/dag_cbor_read/commit_lineage.rs",
+      "ports/defradb/genesis_identity/README.md",
+      "ports/defradb/genesis_block/LWW.md",
+      "ports/defradb/bootstrap_typed_client/natural-history.json"
+    ],
+    "cases": [
+      "defradb-lww-genesis-fields"
+    ],
+    "scope": "The suite serializes the original Users name and age field blocks and checks their bytes against the retained storage history. Standalone and optional Rust-host paths validate complete natural-ID transitions and dependency order, including updates, increment and delete. The field-block time excludes scalar-value construction, parent links, hashing, persistence and replication. The bounded study validates all four original native write fixtures, then times complete natural-ID genesis encoding for zero, one and two fields plus an undersized identity output.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/defradb/genesis_block/test_create.py",
+        "/tmp/genesis-create"
+      ]
+    },
+    "id": "defradb-document-blocks",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "document-blocks"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/natural_rest_server/README.md",
+    "title": "Natural-ID HTTP service, typed journal and restart histories",
+    "metrics": [
+      "returned document IDs, revisions and rows",
+      "accepted and refused operations",
+      "reopened collection and document counts"
+    ],
+    "evidence": [
+      "ports/defradb/natural_rest_server/example.py",
+      "ports/defradb/natural_rest_server/directory_example.py",
+      "ports/defradb/natural_rest_server/batch_example.py",
+      "ports/defradb/bootstrap_typed_client/natural-history.json"
+    ],
+    "cases": [],
+    "scope": "The bounded server and stock CLI exercise persisted collection/document data, publication, retry and query behavior. The directory example requires a built Linux service and the stock Go client. Restart correctness and returned rows do not measure startup latency or peak RSS. The bounded command runs the original service examples on Linux or a supplied matching native build. The directory/reopen fixture also needs the saved stock Go CLI. On hosts without the Linux journal adapter or a saved native service it reports only the historical natural-ID data corpus.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "ports/defradb/natural_rest_server/directory_example.py",
+        "/tmp/defra-natural-build",
+        "/path/to/defradb"
+      ]
+    },
+    "id": "defradb-natural-rest",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "natural-rest"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/optimizer/fixed-byte-bounds/README.md",
+    "title": "Compiler instruction cost for DefraDB header and wide genesis exports",
+    "metrics": [
+      "Callgrind instructions per nativeC export",
+      "emitted C bytes",
+      "Clang object bytes"
+    ],
+    "evidence": [
+      "core/bench/optimizer/fixed-byte-bounds/README.md"
+    ],
+    "cases": [],
+    "scope": "Two public compiler revisions emitted valid_utf8 and store_wide_genesis from the same source. The reported counters measure the compiler process; the frozen wide producer and original Callgrind setup are separate inputs."
+  },
+  {
+    "source": "core/bench/optimizer/literal-loop-calls/README.md",
+    "title": "Native instructions for canonical DefraDB genesis block construction",
+    "metrics": [
+      "guest instructions per complete genesis operation",
+      "output and scratch bytes",
+      "refusal and written length"
+    ],
+    "evidence": [
+      "core/bench/optimizer/literal-loop-calls/README.md",
+      "ports/defradb/genesis_block/create.vive",
+      "ports/defradb/genesis_block/test_create.py"
+    ],
+    "cases": [],
+    "scope": "Zero-, one- and two-field successes plus short-token refusal were compared on real content IDs. This clock covers the whole frozen producer; the item-head and parent-hash leaves have separate denominators. The bounded study times the complete current native genesis call. The recorded Linux instruction counts belong to the original compiler comparison.",
+    "id": "defradb-genesis-codegen",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "document-blocks"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/index_ranker/rank.vive",
+    "title": "Parse-once index selection and borrowed ranking state",
+    "metrics": [
+      "optimized selector instructions in the original four-test fixture",
+      "finish-worker instructions",
+      "pre-scored stream winner and fallback outcomes"
+    ],
+    "evidence": [
+      "84e91b3a5:ports/defradb/index_ranker/rank.vive",
+      "4b002d999:ports/defradb/index_ranker/upstream.patch",
+      "b5bd0cda2:ports/defradb/index_ranker/binding.rs",
+      "2b30ccd8a:ports/defradb/index_ranker/rank.vive"
+    ],
+    "cases": [],
+    "scope": "The earlier per-index ABI passed 22,222 pre-scored streams and the registered query/stored fixtures. The integration commit records 22,701 to 20,563 optimized selector instructions and 40 to 170 finish-worker instructions on the four-test fixture. The current one-call batch has a different ABI and denominator. The original counter runner is absent from the retained change. The bounded replay runs the actual archived scalar and borrowed-state rank_step/rank_finish exports. It separately measures complete rank reduction and a finish on ready state. Linux --callgrind adds marked-region guest instructions.",
+    "id": "defradb-rank-state",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "rank-state"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/index_order_prefix/upstream.patch",
+    "title": "Streamed equality-fixed index order prefixes in the Rust planner",
+    "metrics": [
+      "helper CPU and allocation observations",
+      "matched typed order-prefix cases",
+      "real query and EXPLAIN records",
+      "stored keys across reopen and debugger phases"
+    ],
+    "evidence": [
+      "703ba1ba5:ports/defradb/index_order_prefix/upstream.patch",
+      "c8b4bd69f:ports/defradb/index_order_prefix/upstream.patch",
+      "ports/defradb/index_ranker/upstream.patch"
+    ],
+    "cases": [],
+    "scope": "This registered Rust planner patch reuses parsed filter conditions and retains the selected prefix for direction, pagination and residual sorting. Original qualification reports 35,400 typed cases and 57 real queries or EXPLAIN records. The preserved commit reports helper CPU and allocation observations without publishing raw timings or a complete database latency comparison. The bounded replay runs the pinned Rust cloned-prefix helper and the patched typed stream on three prepared filters. It counts allocation calls and requested bytes, and measures thread/process work at that helper boundary. Linux --callgrind adds marked-region guest instructions.",
+    "id": "defradb-filtered-prefix",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "filtered-prefix"
+      ]
+    }
+  },
+  {
+    "source": "ports/defradb/index_ranker/rank.vive",
+    "title": "Batched filter-index selection and host preparation",
+    "metrics": [
+      "ns per complete packed filter-index selection",
+      "selected original index ordinal",
+      "wide-prefix overflow observation",
+      "matched missing-estimate and tie outcomes"
+    ],
+    "evidence": [
+      "ports/defradb/index_ranker/binding.rs",
+      "ports/defradb/index_ranker/selector.rs",
+      "ports/defradb/index_order_prefix/upstream.patch",
+      "2b30ccd8a:ports/defradb/index_ranker/rank.vive",
+      "0839b9e46:ports/defradb/index_ranker/rank.vive",
+      "e8c610440:ports/defradb/index_ranker/selector.rs"
+    ],
+    "cases": [
+      "defradb-rank-four",
+      "defradb-rank-hundred"
+    ],
+    "scope": "The two four-arm cases preserve the public batch ABI and use the actual pinned four- and 100-index selector fixtures. Packing field names, operators and estimates into the Rust inline-or-heap byte batch stays outside the clock. Missing estimates, exact count/shape ties, original ordinals, wide-prefix overflow and refused frames are checked. The integration commit reports faster compound selectors and slower cheap paths in its separate host-level comparison, without raw timing rows."
+  },
+  {
+    "source": "docs/vive/10-defradb-parity.md",
+    "title": "Full matched database deployment acceptance",
+    "metrics": [
+      "complete installed deployment bytes",
+      "startup time",
+      "peak RSS",
+      "useful-work throughput and latency",
+      "independent feature and recovery parity"
+    ],
+    "evidence": [
+      "docs/vive/10-defradb-parity.md",
+      "docs/vive/19-defradb-language-design.md",
+      "docs/vive/15-defra-baselines.md"
+    ],
+    "cases": [],
+    "scope": "Open acceptance target. It requires matched capabilities and independent integration, recovery and mixed-node evidence. Historical CLI binaries, Rust-only startup/RSS and bounded native replacements do not provide a measured full Vive deployment."
+  },
+  {
+    "id": "defradb-release-elf",
+    "source": "benchmarks/studies/defradb/README.md",
+    "title": "Saved default-release CLI and installed product footprint",
+    "metrics": [
+      "file bytes",
+      "executable section bytes",
+      "direct ELF dependencies",
+      "supplied installation file count and logical bytes"
+    ],
+    "evidence": [
+      "docs/vive/research/defradb-2026-10-25/current-ci-metrics.json",
+      "experiments/artifacts.py",
+      "benchmarks/studies/defradb/products.py"
+    ],
+    "cases": [],
+    "scope": "Inspects the saved x86-64 Linux Rust default release at 76e33a06. Optional inputs inspect the supplied Go ELF, browser module or installation root. The complete feature-equivalent Vive deployment remains unmeasured.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "live-artifacts",
+        "--fetch-products"
+      ]
+    }
+  },
+  {
+    "id": "defradb-server-startup",
+    "source": "benchmarks/studies/defradb/README.md",
+    "title": "Stock server process startup on empty and persisted Regolith stores",
+    "metrics": [
+      "spawn to TCP acceptance ns",
+      "ready resident bytes",
+      "process peak resident bytes",
+      "closed store logical bytes"
+    ],
+    "evidence": [
+      "ports/defradb/bench/query_policy/public.py",
+      "benchmarks/studies/defradb/storage.py"
+    ],
+    "cases": [],
+    "scope": "Runs separate fresh stock public CLI processes for an empty store and a persisted collection. TCP readiness uses the registered polling interval. Process RSS differs from the upstream embedded DB-open and memory groups.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "server-startup",
+        "--fetch-products"
+      ]
+    }
+  },
+  {
+    "id": "defradb-index-materialization",
+    "source": "benchmarks/studies/defradb/README.md",
+    "title": "Build and reopen a physical index on persisted documents",
+    "metrics": [
+      "index request elapsed ns",
+      "server CPU ns",
+      "closed store logical bytes",
+      "index fetches"
+    ],
+    "evidence": [
+      "ports/defradb/bench/query_policy/public.py",
+      "ports/defradb/tests/upstream/storage_reopen.py",
+      "benchmarks/studies/defradb/storage.py"
+    ],
+    "cases": [],
+    "scope": "Builds the rank index for 65 previously persisted documents. Checks the indexed match and EXPLAIN indexFetches before indexing, afterward, and on a fresh reopened process. Source-matched supplied products may be compared.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "index-materialization",
+        "--fetch-products"
+      ]
+    }
+  }
+]

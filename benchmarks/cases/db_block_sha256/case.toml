@@ -1,0 +1,13 @@
+source = "ports/defradb/block_sha256/digest.vive"
+procedure = "block_sha256"
+description = "Hash the exact canonical DAG-CBOR parent block used in the DefraDB CID regression."
+evidence = "ports/defradb/block_sha256/digest.rs"
+support = ["benchmarks/cases/db_cbor_head/byte_abi.hpp", "benchmarks/cases/db_cbor_head/byte_abi.rs",
+           "benchmarks/cases/db_cbor_head/parent_block.hpp", "benchmarks/cases/db_block_sha256/sha_support.c"]
+
+[[cases]]
+name = "defradb-sha256-parent"
+shape = "canonical-parent"
+unit = "hashed byte"
+units_per_call = 334
+probe_calls = 1024

@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Bounded original DefraDB studies with separate artifact, compiler, native and application metrics."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import tempfile
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
+from benchmarks.studies.defradb.common import ROOT, run
+from benchmarks.studies.defradb import artifacts, document, planner, storage, history, traversal, legacy
+
+STUDIES = {
+    "linker-footprint":legacy.linker, "counter-operand":legacy.counter, "vector-suite":legacy.vector, "natural-rest":legacy.natural,
+    "public-graphql":storage.public_graphql,
+    "kmeans-assign":traversal.assignment, "scoped-word-update":traversal.words,
+    "compact-ordering":planner.compact, "linked-query":planner.linked,
+    "planner-matrix":history.plans, "node-policy":history.node,
+    "archived-artifacts":artifacts.archived, "live-artifacts":artifacts.live, "archived-upstream":artifacts.upstream,
+    "document-blocks":document.blocks, "direct-host":planner.direct_host, "foreign-ordering":planner.ordering, "rank-state":planner.rank_state,
+    "filtered-prefix":planner.prefix, "stored-reopen":storage.reopen, "stored-requests":storage.stored_requests, "index-materialization":storage.index_materialization, "server-startup":storage.startup,
+}
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("study", choices=STUDIES)
+    p.add_argument("--core",type=Path,default=os.environ.get("VIVE_CORE"))
+    p.add_argument("--rust-repo",type=Path,default=os.environ.get("DEFRA_RUST_REPO"))
+    p.add_argument("--fetch-products",action="store_true",help="download the saved exact public default-release Rust CLI when --original is absent")
+    p.add_argument("--product-cache",type=Path,default=os.environ.get("DEFRA_PRODUCT_CACHE"),help="reuse downloaded official products between studies")
+    p.add_argument("--original",type=Path,default=os.environ.get("DEFRA_ORIGINAL"),help="saved pinned Rust CLI")
+    p.add_argument("--candidate",type=Path,default=os.environ.get("DEFRA_CANDIDATE"),help="saved source-matched substituted Rust CLI")
+    p.add_argument("--go",type=Path,default=os.environ.get("DEFRA_GO"),help="saved pinned Go ELF CLI")
+    p.add_argument("--install-root",type=Path,help="inspect regular files in a supplied complete installation tree")
+    p.add_argument("--wasm",type=Path,default=os.environ.get("DEFRA_WASM"),help="saved application Wasm module")
+    p.add_argument("--callgrind",action="store_true",help="measure marked rank/prefix guest instructions using Linux Valgrind and its headers")
+    p.add_argument("--counter-test",type=Path,help="saved pinned StoredDocument Rust libtest executable")
+    p.add_argument("--vector-test",type=Path,help="saved original Rust vector-suite libtest executable")
+    p.add_argument("--rest-build",type=Path,help="saved natural REST product directory with natural-rest-server and client/typed-client")
+    p.add_argument("--rest-revision",help="Vive Git revision of a saved natural REST product and its fixtures")
+    p.add_argument("--query-driver",type=Path,help="saved original linked Rust query JSONL driver")
+    p.add_argument("--query-candidate",type=Path,help="saved substituted linked Rust query JSONL driver")
+    p.add_argument("--planner-products",type=Path,default=os.environ.get("DEFRA_PLANNER_PRODUCTS"),help="directory with the three original release planner products and builds.json")
+    p.add_argument("--node-manifest",type=Path,default=os.environ.get("DEFRA_NODE_MANIFEST"),help="original three-arm run.py binaries.json for node and audit products")
+    p.add_argument("--phase",choices=("warm","first"),default="warm",help="planner-matrix timing boundary")
+    p.add_argument("--cpu",type=int,help="Linux CPU for original node/planner products")
+    p.add_argument("--samples",type=int,default=3)
+    p.add_argument("--calls",type=int,default=256)
+    p.add_argument("--check-only",action="store_true")
+    p.add_argument("--artifacts",type=Path,help="retain generated files and JSON in this directory")
+    args=p.parse_args()
+    if args.check_only: args.samples,args.calls=1,8
+    if min(args.samples,args.calls)<1:p.error("--samples and --calls must be positive")
+    with tempfile.TemporaryDirectory(prefix="vive-defradb-study-") as tmp:
+        out=args.artifacts.resolve() if args.artifacts else Path(tmp)
+        out.mkdir(parents=True,exist_ok=True)
+        result=STUDIES[args.study](out,args)
+        report={"study":args.study,"host":platform.platform(),"suite_revision":run("git","-C",ROOT,"rev-parse","HEAD").strip(),
+                "check_only":args.check_only,"result":result}
+        text=json.dumps(report,indent=2)
+        if args.artifacts:(out/"report.json").write_text(text+"\n")
+        print(text)
+if __name__=="__main__":
+    main()

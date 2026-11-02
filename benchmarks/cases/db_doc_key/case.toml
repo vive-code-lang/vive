@@ -1,0 +1,12 @@
+source = "ports/defradb/doc_index_key/key.vive"
+procedure = "doc_index_key"
+description = "Write complete primary and alias document-index keys across the ascending integer widths."
+evidence = "ports/defradb/doc_index_key/upstream.patch"
+support = ["benchmarks/cases/db_cbor_head/byte_abi.hpp", "benchmarks/cases/db_cbor_head/byte_abi.rs"]
+
+[[cases]]
+name = "defradb-document-key"
+shape = "short-id-widths"
+unit = "encoded key"
+units_per_call = 1
+probe_calls = 65536
