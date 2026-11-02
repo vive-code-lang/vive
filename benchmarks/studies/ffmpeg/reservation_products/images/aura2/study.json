@@ -1,0 +1,41 @@
+{
+  "id": "aura2",
+  "title": "Registered Auravision Aura 2 decoding",
+  "scope": "Two original 320\u00d7180 Aura 2 frames through the AVCodec packet/frame API and complete FFmpeg file or kernel-pipe decoding. Both FFmpeg source distributions use the original five checked roots.",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "default_jobs": [
+    "git-resident",
+    "git-pipe"
+  ],
+  "sources": {
+    "codec": {
+      "revision": "0cac700501e48ff4b94a9af2e1bcc57886a149c2",
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "files": [
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../image-source.patch",
+        "source.patch"
+      ],
+      "directory": "source"
+    },
+    "issuer": {
+      "issuer": "918b011b"
+    }
+  },
+  "compiler": "issuer",
+  "arms": {
+    "git-stock": "git/stock/ffmpeg",
+    "git-external": "git/external/ffmpeg",
+    "git-local": "git/local/ffmpeg",
+    "official-stock": "official/stock/ffmpeg",
+    "official-external": "official/external/ffmpeg",
+    "official-local": "official/local/ffmpeg"
+  }
+}

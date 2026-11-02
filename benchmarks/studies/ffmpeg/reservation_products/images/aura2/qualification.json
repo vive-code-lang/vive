@@ -1,0 +1,342 @@
+{
+  "family": "aura2",
+  "measurement_host": {
+    "model": "Intel Xeon Platinum 8573C",
+    "kernel": "6.2.0-1019-azure",
+    "compiler": "Ubuntu Clang 18.1.3",
+    "logical_cpu": 68,
+    "hardware_sibling": 69,
+    "native_core_issuer": "918b011b5e1ef1bf6af0a68b384463524dcb675a"
+  },
+  "ffmpeg_sources": {
+    "git": "FFmpeg n8.1.1 Git 239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "official": "FFmpeg 8.1.1 release"
+  },
+  "historical": [
+    {
+      "source": "0cac700501e48ff4b94a9af2e1bcc57886a149c2",
+      "observer": "0b6c525f:ports/ffmpeg/results/aura2/resident.c",
+      "clock": "0b6c525f:ports/ffmpeg/results/aura2/timing-results.json",
+      "historical_passes_per_resident_child": 64,
+      "bounded_passes_per_resident_child": 16,
+      "packets_per_pass": 2,
+      "accepted_groups": 72,
+      "excluded_groups": {
+        "sibling_below95": 12
+      },
+      "timed_children": 1344,
+      "original_cells": {
+        "aura2/resident": {
+          "accepted": 24,
+          "attempts": 24,
+          "medians": {
+            "official-stock": {
+              "metric": 132954.75,
+              "wall": 19829035.875,
+              "cpu": 19515125.0
+            },
+            "official-vive": {
+              "metric": 70697.119140625,
+              "wall": 11827360.75,
+              "cpu": 11551375.0
+            },
+            "git-stock": {
+              "metric": 130948.7822265625,
+              "wall": 19563911.75,
+              "cpu": 19246625.0
+            },
+            "git-vive": {
+              "metric": 69908.345703125,
+              "wall": 11737671.875,
+              "cpu": 11455000.0
+            }
+          }
+        },
+        "aura2/file": {
+          "accepted": 24,
+          "attempts": 35,
+          "medians": {
+            "official-stock": {
+              "metric": 2719932.375,
+              "wall": 2719932.375,
+              "cpu": 2223000.0
+            },
+            "official-vive": {
+              "metric": 2601212.25,
+              "wall": 2601212.25,
+              "cpu": 2105875.0
+            },
+            "git-stock": {
+              "metric": 2726958.0,
+              "wall": 2726958.0,
+              "cpu": 2230750.0
+            },
+            "git-vive": {
+              "metric": 2593221.5,
+              "wall": 2593221.5,
+              "cpu": 2103125.0
+            }
+          }
+        },
+        "aura2/pipe": {
+          "accepted": 24,
+          "attempts": 25,
+          "medians": {
+            "official-stock": {
+              "metric": 2843267.875,
+              "wall": 2843267.875,
+              "cpu": 2239125.0
+            },
+            "official-vive": {
+              "metric": 2734383.25,
+              "wall": 2734383.25,
+              "cpu": 2128125.0
+            },
+            "git-stock": {
+              "metric": 2843898.75,
+              "wall": 2843898.75,
+              "cpu": 2242625.0
+            },
+            "git-vive": {
+              "metric": 2751943.375,
+              "wall": 2751943.375,
+              "cpu": 2134000.0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "public_source_reconstruction": {
+    "codec": {
+      "public_base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "original_revision": "0cac700501e48ff4b94a9af2e1bcc57886a149c2",
+      "byte_identical_project_inputs": 11
+    }
+  },
+  "fresh_and_retained_runs": {
+    "aura-quick": {
+      "warm_wall_ns": 241116869,
+      "jobs": 2,
+      "physical_timed_children": 12,
+      "qualified_arms": 4
+    },
+    "aura-all": {
+      "warm_wall_ns": 541272431,
+      "jobs": 6,
+      "physical_timed_children": 96,
+      "qualified_arms": 12
+    },
+    "aura-original": {
+      "warm_wall_ns": 577339997,
+      "jobs": 6,
+      "physical_timed_children": 96,
+      "qualified_arms": 12
+    }
+  },
+  "literal_output_comparisons": {
+    "original_arm_job_pairs": 12,
+    "sum_of_compared_output_bytes": 2764800
+  },
+  "per_job_paired_results": "measurements.tsv",
+  "focused_sdk_footprints": {
+    "git": {
+      "stock": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3373760,
+          "ffprobe": 3158584,
+          "resident": 949480
+        },
+        "provider_archive_bytes": 0,
+        "registered_translation_unit_object_bytes": {}
+      },
+      "external": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3374248,
+          "ffprobe": 3163168,
+          "resident": 949968
+        },
+        "provider_archive_bytes": 7914,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/aura.o": 3912
+        }
+      },
+      "local": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3373816,
+          "ffprobe": 3158640,
+          "resident": 949536
+        },
+        "provider_archive_bytes": 7914,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/aura.o": 5360
+        }
+      }
+    },
+    "official": {
+      "stock": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3373760,
+          "ffprobe": 3158584,
+          "resident": 949480
+        },
+        "provider_archive_bytes": 0,
+        "registered_translation_unit_object_bytes": {}
+      },
+      "external": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3374248,
+          "ffprobe": 3163168,
+          "resident": 949968
+        },
+        "provider_archive_bytes": 7914,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/aura.o": 3912
+        }
+      },
+      "local": {
+        "unstripped_program_bytes": {
+          "ffmpeg": 3373816,
+          "ffprobe": 3158640,
+          "resident": 949536
+        },
+        "provider_archive_bytes": 7914,
+        "registered_translation_unit_object_bytes": {
+          "components/libavcodec/aura.o": 5360
+        }
+      }
+    }
+  },
+  "source_host_payload": "ffmpeg-bmp-aura2-registered-linux",
+  "decoded_planes": {
+    "frames": 2,
+    "width": 320,
+    "height": 180,
+    "pixel_format": "yuv422p",
+    "matched_active_bytes": 230400
+  },
+  "source_and_ownership_controls": {
+    "git": {
+      "ownership": {
+        "stock/shared": {
+          "open": 0,
+          "ret": 64,
+          "got": 1,
+          "calls": 1,
+          "live": 1,
+          "attached": 1,
+          "released": 1,
+          "changed": 1,
+          "packet": 0,
+          "padding": 0,
+          "active_output_bytes": 32
+        },
+        "stock/borrowed-padding": {
+          "open": 0,
+          "ret": 64,
+          "got": 1,
+          "calls": 1,
+          "live": 1,
+          "attached": 1,
+          "released": 1,
+          "changed": 1,
+          "packet": 0,
+          "padding": 1,
+          "active_output_bytes": 32
+        },
+        "local/shared": {
+          "open": 0,
+          "ret": 64,
+          "got": 1,
+          "calls": 1,
+          "live": 1,
+          "attached": 1,
+          "released": 1,
+          "changed": 1,
+          "packet": 0,
+          "padding": 0,
+          "active_output_bytes": 32
+        },
+        "local/borrowed-padding": {
+          "open": 0,
+          "ret": -1094995529,
+          "got": 0,
+          "calls": 1,
+          "live": 0,
+          "attached": 1,
+          "released": 1,
+          "changed": 0,
+          "packet": 0,
+          "padding": 0,
+          "active_output_bytes": 0
+        }
+      },
+      "changed_active_bytes_per_frame": [
+        113939,
+        113928
+      ],
+      "matched_inverse_bytes_per_transport": 230400
+    },
+    "official": {
+      "ownership": {
+        "stock/shared": {
+          "open": 0,
+          "ret": 64,
+          "got": 1,
+          "calls": 1,
+          "live": 1,
+          "attached": 1,
+          "released": 1,
+          "changed": 1,
+          "packet": 0,
+          "padding": 0,
+          "active_output_bytes": 32
+        },
+        "stock/borrowed-padding": {
+          "open": 0,
+          "ret": 64,
+          "got": 1,
+          "calls": 1,
+          "live": 1,
+          "attached": 1,
+          "released": 1,
+          "changed": 1,
+          "packet": 0,
+          "padding": 1,
+          "active_output_bytes": 32
+        },
+        "external/shared": {
+          "open": 0,
+          "ret": 64,
+          "got": 1,
+          "calls": 1,
+          "live": 1,
+          "attached": 1,
+          "released": 1,
+          "changed": 1,
+          "packet": 0,
+          "padding": 0,
+          "active_output_bytes": 32
+        },
+        "external/borrowed-padding": {
+          "open": 0,
+          "ret": -1094995529,
+          "got": 0,
+          "calls": 1,
+          "live": 0,
+          "attached": 1,
+          "released": 1,
+          "changed": 0,
+          "packet": 0,
+          "padding": 0,
+          "active_output_bytes": 0
+        }
+      },
+      "changed_active_bytes_per_frame": [
+        113939,
+        113928
+      ],
+      "matched_inverse_bytes_per_transport": 230400
+    }
+  }
+}

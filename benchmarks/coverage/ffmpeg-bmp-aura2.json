@@ -31,5 +31,58 @@
         "port-bmp"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-aura2",
+    "title": "Auravision Aura 2 registered packet and file decoding",
+    "source": "0b6c525f:ports/ffmpeg/results/aura2/resident.c",
+    "metrics": [
+      "AVCodec send/receive wall ns per packet",
+      "complete file and stdin wall ns",
+      "child CPU ns",
+      "max RSS bytes",
+      "active planar output bytes"
+    ],
+    "evidence": [
+      "0b6c525f:ports/ffmpeg/results/aura2/timing-results.json",
+      "0b6c525f:ports/ffmpeg/results/aura2/timing-plan.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/aura2/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/aura2/measurements.tsv"
+    ],
+    "cases": [],
+    "scope": "Two authentic 320\u00d7180 Aura 2 AVI frames, 230,400 independently decoded YUV422P bytes. Git compares its caller-local registration and the release compares its external registration with the native decoder.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-aura2"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-aura2-controls",
+    "source": "0b6c525f:ports/ffmpeg/results/aura2/frame_client.c",
+    "title": "Aura 2 borrowed-packet and delta-table observations",
+    "metrics": [
+      "borrowed padding changed",
+      "AVBufferRef attachments and releases",
+      "changed active bytes per film frame",
+      "complete source-intervention file and pipe output bytes"
+    ],
+    "evidence": [
+      "0b6c525f:ports/ffmpeg/results/aura2/qualified.json",
+      "0b6c525f:ports/ffmpeg/results/aura2/intervention.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/aura2/qualification.json"
+    ],
+    "cases": [],
+    "scope": "A registered 8\u00d72 synthetic frame checks the original borrowed-padding behavior, and both authentic 320\u00d7180 frames independently grade the actual offset-17 checked source intervention. These are correctness observations outside the process and packet clocks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/images/aura2/controls.py"
+      ]
+    }
   }
 ]
