@@ -1,9 +1,10 @@
+from contextlib import nullcontext
 import random
 import unittest
 from unittest.mock import patch
 
 from benchmarks.catalog import Case
-from benchmarks.measure import calibrate, median_interval, orders, summarize
+from benchmarks.measure import calibrate, median_interval, orders, sample, summarize
 
 
 class PairedSamples(unittest.TestCase):
@@ -45,6 +46,24 @@ class PairedSamples(unittest.TestCase):
         report = summarize(rows, ["after", "cpp"], calls=10, units=2)
         self.assertEqual(report["after_over"]["cpp"], {"median": 1, "interval95": None})
         self.assertEqual(report["ns_per_unit"]["after"], 5)
+
+    def test_zero_measured_block_restarts_the_whole_pairing_at_one_batch_size(self):
+        case = Case("query", "text", "early", "query", 1, 1, 64)
+        initial_seeds = set()
+
+        def run(arm, calls, seed):
+            if calls == 1 and seed != 123:
+                initial_seeds.add(seed)
+                if len(initial_seeds) == 2 and arm == "before":
+                    return 0, calls
+            return calls * 1_000_000, calls
+
+        product = {"arms": {"before": {}, "after": {}}}
+        with patch("benchmarks.measure.sample_drivers", return_value=nullcontext(run)):
+            result = sample(case, product, 4, 1.0, 123)
+        self.assertEqual(result["pilot"]["zero_sample_retries"][0]["block"], 1)
+        self.assertEqual(result["calls_per_sample"], 8)
+        self.assertEqual([row["checksum"] for row in result["samples"]], [8] * 4)
 
     def test_order_statistic_interval_keeps_95_percent_coverage(self):
         self.assertIsNone(median_interval([1, 2, 3, 4, 5]))

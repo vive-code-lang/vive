@@ -174,20 +174,32 @@ def calibrate(case, arms, run, sample_ms, seed):
 def sample(case, product, blocks, sample_ms, seed, isolated=False):
     start = time.perf_counter_ns()
     arms = list(product["arms"])
-    rng, rows = random.Random(seed), []
     stream = product.get("stream_samples", False) and not isolated
     with sample_drivers(product, case, stream) as run:
         for arm in arms:
             run(arm, 0, seed)
         calls, pilot = calibrate(case, arms, run, sample_ms, seed)
-        for order in orders(arms, blocks, rng):
-            block_seed = rng.getrandbits(63)
-            times, witnesses = {}, {}
-            for arm in order:
-                times[arm], witnesses[arm] = run(arm, calls, block_seed)
-            if len(set(witnesses.values())) != 1:
-                raise ValueError(f"{case.name}, seed {block_seed}: output checksums differ: {witnesses}")
-            rows.append({"seed": block_seed, "order": order, "ns": times, "checksum": witnesses["after"]})
+        limit = case.max_calls or calls * 8
+        while True:
+            rng, rows = random.Random(seed), []
+            for order in orders(arms, blocks, rng):
+                block_seed = rng.getrandbits(63)
+                times, witnesses = {}, {}
+                for arm in order:
+                    times[arm], witnesses[arm] = run(arm, calls, block_seed)
+                if len(set(witnesses.values())) != 1:
+                    raise ValueError(f"{case.name}, seed {block_seed}: output checksums differ: {witnesses}")
+                shortest = min(times.values())
+                if shortest <= 0:
+                    larger = min(calls * 8, limit)
+                    if shortest < 0 or larger == calls:
+                        raise ValueError(f"{case.name}, seed {block_seed}: no positive interval after {calls} calls: {times}")
+                    pilot.setdefault("zero_sample_retries", []).append({"calls": calls, "block": len(rows), "ns": times})
+                    calls = larger
+                    break
+                rows.append({"seed": block_seed, "order": order, "ns": times, "checksum": witnesses["after"]})
+            else:
+                break
     return {"calls_per_sample": calls, "units_per_call": case.units_per_call, "unit": case.unit,
             "wall_ms": (time.perf_counter_ns() - start) / 1_000_000,
             "driver_lifetime": "per-arm-per-case" if stream else "per-sample",
