@@ -80,5 +80,30 @@
         "port-volumedetect"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-blackframe",
+    "source": "work/2026-10-30/blackframe-f89-ffmpeg-blackframe",
+    "title": "Registered FFmpeg black-frame counting",
+    "metrics": [
+      "registered_pull_ns",
+      "frame_metadata",
+      "complete_forwarded_frame_bytes"
+    ],
+    "evidence": [
+      "bfe4da02659ef38a22495d21b57b2660229b08e1:ports/ffmpeg/avfilter/blackframe/blackframe.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/blackframe/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Six original registered graph geometries compare upstream C, the repaired C counter and the selected checked row, preserving complete output frames and metadata.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-blackframe"
+      ]
+    }
   }
 ]
