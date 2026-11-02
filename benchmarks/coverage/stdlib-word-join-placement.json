@@ -1,0 +1,38 @@
+[
+  {
+    "id": "stdlib-word-join-placement",
+    "title": "Allocating nested word joins under both historical link placements",
+    "source": "benchmarks/studies/stdlib/word_join_placement/run.py",
+    "metrics": [
+      "nanoseconds per complete join",
+      "paired elapsed ratios",
+      "child CPU and wall time",
+      "worker bytes and placement",
+      "marked guest instructions"
+    ],
+    "evidence": [
+      "290f9dade0b851b9747bf5333d5a03e33c66dae5:core/bench/slice-join/clock_products.py",
+      "64e489ec1c257df2f2e1e2a8c03e31c165387fcb:core/bench/slice-join/profile.py",
+      "benchmarks/studies/stdlib/word_join_placement/original-observations.json.gz",
+      "benchmarks/studies/stdlib/word_join_placement/single-word.patch"
+    ],
+    "cases": [],
+    "scope": "Construct the original rows and separator before timing the full allocating word join. Compare the checked library to its original 590a8fd1 predecessor, Clang++ and Rust 1.88.0 at both link placements. The seven bounded row distributions and original 65,536-word distributions use the same worker and independent digest.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/word_join_placement/run.py"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/word_join_placement/run.py",
+        "--events",
+        "regrade"
+      ]
+    }
+  }
+]

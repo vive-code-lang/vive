@@ -1,39 +1,10 @@
-import os
-from pathlib import Path
 import random
-import resource
+import sys
+from pathlib import Path
 from statistics import median
-import subprocess
-import time
-from model import MASK
 
-
-def busy(cpu):
-    if cpu is None: return None
-    line = next(l for l in Path("/proc/stat").read_text().splitlines() if l.startswith(f"cpu{cpu} "))
-    values = list(map(int, line.split()[1:]))
-    return sum(values[i] for i in (0, 1, 2, 5, 6, 7))
-
-
-def child_cpu():
-    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
-    return usage.ru_utime + usage.ru_stime
-
-
-def observe(args, executable, case, calls, gold):
-    start_busy, start_cpu = busy(args.sibling), child_cpu()
-    start = time.monotonic_ns()
-    proc = subprocess.Popen([executable, *map(str, case), str(calls)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    output, errors = proc.communicate()
-    wall = time.monotonic_ns() - start
-    cpu = round((child_cpu() - start_cpu) * 1e9)
-    end_busy = busy(args.sibling)
-    if proc.returncode or errors: raise RuntimeError((executable, proc.returncode, errors[-700:]))
-    checksum, elapsed = map(int, output.split())
-    if checksum != (gold * calls & MASK) or elapsed <= 0: raise RuntimeError((executable, case, checksum, gold))
-    return {"calls": calls, "digest_sum": checksum, "region_ns": elapsed, "child_cpu_ns": cpu,
-            "child_wall_ns": wall, "cpu_wall": cpu / wall, "sibling_before": start_busy,
-            "sibling_after": end_busy, "sibling_ticks": end_busy - start_busy if start_busy is not None else 0}
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from benchmarks.studies.stdlib.child_clock import busy, child_cpu, observe
 
 
 def measure(args, original, cases, programs, batches, cohort):

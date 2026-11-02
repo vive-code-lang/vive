@@ -1,0 +1,17 @@
+--- a/slice_join.vive
++++ b/slice_join.vive
+@@ -140,6 +140,14 @@
+   lt row count else done
+   eq row 0 -> open separator
+ separator:
++  eq gap 1 -> scalar_separator wide_separator
++scalar_separator:
++  slice.get scalar sep 0 else discard
++  ref.word item scalar
++  drop scalar
++  buffer.put dest item else discard
++  jump open
++wide_separator:
+   buffer.extend_from_slice dest sep else discard
+ open:
+   slice.get inner rows row else discard
