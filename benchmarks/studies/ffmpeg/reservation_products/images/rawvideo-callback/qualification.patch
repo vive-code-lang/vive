@@ -1,0 +1,242 @@
+diff --git a/ports/ffmpeg/results/rawcodec/actor.c b/ports/ffmpeg/results/rawcodec/actor.c
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/results/rawcodec/actor.c
+@@ -0,0 +1,132 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <unistd.h>
++#include "libavcodec/avcodec.h"
++#include "libavcodec/codec_internal.h"
++#include "libavutil/imgutils.h"
++#include "libavutil/pixdesc.h"
++
++enum { CAP = 65536, STEP = 4096 };
++typedef struct {
++    const char *mode;
++    AVBufferRef *input, *output;
++    int attached[2], released[2], calls;
++} Case;
++typedef struct { Case *test; AVBufferRef *owner; int output; } View;
++
++static int is(const Case *c, const char *name) { return !strcmp(c->mode, name); }
++static int borrowed(const Case *c) { return !strncmp(c->mode, "borrowed-", 9); }
++
++static void release_view(void *opaque, uint8_t *bytes)
++{
++    View *v = opaque;
++    v->test->released[v->output]++;
++    av_buffer_unref(&v->owner);
++    av_free(v);
++}
++
++static AVBufferRef *view(Case *c, AVBufferRef *owner, size_t length, int output, int readonly)
++{
++    View *v = av_mallocz(sizeof(*v));
++    if (!v) return NULL;
++    v->test = c;
++    v->output = output;
++    v->owner = av_buffer_ref(owner);
++    AVBufferRef *ref = v->owner ? av_buffer_create(owner->data, length, release_view, v, readonly ? AV_BUFFER_FLAG_READONLY : 0) : NULL;
++    if (ref) c->attached[output]++;
++    else { av_buffer_unref(&v->owner); av_free(v); }
++    return ref;
++}
++
++static int output(AVCodecContext *ctx, AVPacket *pkt, int flags)
++{
++    Case *c = ctx->opaque;
++    c->calls++;
++    if (is(c, "nomem")) return AVERROR(ENOMEM);
++    if (is(c, "empty-output")) return 0;
++    if (is(c, "default")) {
++        int ret = avcodec_default_get_encode_buffer(ctx, pkt, flags);
++        if (ret < 0) return ret;
++        AVBufferRef *owner = pkt->buf;
++        pkt->buf = view(c, owner, owner->size, 1, 0);
++        av_buffer_unref(&owner);
++        return pkt->buf ? 0 : AVERROR(ENOMEM);
++    }
++    AVBufferRef *backing = c->output;
++    int at = 5;
++    if (is(c, "active-output") || is(c, "borrowed-active")) { backing = c->input; at = STEP; }
++    if (is(c, "padding-output") || is(c, "borrowed-padding")) { backing = c->input; at = STEP - pkt->size - 2; }
++    if (is(c, "gap-output") || is(c, "borrowed-gap")) { backing = c->input; at = STEP + 256; }
++    size_t length = is(c, "short-output") ? at + pkt->size - 1 : backing->size;
++    pkt->buf = view(c, backing, length, 1, is(c, "readonly-output"));
++    pkt->data = backing->data + at;
++    return pkt->buf ? 0 : AVERROR(ENOMEM);
++}
++
++static void release_pages(void *base, uint8_t *bytes)
++{
++    munmap(base, 2 * (size_t)sysconf(_SC_PAGESIZE));
++}
++
++static int guard_output(AVCodecContext *ctx, AVPacket *pkt, int flags)
++{
++    Case *c = ctx->opaque;
++    c->calls++;
++    size_t page = sysconf(_SC_PAGESIZE);
++    uint8_t *mapping = mmap(NULL, 2*page, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
++    if (mapping == MAP_FAILED || mprotect(mapping + page, page, PROT_NONE)) return AVERROR(ENOMEM);
++    pkt->data = mapping + page - pkt->size;
++    pkt->buf = av_buffer_create(pkt->data, pkt->size, release_pages, mapping, 0);
++    return pkt->buf ? 0 : AVERROR(ENOMEM);
++}
++
++int main(int argc,char **argv)
++{
++    if (argc != 9) return 2;
++    enum AVPixelFormat fmt=av_get_pix_fmt(argv[1]);
++    int width=atoi(argv[3]),height=atoi(argv[4]);
++    Case c={.mode=argv[5]};
++    const AVCodec *codec=avcodec_find_encoder_by_name("rawvideo");
++    AVCodecContext *ctx=avcodec_alloc_context3(codec);
++    AVFrame *f=av_frame_alloc();AVPacket *pkt=av_packet_alloc(),*held=NULL;
++    c.input=av_buffer_alloc(CAP);c.output=av_buffer_alloc(CAP);
++    if(!ctx||!f||!pkt||!c.input||!c.output||fmt==AV_PIX_FMT_NONE) return 2;
++    memset(c.input->data,0xa5,CAP);memset(c.output->data,0x5a,CAP);
++    ctx->width=width;ctx->height=height;ctx->pix_fmt=fmt;ctx->time_base=(AVRational){1,25};ctx->thread_count=1;
++    if(strcmp(argv[2],"auto")) ctx->codec_tag=MKTAG(argv[2][0],argv[2][1],argv[2][2],argv[2][3]);
++    ctx->opaque=&c;ctx->get_encode_buffer=is(&c,"guard-output")?guard_output:output;
++    int opened=avcodec_open2(ctx,codec,NULL);if(opened<0){fprintf(stderr,"open=%d\n",opened);return 3;}
++    f->width=width;f->height=height;f->format=fmt;f->pts=23;f->duration=1;
++    const AVPixFmtDescriptor *desc=av_pix_fmt_desc_get(fmt);int row[4];
++    if(av_image_fill_linesizes(row,fmt,width)<0)return 4;
++    int last=0;
++    for(int i=0;i<4;i++){
++        int r=row[i],h=AV_CEIL_RSHIFT(height,(i==1||i==2)?desc->log2_chroma_h:0);
++        if(i==1 && (desc->flags&AV_PIX_FMT_FLAG_PAL)){r=AVPALETTE_SIZE;h=1;}
++        if(!r)continue;
++        int pitch=r+11;
++        if(strstr(c.mode,"negative"))pitch=-pitch;
++        if(strstr(c.mode,"overlapping"))pitch=pitch<0?-1:1;
++        if(strstr(c.mode,"zero"))pitch=0;
++        f->linesize[i]=pitch;
++        int begin=STEP+i*8192+(pitch<0?(h-1)*-pitch:0);f->data[i]=c.input->data+begin;
++        for(int y=0;y<h;y++)for(int x=0;x<r;x++)f->data[i][y*pitch+x]=(x*37+y*91+i*101+29)&255;
++        int high=begin+(pitch>0?(h-1)*pitch:0)+r;last=FFMAX(last,high);
++    }
++    if(!borrowed(&c)) f->buf[0]=view(&c,c.input,is(&c,"short-input")?last-1:CAP,0,0);
++    uint8_t *before=av_memdup(c.input->data,CAP);
++    int got=0,ret,tag=ctx->codec_tag,bits=ctx->bits_per_coded_sample;
++    if(!strcmp(argv[6],"direct"))ret=ffcodec(codec)->cb.encode(ctx,pkt,f,&got);
++    else { ret=avcodec_send_frame(ctx,f);if(ret>=0){ret=avcodec_receive_packet(ctx,pkt);got=ret>=0;} }
++    if(got)held=av_packet_clone(pkt);
++    int live=pkt->buf!=NULL;av_packet_free(&pkt);av_frame_free(&f);avcodec_free_context(&ctx);
++    if(held){if(fwrite(held->data,1,held->size,stdout)!=(size_t)held->size)return 5;av_packet_free(&held);}
++    int changed=memcmp(before,c.input->data,CAP)!=0;
++    for(int i=0;i<2;i++){FILE *file=fopen(argv[7+i],"wb");if(!file||fwrite(i?c.output->data:c.input->data,1,CAP,file)!=CAP)return 6;fclose(file);}
++    av_free(before);av_buffer_unref(&c.input);av_buffer_unref(&c.output);
++    fprintf(stderr,"receipt open=%d ret=%d got=%d calls=%d live=%d input=%d/%d output=%d/%d changed=%d tag=%08x bits=%d\n",opened,ret,got,c.calls,live,c.released[0],c.attached[0],c.released[1],c.attached[1],changed,(unsigned)tag,bits);
++    return c.released[0]==c.attached[0]&&c.released[1]==c.attached[1]?0:7;
++}
+diff --git a/ports/ffmpeg/results/rawcodec/grade.py b/ports/ffmpeg/results/rawcodec/grade.py
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/results/rawcodec/grade.py
+@@ -0,0 +1,100 @@
++"""Grade initially retained AVPacket bytes, native failures and two actual rawvideo tag changes."""
++import argparse
++import gzip
++import json
++import resource
++import subprocess
++from pathlib import Path
++
++
++FORMATS = [('yuyv422','yuv2'),('yuyv422','auto'),('rgba64be','b64a'),('rgba64be','auto'),
++           ('rgb24','auto'),('bgra','b64a'),('gray','yuv2'),('pal8','auto'),('monow','auto'),
++           ('yuv420p','auto'),('yuv422p10le','auto'),('gbrap','auto'),('nv12','auto')]
++NORMAL = ('default','negative','zero','overlapping','negative-overlapping','borrowed-input','borrowed-negative')
++FAULTS = ('nomem','empty-output','offset-output','short-output','readonly-output','short-input','active-output',
++          'padding-output','gap-output','guard-output','borrowed-active','borrowed-padding','borrowed-gap')
++
++
++def call(app, case, dest):
++    inp, out = dest/'last-input', dest/'last-output'
++    inp.unlink(missing_ok=True);out.unlink(missing_ok=True)
++    ret=subprocess.run([app,*map(str,case),inp,out],capture_output=True,timeout=20)
++    receipt=next((s.decode() for s in ret.stderr.splitlines() if s.startswith(b'receipt ')),None)
++    if ret.returncode==0:
++        assert receipt is not None,(case,ret.stderr)
++        fields=dict(item.split('=') for item in receipt.split()[1:])
++        for k in ('input','output'):
++            a,b=fields[k].split('/');assert a==b,(case,fields)
++    else:
++        fields=None
++    return ret.returncode,fields,ret.stdout,inp.read_bytes() if inp.exists() else None,out.read_bytes() if out.exists() else None
++
++
++def records(registered,out):
++    out.mkdir(parents=True)
++    normal=[(fmt,tag,w,h,mode,route) for fmt,tag in FORMATS for w,h in ((1,1),(5,3),(8,4),(17,9))
++            for mode in NORMAL for route in ('direct','public')]
++    faults=[(fmt,tag,5,3,mode,route) for fmt,tag in (FORMATS[0],FORMATS[2],FORMATS[7],FORMATS[9])
++            for mode in FAULTS for route in ('direct','public')]
++    summary={}; tape=[]
++    for i,case in enumerate(normal+faults):
++        actual={role:call(registered/role/'actor',case,out) for role in ('stock','checked','no-yuv2','no-b64a')}
++        stock,checked=actual['stock'],actual['checked'];ft,tag,w,h,mode,route=case
++        if i<len(normal):
++            assert stock==checked and checked[0]==0 and checked[1]['got']=='1', (case,stock[:2],checked[:2])
++        else:
++            assert checked[0]==0,(case,checked[:2]);fields=checked[1]
++            if fields['got']=='1':assert stock==checked,(case,stock[:2],checked[:2])
++            else:assert int(fields['ret'])<0 and fields['changed']=='0' and not checked[2],(case,fields)
++        for role,fmt,code in [('no-yuv2','yuyv422','yuv2'),('no-b64a','rgba64be','b64a')]:
++            enabled=(ft,tag)==(fmt,code) and checked[1]['got']=='1'
++            altered=actual[role]
++            assert altered[:2]==checked[:2] and (altered[2]!=checked[2])==enabled,(role,case,checked[:2],altered[:2])
++            if enabled:
++                reference=bytearray(altered[2]);pixels=w*h
++                if role=='no-yuv2':
++                    for b in range(1,2*pixels,2):reference[b]^=0x80
++                else:
++                    for b in range(0,8*pixels,8):reference[b:b+8]=reference[b+6:b+8]+reference[b:b+6]
++                assert checked[2]==reference,(role,case)
++            summary[role]=summary.get(role,0)+int(enabled)
++        row={'case':case,'source_signal':stock[0] if stock[0]<0 else 0,'source':stock[1],
++             'checked':checked[1], 'wire':checked[2].hex(),
++             'equal':stock==checked, 'different_yuv2':actual['no-yuv2'][2]!=checked[2],
++             'different_b64a':actual['no-b64a'][2]!=checked[2]}
++        tape.append(row)
++    (out/'graphs.json.gz').write_bytes(gzip.compress(json.dumps(tape).encode(),mtime=0))
++    summary.update(normal=len(normal),guarded=len(faults),native_signals=sum(r['source_signal']<0 for r in tape),
++                   different=sum(not r['equal'] for r in tape),checked_refused=sum(r['checked']['got']=='0' for r in tape))
++    return summary
++
++
++def films(registered,original,film,out):
++    saved={};report={}
++    for role,program in [('pristine',original),*((s,registered/s/'ffmpeg') for s in ('stock','checked','no-yuv2','no-b64a'))]:
++        per={}
++        for fmt,tag in [('yuyv422','yuv2'),('rgba64be','b64a'),('rgb24','auto'),('yuv420p','auto'),('gray','yuv2')]:
++            for width,height in ((16,10),(31,17)):
++                for route in ('file','pipe'):
++                    cmd=[program,'-nostdin','-v','error','-filter_threads','1','-threads','1','-i',film if route=='file' else 'pipe:0',
++                         '-map','0:v:0','-vf',f'scale={width}:{height}','-pix_fmt',fmt,'-c:v','rawvideo','-threads','1']
++                    if tag!='auto':cmd+=['-tag:v',tag]
++                    cmd+=['-f','rawvideo','-']
++                    run=subprocess.run(cmd,input=film.read_bytes() if route=='pipe' else None,capture_output=True,timeout=90,check=True)
++                    key=f'{fmt}-{tag}-{width}-{height}-{route}'
++                    if role=='pristine':saved[key]=run.stdout
++                    changed=run.stdout!=saved[key]
++                    assert changed==((role,fmt,tag) in [('no-yuv2','yuyv422','yuv2'),('no-b64a','rgba64be','b64a')]),(role,key)
++                    per[key]={'bytes':len(run.stdout),'differing':sum(a!=b for a,b in zip(run.stdout,saved[key],strict=True))}
++        report[role]=per
++    (out/'movies.json').write_text(json.dumps(report,indent=2)+'\n')
++    return {k:sum(v['differing']>0 for v in a.values()) for k,a in report.items()}
++
++
++if __name__=='__main__':
++    argument=argparse.ArgumentParser(description=__doc__)
++    for name in ('registered','original','film','out'):argument.add_argument(name,type=Path)
++    a=argument.parse_args();resource.setrlimit(resource.RLIMIT_CORE,(0,0))
++    result=records(a.registered,a.out);print(a.registered,result,flush=True)
++    result['movie_changes']=films(a.registered,a.original,a.film,a.out)
++    (a.out/'result.json').write_text(json.dumps(result,indent=2)+'\n');print(result,flush=True)

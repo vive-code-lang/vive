@@ -1,0 +1,230 @@
+{
+  "official": {
+    "stock": [
+      {
+        "size": "31:17",
+        "format": "rgb24",
+        "bytes": 4743,
+        "instructions": 8733
+      },
+      {
+        "size": "31:17",
+        "format": "yuyv422",
+        "bytes": 3264,
+        "instructions": 22455
+      },
+      {
+        "size": "31:17",
+        "format": "rgba64be",
+        "bytes": 12648,
+        "instructions": 28099
+      },
+      {
+        "size": "320:180",
+        "format": "rgb24",
+        "bytes": 518400,
+        "instructions": 79175
+      },
+      {
+        "size": "320:180",
+        "format": "yuyv422",
+        "bytes": 345600,
+        "instructions": 1614829
+      },
+      {
+        "size": "320:180",
+        "format": "rgba64be",
+        "bytes": 1382400,
+        "instructions": 2230587
+      },
+      {
+        "size": "1280:720",
+        "format": "rgb24",
+        "bytes": 8294400,
+        "instructions": 866901
+      },
+      {
+        "size": "1280:720",
+        "format": "yuyv422",
+        "bytes": 5529600,
+        "instructions": 25490946
+      },
+      {
+        "size": "1280:720",
+        "format": "rgba64be",
+        "bytes": 22118400,
+        "instructions": 55345995
+      }
+    ],
+    "checked": [
+      {
+        "size": "31:17",
+        "format": "rgb24",
+        "bytes": 4743,
+        "instructions": 10371
+      },
+      {
+        "size": "31:17",
+        "format": "yuyv422",
+        "bytes": 3264,
+        "instructions": 12732
+      },
+      {
+        "size": "31:17",
+        "format": "rgba64be",
+        "bytes": 12648,
+        "instructions": 28168
+      },
+      {
+        "size": "320:180",
+        "format": "rgb24",
+        "bytes": 518400,
+        "instructions": 80813
+      },
+      {
+        "size": "320:180",
+        "format": "yuyv422",
+        "bytes": 345600,
+        "instructions": 363712
+      },
+      {
+        "size": "320:180",
+        "format": "rgba64be",
+        "bytes": 1382400,
+        "instructions": 2060167
+      },
+      {
+        "size": "1280:720",
+        "format": "rgb24",
+        "bytes": 8294400,
+        "instructions": 868549
+      },
+      {
+        "size": "1280:720",
+        "format": "yuyv422",
+        "bytes": 5529600,
+        "instructions": 5447844
+      },
+      {
+        "size": "1280:720",
+        "format": "rgba64be",
+        "bytes": 22118400,
+        "instructions": 52582855
+      }
+    ]
+  },
+  "git": {
+    "stock": [
+      {
+        "size": "31:17",
+        "format": "rgb24",
+        "bytes": 4743,
+        "instructions": 8733
+      },
+      {
+        "size": "31:17",
+        "format": "yuyv422",
+        "bytes": 3264,
+        "instructions": 22455
+      },
+      {
+        "size": "31:17",
+        "format": "rgba64be",
+        "bytes": 12648,
+        "instructions": 28099
+      },
+      {
+        "size": "320:180",
+        "format": "rgb24",
+        "bytes": 518400,
+        "instructions": 79175
+      },
+      {
+        "size": "320:180",
+        "format": "yuyv422",
+        "bytes": 345600,
+        "instructions": 1614829
+      },
+      {
+        "size": "320:180",
+        "format": "rgba64be",
+        "bytes": 1382400,
+        "instructions": 2230587
+      },
+      {
+        "size": "1280:720",
+        "format": "rgb24",
+        "bytes": 8294400,
+        "instructions": 866901
+      },
+      {
+        "size": "1280:720",
+        "format": "yuyv422",
+        "bytes": 5529600,
+        "instructions": 25491198
+      },
+      {
+        "size": "1280:720",
+        "format": "rgba64be",
+        "bytes": 22118400,
+        "instructions": 55345995
+      }
+    ],
+    "checked": [
+      {
+        "size": "31:17",
+        "format": "rgb24",
+        "bytes": 4743,
+        "instructions": 10371
+      },
+      {
+        "size": "31:17",
+        "format": "yuyv422",
+        "bytes": 3264,
+        "instructions": 12732
+      },
+      {
+        "size": "31:17",
+        "format": "rgba64be",
+        "bytes": 12648,
+        "instructions": 28168
+      },
+      {
+        "size": "320:180",
+        "format": "rgb24",
+        "bytes": 518400,
+        "instructions": 80813
+      },
+      {
+        "size": "320:180",
+        "format": "yuyv422",
+        "bytes": 345600,
+        "instructions": 363712
+      },
+      {
+        "size": "320:180",
+        "format": "rgba64be",
+        "bytes": 1382400,
+        "instructions": 2059437
+      },
+      {
+        "size": "1280:720",
+        "format": "rgb24",
+        "bytes": 8294400,
+        "instructions": 868549
+      },
+      {
+        "size": "1280:720",
+        "format": "yuyv422",
+        "bytes": 5529600,
+        "instructions": 5447844
+      },
+      {
+        "size": "1280:720",
+        "format": "rgba64be",
+        "bytes": 22118400,
+        "instructions": 52559606
+      }
+    ]
+  }
+}
