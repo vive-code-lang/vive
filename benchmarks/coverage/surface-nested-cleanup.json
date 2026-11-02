@@ -1,0 +1,34 @@
+[
+  {
+    "id": "surface-nested-cleanup-source",
+    "source": "surface/authoring/resources/nested/count.py",
+    "title": "Nested cleanup clients with their shared provider",
+    "metrics": [
+      "source_tokens",
+      "source_token_comparison"
+    ],
+    "evidence": [
+      "783c0d500:surface/authoring/resources/nested/README.md",
+      "docs/spec/results/surface-nested-reproducible-counts.json",
+      "docs/spec/results/surface-nested-helper-counts.json"
+    ],
+    "cases": [],
+    "scope": "Recount the original, minimal and inferred Surface clients, handwritten/reviewed/factored Core clients, and the shared provider charged once in each treatment. The original selector also recounts the prior reviewed account with its six sources.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/source_accounts.py",
+        "nested"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/source_accounts.py",
+        "nested"
+      ]
+    }
+  }
+]

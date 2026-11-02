@@ -1,0 +1,35 @@
+[
+  {
+    "id": "surface-module-outcome-context",
+    "source": "surface/authoring/modules/outcome-reuse/count.py",
+    "title": "Modular outcome source, cold clients and checked dependency exchanges",
+    "metrics": [
+      "source_tokens",
+      "context_tokens",
+      "source_token_comparison"
+    ],
+    "evidence": [
+      "surface/authoring/modules/outcome-reuse/README.md",
+      "docs/spec/results/surface-outcome-reuse-selected-counts.json",
+      "docs/spec/results/surface-outcome-reuse-counts.json"
+    ],
+    "cases": [],
+    "scope": "The original checker measures eight actual dependency exchanges and both tokenizers, including requests, source, API, selected, reachable and expanded replies. One, two and eight clients retain unique-project and uncached source totals. --original also replays the four-control edition preceding the six-control selected account.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/source_accounts.py",
+        "outcomes"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/source_accounts.py",
+        "outcomes"
+      ]
+    }
+  }
+]
