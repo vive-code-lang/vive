@@ -129,5 +129,32 @@
         "recoder"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-exports-recoder-unification",
+    "source": "a096baad8:ports/ffmpeg/recode/driver.vive",
+    "title": "Pre- and post-unification native recoder artifacts",
+    "metrics": [
+      "generated_c_bytes",
+      "object_bytes",
+      "machine_text_bytes",
+      "complete_objects_equal",
+      "relocations_equal"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/export_artifacts/recoder/study.json",
+      "benchmarks/studies/ffmpeg/export_artifacts/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/issuers/b5df8260.json",
+      "benchmarks/studies/ffmpeg/reservation_products/issuers/c6014b6e.json"
+    ],
+    "cases": [],
+    "scope": "Issue the same original MPEG-4 recoder from both Core checkpoints, applying the original import-marker migration to the declaring modules for the later issuer. Compile both complete C exports with one Clang configuration and compare the complete ELF objects, machine text and relocations. The default uses the nominal-input source. --all includes both earlier forms.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/export_artifacts/recoder/pair.py"
+      ]
+    }
   }
 ]

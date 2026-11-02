@@ -8,6 +8,7 @@ These studies recover the source, Core compiler and native object from experimen
 | `ffmpeg-exports-disc-forwarding` | Blu-ray decode across four admitted ownership forms | `--all` selects all four exports |
 | `ffmpeg-exports-transcode-ergonomics` | All eleven original transcode forms | Each produces an optimized and a sanitized object |
 | `ffmpeg-exports-native-recoder` | Nominal-input MPEG-4 recoder | `--all` adds its single-owner and stream-gated source forms |
+| `ffmpeg-exports-recoder-unification` | Nominal-input recoder with both Core issuers | `--all` compares all three optimized ELF objects |
 | `ffmpeg-exports-resource-forms` | Six transcode forms | `--all` adds both remux generations and the encoder. Use `--workload encode` for the encoder alone |
 
 ```sh
@@ -24,3 +25,5 @@ The disc replays reproduced all 144 literal and 160 ownership observations with 
 The literal and forwarding source packs include the recovered experimental alternatives and the checked production forms. Two forwarding sketches failed admission and remain in the source accounting. The separate token receiver counts the original source bytes and both tokenizers. [Source cost](../authoring/release_source)
 
 The native recoder study issues `recode_mpeg4` with each source form's declaring modules. The first form uses one binding module. The gated and nominal-input forms use separate media and encoder grants. On M5 the complete emitted C matched all seven retained release, diagnostic and sanitizer copies at 42,275, 43,267 and 44,185 bytes across the three forms. [Recoder sources and original receipt](recoder/study.json)
+
+The unification study applies the original Core source migration, which removes the storage import from each declaring module. Clang 18 emitted the same 5,888-byte ELF object before and after unification for each source form, including its 2,096-byte machine-code section and relocations. The later issuer emitted 2,727 fewer C bytes per form. Run `./benchmarks/bench study ffmpeg-exports-recoder-unification --all` on Linux with Lean, Clang and GNU binutils. Pass `--sources` to reuse the shared FFmpeg issuer cache. [Measured source and object fields](qualification.json)

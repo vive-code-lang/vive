@@ -951,5 +951,83 @@
         "observer_ns": 60083500
       }
     }
+  },
+  "native_recoder_unification": {
+    "hardware": "Intel Xeon Platinum 8573C, Linux x86-64",
+    "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "issuers": {
+      "before": {
+        "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "source": "public Git"
+      },
+      "after": {
+        "revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+        "source": "public Git"
+      }
+    },
+    "quick_observer_ns": 533848160,
+    "full_observer_ns": 1443198792,
+    "rows": [
+      {
+        "variant": "single-owner",
+        "arms": {
+          "before": {
+            "generated_c_bytes": 41278,
+            "object_bytes": 5888,
+            "machine_text_bytes": 2096,
+            "storage_imports_removed": 0
+          },
+          "after": {
+            "generated_c_bytes": 38551,
+            "object_bytes": 5888,
+            "machine_text_bytes": 2096,
+            "storage_imports_removed": 1
+          }
+        },
+        "complete_objects_equal": true,
+        "machine_text_equal": true,
+        "relocations_equal": true
+      },
+      {
+        "variant": "stream-gated",
+        "arms": {
+          "before": {
+            "generated_c_bytes": 42198,
+            "object_bytes": 5888,
+            "machine_text_bytes": 2096,
+            "storage_imports_removed": 0
+          },
+          "after": {
+            "generated_c_bytes": 39471,
+            "object_bytes": 5888,
+            "machine_text_bytes": 2096,
+            "storage_imports_removed": 2
+          }
+        },
+        "complete_objects_equal": true,
+        "machine_text_equal": true,
+        "relocations_equal": true
+      },
+      {
+        "variant": "nominal-input",
+        "arms": {
+          "before": {
+            "generated_c_bytes": 43063,
+            "object_bytes": 5888,
+            "machine_text_bytes": 2096,
+            "storage_imports_removed": 0
+          },
+          "after": {
+            "generated_c_bytes": 40336,
+            "object_bytes": 5888,
+            "machine_text_bytes": 2096,
+            "storage_imports_removed": 2
+          }
+        },
+        "complete_objects_equal": true,
+        "machine_text_equal": true,
+        "relocations_equal": true
+      }
+    ]
   }
 }
