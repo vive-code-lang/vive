@@ -50,7 +50,7 @@ def main():
         root = Path(name)
         stem = root/'callgrind.out'
         cmd = ['valgrind','--tool=callgrind','--quiet','--callgrind-out-file='+str(stem)]
-        if args.scope == 'request':
+        if args.scope in ('request','instrument'):
             cmd.append('--instr-atstart=no')
         elif args.scope == 'toggles':
             cmd.append('--collect-atstart=no')

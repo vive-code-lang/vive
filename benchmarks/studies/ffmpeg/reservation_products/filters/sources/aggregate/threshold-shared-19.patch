@@ -1,0 +1,148 @@
+diff --git a/ports/ffmpeg/avfilter/threshold/native.patch b/ports/ffmpeg/avfilter/threshold/native.patch
+new file mode 100644
+index 000000000..9c2fc8a66
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/threshold/native.patch
+@@ -0,0 +1,142 @@
++--- a/libavfilter/vf_threshold.c
+++++ b/libavfilter/vf_threshold.c
++@@ -135,7 +135,11 @@
++         out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
++         if (!out)
++             return AVERROR(ENOMEM);
++-        av_frame_copy_props(out, in);
+++        ret = av_frame_copy_props(out, in);
+++        if (ret < 0) {
+++            av_frame_free(&out);
+++            return ret;
+++        }
++ 
++         td.out = out;
++         td.in = in;
++--- a/libavfilter/vf_threshold_init.h
+++++ b/libavfilter/vf_threshold_init.h
++@@ -26,6 +26,7 @@
++ 
++ #include "config.h"
++ #include "libavutil/attributes.h"
+++#include "libavutil/intreadwrite.h"
++ #include "threshold.h"
++ 
++ static void threshold8(const uint8_t *in, const uint8_t *threshold,
++@@ -48,29 +49,23 @@
++     }
++ }
++ 
++-static void threshold16(const uint8_t *iin, const uint8_t *tthreshold,
++-                        const uint8_t *ffirst, const uint8_t *ssecond,
++-                        uint8_t *oout,
+++static void threshold16(const uint8_t *in, const uint8_t *threshold,
+++                        const uint8_t *min, const uint8_t *max, uint8_t *out,
++                         ptrdiff_t ilinesize, ptrdiff_t tlinesize,
++                         ptrdiff_t flinesize, ptrdiff_t slinesize,
++-                        ptrdiff_t olinesize,
++-                        int w, int h)
+++                        ptrdiff_t olinesize, int w, int h)
++ {
++-    const uint16_t *in = (const uint16_t *)iin;
++-    const uint16_t *threshold = (const uint16_t *)tthreshold;
++-    const uint16_t *min = (const uint16_t *)ffirst;
++-    const uint16_t *max = (const uint16_t *)ssecond;
++-    uint16_t *out = (uint16_t *)oout;
++-
++     for (int y = 0; y < h; y++) {
++-        for (int x = 0; x < w; x++)
++-            out[x] = in[x] <= threshold[x] ? min[x] : max[x];
++-
++-        in        += ilinesize / 2;
++-        threshold += tlinesize / 2;
++-        min       += flinesize / 2;
++-        max       += slinesize / 2;
++-        out       += olinesize / 2;
+++        for (int x = 0; x < w; x++) {
+++            const ptrdiff_t off = (ptrdiff_t)x * 2;
+++            const uint8_t *selected = AV_RN16(in + off) <= AV_RN16(threshold + off) ? min : max;
+++            AV_WN16(out + off, AV_RN16(selected + off));
+++        }
+++        in        += ilinesize;
+++        threshold += tlinesize;
+++        min       += flinesize;
+++        max       += slinesize;
+++        out       += olinesize;
++     }
++ }
++ 
++--- a/libavfilter/x86/vf_threshold_init.c
+++++ b/libavfilter/x86/vf_threshold_init.c
++@@ -21,21 +21,36 @@
++ #include "libavutil/attributes.h"
++ #include "libavutil/cpu.h"
++ #include "libavutil/x86/cpu.h"
++-#include "libavfilter/threshold.h"
+++#include "libavfilter/vf_threshold_init.h"
++ 
++-#define THRESHOLD_FUNC(depth, opt) \
++-void ff_threshold##depth##_##opt(const uint8_t *in, const uint8_t *threshold,\
++-                                const uint8_t *min, const uint8_t *max,     \
++-                                uint8_t *out,                               \
++-                                ptrdiff_t ilinesize, ptrdiff_t tlinesize,   \
++-                                ptrdiff_t flinesize, ptrdiff_t slinesize,   \
++-                                ptrdiff_t olinesize,                        \
++-                                int w, int h);
+++#define THRESHOLD_ARGS                                                      \
+++    const uint8_t *in, const uint8_t *threshold,                            \
+++    const uint8_t *min, const uint8_t *max, uint8_t *out,                   \
+++    ptrdiff_t ilinesize, ptrdiff_t tlinesize, ptrdiff_t flinesize,          \
+++    ptrdiff_t slinesize, ptrdiff_t olinesize, int w, int h
++ 
++-THRESHOLD_FUNC(8, sse4)
++-THRESHOLD_FUNC(8, avx2)
++-THRESHOLD_FUNC(16, sse4)
++-THRESHOLD_FUNC(16, avx2)
+++#define PITCHES ilinesize, tlinesize, flinesize, slinesize, olinesize
+++
+++/* External frames may end at the last visible pixel. Give assembly only
+++ * complete vectors and handle the remaining pixels with the scalar kernel. */
+++#define THRESHOLD_FUNC(depth, opt, lanes)                                   \
+++void ff_threshold##depth##_##opt(THRESHOLD_ARGS);                           \
+++static void threshold##depth##_##opt(THRESHOLD_ARGS)                        \
+++{                                                                           \
+++    const int bulk = w & -(lanes);                                          \
+++    const ptrdiff_t off = (ptrdiff_t)bulk * (depth / 8);                    \
+++    if (bulk)                                                               \
+++        ff_threshold##depth##_##opt(in, threshold, min, max, out,           \
+++                                    PITCHES, bulk, h);                      \
+++    if (bulk != w)                                                          \
+++        threshold##depth(in + off, threshold + off, min + off, max + off,  \
+++                         out + off, PITCHES, w - bulk, h);                  \
+++}
+++
+++THRESHOLD_FUNC(8,  sse4, 16)
+++THRESHOLD_FUNC(8,  avx2, 32)
+++THRESHOLD_FUNC(16, sse4,  8)
+++THRESHOLD_FUNC(16, avx2, 16)
++ 
++ av_cold void ff_threshold_init_x86(ThresholdContext *s)
++ {
++@@ -43,17 +58,17 @@
++ 
++     if (s->depth == 8) {
++         if (EXTERNAL_SSE4(cpu_flags)) {
++-            s->threshold = ff_threshold8_sse4;
+++            s->threshold = threshold8_sse4;
++         }
++         if (EXTERNAL_AVX2_FAST(cpu_flags)) {
++-            s->threshold = ff_threshold8_avx2;
+++            s->threshold = threshold8_avx2;
++         }
++     } else if (s->depth == 16) {
++         if (EXTERNAL_SSE4(cpu_flags)) {
++-            s->threshold = ff_threshold16_sse4;
+++            s->threshold = threshold16_sse4;
++         }
++         if (EXTERNAL_AVX2_FAST(cpu_flags)) {
++-            s->threshold = ff_threshold16_avx2;
+++            s->threshold = threshold16_avx2;
++         }
++     }
++ }

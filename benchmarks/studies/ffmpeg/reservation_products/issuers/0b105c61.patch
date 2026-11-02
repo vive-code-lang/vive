@@ -1,0 +1,31 @@
+diff --git a/core/Vive/Values/Native/ZipMap.lean b/core/Vive/Values/Native/ZipMap.lean
+index cd559b2..b1f4ebf 100644
+--- a/core/Vive/Values/Native/ZipMap.lean
++++ b/core/Vive/Values/Native/ZipMap.lean
+@@ -287,12 +287,11 @@ def render? (p : Checked) (proc : CheckedProc) (place : Nat → String)
+     reads ++ cap ++ call ++ ["    const uint64_t value = in0;"] ++ check ++
+       writeElement spec.output (address inputs.length spec.output)
+   let scalar := ["  for (; i < count; ++i) {"] ++ element (fun i => place i ++ ".data") capture ++ ["  }"]
+-  -- Selects and moves keep the source lanes' width. Arithmetic maps retain the
+-  -- packed lowering's narrow differences and widened products.
+-  let selects := mapper.code.all fun
+-    | .step (.set ..) .. | .step (.select ..) .. | .ret true => true
+-    | _ => false
+-  let nativeLoop := selects && packed.any (fun shape => shape.fits && !shape.guardedCapture)
++  -- The packed analysis already proved this straight-line integer mapper succeeds
++  -- at every element. Give the compiler the same bounded scalar loop in an AVX2
++  -- function: it can select its native vector width without changing the baseline.
++  let nativeLoop := packed.any (fun shape => shape.fits && !shape.guardedCapture) &&
++    !(mapper.code.any fun | .step (.scalar ..) .. => true | _ => false)
+   let wideName := procedure proc.decl.name ++ "_avx2"
+   let nativeArgs := inputs.map (fun (_,i) => s!"const uint8_t *p{i}") ++
+     [s!"uint8_t *restrict p{inputs.length}", "size_t count"] ++ (if spec.capturesWord then ["uint64_t context"] else [])
+@@ -302,7 +301,7 @@ def render? (p : Checked) (proc : CheckedProc) (place : Nat → String)
+   let values := inputs.map (fun (_,i) => place i ++ ".data") ++ [dest ++ ".data", "count"] ++
+     (if spec.capturesWord then [capture] else [])
+   let wideCall := if !nativeLoop then [] else
+-    ["#ifdef VV_ZIP_AVX2", s!"  if (count >= {128 / spec.output.bytes} && __builtin_cpu_supports(\"avx2\")) " ++ "{",
++    ["#ifdef VV_ZIP_AVX2", s!"  if (count >= {32 / spec.output.bytes} && __builtin_cpu_supports(\"avx2\")) " ++ "{",
+      "    " ++ wideName ++ "(" ++ String.intercalate ", " values ++ ");",
+      s!"    {result} = {dest}.len; return true;", "  }", "#endif"]
+   let entry := ["if (" ++ String.intercalate " && " guards ++ ") {",

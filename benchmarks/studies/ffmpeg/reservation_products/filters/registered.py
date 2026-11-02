@@ -36,10 +36,13 @@ def compile_provider(study, args, spec, actor, dest):
         return project, package, None
     out = dest/'provider'
     script = ('from importlib import import_module; from pathlib import Path; import sys; '
-              'sys.path.insert(0, sys.argv[1]); import_module(sys.argv[2]).library('
-              'Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5], Path(sys.argv[6]))')
+              'sys.path.insert(0,sys.argv[1]); '
+              'args={"native":Path(sys.argv[4]),"cc":sys.argv[5],"core":Path(sys.argv[6]),'
+              '"runtime":Path(sys.argv[6])/"runtime"}; '
+              'import_module(sys.argv[2]).library(Path(sys.argv[3]),*(args[k] for k in sys.argv[7:]))')
+    order = spec.get('provider_arguments', ['native','cc','runtime'])
     command([sys.executable, '-I', '-c', script, project/'ports/ffmpeg', spec['module'], out,
-             native, args.cc, project/'core/runtime'], env=os.environ|{'VIVE_STDLIB':str(project/'core/std')})
+             native, args.cc, project/'core', *order], env=os.environ|{'VIVE_STDLIB':str(project/'core/std')})
     return project, package, out
 
 

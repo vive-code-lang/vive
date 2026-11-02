@@ -1,0 +1,2717 @@
+diff --git a/core/runtime/runtime.c b/core/runtime/runtime.c
+index d9400f966..39aaf50b6 100644
+--- a/core/runtime/runtime.c
++++ b/core/runtime/runtime.c
+@@ -1,6 +1,5 @@
+ #include "runtime.h"
+ #include "allocation.h"
+-#include <stdatomic.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <pthread.h>
+@@ -65,42 +64,6 @@ static void push(struct vive_node **head, uint64_t value) {
+     *head = node;
+ }
+ 
+-#if VIVE_OBSERVE
+-/* The closed service owns the journal until all its workers have joined. */
+-struct receipt {
+-    uint64_t bank, epoch;
+-    struct receipt *next;
+-};
+-static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+-static struct receipt *receipts;
+-static struct receipt **next_receipt = &receipts;
+-
+-void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+-    struct receipt *entry = malloc(sizeof *entry);
+-    if (!entry) _Exit(70);
+-    *entry = (struct receipt){bank, epoch, NULL};
+-    pthread_mutex_lock(&receipt_lock);
+-    *next_receipt = entry;
+-    next_receipt = &entry->next;
+-    pthread_mutex_unlock(&receipt_lock);
+-}
+-
+-void vive_collect_receipts(struct vive_row *rows, size_t count) {
+-    while (receipts) {
+-        struct receipt *entry = receipts;
+-        receipts = entry->next;
+-        for (size_t i = 0; i < count; ++i) {
+-            if (rows[i].bank == entry->bank) {
+-                push(&rows[i].receipts, entry->epoch);
+-                break;
+-            }
+-        }
+-        free(entry);
+-    }
+-    next_receipt = &receipts;
+-}
+-#endif
+-
+ static void discard(struct vive_node **head) {
+     while (*head) {
+         struct vive_node *node = *head;
+@@ -109,48 +72,26 @@ static void discard(struct vive_node **head) {
+     }
+ }
+ 
+-bool vive_heap_enabled(void) { return !fail_allocations; }
+-
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
++static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+         && count <= SIZE_MAX / sizeof(uint64_t);
+ }
+ 
+-void vive_issue(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    row->v.owner.epoch = row->next;
+-#endif
+-    row->next++;
+-}
+-
+-void vive_retire(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    push(&row->receipts, row->v.owner.epoch);
+-#endif
+-#if !VIVE_OBSERVE
+-    (void)row;
+-#endif
+-}
+-
+-void vive_init_private(struct vive_row *rows, size_t count) {
+-    static _Atomic uint64_t next = UINT64_C(1) << 63;
+-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+-    for (size_t i = 0; i < count; ++i)
+-        rows[i].bank = first + i;
+-}
+-
+ bool vive_allocate(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
++    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+     uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+     if (count && !cells) return false;
+     row->v.owner.cells = cells;
+     row->v.owner.length = count;
+-    vive_issue(row);
++#if VIVE_OBSERVE
++    row->v.owner.epoch = row->next;
++#endif
++    row->next++;
+     return true;
+ }
+ 
+ bool vive_grow(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count)) return false;
++    if (!allocation_allowed(row, count)) return false;
+     uint64_t old = row->v.owner.length;
+     if (count <= old) return true;
+     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
+@@ -163,7 +104,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
+ 
+ void vive_release(struct vive_row *row) {
+     free(row->v.owner.cells);
+-    vive_retire(row);
++#if VIVE_OBSERVE
++    push(&row->receipts, row->v.owner.epoch);
++#endif
+     row->v.word = 0;
+ }
+ 
+diff --git a/core/runtime/runtime.h b/core/runtime/runtime.h
+index 69250bd3e..8ceb7ad14 100644
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,41 +39,21 @@ static inline uint64_t vive_ctz(uint64_t word) {
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+ 
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+-
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+ bool vive_allocate(struct vive_row *row, uint64_t count);
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+new file mode 100644
+index 000000000..c8010f8de
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,410 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
++static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
++    if (start >= s->cap) return 0;
++    uint64_t n = s->cap - start;
++    if (n > 64) n = 64;
++    const unsigned char *used = s->used + start;
++    uint64_t mask = 0, i = 0;
++#ifdef VV_LITTLE_WORD
++    for (; i + 8 <= n; i += 8) {
++        uint64_t word;
++        memcpy(&word, used + i, sizeof(word));
++        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
++        mask |= byte << i;
++    }
++#endif
++    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
++    return mask;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+index c83510e8c..58cfa8bb6 100644
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@ bulk:
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..527a2219a 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -31,15 +33,6 @@ failed:
+   return err
+ end
+ 
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -58,23 +51,18 @@ network: bytes.write dst offset u32be value ?
+   return ok
+ end
+ 
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
+   return ok
+ end
+ 
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
+   eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
++little: bytes.write dst offset u64le value ?
+   return ok
+-network: bytes.write dst offset u16be bits ?
++network: bytes.write dst offset u64be value ?
+   return ok
+ end
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+index 6664cc56e..eb2a1d80d 100644
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,15 +1,5 @@
+ import byte_copy.vive
+ 
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+-
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+ private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
+@@ -118,21 +108,3 @@ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+diff --git a/ports/ffmpeg/avfilter/biquads/biquads.h b/ports/ffmpeg/avfilter/biquads/biquads.h
+index f73911afa..b905eb05c 100644
+--- a/ports/ffmpeg/avfilter/biquads/biquads.h
++++ b/ports/ffmpeg/avfilter/biquads/biquads.h
+@@ -46,25 +46,32 @@ bool vbi_timestamp(uint64_t, uint64_t, uint64_t);
+ bool vbi_ready(uint64_t);
+ 
+ #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+-bool vive_biquad_activate(uint64_t, uint64_t, uint64_t, uint64_t *);
+-bool vive_biquad_storage(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+-bool vive_biquad_uninit(uint64_t);
+-bool vive_biquad_formats(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+-bool vive_biquad_frequency(uint64_t, uint64_t, uint64_t, uint64_t *);
+-bool vive_biquad_channel(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_biquad_lowpass_activate(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_biquad_lowpass_storage(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_biquad_lowpass_uninit(uint64_t);
++bool vive_biquad_lowpass_formats(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_biquad_lowpass_frequency(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_biquad_lowpass_channel(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ bool vive_biquad_plane_copy(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
+ bool vive_biquad_plane_zero(uint8_t *, size_t, uint64_t, uint64_t);
+ bool vive_biquad_plane_slide(uint8_t *, size_t, uint64_t, uint64_t);
+-bool vive_biquad_command(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_biquad_lowpass_command(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++typedef bool BiquadPCMRow(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                            const uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t,
++                            uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++BiquadPCMRow vive_biquad_pcm_row_s16, vive_biquad_pcm_row_s32;
++BiquadPCMRow vive_biquad_pcm_fused_s16, vive_biquad_pcm_fused_s32;
++bool vive_biquad_pcm_machine(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_biquad_pcm_integer(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+ bool vive_biquad_di_f32(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+-                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ bool vive_biquad_normalize(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+-bool vive_biquad_transform(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_biquad_transform(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
+ bool vive_biquad_taps_f32(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+-bool vive_biquad_width(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_biquad_lowpass_width(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool vive_biquad_di_f64(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+-                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_frame(uint64_t, uint64_t, uint64_t, uint64_t *);
++                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_biquad_lowpass_frame(uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool vive_biquad_reverse(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ bool vive_biquad_section_f32(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                              const uint8_t *, size_t, const uint8_t *, size_t,
+@@ -72,27 +79,15 @@ bool vive_biquad_section_f32(const uint8_t *, size_t, uint8_t *, size_t, uint8_t
+ bool vive_biquad_section_f64(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                              const uint8_t *, size_t, const uint8_t *, size_t,
+                              uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_pass_coefficients(uint8_t *, size_t, uint8_t *, size_t,
+-                                  uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_band_coefficients(uint8_t *, size_t, uint8_t *, size_t,
+-                                  uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_allpass_coefficients(uint8_t *, size_t, uint8_t *, size_t,
+-                                     uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_equalizer_coefficients(uint8_t *, size_t, uint8_t *, size_t,
+-                                       uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_equalizer_zdf(uint8_t *, size_t, uint8_t *, size_t,
+-                              uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_user_taps(const uint8_t *, size_t, const uint8_t *, size_t,
+-                           uint8_t *, size_t, uint8_t *, size_t);
+-bool vive_biquad_shelf_beta(uint64_t, uint64_t *);
+-bool vive_biquad_shelf_one(uint8_t *, size_t, uint8_t *, size_t,
+-                          uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_shelf_two(uint8_t *, size_t, uint8_t *, size_t,
+-                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_shelf_zdf(uint8_t *, size_t, uint8_t *, size_t,
+-                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_biquad_tilt_gain(uint8_t *, size_t, uint64_t, uint64_t);
+-bool vive_biquad_pass_zdf(uint8_t *, size_t, uint8_t *, size_t,
+-                         uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_biquad_section_fused_f32(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                             const uint8_t *, size_t, const uint8_t *, size_t,
++                             uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_biquad_section_fused_f64(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                             const uint8_t *, size_t, const uint8_t *, size_t,
++                             uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_biquad_lowpass_coefficients(uint8_t *, size_t, uint8_t *, size_t,
++                                      uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_biquad_lowpass_zdf(uint8_t *, size_t, uint8_t *, size_t,
++                            uint64_t, uint64_t, uint64_t);
+ #endif
+ #endif
+diff --git a/ports/ffmpeg/avfilter/biquads/biquads_adapter.h b/ports/ffmpeg/avfilter/biquads/biquads_adapter.h
+index e622253a1..802fb554d 100644
+--- a/ports/ffmpeg/avfilter/biquads/biquads_adapter.h
++++ b/ports/ffmpeg/avfilter/biquads/biquads_adapter.h
+@@ -1,4 +1,5 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <biquads_contract.h>
+ #ifdef VIVE_BIQUADS_LOCAL
+ #if defined(__clang__)
+ #pragma float_control(precise, on, push)
+@@ -16,13 +17,71 @@
+ #endif
+ #include "libavutil/intfloat.h"
+ 
++#if ARCH_X86_64 || ARCH_AARCH64
++#include <fenv.h>
++#endif
++#if ARCH_X86_64
++#include <emmintrin.h>
++/* CVTT{SS,SD}2SI is defined on every bit pattern and follows the caller's
++ * MXCSR. This path also covers environments which refuse a checked FP root. */
++static uint64_t lowpass_pcm_x86_env(uint64_t bits, int width, int disabled, uint64_t *clipped)
++{
++    *clipped = 0;
++    if (!disabled) {
++        double value = width == 16 ? (double)av_int2float((uint32_t)bits) : av_int2double(bits);
++        int lo = width == 16 ? INT16_MIN : INT32_MIN;
++        int hi = width == 16 ? INT16_MAX : INT32_MAX;
++        if (value < lo || value > hi) {
++            *clipped = 1;
++            return (uint32_t)(value < lo ? lo : hi);
++        }
++    }
++    if (width == 16)
++        return (uint32_t)_mm_cvttss_si32(_mm_set_ss(av_int2float((uint32_t)bits)));
++    return (uint32_t)_mm_cvttsd_si32(_mm_set_sd(av_int2double(bits)));
++}
++#endif
++
++static int lowpass_pcm_integer(void *destination, int width, uint64_t bits,
++                              int disabled, int *clippings)
++{
++    uint64_t sample, clipped;
++    if (!vive_biquad_pcm_integer(bits, width, disabled, &sample, &clipped)) {
++#if ARCH_X86_64 || ARCH_AARCH64
++        uint64_t invalid;
++        if (vive_biquad_pcm_machine(bits, width, ARCH_AARCH64, &sample, &invalid)) {
++            clipped = 0;
++            if (invalid)
++                feraiseexcept(FE_INVALID);
++        } else {
++#if ARCH_X86_64
++            sample = lowpass_pcm_x86_env(bits, width, disabled, &clipped);
++#else
++            return 0;
++#endif
++        }
++#else
++        return 0;
++#endif
++    }
++    if (width == 16) {
++        uint16_t out = sample;
++        memcpy(destination, &out, sizeof(out));
++    } else {
++        uint32_t out = sample;
++        memcpy(destination, &out, sizeof(out));
++    }
++    *clippings += (int)clipped;
++    return 1;
++}
++
+ /* Preserve NaN payloads without raising a comparison exception. */
+-static bool pass_is_nan(double value)
++static bool lowpass_is_nan(double value)
+ {
+     return (av_double2int(value) & UINT64_C(0x7fffffffffffffff)) > UINT64_C(0x7ff0000000000000);
+ }
+ 
+-static bool pass_nonfinite_taps(const BiquadsContext *s, enum AVSampleFormat format)
++static bool lowpass_nonfinite_taps(const BiquadsContext *s, enum AVSampleFormat format)
+ {
+     for (int i = 0; i < 3; i++) {
+         if (format == AV_SAMPLE_FMT_FLTP) {
+@@ -45,26 +104,31 @@ static void biquad_di_vive(BiquadsContext *s, const void *input, void *output, i
+     if (!vive_biquad_di_f64(source, source ? bytes : 0, output, bytes, cache, 4 * sizeof(double),
+                             av_double2int(s->a_double[1]), av_double2int(s->a_double[2]),
+                             av_double2int(s->b_double[0]), av_double2int(s->b_double[1]),
+-                            av_double2int(s->b_double[2]), av_double2int(s->mix), disabled, HAVE_BIGENDIAN))
++                            av_double2int(s->b_double[2]), av_double2int(s->mix), disabled,
++                            HAVE_BIGENDIAN, s->vive_row_fused))
+         biquad_dbl(s, input, output, len, cache, clippings, disabled);
+ }
+ 
+-static void pass_section_vive(BiquadsContext *s, const void *input, void *output, int len,
++static void lowpass_section_vive(BiquadsContext *s, const void *input, void *output, int len,
+                                 void *cache, int *clippings, int disabled)
+ {
+     const uint8_t *source = input == output ? NULL : input;
+     size_t bytes = (size_t)len * s->block_align;
+     bool ok;
+-    if (s->block_align == sizeof(double))
+-        ok = vive_biquad_section_f64(source, source ? bytes : 0, output, bytes, cache, sizeof(double) * 4,
++    __typeof__(vive_biquad_section_f64) *row;
++    if (s->block_align == sizeof(double)) {
++        row = s->vive_row_fused ? vive_biquad_section_fused_f64 : vive_biquad_section_f64;
++        ok = row(source, source ? bytes : 0, output, bytes, cache, sizeof(double) * 4,
+                                     (const uint8_t *)s->a_double, sizeof(s->a_double),
+                                     (const uint8_t *)s->b_double, sizeof(s->b_double),
+                                     av_double2int(s->mix), disabled, s->transform_type, HAVE_BIGENDIAN);
+-    else
+-        ok = vive_biquad_section_f32(source, source ? bytes : 0, output, bytes, cache, sizeof(float) * 4,
++    } else {
++        row = s->vive_row_fused ? vive_biquad_section_fused_f32 : vive_biquad_section_f32;
++        ok = row(source, source ? bytes : 0, output, bytes, cache, sizeof(float) * 4,
+                                     (const uint8_t *)s->a_float, sizeof(s->a_float),
+                                     (const uint8_t *)s->b_float, sizeof(s->b_float),
+                                     av_float2int((float)s->mix), disabled, s->transform_type, HAVE_BIGENDIAN);
++    }
+     if (!ok)
+         s->native_filter(s, input, output, len, cache, clippings, disabled);
+ }
+@@ -77,25 +141,51 @@ static void biquad_di_f32_vive(BiquadsContext *s, const void *input, void *outpu
+     if (!vive_biquad_di_f32(source, source ? bytes : 0, output, bytes, cache, 4 * sizeof(float),
+                             av_float2int(s->a_float[1]), av_float2int(s->a_float[2]),
+                             av_float2int(s->b_float[0]), av_float2int(s->b_float[1]),
+-                            av_float2int(s->b_float[2]), av_float2int((float)s->mix), disabled, HAVE_BIGENDIAN))
++                            av_float2int(s->b_float[2]), av_float2int((float)s->mix), disabled,
++                            HAVE_BIGENDIAN, s->vive_row_fused))
+         biquad_flt(s, input, output, len, cache, clippings, disabled);
+ }
+ 
+-static int pass_width(BiquadsContext *s, int quality, double angle, double gain, double *out)
++static int lowpass_width(BiquadsContext *s, int quality, double angle, double gain, double *out)
+ {
+     uint64_t word;
+-    if (!vive_biquad_width(quality, s->width_type, av_double2int(angle), av_double2int(s->frequency),
++    if (!vive_biquad_lowpass_width(quality, s->width_type, av_double2int(angle), av_double2int(s->frequency),
+                                   av_double2int(s->width), av_double2int(gain), &word))
+         return 0;
+     *out = av_int2double(word);
+     return 1;
+ }
+ 
+-static bool pass_shelf_beta(double gain, double *beta)
++#if ARCH_X86_64 || ARCH_AARCH64
++static void lowpass_pcm_row(BiquadsContext *s, const void *input, void *output, int len,
++                            void *cache, int *clippings, int disabled)
+ {
+-    uint64_t bits;
+-    if (!vive_biquad_shelf_beta(av_double2int(gain), &bits))
+-        return false;
+-    *beta = av_int2double(bits);
+-    return true;
++    const uint8_t *source = input == output ? NULL : input;
++    size_t bytes = (size_t)len * s->block_align;
++    uint64_t count, invalid;
++    const bool fused = s->vive_row_fused == 1;
++    bool ok;
++    if (s->block_align == sizeof(int16_t)) {
++        __typeof__(&vive_biquad_pcm_row_s16) row = fused ? vive_biquad_pcm_fused_s16 : vive_biquad_pcm_row_s16;
++        ok = row(source, source ? bytes : 0, output, bytes, cache, 4 * sizeof(float),
++                                    (const uint8_t *)s->a_float, sizeof(s->a_float),
++                                    (const uint8_t *)s->b_float, sizeof(s->b_float),
++                                    av_float2int((float)s->mix), disabled, s->transform_type, HAVE_BIGENDIAN,
++                                    ARCH_AARCH64, &count, &invalid);
++    } else {
++        __typeof__(&vive_biquad_pcm_row_s32) row = fused ? vive_biquad_pcm_fused_s32 : vive_biquad_pcm_row_s32;
++        ok = row(source, source ? bytes : 0, output, bytes, cache, 4 * sizeof(double),
++                                    (const uint8_t *)s->a_double, sizeof(s->a_double),
++                                    (const uint8_t *)s->b_double, sizeof(s->b_double),
++                                    av_double2int(s->mix), disabled, s->transform_type, HAVE_BIGENDIAN,
++                                    ARCH_AARCH64, &count, &invalid);
++    }
++    if (!ok) {
++        s->native_filter(s, input, output, len, cache, clippings, disabled);
++        return;
++    }
++    *clippings += (int)count;
++    if (invalid)
++        feraiseexcept(FE_INVALID);
+ }
++#endif
+diff --git a/ports/ffmpeg/avfilter/biquads/channels.vive b/ports/ffmpeg/avfilter/biquads/channels.vive
+index 09fbdb0e7..a13e5d0c2 100644
+--- a/ports/ffmpeg/avfilter/biquads/channels.vive
++++ b/ports/ffmpeg/avfilter/biquads/channels.vive
+@@ -28,7 +28,7 @@ end
+ 
+ # Preserve the native forward pass, the all-channel cache snapshot, the
+ # second forward pass and the reverse pass, including the one-block delay.
+-proc biquad_channel in job:word selected:word same:word block:word eof:word samples:word delayed:word ok = err =
++proc biquad_lowpass_channel in job:word selected:word same:word block:word eof:word samples:word delayed:word ok = err =
+   locals tail:word twice:word
+   eq selected 0 -> bypass selected_channel
+ bypass:
+diff --git a/ports/ffmpeg/avfilter/biquads/contract.h b/ports/ffmpeg/avfilter/biquads/contract.h
+new file mode 100644
+index 000000000..c5e30bf3a
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/biquads/contract.h
+@@ -0,0 +1,37 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_BIQUADS_CONTRACT_H
++#define VIVE_BIQUADS_CONTRACT_H
++#if defined(__FMA__) || defined(__ARM_FEATURE_FMA) || defined(__aarch64__)
++#include <fenv.h>
++#include "libavutil/thread.h"
++
++static AVOnce biquad_contract_once = AV_ONCE_INIT;
++static int biquad_contract32 = -1, biquad_contract64 = -1;
++static void biquad_detect_contract(void)
++{
++    static const volatile float af = 0x1.000002p0f, bf = 0x1.fffffcp-1f, cf = -1.0f;
++    static const volatile double ad = 0x1.0000000000001p0, bd = 0x1.ffffffffffffep-1, cd = -1.0;
++    fenv_t saved;
++    if (feholdexcept(&saved) == 0) {
++        if (fesetround(FE_TONEAREST) == 0) {
++            volatile float rf = cf + af * bf;
++            volatile double rd = cd + ad * bd;
++            biquad_contract32 = rf != 0.0f;
++            biquad_contract64 = rd != 0.0;
++        }
++        fesetenv(&saved);
++    }
++}
++static int biquad_native_contract(int wide)
++{
++    ff_thread_once(&biquad_contract_once, biquad_detect_contract);
++    return wide ? biquad_contract64 : biquad_contract32;
++}
++#else
++static int biquad_native_contract(int wide)
++{
++    (void)wide;
++    return 0;
++}
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/biquads/direct.vive b/ports/ffmpeg/avfilter/biquads/direct.vive
+index eb43b9753..bb5a060a5 100644
+--- a/ports/ffmpeg/avfilter/biquads/direct.vive
++++ b/ports/ffmpeg/avfilter/biquads/direct.vive
+@@ -1,10 +1,19 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg's direct form I, with its original pair and final singleton order.
+-import sample_io.vive
++import ../../../../core/std/byte_io.vive
+ import finite.vive
+ 
+-private proc di_sum in x:f64 bx:f64 y:f64 by:f64 z:f64 bz:f64 u:f64 au:f64 v:f64 av:f64 result?:f64 ok = result err =
++private proc di_sum in x:f64 bx:f64 y:f64 by:f64 z:f64 bz:f64 u:f64 au:f64 v:f64 av:f64 fused:word result?:f64 ok = result err =
+   locals term:f64
++  eq fused 1 -> contract separate
++contract:
++  fp.mul result y by
++  fp.fma result x bx result
++  fp.fma result z bz result
++  fp.fma result u au result
++  fp.fma result v av result
++  return ok
++separate:
+   fp.mul result x bx
+   fp.mul term y by
+   fp.add result result term
+@@ -25,11 +34,18 @@ copy: call read_u64_order src at big raw ?
+   return ok
+ end
+ 
+-private proc di_output in dst:mutbytes at:word big:word disabled:word raw:word x:f64 y:f64 wet:f64 dry:f64 ok = err =
++private proc di_output in dst:mutbytes at:word big:word disabled:word raw:word x:f64 y:f64 wet:f64 dry:f64 fused:word ok = err =
+   locals result:f64 term:f64 bits:word
++  eq fused 1 -> contract separate
++contract:
++  fp.mul term x dry
++  fp.fma result y wet term
++  jump publish
++separate:
+   fp.mul result y wet
+   fp.mul term x dry
+   fp.add result result term
++publish:
+   fp.bits bits result
+   select.eq bits disabled 0 bits raw
+   call write_u64_order dst at big bits ?
+@@ -38,8 +54,9 @@ end
+ 
+ # An empty source selects an in-place plane. A separate source and destination
+ # must cover the same complete samples. These checks precede every store.
+-proc biquad_di_f64 in src:bytes dst:mutbytes cache:mutbytes a1bits:word a2bits:word b0bits:word b1bits:word b2bits:word mix:word disabled:word big:word ok = err =
++proc biquad_di_f64 in src:bytes dst:mutbytes cache:mutbytes a1bits:word a2bits:word b0bits:word b1bits:word b2bits:word mix:word disabled:word big:word fused:word ok = err =
+   locals n:word separate:word at:word tail:word raw:word bits:word a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 wet:f64 dry:f64 i1:f64 i2:f64 o1:f64 o2:f64 x:f64 y:f64
++  le fused 1 ?
+   bytes.len n dst
+   and raw n 7
+   eq raw 0 ?
+@@ -80,8 +97,8 @@ pair_body:
+   drop raw
+   call di_read src dst separate at big raw ?
+   fp.from_bits x raw
+-  call di_sum i2 b2 i1 b1 x b0 o2 a2 o1 a1 y ?
+-  call di_output dst at big disabled raw x y wet dry ?
++  call di_sum i2 b2 i1 b1 x b0 o2 a2 o1 a1 fused y ?
++  call di_output dst at big disabled raw x y wet dry fused ?
+   fp.from_bits i2 raw
+   fp.bits bits y
+   fp.from_bits o2 bits
+@@ -90,8 +107,8 @@ pair_body:
+   drop y
+   call di_read src dst separate at big raw ?
+   fp.from_bits x raw
+-  call di_sum i1 b2 i2 b1 x b0 o1 a2 o2 a1 y ?
+-  call di_output dst at big disabled raw x y wet dry ?
++  call di_sum i1 b2 i2 b1 x b0 o1 a2 o2 a1 fused y ?
++  call di_output dst at big disabled raw x y wet dry fused ?
+   fp.from_bits i1 raw
+   fp.bits bits y
+   fp.from_bits o1 bits
+@@ -104,8 +121,8 @@ single:
+   drop raw
+   call di_read src dst separate at big raw ?
+   fp.from_bits x raw
+-  call di_sum x b0 i1 b1 i2 b2 o1 a1 o2 a2 y ?
+-  call di_output dst at big disabled raw x y wet dry ?
++  call di_sum x b0 i1 b1 i2 b2 o1 a1 o2 a2 fused y ?
++  call di_output dst at big disabled raw x y wet dry fused ?
+   fp.bits bits i1
+   fp.from_bits i2 bits
+   fp.from_bits i1 raw
+diff --git a/ports/ffmpeg/avfilter/biquads/direct32.vive b/ports/ffmpeg/avfilter/biquads/direct32.vive
+index b051211db..860114f52 100644
+--- a/ports/ffmpeg/avfilter/biquads/direct32.vive
++++ b/ports/ffmpeg/avfilter/biquads/direct32.vive
+@@ -5,8 +5,17 @@ import finite.vive
+ # The settled history is newest/older for both the input and output. A complete
+ # pair uses the oldest-to-newest dot product for each sample. The final odd
+ # singleton starts at the newest input, as in FFmpeg's native unrolled loop.
+-private proc di32_sum in x:f32 bx:f32 y:f32 by:f32 z:f32 bz:f32 u:f32 au:f32 v:f32 av:f32 out?:f32 ok = out err =
++private proc di32_sum in x:f32 bx:f32 y:f32 by:f32 z:f32 bz:f32 u:f32 au:f32 v:f32 av:f32 fused:word out?:f32 ok = out err =
+   locals p:f32
++  eq fused 1 -> contract separate
++contract:
++  fp.mul out y by
++  fp.fma out x bx out
++  fp.fma out z bz out
++  fp.fma out u au out
++  fp.fma out v av out
++  return ok
++separate:
+   fp.mul out x bx
+   fp.mul p y by
+   fp.add out out p
+@@ -19,8 +28,9 @@ private proc di32_sum in x:f32 bx:f32 y:f32 by:f32 z:f32 bz:f32 u:f32 au:f32 v:f
+   return ok
+ end
+ 
+-proc biquad_di_f32 in src:bytes dst:mutbytes cache:mutbytes ab1:word ab2:word bb0:word bb1:word bb2:word mix:word disabled:word big:word ok = err =
++proc biquad_di_f32 in src:bytes dst:mutbytes cache:mutbytes ab1:word ab2:word bb0:word bb1:word bb2:word mix:word disabled:word big:word fused:word ok = err =
+   locals n:word separate:word at:word tail:word stage:word raw:word a1:f32 a2:f32 b0:f32 b1:f32 b2:f32 wet:f32 dry:f32 i1:f32 i2:f32 o1:f32 o2:f32 x:f32 y:f32 m:f32 term:f32
++  le fused 1 ?
+   bytes.len n dst
+   and stage n 3
+   eq stage 0 ?
+@@ -69,14 +79,21 @@ calculate:
+   fp.from_bits x raw ?
+   lt at tail -> pair singleton
+ pair:
+-  call di32_sum i2 b2 i1 b1 x b0 o2 a2 o1 a1 y ?
++  call di32_sum i2 b2 i1 b1 x b0 o2 a2 o1 a1 fused y ?
+   jump store
+ singleton:
+-  call di32_sum x b0 i1 b1 i2 b2 o1 a1 o2 a2 y ?
++  call di32_sum x b0 i1 b1 i2 b2 o1 a1 o2 a2 fused y ?
+ store:
++  eq fused 1 -> contract separate_mix
++contract:
++  fp.mul term x dry
++  fp.fma m y wet term
++  jump publish
++separate_mix:
+   fp.mul m y wet
+   fp.mul term x dry
+   fp.add m m term
++publish:
+   fp.bits stage m
+   select.eq stage disabled 0 stage raw
+   call write_u32_order dst at big stage ?
+diff --git a/ports/ffmpeg/avfilter/biquads/finite.vive b/ports/ffmpeg/avfilter/biquads/finite.vive
+index 414d5cd47..3991551a9 100644
+--- a/ports/ffmpeg/avfilter/biquads/finite.vive
++++ b/ports/ffmpeg/avfilter/biquads/finite.vive
+@@ -1,9 +1,9 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+-import sample_io.vive
++import ../../../../core/std/byte_io.vive
+ 
+ # Different native builds choose different NaN payloads when both operands
+ # are NaNs. Check the active samples and histories before modifying either.
+-private proc finite_span in data:bytes length:word stride:word big:word ok = err =
++proc biquad_finite_span in data:bytes length:word stride:word big:word ok = err =
+   locals at:word bits:word
+   set at 0
+   eq stride 8 -> wide narrow
+@@ -30,11 +30,11 @@ end
+ 
+ proc biquad_finite_row in src:bytes dst:bytes cache:bytes samples:word history:word stride:word big:word ok = err =
+   locals separate:word
+-  call finite_span cache history stride big ?
++  call biquad_finite_span cache history stride big ?
+   bytes.len separate src
+   eq separate 0 -> inplace copy
+-inplace: call finite_span dst samples stride big ?
++inplace: call biquad_finite_span dst samples stride big ?
+   return ok
+-copy: call finite_span src samples stride big ?
++copy: call biquad_finite_span src samples stride big ?
+   return ok
+ end
+diff --git a/ports/ffmpeg/avfilter/biquads/frame_io.h b/ports/ffmpeg/avfilter/biquads/frame_io.h
+new file mode 100644
+index 000000000..d69b0631c
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/biquads/frame_io.h
+@@ -0,0 +1,360 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static AVFilterLink *vbi_link(uint64_t link)
++{
++    return (AVFilterLink *)(uintptr_t)link;
++}
++static AVFrame *vbi_frame(uint64_t frame)
++{
++    return (AVFrame *)(uintptr_t)frame;
++}
++
++bool vbi_bypass(uint64_t link, uint64_t *flag)
++{
++    BiquadsContext *s = vbi_link(link)->dst->priv;
++    *flag = s->bypass;
++    return true;
++}
++
++bool vbi_layout(uint64_t link, uint64_t *why)
++{
++    AVFilterLink *in = vbi_link(link);
++    BiquadsContext *s = in->dst->priv;
++    int ret = av_channel_layout_copy(&s->ch_layout, &in->ch_layout);
++    if (ret < 0) {
++        *why = -(int64_t)ret;
++        return false;
++    }
++    if (strcmp(s->ch_layout_str, "all"))
++        av_channel_layout_from_string(&s->ch_layout, s->ch_layout_str);
++    return true;
++}
++
++bool vbi_geometry(uint64_t link, uint64_t input, uint64_t *writable, uint64_t *block)
++{
++    BiquadsContext *s = vbi_link(link)->dst->priv;
++    *writable = av_frame_is_writable(vbi_frame(input));
++    *block = s->block_samples;
++    return true;
++}
++
++bool vbi_output_new(uint64_t link, uint64_t input, uint64_t block, uint64_t *output, uint64_t *why)
++{
++    AVFrame *in = vbi_frame(input);
++    AVFrame *out = ff_get_audio_buffer(vbi_link(link)->dst->outputs[0], block ? (int)block : in->nb_samples);
++    if (!out) {
++        *why = -(int64_t)AVERROR(ENOMEM);
++        return false;
++    }
++    av_frame_copy_props(out, in);
++    *output = (uintptr_t)out;
++    return true;
++}
++
++bool vbi_release(uint64_t raw)
++{
++    AVFrame *frame = vbi_frame(raw);
++    av_frame_free(&frame);
++    return true;
++}
++
++bool vbi_forward(uint64_t link, uint64_t raw, uint64_t *why)
++{
++    *why = -(int64_t)ff_filter_frame(vbi_link(link)->dst->outputs[0], vbi_frame(raw));
++    return true;
++}
++
++bool vbi_channels(uint64_t link, uint64_t input, uint64_t output, uint64_t eof, uint64_t *empty)
++{
++    AVFilterContext *ctx = vbi_link(link)->dst;
++    AVFilterLink *out = ctx->outputs[0];
++    BiquadsContext *s = ctx->priv;
++    ThreadData td = { vbi_frame(input), vbi_frame(output), (int)eof };
++    *empty = s->pts == AV_NOPTS_VALUE;
++    ff_filter_execute(ctx, filter_channel, &td, NULL,
++                      FFMIN(out->ch_layout.nb_channels, ff_filter_get_nb_threads(ctx)));
++    for (int ch = 0; ch < out->ch_layout.nb_channels; ch++) {
++        if (s->clip[ch] > 0)
++            av_log(ctx, AV_LOG_WARNING, "Channel %d clipping %d times. Please reduce gain.\n", ch, s->clip[ch]);
++        s->clip[ch] = 0;
++    }
++    return true;
++}
++
++bool vbi_timestamp(uint64_t link, uint64_t input, uint64_t output)
++{
++    BiquadsContext *s = vbi_link(link)->dst->priv;
++    AVFrame *in = vbi_frame(input), *out = vbi_frame(output);
++    int length = in->nb_samples;
++    int64_t pts = in->pts;
++    out->pts = s->pts;
++    out->nb_samples = s->nb_samples;
++    s->pts = pts;
++    s->nb_samples = length;
++    return true;
++}
++
++bool vbi_ready(uint64_t link)
++{
++    ff_filter_set_ready(vbi_link(link)->dst, 10);
++    return true;
++}
++
++/* Preserve the three original libm evaluations. */
++bool vbi_sine(uint64_t x, uint64_t *bits)
++{
++    *bits = av_double2int(sin(av_int2double(x)));
++    return true;
++}
++bool vbi_square_root(uint64_t x, uint64_t *bits)
++{
++    *bits = av_double2int(sqrt(av_int2double(x)));
++    return true;
++}
++bool vbi_sinh(uint64_t x, uint64_t *bits)
++{
++    *bits = av_double2int(sinh(av_int2double(x)));
++    return true;
++}
++
++bool vbi_output_status(uint64_t link, uint64_t *code)
++{
++    *code = (int64_t)ff_outlink_get_status(vbi_link(link)->dst->outputs[0]);
++    return true;
++}
++
++bool vbi_stop_input(uint64_t link, uint64_t code)
++{
++    ff_inlink_set_status(vbi_link(link), (int64_t)code);
++    return true;
++}
++
++bool vbi_take_input(uint64_t link, uint64_t block, uint64_t *raw, uint64_t *why)
++{
++    AVFrame *frame = NULL;
++    int ret = block ? ff_inlink_consume_samples(vbi_link(link), block, block, &frame)
++                    : ff_inlink_consume_frame(vbi_link(link), &frame);
++    if (ret < 0) {
++        *why = -(int64_t)ret;
++        return false;
++    }
++    *raw = (uintptr_t)frame;
++    return true;
++}
++
++bool vbi_queued(uint64_t link, uint64_t *samples)
++{
++    *samples = ff_inlink_queued_samples(vbi_link(link));
++    return true;
++}
++
++bool vbi_input_status(uint64_t link, uint64_t *code, uint64_t *pts)
++{
++    int raw_status;
++    int64_t raw_pts;
++    if (!ff_inlink_acknowledge_status(vbi_link(link), &raw_status, &raw_pts))
++        return false;
++    *code = (int64_t)raw_status;
++    *pts = raw_pts;
++    return true;
++}
++
++bool vbi_drain_input(uint64_t link, uint64_t block, uint64_t *raw, uint64_t *why)
++{
++    AVFrame *frame = ff_get_audio_buffer(vbi_link(link)->dst->outputs[0], block);
++    if (!frame) {
++        *why = -(int64_t)AVERROR(ENOMEM);
++        return false;
++    }
++    *raw = (uintptr_t)frame;
++    return true;
++}
++
++bool vbi_publish_status(uint64_t link, uint64_t code, uint64_t pts)
++{
++    ff_outlink_set_status(vbi_link(link)->dst->outputs[0], (int64_t)code, (int64_t)pts);
++    return true;
++}
++
++bool vbi_output_wanted(uint64_t link)
++{
++    return ff_outlink_frame_wanted(vbi_link(link)->dst->outputs[0]);
++}
++
++bool vbi_request_input(uint64_t link)
++{
++    ff_inlink_request_frame(vbi_link(link));
++    return true;
++}
++
++static AVFrame **vbi_slot(BiquadsContext *s, uint64_t slot)
++{
++    return slot < 2 ? &s->cache[slot] : &s->block[slot - 2];
++}
++
++bool vbi_ensure_frame(uint64_t link, uint64_t slot, uint64_t samples)
++{
++    AVFilterLink *out = vbi_link(link);
++    BiquadsContext *s = out->src->priv;
++    AVFrame **frame = vbi_slot(s, slot);
++    if (!*frame)
++        *frame = ff_get_audio_buffer(out, samples);
++    return *frame != NULL;
++}
++
++bool vbi_ensure_clips(uint64_t link)
++{
++    AVFilterLink *out = vbi_link(link);
++    BiquadsContext *s = out->src->priv;
++    if (!s->clip)
++        s->clip = av_calloc(out->ch_layout.nb_channels, sizeof(*s->clip));
++    return s->clip != NULL;
++}
++
++bool vbi_silence(uint64_t link, uint64_t slot)
++{
++    BiquadsContext *s = vbi_link(link)->src->priv;
++    AVFrame *frame = *vbi_slot(s, slot);
++    av_samples_set_silence(frame->extended_data, 0, frame->nb_samples, frame->ch_layout.nb_channels, frame->format);
++    return true;
++}
++
++bool vbi_drop_slot(uint64_t ctx, uint64_t slot)
++{
++    BiquadsContext *s = ((AVFilterContext *)(uintptr_t)ctx)->priv;
++    av_frame_free(vbi_slot(s, slot));
++    return true;
++}
++
++bool vbi_drop_clips(uint64_t ctx)
++{
++    BiquadsContext *s = ((AVFilterContext *)(uintptr_t)ctx)->priv;
++    av_freep(&s->clip);
++    return true;
++}
++
++bool vbi_drop_layout(uint64_t ctx)
++{
++    BiquadsContext *s = ((AVFilterContext *)(uintptr_t)ctx)->priv;
++    av_channel_layout_uninit(&s->ch_layout);
++    return true;
++}
++/* FFmpeg's original ordered comparisons can raise FE_INVALID on a quiet
++ * NaN frequency. Inlining into the caller-local export let Clang fold the
++ * comparisons into a quiet test. Keep the native operation at its own boundary. */
++av_noinline bool vbi_invalid_frequency(uint64_t angle, uint64_t *invalid)
++{
++    double w0 = av_int2double(angle);
++    *invalid = w0 > M_PI || w0 <= 0.;
++    return true;
++}
++
++bool vbi_formats(uint64_t ctx, uint64_t input, uint64_t output, uint64_t mask, uint64_t *why)
++{
++    static const enum AVSampleFormat choices[] = {
++        AV_SAMPLE_FMT_S16P, AV_SAMPLE_FMT_S32P, AV_SAMPLE_FMT_FLTP, AV_SAMPLE_FMT_DBLP
++    };
++    enum AVSampleFormat formats[5];
++    unsigned size = 0;
++    for (unsigned i = 0; i < FF_ARRAY_ELEMS(choices); i++)
++        if (mask & (1U << i))
++            formats[size++] = choices[i];
++    formats[size] = AV_SAMPLE_FMT_NONE;
++    *why = -(int64_t)ff_set_sample_formats_from_list2((const AVFilterContext *)(uintptr_t)ctx,
++                    (AVFilterFormatsConfig **)(uintptr_t)input, (AVFilterFormatsConfig **)(uintptr_t)output, formats);
++    return true;
++}
++
++bool vbi_apply_command(uint64_t ctx, uint64_t cmd, uint64_t args, uint64_t out,
++                       uint64_t len, uint64_t flags, uint64_t *why)
++{
++    *why = -(int64_t)ff_filter_process_command((AVFilterContext *)(uintptr_t)ctx,
++                    (const char *)(uintptr_t)cmd, (const char *)(uintptr_t)args,
++                    (char *)(uintptr_t)out, len, flags);
++    return true;
++}
++
++bool vbi_configure(uint64_t ctx, uint64_t *why)
++{
++    *why = -(int64_t)config_filter(((AVFilterContext *)(uintptr_t)ctx)->outputs[0], 0);
++    return true;
++}
++static AVFrame *vbi_plane(LowpassChannel *job, uint64_t index)
++{
++    BiquadsContext *s = job->ctx->priv;
++    if (index == 0) return job->td->in;
++    if (index == 1) return job->td->out;
++    return s->block[index - 2];
++}
++
++bool vbi_copy_plane(uint64_t raw, uint64_t src, uint64_t dst, uint64_t from, uint64_t to, uint64_t count)
++{
++    LowpassChannel *job = (LowpassChannel *)(uintptr_t)raw;
++    BiquadsContext *s = job->ctx->priv;
++    AVFrame *in = vbi_plane(job, src), *out = vbi_plane(job, dst);
++    size_t width = s->block_align;
++    return vive_biquad_plane_copy(in->extended_data[job->ch], (size_t)in->nb_samples * width,
++                                  out->extended_data[job->ch], (size_t)out->nb_samples * width,
++                                  from * width, to * width, count * width);
++}
++
++bool vbi_pad_plane(uint64_t raw, uint64_t from, uint64_t count)
++{
++    LowpassChannel *job = (LowpassChannel *)(uintptr_t)raw;
++    BiquadsContext *s = job->ctx->priv;
++    AVFrame *plane = s->block[0];
++    size_t width = s->block_align;
++    return vive_biquad_plane_zero(plane->extended_data[job->ch], (size_t)plane->nb_samples * width,
++                                 from * width, count * width);
++}
++
++bool vbi_slide_plane(uint64_t raw, uint64_t block)
++{
++    LowpassChannel *job = (LowpassChannel *)(uintptr_t)raw;
++    BiquadsContext *s = job->ctx->priv;
++    AVFrame *plane = s->block[0];
++    size_t width = s->block_align;
++    return vive_biquad_plane_slide(plane->extended_data[job->ch], (size_t)plane->nb_samples * width,
++                                  block * width, block * width);
++}
++
++bool vbi_copy_cache(uint64_t raw)
++{
++    LowpassChannel *job = (LowpassChannel *)(uintptr_t)raw;
++    BiquadsContext *s = job->ctx->priv;
++    AVFrame *in = s->cache[0], *out = s->cache[1];
++    av_samples_copy(out->extended_data, in->extended_data, 0, 0, in->nb_samples, in->ch_layout.nb_channels, in->format);
++    return true;
++}
++
++bool vbi_clear_cache(uint64_t raw)
++{
++    LowpassChannel *job = (LowpassChannel *)(uintptr_t)raw;
++    BiquadsContext *s = job->ctx->priv;
++    AVFrame *plane = s->cache[1];
++    av_samples_set_silence(plane->extended_data, 0, plane->nb_samples, plane->ch_layout.nb_channels, plane->format);
++    return true;
++}
++
++bool vbi_reverse_plane(uint64_t raw, uint64_t from, uint64_t to, uint64_t count)
++{
++    LowpassChannel *job = (LowpassChannel *)(uintptr_t)raw;
++    BiquadsContext *s = job->ctx->priv;
++    AVFrame *in = vbi_plane(job, from), *out = vbi_plane(job, to);
++    size_t width = s->block_align;
++    return vive_biquad_reverse(in->extended_data[job->ch], (size_t)in->nb_samples * width,
++                               out->extended_data[job->ch], (size_t)out->nb_samples * width, width, 0, 0, count);
++}
++
++bool vbi_filter_row(uint64_t raw, uint64_t from, uint64_t to, uint64_t offset, uint64_t count, uint64_t cache)
++{
++    LowpassChannel *job = (LowpassChannel *)(uintptr_t)raw;
++    BiquadsContext *s = job->ctx->priv;
++    AVFrame *in = vbi_plane(job, from), *out = vbi_plane(job, to);
++    if (offset > in->nb_samples || count > in->nb_samples - offset ||
++        offset > out->nb_samples || count > out->nb_samples - offset)
++        return false;
++    size_t at = offset * s->block_align;
++    s->filter(s, in->extended_data[job->ch] + at, out->extended_data[job->ch] + at, count,
++              s->cache[cache]->extended_data[job->ch], s->clip + job->ch, job->ctx->is_disabled);
++    return true;
++}
+diff --git a/ports/ffmpeg/avfilter/biquads/frames.vive b/ports/ffmpeg/avfilter/biquads/frames.vive
+index b1f855dc0..514c33ecc 100644
+--- a/ports/ffmpeg/avfilter/biquads/frames.vive
++++ b/ports/ffmpeg/avfilter/biquads/frames.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ resource LowpassFrame shell:word
+ 
+@@ -29,7 +30,7 @@ end
+ 
+ # A kept source always owns its original shell. Block mode allocates a
+ # distinct destination, even when the incoming AVFrame is writable.
+-proc biquad_frame in link:word input:word eof:word status?:word ok = status err =
++proc biquad_lowpass_frame in link:word input:word eof:word status?:word ok = status err =
+   locals original:LowpassFrame replacement:LowpassFrame raw:word out:word copy:word flagged:word writable:word block:word empty:word why:word
+   set raw input
+   pack original raw
+@@ -98,13 +99,13 @@ private foreign trusted nounwind proc request_input c vbi_request_input in link:
+ private proc run_frame in link:word frame:LowpassFrame eof:word why?:word ok link eof why err link eof
+   locals raw:word
+   unpack frame raw
+-  call biquad_frame link raw eof why ?
++  call biquad_lowpass_frame link raw eof why ?
+   return ok
+ end
+ 
+ # Consume an input shell once. A block filter drains one final zero-filled
+ # shell before publishing the link status, including a pending EOF timestamp.
+-proc biquad_activate in link:word block:word not_ready:word why?:word ok = why err =
++proc biquad_lowpass_activate in link:word block:word not_ready:word why?:word ok = why err =
+   locals raw:word frame:LowpassFrame code:word pts:word result:word samples:word flag:word
+   call output_status link code ?
+   eq code 0 -> consume backward
+@@ -172,7 +173,7 @@ private foreign trusted nounwind proc drop_layout c vbi_drop_layout in ctx:word
+ 
+ # FFmpeg tries both ordinary cache and clipping storage before returning
+ # ENOMEM. Reset clears each reused plane; a command update preserves history.
+-proc biquad_storage in link:word reset:word block:word history:word no_mem:word why?:word ok = why err =
++proc biquad_lowpass_storage in link:word reset:word block:word history:word no_mem:word why?:word ok = why err =
+   locals slot:word ok_cache:word twice:word
+   set slot 0
+   call ensure_frame link slot history -> has_cache lost_cache
+@@ -211,7 +212,7 @@ end
+ 
+ # Release each real AVFrame through its native slot so a finalizer sees the
+ # same clearing order as the original filter: blocks, delay caches, clips, layout.
+-proc biquad_uninit in ctx:word ok = err =
++proc biquad_lowpass_uninit in ctx:word ok = err =
+   locals slot:word
+   set slot 2
+ blocks:
+diff --git a/ports/ffmpeg/avfilter/biquads/integer.vive b/ports/ffmpeg/avfilter/biquads/integer.vive
+new file mode 100644
+index 000000000..35027c744
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/biquads/integer.vive
+@@ -0,0 +1,97 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# FFmpeg clips before truncation on an enabled integer row. A disabled TDI
++# row truncates its updated dry input directly rather than incrementing clip.
++proc biquad_pcm_integer in bits:word width:word disabled:word sample?:word clipped?:word ok = sample clipped err =
++  locals signbit:word magnitude:word signed_bit:word absolute_min:word maximum:word infinity:word limit:word sign:word tmp:word narrow:f32 wide:f64
++  eq width 16 -> single double_width
++single:
++  le bits 0xffffffff ?
++  set signbit 0x80000000
++  set signed_bit 0x8000
++  set maximum 0x46fffe00
++  set absolute_min 0x47000000
++  set infinity 0x7f800000
++  jump classify
++double_width:
++  eq width 32 ?
++  set signbit 0x8000000000000000
++  set signed_bit 0x80000000
++  set maximum 0x41dfffffffc00000
++  set absolute_min 0x41e0000000000000
++  set infinity 0x7ff0000000000000
++classify:
++  sub tmp signbit 1
++  and magnitude bits tmp
++  le magnitude infinity ?
++  eq disabled 0 -> check convert
++check:
++  and sign bits signbit
++  select.eq limit sign 0 maximum absolute_min
++  lt limit magnitude -> clip convert
++clip:
++  sub tmp signed_bit 1
++  select.eq sample sign 0 tmp signed_bit
++  set clipped 1
++  return ok
++convert:
++  eq width 16 -> truncate16 truncate32
++truncate16:
++  fp.from_bits narrow bits ?
++  fp.trunc_signed sample narrow 16 ?
++  set clipped 0
++  return ok
++truncate32:
++  fp.from_bits wide bits
++  fp.trunc_signed sample wide 32 ?
++  set clipped 0
++  return ok
++end
++
++# Both native targets truncate to signed 32 bits before narrowing S16.
++# x86 returns integer indefinite on an invalid input. AArch64 saturates
++# infinities and finite overflow and returns zero for NaNs.
++proc biquad_pcm_machine in bits:word width:word saturating:word sample?:word invalid?:word ok = sample invalid err =
++  locals narrow:f32 wide:f64 word:word signbit:word magnitude:word inf:word sign:word
++  le saturating 1 ?
++  eq width 16 -> truncate16 truncate32
++truncate16:
++  fp.from_bits narrow bits ?
++  set signbit 0x80000000
++  set inf 0x7f800000
++  fp.trunc_signed word narrow 32 -> valid invalid_input
++truncate32:
++  eq width 32 ?
++  fp.from_bits wide bits
++  set signbit 0x8000000000000000
++  set inf 0x7ff0000000000000
++  fp.trunc_signed word wide 32 -> valid invalid_input
++valid:
++  set invalid 0
++  jump store
++invalid_input:
++  set invalid 1
++  eq saturating 1 -> classify indefinite
++indefinite:
++  set word 0x80000000
++  jump store
++classify:
++  sub magnitude signbit 1
++  and magnitude bits magnitude
++  lt inf magnitude -> nan saturate
++nan:
++  set word 0
++  jump store
++saturate:
++  and sign bits signbit
++  select.eq word sign 0 0x7fffffff 0x80000000
++store:
++  eq width 16 -> short whole
++short:
++  and sample word 0xffff
++  return ok
++whole:
++  set sample word
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/biquads/lowpass.vive b/ports/ffmpeg/avfilter/biquads/lowpass.vive
+new file mode 100644
+index 000000000..b946e832b
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/biquads/lowpass.vive
+@@ -0,0 +1,72 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_io.vive
++
++private proc coefficients in dst:mutbytes big:word x:f64 y:f64 z:f64 ok = err =
++  locals bits:word
++  fp.bits bits x
++  call write_u64_order dst 0 big bits ?
++  fp.bits bits y
++  call write_u64_order dst 8 big bits ?
++  fp.bits bits z
++  call write_u64_order dst 16 big bits ?
++  return ok
++end
++
++# The native math library supplies exp(-w0) for one pole and cos(w0) for two.
++proc biquad_lowpass_coefficients in a:mutbytes b:mutbytes poles:word trig_bits:word alpha_bits:word big:word ok = err =
++  locals n:word one:f64 zero:f64 two_bits:f64 trig:f64 alpha:f64 a0:f64 a1:f64 a2:f64 b0:f64 b1:f64 b2:f64
++  bytes.len n a
++  le 24 n ?
++  bytes.len n b
++  le 24 n ?
++  fp.from_bits one 0x3ff0000000000000
++  fp.from_bits zero 0
++  fp.from_bits trig trig_bits
++  eq poles 1 -> single two
++single:
++  fp.neg a1 trig
++  fp.add b0 one a1
++  call coefficients a big one a1 zero ?
++  fp.from_bits b2 0
++  call coefficients b big b0 zero b2 ?
++  return ok
++two:
++  eq poles 2 ?
++  fp.from_bits alpha alpha_bits
++  fp.add a0 one alpha
++  fp.from_bits a1 0xc000000000000000
++  fp.mul a1 a1 trig
++  fp.sub a2 one alpha
++  fp.sub b1 one trig
++  fp.from_bits two_bits 0x4000000000000000
++  fp.div b0 b1 two_bits
++  # The two outer feed-forward coefficients have the same stored bits.
++  fp.bits n b0
++  fp.from_bits b2 n
++  call coefficients a big a0 a1 a2 ?
++  call coefficients b big b0 b1 b2 ?
++  return ok
++end
++
++proc biquad_lowpass_zdf in a:mutbytes m:mutbytes tangent:word quality:word big:word ok = err =
++  locals n:word g:f64 q:f64 k:f64 one:f64 zero0:f64 zero1:f64 a0:f64 a1:f64 a2:f64
++  bytes.len n a
++  le 24 n ?
++  bytes.len n m
++  le 24 n ?
++  fp.from_bits g tangent
++  fp.from_bits q quality
++  fp.from_bits one 0x3ff0000000000000
++  fp.from_bits zero0 0
++  fp.from_bits zero1 0
++  fp.div k one q
++  fp.add a0 g k
++  fp.mul a0 g a0
++  fp.add a0 one a0
++  fp.div a0 one a0
++  fp.mul a1 g a0
++  fp.mul a2 g a1
++  call coefficients a big a0 a1 a2 ?
++  call coefficients m big zero0 zero1 one ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/biquads/pcm-row.vive b/ports/ffmpeg/avfilter/biquads/pcm-row.vive
+new file mode 100644
+index 000000000..d4cca8fbd
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/biquads/pcm-row.vive
+@@ -0,0 +1,309 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_io.vive
++import sections.vive
++import integer.vive
++import finite.vive
++
++private proc pcm_load in plane:bytes at:word width:word big:word bits?:word ok = bits err =
++  locals raw:word magnitude:word mask:word sign:word x32:f32 x64:f64
++  eq width 16 -> short wide
++short:
++  eq big 0 -> little16 big16
++little16:
++  bytes.read raw plane at u16le ?
++  jump signed16
++big16:
++  bytes.read raw plane at u16be ?
++signed16:
++  and sign raw 0x8000
++  sub magnitude 0x10000 raw
++  select.eq magnitude sign 0 raw magnitude
++  fp.of_word x32 magnitude
++  eq sign 0 -> out32 neg32
++neg32:
++  fp.neg x32 x32
++out32:
++  fp.bits bits x32
++  return ok
++wide:
++  call read_u32_order plane at big raw ?
++  and sign raw 0x80000000
++  sub magnitude 0x100000000 raw
++  select.eq magnitude sign 0 raw magnitude
++  fp.of_word x64 magnitude
++  eq sign 0 -> out64 neg64
++neg64:
++  fp.neg x64 x64
++out64:
++  fp.bits bits x64
++  return ok
++end
++
++private proc pcm_store in dst:mutbytes at:word width:word big:word sample:word ok = err =
++  eq width 16 -> short wide
++short:
++  eq big 0 -> little16 big16
++little16:
++  bytes.write dst at u16le sample ?
++  return ok
++big16:
++  bytes.write dst at u16be sample ?
++  return ok
++wide:
++  call write_u32_order dst at big sample ?
++  return ok
++end
++
++private proc pcm_tap in table:bytes at:word s:word big:word bits?:word ok = bits err =
++  eq s 0 -> wide narrow
++wide:
++  call read_u64_order table at big bits ?
++  return ok
++narrow:
++  call read_u32_order table at big bits ?
++  return ok
++end
++
++private proc pcm_put_tap in table:mutbytes at:word s:word big:word bits:word ok = err =
++  eq s 0 -> wide narrow
++wide:
++  call write_u64_order table at big bits ?
++  return ok
++narrow:
++  call write_u32_order table at big bits ?
++  return ok
++end
++
++private proc weighted5 in s:word fused:word x1:word b1:word x2:word b2:word x3:word b3:word x4:word b4:word x5:word b5:word sum?:word ok = sum err =
++  locals q:word tmp:word v:word
++  eq fused 0 -> split contracted
++contracted:
++  call biquad_mul s x2 b2 tmp ?
++  call biquad_madd s 1 x1 b1 tmp q ?
++  call biquad_madd s 1 x3 b3 q v ?
++  drop q
++  call biquad_madd s 1 x4 b4 v q ?
++  call biquad_madd s 1 x5 b5 q sum ?
++  return ok
++split:
++  call biquad_product_sum s x1 b1 x2 b2 q ?
++  call biquad_mul s x3 b3 tmp ?
++  call biquad_add s q tmp v ?
++  drop q
++  drop tmp
++  call biquad_mul s x4 b4 tmp ?
++  call biquad_add s v tmp q ?
++  drop tmp
++  call biquad_mul s x5 b5 tmp ?
++  call biquad_add s q tmp sum ?
++  return ok
++end
++
++private proc pcm_tick in s:word mode:word odd:word fused:word x:word a0:word a1:word a2:word b0:word b1:word b2:word h0:word h1:word h2:word h3:word sum?:word dry?:word ok = sum dry err =
++  locals y:word factor:word
++  eq mode 0 -> di other
++di:
++  eq odd 0 -> pair singleton
++pair:
++  call weighted5 s fused h1 b2 h0 b1 x b0 h3 a2 h2 a1 y ?
++  jump shift
++singleton:
++  call weighted5 s fused x b0 h0 b1 h1 b2 h2 a1 h3 a2 y ?
++shift:
++  set h1 h0
++  set h0 x
++  set h3 h2
++  set h2 y
++  set sum y
++  set dry x
++  return ok
++other:
++  eq mode 1 -> dii tdi_test
++dii:
++  eq fused 0 -> split_dii contracted_dii
++contracted_dii:
++  call biquad_dii_fused s x a1 a2 b0 b1 b2 h0 h1 sum ?
++  jump dry_x
++split_dii:
++  call biquad_dii s x a1 a2 b0 b1 b2 h0 h1 sum ?
++  jump dry_x
++tdi_test:
++  eq mode 2 -> tdi tdii_test
++tdi:
++  call biquad_tdi s fused x a1 a2 b0 b1 b2 h0 h1 h2 h3 sum dry ?
++  return ok
++tdii_test:
++  eq mode 3 -> tdii lattice_test
++tdii:
++  eq fused 0 -> split_tdii contracted_tdii
++contracted_tdii:
++  call biquad_tdii_fused s x a1 a2 b0 b1 b2 h0 h1 sum ?
++  jump dry_x
++split_tdii:
++  call biquad_tdii s x a1 a2 b0 b1 b2 h0 h1 sum ?
++  jump dry_x
++lattice_test:
++  eq mode 4 -> lattice svf_test
++lattice:
++  eq fused 0 -> split_lattice contracted_lattice
++contracted_lattice:
++  call biquad_lattice_fused s x a1 a2 b0 b1 b2 h0 h1 sum ?
++  jump dry_x
++split_lattice:
++  call biquad_lattice s x a1 a2 b0 b1 b2 h0 h1 sum ?
++  jump dry_x
++svf_test:
++  eq mode 5 -> svf zdf
++svf:
++  eq fused 0 -> split_svf contracted_svf
++contracted_svf:
++  call biquad_svf_fused s x a1 a2 b0 b1 b2 h0 h1 sum ?
++  jump dry_x
++split_svf:
++  call biquad_svf s x a1 a2 b0 b1 b2 h0 h1 sum ?
++  jump dry_x
++zdf:
++  select.eq factor s 0 0x4000000000000000 0x40000000
++  eq fused 0 -> split_zdf contracted_zdf
++contracted_zdf:
++  call biquad_zdf_fused s x a0 a1 a2 b0 b1 b2 factor h0 h1 sum ?
++  jump dry_x
++split_zdf:
++  call biquad_zdf s x a0 a1 a2 b0 b1 b2 factor h0 h1 sum ?
++dry_x:
++  set dry x
++  return ok
++end
++
++# The stock filters use binary32 arithmetic for S16P and binary64 for S32P.
++# The returned counts let the registered AVFilter report clips and preserve
++# the invalid-conversion status raised by the original CPU instructions.
++private proc integer_row in source:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word width:word saturating:word fused:word clips?:word invalid?:word ok = clips invalid err =
++  locals s:word step:word tap:word n:word separate:word t:word offset:word tail:word odd:word count:word faults:word a0:word a1:word a2:word b0:word b1:word b2:word h0:word h1:word h2:word h3:word dry:word x:word y:word sample:word in_mix:word output:word mix_term:word clip:word raised:word
++  le mode 6 ?
++  le saturating 1 ?
++  select.eq s width 16 1 0
++  select.eq step s 0 4 2
++  shl tap step 1
++  bytes.len n dst
++  sub t step 1
++  and t t n
++  eq t 0 ?
++  bytes.len separate source
++  eq separate 0 -> shapes extent
++extent:
++  eq separate n ?
++shapes:
++  mul t tap 3
++  bytes.len offset a
++  le t offset ?
++  bytes.len offset b
++  le t offset ?
++  mul t tap 4
++  bytes.len offset cache
++  le t offset ?
++  eq fused 0 -> setup_taps finite
++finite:
++  eq disabled 0 ?
++  call biquad_finite_span cache t tap big ?
++  mul t tap 3
++  call biquad_finite_span a t tap big ?
++  call biquad_finite_span b t tap big ?
++setup_taps:
++  call pcm_tap a 0 s big a0 ?
++  call pcm_tap a tap s big a1 ?
++  shl t tap 1
++  call pcm_tap a t s big a2 ?
++  call pcm_tap b 0 s big b0 ?
++  call pcm_tap b tap s big b1 ?
++  call pcm_tap b t s big b2 ?
++  call pcm_tap cache 0 s big h0 ?
++  call pcm_tap cache tap s big h1 ?
++  call pcm_tap cache t s big h2 ?
++  add t t tap
++  call pcm_tap cache t s big h3 ?
++  lt mode 4 -> negate setup
++negate:
++  select.eq t s 0 0x8000000000000000 0x80000000
++  xor a1 a1 t
++  xor a2 a2 t
++setup:
++  select.eq t s 0 0x3ff0000000000000 0x3f800000
++  call biquad_sub s t wet dry ?
++  shl t step 1
++  sub t t 1
++  xor t t 0xffffffffffffffff
++  and tail n t
++  set offset 0
++  set count 0
++  set faults 0
++loop:
++  lt offset n else save
++  eq separate 0 -> own supplied
++own:
++  call pcm_load dst offset width big x ?
++  jump compute
++supplied:
++  call pcm_load source offset width big x ?
++compute:
++  select.lt odd offset tail 0 1
++  call pcm_tick s mode odd fused x a0 a1 a2 b0 b1 b2 h0 h1 h2 h3 y in_mix ?
++  eq fused 1 -> fused_mix split_mix
++fused_mix:
++  call biquad_mul s dry in_mix mix_term ?
++  call biquad_madd s 1 y wet mix_term output ?
++  drop mix_term
++  jump quantize
++split_mix:
++  call biquad_product_sum s y wet in_mix dry output ?
++quantize:
++  select.eq output disabled 0 output in_mix
++  call biquad_pcm_integer output width disabled sample clip -> clipped machine
++clipped:
++  add count count clip
++  drop clip
++  jump put
++machine:
++  call biquad_pcm_machine output width saturating sample raised ?
++  or faults faults raised
++  drop raised
++put:
++  call pcm_store dst offset width big sample ?
++  drop sample
++  drop output
++  drop y
++  drop in_mix
++  drop x
++  add offset offset step
++  jump loop
++save:
++  call pcm_put_tap cache 0 s big h0 ?
++  call pcm_put_tap cache tap s big h1 ?
++  shl t tap 1
++  call pcm_put_tap cache t s big h2 ?
++  add t t tap
++  call pcm_put_tap cache t s big h3 ?
++  set clips count
++  set invalid faults
++  return ok
++end
++
++proc biquad_pcm_row_s16 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word saturating:word clips?:word invalid?:word ok = clips invalid err =
++  call integer_row src dst cache a b wet disabled mode big 16 saturating 0 clips invalid ?
++  return ok
++end
++
++proc biquad_pcm_row_s32 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word saturating:word clips?:word invalid?:word ok = clips invalid err =
++  call integer_row src dst cache a b wet disabled mode big 32 saturating 0 clips invalid ?
++  return ok
++end
++
++proc biquad_pcm_fused_s16 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word saturating:word clips?:word invalid?:word ok = clips invalid err =
++  call integer_row src dst cache a b wet disabled mode big 16 saturating 1 clips invalid ?
++  return ok
++end
++
++proc biquad_pcm_fused_s32 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word saturating:word clips?:word invalid?:word ok = clips invalid err =
++  call integer_row src dst cache a b wet disabled mode big 32 saturating 1 clips invalid ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/biquads/real.vive b/ports/ffmpeg/avfilter/biquads/real.vive
+index e36f68496..8b470ca38 100644
+--- a/ports/ffmpeg/avfilter/biquads/real.vive
++++ b/ports/ffmpeg/avfilter/biquads/real.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ # Samples in S16P and FLTP use binary32 arithmetic in FFmpeg. S32P and DBLP
+ # use binary64. Each concrete row supplies a fixed precision.
+@@ -60,3 +61,29 @@ proc biquad_product_sum in single:word x:word a:word y:word b:word sum?:word ok
+   call biquad_add single left right sum ?
+   return ok
+ end
++
++# The original translation unit decides whether the multiply is contracted.
++proc biquad_madd in single:word fused:word x:word y:word z:word out?:word ok = out err =
++  locals term:word x32:f32 y32:f32 z32:f32 x64:f64 y64:f64 z64:f64
++  eq fused 1 -> precision split
++split:
++  call biquad_mul single x y term ?
++  call biquad_add single term z out ?
++  return ok
++precision:
++  eq single 0 -> wide narrow
++wide:
++  fp.from_bits x64 x
++  fp.from_bits y64 y
++  fp.from_bits z64 z
++  fp.fma z64 x64 y64 z64
++  fp.bits out z64
++  return ok
++narrow:
++  fp.from_bits x32 x ?
++  fp.from_bits y32 y ?
++  fp.from_bits z32 z ?
++  fp.fma z32 x32 y32 z32
++  fp.bits out z32
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/biquads/reverse.vive b/ports/ffmpeg/avfilter/biquads/reverse.vive
+index 732553959..6749f6c44 100644
+--- a/ports/ffmpeg/avfilter/biquads/reverse.vive
++++ b/ports/ffmpeg/avfilter/biquads/reverse.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ private proc reverse_sample in src:bytes dst:mutbytes from:word to:word width:word ok = err =
+   locals bits:word
+diff --git a/ports/ffmpeg/avfilter/biquads/sections.vive b/ports/ffmpeg/avfilter/biquads/sections.vive
+index 38f08db03..348888a7d 100644
+--- a/ports/ffmpeg/avfilter/biquads/sections.vive
++++ b/ports/ffmpeg/avfilter/biquads/sections.vive
+@@ -2,6 +2,19 @@
+ import real.vive
+ 
+ # Feedback taps for direct and transposed realizations are supplied negated.
++proc biquad_dii_fused in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word w2:word out?:word ok = out err =
++  locals first:word next:word term:word sum:word result:word
++  call biquad_madd s 1 a1 w1 x first ?
++  call biquad_madd s 1 a2 w2 first next ?
++  call biquad_mul s b1 w1 term ?
++  call biquad_madd s 1 b0 next term sum ?
++  call biquad_madd s 1 b2 w2 sum result ?
++  set w2 w1
++  set w1 next
++  set out result
++  return ok
++end
++
+ proc biquad_dii in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word w2:word out?:word ok = out err =
+   locals p:word w:word term:word head:word
+   call biquad_mul s a1 w1 p ?
+@@ -18,6 +31,21 @@ proc biquad_dii in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word
+   return ok
+ end
+ 
++# AArch64 Clang contracts the current input into both delayed sums. The
++# second feedback term rounds before the final multiply-add.
++proc biquad_tdii_fused in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word w2:word out?:word ok = out err =
++  locals y:word q:word term:word first:word second:word
++  call biquad_madd s 1 b0 x w1 y ?
++  call biquad_madd s 1 b1 x w2 q ?
++  call biquad_madd s 1 a1 y q first ?
++  call biquad_mul s a2 y term ?
++  call biquad_madd s 1 b2 x term second ?
++  set out y
++  set w1 first
++  set w2 second
++  return ok
++end
++
+ proc biquad_tdii in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word w2:word out?:word ok = out err =
+   locals p:word q:word y:word first:word second:word
+   call biquad_mul s b0 x p ?
+@@ -37,19 +65,14 @@ end
+ 
+ # The transposed direct form I feeds its updated input into both the dry
+ # mix and the disabled path; its four histories are distinct.
+-proc biquad_tdi in s:word x:word a1:word a2:word b0:word b1:word b2:word h1:word h2:word h3:word h4:word out?:word dry_input?:word ok = out dry_input err =
+-  locals p:word t1:word t2:word t3:word t4:word dry_value:word
++proc biquad_tdi in s:word fused:word x:word a1:word a2:word b0:word b1:word b2:word h1:word h2:word h3:word h4:word out?:word dry_input?:word ok = out dry_input err =
++  locals t1:word t2:word t3:word t4:word dry_value:word
+   call biquad_add s x h1 dry_value ?
+-  call biquad_mul s dry_value a1 p ?
+-  call biquad_add s p h2 t1 ?
++  call biquad_madd s fused dry_value a1 h2 t1 ?
+   call biquad_mul s dry_value a2 t2 ?
+-  drop p
+-  call biquad_mul s dry_value b1 p ?
+-  call biquad_add s p h4 t3 ?
++  call biquad_madd s fused dry_value b1 h4 t3 ?
+   call biquad_mul s dry_value b2 t4 ?
+-  drop p
+-  call biquad_mul s b0 dry_value p ?
+-  call biquad_add s p h3 out ?
++  call biquad_madd s fused b0 dry_value h3 out ?
+   set dry_input dry_value
+   set h1 t1
+   set h2 t2
+@@ -58,6 +81,21 @@ proc biquad_tdi in s:word x:word a1:word a2:word b0:word b1:word b2:word h1:word
+   return ok
+ end
+ 
++# The native SVF rounds each history product before folding in the input.
++proc biquad_svf_fused in s:word x:word a1:word a2:word b0:word b1:word b2:word h0:word h1:word out?:word ok = out err =
++  locals ap:word aq:word left:word right:word previous:word y:word
++  call biquad_madd s 1 b2 x h0 y ?
++  call biquad_mul s a1 h0 ap ?
++  call biquad_madd s 1 b0 x ap previous ?
++  call biquad_add s h1 previous left ?
++  call biquad_mul s a2 h0 aq ?
++  call biquad_madd s 1 b1 x aq right ?
++  set h0 left
++  set h1 right
++  set out y
++  return ok
++end
++
+ proc biquad_svf in s:word x:word a1:word a2:word b0:word b1:word b2:word h0:word h1:word out?:word ok = out err =
+   locals p:word q:word first:word second:word y:word
+   call biquad_mul s b2 x p ?
+@@ -71,6 +109,23 @@ proc biquad_svf in s:word x:word a1:word a2:word b0:word b1:word b2:word h0:word
+   return ok
+ end
+ 
++proc biquad_lattice_fused in s:word x:word k0:word k1:word v0:word v1:word v2:word h0:word h1:word out?:word ok = out err =
++  locals mask:word neg0:word neg1:word first:word t1:word next0:word next1:word term:word sum:word
++  select.eq mask s 0 0x8000000000000000 0x80000000
++  xor neg1 k1 mask
++  xor neg0 k0 mask
++  call biquad_madd s 1 neg1 h0 x first ?
++  call biquad_madd s 1 first k1 h0 t1 ?
++  call biquad_madd s 1 neg0 h1 first next1 ?
++  call biquad_madd s 1 next1 k0 h1 next0 ?
++  call biquad_mul s v2 t1 term ?
++  call biquad_madd s 1 next0 v1 term sum ?
++  call biquad_madd s 1 next1 v0 sum out ?
++  set h0 next0
++  set h1 next1
++  return ok
++end
++
+ proc biquad_lattice in s:word x:word k0:word k1:word v0:word v1:word v2:word h0:word h1:word out?:word ok = out err =
+   locals p:word q:word t:word t1:word t0:word s1:word accum:word term:word
+   call biquad_mul s k1 h0 p ?
+@@ -97,6 +152,26 @@ proc biquad_lattice in s:word x:word k0:word k1:word v0:word v1:word v2:word h0:
+   return ok
+ end
+ 
++proc biquad_zdf_fused in s:word x:word a0:word a1:word a2:word m0:word m1:word m2:word factor:word h0:word h1:word out?:word ok = out err =
++  locals mask:word negative0:word negative1:word v3:word term1:word term2:word v1:word v2:word next0:word next1:word term:word sum:word
++  select.eq mask s 0 0x8000000000000000 0x80000000
++  xor negative0 h0 mask
++  xor negative1 h1 mask
++  call biquad_madd s 1 a1 h0 h1 term2 ?
++  call biquad_sub s x h1 v3 ?
++  call biquad_mul s a1 v3 term1 ?
++  call biquad_madd s 1 a2 v3 term2 v2 ?
++  call biquad_madd s 1 a0 h0 term1 v1 ?
++  call biquad_madd s 1 v2 factor negative1 next1 ?
++  call biquad_madd s 1 v1 factor negative0 next0 ?
++  call biquad_mul s m1 v1 term ?
++  call biquad_madd s 1 m0 x term sum ?
++  call biquad_madd s 1 m2 v2 sum out ?
++  set h0 next0
++  set h1 next1
++  return ok
++end
++
+ proc biquad_zdf in s:word x:word a0:word a1:word a2:word m0:word m1:word m2:word factor:word h0:word h1:word out?:word ok = out err =
+   locals p:word q:word v3:word v1:word v2:word tail:word next0:word next1:word
+   call biquad_sub s x h1 v3 ?
+diff --git a/ports/ffmpeg/avfilter/biquads/setup.vive b/ports/ffmpeg/avfilter/biquads/setup.vive
+index 54dcd5c2d..39381ff4b 100644
+--- a/ports/ffmpeg/avfilter/biquads/setup.vive
++++ b/ports/ffmpeg/avfilter/biquads/setup.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ private foreign trusted nounwind proc invalid_frequency c vbi_invalid_frequency in angle:word invalid?:word ok = invalid err =
+ private foreign trusted nounwind proc set_formats c vbi_formats in ctx:word input:word output:word mask:word why?:word ok = why err =
+@@ -6,7 +7,7 @@ private foreign trusted nounwind proc apply_command c vbi_apply_command in ctx:w
+ private foreign trusted nounwind proc configure c vbi_configure in ctx:word why?:word ok = why err =
+ 
+ # Named precision selects one planar sample format. Auto offers them all.
+-proc biquad_formats in ctx:word input:word output:word precision:word why?:word ok = why err =
++proc biquad_lowpass_formats in ctx:word input:word output:word precision:word why?:word ok = why err =
+   locals mask:word
+   lt precision 4 -> one auto
+ one:
+@@ -21,7 +22,7 @@ end
+ 
+ # Return 0 to filter, 1 to pass frames through, and 2 to reject a command.
+ # IEEE NaNs compare unordered. Both signed zeros satisfy width <= 0.
+-proc biquad_frequency in angle:word width:word reset:word outcome?:word ok = outcome err =
++proc biquad_lowpass_frequency in angle:word width:word reset:word outcome?:word ok = outcome err =
+   locals mag:word sign:word invalid:word
+   call invalid_frequency angle invalid ?
+   and mag width 0x7fffffffffffffff
+@@ -46,7 +47,7 @@ end
+ 
+ # AVOptions emits the original error for an unsupported option or spelling.
+ # Only an accepted update reconfigures the existing histories.
+-proc biquad_command in ctx:word cmd:word args:word out:word len:word flags:word why?:word ok = why err =
++proc biquad_lowpass_command in ctx:word cmd:word args:word out:word len:word flags:word why?:word ok = why err =
+   call apply_command ctx cmd args out len flags why ?
+   eq why 0 -> update done
+ update:
+diff --git a/ports/ffmpeg/avfilter/biquads/stream.vive b/ports/ffmpeg/avfilter/biquads/stream.vive
+index 71d36aa85..967c01e54 100644
+--- a/ports/ffmpeg/avfilter/biquads/stream.vive
++++ b/ports/ffmpeg/avfilter/biquads/stream.vive
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+-import sample_io.vive
++import ../../../../core/std/byte_io.vive
+ import sections.vive
+ import finite.vive
+ 
+@@ -19,8 +19,8 @@ narrow: call write_u32_order dst at big bits ?
+   return ok
+ end
+ 
+-private proc section_row in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word s:word ok = err =
+-  locals n:word separate:word width:word mask:word tmp:word cap:word at:word a0:word a1:word a2:word b0:word b1:word b2:word w0:word w1:word w2:word w3:word factor:word x:word sum:word dry_input:word output:word dry:word
++private proc section_row in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word s:word fused:word ok = err =
++  locals n:word separate:word width:word mask:word tmp:word cap:word at:word a0:word a1:word a2:word b0:word b1:word b2:word w0:word w1:word w2:word w3:word factor:word x:word sum:word dry_input:word output:word dry:word mix_term:word
+   lt 0 mode ?
+   le mode 6 ?
+   select.eq width s 0 8 4
+@@ -84,34 +84,67 @@ incoming:
+ dispatch:
+   eq mode 1 -> dii tdi_check
+ dii:
++  eq fused 1 -> native_dii split_dii
++native_dii:
++  call biquad_dii_fused s x a1 a2 b0 b1 b2 w0 w1 sum ?
++  jump raw
++split_dii:
+   call biquad_dii s x a1 a2 b0 b1 b2 w0 w1 sum ?
+   jump raw
+ tdi_check:
+   eq mode 2 -> tdi tdii_check
+ tdi:
+-  call biquad_tdi s x a1 a2 b0 b1 b2 w0 w1 w2 w3 sum dry_input ?
++  call biquad_tdi s fused x a1 a2 b0 b1 b2 w0 w1 w2 w3 sum dry_input ?
+   jump output
+ tdii_check:
+   eq mode 3 -> tdii lattice_check
+ tdii:
++  eq fused 1 -> native_tdii split_tdii
++native_tdii:
++  call biquad_tdii_fused s x a1 a2 b0 b1 b2 w0 w1 sum ?
++  jump raw
++split_tdii:
+   call biquad_tdii s x a1 a2 b0 b1 b2 w0 w1 sum ?
+   jump raw
+ lattice_check:
+   eq mode 4 -> lattice svf_check
+ lattice:
++  eq fused 1 -> native_lattice split_lattice
++native_lattice:
++  call biquad_lattice_fused s x a1 a2 b0 b1 b2 w0 w1 sum ?
++  jump raw
++split_lattice:
+   call biquad_lattice s x a1 a2 b0 b1 b2 w0 w1 sum ?
+   jump raw
+ svf_check:
+   eq mode 5 -> svf zdf
+ svf:
++  eq fused 1 -> native_svf split_svf
++native_svf:
++  call biquad_svf_fused s x a1 a2 b0 b1 b2 w0 w1 sum ?
++  jump raw
++split_svf:
+   call biquad_svf s x a1 a2 b0 b1 b2 w0 w1 sum ?
+   jump raw
+ zdf:
++  eq fused 1 -> native_zdf split_zdf
++native_zdf:
++  call biquad_zdf_fused s x a0 a1 a2 b0 b1 b2 factor w0 w1 sum ?
++  jump raw
++split_zdf:
+   call biquad_zdf s x a0 a1 a2 b0 b1 b2 factor w0 w1 sum ?
+ raw:
+   set dry_input x
+ output:
++  eq fused 1 -> fused_mix split_mix
++fused_mix:
++  call biquad_mul s dry dry_input mix_term ?
++  call biquad_madd s 1 sum wet mix_term output ?
++  drop mix_term
++  jump store
++split_mix:
+   call biquad_product_sum s sum wet dry_input dry output ?
++store:
+   select.eq output disabled 0 output dry_input
+   call section_write dst at big s output ?
+   drop sum
+@@ -134,11 +167,29 @@ return:
+ end
+ 
+ proc biquad_section_f64 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word ok = err =
+-  call section_row src dst cache a b wet disabled mode big 0 ?
++  call section_row src dst cache a b wet disabled mode big 0 0 ?
+   return ok
+ end
+ 
+ proc biquad_section_f32 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word ok = err =
+-  call section_row src dst cache a b wet disabled mode big 1 ?
++  call section_row src dst cache a b wet disabled mode big 1 0 ?
++  return ok
++end
++
++# The incoming FFmpeg translation unit has identified a contracted row. Native
++# disabled loops omit the wet arithmetic, so they follow the original callback.
++private proc fused_section in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word width:word ok = err =
++  eq disabled 0 ?
++  call section_row src dst cache a b wet disabled mode big width 1 ?
++  return ok
++end
++
++proc biquad_section_fused_f32 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word ok = err =
++  call fused_section src dst cache a b wet disabled mode big 1 ?
++  return ok
++end
++
++proc biquad_section_fused_f64 in src:bytes dst:mutbytes cache:mutbytes a:bytes b:bytes wet:word disabled:word mode:word big:word ok = err =
++  call fused_section src dst cache a b wet disabled mode big 0 ?
+   return ok
+ end
+diff --git a/ports/ffmpeg/avfilter/biquads/transform.vive b/ports/ffmpeg/avfilter/biquads/transform.vive
+index 5a16e27c5..6e4cd6d4b 100644
+--- a/ports/ffmpeg/avfilter/biquads/transform.vive
++++ b/ports/ffmpeg/avfilter/biquads/transform.vive
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+-import sample_io.vive
++import ../../../../core/std/byte_io.vive
+ 
+ private proc tap in table:bytes index:word big:word value?:f64 ok = value err =
+   locals word:word
+@@ -57,9 +57,23 @@ save:
+   return ok
+ end
+ 
++private proc subtract_product in fused:word addend:f64 x:f64 y:f64 out?:f64 ok = out err =
++  locals term:f64
++  eq fused 1 -> contract separate
++contract:
++  fp.neg term x
++  fp.fma out term y addend
++  return ok
++separate:
++  fp.mul term x y
++  fp.sub out addend term
++  return ok
++end
++
+ # Convert the direct coefficients for FFmpeg's lattice or state-variable row.
+-proc biquad_transform in a:mutbytes b:mutbytes mode:word big:word ok = err =
+-  locals n:word a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 first:f64 second:f64 v0:f64 v1:f64 v2:f64 tmp:f64 one:f64
++proc biquad_transform in a:mutbytes b:mutbytes mode:word big:word fused:word ok = err =
++  locals n:word a1:f64 a2:f64 b0:f64 b1:f64 b2:f64 first:f64 second:f64 v0:f64 v1:f64 v2:f64 tmp:f64 stage:f64 one:f64
++  le fused 1 ?
+   bytes.len n a
+   le 24 n ?
+   bytes.len n b
+@@ -78,21 +92,16 @@ lattice:
+   fp.from_bits second n
+   fp.bits n b2
+   fp.from_bits v2 n
+-  fp.mul tmp v2 a1
+-  fp.sub v1 b1 tmp
+-  fp.mul tmp v1 first
+-  fp.sub v0 b0 tmp
+-  fp.mul tmp v2 second
+-  fp.sub v0 v0 tmp
++  call subtract_product fused b1 v2 a1 v1 ?
++  call subtract_product fused b0 v1 first stage ?
++  call subtract_product fused stage v2 second v0 ?
+   jump save
+ state_variable:
+   eq mode 5 ?
+   fp.neg first a1
+   fp.neg second a2
+-  fp.mul tmp a1 b0
+-  fp.sub v0 b1 tmp
+-  fp.mul tmp a2 b0
+-  fp.sub v1 b2 tmp
++  call subtract_product fused b1 a1 b0 v0 ?
++  call subtract_product fused b2 a2 b0 v1 ?
+   fp.bits n b0
+   fp.from_bits v2 n
+ save:
+diff --git a/ports/ffmpeg/avfilter/biquads/width.vive b/ports/ffmpeg/avfilter/biquads/width.vive
+index ac21e842b..4266ab37c 100644
+--- a/ports/ffmpeg/avfilter/biquads/width.vive
++++ b/ports/ffmpeg/avfilter/biquads/width.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ private foreign trusted nounwind proc sine c vbi_sine in input:word bits?:word ok = bits err =
+ private foreign trusted nounwind proc square_root c vbi_square_root in input:word bits?:word ok = bits err =
+@@ -7,7 +8,7 @@ private foreign trusted nounwind proc hyperbolic_sine c vbi_sinh in input:word b
+ # Width options use the native libm sine, hyperbolic sine and square root.
+ # The arithmetic between these calls is the original binary64 sequence.
+ # quality = 0 produces alpha, quality = 1 the Q used by zero-delay feedback.
+-proc biquad_width in quality:word kind:word angle:word frequency:word width:word gain:word result?:word ok = result err =
++proc biquad_lowpass_width in quality:word kind:word angle:word frequency:word width:word gain:word result?:word ok = result err =
+   locals raw:word hyper:word w:f64 f:f64 theta:f64 a:f64 sinw:f64 v:f64 denom:f64 x:f64 one:f64 two:f64 scale:f64
+   le quality 1 ?
+   fp.from_bits sinw 0
+diff --git a/ports/ffmpeg/avutil/local_exports.h b/ports/ffmpeg/avutil/local_exports.h
+index 34190304f..641c176e2 100644
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+index 2ca45f534..e35bbc726 100644
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+diff --git a/ports/ffmpeg/bsf/annexb_build.py b/ports/ffmpeg/bsf/annexb_build.py
+index fe728a6bb..f171ecc80 100644
+--- a/ports/ffmpeg/bsf/annexb_build.py
++++ b/ports/ffmpeg/bsf/annexb_build.py
+@@ -13,13 +13,12 @@ COMMON = ["--disable-everything", "--disable-autodetect", "--disable-network", "
+           "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le", "--enable-filter=scale,format,anull,null"]
+ 
+ 
+-def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, extra_headers=()):
++def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, component=None):
+     out.mkdir(exist_ok=True, parents=True)
+-    adapter = here.name + "_adapter.h"
++    component = component or here.name
++    adapter = component + "_adapter.h"
+     for name in (header, adapter):
+         shutil.copyfile(here/name, out/name)
+-    for dependency in extra_headers:
+-        shutil.copyfile(dependency, out/dependency.name)
+     if local:
+         from avutil.local_exports import embed_exports
+         entries = [(here/file, names, True) for file, names in groups.items()]
+@@ -35,7 +34,7 @@ def library(here, out, core, native, cc, cflags, local, groups, header, macro, *
+             subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", core/"runtime",
+                             "-include", here/header, "-c", unit, "-o", obj], check=True)
+             objects.append(obj)
+-    archive = out/("libvive_" + here.name + ".a")
++    archive = out/("libvive_" + component + ".a")
+     subprocess.run(["ar", "rcs", archive, *objects], check=True)
+     return archive
+ 
+@@ -51,7 +50,7 @@ def check_registered_exports(target, unit, groups, local):
+ 
+ 
+ def registered(a, here, components, build_library, *, unit=None, groups=None,
+-               programs=("ffprobe", "ffmpeg"), version3=True):
++               programs=("ffprobe", "ffmpeg"), component=None, prerequisites=(), version3=True):
+     out, core = a.out.resolve(), a.core.resolve()
+     out.mkdir(exist_ok=True, parents=True)
+     src, target = out/("src-" + a.mode), out/a.mode
+@@ -64,12 +63,16 @@ def registered(a, here, components, build_library, *, unit=None, groups=None,
+     if a.mode == "vive":
+         link = out/"link"
+         build_library(link, core, a.native or core/".lake/build/bin/nativeC", a.cc, san, a.local_exports)
+-        patch = here/"ffmpeg.patch"
+-        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
+-            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        # The feature patch can change the lines used to recognize its prerequisites.
++        feature = here/"ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", feature], cwd=src, env=env, capture_output=True).returncode:
++            for patch in prerequisites:
++                if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++                    subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++            subprocess.run(["git", "apply", feature], cwd=src, env=env, check=True)
+         if version3:
+             flags.append("--enable-version3")
+-        flags.append("--enable-libvive-" + here.name.replace("_","-"))
++        flags.append("--enable-libvive-" + (component or here.name).replace("_","-"))
+         cflags += ["-I" + str(link)]
+         ldflags += ["-L" + str(link)]
+     if cflags:
+@@ -89,7 +92,7 @@ def options(here, description):
+     p.add_argument("--archive", type=Path, required=True)
+     p.add_argument("--core", type=Path, default=Path(__file__).resolve().parents[3]/"core")
+     p.add_argument("--native", type=Path)
+-    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
++    p.add_argument("--cc", default="cc")
+     p.add_argument("--sanitize", action="store_true")
+     p.add_argument("--local-exports", action="store_true",
+                    help="compile checked functions in the registered FFmpeg translation unit")
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

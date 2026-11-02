@@ -1,0 +1,1058 @@
+diff --git a/ports/ffmpeg/avfilter/biquads/build.py b/ports/ffmpeg/avfilter/biquads/build.py
+index 601183142..82a47a321 100644
+--- a/ports/ffmpeg/avfilter/biquads/build.py
++++ b/ports/ffmpeg/avfilter/biquads/build.py
+@@ -1,32 +1,42 @@
+-"""Build the checked pass and band filter routines for FFmpeg."""
++"""Build the checked lowpass frame, sample and coefficient routines."""
+ from pathlib import Path
+ import shutil
++import sys
+ 
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
+ from bsf import annexb_build
+ 
+-HERE = Path(__file__).resolve().parent
+-ROOTS = {
+-    "channels.vive": ("biquad_channel", "biquad_plane_copy", "biquad_plane_zero", "biquad_plane_slide"),
+-    "direct.vive": ("biquad_di_f64",),
+-    "direct32.vive": ("biquad_di_f32",),
+-    "frames.vive": ("biquad_frame", "biquad_activate", "biquad_storage", "biquad_uninit"),
+-    "pass.vive": ("biquad_pass_coefficients", "biquad_band_coefficients", "biquad_allpass_coefficients",
+-                  "biquad_equalizer_coefficients", "biquad_equalizer_zdf", "biquad_pass_zdf"),
+-    "reverse.vive": ("biquad_reverse",),
+-    "shelf.vive": ("biquad_shelf_beta", "biquad_shelf_one", "biquad_shelf_two", "biquad_shelf_zdf", "biquad_tilt_gain"),
+-    "setup.vive": ("biquad_formats", "biquad_frequency", "biquad_command"),
+-    "stream.vive": ("biquad_section_f32", "biquad_section_f64"),
+-    "transform.vive": ("biquad_normalize", "biquad_transform", "biquad_taps_f32"),
+-    "user_taps.vive": ("biquad_user_taps",),
+-    "width.vive": ("biquad_width",),
+-}
++FILTERS = 'allpass,bandpass,bandreject,bass,biquad,equalizer,highpass,highshelf,lowpass,lowshelf,tiltshelf,treble'
++FLAGS = ['--enable-demuxer=wav,pcm_f64le', '--enable-muxer=pcm_f64le,framecrc',
++         '--enable-decoder=pcm_s16le,pcm_f64le', '--enable-encoder=pcm_f64le',
++         '--enable-filter=' + FILTERS + ',aformat,aresample,anull,anullsink,asplit,asetnsamples,asendcmd']
++ROOTS = {'direct.vive': ('biquad_di_f64',),
++         'integer.vive': ('biquad_pcm_integer', 'biquad_pcm_machine'),
++         'pcm-row.vive': ('biquad_pcm_row_s16', 'biquad_pcm_row_s32', 'biquad_pcm_fused_s16', 'biquad_pcm_fused_s32'),
++         'direct32.vive': ('biquad_di_f32',),
++         'transform.vive': ('biquad_normalize', 'biquad_transform', 'biquad_taps_f32'),
++         'width.vive': ('biquad_lowpass_width',),
++         'frames.vive': ('biquad_lowpass_frame', 'biquad_lowpass_activate', 'biquad_lowpass_storage', 'biquad_lowpass_uninit'),
++         'channels.vive': ('biquad_lowpass_channel', 'biquad_plane_copy', 'biquad_plane_zero', 'biquad_plane_slide'),
++         'setup.vive': ('biquad_lowpass_formats', 'biquad_lowpass_frequency', 'biquad_lowpass_command'),
++         'reverse.vive': ('biquad_reverse',),
++         'stream.vive': ('biquad_section_f32', 'biquad_section_f64', 'biquad_section_fused_f32', 'biquad_section_fused_f64'),
++         'lowpass.vive': ('biquad_lowpass_coefficients', 'biquad_lowpass_zdf')}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    ieee = ('-fno-fast-math', '-frounding-math', '-ffp-contract=off')
++    out.mkdir(exist_ok=True, parents=True)
++    shutil.copyfile(HERE/'frame_io.h', out/'biquads_frame_io.h')
++    shutil.copyfile(HERE/'contract.h', out/'biquads_contract.h')
++    archive = annexb_build.library(HERE, out, core, native, cc, [*cflags, *ieee], local_exports, ROOTS,
++                                   'biquads.h', 'VIVE_BIQUADS_LOCAL', component='biquads')
++    if local_exports:
++        shutil.copyfile(core/'runtime/ieee.h', out/'biquads_adapter_exports/ieee.h')
++    return archive
+ 
+ 
+-def library(out, native, cc, runtime):
+-    out.mkdir(parents=True, exist_ok=True)
+-    shutil.copyfile(HERE / "biquads_frame_io.h", out / "biquads_frame_io.h")
+-    return annexb_build.library(
+-        HERE, out, runtime.parent, native, cc,
+-        ("-fno-fast-math", "-frounding-math", "-ffp-contract=off"),
+-        False, ROOTS, "biquads.h", "VIVE_BIQUADS_LOCAL",
+-    )
++if __name__ == '__main__':
++    opts = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(opts, HERE, FLAGS, library, component='biquads', version3=False)
+diff --git a/ports/ffmpeg/avfilter/biquads/ffmpeg.patch b/ports/ffmpeg/avfilter/biquads/ffmpeg.patch
+index bf0fa537c..67bdbae06 100644
+--- a/ports/ffmpeg/avfilter/biquads/ffmpeg.patch
++++ b/ports/ffmpeg/avfilter/biquads/ffmpeg.patch
+@@ -1,29 +1,41 @@
+ --- a/configure
+ +++ b/configure
+-@@ -221,4 +221,5 @@
++@@ -220,6 +220,7 @@
++   --enable-libass          enable libass subtitles rendering,
+                             needed for subtitles and ass filter [no]
+    --enable-libbluray       enable BluRay reading using libbluray [no]
+-+  --enable-libvive-biquads  use checked biquad audio filters [no]
+++  --enable-libvive-biquads  use checked direct-form-I planar double audio rows [no]
+    --enable-libbs2b         enable bs2b DSP library [no]
+    --enable-libcaca         enable textual display using libcaca [no]
+-@@ -2039,4 +2040,5 @@
++   --enable-libcelt         enable CELT decoding via libcelt [no]
++@@ -2038,6 +2039,7 @@
++     libaribcaption
+      libass
+      libbluray
+ +    libvive_biquads
+      libbs2b
+      libcaca
+-@@ -7243,4 +7245,8 @@
++     libcelt
++@@ -4298,6 +4300,7 @@
++ avdevice_suggest="libm stdatomic"
++ avfilter_deps="avutil"
++ avfilter_suggest="libm stdatomic zlib spirv_library"
+++avfilter_suggest="$avfilter_suggest libvive_biquads"
++ avformat_deps="avcodec avutil"
++ avformat_suggest="libm network zlib stdatomic"
++ avutil_suggest="clock_gettime ffnvcodec gcrypt libm zlib libdrm libmfx opencl openssl user32 vaapi vulkan videotoolbox corefoundation corevideo coremedia bcrypt stdatomic"
++@@ -7242,6 +7245,7 @@
++ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+  enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
+  enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+-+enabled libvive_biquads   && { enabled x86_64 || die "--enable-libvive-biquads requires x86-64";
+-+                               test_cpp_condition stddef.h 'defined(__clang__) && !defined(__FMA__)' || die "--enable-libvive-biquads requires Clang without target FMA";
+-+                               require libvive_biquads biquads.h vive_biquad_di_f64 "-lvive_biquads $libm_extralibs";
+-+                               avfilter_extralibs="$avfilter_extralibs libvive_biquads_extralibs"; }
+++enabled libvive_biquads && require libvive_biquads biquads.h vive_biquad_di_f64 "-lvive_biquads $libm_extralibs"
+  enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+  enabled libcelt           && require libcelt celt/celt.h celt_decode -lcelt0 &&
++                              { check_lib libcelt celt/celt.h celt_decoder_create_custom -lcelt0 ||
+ --- a/libavfilter/af_biquads.c
+ +++ b/libavfilter/af_biquads.c
+-@@ -111,4 +111,8 @@
++@@ -110,6 +110,10 @@
++     NB_TTYPE,
+  };
+  
+ +struct BiquadsContext;
+@@ -32,7 +44,9 @@
+ +
+  typedef struct BiquadsContext {
+      const AVClass *class;
+-@@ -151,7 +155,22 @@
++ 
++@@ -150,9 +154,16 @@
++     int64_t pts;
+      int nb_samples;
+  
+ -    void (*filter)(struct BiquadsContext *s, const void *ibuf, void *obuf, int len,
+@@ -40,186 +54,307 @@
+ +    BiquadsRow *filter;
+ +#if CONFIG_LIBVIVE_BIQUADS
+ +    BiquadsRow *native_filter;
+++    int vive_row_fused;
+ +#endif
+  } BiquadsContext;
+ +
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+static int uses_checked_biquad(const BiquadsContext *s)
+-+{
+-+    return s->filter_type == lowpass || s->filter_type == highpass ||
+-+           s->filter_type == bandpass || s->filter_type == bandreject ||
+-+           s->filter_type == allpass || s->filter_type == equalizer ||
+-+           s->filter_type == biquad || s->filter_type == bass || s->filter_type == lowshelf ||
+-+           s->filter_type == tiltshelf || s->filter_type == treble || s->filter_type == highshelf;
+-+}
+-+
+-+static int pass_formats(const AVFilterContext *, AVFilterFormatsConfig **, AVFilterFormatsConfig **);
+++static int lowpass_formats(const AVFilterContext *, AVFilterFormatsConfig **, AVFilterFormatsConfig **);
+ +#endif
+  
+  static int query_formats(const AVFilterContext *ctx,
+-@@ -174,4 +193,8 @@
++                          AVFilterFormatsConfig **cfg_in,
++@@ -173,6 +184,10 @@
++     const enum AVSampleFormat *sample_fmts_list = sample_fmts;
+      int ret;
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (uses_checked_biquad(s))
+-+        return pass_formats(ctx, cfg_in, cfg_out);
+++    if (s->filter_type == lowpass)
+++        return lowpass_formats(ctx, cfg_in, cfg_out);
+ +#endif
+      switch (s->precision) {
+      case 0:
+-@@ -280,4 +303,15 @@
+- BIQUAD_FILTER(dbl, double,  double, -1.,  1.,  0)
++         sample_fmts[0] = AV_SAMPLE_FMT_S16P;
++@@ -196,6 +211,37 @@
++ 
++     return 0;
++ }
+++
+++#if CONFIG_LIBVIVE_BIQUADS
+++#include "libavutil/intfloat.h"
+++static int lowpass_pcm_integer(void *dst, int width, uint64_t bits, int disabled, int *clips);
+++#define LOWPASS_PCM_STORE(type, ftype, sample, value)                         \
+++    (s->filter_type == lowpass &&                                             \
+++     lowpass_pcm_integer(&obuf[i], sizeof(type) * 8,                          \
+++                         sizeof(ftype) == sizeof(float) ?                    \
+++                         av_float2int((float)(disabled ? (sample) : (value))) : \
+++                         av_double2int((double)(disabled ? (sample) : (value))), \
+++                         disabled, clippings))
+++#else
+++#define LOWPASS_PCM_STORE(type, ftype, sample, value) 0
+++#endif
+++
+++#define BIQUAD_STORE(type, ftype, sample, value, min, max, clip)              \
+++do {                                                                          \
+++    if ((clip) && LOWPASS_PCM_STORE(type, ftype, sample, value))              \
+++        break;                                                                \
+++    if (disabled) {                                                           \
+++        obuf[i] = (sample);                                                   \
+++    } else if ((clip) && (value) < (min)) {                                   \
+++        (*clippings)++;                                                       \
+++        obuf[i] = (min);                                                      \
+++    } else if ((clip) && (value) > (max)) {                                   \
+++        (*clippings)++;                                                       \
+++        obuf[i] = (max);                                                      \
+++    } else {                                                                  \
+++        obuf[i] = (value);                                                    \
+++    }                                                                         \
+++} while (0)
+  
++ #define BIQUAD_FILTER(name, type, ftype, min, max, need_clipping)             \
++ static void biquad_## name (BiquadsContext *s,                                \
++@@ -222,32 +268,12 @@
++         o2 = i2 * b2 + i1 * b1 + ibuf[i] * b0 + o2 * a2 + o1 * a1;            \
++         i2 = ibuf[i];                                                         \
++         out = o2 * wet + i2 * dry;                                            \
++-        if (disabled) {                                                       \
++-            obuf[i] = i2;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, i2, out, min, max, need_clipping);          \
++         i++;                                                                  \
++         o1 = i1 * b2 + i2 * b1 + ibuf[i] * b0 + o1 * a2 + o2 * a1;            \
++         i1 = ibuf[i];                                                         \
++         out = o1 * wet + i1 * dry;                                            \
++-        if (disabled) {                                                       \
++-            obuf[i] = i1;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, i1, out, min, max, need_clipping);          \
++     }                                                                         \
++     if (i < len) {                                                            \
++         ftype o0 = ibuf[i] * b0 + i1 * b1 + i2 * b2 + o1 * a1 + o2 * a2;      \
++@@ -256,17 +282,7 @@
++         o2 = o1;                                                              \
++         o1 = o0;                                                              \
++         out = o0 * wet + i1 * dry;                                            \
++-        if (disabled) {                                                       \
++-            obuf[i] = i1;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, i1, out, min, max, need_clipping);          \
++     }                                                                         \
++     fcache[0] = i1;                                                           \
++     fcache[1] = i2;                                                           \
++@@ -278,6 +294,17 @@
++ BIQUAD_FILTER(s32, int32_t, double, INT32_MIN, INT32_MAX, 1)
++ BIQUAD_FILTER(flt, float,   float,  -1.f, 1.f, 0)
++ BIQUAD_FILTER(dbl, double,  double, -1.,  1.,  0)
+++
+ +#if CONFIG_LIBVIVE_BIQUADS
+ +#include <biquads_adapter.h>
+-+static int pass_formats(const AVFilterContext *ctx, AVFilterFormatsConfig **in, AVFilterFormatsConfig **out)
+++static int lowpass_formats(const AVFilterContext *ctx, AVFilterFormatsConfig **in, AVFilterFormatsConfig **out)
+ +{
+ +    BiquadsContext *s = ctx->priv;
+ +    uint64_t why;
+-+    return vive_biquad_formats((uintptr_t)ctx, (uintptr_t)in, (uintptr_t)out, s->precision, &why)
+++    return vive_biquad_lowpass_formats((uintptr_t)ctx, (uintptr_t)in, (uintptr_t)out, s->precision, &why)
+ +         ? -(int64_t)why : AVERROR_BUG;
+ +}
+ +#endif
+-+
++ 
+  #define BIQUAD_DII_FILTER(name, type, ftype, min, max, need_clipping)         \
+  static void biquad_dii_## name (BiquadsContext *s,                            \
+-@@ -604,4 +638,10 @@
++@@ -307,17 +334,7 @@
++         w2 = w1;                                                              \
++         w1 = w0;                                                              \
++         out = out * wet + in * dry;                                           \
++-        if (disabled) {                                                       \
++-            obuf[i] = in;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, in, out, min, max, need_clipping);          \
++     }                                                                         \
++     fcache[0] = w1;                                                           \
++     fcache[1] = w2;                                                           \
++@@ -361,17 +378,7 @@
++         out = b0 * in + s3;                                                   \
++         out = out * wet + in * dry;                                           \
++         s1 = t1; s2 = t2; s3 = t3; s4 = t4;                                   \
++-        if (disabled) {                                                       \
++-            obuf[i] = in;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, in, out, min, max, need_clipping);          \
++     }                                                                         \
++                                                                               \
++     fcache[0] = s1;                                                           \
++@@ -412,17 +419,7 @@
++         w1 = b1 * in + w2 + a1 * out;                                         \
++         w2 = b2 * in + a2 * out;                                              \
++         out = out * wet + in * dry;                                           \
++-        if (disabled) {                                                       \
++-            obuf[i] = in;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, in, out, min, max, need_clipping);          \
++     }                                                                         \
++     fcache[0] = w1;                                                           \
++     fcache[1] = w2;                                                           \
++@@ -471,17 +468,7 @@
++         s1    = t0;                                                           \
++                                                                               \
++         out = out * wet + in * dry;                                           \
++-        if (disabled) {                                                       \
++-            obuf[i] = in;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, in, out, min, max, need_clipping);          \
++     }                                                                         \
++     fcache[0] = s0;                                                           \
++     fcache[1] = s1;                                                           \
++@@ -523,17 +510,7 @@
++         s1   = t1;                                                            \
++                                                                               \
++         out = out * wet + in * dry;                                           \
++-        if (disabled) {                                                       \
++-            obuf[i] = in;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, in, out, min, max, need_clipping);          \
++     }                                                                         \
++     fcache[0] = s0;                                                           \
++     fcache[1] = s1;                                                           \
++@@ -578,17 +555,7 @@
++                                                                               \
++         out = m0 * v0 + m1 * v1 + m2 * v2;                                    \
++         out = out * wet + in * dry;                                           \
++-        if (disabled) {                                                       \
++-            obuf[i] = in;                                                     \
++-        } else if (need_clipping && out < min) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = min;                                                    \
++-        } else if (need_clipping && out > max) {                              \
++-            (*clippings)++;                                                   \
++-            obuf[i] = max;                                                    \
++-        } else {                                                              \
++-            obuf[i] = out;                                                    \
++-        }                                                                     \
+++        BIQUAD_STORE(type, ftype, in, out, min, max, need_clipping);          \
++     }                                                                         \
++     fcache[0] = b0;                                                           \
++     fcache[1] = b1;                                                           \
++@@ -603,6 +570,13 @@
++ {
+      double k0, k1, v0, v1, v2;
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (uses_checked_biquad(s) && vive_biquad_transform((uint8_t *)s->a_double, sizeof(s->a_double),
+++    if (s->filter_type == lowpass && !lowpass_nonfinite_taps(s, AV_SAMPLE_FMT_DBLP) &&
+++        vive_biquad_transform((uint8_t *)s->a_double, sizeof(s->a_double),
+ +                                                          (uint8_t *)s->b_double, sizeof(s->b_double),
+-+                                                          LATT, HAVE_BIGENDIAN))
+++                                                          LATT, HAVE_BIGENDIAN, biquad_native_contract(1)))
+ +        return;
+ +#endif
+      k1 = s->a_double[2];
+      k0 = s->a_double[1] / (1. + k1);
+-@@ -622,4 +662,10 @@
++     v2 = s->b_double[2];
++@@ -621,6 +595,13 @@
++     double a[2];
+      double b[3];
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (uses_checked_biquad(s) && vive_biquad_transform((uint8_t *)s->a_double, sizeof(s->a_double),
+++    if (s->filter_type == lowpass && !lowpass_nonfinite_taps(s, AV_SAMPLE_FMT_DBLP) &&
+++        vive_biquad_transform((uint8_t *)s->a_double, sizeof(s->a_double),
+ +                                                          (uint8_t *)s->b_double, sizeof(s->b_double),
+-+                                                          SVF, HAVE_BIGENDIAN))
+++                                                          SVF, HAVE_BIGENDIAN, biquad_native_contract(1)))
+ +        return;
+ +#endif
+      a[0] = -s->a_double[1];
+      a[1] = -s->a_double[2];
+-@@ -672,5 +718,10 @@
++     b[0] = s->b_double[1] - s->a_double[1] * s->b_double[0];
++@@ -671,7 +652,12 @@
++ 
+  static void convert_dir2zdf(BiquadsContext *s, int sample_rate)
+  {
+ -    double Q = convert_width2qfactor(s->width, s->frequency, s->gain, sample_rate, s->width_type);
+ +    double Q;
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (!uses_checked_biquad(s) || s->filter_type == biquad || !pass_width(s, 1, 2. * M_PI * s->frequency / sample_rate,
+++    if (s->filter_type != lowpass || !lowpass_width(s, 1, 2. * M_PI * s->frequency / sample_rate,
+ +                                                    ff_exp10(s->gain / 40.), &Q))
+ +#endif
+ +        Q = convert_width2qfactor(s->width, s->frequency, s->gain, sample_rate, s->width_type);
+      double g, k, A;
+      double a[3];
+-@@ -679,4 +730,9 @@
+-     switch (s->filter_type) {
+-     case biquad:
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_user_taps((const uint8_t *)s->oa, sizeof(s->oa), (const uint8_t *)s->ob, sizeof(s->ob),
+-+                                 (uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m)))
+-+            break;
+-+#endif
+-         a[0] = s->oa[0];
+-         a[1] = s->oa[1];
+-@@ -689,4 +745,9 @@
+-         A = ff_exp10(s->gain / 40.);
+-         g = tan(M_PI * s->frequency / sample_rate);
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_equalizer_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m),
+-+                                     av_double2int(g), av_double2int(Q), av_double2int(A), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         k = 1. / (Q * A);
+-         a[0] = 1. / (1. + g * (g + k));
+-@@ -700,4 +761,10 @@
+-     case lowshelf:
+-         A = ff_exp10(s->gain / 40.);
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_shelf_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m), 0,
+-+                                 av_double2int(tan(M_PI * s->frequency / sample_rate)), av_double2int(sqrt(A)),
+-+                                 av_double2int(Q), av_double2int(A), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         g = tan(M_PI * s->frequency / sample_rate) / sqrt(A);
+-         k = 1. / Q;
+-@@ -711,4 +778,10 @@
+-     case tiltshelf:
+-         A = ff_exp10(s->gain / 20.);
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_shelf_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m), 2,
+-+                                 av_double2int(tan(M_PI * s->frequency / sample_rate)), av_double2int(sqrt(A)),
+-+                                 av_double2int(Q), av_double2int(A), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         g = tan(M_PI * s->frequency / sample_rate) / sqrt(A);
+-         k = 1. / Q;
+-@@ -723,4 +796,10 @@
+-     case highshelf:
+-         A = ff_exp10(s->gain / 40.);
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_shelf_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m), 1,
+-+                                 av_double2int(tan(M_PI * s->frequency / sample_rate)), av_double2int(sqrt(A)),
+-+                                 av_double2int(Q), av_double2int(A), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         g = tan(M_PI * s->frequency / sample_rate) * sqrt(A);
+-         k = 1. / Q;
+-@@ -734,4 +813,9 @@
+-     case bandpass:
+-         g = tan(M_PI * s->frequency / sample_rate);
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_pass_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m),
+-+                                 s->csg ? 3 : 2, av_double2int(g), av_double2int(Q), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         k = 1. / Q;
+-         a[0] = 1. / (1. + g * (g + k));
+-@@ -744,4 +828,9 @@
+-     case bandreject:
+-         g = tan(M_PI * s->frequency / sample_rate);
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_pass_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m),
+-+                                 4, av_double2int(g), av_double2int(Q), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         k = 1. / Q;
+-         a[0] = 1. / (1. + g * (g + k));
+-@@ -754,4 +843,9 @@
++     double m[3];
++@@ -753,6 +739,11 @@
++         break;
+      case lowpass:
+          g = tan(M_PI * s->frequency / sample_rate);
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_pass_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m),
+-+                                   0, av_double2int(g), av_double2int(Q), HAVE_BIGENDIAN))
+++        if (vive_biquad_lowpass_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m),
+++                                   av_double2int(g), av_double2int(Q), HAVE_BIGENDIAN))
+ +            break;
+ +#endif
+          k = 1. / Q;
+          a[0] = 1. / (1. + g * (g + k));
+-@@ -764,4 +858,9 @@
+-     case highpass:
+-         g = tan(M_PI * s->frequency / sample_rate);
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_pass_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m),
+-+                                   1, av_double2int(g), av_double2int(Q), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         k = 1. / Q;
+-         a[0] = 1. / (1. + g * (g + k));
+-@@ -774,4 +873,9 @@
+-     case allpass:
+-         g = tan(M_PI * s->frequency / sample_rate);
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_pass_zdf((uint8_t *)a, sizeof(a), (uint8_t *)m, sizeof(m),
+-+                                 5, av_double2int(g), av_double2int(Q), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         k = 1. / Q;
+-         a[0] = 1. / (1. + g * (g + k));
+-@@ -805,13 +909,34 @@
++         a[1] = g * a[0];
++@@ -804,15 +795,36 @@
++     double K = tan(w0 / 2.);
+      double alpha, beta;
+  
+ -    s->bypass = (((w0 > M_PI || w0 <= 0.) && reset) || (s->width <= 0.)) && (s->filter_type != biquad);
+@@ -234,9 +369,9 @@
+ +#if CONFIG_LIBVIVE_BIQUADS
+ +    /* Some native targets raise FE_INVALID on an unordered width. Keep
+ +     * the original ordered comparisons for this AVOption value. */
+-+    if (uses_checked_biquad(s) && s->filter_type != biquad && !pass_is_nan(s->width)) {
+++    if (s->filter_type == lowpass && !lowpass_is_nan(s->width)) {
+ +        uint64_t outcome;
+-+        if (!vive_biquad_frequency(av_double2int(w0), av_double2int(s->width), reset, &outcome))
+++        if (!vive_biquad_lowpass_frequency(av_double2int(w0), av_double2int(s->width), reset, &outcome))
+ +            return AVERROR_BUG;
+ +        s->bypass = outcome == 1;
+ +        if (s->bypass) {
+@@ -259,206 +394,39 @@
+ +    }
+ +
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (!uses_checked_biquad(s) || s->filter_type == biquad || !pass_width(s, 0, w0, A, &alpha))
+++    if (s->filter_type != lowpass || !lowpass_width(s, 0, w0, A, &alpha))
+ +#endif
+      switch (s->width_type) {
+      case NONE:
+-@@ -841,4 +966,9 @@
+-     switch (s->filter_type) {
+-     case biquad:
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_user_taps((const uint8_t *)s->oa, sizeof(s->oa), (const uint8_t *)s->ob, sizeof(s->ob),
+-+                                 (uint8_t *)s->a_double, sizeof(s->a_double), (uint8_t *)s->b_double, sizeof(s->b_double)))
+-+            break;
+-+#endif
+-         s->a_double[0] = s->oa[0];
+-         s->a_double[1] = s->oa[1];
+-@@ -849,4 +979,11 @@
+-         break;
+-     case equalizer:
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_equalizer_coefficients((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                               (uint8_t *)s->b_double, sizeof(s->b_double),
+-+                                               av_double2int(cos(w0)), av_double2int(alpha),
+-+                                               av_double2int(A), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         s->a_double[0] =   1 + alpha / A;
+-         s->a_double[1] =  -2 * cos(w0);
+-@@ -857,5 +994,8 @@
+-         break;
+-     case bass:
+--        beta = sqrt((A * A + 1) - (A - 1) * (A - 1));
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (!pass_shelf_beta(A, &beta))
+-+#endif
+-+            beta = sqrt((A * A + 1) - (A - 1) * (A - 1));
+-     case tiltshelf:
+-     case lowshelf:
+-@@ -863,16 +1003,30 @@
+-             double A = ff_exp10(gain / 20);
+-             double ro = -sin(w0 / 2. - M_PI_4) / sin(w0 / 2. + M_PI_4);
+--            double n = (A + 1) / (A - 1);
+--            double alpha1 = A == 1. ? 0. : n - FFSIGN(n) * sqrt(n * n - 1);
+--            double beta0 = ((1 + A) + (1 - A) * alpha1) * 0.5;
+--            double beta1 = ((1 - A) + (1 + A) * alpha1) * 0.5;
+--
+--            s->a_double[0] = 1 + ro * alpha1;
+--            s->a_double[1] = -ro - alpha1;
+--            s->a_double[2] = 0;
+--            s->b_double[0] = beta0 + ro * beta1;
+--            s->b_double[1] = -beta1 - ro * beta0;
+--            s->b_double[2] = 0;
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+            if (vive_biquad_shelf_one((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                      (uint8_t *)s->b_double, sizeof(s->b_double), 0,
+-+                                      av_double2int(A), av_double2int(ro), HAVE_BIGENDIAN))
+-+                break;
+-+#endif
+-+            {
+-+                double n = (A + 1) / (A - 1);
+-+                double alpha1 = A == 1. ? 0. : n - FFSIGN(n) * sqrt(n * n - 1);
+-+                double beta0 = ((1 + A) + (1 - A) * alpha1) * 0.5;
+-+                double beta1 = ((1 - A) + (1 + A) * alpha1) * 0.5;
+-+
+-+                s->a_double[0] = 1 + ro * alpha1;
+-+                s->a_double[1] = -ro - alpha1;
+-+                s->a_double[2] = 0;
+-+                s->b_double[0] = beta0 + ro * beta1;
+-+                s->b_double[1] = -beta1 - ro * beta0;
+-+                s->b_double[2] = 0;
+-+            }
+-         } else {
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+            if (vive_biquad_shelf_two((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                      (uint8_t *)s->b_double, sizeof(s->b_double), 0, av_double2int(A),
+-+                                      av_double2int(cos(w0)), av_double2int(beta), av_double2int(alpha), HAVE_BIGENDIAN))
+-+                break;
+-+#endif
+-             s->a_double[0] =          (A + 1) + (A - 1) * cos(w0) + beta * alpha;
+-             s->a_double[1] =    -2 * ((A - 1) + (A + 1) * cos(w0));
+-@@ -884,21 +1038,38 @@
+-         break;
+-     case treble:
+--        beta = sqrt((A * A + 1) - (A - 1) * (A - 1));
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (!pass_shelf_beta(A, &beta))
+-+#endif
+-+            beta = sqrt((A * A + 1) - (A - 1) * (A - 1));
+-     case highshelf:
+-         if (s->poles == 1) {
+-             double A = ff_exp10(gain / 20);
+-             double ro = sin(w0 / 2. - M_PI_4) / sin(w0 / 2. + M_PI_4);
+--            double n = (A + 1) / (A - 1);
+--            double alpha1 = A == 1. ? 0. : n - FFSIGN(n) * sqrt(n * n - 1);
+--            double beta0 = ((1 + A) + (1 - A) * alpha1) * 0.5;
+--            double beta1 = ((1 - A) + (1 + A) * alpha1) * 0.5;
+--
+--            s->a_double[0] = 1 + ro * alpha1;
+--            s->a_double[1] = ro + alpha1;
+--            s->a_double[2] = 0;
+--            s->b_double[0] = beta0 + ro * beta1;
+--            s->b_double[1] = beta1 + ro * beta0;
+--            s->b_double[2] = 0;
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+            if (vive_biquad_shelf_one((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                      (uint8_t *)s->b_double, sizeof(s->b_double), 1,
+-+                                      av_double2int(A), av_double2int(ro), HAVE_BIGENDIAN))
+-+                break;
+-+#endif
+-+            {
+-+                double n = (A + 1) / (A - 1);
+-+                double alpha1 = A == 1. ? 0. : n - FFSIGN(n) * sqrt(n * n - 1);
+-+                double beta0 = ((1 + A) + (1 - A) * alpha1) * 0.5;
+-+                double beta1 = ((1 - A) + (1 + A) * alpha1) * 0.5;
+-+
+-+                s->a_double[0] = 1 + ro * alpha1;
+-+                s->a_double[1] = ro + alpha1;
+-+                s->a_double[2] = 0;
+-+                s->b_double[0] = beta0 + ro * beta1;
+-+                s->b_double[1] = beta1 + ro * beta0;
+-+                s->b_double[2] = 0;
+-+            }
+-         } else {
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+            if (vive_biquad_shelf_two((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                      (uint8_t *)s->b_double, sizeof(s->b_double), 1, av_double2int(A),
+-+                                      av_double2int(cos(w0)), av_double2int(beta), av_double2int(alpha), HAVE_BIGENDIAN))
+-+                break;
+-+#endif
+-             s->a_double[0] =          (A + 1) - (A - 1) * cos(w0) + beta * alpha;
+-             s->a_double[1] =     2 * ((A - 1) - (A + 1) * cos(w0));
+-@@ -910,4 +1081,11 @@
+-         break;
+-     case bandpass:
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_band_coefficients((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                          (uint8_t *)s->b_double, sizeof(s->b_double),
+-+                                          !!s->csg, av_double2int(cos(w0)),
+-+                                          s->csg ? av_double2int(sin(w0)) : 0, av_double2int(alpha), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         if (s->csg) {
+-             s->a_double[0] =  1 + alpha;
+-@@ -927,4 +1105,11 @@
+-         break;
+-     case bandreject:
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_band_coefficients((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                          (uint8_t *)s->b_double, sizeof(s->b_double),
+-+                                          2, av_double2int(cos(w0)),
+-+                                          0, av_double2int(alpha), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         s->a_double[0] =  1 + alpha;
+-         s->a_double[1] = -2 * cos(w0);
+-@@ -935,4 +1120,11 @@
++         alpha = 0.0;
++@@ -934,6 +946,13 @@
++         s->b_double[2] =  1;
+          break;
+      case lowpass:
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_pass_coefficients((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                             (uint8_t *)s->b_double, sizeof(s->b_double),
+-+                                             0, s->poles, av_double2int(s->poles == 1 ? exp(-w0) : cos(w0)),
+-+                                             av_double2int(alpha), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         if (s->poles == 1) {
+-             s->a_double[0] = 1;
+-@@ -952,4 +1144,11 @@
+-         break;
+-     case highpass:
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_pass_coefficients((uint8_t *)s->a_double, sizeof(s->a_double),
+++        if (vive_biquad_lowpass_coefficients((uint8_t *)s->a_double, sizeof(s->a_double),
+ +                                             (uint8_t *)s->b_double, sizeof(s->b_double),
+-+                                             1, s->poles, av_double2int(s->poles == 1 ? exp(-w0) : cos(w0)),
+++                                             s->poles, av_double2int(s->poles == 1 ? exp(-w0) : cos(w0)),
+ +                                             av_double2int(alpha), HAVE_BIGENDIAN))
+ +            break;
+ +#endif
+          if (s->poles == 1) {
+              s->a_double[0] = 1;
+-@@ -969,4 +1168,11 @@
+-         break;
+-     case allpass:
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_allpass_coefficients((uint8_t *)s->a_double, sizeof(s->a_double),
+-+                                             (uint8_t *)s->b_double, sizeof(s->b_double),
+-+                                             s->order, av_double2int(s->order == 1 ? K : cos(w0)),
+-+                                             av_double2int(alpha), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+-         switch (s->order) {
+-         case 1:
+-@@ -996,4 +1202,9 @@
++             s->a_double[1] = -exp(-w0);
++@@ -995,6 +1014,11 @@
++            s->a_double[0], s->a_double[1], s->a_double[2],
+             s->b_double[0], s->b_double[1], s->b_double[2]);
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (!uses_checked_biquad(s) || !vive_biquad_normalize((uint8_t *)s->a_double, sizeof(s->a_double),
+++    if (s->filter_type != lowpass || !vive_biquad_normalize((uint8_t *)s->a_double, sizeof(s->a_double),
+ +                                                           (uint8_t *)s->b_double, sizeof(s->b_double),
+ +                                                           s->normalize, HAVE_BIGENDIAN)) {
+ +#endif
+      s->a_double[1] /= s->a_double[0];
+      s->a_double[2] /= s->a_double[0];
+-@@ -1012,6 +1223,13 @@
++     s->b_double[0] /= s->a_double[0];
++@@ -1011,6 +1035,9 @@
++         s->b_double[2] *= factor;
+      }
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+@@ -466,13 +434,9 @@
+ +#endif
+      switch (s->filter_type) {
+      case tiltshelf:
+-+#if CONFIG_LIBVIVE_BIQUADS
+-+        if (vive_biquad_tilt_gain((uint8_t *)s->b_double, sizeof(s->b_double), av_double2int(A), HAVE_BIGENDIAN))
+-+            break;
+-+#endif
+          s->b_double[0] /= A;
+-         s->b_double[1] /= A;
+-@@ -1020,29 +1238,41 @@
++@@ -1019,31 +1046,43 @@
++         break;
+      }
+  
+ -    if (!s->cache[0])
+@@ -491,9 +455,9 @@
+ -            s->cache[1] = ff_get_audio_buffer(outlink, 4 * sizeof(double));
+ -        if (!s->cache[1])
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (uses_checked_biquad(s)) {
+++    if (s->filter_type == lowpass) {
+ +        uint64_t why;
+-+        if (!vive_biquad_storage((uintptr_t)outlink, reset, s->block_samples, 4 * sizeof(double),
+++        if (!vive_biquad_lowpass_storage((uintptr_t)outlink, reset, s->block_samples, 4 * sizeof(double),
+ +                                        -(int64_t)AVERROR(ENOMEM), &why))
+ +            return AVERROR_BUG;
+ +        if (why)
+@@ -537,7 +501,40 @@
+ +            }
+          }
+      }
+-@@ -1181,10 +1411,32 @@
++ 
++@@ -1060,7 +1099,11 @@
++             s->filter = biquad_flt;
++             break;
++         case AV_SAMPLE_FMT_DBLP:
+++#if CONFIG_LIBVIVE_BIQUADS
+++            s->filter = s->filter_type == lowpass ? biquad_dbl : biquad_di_vive;
+++#else
++             s->filter = biquad_dbl;
+++#endif
++             break;
++         default: av_assert0(0);
++         }
++@@ -1172,6 +1215,18 @@
++     }
++ 
++     s->block_align = av_get_bytes_per_sample(inlink->format);
+++#if CONFIG_LIBVIVE_BIQUADS
+++#if ARCH_X86_64 || ARCH_AARCH64
+++    if ((s->filter_type == lowpass || ARCH_AARCH64) &&
+++        (inlink->format == AV_SAMPLE_FMT_S16P || inlink->format == AV_SAMPLE_FMT_S32P)) {
+++        s->native_filter = s->filter;
+++        s->vive_row_fused = ARCH_AARCH64
+++                          ? biquad_native_contract(inlink->format == AV_SAMPLE_FMT_S32P) : 0;
+++        if (s->vive_row_fused >= 0)
+++            s->filter = lowpass_pcm_row;
+++    }
+++#endif
+++#endif
++ 
++     if (s->transform_type == LATT)
++         convert_dir2latt(s);
++@@ -1180,12 +1235,39 @@
++     else if (s->transform_type == ZDF)
+          convert_dir2zdf(s, inlink->sample_rate);
+  
+ -    s->a_float[0] = s->a_double[0];
+@@ -547,7 +544,7 @@
+ -    s->b_float[1] = s->b_double[1];
+ -    s->b_float[2] = s->b_double[2];
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (!uses_checked_biquad(s) ||
+++    if (s->filter_type != lowpass ||
+ +        !vive_biquad_taps_f32((const uint8_t *)s->a_double, sizeof(s->a_double),
+ +                              (uint8_t *)s->a_float, sizeof(s->a_float), HAVE_BIGENDIAN) ||
+ +        !vive_biquad_taps_f32((const uint8_t *)s->b_double, sizeof(s->b_double),
+@@ -564,19 +561,26 @@
+ +#if CONFIG_LIBVIVE_BIQUADS
+ +    /* The selected topology can produce new NaNs, and narrowing can
+ +     * overflow. Use the actual stored taps when choosing a float row. */
+-+    if (uses_checked_biquad(s) && (inlink->format == AV_SAMPLE_FMT_FLTP ||
+++    if (s->filter_type == lowpass && (inlink->format == AV_SAMPLE_FMT_FLTP ||
+ +                                      inlink->format == AV_SAMPLE_FMT_DBLP) &&
+-+        !pass_nonfinite_taps(s, inlink->format)) {
+++        !lowpass_nonfinite_taps(s, inlink->format)) {
+ +        s->native_filter = s->filter;
+-+        if (s->transform_type == DI)
+-+            s->filter = inlink->format == AV_SAMPLE_FMT_FLTP ? biquad_di_f32_vive : biquad_di_vive;
+-+        else
+-+            s->filter = pass_section_vive;
+++        if (s->transform_type == DI) {
+++            s->vive_row_fused = biquad_native_contract(inlink->format == AV_SAMPLE_FMT_DBLP);
+++            if (s->vive_row_fused >= 0)
+++                s->filter = inlink->format == AV_SAMPLE_FMT_FLTP ? biquad_di_f32_vive : biquad_di_vive;
+++        } else {
+++            s->vive_row_fused = biquad_native_contract(inlink->format == AV_SAMPLE_FMT_DBLP);
+++            if (s->vive_row_fused >= 0)
+++                s->filter = lowpass_section_vive;
+++        }
+ +    }
+ +#endif
+  
+      return 0;
+-@@ -1201,7 +1453,16 @@
++ }
++@@ -1200,9 +1282,18 @@
++     int eof;
+  } ThreadData;
+  
+ -static void reverse_samples(AVFrame *out, AVFrame *in, int p,
+@@ -584,7 +588,7 @@
+                              int oo, int io, int nb_samples)
+  {
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (uses_checked_biquad(s)) {
+++    if (s->filter_type == lowpass) {
+ +        size_t width = av_get_bytes_per_sample(out->format);
+ +        if (vive_biquad_reverse(in->extended_data[p], (size_t)in->nb_samples * width,
+ +                               out->extended_data[p], (size_t)out->nb_samples * width,
+@@ -594,27 +598,31 @@
+ +#endif
+      switch (out->format) {
+      case AV_SAMPLE_FMT_S16P: {
+-@@ -1235,4 +1496,12 @@
++         const int16_t *src = ((const int16_t *)in->extended_data[p]) + io;
++@@ -1234,6 +1325,14 @@
++         break;
+      }
+  }
+ +
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+typedef struct BiquadChannelJob {
+++typedef struct LowpassChannel {
+ +    AVFilterContext *ctx;
+ +    ThreadData *td;
+ +    int ch;
+-+} BiquadChannelJob;
+++} LowpassChannel;
+ +#endif
+  
+  static int filter_channel(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
+-@@ -1250,4 +1519,14 @@
++ {
++@@ -1249,6 +1348,16 @@
++     for (ch = start; ch < end; ch++) {
+          enum AVChannel channel = av_channel_layout_channel_from_index(&inlink->ch_layout, ch);
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+        if (uses_checked_biquad(s)) {
+-+            BiquadChannelJob job = { ctx, td, ch };
+++        if (s->filter_type == lowpass) {
+++            LowpassChannel job = { ctx, td, ch };
+ +            int selected = av_channel_layout_index_from_channel(&s->ch_layout, channel) >= 0;
+-+            if (!vive_biquad_channel((uintptr_t)&job, selected, buf == out_buf, s->block_samples,
+++            if (!vive_biquad_lowpass_channel((uintptr_t)&job, selected, buf == out_buf, s->block_samples,
+ +                                            td->eof, buf->nb_samples, s->nb_samples))
+ +                return AVERROR_BUG;
+ +            continue;
+@@ -622,7 +630,9 @@
+ +#endif
+          if (av_channel_layout_index_from_channel(&s->ch_layout, channel) < 0) {
+              if (buf != out_buf)
+-@@ -1277,10 +1556,10 @@
++                 memcpy(out_buf->extended_data[ch], buf->extended_data[ch],
++@@ -1276,12 +1385,12 @@
++                       s->block[1]->extended_data[ch] + s->block_samples * s->block_align,
+                        s->block_samples, s->cache[1]->extended_data[ch], s->clip+ch,
+                        ctx->is_disabled);
+ -            reverse_samples(s->block[2], s->block[1], ch, 0, 0, 2 * s->block_samples);
+@@ -635,7 +645,9 @@
+ +            reverse_samples(s, s->block[1], s->block[2], ch, 0, 0, 2 * s->block_samples);
+              memcpy(out_buf->extended_data[ch], s->block[1]->extended_data[ch],
+                     s->block_samples * s->block_align);
+-@@ -1292,4 +1571,8 @@
++             memmove(s->block[0]->extended_data[ch], s->block[0]->extended_data[ch] + s->block_align * s->block_samples,
++@@ -1291,6 +1400,10 @@
++ 
+      return 0;
+  }
+ +
+@@ -644,52 +656,61 @@
+ +#endif
+  
+  static int filter_frame(AVFilterLink *inlink, AVFrame *buf, int eof)
+-@@ -1301,4 +1584,12 @@
++ {
++@@ -1300,6 +1413,14 @@
++     AVFrame *out_buf;
+      ThreadData td;
+      int ch, ret, drop = 0;
+ +
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (uses_checked_biquad(s)) {
+++    if (s->filter_type == lowpass) {
+ +        uint64_t status;
+-+        return vive_biquad_frame((uintptr_t)inlink, (uintptr_t)buf, eof, &status)
+++        return vive_biquad_lowpass_frame((uintptr_t)inlink, (uintptr_t)buf, eof, &status)
+ +             ? -(int64_t)status : AVERROR_BUG;
+ +    }
+ +#endif
+  
+      if (s->bypass)
+-@@ -1372,4 +1663,11 @@
++         return ff_filter_frame(outlink, buf);
++@@ -1371,6 +1492,13 @@
++     int status;
+      int ret;
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (uses_checked_biquad(s)) {
+++    if (s->filter_type == lowpass) {
+ +        uint64_t why;
+-+        return vive_biquad_activate((uintptr_t)inlink, s->block_samples, -(int64_t)FFERROR_NOT_READY, &why)
+++        return vive_biquad_lowpass_activate((uintptr_t)inlink, s->block_samples, -(int64_t)FFERROR_NOT_READY, &why)
+ +             ? -(int64_t)why : AVERROR_BUG;
+ +    }
+ +#endif
+      FF_FILTER_FORWARD_STATUS_BACK(outlink, inlink);
+  
+-@@ -1414,4 +1712,12 @@
++     if (s->block_samples > 0) {
++@@ -1413,6 +1541,14 @@
++     AVFilterLink *outlink = ctx->outputs[0];
+      int ret;
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+ +    BiquadsContext *s = ctx->priv;
+-+    if (uses_checked_biquad(s)) {
+++    if (s->filter_type == lowpass) {
+ +        uint64_t why;
+-+        return vive_biquad_command((uintptr_t)ctx, (uintptr_t)cmd, (uintptr_t)args, (uintptr_t)res,
+++        return vive_biquad_lowpass_command((uintptr_t)ctx, (uintptr_t)cmd, (uintptr_t)args, (uintptr_t)res,
+ +                                          res_len, flags, &why) ? -(int64_t)why : AVERROR_BUG;
+ +    }
+ +#endif
+      ret = ff_filter_process_command(ctx, cmd, args, res, res_len, flags);
+      if (ret < 0)
+-@@ -1425,4 +1731,10 @@
++         return ret;
++@@ -1424,6 +1560,12 @@
++ {
+      BiquadsContext *s = ctx->priv;
+  
+ +#if CONFIG_LIBVIVE_BIQUADS
+-+    if (uses_checked_biquad(s)) {
+-+        vive_biquad_uninit((uintptr_t)ctx);
+++    if (s->filter_type == lowpass) {
+++        vive_biquad_lowpass_uninit((uintptr_t)ctx);
+ +        return;
+ +    }
+ +#endif
+      for (int i = 0; i < 3; i++)
+          av_frame_free(&s->block[i]);
++     av_frame_free(&s->cache[0]);
