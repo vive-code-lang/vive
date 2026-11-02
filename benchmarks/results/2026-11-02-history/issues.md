@@ -72,6 +72,8 @@ The host columns count native comparisons associated with each work item. A comp
 | Reduce post-unification object text for ordinary collection entries | 0 | 0 | [#159](https://github.com/vive-code-lang/vive/issues/159) |
 | Reduce BTreeSet backing bytes for an owned word-set lifecycle | 0 | 0 | [#160](https://github.com/vive-code-lang/vive/issues/160) |
 | Attribute scoped K-means assignment cost at the parallel cutoff | 0 | 0 | [#165](https://github.com/vive-code-lang/vive/issues/165) |
+| Reduce vector backing storage for fixed-length owned elements | 0 | 0 | [#169](https://github.com/vive-code-lang/vive/issues/169) |
+| Reduce occupancy storage for a dense checked deque | 0 | 0 | [#170](https://github.com/vive-code-lang/vive/issues/170) |
 
 ## FFmpeg
 
@@ -102,6 +104,9 @@ The host columns count native comparisons associated with each work item. A comp
 | Attribute the registered Matroska packet FIFO delivery overhead | 0 | 0 | [#164](https://github.com/vive-code-lang/vive/issues/164) |
 | Reduce checked AVC Annex-B filter CPU on prefix and first-IDR packets | 0 | 0 | [#166](https://github.com/vive-code-lang/vive/issues/166) |
 | Reduce registered FLAC encoding time outside LPC analysis | 0 | 0 | [#167](https://github.com/vive-code-lang/vive/issues/167) |
+| Reduce the cost of public FFmpeg rational reduction, addition and subtraction | 0 | 0 | [#168](https://github.com/vive-code-lang/vive/issues/168) |
+| Reduce the registered WavPack DSD decode gap on the original FATE stream | 0 | 0 | [#171](https://github.com/vive-code-lang/vive/issues/171) |
+| Reduce the checked MP3 tag CRC cost at its registered callback | 0 | 0 | [#172](https://github.com/vive-code-lang/vive/issues/172) |
 
 ## DefraDB
 
