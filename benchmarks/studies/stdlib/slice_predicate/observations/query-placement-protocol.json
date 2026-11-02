@@ -1,0 +1,95 @@
+{
+  "cpu": 78,
+  "sibling": 79,
+  "cases": [
+    [
+      "unique",
+      4096,
+      2,
+      "clock-first"
+    ],
+    [
+      "unique",
+      4096,
+      2,
+      "kernel-first"
+    ],
+    [
+      "unique",
+      65536,
+      2,
+      "clock-first"
+    ],
+    [
+      "unique",
+      65536,
+      2,
+      "kernel-first"
+    ],
+    [
+      "repeated",
+      4096,
+      2,
+      "clock-first"
+    ],
+    [
+      "repeated",
+      4096,
+      2,
+      "kernel-first"
+    ],
+    [
+      "repeated",
+      65536,
+      2,
+      "clock-first"
+    ],
+    [
+      "repeated",
+      65536,
+      2,
+      "kernel-first"
+    ]
+  ],
+  "seed": 809954,
+  "modes": {
+    "vive": 0,
+    "rust": 0
+  },
+  "orders": [
+    [
+      "vive",
+      "rust"
+    ],
+    [
+      "rust",
+      "vive"
+    ],
+    [
+      "vive",
+      "rust"
+    ],
+    [
+      "rust",
+      "vive"
+    ],
+    [
+      "vive",
+      "rust"
+    ],
+    [
+      "rust",
+      "vive"
+    ],
+    [
+      "vive",
+      "rust"
+    ],
+    [
+      "rust",
+      "vive"
+    ]
+  ],
+  "target_ms": 175,
+  "calibration": "equal target time per arm"
+}

@@ -1,0 +1,67 @@
+[
+  {
+    "id": "stdlib-slice-split-predicate-clock",
+    "source": "eebada3541d45fa6d6353baa7e7e0364f5f552c3:core/bench/slice-split/query/workload.vive",
+    "title": "Resident word and owning slice predicate traversal",
+    "metrics": [
+      "paired elapsed time per complete traversal",
+      "predicate call and chunk output witness",
+      "allocation counts during traversal"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_predicate/observations/split-ratios.tsv",
+      "benchmarks/studies/stdlib/slice_predicate/observations/split-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/slice_predicate/observations/split-groups.jsonl.gz",
+      "core/bench/slice-split/check.py",
+      "benchmarks/studies/stdlib/slice_predicate/qualification-linux.json"
+    ],
+    "cases": [
+      "std-slice-split-word-single-separator",
+      "std-slice-split-word-dense",
+      "std-slice-split-word-reverse",
+      "std-slice-split-word-alternating",
+      "std-slice-split-word-bounded",
+      "std-slice-split-word-reverse-bounded",
+      "std-slice-split-owner-single-separator",
+      "std-slice-split-owner-alternating",
+      "std-slice-split-owner-reverse-bounded"
+    ],
+    "scope": "The two original checked/Rust 1.88 link orders traverse prepared word and owning slices through eight stateful forward, reverse, alternating and bounded modes. Both size classes, all 64 cells and 512 admitted pairs can be replayed. The two frozen compiler editions use the same Rust control. Input construction and disposal are outside the traversal clock.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_predicate/run.py",
+        "predicate"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-slice-split-address-clock",
+    "source": "eebada3541d45fa6d6353baa7e7e0364f5f552c3:core/bench/slice-split/query/equal.vive",
+    "title": "Address placement of the same resident borrowed-key split query",
+    "metrics": [
+      "paired elapsed time per complete traversal",
+      "state_query ELF address modulo 64",
+      "literal machine body bytes",
+      "Callgrind guest instructions for one marked state_query"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_predicate/observations/placement.json",
+      "benchmarks/studies/stdlib/slice_predicate/observations/query-placement-ratios.tsv",
+      "benchmarks/studies/stdlib/slice_predicate/observations/query-placement-samples.jsonl.gz",
+      "benchmarks/studies/stdlib/slice_predicate/observations/query-placement-groups.jsonl.gz",
+      "benchmarks/studies/stdlib/slice_predicate/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The unique-key word input compares offsets 32 and 48. The repeated-key input compares offsets 0 and 16. Both arms execute the identical 193-byte checked state_query in each of two fixed link orders, at 4,096 and 65,536 residents. The original eight cells contain 64 admitted pairs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_predicate/run.py",
+        "placement"
+      ]
+    }
+  }
+]
