@@ -1,0 +1,84 @@
+--- a/libavcodec/gif.c
++++ b/libavcodec/gif.c
+@@ -73,6 +73,7 @@
+         int seen = 0;
+         for (size_t c = 0; c < colors_seen; c++) {
+             if (src[i] == dst[c]) {
++                map[i] = c;
+                 seen = 1;
+                 break;
+             }
+@@ -198,7 +199,7 @@
+         // crop left
+         while (*x_start < x_end) {
+             int is_trans = 1;
+-            for (int i = *y_start; i < y_end; i++) {
++            for (int i = *y_start; i <= y_end; i++) {
+                 if (buf[linesize * i + *x_start] != trans) {
+                     is_trans = 0;
+                     break;
+@@ -212,7 +213,7 @@
+         // crop right
+         while (x_end > *x_start) {
+             int is_trans = 1;
+-            for (int i = *y_start; i < y_end; i++) {
++            for (int i = *y_start; i <= y_end; i++) {
+                 if (buf[linesize * i + x_end] != trans) {
+                     is_trans = 0;
+                     break;
+@@ -230,6 +231,28 @@
+     }
+ }
+ 
++/* Indexed deltas compare actual colors in the last retained palette. */
++static int gif_previous_indices_match(const GIFContext *s, AVCodecContext *avctx,
++                                      const uint32_t *local_palette, const uint8_t *input, int stride)
++{
++    if (!s->last_frame || local_palette)
++        return 0;
++    if (avctx->pix_fmt == AV_PIX_FMT_PAL8) {
++        const uint32_t *previous = (const uint32_t *)s->last_frame->data[1];
++        if (!memcmp(previous, s->palette, AVPALETTE_SIZE))
++            return 1;
++        for (int y = 0; y < avctx->height; ++y) {
++            const uint8_t *old = s->last_frame->data[0] + y * s->last_frame->linesize[0];
++            for (int x = 0; x < avctx->width; ++x) {
++                int index = input[y * stride + x];
++                if (old[x] == index && previous[index] != s->palette[index])
++                    return 0;
++            }
++        }
++    }
++    return 1;
++}
++
+ static void gif_crop_opaque(AVCodecContext *avctx,
+                             const uint32_t *palette,
+                             const uint8_t *buf, const int linesize,
+@@ -238,7 +261,7 @@
+     GIFContext *s = avctx->priv_data;
+ 
+     /* Crop image */
+-    if ((s->flags & GF_OFFSETTING) && s->last_frame && !palette) {
++    if ((s->flags & GF_OFFSETTING) && gif_previous_indices_match(s, avctx, palette, buf, linesize)) {
+         const uint8_t *ref = s->last_frame->data[0];
+         const int ref_linesize = s->last_frame->linesize[0];
+         int x_end = avctx->width  - 1,
+@@ -298,7 +321,7 @@
+     GIFContext *s = avctx->priv_data;
+     int disposal, len = 0, height = avctx->height, width = avctx->width, x, y;
+     int x_start = 0, y_start = 0, trans = s->transparent_index;
+-    int bcid = -1, honor_transparency = (s->flags & GF_TRANSDIFF) && s->last_frame && !palette;
++    int bcid = -1, honor_transparency = (s->flags & GF_TRANSDIFF) && gif_previous_indices_match(s, avctx, palette, buf, linesize);
+     const uint8_t *ptr;
+     uint32_t shrunk_palette[AVPALETTE_COUNT];
+     uint8_t map[AVPALETTE_COUNT] = { 0 };
+@@ -364,7 +387,7 @@
+         shrink_palette(pal, map, shrunk_palette, &shrunk_palette_count);
+     }
+ 
+-    bcid = honor_transparency || disposal == GCE_DISPOSAL_BACKGROUND ? trans : get_palette_transparency_index(palette);
++    bcid = honor_transparency || disposal == GCE_DISPOSAL_BACKGROUND || s->image ? trans : get_palette_transparency_index(palette);
+ 
+     /* graphic control extension */
+     bytestream_put_byte(bytestream, GIF_EXTENSION_INTRODUCER);

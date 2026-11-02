@@ -1,0 +1,72 @@
+--- a/ports/ffmpeg/gif_images/encode.inc
++++ b/ports/ffmpeg/gif_images/encode.inc
+@@ -86,9 +86,6 @@
+             replacement = spare.out_spare;
+         }
+     }
+-    if (crop.out_disposal == GCE_DISPOSAL_BACKGROUND || (!honor && changed))
+-        replacement = transparent < 256 && map ? map[transparent] : transparent;
+-
+     ff_lzw_encode_init(s->lzw, s->buf, s->buf_size, 12, FF_LZW_GIF, 1);
+     for (unsigned y = 0; y < height; y++) {
+         const uint8_t *row = src.base + (origin + (int64_t)y * src.pitch);
+@@ -130,7 +127,8 @@
+         at = screen.out_size;
+     }
+     struct vive_gif_image_write_result image = vive_gif_image_write(pkt->data + at, pkt->size - at,
+-        compact, count ? sizeof(compact) : 0, count, HAVE_BIGENDIAN, left, top, width, height, crop.out_disposal, replacement);
++        compact, count ? sizeof(compact) : 0, count, HAVE_BIGENDIAN, left, top, width, height, crop.out_disposal,
++        replacement, transparent, map, tables, honor, changed, s->image);
+     if (!image.ok)
+         return AVERROR_INVALIDDATA;
+     at += image.out_size;
+--- a/ports/ffmpeg/gif_images/packet.vive
++++ b/ports/ffmpeg/gif_images/packet.vive
+@@ -62,8 +62,24 @@
+   return ok
+ end
+ 
+-proc gif_image_write in dst:mutbytes colors:bytes count:word big:word left:word top:word width:word height:word disposal:word transparent:word size?:word ok = size err =
+-  locals slots:word minimum:word exponent:word packed:word bytes:word at:word n:word extent:word
++proc gif_image_write in dst:mutbytes colors:bytes count:word big:word left:word top:word width:word height:word disposal:word delta_index:word alpha:word map:bytes delta:word changed:word image:word size?:word ok = size err =
++  locals slots:word minimum:word exponent:word packed:word bytes:word at:word n:word extent:word transparent:word
++  # An independent GIF image must advertise its active palette's alpha even
++  # when it has no previous frame and uses the global color table.
++  set transparent delta_index
++  eq disposal 2 -> source_alpha delta_frame
++delta_frame:
++  eq delta 0 else table
++  or n changed image
++  eq n 0 -> table source_alpha
++source_alpha:
++  set transparent alpha
++  lt alpha 256 else table
++  bytes.len n map
++  eq n 0 -> table remap
++remap:
++  bytes.load transparent map alpha ?
++table:
+   set packed 0
+   set slots 0
+   eq count 0 -> have local
+--- a/ports/ffmpeg/gif_wire/fields.vive
++++ b/ports/ffmpeg/gif_wire/fields.vive
+@@ -63,3 +63,18 @@
+   set after at
+   return ok
+ end
++
++# Both identifiers carry the two-byte animation repeat count.
++proc gif_loop_application_id in data:bytes ok = err =
++  locals length:word word8:word word3:word
++  call gif_netscape_id data -> valid animexts
++animexts:
++  bytes.len length data
++  eq length GifAppId.extent ?
++  bytes.read word8 data GifAppId.first ?
++  eq word8 0x414e494d45585453 ?
++  bytes.read word3 data GifAppId.last ?
++  eq word3 0x312e30 ?
++valid:
++  return ok
++end

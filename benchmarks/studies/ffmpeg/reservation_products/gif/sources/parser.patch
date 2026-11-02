@@ -1,0 +1,447 @@
+--- a/core/runtime/ambient_f32.h
++++ b/core/runtime/ambient_f32.h
+@@ -8,6 +8,15 @@
+ static inline bool vv_ambient_f32_from_u32(uint64_t value, uint64_t *result)
+ {
+     *result = vv_ieee_bits32((float)(uint32_t)value);
++    return true;
++}
++
++static inline bool vv_ambient_f32_from_i32(uint64_t value, uint64_t *result)
++{
++    const uint32_t bits = (uint32_t)value;
++    int32_t integer;
++    memcpy(&integer, &bits, sizeof integer);
++    *result = vv_ieee_bits32((float)integer);
+     return true;
+ }
+ 
+--- /dev/null
++++ b/ports/ffmpeg/gif_parser/adapter.h
+@@ -0,0 +1,53 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <vive_gif_parser.h>
++
++typedef struct GIFParseContext {
++    ParseContext pc;
++    uint8_t cursor[20];
++} GIFParseContext;
++
++typedef struct GIFParseCall {
++    AVCodecParserContext *parser;
++    GIFParseContext *state;
++    const uint8_t *input;
++    int length;
++    const uint8_t **out;
++    int *out_size;
++} GIFParseCall;
++
++static bool ff_vive_gifp_combine(uint64_t raw, uint64_t boundary, uint64_t *left)
++{
++    GIFParseCall *call = (void *)(uintptr_t)raw;
++    if (ff_combine_frame(&call->state->pc, (int32_t)boundary,
++                         &call->input, &call->length) >= 0)
++        return true;
++    *left = call->length;
++    return false;
++}
++
++static bool ff_vive_gifp_publish(uint64_t raw, uint64_t delay, uint64_t key)
++{
++    GIFParseCall *call = (void *)(uintptr_t)raw;
++    call->parser->duration = delay;
++    call->parser->key_frame = key;
++    call->parser->pict_type = key ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_P;
++    *call->out = call->input;
++    *call->out_size = call->length;
++    return true;
++}
++
++#include VIVE_GIF_PARSER_CONTROLLER
++
++static int gif_parse(AVCodecParserContext *ctx, AVCodecContext *avctx,
++                     const uint8_t **out, int *out_size,
++                     const uint8_t *input, int n)
++{
++    GIFParseContext *state = ctx->priv_data;
++    GIFParseCall call = { ctx, state, input, n, out, out_size };
++    uint64_t used;
++    *out = NULL;
++    *out_size = 0;
++    return vive_gif_parser_submit(input, n, state->cursor, sizeof(state->cursor),
++                                  (uintptr_t)&call, !!(ctx->flags & PARSER_FLAG_COMPLETE_FRAMES),
++                                  &used) ? (int32_t)used : n;
++}
+--- /dev/null
++++ b/ports/ffmpeg/gif_parser/build.py
+@@ -0,0 +1,21 @@
++"""Build the checked GIF parser scanner and its locally embedded FFmpeg controller."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++ROOTS = ('gif_parser_scan',)
++
++def library(out, native, cc, runtime):
++    out.mkdir(parents=True, exist_ok=True)
++    header = 'vive_gif_parser.h'
++    adapter = out / 'vive_gif_parser_adapter.h'
++    copyfile(HERE / header, out / header)
++    copyfile(HERE / 'adapter.h', adapter)
++    controller = HERE / 'controller.vive'
++    embed_exports(adapter, native, runtime, 'VIVE_GIF_PARSER_CONTROLLER', header,
++                  [(controller, ('gif_parser_submit',), True)], inline_private=(controller,))
++    scanner = HERE / 'scan.vive'
++    return archive_exports(out, native, runtime, cc, header, 'libvive_gif_parser.a',
++                           [(scanner, ROOTS, ())], flags=('-O3',), inline_private=(scanner,))
+--- /dev/null
++++ b/ports/ffmpeg/gif_parser/controller.vive
+@@ -0,0 +1,39 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import scan.vive
++
++resource GifParsedPacket job:word
++private foreign trusted nounwind noescape proc scan c vive_gif_parser_scan in input:bytes state:mutbytes boundary?:word ok = boundary err =
++private foreign trusted nounwind proc combine c ff_vive_gifp_combine in job:word boundary:word remaining?:word ok = err = remaining
++private foreign trusted nounwind proc publish c ff_vive_gifp_publish in job:word delay:word key:word ok = err =
++
++private proc present in packet:GifParsedPacket delay:word key:word ok delay key err delay key
++  locals job:word
++  unpack packet job
++  call publish job delay key ?
++  return ok
++end
++
++proc gif_parser_submit in input:bytes state:mutbytes job:word complete:word consumed?:word ok = consumed err =
++  locals boundary?:word remaining?:word key:word delay:word used:word holder:word packet:GifParsedPacket
++  eq complete 0 -> fragmented whole
++whole:
++  bytes.len used input
++  jump ready
++fragmented:
++  call scan input state boundary ?
++  call combine job boundary remaining else partial
++  set used boundary
++ready:
++  bytes.read key state GifProgress.key ?
++  bytes.read delay state GifProgress.delay ?
++  select.eq delay delay 0 10 delay
++  bytes.write state GifProgress.key 0 ?
++  set holder job
++  pack packet holder
++  call present packet delay key ?
++  set consumed used
++  return ok
++partial:
++  set consumed remaining
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/gif_parser/ffmpeg.patch
+@@ -0,0 +1,53 @@
++--- a/configure
+++++ b/configure
++@@ -319,6 +319,7 @@
++                            for dash and imf demuxing support [no]
++   --enable-libzimg         enable z.lib, needed for zscale filter [no]
++   --enable-libzmq          enable message passing via libzmq [no]
+++  --enable-libvive-gif-parser use checked incremental GIF framing [no]
++   --enable-libzvbi         enable teletext support via libzvbi [no]
++   --enable-lv2             enable LV2 audio filtering [no]
++   --disable-lzma           disable lzma [autodetect]
++@@ -2110,6 +2111,7 @@
++     libxml2
++     libzimg
++     libzmq
+++    libvive_gif_parser
++     libzvbi
++     lv2
++     mediacodec
++@@ -7440,6 +7442,8 @@
++ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
++ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
++ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+++enabled libvive_gif_parser && { require libvive_gif_parser vive_gif_parser.h vive_gif_parser_scan -lvive_gif_parser;
+++                               avcodec_extralibs="$avcodec_extralibs libvive_gif_parser_extralibs"; }
++ enabled libzvbi           && require_pkg_config libzvbi zvbi-0.2 libzvbi.h vbi_decoder_new &&
++                              { test_cpp_condition libzvbi.h "VBI_VERSION_MAJOR > 0 || VBI_VERSION_MINOR > 2 || VBI_VERSION_MINOR == 2 && VBI_VERSION_MICRO >= 28" ||
++                                enabled gpl || die "ERROR: libzvbi requires version 0.2.28 or --enable-gpl."; }
++--- a/libavcodec/gif_parser.c
+++++ b/libavcodec/gif_parser.c
++@@ -24,10 +24,14 @@
++  * GIF parser
++  */
++ 
+++#include "config.h"
++ #include "gif.h"
++ #include "parser.h"
++ #include "parser_internal.h"
++ 
+++#if CONFIG_LIBVIVE_GIF_PARSER
+++#include <vive_gif_parser_adapter.h>
+++#else
++ typedef enum GIFParseStates {
++     GIF_HEADER = 1,
++     GIF_EXTENSION,
++@@ -201,6 +205,8 @@
++     return next;
++ }
++ 
+++#endif
+++
++ const FFCodecParser ff_gif_parser = {
++     PARSER_CODEC_LIST(AV_CODEC_ID_GIF),
++     .priv_data_size = sizeof(GIFParseContext),
+--- /dev/null
++++ b/ports/ffmpeg/gif_parser/scan.vive
+@@ -0,0 +1,236 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# GIF framing, derived from FFmpeg n8.1.1, Copyright (c) 2018 Paul B Mahol.
++import ../gif_wire/fields.vive
++
++# The small cursor lives beside FFmpeg's ParseContext. The signature window
++# counts only framing bytes, never bytes inside a palette or compressed block.
++bytefields GifProgress 20 phase:u8@0 left:u16le@1 window:u64be@3 inside:u8@11 ended:u8@12 trailer:u8@13 key:u8@14 label:u8@15 offset:u16le@16 delay:u16le@18
++
++# Move through the current span, leaving a residual count for the next call.
++private proc take in at:word end:word left:word ok = err =
++  locals room:word n:word
++  sub room end at
++  select.lt n left room left room
++  add at at n
++  sub left left n
++  return ok
++end
++
++private proc control_delay in data:bytes value?:word ok = value err =
++  bytes.read value data GifControlBody.delay ?
++  return ok
++end
++
++proc gif_parser_scan in data:bytes cursor:mutbytes boundary?:word ok = boundary err =
++  locals phase:word left:word window:word inside:word ended:word trailer:word key:word label:word offset:word delay:word
++  locals sig_width:word control_width:word next_boundary:word at:word end:word b:word count?:word n:word room:word shift:word hi:word
++  bytes.read phase cursor GifProgress.phase ?
++  bytes.read left cursor GifProgress.left ?
++  bytes.read window cursor GifProgress.window ?
++  bytes.read inside cursor GifProgress.inside ?
++  bytes.read ended cursor GifProgress.ended ?
++  bytes.read trailer cursor GifProgress.trailer ?
++  bytes.read key cursor GifProgress.key ?
++  bytes.read label cursor GifProgress.label ?
++  bytes.read offset cursor GifProgress.offset ?
++  bytes.read delay cursor GifProgress.delay ?
++  bytes.len end data
++  set sig_width GifSignature.extent
++  set control_width GifControlBody.extent
++  set at 0
++  set next_boundary 0xffffffffffffff9c
++next:
++  lt at end else save
++  eq phase 0 -> marker screen
++screen:
++  eq phase 1 -> packed_header image
++image:
++  eq phase 2 -> packed_image header_tail
++header_tail:
++  eq phase 3 -> skip_header image_tail
++image_tail:
++  eq phase 4 -> skip_image extension
++extension:
++  eq phase 5 -> extension_label extension_size
++extension_size:
++  eq phase 6 -> extension_length extension_body
++extension_body:
++  eq phase 7 -> extension_data image_size
++image_size:
++  eq phase 8 -> image_length image_data
++marker:
++  bytes.load b data at ?
++  eq b 33 -> introducer separator
++separator:
++  eq b 44 -> introducer terminator
++terminator:
++  eq b 59 -> trailer_byte signature
++signature:
++  shl window window 8
++  or window window b
++  and window window 0xffffffffffff
++  set inside 0
++  add at at 1
++  eq b 97 else next
++  bytes.write cursor GifProgress.window window ?
++  call gif_signature cursor[5,sig_width] else next
++  eq trailer 1 -> next_movie header
++# The preceding shard may own the start of this signature. ff_combine_frame
++# retains at most five bytes here and returns them before the following shard.
++next_movie:
++  sub next_boundary at GifSignature.extent
++  set trailer 0
++  set ended 0
++  lt at GifSignature.extent -> prefix rewind
++prefix:
++  shl shift at 3
++  shr window window shift
++  jump save
++rewind:
++  set window 0
++  jump save
++header:
++  set inside 1
++  set key 1
++  set delay 0
++  set ended 0
++  set window 0
++  set phase 1
++  set left 4
++  jump next
++trailer_byte:
++  set inside 0
++  set window 0
++  set trailer ended
++  add at at 1
++  jump next
++introducer:
++  set window 0
++  and n inside ended
++  eq n 0 -> begin boundary_here
++boundary_here:
++  set ended 0
++  set next_boundary at
++  jump save
++begin:
++  add at at 1
++  eq b 33 -> start_extension start_image
++start_extension:
++  set phase 5
++  jump next
++start_image:
++  set phase 2
++  set left 8
++  jump next
++packed_header:
++  call take at end left ?
++  lt at end else save
++  bytes.load b data at ?
++  call gif_color_table_bytes b count ?
++  add left count 2
++  drop count
++  set phase 3
++  jump consumed
++packed_image:
++  call take at end left ?
++  lt at end else save
++  bytes.load b data at ?
++  call gif_color_table_bytes b count ?
++  add left count 1
++  drop count
++  set phase 4
++  jump consumed
++skip_header:
++  call take at end left ?
++  eq left 0 else save
++  set phase 0
++  jump next
++skip_image:
++  call take at end left ?
++  eq left 0 else save
++  set phase 8
++  jump next
++extension_label:
++  bytes.load label data at ?
++  set phase 6
++  jump consumed
++extension_length:
++  bytes.load left data at ?
++  eq left 0 -> extension_end start_extension_data
++start_extension_data:
++  set offset 0
++  set phase 7
++  eq label 249 else consumed
++  set delay 0
++  jump consumed
++extension_end:
++  set phase 0
++  jump consumed
++extension_data:
++  eq label 249 else skip_extension_data
++  lt 2 offset -> skip_extension_data control
++control:
++  sub room end at
++  eq offset 0 else control_byte
++  le GifControlBody.extent left else control_byte
++  le GifControlBody.extent room else control_byte
++  call control_delay data[at,control_width] count ?
++  set delay count
++  drop count
++  add at at GifControlBody.extent
++  sub left left GifControlBody.extent
++  set offset GifControlBody.extent
++  jump after_extension_data
++control_byte:
++  bytes.load b data at ?
++  eq offset 1 -> control_low control_high
++control_low:
++  set delay b
++  jump control_advance
++control_high:
++  eq offset 2 else control_advance
++  shl hi b 8
++  or delay delay hi
++control_advance:
++  add offset offset 1
++  add at at 1
++  sub left left 1
++  jump after_extension_data
++skip_extension_data:
++  call take at end left ?
++after_extension_data:
++  eq left 0 else next
++  set phase 6
++  jump next
++image_length:
++  bytes.load left data at ?
++  eq left 0 -> image_end start_image_data
++start_image_data:
++  set phase 9
++  jump consumed
++image_end:
++  set phase 0
++  set ended 1
++  jump consumed
++image_data:
++  call take at end left ?
++  eq left 0 else save
++  set phase 8
++  jump next
++consumed:
++  add at at 1
++  jump next
++save:
++  bytes.write cursor GifProgress.phase phase ?
++  bytes.write cursor GifProgress.left left ?
++  bytes.write cursor GifProgress.window window ?
++  bytes.write cursor GifProgress.inside inside ?
++  bytes.write cursor GifProgress.ended ended ?
++  bytes.write cursor GifProgress.trailer trailer ?
++  bytes.write cursor GifProgress.key key ?
++  bytes.write cursor GifProgress.label label ?
++  bytes.write cursor GifProgress.offset offset ?
++  bytes.write cursor GifProgress.delay delay ?
++  set boundary next_boundary
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/gif_parser/vive_gif_parser.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_GIF_PARSER_H
++#define VIVE_GIF_PARSER_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_gif_parser_scan(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
++#endif

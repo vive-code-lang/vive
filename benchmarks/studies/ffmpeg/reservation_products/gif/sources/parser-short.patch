@@ -1,0 +1,42 @@
+--- a/ports/ffmpeg/gif_parser/controller.vive
++++ b/ports/ffmpeg/gif_parser/controller.vive
+@@ -13,6 +13,25 @@
+   return ok
+ end
+ 
++# An input wholly within compressed image payload cannot end the current frame.
++# Skip the external scanner until a sub-block length or marker can be reached.
++private proc compressed_fragment in input:bytes state:mutbytes ok = err =
++  locals capacity:word phase:word left:word n:word
++  bytes.len capacity state
++  le GifProgress.extent capacity ?
++  bytes.read phase state GifProgress.phase ?
++  eq phase 9 ?
++  bytes.read left state GifProgress.left ?
++  bytes.len n input
++  le n left ?
++  sub left left n
++  bytes.write state GifProgress.left left ?
++  eq left 0 else done
++  bytes.write state GifProgress.phase 8 ?
++done:
++  return ok
++end
++
+ proc gif_parser_submit in input:bytes state:mutbytes job:word complete:word consumed?:word ok = consumed err =
+   locals boundary?:word remaining?:word key:word delay:word used:word holder:word packet:GifParsedPacket
+   eq complete 0 -> fragmented whole
+@@ -20,7 +39,13 @@
+   bytes.len used input
+   jump ready
+ fragmented:
++  call compressed_fragment input state -> buffered inspect
++buffered:
++  set boundary 0xffffffffffffff9c
++  jump combine_packet
++inspect:
+   call scan input state boundary ?
++combine_packet:
+   call combine job boundary remaining else partial
+   set used boundary
+ ready:

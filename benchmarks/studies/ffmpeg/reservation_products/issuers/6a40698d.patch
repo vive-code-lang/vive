@@ -1,0 +1,916 @@
+--- a/core/Vive/Frontend.lean
++++ b/core/Vive/Frontend.lean
+@@ -151,9 +151,6 @@
+ 
+ private def transfer (p : Procedure) (pc : Nat) (words : List String) : Result Transfer := do
+   let (args, rest) := words.span (fun w => w != "->" && w != "else")
+-  if let ("call" :: _, ["->", label]) := (args, rest) then
+-    let target ← destination p label
+-    return ⟨args, target, target⟩
+   match rest with
+   | ["->", yes, no] => return ⟨args, ← destination p yes, ← destination p no⟩
+   | ["else", no] => return ⟨args, ← nextPC p pc, ← destination p no⟩
+--- /dev/null
++++ b/core/Vive/Values/ByteOrder.lean
+@@ -0,0 +1,269 @@
++import Vive.Values.Run
++
++/-! Recognize an unsigned lexicographic byte loop from its checked control flow.
++    Reads may alias. Only the result word is visible to its caller. -/
++namespace Vive.Values.ByteOrder
++
++structure Order where
++  left : Nat
++  right : Nat
++  out : Nat
++  less : UInt64
++  equal : UInt64
++  greater : UInt64
++
++private def target (p : CheckedProc) (pc : Nat) : Nat :=
++  match p.code[pc]? with
++  | some (.jump dest) => dest
++  | _ => pc
++
++private def atTarget (p : CheckedProc) (pc : Nat) : Option Instr := p.code[target p pc]?
++
++private def outcome (p : CheckedProc) (pc : Nat) : Option (Nat × UInt64) := do
++  let .step (.set dst (.lit word)) ret _ ← atTarget p pc | none
++  let .ret true ← atTarget p ret | none
++  return (dst,word)
++
++private def slot (p : CheckedProc) (i : Nat) (ty : Ty) (live : Bool) : Bool :=
++  (p.decl.args[i]?).any fun s => s.ty == ty && s.live == live
++
++private def lengthAt (p : CheckedProc) (pc : Nat) : Option (Nat × Nat × Nat) := do
++  let .step (.len n view) next _ ← atTarget p pc | none
++  return (n,view,next)
++
++private def ltAt (p : CheckedProc) (pc a b : Nat) : Option (Nat × Nat) := do
++  let .step (.cmp .lt (.reg x) (.reg y)) yes no ← atTarget p pc | none
++  guard (x == a && y == b)
++  return (yes,no)
++
++private structure Read (p : CheckedProc) (pc view index : Nat) where
++  value : Nat
++  next : Nat
++  failure : Nat
++  checked : atTarget p pc = some (.step (.byteLoad value view (.reg index) .u8) next failure)
++  refused : atTarget p failure = some (.ret false)
++
++private def loadAt (p : CheckedProc) (pc view index : Nat) : Option (Read p pc view index) := do
++  match checked : atTarget p pc with
++  | some (.step (.byteLoad v owner (.reg pos) .u8) next failed) =>
++    if same : owner = view ∧ pos = index then
++      match refused : atTarget p failed with
++      | some (.ret false) => return ⟨v,next,failed,by simpa [same.1,same.2] using checked,refused⟩
++      | _ => none
++    else none
++  | _ => none
++
++private def advances (p : CheckedProc) (pc i head : Nat) : Bool := Id.run do
++  let some (.step (.bin .add dst (.reg x) (.lit 1)) back _) := atTarget p pc | return false
++  return dst == i && x == i && target p back == target p head
++
++private structure Loop where
++  left : Nat
++  right : Nat
++  leftLen : Nat
++  rightLen : Nat
++  index : Nat
++  head : Nat
++  reads : Nat
++  leftDone : Nat
++  rightDone : Nat
++
++private def header (p : CheckedProc) : Option Loop := do
++  guard (p.decl.args.length == 3 && p.decl.args.countP (·.ty == .bytes) == 2)
++  let (nl,left,next) ← lengthAt p 0
++  let (nr,right,init) ← lengthAt p next
++  guard (left != right && slot p left .bytes true && slot p right .bytes true)
++  let .step (.set i (.lit 0)) head _ ← atTarget p init | none
++  let (checkR,endL) ← ltAt p head i nl
++  let (reads,endR) ← ltAt p checkR i nr
++  return ⟨left,right,nl,nr,i,head,reads,endL,endR⟩
++
++private structure Body (p : CheckedProc) (s : Loop) where
++  first : Read p s.reads s.left s.index
++  second : Read p first.next s.right s.index
++  less : Nat
++  greater : Nat
++
++private def body (p : CheckedProc) (s : Loop) : Option (Body p s) := do
++  let first ← loadAt p s.reads s.left s.index
++  let second ← loadAt p first.next s.right s.index
++  let (lo,gt) ← ltAt p second.next first.value second.value
++  let (hi,advance) ← ltAt p gt second.value first.value
++  let locals := [s.leftLen,s.rightLen,s.index,first.value,second.value]
++  guard (advances p advance s.index s.head && locals.Nodup &&
++    locals.all (fun j => 3 ≤ j && (p.decl.slots[j]?).any (·.ty == .word)))
++  return ⟨first,second,lo,hi⟩
++
++private structure Codes where
++  out : Nat
++  less : UInt64
++  equal : UInt64
++  greater : UInt64
++
++private def exits (p : CheckedProc) (s : Loop) (lo hi : Nat) : Option Codes := do
++  let (short,eq) ← ltAt p s.leftDone s.index s.rightLen
++  let less ← outcome p lo
++  let equal ← outcome p eq
++  let greater ← outcome p hi
++  let shortCode ← outcome p short
++  let rightCode ← outcome p s.rightDone
++  guard (slot p less.1 .word false && equal.1 == less.1 && greater.1 == less.1 &&
++    shortCode == less && rightCode == greater)
++  return ⟨less.1,less.2,equal.2,greater.2⟩
++
++structure Plan (p : CheckedProc) where
++  private loop : Loop
++  private steps : Body p loop
++  private codes : Codes
++  private entry : header p = some loop
++  private matched : body p loop = some steps
++  private outcomes : exits p loop steps.less steps.greater = some codes
++
++def Plan.order (q : Plan p) : Order :=
++  ⟨q.loop.left,q.loop.right,q.codes.out,q.codes.less,q.codes.equal,q.codes.greater⟩
++
++def analyze (p : CheckedProc) : Option (Plan p) := do
++  match entry : header p with
++  | none => none
++  | some loop =>
++    match matched : body p loop with
++    | none => none
++    | some steps =>
++      match outcomes : exits p loop steps.less steps.greater with
++      | none => none
++      | some codes => return ⟨loop,steps,codes,entry,matched,outcomes⟩
++
++/-- The matched left read actually reaches the right read, at the same cursor.
++    Both exceptional destinations return an ordinary refusal. -/
++theorem Plan.reads (q : Plan p) : ∃ (l r i a b next no₁ no₂ : Nat),
++    p.code[l]? = some (.step (.byteLoad a q.order.left (.reg i) .u8) r no₁) ∧
++    atTarget p r = some (.step (.byteLoad b q.order.right (.reg i) .u8) next no₂) ∧
++    atTarget p no₁ = some (.ret false) ∧ atTarget p no₂ = some (.ret false) := by
++  let a := q.steps.first
++  let b := q.steps.second
++  exact ⟨target p q.loop.reads,a.next,q.loop.index,a.value,b.value,b.next,
++    a.failure,b.failure,a.checked,b.checked,a.refused,b.refused⟩
++
++/-- The source tests the left and right ends separately, then branches on both
++    unsigned comparisons. The length and the first unequal byte are decisive. -/
++def scalar : List UInt8 → List UInt8 → Ordering
++  | [], [] => .eq
++  | [], _::_ => .lt
++  | _::_, [] => .gt
++  | x::xs, y::ys =>
++    if x < y then .lt else if y < x then .gt else scalar xs ys
++
++/-- Sign of comparing only the requested bytes, as in C's memcmp. -/
++def prefixSign : List UInt8 → List UInt8 → Ordering
++  | x::xs, y::ys => if x < y then .lt else if y < x then .gt else prefixSign xs ys
++  | _, _ => .eq
++
++private def lengths (a b : Nat) : Ordering :=
++  if a < b then .lt else if b < a then .gt else .eq
++
++/-- Bounding both reads by the shorter view and breaking a tie by length
++    gives the same three exits as the scalar loop, including empty views. -/
++theorem bounded_order (xs ys : List UInt8) :
++    let n := min xs.length ys.length
++    (prefixSign (xs.take n) (ys.take n)).then (lengths xs.length ys.length) = scalar xs ys := by
++  induction xs generalizing ys with
++  | nil => cases ys <;> simp [prefixSign, scalar, lengths, Ordering.then]
++  | cons x xs ih =>
++    cases ys with
++    | nil => simp [prefixSign, scalar, lengths, Ordering.then]
++    | cons y ys =>
++      simp only [List.length_cons, Nat.add_min_add_right, List.take_succ_cons, prefixSign, scalar]
++      by_cases lt : x < y
++      · simp [lt, Ordering.then]
++      by_cases gt : y < x
++      · simp [lt, gt, Ordering.then]
++      simpa [lt, gt, lengths] using ih ys
++
++/-- One guarded scalar iteration reads precisely the zero-extended input byte
++    and does not modify the shared memory, including when both inputs alias. -/
++theorem read_lane (policy : RunPolicy) (slots : Reference.Slots) (mem : Reference.Memory)
++    (source dst : Nat) (index : Arg) (view : Reference.ByteView) (i : UInt64)
++    (get : Reference.readByteView slots source = .ok view) (atIndex : Reference.readArg slots index = .ok i)
++    (inside : i.toNat < view.length) :
++    Reference.runOp policy slots mem (.byteLoad dst source index .u8) =
++      .ok ⟨true, slots.set! dst (.some (.word mem.regions[view.region]![view.start+i.toNat]!.toUInt64)), mem⟩ := by
++  have fits : ¬i.toNat + ByteLayout.u8.bytes > view.length := by
++    simpa [ByteLayout.bytes] using Nat.not_lt.mpr (Nat.succ_le_of_lt inside)
++  simp [Reference.runOp, get, atIndex, fits, Reference.ByteView.wordAt, ByteLayout.bytes,
++    ByteLayout.shiftAt, ByteLayout.bigEndian, Std.Range.forIn_eq_forIn_range', List.range', Id.run,
++    bind, Except.bind, pure, Except.pure] <;> omega
++
++/-- The guarded increment cannot wrap, even when either length is the largest word. -/
++theorem increment (i n : UInt64) (inside : i < n) : (i+1).toNat = i.toNat+1 := by
++  have fits := Nat.lt_of_le_of_lt (Nat.succ_le_of_lt (UInt64.lt_iff_toNat_lt.mp inside)) (UInt64.toNat_lt n)
++  simp [UInt64.toNat_add, Nat.mod_eq_of_lt fits]
++
++/-- Big-endian digits, with their source order preserved. -/
++def packed : List UInt8 → Nat
++  | [] => 0
++  | x::xs => x.toNat * 256^xs.length + packed xs
++
++private theorem packed_bound (xs : List UInt8) : packed xs < 256^xs.length := by
++  induction xs with
++  | nil => decide
++  | cons x xs ih =>
++    have digit : x.toNat+1 ≤ 256 := UInt8.toNat_lt x
++    calc packed (x::xs) < (x.toNat+1) * 256^xs.length := by
++           simp only [packed, Nat.add_mul, Nat.one_mul]
++           exact Nat.add_lt_add_left ih _
++         _ ≤ 256 * 256^xs.length := Nat.mul_le_mul_right _ digit
++         _ = 256^(x::xs).length := by simp [Nat.pow_succ,Nat.mul_comm]
++
++private theorem head_lt {x y : UInt8} {xs ys : List UInt8} (same : xs.length = ys.length)
++    (lt : x < y) : packed (x::xs) < packed (y::ys) := by
++  have digit := Nat.succ_le_of_lt (UInt8.lt_iff_toNat_lt.mp lt)
++  calc packed (x::xs) < (x.toNat+1) * 256^xs.length := by
++         simp only [packed, Nat.add_mul, Nat.one_mul]
++         exact Nat.add_lt_add_left (packed_bound xs) _
++       _ ≤ y.toNat * 256^ys.length := same ▸ Nat.mul_le_mul_right _ digit
++       _ ≤ packed (y::ys) := Nat.le_add_right ..
++
++/-- Comparing equal-width unsigned big-endian words orders bytes by the first
++    position where they differ. In particular the eight-byte codegen case fits
++    a UInt64, even when both operands have their most significant bit set. -/
++theorem packed_order {xs ys : List UInt8} (same : xs.length = ys.length) :
++    lengths (packed xs) (packed ys) = scalar xs ys := by
++  induction xs generalizing ys with
++  | nil => cases ys <;> simp_all [lengths,packed,scalar]
++  | cons x xs ih =>
++    cases ys with
++    | nil => simp at same
++    | cons y ys =>
++      have len : xs.length = ys.length := by simpa using same
++      by_cases xy : x < y
++      · simp [lengths,scalar,xy,head_lt len xy]
++      by_cases yx : y < x
++      · have h := head_lt len.symm yx
++        simp [lengths,scalar,xy,yx,h,Nat.not_lt_of_ge (Nat.le_of_lt h)]
++      have e : x = y := UInt8.toNat_inj.mp (by
++        simp only [UInt8.lt_iff_toNat_lt] at xy yx
++        omega)
++      subst y
++      simpa [scalar, packed, lengths, len] using ih (ys := ys) len
++
++theorem packed_eight {xs : List UInt8} (size : xs.length = 8) :
++    packed xs < 2^64 := by simpa [size] using packed_bound xs
++
++/-- A decided fixed-width prefix can be returned directly. If it compares equal,
++    the scalar ordering of the two remainders is the result. -/
++theorem split_prefix (a b x y : List UInt8) (same : a.length = b.length) :
++    scalar (a ++ x) (b ++ y) = (scalar a b).then (scalar x y) := by
++  induction a generalizing b with
++  | nil => cases b <;> simp_all [scalar,Ordering.then]
++  | cons h t ih =>
++    cases b with
++    | nil => simp at same
++    | cons j u =>
++      have len : t.length = u.length := by simpa using same
++      by_cases hj : h < j
++      · simp [scalar,hj,Ordering.then]
++      by_cases jh : j < h
++      · simp [scalar,hj,jh,Ordering.then]
++      simpa [scalar,hj,jh] using ih u len
++
++end Vive.Values.ByteOrder
+--- a/core/Vive/Values/ByteWindows.lean
++++ b/core/Vive/Values/ByteWindows.lean
+@@ -1,8 +1,9 @@
+ import Vive.Values.ByteCalls
++import Vive.Values.Run
+ import Vive.Values.Span
+ 
+ namespace Vive.Values.ByteRanges.Window
+-open Vive.Memory
++open Vive.Memory Reference
+ 
+ /-- No physical address calculation is needed for an empty child. -/
+ def child (p : View) (off n : UInt64) (m : Mode) : View :=
+@@ -77,21 +78,59 @@
+   have address : p.base.toNat + off.toNat < UInt64.size := by omega
+   simp only [child, hn, if_false, UInt64.toNat_add, Nat.mod_eq_of_lt address]
+ 
++private theorem before_sound (known : windowBefore start count next = true)
++    (ra : readArg slots start = .ok a) (rn : readArg slots count = .ok n)
++    (rb : readArg slots next = .ok b) : a.toNat + n.toNat ≤ b.toNat := by
++  simp only [windowBefore, Bool.or_eq_true, decide_eq_true_eq] at known
++  rcases known with ⟨rfl, rfl⟩ | literal
++  · have ha : (0 : UInt64) = a := Except.ok.inj ra
++    have hn := Except.ok.inj (rn.symm.trans rb)
++    simp [← ha, hn]
++  · cases start <;> cases count <;> cases next <;>
++      simp_all [readArg, pure, Except.pure]
++
++/-- An omitted prefix preflight is implied by a retained guard on the same
++    actual. Both read their expressions in the untouched caller frame. -/
++theorem supplied_guard {w : CallWindow} {args : List Nat} {windows : List CallWindow}
++    (skip : w.needsBounds args windows = false) :
++    ∃ v ∈ windows, args[v.position]? = args[w.position]? ∧ v.needsBounds args windows = true ∧
++      ∀ {slots : Slots} {start n atPos cap : UInt64},
++        readArg slots w.start = .ok start → readArg slots w.count = .ok n →
++        readArg slots v.start = .ok atPos → atPos ≤ cap → start ≤ cap ∧ n ≤ cap - start := by
++  by_cases zero : w.start = .lit 0
++  · cases parent : args[w.position]? with
++    | none => simp [CallWindow.needsBounds, zero, parent] at skip
++    | some i =>
++      have found := List.any_eq_true.mp (show windows.any (fun v =>
++        args[v.position]? == some i && v.start == w.count && v.start != .lit 0) = true by
++        simpa [CallWindow.needsBounds, zero, parent] using skip)
++      obtain ⟨v, member, matching⟩ := found
++      simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at matching
++      obtain ⟨⟨sameParent, sameStart⟩, nonzero⟩ := matching
++      refine ⟨v, member, sameParent, by simp [CallWindow.needsBounds, nonzero], ?_⟩
++      intro slots start n atPos cap rs rn rv bound
++      rw [zero] at rs
++      rw [sameStart, rn] at rv
++      have hs : (0 : UInt64) = start := Except.ok.inj rs
++      simpa [← hs, Except.ok.inj rv] using (show (0 : UInt64) ≤ cap ∧ atPos ≤ cap from ⟨by simp, bound⟩)
++  · simp [CallWindow.needsBounds, zero] at skip
++
+ /-- Two positions admitted by the projected-call checker may simultaneously
+     reborrow one parent. The descriptor bounds are the emitter's existing
+     preflight conditions, checked before either callee can access the bytes. -/
+ theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActual}
+     (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args) (same : a.slot = b.slot)
+-    (atA : a.window = some ⟨i, .lit ai, .lit an⟩) (atB : b.window = some ⟨j, .lit bi, .lit bn⟩)
++    (atA : a.window = some wa) (atB : b.window = some wb)
++    (ra : readArg slots wa.start = .ok ai) (rn : readArg slots wa.count = .ok an)
++    (rb : readArg slots wb.start = .ok bi) (rm : readArg slots wb.count = .ok bn)
+     (fa : a.formal = byteTy x) (fb : b.formal = byteTy y) {p : View} (valid : p.fits)
+     (ab : ai ≤ p.size ∧ an ≤ p.size - ai) (bb : bi ≤ p.size ∧ bn ≤ p.size - bi) :
+     (child p ai an x).loan.compatible (child p bi bn y).loan := by
+   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
+-  have policy : (x = .read ∧ y = .read) ∨
+-      (an = 0 ∨ bn = 0 ∨ ai.toNat + an.toNat ≤ bi.toNat ∨ bi.toNat + bn.toNat ≤ ai.toNat) := by
++  have policy : (x = .read ∧ y = .read) ∨ windowsApart (some wa) (some wb) = true := by
+     cases x <;> cases y <;>
+-      simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isByteView,
+-        atA, atB, literalWindowsApart] at allowed ⊢ <;> assumption
++      simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isByteView, Ty.isScalar,
++        atA, atB] at allowed ⊢ <;> assumption
+   rcases policy with read | apart
+   · exact Or.inr read
+   apply Or.inl
+@@ -105,10 +144,15 @@
+     (child p ai an x).base.toNat + an.toNat ≤ (child p bi bn y).base.toNat ∨
+     (child p bi bn y).base.toNat + bn.toNat ≤ (child p ai an x).base.toNat
+   simp only [left, right]
+-  rcases apart with zero | zero | order | order
+-  · exact (za zero).elim
+-  · exact (zb zero).elim
+-  · exact Or.inr (Or.inr (Or.inr (Or.inl (by omega))))
+-  · exact Or.inr (Or.inr (Or.inr (Or.inr (by omega))))
++  simp only [windowsApart, Bool.or_eq_true, decide_eq_true_eq] at apart
++  rcases apart with ((zero | zero) | order) | order
++  · rw [zero] at rn
++    exact (za (Except.ok.inj rn).symm).elim
++  · rw [zero] at rm
++    exact (zb (Except.ok.inj rm).symm).elim
++  · have := before_sound order ra rn rb
++    omega
++  · have := before_sound order rb rm ra
++    omega
+ 
+ end Vive.Values.ByteRanges.Window
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -2,7 +2,6 @@
+ import Vive.Values.Foreign
+ import Vive.Values.ScalarInputs
+ import Vive.Values.ScalarOutputs
+-import Vive.Values.StagedResults
+ import Vive.Values.Disposal
+ import Vive.Values.TableCheck
+ import Vive.Values.ScopedRecords
+@@ -872,7 +871,7 @@
+   -- A map's definition is its canonical loop, even for programmatic clients.
+   let p : Program := { p with procs := p.procs.map fun d => match d.byteMap with
+     | some spec => spec.elaborate d.name d.origin d.location d.isPrivate
+-    | none => { d with stagedResults := [] } }
++    | none => d }
+   let scope ← ProcedureScope.bind p.procs
+   let procs : List Proc ← scope.procs.mapM fun d => do
+     let some spec := d.byteMap | return d
+@@ -894,18 +893,15 @@
+   let resolved := p.procs.map fun d => show Result CheckedProc from do
+     if d.foreignSymbol.isSome then
+       return { decl := d, code := #[], unwind := #[] : CheckedProc }
+-    let d ← StagedResults.expand d
+     let d ← ScalarInputs.expandLiterals d
+-    let visible := StagedResults.bodyScope d
+     let d ← ScalarOutputs.expand scope d fun token pos => do
+-      let (i, _) ← callActual visible token pos
+-      return (slotAt visible i).ty
++      let (i, _) ← callActual d token pos
++      return (slotAt d i).ty
+     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
+     let d := expandRefusals d
+-    let body := StagedResults.bodyScope d
+     let mut code := #[]
+     for (line, pc) in d.body.toList.zipIdx do
+-      code := code.push (← atSource line.location (resolveLine p scope body sourceSize pc line))
++      code := code.push (← atSource line.location (resolveLine p scope d sourceSize pc line))
+     pure { decl := d, code := code }
+   let mut withoutErr : Std.HashSet String := {}
+   for result in resolved do
+@@ -915,7 +911,7 @@
+   let procs ← resolved.mapM fun result => do
+     let proc ← result
+     if proc.decl.foreignSymbol.isSome then return proc
+-    let unwind ← checkFlow p (StagedResults.bodyScope proc.decl) proc.code withoutErr
++    let unwind ← checkFlow p proc.decl proc.code withoutErr
+     return { proc with unwind }
+   let checked := ByteLiterals.intern { records, procs }
+   for (caller, source) in checked.procs.zip p.procs do
+--- /dev/null
++++ b/core/Vive/Values/CopyRuns.lean
+@@ -0,0 +1,288 @@
++import Vive.Values.CopyMemory
++
++/-! Recognize checked contiguous copy loops by following their actual successors.
++    Private words may change freely. The only observed mutation is the destination. -/
++namespace Vive.Values.CopyRuns
++
++private inductive Link (p : CheckedProc) : Nat → Nat → Prop where
++  | same : Link p pc pc
++  | jump (atPC : p.code[pc]? = some (.jump dst)) : Link p pc dst
++
++private theorem Link.edge (h : Link p a b) : a = b ∨ p.code[a]? = some (.jump b) := by
++  cases h with | same => exact Or.inl rfl | jump atPC => exact Or.inr atPC
++
++private def target (p : CheckedProc) (pc : Nat) : {dst // Link p pc dst} :=
++  match atPC : p.code[pc]? with
++  | some (.jump dst) => ⟨dst,.jump atPC⟩
++  | _ => ⟨pc,.same⟩
++
++private inductive Spelling where
++  | len (limit view : Nat)
++  | set (dst : Nat) (v : UInt64)
++  | sub (dst limit index : Nat)
++  | add (dst index : Nat) (v : UInt64)
++  | enough (w : UInt64) (room : Nat)
++  | below (room : Nat) (w : UInt64)
++  | eq (x y : Nat)
++  | lt (x y : Nat)
++  | read (dst view index : Nat) (layout : ByteLayout)
++  | write (view index word : Nat) (layout : ByteLayout)
++  deriving Inhabited
++
++private def Spelling.op : Spelling → Op
++  | .len d v => .len d v
++  | .set d w => .set d (.lit w)
++  | .sub d n i => .bin .sub d (.reg n) (.reg i)
++  | .add d i w => .bin .add d (.reg i) (.lit w)
++  | .enough w r => .cmp .le (.lit w) (.reg r)
++  | .below r w => .cmp .lt (.reg r) (.lit w)
++  | .eq x y => .cmp .eq (.reg x) (.reg y)
++  | .lt x y => .cmp .lt (.reg x) (.reg y)
++  | .read d v i lay => .byteLoad d v (.reg i) lay
++  | .write v i d lay => .byteStore v (.reg i) (.reg d) lay
++
++private def spell : (op : Op) → Option {s : Spelling // s.op = op}
++  | .len d v => some ⟨.len d v,rfl⟩
++  | .set d (.lit w) => some ⟨.set d w,rfl⟩
++  | .bin .sub d (.reg n) (.reg i) => some ⟨.sub d n i,rfl⟩
++  | .bin .add d (.reg i) (.lit w) => some ⟨.add d i w,rfl⟩
++  | .cmp .le (.lit w) (.reg r) => some ⟨.enough w r,rfl⟩
++  | .cmp .lt (.reg r) (.lit w) => some ⟨.below r w,rfl⟩
++  | .cmp .eq (.reg x) (.reg y) => some ⟨.eq x y,rfl⟩
++  | .cmp .lt (.reg x) (.reg y) => some ⟨.lt x y,rfl⟩
++  | .byteLoad d v (.reg i) lay => some ⟨.read d v i lay,rfl⟩
++  | .byteStore v (.reg i) (.reg d) lay => some ⟨.write v i d lay,rfl⟩
++  | _ => none
++
++private structure Step (p : CheckedProc) (start : Nat) where
++  pc : Nat
++  yes : Nat
++  no : Nat
++  form : Spelling
++  reached : Link p start pc
++  checked : p.code[pc]? = some (.step form.op yes no)
++
++private def step? (p : CheckedProc) (start : Nat) : Option (Step p start) := do
++  let dst := target p start
++  match h : p.code[dst.val]? with
++  | some (.step op yes no) =>
++    let s ← spell op
++    return ⟨dst.val,yes,no,s.val,dst.property,s.property.symm ▸ h⟩
++  | _ => none
++
++private def returns (p : CheckedProc) (pc : Nat) (ok : Bool) :=
++  match p.code[(target p pc).val]? with
++  | some (.ret result) => result == ok
++  | _ => false
++
++private def samePC (p : CheckedProc) (a b : Nat) := (target p a).val == (target p b).val
++
++private theorem layout_eq {a b : ByteLayout} (same : (a == b) = true) : a = b := by
++  cases a <;> cases b <;> first | rfl | cases same
++
++private def readAt? (form : Spelling) (src i : Nat) :
++    Option {k : Nat × ByteLayout // form = .read k.1 src i k.2} :=
++  match form with
++  | .read v s j lay => if h : s = src ∧ j = i then some ⟨(v,lay),by simp [h.1,h.2]⟩ else none
++  | _ => none
++
++private def storeAt? (form : Spelling) (index v : Nat) (layout : ByteLayout) :
++    Option {dst // form = .write dst index v layout} :=
++  match form with
++  | .write dst j w l =>
++    if h : j = index ∧ w = v ∧ (l == layout) = true then
++      some ⟨dst,by simp [h.1,h.2.1,layout_eq h.2.2]⟩ else none
++  | _ => none
++
++private def advanceAt? (form : Spelling) (i width : Nat) :
++    Option {k : UInt64 // form = .add i i k ∧ k.toNat = width} :=
++  match form with
++  | .add d j k =>
++    if h : d = i ∧ j = i ∧ k.toNat = width then some ⟨k,by simp [h.1,h.2.1,h.2.2]⟩ else none
++  | _ => none
++
++/-- The instruction and successor facts for the actual checked field body. -/
++private structure Field (p : CheckedProc) where
++  body : Nat
++  back : Nat
++  source : Nat
++  index : Nat
++  dest : Nat
++  value : Nat
++  layout : ByteLayout
++  delta : UInt64
++  read : Step p body
++  store : Step p read.yes
++  bump : Step p store.yes
++  loadAt : read.form = .read value source index layout
++  storeAt : store.form = .write dest index value layout
++  bumpAt : bump.form = .add index index delta
++  stride : delta.toNat = layout.bytes
++  loopBack : samePC p bump.yes back = true
++  separate : value ≠ index ∧ value ≠ dest
++  refuses : returns p read.no false = true ∧ returns p store.no false = true
++
++private def field? (p : CheckedProc) (body back src i : Nat) : Option (Field p) := do
++  let read ← step? p body
++  let kind ← readAt? read.form src i
++  let store ← step? p read.yes
++  let dst ← storeAt? store.form i kind.val.1 kind.val.2
++  let bump ← step? p store.yes
++  let amount ← advanceAt? bump.form i kind.val.2.bytes
++  if h : samePC p bump.yes back = true ∧ (kind.val.1 ≠ i ∧ kind.val.1 ≠ dst.val) ∧
++      (returns p read.no false = true ∧ returns p store.no false = true) then
++    return ⟨body,back,src,i,dst.val,kind.val.1,kind.val.2,amount.val,read,store,bump,
++      kind.property,dst.property,amount.property.1,amount.property.2,h.1,h.2.1,h.2.2⟩
++  else none
++
++private def tail? (p : CheckedProc) (head src index limit : Nat) : Option (Field p) := do
++  let test ← step? p head
++  let (body,finish) ← match test.form with
++    | .eq i n => if i == index && n == limit then some (test.no,test.yes) else none
++    | .lt i n => if i == index && n == limit then some (test.yes,test.no) else none
++    | _ => none
++  guard (returns p finish true)
++  let field ← field? p body head src index
++  guard (field.layout == .u8)
++  return field
++
++/-- All named slots come from the program. A whole-procedure match admits no
++    externally visible scalar or owner and requires distinct source and destination. -/
++structure Copy where
++  source : Nat
++  dest : Nat
++  width : Nat
++  deriving DecidableEq
++
++private structure Witness (p : CheckedProc) where
++  tail : Field p
++  wide : Option (Field p)
++
++private def Witness.copy (w : Witness p) : Copy :=
++  ⟨w.tail.source,w.tail.dest,(w.wide.map (·.layout.bytes)).getD 1⟩
++
++private def discover (p : CheckedProc) : Option (Witness p) := do
++  guard (p.decl.args.length == 2 && p.decl.locals.length ≥ 3)
++  let len ← step? p 0
++  let .len n src := len.form | none
++  let arg ← p.decl.args[src]?
++  guard (arg.live && (arg.ty == .bytes || arg.ty == .mutbytes))
++  let zero ← step? p len.yes
++  let .set i 0 := zero.form | none
++  let first ← step? p zero.yes
++  let (tail, words) ← match first.form with
++    | .sub room limit index => do
++      guard (limit == n && index == i)
++      let cmp ← step? p first.yes
++      let (k,body,tail) ← match cmp.form with
++        | .enough w r => if r == room then some (w,cmp.yes,cmp.no) else none
++        | .below r w => if r == room then some (w,cmp.no,cmp.yes) else none
++        | _ => none
++      let wide ← field? p body zero.yes src i
++      guard (1 < wide.layout.bytes && k.toNat == wide.layout.bytes)
++      pure (tail,some (room,wide))
++    | _ => pure (zero.yes,none)
++  let last ← tail? p tail src i n
++  let dst := last.dest
++  let arg ← p.decl.args[dst]?
++  guard (src != dst && arg.live && arg.ty == .mutbytes)
++  let mut locals := [n,i,last.value]
++  if let some (room,wide) := words then
++    guard (wide.dest == dst && room != wide.value && room != last.value &&
++      wide.value != i && wide.value != n)
++    locals := room :: locals
++  guard (locals.Nodup && (locals ++ words.toList.map (fun item => item.2.value)).all
++    fun j => 2 ≤ j && (p.decl.slots[j]?).any (·.ty == .word))
++  return ⟨last,words.map (·.2)⟩
++
++structure Plan (p : CheckedProc) where
++  private witness : Witness p
++  private matched : discover p = some witness
++
++def Plan.copy (plan : Plan p) := plan.witness.copy
++
++def analyze (p : CheckedProc) : Option (Plan p) :=
++  match result : discover p with
++  | some c => some ⟨c,result⟩
++  | none => none
++
++/-- A tiny forwarding body calls a single certified copy and may read a view's
++    length for its word result. It cannot participate in a recursive cycle. -/
++def forwards (p : CheckedProc) (copy : String → Bool) : Bool := Id.run do
++  if p.code.size > 7 then return false
++  let mut called := false
++  for ins in p.code do
++    match ins with
++    | .step (.call name [] _ []) .. =>
++      if called || !copy name then return false
++      called := true
++    | .step (.len ..) .. | .jump _ | .ret _ => pure ()
++    | _ => return false
++  return called
++
++/-- The actual field instructions whose values and effects the replacement uses. -/
++structure Pair (p : CheckedProc) where
++  source : Nat
++  dest : Nat
++  index : Nat
++  value : Nat
++  layout : ByteLayout
++  loadPC : Nat
++  storePC : Nat
++  loaded : Nat
++  readNo : Nat
++  stored : Nat
++  storeNo : Nat
++  loadHit : p.code[loadPC]? = some (.step (.byteLoad value source (.reg index) layout) loaded readNo)
++  storeHit : p.code[storePC]? = some (.step (.byteStore dest (.reg index) (.reg value) layout) stored storeNo)
++  linked : loaded = storePC ∨ p.code[loaded]? = some (.jump storePC)
++  separate : value ≠ index ∧ value ≠ dest
++
++private def Field.pair (f : Field p) : Pair p :=
++  ⟨f.source,f.dest,f.index,f.value,f.layout,f.read.pc,f.store.pc,f.read.yes,f.read.no,f.store.yes,f.store.no,
++   by simpa [f.loadAt,Spelling.op] using f.read.checked,
++   by simpa [f.storeAt,Spelling.op] using f.store.checked,
++   f.store.reached.edge,
++   f.separate⟩
++
++/-- A recognized byte-only copy has its tail field; a grouped copy has both. -/
++def Plan.pairs (plan : Plan p) : List (Pair p) :=
++  plan.witness.wide.toList.map Field.pair ++ [plan.witness.tail.pair]
++
++open Reference
++
++/-- Execute the actual load and store at the checked PCs. A failed store keeps
++    the incoming memory, including all fields written before this pair. -/
++theorem Pair.reference (q : Pair p) (getSrc : readByteView s q.source = .ok src)
++    (getDst : readByteView s q.dest = .ok dst) (idx : readArg s (.reg q.index) = .ok i)
++    (slot : q.value < s.size) (inside : i.toNat+q.layout.bytes ≤ src.length) :
++    let w := src.wordAt m i.toNat q.layout
++    let next := s.set! q.value (some (.word w))
++    runOp policy s m (.byteLoad q.value q.source (.reg q.index) q.layout) = .ok ⟨true,next,m⟩ ∧
++    runOp policy next m (.byteStore q.dest (.reg q.index) (.reg q.value) q.layout) =
++      if i.toNat+q.layout.bytes ≤ dst.length then
++        .ok ⟨true,next,CopyBytes.copyField src dst m i.toNat q.layout.bytes⟩ else .ok ⟨false,next,m⟩ := by
++  let w := src.wordAt m i.toNat q.layout
++  let next := s.set! q.value (some (.word w))
++  have get : readByteView next q.dest = .ok dst := by
++    simpa [next,readByteView,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,q.separate.2] using getDst
++  have cursor : readArg next (.reg q.index) = .ok i := by
++    simpa [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,q.separate.1] using idx
++  have sample : readArg next (.reg q.value) = .ok w := by
++    simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,slot,bind,Except.bind,pure,Except.pure]
++  exact ⟨by simp [runOp,getSrc,idx,Nat.not_lt.mpr inside,bind,Except.bind,pure,Except.pure],
++         CopyBytes.store_field src dst get cursor sample⟩
++
++/-- On the path established by the zero cursor and the bounded increment, the
++    wrapping source operations implement the natural remaining-length schedule. -/
++theorem remaining_test (length i width : UInt64) (ordered : i ≤ length) :
++    Cmp.le.eval width (Bin.sub.eval length i) = decide (i.toNat + width.toNat ≤ length.toNat) := by
++  have h := UInt64.le_iff_toNat_le.mp ordered
++  simp [Cmp.eval,Bin.eval,UInt64.le_iff_toNat_le,UInt64.toNat_sub_of_le _ _ ordered]
++  omega
++
++theorem increment_exact (i width length : UInt64) (fits : i.toNat+width.toNat ≤ length.toNat) :
++    (Bin.add.eval i width).toNat = i.toNat+width.toNat := by
++  simp [Bin.eval,UInt64.toNat_add,Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt fits (UInt64.toNat_lt _))]
++
++end Vive.Values.CopyRuns
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -237,8 +237,6 @@
+   orderParams : List String := []
+   tabulate : Option TableSpec := none
+   byteMap : Option MapSpec := none
+-  /-- Fresh scalar formals built in private locals and committed on success. -/
+-  stagedResults : List String := []
+   /-- The host ABI, exit occupancy, marked noescape and lack of unwinding are trusted. -/
+   foreignSymbol : Option String := none
+   foreignMode : ForeignMode := .localCall
+@@ -251,10 +249,6 @@
+ 
+ def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
+   (if ok then d.yes else d.no).contains s.name
+-
+-/-- An initially vacant formal returned on success alone. -/
+-def Proc.isFreshSuccessResult (d : Proc) (s : Slot) : Bool :=
+-  !s.live && d.liveOnExit true s && !d.liveOnExit false s
+ 
+ /-- Host views are input capabilities. Each vacant word parameter is returned
+     on success, in declaration order. An empty result list exposes the status alone. -/
+--- a/core/Vive/Values/KeyLower.lean
++++ b/core/Vive/Values/KeyLower.lean
+@@ -48,7 +48,7 @@
+ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
+     (instanceName : Instance → String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
+   let proc ← procedure p at_.name
+-  let d := StagedResults.bodyScope proc.decl
++  let d := proc.decl
+   let bindings := d.params.zip at_.types
+   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
+   if d.foreignSymbol.isSome then
+@@ -117,7 +117,6 @@
+     params := []
+     keyParams := []
+     orderParams := []
+-    stagedResults := []
+     args := d.args.map concrete
+     locals := locals
+     labels := labels
+@@ -167,14 +166,6 @@
+     for op in readOps do
+       if faulty.contains op then throw "borrowed key operation can fault"
+   let used ← instances checked ⟨entry, []⟩ []
+-  let procs ← used.mapM (procedure checked ·.name)
+-  let staged := p.procs.filter fun proc => !proc.decl.stagedResults.isEmpty
+-  if staged.isEmpty then return { checked with procs }
+-  let sources := all.filterMap fun inst =>
+-    (staged.find? (·.decl.name == inst.name)).map fun proc => (instanceName inst, proc.decl)
+-  return { checked with procs := procs.map fun proc =>
+-    match sources.lookup proc.decl.name with
+-    | some source => { proc with decl := StagedResults.publicScope proc.decl source }
+-    | none => proc }
++  return { checked with procs := ← used.mapM (procedure checked ·.name) }
+ 
+ end Vive.Values
+--- a/core/Vive/Values/ScalarOutputs.lean
++++ b/core/Vive/Values/ScalarOutputs.lean
+@@ -45,7 +45,7 @@
+   for ((arg, formal), pos) in (args.zip callee.args).zipIdx do
+     if arg == "_" then
+       let ty := formal.ty.subst (callee.params.zip types)
+-      unless ty.isScalar && callee.isFreshSuccessResult formal do
++      unless ty.isScalar && !formal.live && callee.liveOnExit true formal && !callee.liveOnExit false formal do
+         throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
+       let slot := s!"{slotPrefix}{pc}.{pos}"
+       actuals := actuals.push slot
+--- a/core/Vive/Values/StagedResults.lean
++++ /dev/null
+@@ -1,55 +0,0 @@
+-import Vive.Values.IR
+-
+-/-! A staged scalar result is private to the body until a successful return. -/
+-namespace Vive.Values.StagedResults
+-
+-def destination (name : String) := s!"(result destination {name})"
+-def workingSlot (name : String) := s!"(result local {name})"
+-
+-/-- Publish through ordinary checked moves. A jump to a successful return enters
+-    its first move. The refusal edges and all earlier effects keep their order. -/
+-def expand (d : Proc) : Result Proc := do
+-  let some directive := d.body[0]? | return d
+-  unless directive.words == ["stage", "results"] do return d
+-  if d.foreignSymbol.isSome then throw "stage results requires a checked procedure body"
+-  let reserved := fun (s : String) => s.startsWith "(result destination " || s.startsWith "(result local "
+-  if d.slots.any (fun s => reserved s.name) || d.body.any (fun l => l.words.any reserved) then
+-    throw "reserved staged result name in procedure"
+-  unless d.body.size > 1 do throw s!"empty procedure '{d.name}' after 'stage results'"
+-  let results := d.args.filter fun s => s.ty.isScalar && d.isFreshSuccessResult s
+-  let mut starts := #[0]
+-  let mut body := #[]
+-  for h : i in [1:d.body.size] do
+-    let line := d.body[i]
+-    starts := starts.push body.size
+-    if line.words == ["return", "ok"] then
+-      for result in results do
+-        body := body.push { location := line.location, words := ["move", result.name, destination result.name] }
+-    body := body.push line
+-  let labels := d.labels.map fun (name, pc) =>
+-    (name, starts[pc]?.getD (body.size + (pc - d.body.size)))
+-  let copies := results.map fun s => { s with name := workingSlot s.name }
+-  return { d with body, labels, locals := d.locals ++ copies, stagedResults := results.map (·.name) }
+-
+--- Keep the public signature for callers. Only body slot lookup aliases
+--- the result names to their working locals.
+-def bodyScope (d : Proc) : Proc := Id.run do
+-  if d.stagedResults.isEmpty then return d
+-  let formal := fun name => if d.stagedResults.contains name then destination name else name
+-  let locals := d.locals.map fun s =>
+-    match d.stagedResults.find? (fun name => workingSlot name == s.name) with
+-    | some name => { s with name }
+-    | none => s
+-  return { d with
+-    args := d.args.map (fun s => { s with name := formal s.name }), locals
+-    yes := d.yes.map formal, no := d.no.map formal }
+-
+-/-- Rechecking specialized code keeps its concrete types and instruction indices. -/
+-def publicScope (specialized original : Proc) : Proc :=
+-  { specialized with
+-    args := (specialized.args.zip original.args).map (fun (arg, formal) => { arg with name := formal.name })
+-    locals := specialized.locals.map fun s =>
+-      if original.stagedResults.contains s.name then { s with name := workingSlot s.name } else s
+-    yes := original.yes, no := original.no, stagedResults := original.stagedResults }
+-
+-end Vive.Values.StagedResults
+--- a/core/Vive/Values/Syntax/CallResults.lean
++++ b/core/Vive/Values/Syntax/CallResults.lean
+@@ -13,11 +13,6 @@
+ /-- Pass an input through a private word, then publish the result on success.
+     Source labels are bound before the copies and after all writebacks. -/
+ def appendCall (records : List Record) (p : Proc) (line : Line) (callee : String) (rest : List String) : Result Proc := do
+-  let (line, rest) := match rest.dropWhile (· != "->") with
+-    | ["->", target] =>
+-      let args := rest ++ [target]
+-      ({ line with words := "call" :: callee :: args }, args)
+-    | _ => (line, rest)
+   let elaborate := if records.isEmpty then rest.contains "=>"
+     else rest.any (fun s => s == "=>" || FieldProjection.candidate s)
+   unless elaborate do return { p with body := p.body.push line }
+--- /dev/null
++++ b/core/Vive/Values/XorMap.lean
+@@ -0,0 +1,49 @@
++import Vive.Values.IdentityMap
++
++/-! Specialize a checked equal-width map only when its scalar exclusively
++    XORs the sample with the captured word and immediately succeeds. -/
++namespace Vive.Values.XorMap
++
++structure Plan (prog : Checked) (p : CheckedProc) extends IdentityMap.Shape prog p where
++  captured : spec.capturesWord = true
++  yes : Nat
++  no : Nat
++  first : mapper.code[0]? = some (.step (.bin .xor 0 (.reg 0) (.reg 1)) yes no)
++  done : mapper.code[yes]? = some (.ret true)
++
++def Plan.ofShape (shape : IdentityMap.Shape prog p) : Option (Plan prog p) :=
++  if captured : shape.spec.capturesWord = true then
++    match first : (shape.mapper.code[0]? : Option Instr) with
++    | some (.step (.bin .xor 0 (.reg 0) (.reg 1)) yes no) =>
++      match done : (shape.mapper.code[yes]? : Option Instr) with
++      | some (.ret true) => some ⟨shape,captured,yes,no,first,done⟩
++      | _ => none
++    | _ => none
++  else none
++
++/-- Each stored lane is exactly its input byte XOR the matching mask byte. -/
++theorem stored_byte (input mask shift : UInt64) :
++    (((input ^^^ mask) >>> shift).toUInt8) =
++      ((input >>> shift).toUInt8 ^^^ (mask >>> shift).toUInt8) := by
++  apply UInt8.toNat_inj.mp
++  simp only [UInt64.toNat_toUInt8, UInt8.toNat_xor, UInt64.toNat_shiftRight, UInt64.toNat_xor,
++    Nat.shiftRight_xor_distrib, Nat.xor_mod_two_pow]
++
++/-- A field that fits the layout stays representable exactly when the mask fits.
++    Thus a nonempty map with an oversized mask refuses at its first store. -/
++theorem fits (layout : ByteLayout) (input mask : UInt64) (h : input ≤ layout.maxValue) :
++    (input ^^^ mask) ≤ layout.maxValue ↔ mask ≤ layout.maxValue := by
++  have limit : layout.maxValue.toNat + 1 = 2^(8 * layout.bytes) := by cases layout <;> decide
++  have inputBound := UInt64.le_iff_toNat_le.mp h
++  have small : input.toNat < 2^(8 * layout.bytes) := by omega
++  simp only [UInt64.le_iff_toNat_le, UInt64.toNat_xor]
++  constructor
++  · intro fits
++    have cancel := Nat.xor_lt_two_pow small (show input.toNat ^^^ mask.toNat < 2^(8 * layout.bytes) by omega)
++    rw [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor] at cancel
++    omega
++  · intro fits
++    have result := Nat.xor_lt_two_pow small (show mask.toNat < 2^(8 * layout.bytes) by omega)
++    omega
++
++end Vive.Values.XorMap

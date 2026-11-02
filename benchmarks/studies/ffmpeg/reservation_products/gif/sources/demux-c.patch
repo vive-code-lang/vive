@@ -1,0 +1,19 @@
+--- a/libavformat/gifdec.c
++++ b/libavformat/gifdec.c
+@@ -183,13 +183,14 @@
+                 if (ret < 0 || !sb_size)
+                     break;
+ 
+-                if (sb_size == strlen(NETSCAPE_EXT_STR)) {
++                if (sb_size == strlen(NETSCAPE_EXT_STR) && ret == sb_size &&
++                    (!memcmp(data, NETSCAPE_EXT_STR, sb_size) || !memcmp(data, "ANIMEXTS1.0", sb_size))) {
+                     sb_size = avio_r8(pb);
+                     ret = avio_read(pb, data, sb_size);
+                     if (ret < 0 || !sb_size)
+                         break;
+ 
+-                    if (sb_size == 3 && data[0] == 1) {
++                    if (sb_size == 3 && ret == sb_size && data[0] == 1) {
+                         gdc->total_iter = AV_RL16(data+1);
+                         av_log(s, AV_LOG_DEBUG, "Loop count is %d\n", gdc->total_iter);
+ 

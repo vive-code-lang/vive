@@ -1,0 +1,1290 @@
+--- a/ports/ffmpeg/gif_images/build.py
++++ b/ports/ffmpeg/gif_images/build.py
+@@ -1,7 +1,7 @@
+ """Emit the registered GIF image coder with its bounded FFmpeg frame adapters."""
+ from pathlib import Path
+ from shutil import copyfile
+-from avutil.local_exports import archive_exports
++from avutil.local_exports import archive_exports, embed_exports
+ 
+ HERE = Path(__file__).resolve().parent
+ AVUTIL = HERE.parent / 'avutil'
+@@ -31,6 +31,11 @@
+                       (AVUTIL/'encoder_planes.h','vive_gif_encoder_planes.h'),(HERE/'decode.inc','vive_gif_decode.inc'),
+                       (AVUTIL/'decoder_planes.h','vive_gif_decoder_planes.h')]:
+         copyfile(src,out/name)
++    for name, direction in [('encode','encoder'), ('decode','decoder')]:
++        source = HERE / (name + '_frame.vive')
++        embed_exports(out / ('vive_gif_' + name + '.inc'), native, runtime,
++                      'VIVE_GIF_' + direction.upper() + '_FRAME_BODY', 'vive_gif_images.h',
++                      [(source, ('gif_' + direction + '_frame',), True)], inline_private=(source,))
+     groups = [(HERE/file, names, ()) for file,names in (ENCODER | DECODER).items()]
+     groups.extend((src, (name,), ()) for name,(src,_) in BORROWED.items())
+     return archive_exports(out,native,runtime,cc,'vive_gif_images.h','libvive_gif_images.a',groups,
+--- a/ports/ffmpeg/gif_images/decode.inc
++++ b/ports/ffmpeg/gif_images/decode.inc
+@@ -10,6 +10,26 @@
+     size_t size, first, step;
+     int pitch;
+ } GifCanvas;
++
++typedef struct GifDecodeJob {
++    GifState *state;
++    AVFrame *output;
++    AVPacket *packet;
++    int *got;
++    int cols, rows, global, key;
++    size_t available, start;
++    uint32_t colors[2];
++    struct vive_gif_image_screen_result screen;
++    struct vive_gif_next_image_result control;
++    struct vive_gif_image_descriptor_result image;
++    GifCanvas canvas, previous;
++} GifDecodeJob;
++
++static inline bool gif_decode_error(int value, uint64_t *code)
++{
++    *code = (uint64_t)(int64_t)value;
++    return false;
++}
+ 
+ static int gif_canvas_view(const AVFrame *frame, const AVPacket *pkt, size_t available,
+                            GifCanvas *view)
+@@ -21,150 +41,255 @@
+     if (ret < 0 || (frame->height > 1 && step < bytes))
+         return AVERROR_INVALIDDATA;
+     const size_t travel = (frame->height - 1) * step;
+-    view->base = (uint8_t *)(uintptr_t)low;
+-    view->size = travel + bytes;
+-    view->pitch = frame->linesize[0];
+-    view->first = view->pitch < 0 ? travel : 0;
+-    view->step = step;
++    *view = (GifCanvas){ .base = (uint8_t *)(uintptr_t)low, .size = travel + bytes,
++                         .first = frame->linesize[0] < 0 ? travel : 0, .step = step, .pitch = frame->linesize[0] };
+     return 0;
+ }
+ 
+-/* FFmpeg's general copy-on-write helper copies before a decoder can see a
+- * custom buffer. Bind both footprints first, then transfer just visible rows. */
+-static int gif_get_canvas(GifState *s, int key, AVFrame **temporary, GifCanvas *view,
+-                          const AVPacket *pkt, size_t available)
+-{
+-    AVFrame *old = s->frame;
+-    int ret;
+-    if (!key && av_frame_is_writable(old)) {
+-        if ((ret = ff_reget_buffer(s->avctx, old, FF_REGET_BUFFER_FLAG_READONLY)) < 0)
+-            return ret;
+-        return gif_canvas_view(old, pkt, available, view);
+-    }
+-    AVFrame *next = *temporary = av_frame_alloc();
+-    if (!next)
+-        return AVERROR(ENOMEM);
+-    if ((ret = ff_get_buffer(s->avctx, next, AV_GET_BUFFER_FLAG_REF)) < 0 ||
+-        (ret = gif_canvas_view(next, pkt, available, view)) < 0)
+-        return ret;
+-    if (old->data[0]) {
+-        const AVPacket empty = { 0 };
+-        const size_t row = (size_t)old->width * 4;
+-        GifCanvas previous;
+-        if ((ret = gif_canvas_view(old, &empty, 0, &previous)) < 0)
+-            return ret;
+-        if (!vive_gif_canvases_disjoint((uintptr_t)previous.base, row, old->height, previous.step,
+-                       (uintptr_t)view->base, (size_t)next->width * 4, next->height, view->step))
+-            return AVERROR_INVALIDDATA;
+-        if (!key && !vive_gif_copy_canvas(previous.base, previous.size, view->base, view->size,
+-                                          previous.first, (int64_t)previous.pitch, view->first,
+-                                          (int64_t)view->pitch, row, old->height))
+-            return AVERROR_INVALIDDATA;
+-    }
+-    return 0;
+-}
++static inline bool ff_vive_gif_d_probe(uint64_t raw, uint64_t *key, uint64_t *ready, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    j->available = ff_vive_packet_available(j->packet);
++    if (j->packet->size <= 0 || (size_t)j->packet->size > j->available)
++        return gif_decode_error(AVERROR_INVALIDDATA, code);
++    *key = j->key = vive_gif_codec_signature(j->packet->data, j->packet->size);
++    *ready = j->state->keyframe_ok;
++    return true;
++}
++
++static inline bool ff_vive_gif_d_screen(uint64_t raw, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    GifState *s = j->state;
++    s->keyframe_ok = 0;
++    j->screen = vive_gif_image_screen(j->packet->data, j->packet->size,
++                                      (uint8_t *)s->global_palette, sizeof(s->global_palette), HAVE_BIGENDIAN);
++    if (!j->screen.ok)
++        return gif_decode_error(AVERROR_INVALIDDATA, code);
++    j->cols = j->screen.out_columns;
++    j->rows = j->screen.out_rows;
++    j->global = j->screen.out_global;
++    j->colors[0] = j->screen.out_background;
++    j->start = j->screen.out_after;
++    return true;
++}
++
++static inline bool ff_vive_gif_d_dimensions(uint64_t raw, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    AVCodecContext *ctx = j->state->avctx;
++    int ret = ff_set_dimensions(ctx, j->cols, j->rows);
++    if (ret < 0)
++        return gif_decode_error(ret, code);
++    if (j->screen.out_aspect)
++        ctx->sample_aspect_ratio = (AVRational){ j->screen.out_aspect + 15, 64 };
++    return true;
++}
++
++static inline bool ff_vive_gif_d_indices(uint64_t raw, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    av_fast_malloc(&j->state->idx_line, &j->state->idx_line_size, j->cols);
++    return j->state->idx_line || gif_decode_error(AVERROR(ENOMEM), code);
++}
++
++static inline bool ff_vive_gif_d_control(uint64_t raw, uint64_t *eof, uint64_t *method, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    j->control = vive_gif_next_image(j->packet->data, j->packet->size, j->start);
++    if (!j->control.ok)
++        return gif_decode_error(AVERROR_INVALIDDATA, code);
++    *eof = j->control.out_eof;
++    *method = j->control.out_disposal;
++    return true;
++}
++
++static inline bool ff_vive_gif_d_image(uint64_t raw, uint64_t *encoded, uint64_t *visible,
++                                       uint64_t *height, uint64_t *offset, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    GifState *s = j->state;
++    j->image = vive_gif_image_descriptor(j->packet->data, j->packet->size,
++                    j->control.out_descriptor, j->cols, j->rows, j->global,
++                    (uint8_t *)s->local_palette, sizeof(s->local_palette), HAVE_BIGENDIAN);
++    if (!j->image.ok)
++        return gif_decode_error(AVERROR_INVALIDDATA, code);
++    *encoded = j->image.out_read_width;
++    *visible = j->image.out_draw_width;
++    *height = j->image.out_draw_height;
++    *offset = j->image.out_after;
++    return true;
++}
++
++static inline bool ff_vive_gif_d_open_codes(uint64_t raw, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    size_t offset = j->image.out_after;
++    int ret = ff_lzw_decode_init(j->state->lzw, j->image.out_minimum,
++                                 j->packet->data + offset, j->packet->size - offset, FF_LZW_GIF);
++    return ret >= 0 || gif_decode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_d_reserve(uint64_t raw, uint64_t bytes, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    GifState *s = j->state;
++    unsigned int capacity = s->stored_img_size;
++    uint8_t *saved = bytes <= SIZE_MAX ? av_fast_realloc(s->stored_img, &capacity, bytes) : NULL;
++    if (!saved)
++        return gif_decode_error(AVERROR(ENOMEM), code);
++    s->stored_img = saved;
++    s->stored_img_size = capacity;
++    return true;
++}
++
++static inline bool ff_vive_gif_d_current(uint64_t raw, uint64_t *previous, uint64_t *populated, uint64_t *writable)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    AVFrame *frame = j->state->frame;
++    *previous = (uintptr_t)frame;
++    *populated = !!frame->data[0];
++    *writable = av_frame_is_writable(frame);
++    return true;
++}
++
++static inline bool ff_vive_gif_d_new(uint64_t *raw, uint64_t *code)
++{
++    *raw = (uintptr_t)av_frame_alloc();
++    return *raw || gif_decode_error(AVERROR(ENOMEM), code);
++}
++
++static inline bool ff_vive_gif_d_get(uint64_t raw, uint64_t frame, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    int ret = ff_get_buffer(j->state->avctx, (AVFrame *)(uintptr_t)frame, AV_GET_BUFFER_FLAG_REF);
++    return ret >= 0 || gif_decode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_d_reget(uint64_t raw, uint64_t frame, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    int ret = ff_reget_buffer(j->state->avctx, (AVFrame *)(uintptr_t)frame, FF_REGET_BUFFER_FLAG_READONLY);
++    return ret >= 0 || gif_decode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_d_bind(uint64_t raw, uint64_t frame, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    int ret = gif_canvas_view((AVFrame *)(uintptr_t)frame, j->packet, j->available, &j->canvas);
++    return ret >= 0 || gif_decode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_d_separate(uint64_t raw, uint64_t prior, uint64_t frame, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    const AVPacket empty = { 0 };
++    AVFrame *old = (AVFrame *)(uintptr_t)prior, *next = (AVFrame *)(uintptr_t)frame;
++    int ret = gif_canvas_view(old, &empty, 0, &j->previous);
++    if (ret < 0)
++        return gif_decode_error(ret, code);
++    return vive_gif_canvases_disjoint((uintptr_t)j->previous.base, (size_t)old->width * 4, old->height, j->previous.step,
++                                     (uintptr_t)j->canvas.base, (size_t)next->width * 4, next->height, j->canvas.step)
++        || gif_decode_error(AVERROR_INVALIDDATA, code);
++}
++
++static inline bool ff_vive_gif_d_copy(uint64_t raw, uint64_t prior, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    AVFrame *old = (AVFrame *)(uintptr_t)prior;
++    const GifCanvas *a = &j->previous, *b = &j->canvas;
++    return vive_gif_copy_canvas(a->base, a->size, b->base, b->size, a->first, (int64_t)a->pitch,
++                               b->first, (int64_t)b->pitch, (size_t)old->width * 4, old->height)
++        || gif_decode_error(AVERROR_INVALIDDATA, code);
++}
++
++static inline bool ff_vive_gif_d_prime(uint64_t raw, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    GifState *s = j->state;
++    return vive_gif_prepare_canvas(s->previous, sizeof(s->previous), j->canvas.base, j->canvas.size,
++             j->canvas.first, (int64_t)j->canvas.pitch, j->cols, j->rows, s->stored_img, s->stored_img_size,
++             j->image.out_left, j->image.out_top, j->image.out_draw_width, j->image.out_draw_height,
++             (const uint8_t *)j->colors, sizeof(j->colors), j->control.out_alpha, j->global, j->key, j->control.out_disposal)
++        || gif_decode_error(AVERROR_INVALIDDATA, code);
++}
++
++static inline bool ff_vive_gif_d_codes(uint64_t raw, uint64_t *produced)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    *produced = (uint64_t)(int64_t)ff_lzw_decode(j->state->lzw, j->state->idx_line, j->image.out_read_width);
++    return true;
++}
++
++static inline bool ff_vive_gif_d_paint(uint64_t raw, uint64_t y, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    GifState *s = j->state;
++    const uint32_t *palette = j->image.out_local ? s->local_palette : s->global_palette;
++    return vive_gif_paint_row(j->canvas.base, j->canvas.size, j->canvas.first, (int64_t)j->canvas.pitch,
++                j->image.out_left, j->image.out_top, j->image.out_draw_width, j->image.out_draw_height,
++                y, j->image.out_interlace, s->idx_line, j->image.out_read_width,
++                (const uint8_t *)palette, AVPALETTE_SIZE, j->control.out_alpha)
++        || gif_decode_error(AVERROR_INVALIDDATA, code);
++}
++
++static inline bool ff_vive_gif_d_tail(uint64_t raw, uint64_t *used, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    int ret = ff_lzw_decode_tail(j->state->lzw);
++    if (ret < 0)
++        return gif_decode_error(AVERROR_INVALIDDATA, code);
++    *used = ret;
++    return true;
++}
++
++static inline bool ff_vive_gif_d_reference(uint64_t raw, uint64_t frame, uint64_t *code)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    int ret = av_frame_ref(j->output, (AVFrame *)(uintptr_t)frame);
++    return ret >= 0 || gif_decode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_d_move(uint64_t raw, uint64_t frame)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    av_frame_unref(j->state->frame);
++    av_frame_move_ref(j->state->frame, (AVFrame *)(uintptr_t)frame);
++    return true;
++}
++
++static inline bool ff_vive_gif_d_free(uint64_t frame)
++{
++    AVFrame *f = (AVFrame *)(uintptr_t)frame;
++    av_frame_free(&f);
++    return true;
++}
++
++static inline bool ff_vive_gif_d_publish(uint64_t raw)
++{
++    GifDecodeJob *j = (void *)(uintptr_t)raw;
++    GifState *s = j->state;
++    s->screen_width = j->cols;
++    s->screen_height = j->rows;
++    s->has_global_palette = j->global;
++    s->bg_color = j->colors[0];
++    s->keyframe_ok = 1;
++    j->output->pict_type = j->key ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_P;
++    j->output->flags = j->key ? AV_FRAME_FLAG_KEY : 0;
++    *j->got = 1;
++    return true;
++}
++
++#include VIVE_GIF_DECODER_FRAME_BODY
+ 
+ static int gif_checked_decode(AVCodecContext *avctx, AVFrame *rframe, int *got, AVPacket *pkt)
+ {
+     GifState *s = avctx->priv_data;
+-    const size_t available = ff_vive_packet_available(pkt);
+-    const uint8_t *data = pkt->data;
+-    if (pkt->size <= 0 || (size_t)pkt->size > available)
+-        return AVERROR_INVALIDDATA;
+-    const size_t length = pkt->size;
+-    const int key = vive_gif_codec_signature(data, length);
+-    size_t after = 0;
+-    int ret, cols = s->screen_width, rows = s->screen_height, global = s->has_global_palette;
+-    uint32_t colors[2] = { s->bg_color, s->trans_color };
+-    if (key) {
+-        s->keyframe_ok = 0;
+-        struct vive_gif_image_screen_result screen = vive_gif_image_screen(data, length,
+-            (uint8_t *)s->global_palette, sizeof(s->global_palette), HAVE_BIGENDIAN);
+-        if (!screen.ok)
+-            return AVERROR_INVALIDDATA;
+-        cols = screen.out_columns;
+-        rows = screen.out_rows;
+-        global = screen.out_global;
+-        colors[0] = screen.out_background;
+-        if ((ret = ff_set_dimensions(avctx, cols, rows)) < 0)
+-            return ret;
+-        if (screen.out_aspect)
+-            avctx->sample_aspect_ratio = (AVRational){ screen.out_aspect + 15, 64 };
+-        after = screen.out_after;
+-        av_fast_malloc(&s->idx_line, &s->idx_line_size, cols);
+-        if (!s->idx_line)
+-            return AVERROR(ENOMEM);
+-    } else if (!s->keyframe_ok) {
+-        return AVERROR_INVALIDDATA;
+-    }
+-    struct vive_gif_next_image_result control = vive_gif_next_image(data, length, after);
+-    if (!control.ok)
+-        return AVERROR_INVALIDDATA;
+-    if (control.out_eof)
+-        return AVERROR_EOF;
+-    struct vive_gif_image_descriptor_result plan = vive_gif_image_descriptor(data, length,
+-        control.out_descriptor, cols, rows, global, (uint8_t *)s->local_palette, sizeof(s->local_palette), HAVE_BIGENDIAN);
+-    if (!plan.ok)
+-        return AVERROR_INVALIDDATA;
+-    after = plan.out_after;
+-    ret = ff_lzw_decode_init(s->lzw, plan.out_minimum, data + after, length - after, FF_LZW_GIF);
+-    if (ret < 0)
+-        return ret;
+-    if (control.out_disposal == GCE_DISPOSAL_RESTORE) {
+-        const size_t bytes = (size_t)plan.out_draw_width * 4 * plan.out_draw_height;
+-        unsigned int capacity = s->stored_img_size;
+-        uint8_t *saved = av_fast_realloc(s->stored_img, &capacity, bytes);
+-        if (!saved)
+-            return AVERROR(ENOMEM);
+-        s->stored_img = saved;
+-        s->stored_img_size = capacity;
+-    }
+-
+-    AVFrame *temporary = NULL;
+-    GifCanvas view;
+-    ret = gif_get_canvas(s, key, &temporary, &view, pkt, available);
+-    if (ret < 0)
+-        goto done;
+-    if (!vive_gif_prepare_canvas(s->previous, sizeof(s->previous), view.base, view.size, view.first,
+-            (int64_t)view.pitch, cols, rows, s->stored_img, s->stored_img_size,
+-            plan.out_left, plan.out_top, plan.out_draw_width, plan.out_draw_height,
+-            (const uint8_t *)colors, sizeof(colors), control.out_alpha, global, key, control.out_disposal)) {
+-        ret = AVERROR_INVALIDDATA;
+-        goto done;
+-    }
+-    const uint32_t *palette = plan.out_local ? s->local_palette : s->global_palette;
+-    for (unsigned y = 0; y < plan.out_draw_height; y++) {
+-        if (ff_lzw_decode(s->lzw, s->idx_line, plan.out_read_width) != plan.out_read_width)
+-            break;
+-        if (!vive_gif_paint_row(view.base, view.size, view.first, (int64_t)view.pitch, plan.out_left, plan.out_top,
+-                plan.out_draw_width, plan.out_draw_height, y, plan.out_interlace, s->idx_line, plan.out_read_width,
+-                (const uint8_t *)palette, AVPALETTE_SIZE, control.out_alpha)) {
+-            ret = AVERROR_INVALIDDATA;
+-            goto done;
+-        }
+-    }
+-    ret = ff_lzw_decode_tail(s->lzw);
+-    if (ret < 0 || (size_t)ret > length - after) {
+-        ret = AVERROR_INVALIDDATA;
+-        goto done;
+-    }
+-    after += ret;
+-    if ((ret = av_frame_ref(rframe, temporary ? temporary : s->frame)) < 0)
+-        goto done;
+-    if (temporary) {
+-        av_frame_unref(s->frame);
+-        av_frame_move_ref(s->frame, temporary);
+-    }
+-    s->screen_width = cols;
+-    s->screen_height = rows;
+-    s->has_global_palette = global;
+-    s->bg_color = colors[0];
+-    s->keyframe_ok = 1;
+-    rframe->pict_type = key ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_P;
+-    rframe->flags = key ? AV_FRAME_FLAG_KEY : 0;
+-    *got = 1;
+-    ret = after;
+-done:
+-    av_frame_free(&temporary);
+-    return ret;
+-}
++    GifDecodeJob j = { .state = s, .output = rframe, .packet = pkt, .got = got,
++                       .cols = s->screen_width, .rows = s->screen_height, .global = s->has_global_palette,
++                       .colors = { s->bg_color, s->trans_color } };
++    uint64_t result;
++    return vive_gif_decoder_frame((uintptr_t)&j, (uint64_t)(int64_t)pkt->size,
++            (uint64_t)(int64_t)AVERROR_INVALIDDATA, (uint64_t)(int64_t)AVERROR_EOF, &result)
++        ? (int)(int64_t)result : AVERROR_BUG;
++}
+--- /dev/null
++++ b/ports/ffmpeg/gif_images/decode_frame.vive
+@@ -0,0 +1,191 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# The decoder either borrows its writable retained canvas or owns a new COW
++# frame. Only the latter may be moved into the context or freed on refusal.
++resource GifCanvasLoan read job:word frame:word owned:word
++resource GifIndexRow job:word ordinal:word
++
++private foreign trusted nounwind proc d_probe c ff_vive_gif_d_probe in job:word key?:word ready?:word code?:word ok = key ready err = code
++private foreign trusted nounwind proc d_screen c ff_vive_gif_d_screen in job:word code?:word ok = err = code
++private foreign trusted nounwind proc d_dimensions c ff_vive_gif_d_dimensions in job:word code?:word ok = err = code
++private foreign trusted nounwind proc d_indices c ff_vive_gif_d_indices in job:word code?:word ok = err = code
++private foreign trusted nounwind proc d_control c ff_vive_gif_d_control in job:word eof?:word method?:word code?:word ok = eof method err = code
++private foreign trusted nounwind proc d_image c ff_vive_gif_d_image in job:word encoded?:word visible?:word height?:word offset?:word code?:word ok = encoded visible height offset err = code
++private foreign trusted nounwind proc d_open_codes c ff_vive_gif_d_open_codes in job:word code?:word ok = err = code
++private foreign trusted nounwind proc d_reserve c ff_vive_gif_d_reserve in job:word bytes:word code?:word ok = err = code
++private foreign trusted nounwind proc d_current c ff_vive_gif_d_current in job:word previous?:word populated?:word writable?:word ok = previous populated writable err =
++private foreign trusted nounwind proc d_new c ff_vive_gif_d_new in raw?:word code?:word ok = raw err = code
++private foreign trusted nounwind proc d_get c ff_vive_gif_d_get in job:word frame:word code?:word ok = err = code
++private foreign trusted nounwind proc d_reget c ff_vive_gif_d_reget in job:word frame:word code?:word ok = err = code
++private foreign trusted nounwind proc d_bind c ff_vive_gif_d_bind in job:word frame:word code?:word ok = err = code
++private foreign trusted nounwind proc d_separate c ff_vive_gif_d_separate in job:word previous:word frame:word code?:word ok = err = code
++private foreign trusted nounwind proc d_copy c ff_vive_gif_d_copy in job:word previous:word code?:word ok = err = code
++private foreign trusted nounwind proc d_prime c ff_vive_gif_d_prime in job:word code?:word ok = err = code
++private foreign trusted nounwind proc d_codes c ff_vive_gif_d_codes in job:word produced?:word ok = produced err =
++private foreign trusted nounwind proc d_paint c ff_vive_gif_d_paint in job:word y:word code?:word ok = err = code
++private foreign trusted nounwind proc d_tail c ff_vive_gif_d_tail in job:word used?:word code?:word ok = used err = code
++private foreign trusted nounwind proc d_reference c ff_vive_gif_d_reference in job:word frame:word code?:word ok = err = code
++private foreign trusted nounwind proc d_move c ff_vive_gif_d_move in job:word frame:word ok = err =
++private foreign trusted nounwind proc d_free c ff_vive_gif_d_free in frame:word ok - err -
++private foreign trusted nounwind proc d_publish c ff_vive_gif_d_publish in job:word ok = err =
++
++private proc release_canvas in loan:GifCanvasLoan ok - err -
++  locals op:word picture:word owned:word
++  unpack loan op picture owned
++  eq owned 0 -> done release
++release:
++  call d_free picture -> done done
++done:
++  return ok
++end
++
++private proc acquire_canvas in job:word key:word invalid:word loan?:GifCanvasLoan code?:word ok = loan err = code
++  locals previous?:word have?:word writable?:word fresh?:word op:word frame:word owned:word
++  call d_current job previous have writable else unexpected
++  eq key 0 else allocate
++  eq writable 0 else reuse
++allocate:
++  call d_new fresh code else rejected
++  set frame fresh
++  set op job
++  set owned 1
++  pack loan op frame owned
++  call d_get job fresh code else discard
++  call d_bind job fresh code else discard
++  eq have 0 -> done disjoint
++disjoint:
++  call d_separate job previous fresh code else discard
++  eq key 0 else done
++  call d_copy job previous code else discard
++done:
++  return ok
++reuse:
++  call d_reget job previous code else rejected
++  call d_bind job previous code else rejected
++  set op job
++  set frame previous
++  set owned 0
++  pack loan op frame owned
++  return ok
++discard:
++  call release_canvas loan -> rejected rejected
++unexpected:
++  set code invalid
++rejected:
++  return err
++end
++
++# A full LZW row must be consumed by the painter before the index scratch
++# can be reused. A short read is FFmpeg's normal damaged-image tail.
++private proc next_index_row in canvas:ref<GifCanvasLoan> y:word width:word row?:GifIndexRow ok = row err =
++  locals ptr:ref<word> op:word index:word produced?:word
++  ref.field ptr canvas job
++  ref.word op ptr
++  drop ptr
++  call d_codes op produced ?
++  eq produced width ?
++  set index y
++  pack row op index
++  return ok
++end
++
++private proc paint_index_row in row:GifIndexRow code?:word ok - err code
++  locals op:word y:word
++  unpack row op y
++  call d_paint op y code else refused
++  return ok
++refused:
++  return err
++end
++
++private proc decode_rows in canvas:ref<GifCanvasLoan> width:word height:word code?:word ok = err = code
++  locals ptr:ref<word> op:word y:word row:GifIndexRow
++  ref.field ptr canvas job
++  ref.word op ptr
++  drop ptr
++  call d_prime op code else refused
++  set y 0
++row:
++  lt y height else complete
++  call next_index_row canvas y width row else complete
++  call paint_index_row row code else refused
++  add y y 1
++  jump row
++complete:
++  return ok
++refused:
++  return err
++end
++
++private proc publish_canvas in loan:GifCanvasLoan code?:word ok - err code
++  locals op:word frame:word owned:word
++  unpack loan op frame owned
++  call d_reference op frame code else failed
++  eq owned 0 -> publish move
++move:
++  call d_move op frame -> freed freed
++freed:
++  call d_free frame -> publish publish
++publish:
++  call d_publish op -> done done
++done:
++  return ok
++failed:
++  eq owned 0 -> refused drop_new
++drop_new:
++  call d_free frame -> refused refused
++refused:
++  return err
++end
++
++proc gif_decoder_frame in job:word size:word invalid:word eof_code:word result?:word ok = result err =
++  locals key?:word valid?:word eof?:word method?:word width?:word visible?:word height?:word offset?:word consumed?:word code?:word n:word remaining:word end:word loan:GifCanvasLoan canvas:ref<GifCanvasLoan>
++  call d_probe job key valid code else failed
++  eq key 0 -> continuation screen
++screen:
++  call d_screen job code else failed
++  call d_dimensions job code else failed
++  call d_indices job code else failed
++  jump control
++continuation:
++  eq valid 1 else malformed
++control:
++  call d_control job eof method code else failed
++  eq eof 0 else no_image
++  call d_image job width visible height offset code else failed
++  call d_open_codes job code else failed
++  eq method 3 -> snapshot obtain
++snapshot:
++  mul n visible height
++  shl n n 2
++  call d_reserve job n code else failed
++obtain:
++  call acquire_canvas job key invalid loan code else failed
++  ref.local canvas loan
++  call decode_rows canvas width height code else rows_failed
++  drop canvas
++  call d_tail job consumed code else release
++  sub remaining size offset
++  le consumed remaining else bad_tail
++  add end offset consumed
++  call publish_canvas loan code else failed
++  set result end
++  return ok
++rows_failed:
++  drop canvas
++release:
++  call release_canvas loan -> failed failed
++bad_tail:
++  set code invalid
++  jump release
++no_image:
++  set result eof_code
++  return ok
++malformed:
++  set result invalid
++  return ok
++failed:
++  set result code
++  return ok
++end
+--- a/ports/ffmpeg/gif_images/encode.inc
++++ b/ports/ffmpeg/gif_images/encode.inc
+@@ -15,6 +15,26 @@
+     int pitch;
+ } GifReadPlane;
+ 
++typedef struct GifEncodeJob {
++    AVCodecContext *ctx;
++    GIFContext *state;
++    AVPacket *packet;
++    const AVFrame *input;
++    int *got;
++    GifReadPlane source, last;
++    struct vive_gif_image_crop_result crop;
++    const uint8_t *palette;
++    uint8_t map[256], seen[256], compact[AVPALETTE_SIZE];
++    unsigned count, screen_alpha;
++    size_t origin;
++} GifEncodeJob;
++
++static inline bool gif_encode_error(int value, uint64_t *code)
++{
++    *code = (uint64_t)(int64_t)value;
++    return false;
++}
++
+ static int gif_source_plane(const AVFrame *frame, int plane, unsigned row, unsigned rows,
+                             const AVPacket *packet, GifReadPlane *view)
+ {
+@@ -31,124 +51,264 @@
+     return 0;
+ }
+ 
++static inline bool ff_vive_gif_e_input(uint64_t raw, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    const AVPacket empty = { 0 };
++    int ret = gif_source_plane(j->input, 0, j->ctx->width, j->ctx->height, &empty, &j->source);
++    return ret >= 0 || gif_encode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_e_palette(uint64_t raw, uint64_t *changed, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    const AVPacket empty = { 0 };
++    GifReadPlane palette;
++    int ret = gif_source_plane(j->input, 1, AVPALETTE_SIZE, 1, &empty, &palette);
++    if (ret < 0)
++        return gif_encode_error(ret, code);
++    j->palette = palette.base;
++    *changed = j->state->palette_loaded ? memcmp(j->palette, j->state->palette, AVPALETTE_SIZE) != 0
++                                        : !j->state->use_global_palette;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_last(uint64_t raw, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    const AVPacket empty = { 0 };
++    int ret = gif_source_plane(j->state->last_frame, 0, j->ctx->width, j->ctx->height, &empty, &j->last);
++    return ret >= 0 || gif_encode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_e_alpha(uint64_t raw, uint64_t *alpha, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    struct vive_gif_palette_alpha_result r = vive_gif_palette_alpha(j->palette, AVPALETTE_SIZE, HAVE_BIGENDIAN);
++    if (!r.ok)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    *alpha = j->screen_alpha = r.out_index;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_crop(uint64_t raw, uint64_t alpha, uint64_t compare,
++                                      uint64_t *width, uint64_t *height, uint64_t *method, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    const GifReadPlane *s = &j->source, *last = &j->last;
++    j->crop = vive_gif_image_crop(s->base, s->size, s->first, (int64_t)s->pitch,
++        last->base, last->size, last->first, (int64_t)last->pitch, j->ctx->width, j->ctx->height,
++        alpha, j->state->flags & GF_OFFSETTING, compare, j->state->image);
++    if (!j->crop.ok)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    *width = j->crop.out_w;
++    *height = j->crop.out_h;
++    *method = j->crop.out_disposal;
++    j->origin = s->first + (int64_t)j->crop.out_top * s->pitch + j->crop.out_left;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_compact(uint64_t raw, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    struct vive_gif_compact_palette_result r = vive_gif_compact_palette(j->palette, AVPALETTE_SIZE,
++           j->map, sizeof(j->map), j->compact, sizeof(j->compact));
++    if (!r.ok)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    j->count = r.out_count;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_spare(uint64_t raw, uint64_t *index, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    struct vive_gif_spare_index_result r = vive_gif_spare_index(j->source.base, j->source.size,
++        j->origin, (int64_t)j->source.pitch, j->crop.out_w, j->crop.out_h,
++        j->map, j->count ? sizeof(j->map) : 0, j->seen, sizeof(j->seen));
++    if (!r.ok)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    *index = r.out_spare;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_mapped(uint64_t raw, uint64_t alpha, uint64_t *index)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    *index = j->count ? j->map[alpha] : alpha;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_open(uint64_t raw)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    ff_lzw_encode_init(j->state->lzw, j->state->buf, j->state->buf_size, 12, FF_LZW_GIF, 1);
++    return true;
++}
++
++static inline bool ff_vive_gif_e_row(uint64_t raw, uint64_t y, uint64_t delta, uint64_t replacement,
++                                     uint64_t *address, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    size_t w = j->crop.out_w;
++    const uint8_t *row = j->source.base + (j->origin + (int64_t)y * j->source.pitch);
++    if (j->count || (delta && replacement < 256)) {
++        const uint8_t *previous = delta && replacement < 256
++            ? j->last.base + (j->last.first + (int64_t)(j->crop.out_top + y) * j->last.pitch + j->crop.out_left) : NULL;
++        if (!vive_gif_transform_row(row, w, previous, previous ? w : 0, j->map, j->count ? sizeof(j->map) : 0,
++                                    delta ? replacement : 256, j->state->tmpl, w))
++            return gif_encode_error(AVERROR_INVALIDDATA, code);
++        row = j->state->tmpl;
++    }
++    *address = (uintptr_t)row;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_append(uint64_t raw, uint64_t address, uint64_t width, uint64_t *bytes, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    int ret = ff_lzw_encode(j->state->lzw, (const uint8_t *)(uintptr_t)address, width);
++    if (ret < 0)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    *bytes = ret;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_flush(uint64_t raw, uint64_t *bytes, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    int ret = ff_lzw_encode_flush(j->state->lzw);
++    if (ret < 0)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    *bytes = ret;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_alloc(uint64_t raw, uint64_t capacity, uint64_t *packet, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    int ret = ff_alloc_packet(j->ctx, j->packet, capacity);
++    if (ret < 0)
++        return gif_encode_error(ret, code);
++    *packet = (uintptr_t)j->packet;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_bind(uint64_t raw, uint64_t compare, uint64_t indexed, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    GifReadPlane view;
++    int w = j->ctx->width, h = j->ctx->height;
++    int ret = gif_source_plane(j->input, 0, w, h, j->packet, &view);
++    if (ret >= 0 && indexed)
++        ret = gif_source_plane(j->input, 1, AVPALETTE_SIZE, 1, j->packet, &view);
++    if (ret >= 0 && compare)
++        ret = gif_source_plane(j->state->last_frame, 0, w, h, j->packet, &view);
++    return ret >= 0 || gif_encode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_e_screen(uint64_t raw, uint64_t *bytes, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    const AVRational sar = j->ctx->sample_aspect_ratio;
++    struct vive_gif_screen_write_result r = vive_gif_screen_write(j->packet->data, j->packet->size,
++        j->palette, AVPALETTE_SIZE, HAVE_BIGENDIAN, j->ctx->width, j->ctx->height, j->state->use_global_palette,
++        j->screen_alpha < 256 ? j->screen_alpha : DEFAULT_TRANSPARENCY_INDEX,
++        sar.num > 0 ? sar.num : 0, sar.den > 0 ? sar.den : 0);
++    if (!r.ok)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    *bytes = r.out_size;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_image(uint64_t raw, uint64_t at, uint64_t delta, uint64_t changed, uint64_t alpha,
++                                       uint64_t replacement, uint64_t *bytes, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    struct vive_gif_image_write_result r = vive_gif_image_write(j->packet->data + at, j->packet->size - at,
++        j->compact, j->count ? sizeof(j->compact) : 0, j->count, HAVE_BIGENDIAN,
++        j->crop.out_left, j->crop.out_top, j->crop.out_w, j->crop.out_h, j->crop.out_disposal,
++        replacement, alpha, j->map, j->count ? sizeof(j->map) : 0, delta, changed, j->state->image);
++    if (!r.ok)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    *bytes = r.out_size;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_blocks(uint64_t raw, uint64_t at, uint64_t encoded, uint64_t *bytes, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    struct vive_gif_write_subblocks_result r = vive_gif_write_subblocks(j->state->buf, encoded,
++        j->packet->data + at, j->packet->size - at);
++    if (!r.ok)
++        return gif_encode_error(AVERROR_INVALIDDATA, code);
++    *bytes = r.out_size;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_new(uint64_t *frame, uint64_t *code)
++{
++    *frame = (uintptr_t)av_frame_alloc();
++    return *frame || gif_encode_error(AVERROR(ENOMEM), code);
++}
++
++static inline bool ff_vive_gif_e_replace(uint64_t raw, uint64_t target, uint64_t *code)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    int ret = av_frame_replace((AVFrame *)(uintptr_t)target, j->input);
++    return ret >= 0 || gif_encode_error(ret, code);
++}
++
++static inline bool ff_vive_gif_e_install(uint64_t raw, uint64_t frame)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    j->state->last_frame = (AVFrame *)(uintptr_t)frame;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_free(uint64_t frame)
++{
++    AVFrame *f = (AVFrame *)(uintptr_t)frame;
++    av_frame_free(&f);
++    return true;
++}
++
++static inline bool ff_vive_gif_e_cache(uint64_t raw)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    if (!j->state->palette_loaded) {
++        memcpy(j->state->palette, j->palette, AVPALETTE_SIZE);
++        j->state->palette_loaded = 1;
++    }
++    return true;
++}
++
++static inline bool ff_vive_gif_e_publish(uint64_t raw, uint64_t length, uint64_t key)
++{
++    GifEncodeJob *j = (void *)(uintptr_t)raw;
++    j->packet->size = length;
++    if (key)
++        j->packet->flags |= AV_PKT_FLAG_KEY;
++    *j->got = 1;
++    return true;
++}
++
++static inline bool ff_vive_gif_e_discard(uint64_t packet)
++{
++    av_packet_unref((AVPacket *)(uintptr_t)packet);
++    return true;
++}
++
++#include VIVE_GIF_ENCODER_FRAME_BODY
++
+ static int gif_checked_encode(AVCodecContext *avctx, AVPacket *pkt,
+                               const AVFrame *pict, int *got_packet)
+ {
+     GIFContext *s = avctx->priv_data;
+-    const int w = avctx->width, h = avctx->height;
+-    GifReadPlane src, last = { 0 }, input_palette;
+-    const uint8_t *pal = (const uint8_t *)s->palette;
+-    const uint8_t *map = NULL;
+-    uint8_t indices[256], seen[256] = { 0 }, compact[AVPALETTE_SIZE];
+-    int ret, changed = 0, count = 0, transparent, replacement = 256;
+-    const AVPacket empty = { 0 };
+-    size_t encoded = 0, at = 0;
+-
+-    if ((ret = gif_source_plane(pict, 0, w, h, &empty, &src)) < 0)
+-        return ret;
+-    if (avctx->pix_fmt == AV_PIX_FMT_PAL8) {
+-        if ((ret = gif_source_plane(pict, 1, AVPALETTE_SIZE, 1, &empty, &input_palette)) < 0)
+-            return ret;
+-        pal = input_palette.base;
+-        changed = s->palette_loaded ? memcmp(pal, s->palette, AVPALETTE_SIZE) != 0 : !s->use_global_palette;
+-    }
+-    const int compare = s->last_frame && !changed;
+-    if (compare && (ret = gif_source_plane(s->last_frame, 0, w, h, &empty, &last)) < 0)
+-        return ret;
+-    struct vive_gif_palette_alpha_result alpha = vive_gif_palette_alpha(pal, AVPALETTE_SIZE, HAVE_BIGENDIAN);
+-    if (!alpha.ok)
+-        return AVERROR_INVALIDDATA;
+-    transparent = avctx->pix_fmt == AV_PIX_FMT_PAL8 ? alpha.out_index : 256;
+-    struct vive_gif_image_crop_result crop = vive_gif_image_crop(src.base, src.size, src.first, (int64_t)src.pitch,
+-        last.base, last.size, last.first, (int64_t)last.pitch, w, h, transparent, s->flags & GF_OFFSETTING, compare, s->image);
+-    if (!crop.ok)
+-        return AVERROR_INVALIDDATA;
+-    const unsigned left = crop.out_left, top = crop.out_top, width = crop.out_w, height = crop.out_h;
+-    const int honor = (s->flags & GF_TRANSDIFF) && compare && crop.out_disposal != GCE_DISPOSAL_BACKGROUND;
+-    if (changed || !s->use_global_palette) {
+-        struct vive_gif_compact_palette_result shrunk = vive_gif_compact_palette(pal, AVPALETTE_SIZE,
+-            indices, sizeof(indices), compact, sizeof(compact));
+-        if (!shrunk.ok)
+-            return AVERROR_INVALIDDATA;
+-        count = shrunk.out_count;
+-        map = indices;
+-    }
+-    const size_t tables = count ? 256 : 0;
+-    const size_t origin = src.first + (int64_t)top * src.pitch + left;
+-    if (honor) {
+-        if (transparent < 256) {
+-            replacement = map ? map[transparent] : transparent;
+-        } else {
+-            struct vive_gif_spare_index_result spare = vive_gif_spare_index(src.base, src.size, origin,
+-                (int64_t)src.pitch, width, height, map, tables, seen, sizeof(seen));
+-            if (!spare.ok)
+-                return AVERROR_INVALIDDATA;
+-            replacement = spare.out_spare;
+-        }
+-    }
+-    ff_lzw_encode_init(s->lzw, s->buf, s->buf_size, 12, FF_LZW_GIF, 1);
+-    for (unsigned y = 0; y < height; y++) {
+-        const uint8_t *row = src.base + (origin + (int64_t)y * src.pitch);
+-        if (map || (honor && replacement < 256)) {
+-            const uint8_t *prior = honor && replacement < 256
+-                ? last.base + (last.first + (int64_t)(top + y) * last.pitch + left) : NULL;
+-            if (!vive_gif_transform_row(row, width, prior, prior ? width : 0, map, tables,
+-                                        honor ? replacement : 256, s->tmpl, width))
+-                return AVERROR_INVALIDDATA;
+-            row = s->tmpl;
+-        }
+-        ret = ff_lzw_encode(s->lzw, row, width);
+-        if (ret < 0)
+-            return AVERROR_INVALIDDATA;
+-        encoded += ret;
+-    }
+-    ret = ff_lzw_encode_flush(s->lzw);
+-    if (ret < 0)
+-        return AVERROR_INVALIDDATA;
+-    encoded += ret;
+-    size_t capacity = encoded + (encoded + 254) / 255 + 1 + 781 + 787;
+-    if (capacity > INT_MAX)
+-        return AVERROR(EINVAL);
+-    if ((ret = ff_alloc_packet(avctx, pkt, capacity)) < 0)
+-        return ret;
+-    /* Custom output allocators must not overwrite the active or retained frame. */
+-    if ((ret = gif_source_plane(pict, 0, w, h, pkt, &src)) < 0 ||
+-        (avctx->pix_fmt == AV_PIX_FMT_PAL8 && (ret = gif_source_plane(pict, 1, AVPALETTE_SIZE, 1, pkt, &input_palette)) < 0) ||
+-        (compare && (ret = gif_source_plane(s->last_frame, 0, w, h, pkt, &last)) < 0))
+-        return ret;
+-    if (s->image || !avctx->frame_num) {
+-        const AVRational sar = avctx->sample_aspect_ratio;
+-        struct vive_gif_screen_write_result screen = vive_gif_screen_write(pkt->data, pkt->size,
+-            pal, AVPALETTE_SIZE, HAVE_BIGENDIAN, w, h, s->use_global_palette,
+-            alpha.out_index < 256 ? alpha.out_index : DEFAULT_TRANSPARENCY_INDEX,
+-            sar.num > 0 ? sar.num : 0, sar.den > 0 ? sar.den : 0);
+-        if (!screen.ok)
+-            return AVERROR_INVALIDDATA;
+-        at = screen.out_size;
+-    }
+-    struct vive_gif_image_write_result image = vive_gif_image_write(pkt->data + at, pkt->size - at,
+-        compact, count ? sizeof(compact) : 0, count, HAVE_BIGENDIAN, left, top, width, height, crop.out_disposal,
+-        replacement, transparent, map, tables, honor, changed, s->image);
+-    if (!image.ok)
+-        return AVERROR_INVALIDDATA;
+-    at += image.out_size;
+-    struct vive_gif_write_subblocks_result blocks = vive_gif_write_subblocks(s->buf, encoded, pkt->data + at, pkt->size - at);
+-    if (!blocks.ok)
+-        return AVERROR_INVALIDDATA;
+-    at += blocks.out_size;
+-    if (!s->image) {
+-        if (!s->last_frame && !(s->last_frame = av_frame_alloc()))
+-            return AVERROR(ENOMEM);
+-        if ((ret = av_frame_replace(s->last_frame, pict)) < 0)
+-            return ret;
+-    }
+-    if (avctx->pix_fmt == AV_PIX_FMT_PAL8 && !s->palette_loaded) {
+-        memcpy(s->palette, pal, AVPALETTE_SIZE);
+-        s->palette_loaded = 1;
+-    }
+-    pkt->size = at;
+-    if (s->image || !avctx->frame_num)
+-        pkt->flags |= AV_PKT_FLAG_KEY;
+-    *got_packet = 1;
+-    return 0;
+-}
++    GifEncodeJob j = { .ctx = avctx, .state = s, .input = pict, .packet = pkt,
++                       .got = got_packet, .palette = (const uint8_t *)s->palette };
++    uint64_t result;
++    return vive_gif_encoder_frame((uintptr_t)&j, avctx->pix_fmt == AV_PIX_FMT_PAL8, s->use_global_palette,
++             s->image, !avctx->frame_num, (uintptr_t)s->last_frame, s->flags,
++             (uint64_t)(int64_t)AVERROR_INVALIDDATA, (uint64_t)(int64_t)AVERROR(EINVAL), &result)
++        ? (int)(int64_t)result : AVERROR_BUG;
++}
+--- /dev/null
++++ b/ports/ffmpeg/gif_images/encode_frame.vive
+@@ -0,0 +1,234 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# Row addresses borrow either input storage or FFmpeg's transformed row.
++# Transfer each address to LZW before producing the next one.
++resource GifEncodeRow job:word address:word width:word
++resource GifPendingPacket read job:word packet:word
++resource GifNewReference address:word
++
++private foreign trusted nounwind proc e_input c ff_vive_gif_e_input in job:word code?:word ok = err = code
++private foreign trusted nounwind proc e_palette c ff_vive_gif_e_palette in job:word changed?:word code?:word ok = changed err = code
++private foreign trusted nounwind proc e_last c ff_vive_gif_e_last in job:word code?:word ok = err = code
++private foreign trusted nounwind proc e_alpha c ff_vive_gif_e_alpha in job:word alpha?:word code?:word ok = alpha err = code
++private foreign trusted nounwind proc e_crop c ff_vive_gif_e_crop in job:word alpha:word compare:word width?:word height?:word method?:word code?:word ok = width height method err = code
++private foreign trusted nounwind proc e_compact c ff_vive_gif_e_compact in job:word code?:word ok = err = code
++private foreign trusted nounwind proc e_spare c ff_vive_gif_e_spare in job:word index?:word code?:word ok = index err = code
++private foreign trusted nounwind proc e_mapped c ff_vive_gif_e_mapped in job:word alpha:word index?:word ok = index err =
++private foreign trusted nounwind proc e_open c ff_vive_gif_e_open in job:word ok = err =
++private foreign trusted nounwind proc e_row c ff_vive_gif_e_row in job:word row:word delta:word replacement:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc e_append c ff_vive_gif_e_append in job:word address:word width:word bytes?:word code?:word ok = bytes err = code
++private foreign trusted nounwind proc e_flush c ff_vive_gif_e_flush in job:word bytes?:word code?:word ok = bytes err = code
++private foreign trusted nounwind proc e_alloc c ff_vive_gif_e_alloc in job:word capacity:word packet?:word code?:word ok = packet err = code
++private foreign trusted nounwind proc e_bind c ff_vive_gif_e_bind in job:word compare:word indexed:word code?:word ok = err = code
++private foreign trusted nounwind proc e_screen c ff_vive_gif_e_screen in job:word bytes?:word code?:word ok = bytes err = code
++private foreign trusted nounwind proc e_image c ff_vive_gif_e_image in job:word at:word delta:word changed:word alpha:word replacement:word bytes?:word code?:word ok = bytes err = code
++private foreign trusted nounwind proc e_blocks c ff_vive_gif_e_blocks in job:word at:word encoded:word bytes?:word code?:word ok = bytes err = code
++private foreign trusted nounwind proc e_new c ff_vive_gif_e_new in frame?:word code?:word ok = frame err = code
++private foreign trusted nounwind proc e_replace c ff_vive_gif_e_replace in job:word target:word code?:word ok = err = code
++private foreign trusted nounwind proc e_install c ff_vive_gif_e_install in job:word frame:word ok = err =
++private foreign trusted nounwind proc e_free c ff_vive_gif_e_free in frame:word ok - err -
++private foreign trusted nounwind proc e_cache c ff_vive_gif_e_cache in job:word ok = err =
++private foreign trusted nounwind proc e_publish c ff_vive_gif_e_publish in job:word length:word key:word ok = err =
++private foreign trusted nounwind proc e_discard c ff_vive_gif_e_discard in packet:word ok - err -
++
++private proc get_encode_row in job:word y:word width:word delta:word replacement:word row?:GifEncodeRow code?:word ok = row err = code
++  locals ptr?:word op:word extent:word
++  call e_row job y delta replacement ptr code else refused
++  set op job
++  set extent width
++  pack row op ptr extent
++  return ok
++refused:
++  return err
++end
++
++private proc write_encode_row in row:GifEncodeRow count?:word code?:word ok count err code
++  locals op:word ptr:word width:word
++  unpack row op ptr width
++  call e_append op ptr width count code else refused
++  return ok
++refused:
++  return err
++end
++
++private proc compress_frame in job:word width:word height:word delta:word replacement:word invalid:word encoded?:word code?:word ok = encoded err = code
++  locals y:word total:word count?:word row:GifEncodeRow
++  call e_open job else malformed
++  set total 0
++  set y 0
++rows:
++  lt y height else flush
++  call get_encode_row job y width delta replacement row code else rejected
++  call write_encode_row row count code else rejected
++  add total total count
++  drop count
++  add y y 1
++  jump rows
++flush:
++  call e_flush job count code else rejected
++  add encoded total count
++  return ok
++malformed:
++  set code invalid
++rejected:
++  return err
++end
++
++private proc write_packet in pending:ref<GifPendingPacket> compare:word indexed:word header:word delta:word changed:word alpha:word replacement:word encoded:word length?:word code?:word ok = length err = code
++  locals ptr:ref<word> op:word at:word count?:word
++  ref.field ptr pending job
++  ref.word op ptr
++  drop ptr
++  call e_bind op compare indexed code else refused
++  set at 0
++  eq header 0 -> image screen
++screen:
++  call e_screen op count code else refused
++  set at count
++  drop count
++image:
++  call e_image op at delta changed alpha replacement count code else refused
++  add at at count
++  drop count
++  call e_blocks op at encoded count code else refused
++  add length at count
++  return ok
++refused:
++  return err
++end
++
++# The first retained input is installed only after FFmpeg acquired its
++# reference. An allocation that never reached the context has one destructor.
++private proc retain_input in job:word current:word code?:word ok = err = code
++  locals fresh?:word address:word new:GifNewReference
++  eq current 0 -> allocate replace
++replace:
++  call e_replace job current code else refused
++  return ok
++allocate:
++  call e_new fresh code else refused
++  set address fresh
++  pack new address
++  call e_replace job fresh code else discard
++  unpack new address
++  call e_install job address -> done done
++done:
++  return ok
++discard:
++  unpack new address
++  call e_free address -> refused refused
++refused:
++  return err
++end
++
++private proc discard_packet in pending:GifPendingPacket ok - err -
++  locals op:word packet:word
++  unpack pending op packet
++  call e_discard packet -> done done
++done:
++  return ok
++end
++
++private proc publish_packet in pending:GifPendingPacket length:word key:word ok length key err length key
++  locals op:word packet:word
++  unpack pending op packet
++  call e_publish op length key -> done done
++done:
++  return ok
++end
++
++proc gif_encoder_frame in job:word indexed:word global:word image:word first:word current:word flags:word invalid:word too_large:word result?:word ok = result err =
++  locals code?:word different?:word changed:word compare:word found?:word alpha:word width?:word height?:word method?:word delta:word replacement:word selected?:word encoded?:word chunks:word rem:word capacity:word packet?:word op:word key:word pending:GifPendingPacket held:ref<GifPendingPacket> length?:word
++  call e_input job code else failed
++  set changed 0
++  eq indexed 0 -> previous palette
++palette:
++  call e_palette job different code else failed
++  set changed different
++previous:
++  set compare 0
++  eq current 0 -> colors check_changed
++check_changed:
++  eq changed 0 else colors
++  call e_last job code else failed
++  set compare 1
++colors:
++  call e_alpha job found code else failed
++  set alpha 256
++  eq indexed 0 -> crop active
++active:
++  set alpha found
++crop:
++  call e_crop job alpha compare width height method code else failed
++  set delta 0
++  and replacement flags 2
++  eq replacement 0 -> palette_policy prior
++prior:
++  eq compare 0 -> palette_policy disposal
++disposal:
++  eq method 2 -> palette_policy use_delta
++use_delta:
++  set delta 1
++palette_policy:
++  eq global 0 -> shrink local
++local:
++  eq changed 0 -> select shrink
++shrink:
++  call e_compact job code else failed
++select:
++  set replacement 256
++  eq delta 0 -> encode from_alpha
++from_alpha:
++  lt alpha 256 -> mapped unused
++mapped:
++  call e_mapped job alpha selected else malformed
++  jump use_replacement
++unused:
++  call e_spare job selected code else failed
++use_replacement:
++  set replacement selected
++encode:
++  call compress_frame job width height delta replacement invalid encoded code else failed
++  divmod chunks rem encoded 255 -> room malformed
++room:
++  eq rem 0 -> capacity extra
++extra:
++  add chunks chunks 1
++capacity:
++  add capacity encoded chunks
++  add capacity capacity 1569
++  le capacity 0x7fffffff else overflow
++  call e_alloc job capacity packet code else failed
++  set op job
++  pack pending op packet
++  or key image first
++  ref.local held pending
++  call write_packet held compare indexed key delta changed alpha replacement encoded length code else writing_failed
++  drop held
++  eq image 0 -> retain cache
++retain:
++  call retain_input job current code else discard
++cache:
++  eq indexed 0 -> issue store_palette
++store_palette:
++  call e_cache job -> issue issue
++issue:
++  call publish_packet pending length key -> issued issued
++issued:
++  set result 0
++  return ok
++writing_failed:
++  drop held
++discard:
++  call discard_packet pending -> failed failed
++malformed:
++  set result invalid
++  return ok
++overflow:
++  set result too_large
++  return ok
++failed:
++  set result code
++  return ok
++end

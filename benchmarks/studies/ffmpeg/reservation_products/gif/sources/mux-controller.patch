@@ -1,0 +1,447 @@
+--- a/ports/ffmpeg/gif_mux/build.py
++++ b/ports/ffmpeg/gif_mux/build.py
+@@ -1,4 +1,4 @@
+-"""Build the checked GIF output packet planner and wire writer."""
++"""Build the registered GIF writer and its checked packet lifecycle."""
+ from pathlib import Path
+ import shutil
+ import sys
+@@ -7,12 +7,16 @@
+ sys.path.insert(0, str(HERE.parent))
+ from avutil.local_exports import archive_exports
+ 
+-ROOTS = ('gif_mux_layout', 'gif_mux_duration', 'gif_mux_loop')
++PACKET = ('gif_mux_layout', 'gif_mux_duration', 'gif_mux_loop')
++CONTROLLER = ('gif_mux_submit', 'gif_mux_finish', 'gif_mux_discard')
++ROOTS = PACKET + CONTROLLER
+ 
+ def library(out, compiler, cc, runtime):
+     out.mkdir(parents=True, exist_ok=True)
+     header = 'vive_gif_mux.h'
+     shutil.copyfile(HERE / header, out / header)
+     shutil.copyfile(HERE / 'output.h', out / 'vive_gif_mux_output.h')
++    driver = HERE / 'controller.vive'
+     return archive_exports(out, compiler, runtime, cc, header, 'libvive_gif_mux.a',
+-                           [(HERE / 'packet.vive', ROOTS, ())], value_roots=ROOTS[:2])
++                           [(HERE / 'packet.vive', PACKET, ()), (driver, CONTROLLER, (driver,))],
++                           value_roots=PACKET[:2], inline_private=(driver,))
+--- /dev/null
++++ b/ports/ffmpeg/gif_mux/controller.vive
+@@ -0,0 +1,122 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg libavformat/gif.c, Copyright (c) 2000 Fabrice Bellard.
++import storage
++resource GifPacket read address:word
++
++private foreign trusted nounwind proc hold c ff_vive_gifm_hold in job:word handle?:word ok = handle err =
++private foreign trusted nounwind proc take c ff_vive_gifm_take in job:word handle?:word ok = handle err =
++private foreign trusted nounwind proc move_ref c ff_vive_gifm_move in job:word handle:word ok = err =
++private foreign trusted nounwind proc unref c ff_vive_gifm_unref in handle:word ok = err =
++private foreign trusted nounwind noescape proc layout c ff_vive_gifm_layout in src:bytes first:word prefix?:word start?:word delay?:word tail?:word ok = prefix start delay tail err =
++private foreign trusted nounwind proc ticks c ff_vive_gifm_ticks in job:word final:word value?:word ok = value err =
++private foreign trusted nounwind noescape proc write c ff_vive_gifm_write in job:word src:bytes ok = err =
++private foreign trusted nounwind proc repeat c ff_vive_gifm_repeat in job:word count:word ok = err =
++private foreign trusted nounwind proc delay c ff_vive_gifm_delay in job:word value:word ok = err =
++private foreign trusted nounwind proc end_byte c ff_vive_gifm_end in job:word ok = err =
++private foreign trusted nounwind proc set_tail c ff_vive_gifm_set_tail in job:word tail:word ok = err =
++
++private proc gif_mux_retain in job:word item?:GifPacket ok = item err =
++  locals handle?:word
++  call hold job handle ?
++  pack item handle
++  return ok
++end
++
++private proc gif_mux_release in item:GifPacket ok - err -
++  locals handle:word
++  unpack item handle
++  call unref handle ?
++  return ok
++end
++
++private proc gif_mux_install in job:word item:GifPacket ok job err job
++  locals handle:word
++  unpack item handle
++  call move_ref job handle ?
++  return ok
++end
++
++proc gif_mux_discard in job:word held:word ok = err =
++  locals handle?:word item:GifPacket
++  eq held 0 -> done remove
++remove:
++  call take job handle ?
++  pack item handle
++  call gif_mux_release item ?
++done:
++  return ok
++end
++
++# The entire layout is checked before any byte can escape to AVIO. A packet
++# with no graphics-control block keeps its current wire delay.
++private proc gif_mux_emit in job:word src:bytes first:word repeats:word final:word tail?:word ok = tail err =
++  locals prefix?:word start?:word at?:word pos:word count:word length:word value?:word previous?:word
++  call layout src first prefix start at previous ?
++  eq prefix 0 else screen
++  jump body
++screen:
++  call write job src[0,prefix] ?
++  eq repeats 0xffffffffffffffff -> body loop
++loop:
++  call repeat job repeats ?
++body:
++  set pos start
++  eq at 0 -> rest timed
++timed:
++  call ticks job final value ?
++  sub count at pos
++  call write job src[pos,count] ?
++  call delay job value ?
++  add pos at 2
++rest:
++  bytes.len length src
++  sub count length pos
++  eq count 0 else suffix
++  jump complete
++suffix:
++  call write job src[pos,count] ?
++complete:
++  set tail previous
++  return ok
++end
++
++proc gif_mux_submit in job:word src:bytes held:word first:word repeats:word fault:word ok = err =
++  locals next?:GifPacket tail?:word
++  eq fault 0 else broken
++  call gif_mux_retain job next ?
++  eq held 0 -> publish emit
++emit:
++  call gif_mux_emit job src first repeats 0 tail else reject
++  call gif_mux_discard job held else release
++  lt tail 2 else publish
++  call set_tail job tail else release
++publish:
++  call gif_mux_install job next ?
++  return ok
++reject:
++  call gif_mux_discard job held -> release release
++release:
++  call gif_mux_release next -> failure failure
++broken:
++  call gif_mux_discard job held -> failure failure
++failure:
++  return err
++end
++
++proc gif_mux_finish in job:word src:bytes held:word first:word repeats:word fault:word previous_end:word ok = err =
++  locals tail?:word ended:word
++  eq held 0 -> failure active
++active:
++  eq fault 0 else reject
++  call gif_mux_emit job src first repeats 1 tail else reject
++  call gif_mux_discard job held ?
++  select.eq ended tail 2 previous_end tail
++  eq ended 0 else done
++  call end_byte job ?
++done:
++  return ok
++reject:
++  call gif_mux_discard job held -> failure failure
++failure:
++  return err
++end
+--- a/ports/ffmpeg/gif_mux/ffmpeg.patch
++++ b/ports/ffmpeg/gif_mux/ffmpeg.patch
+@@ -35,7 +35,21 @@
+  #include "avformat.h"
+  #include "internal.h"
+  #include "mux.h"
+-@@ -47,6 +48,9 @@
++@@ -37,7 +38,13 @@
++     int duration;
++     int64_t last_pos;
++     int have_end;
+++#if CONFIG_LIBVIVE_GIF_MUX
+++    AVPacket pending;
+++    int held;
+++    int io_error;
+++#else
++     AVPacket *prev_pkt;
+++#endif
++ } GIFContext;
++ 
++ static av_cold int gif_init(AVFormatContext *s)
++@@ -47,6 +54,9 @@
+      return 0;
+  }
+  
+@@ -45,55 +59,22 @@
+  static int gif_parse_packet(AVFormatContext *s, const uint8_t *data, int size)
+  {
+      GetByteContext gb;
+-@@ -86,6 +90,8 @@
+-     return gif->duration;
+- }
+- 
+-+#endif
+-+
+- static int gif_write_packet(AVFormatContext *s, AVPacket *new_pkt)
+- {
+-     GIFContext *gif = s->priv_data;
+-@@ -99,6 +105,11 @@
+-         return av_packet_ref(gif->prev_pkt, new_pkt);
+-     }
+- 
+-+#if CONFIG_LIBVIVE_GIF_MUX
+-+    int ret = gif_emit_packet(gif, pb, pkt, new_pkt);
+-+    if (ret < 0)
+-+        return ret;
+-+#else
+-     gif->last_pos = avio_tell(pb);
+-     if (pkt->size > 0)
+-         gif->have_end = pkt->data[pkt->size - 1] == GIF_TRAILER;
+-@@ -156,6 +167,8 @@
+-         }
+-     }
+- 
+-+#endif
+-+
+-     av_packet_unref(gif->prev_pkt);
+-     if (new_pkt)
+-         return av_packet_ref(gif->prev_pkt, new_pkt);
+-@@ -171,6 +184,13 @@
+-     if (!gif->prev_pkt)
+-         return AVERROR(EINVAL);
+- 
+-+#if CONFIG_LIBVIVE_GIF_MUX
+-+    int ret = gif_write_packet(s, NULL);
+-+    if (ret >= 0 && !gif->have_end)
+-+        avio_w8(pb, GIF_TRAILER);
+-+    av_packet_free(&gif->prev_pkt);
+-+    return ret;
+-+#else
+-     gif_write_packet(s, NULL);
+- 
+-     if (!gif->have_end)
+-@@ -178,6 +198,7 @@
+-     av_packet_free(&gif->prev_pkt);
++@@ -179,6 +189,8 @@
+  
+      return 0;
++ }
+++
+ +#endif
+- }
+  
+  #define OFFSET(x) offsetof(GIFContext, x)
++ #define ENC AV_OPT_FLAG_ENCODING_PARAM
++@@ -211,6 +223,9 @@
++     .init             = gif_init,
++     .write_packet   = gif_write_packet,
++     .write_trailer  = gif_write_trailer,
+++#if CONFIG_LIBVIVE_GIF_MUX
+++    .deinit         = gif_deinit,
+++#endif
++     .p.priv_class   = &gif_muxer_class,
++     .p.flags        = AVFMT_VARIABLE_FPS,
++ };
+--- a/ports/ffmpeg/gif_mux/output.h
++++ b/ports/ffmpeg/gif_mux/output.h
+@@ -5,41 +5,141 @@
+ #include <value-results/vive_gif_mux_duration.h>
+ #include <value-results/vive_gif_mux_layout.h>
+ 
+-static int gif_emit_packet(GIFContext *gif, AVIOContext *io,
+-                           const AVPacket *pkt, const AVPacket *next)
++typedef struct GifOutput {
++    GIFContext *gif;
++    AVIOContext *io;
++    const AVPacket *next;
++    AVPacket staged;
++    int error;
++} GifOutput;
++
++static GifOutput *gif_output(uint64_t handle)
+ {
+-    int first = !avio_tell(io);
+-    struct vive_gif_mux_layout_result layout =
+-        vive_gif_mux_layout(pkt->data, pkt->size, first);
+-    if (!layout.ok || !layout.out_valid)
+-        return AVERROR(EINVAL);
++    return (GifOutput *)(uintptr_t)handle;
++}
+ 
+-    if (layout.out_trailer < 2)
+-        gif->have_end = layout.out_trailer;
+-    if (layout.out_prefix)
+-        avio_write(io, pkt->data, layout.out_prefix);
++bool ff_vive_gifm_hold(uint64_t job, uint64_t *handle)
++{
++    GifOutput *s = gif_output(job);
++    int ret = av_packet_ref(&s->staged, s->next);
++    if (ret < 0) {
++        s->error = ret;
++        return false;
++    }
++    *handle = (uintptr_t)&s->staged;
++    return true;
++}
+ 
+-    if (first && gif->loop >= 0) {
+-        uint8_t extension[19];
+-        if (!vive_gif_mux_loop(extension, sizeof(extension), gif->loop))
+-            return AVERROR(EINVAL);
+-        avio_write(io, extension, sizeof(extension));
++bool ff_vive_gifm_take(uint64_t job, uint64_t *handle)
++{
++    GIFContext *g = gif_output(job)->gif;
++    *handle = (uintptr_t)&g->pending;
++    g->held = 0;
++    return true;
++}
++
++bool ff_vive_gifm_move(uint64_t job, uint64_t from)
++{
++    GIFContext *g = gif_output(job)->gif;
++    av_packet_move_ref(&g->pending, (AVPacket *)(uintptr_t)from);
++    g->held = 1;
++    return true;
++}
++
++bool ff_vive_gifm_unref(uint64_t from)
++{
++    av_packet_unref((AVPacket *)(uintptr_t)from);
++    return true;
++}
++
++bool ff_vive_gifm_layout(const uint8_t *data, size_t n, uint64_t first, uint64_t *prefix,
++                         uint64_t *start, uint64_t *delay, uint64_t *tail)
++{
++    struct vive_gif_mux_layout_result v = vive_gif_mux_layout(data, n, first);
++    if (!v.ok || !v.out_valid)
++        return false;
++    *prefix = v.out_prefix;
++    *start = v.out_body;
++    *delay = v.out_delay;
++    *tail = v.out_trailer;
++    return true;
++}
++
++bool ff_vive_gifm_ticks(uint64_t job, uint64_t final, uint64_t *value)
++{
++    GifOutput *s = gif_output(job);
++    const AVPacket *pkt = &s->gif->pending, *next = s->next;
++    struct vive_gif_mux_duration_result v =
++        vive_gif_mux_duration(pkt->pts, next ? next->pts : 0, next && next->pts != AV_NOPTS_VALUE,
++                              final, s->gif->last_delay, pkt->duration, s->gif->duration);
++    *value = v.out_ticks;
++    return v.ok;
++}
++
++static bool gif_io_result(GifOutput *s)
++{
++    if (s->io->error < 0) {
++        s->gif->io_error = s->error = s->io->error;
++        return false;
+     }
+-    size_t start = layout.out_body;
+-    if (layout.out_delay) {
+-        const struct vive_gif_mux_duration_result delay =
+-            vive_gif_mux_duration(pkt->pts, next ? next->pts : 0,
+-                                  next && next->pts != AV_NOPTS_VALUE,
+-                                  !next, gif->last_delay, pkt->duration, gif->duration);
+-        if (!delay.ok)
+-            return AVERROR(EINVAL);
+-        gif->duration = delay.out_ticks;
+-        avio_write(io, pkt->data + start, layout.out_delay - start);
+-        avio_wl16(io, gif->duration);
+-        start = layout.out_delay + 2;
+-    }
+-    if (pkt->size > start)
+-        avio_write(io, pkt->data + start, pkt->size - start);
+-    return 0;
++    return true;
++}
++
++bool ff_vive_gifm_write(uint64_t job, const uint8_t *data, size_t n)
++{
++    GifOutput *s = gif_output(job);
++    avio_write(s->io, data, n);
++    return gif_io_result(s);
++}
++
++bool ff_vive_gifm_repeat(uint64_t job, uint64_t count)
++{
++    uint8_t block[19];
++    return vive_gif_mux_loop(block, sizeof(block), count) && ff_vive_gifm_write(job, block, sizeof(block));
++}
++
++bool ff_vive_gifm_delay(uint64_t job, uint64_t value)
++{
++    GifOutput *s = gif_output(job);
++    s->gif->duration = value;
++    avio_wl16(s->io, value);
++    return gif_io_result(s);
++}
++
++bool ff_vive_gifm_end(uint64_t job)
++{
++    GifOutput *s = gif_output(job);
++    avio_w8(s->io, GIF_TRAILER);
++    return gif_io_result(s);
++}
++
++bool ff_vive_gifm_set_tail(uint64_t job, uint64_t tail)
++{
++    gif_output(job)->gif->have_end = tail;
++    return true;
++}
++
++static int gif_write_packet(AVFormatContext *ctx, AVPacket *packet)
++{
++    GIFContext *g = ctx->priv_data;
++    GifOutput s = { .gif = g, .io = ctx->pb, .next = packet,
++                    .error = g->io_error ? g->io_error : ctx->pb->error };
++    return vive_gif_mux_submit((uintptr_t)&s, g->pending.data, g->pending.size, g->held,
++                               !avio_tell(ctx->pb), g->loop, !!s.error) ? 0 : s.error ? s.error : AVERROR(EINVAL);
++}
++
++static int gif_write_trailer(AVFormatContext *ctx)
++{
++    GIFContext *g = ctx->priv_data;
++    GifOutput s = { .gif = g, .io = ctx->pb, .error = g->io_error ? g->io_error : ctx->pb->error };
++    return vive_gif_mux_finish((uintptr_t)&s, g->pending.data, g->pending.size, g->held, !avio_tell(ctx->pb),
++                               g->loop, !!s.error, g->have_end) ? 0 : s.error ? s.error : AVERROR(EINVAL);
++}
++
++static void gif_deinit(AVFormatContext *ctx)
++{
++    GIFContext *g = ctx->priv_data;
++    GifOutput s = { .gif = g };
++    vive_gif_mux_discard((uintptr_t)&s, g->held);
+ }
+ #endif
+--- a/ports/ffmpeg/gif_mux/vive_gif_mux.h
++++ b/ports/ffmpeg/gif_mux/vive_gif_mux.h
+@@ -4,5 +4,20 @@
+ #include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
+-bool vive_gif_mux_loop(uint8_t *dst, size_t size, uint64_t repeats);
++bool vive_gif_mux_loop(uint8_t *, size_t, uint64_t);
++bool vive_gif_mux_submit(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_gif_mux_finish(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_gif_mux_discard(uint64_t, uint64_t);
++
++bool ff_vive_gifm_hold(uint64_t, uint64_t *);
++bool ff_vive_gifm_take(uint64_t, uint64_t *);
++bool ff_vive_gifm_move(uint64_t, uint64_t);
++bool ff_vive_gifm_unref(uint64_t);
++bool ff_vive_gifm_layout(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_gifm_ticks(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_gifm_write(uint64_t, const uint8_t *, size_t);
++bool ff_vive_gifm_repeat(uint64_t, uint64_t);
++bool ff_vive_gifm_delay(uint64_t, uint64_t);
++bool ff_vive_gifm_end(uint64_t);
++bool ff_vive_gifm_set_tail(uint64_t, uint64_t);
+ #endif

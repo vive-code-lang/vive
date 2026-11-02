@@ -1,0 +1,164 @@
+--- a/ports/ffmpeg/gif_mux/build.py
++++ b/ports/ffmpeg/gif_mux/build.py
+@@ -5,11 +5,10 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ sys.path.insert(0, str(HERE.parent))
+-from avutil.local_exports import archive_exports
++from avutil.local_exports import archive_exports, embed_exports
+ 
+-PACKET = ('gif_mux_layout', 'gif_mux_duration', 'gif_mux_loop')
++ROOTS = ('gif_mux_layout', 'gif_mux_duration', 'gif_mux_loop')
+ CONTROLLER = ('gif_mux_submit', 'gif_mux_finish', 'gif_mux_discard')
+-ROOTS = PACKET + CONTROLLER
+ 
+ def library(out, compiler, cc, runtime):
+     out.mkdir(parents=True, exist_ok=True)
+@@ -17,6 +16,7 @@
+     shutil.copyfile(HERE / header, out / header)
+     shutil.copyfile(HERE / 'output.h', out / 'vive_gif_mux_output.h')
+     driver = HERE / 'controller.vive'
++    embed_exports(out / 'vive_gif_mux_output.h', compiler, runtime, 'VIVE_GIF_MUX_CONTROLLER', header,
++                  [(driver, CONTROLLER, True)], inline_private=(driver,))
+     return archive_exports(out, compiler, runtime, cc, header, 'libvive_gif_mux.a',
+-                           [(HERE / 'packet.vive', PACKET, ()), (driver, CONTROLLER, (driver,))],
+-                           value_roots=PACKET[:2], inline_private=(driver,))
++                           [(HERE / 'packet.vive', ROOTS, ())], value_roots=ROOTS[:2])
+--- a/ports/ffmpeg/gif_mux/output.h
++++ b/ports/ffmpeg/gif_mux/output.h
+@@ -4,6 +4,7 @@
+ #include <vive_gif_mux.h>
+ #include <value-results/vive_gif_mux_duration.h>
+ #include <value-results/vive_gif_mux_layout.h>
++#include VIVE_GIF_MUX_CONTROLLER
+ 
+ typedef struct GifOutput {
+     GIFContext *gif;
+@@ -18,7 +19,7 @@
+     return (GifOutput *)(uintptr_t)handle;
+ }
+ 
+-bool ff_vive_gifm_hold(uint64_t job, uint64_t *handle)
++static inline bool ff_vive_gifm_hold(uint64_t job, uint64_t *handle)
+ {
+     GifOutput *s = gif_output(job);
+     int ret = av_packet_ref(&s->staged, s->next);
+@@ -30,7 +31,7 @@
+     return true;
+ }
+ 
+-bool ff_vive_gifm_take(uint64_t job, uint64_t *handle)
++static inline bool ff_vive_gifm_take(uint64_t job, uint64_t *handle)
+ {
+     GIFContext *g = gif_output(job)->gif;
+     *handle = (uintptr_t)&g->pending;
+@@ -38,7 +39,7 @@
+     return true;
+ }
+ 
+-bool ff_vive_gifm_move(uint64_t job, uint64_t from)
++static inline bool ff_vive_gifm_move(uint64_t job, uint64_t from)
+ {
+     GIFContext *g = gif_output(job)->gif;
+     av_packet_move_ref(&g->pending, (AVPacket *)(uintptr_t)from);
+@@ -46,13 +47,13 @@
+     return true;
+ }
+ 
+-bool ff_vive_gifm_unref(uint64_t from)
++static inline bool ff_vive_gifm_unref(uint64_t from)
+ {
+     av_packet_unref((AVPacket *)(uintptr_t)from);
+     return true;
+ }
+ 
+-bool ff_vive_gifm_layout(const uint8_t *data, size_t n, uint64_t first, uint64_t *prefix,
++static inline bool ff_vive_gifm_layout(const uint8_t *data, size_t n, uint64_t first, uint64_t *prefix,
+                          uint64_t *start, uint64_t *delay, uint64_t *tail)
+ {
+     struct vive_gif_mux_layout_result v = vive_gif_mux_layout(data, n, first);
+@@ -65,7 +66,7 @@
+     return true;
+ }
+ 
+-bool ff_vive_gifm_ticks(uint64_t job, uint64_t final, uint64_t *value)
++static inline bool ff_vive_gifm_ticks(uint64_t job, uint64_t final, uint64_t *value)
+ {
+     GifOutput *s = gif_output(job);
+     const AVPacket *pkt = &s->gif->pending, *next = s->next;
+@@ -85,20 +86,20 @@
+     return true;
+ }
+ 
+-bool ff_vive_gifm_write(uint64_t job, const uint8_t *data, size_t n)
++static inline bool ff_vive_gifm_write(uint64_t job, const uint8_t *data, size_t n)
+ {
+     GifOutput *s = gif_output(job);
+     avio_write(s->io, data, n);
+     return gif_io_result(s);
+ }
+ 
+-bool ff_vive_gifm_repeat(uint64_t job, uint64_t count)
++static inline bool ff_vive_gifm_repeat(uint64_t job, uint64_t count)
+ {
+     uint8_t block[19];
+     return vive_gif_mux_loop(block, sizeof(block), count) && ff_vive_gifm_write(job, block, sizeof(block));
+ }
+ 
+-bool ff_vive_gifm_delay(uint64_t job, uint64_t value)
++static inline bool ff_vive_gifm_delay(uint64_t job, uint64_t value)
+ {
+     GifOutput *s = gif_output(job);
+     s->gif->duration = value;
+@@ -106,14 +107,14 @@
+     return gif_io_result(s);
+ }
+ 
+-bool ff_vive_gifm_end(uint64_t job)
++static inline bool ff_vive_gifm_end(uint64_t job)
+ {
+     GifOutput *s = gif_output(job);
+     avio_w8(s->io, GIF_TRAILER);
+     return gif_io_result(s);
+ }
+ 
+-bool ff_vive_gifm_set_tail(uint64_t job, uint64_t tail)
++static inline bool ff_vive_gifm_set_tail(uint64_t job, uint64_t tail)
+ {
+     gif_output(job)->gif->have_end = tail;
+     return true;
+--- a/ports/ffmpeg/gif_mux/vive_gif_mux.h
++++ b/ports/ffmpeg/gif_mux/vive_gif_mux.h
+@@ -5,19 +5,18 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ bool vive_gif_mux_loop(uint8_t *, size_t, uint64_t);
+-bool vive_gif_mux_submit(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_gif_mux_finish(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool vive_gif_mux_discard(uint64_t, uint64_t);
++#endif
+ 
+-bool ff_vive_gifm_hold(uint64_t, uint64_t *);
+-bool ff_vive_gifm_take(uint64_t, uint64_t *);
+-bool ff_vive_gifm_move(uint64_t, uint64_t);
+-bool ff_vive_gifm_unref(uint64_t);
+-bool ff_vive_gifm_layout(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+-bool ff_vive_gifm_ticks(uint64_t, uint64_t, uint64_t *);
+-bool ff_vive_gifm_write(uint64_t, const uint8_t *, size_t);
+-bool ff_vive_gifm_repeat(uint64_t, uint64_t);
+-bool ff_vive_gifm_delay(uint64_t, uint64_t);
+-bool ff_vive_gifm_end(uint64_t);
+-bool ff_vive_gifm_set_tail(uint64_t, uint64_t);
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++static inline bool ff_vive_gifm_hold(uint64_t, uint64_t *);
++static inline bool ff_vive_gifm_take(uint64_t, uint64_t *);
++static inline bool ff_vive_gifm_move(uint64_t, uint64_t);
++static inline bool ff_vive_gifm_unref(uint64_t);
++static inline bool ff_vive_gifm_layout(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++static inline bool ff_vive_gifm_ticks(uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_gifm_write(uint64_t, const uint8_t *, size_t);
++static inline bool ff_vive_gifm_repeat(uint64_t, uint64_t);
++static inline bool ff_vive_gifm_delay(uint64_t, uint64_t);
++static inline bool ff_vive_gifm_end(uint64_t);
++static inline bool ff_vive_gifm_set_tail(uint64_t, uint64_t);
+ #endif

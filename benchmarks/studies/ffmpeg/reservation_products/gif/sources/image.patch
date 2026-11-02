@@ -1,0 +1,376 @@
+--- a/core/runtime/ambient_f32.h
++++ b/core/runtime/ambient_f32.h
+@@ -8,6 +8,15 @@
+ static inline bool vv_ambient_f32_from_u32(uint64_t value, uint64_t *result)
+ {
+     *result = vv_ieee_bits32((float)(uint32_t)value);
++    return true;
++}
++
++static inline bool vv_ambient_f32_from_i32(uint64_t value, uint64_t *result)
++{
++    const uint32_t bits = (uint32_t)value;
++    int32_t integer;
++    memcpy(&integer, &bits, sizeof integer);
++    *result = vv_ieee_bits32((float)integer);
+     return true;
+ }
+ 
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -42,6 +42,14 @@
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -74,9 +82,23 @@
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
++  call write_u16_order dst offset big bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -90,6 +90,24 @@
+   return err
+ end
+ 
++# Fill a view by repeating its initialized prefix, including a final partial copy.
++proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
++  locals size:word filled:word count:word
++  bytes.len size data
++  le prefix size ?
++  eq size 0 -> done start
++start: lt 0 prefix ?
++  set filled prefix
++loop: lt filled size else done
++  sub count size filled
++  le count filled -> copy double
++double: set count filled
++copy: call byte_move data 0 filled count ?
++  add filled filled count
++  jump loop
++done: return ok
++end
++
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+   locals n:word i:word tile:word
+   bytes.len n data
+@@ -113,26 +131,11 @@
+ # bytes untouched. The implementation does not read the existing contents.
+ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+   le value 255 else invalid
+-  call byte_fill_view data[first,count] value ?
++  eq count 1 -> single fill
++single: bytes.store data first value ?
++  return ok
++fill: call byte_fill_view data[first,count] value ?
+   return ok
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -1,17 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import storage
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
+ 
+ # Find the first byte equal to value at or after start, or return the length.
+ proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+@@ -48,6 +36,31 @@
+   return ok
+ end
+ 
++# Find three big-endian bytes. Like byte_find, return the length if absent.
++proc byte_find_u24be in src:bytes start:word value:word at?:word ok = at err =
++  locals n:word room:word tail:word prefix:word seek:word hit?:word first:word pair:word
++  bytes.len n src
++  lt start n else absent
++  sub room n start
++  lt room 3 -> absent width
++width: lt value 0x1000000 else absent
++  and tail value 255
++  shr prefix value 8
++  add seek start 2
++find: call byte_find src seek tail hit ?
++  lt hit n else absent
++  sub first hit 2
++  bytes.read pair src first u16be ?
++  eq pair prefix -> found advance
++advance: add seek hit 1
++  drop hit
++  jump find
++found: set at first
++  return ok
++absent: set at n
++  return ok
++end
++
+ # Return the length after removing trailing copies of value.
+ proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+   locals n:word pos:word repeated:word lanes:word count:word
+@@ -75,3 +88,44 @@
+ done: set used n
+   return ok
+ end
++
++# Count strict unsigned byte comparisons eight at a time. Setting each lane's
++# high bit before subtraction keeps a borrow from reaching the next byte.
++proc byte_count_below in src:bytes threshold:word count?:word ok = count err =
++  locals n:word at:word room:word lanes:word low:word pattern:word group:word sum:word byte:word inc:word total:word
++  bytes.len n src
++  lt threshold 256 else every
++  and low threshold 127
++  mul pattern low 0x0101010101010101
++  set total 0
++  set at 0
++block: sub room n at
++  le 8 room else tail
++  bytes.read lanes src at u64le ?
++  or low lanes 0x8080808080808080
++  sub low low pattern
++  # A low threshold accepts only low input lanes whose difference lost its
++  # high bit. A high threshold also accepts every low input lane.
++  lt threshold 128 -> lower upper
++lower: or group low lanes
++  jump bits
++upper: and group low lanes
++bits: xor group group 0x8080808080808080
++  and group group 0x8080808080808080
++  shr group group 7
++  mul sum group 0x0101010101010101
++  shr sum sum 56
++  add total total sum
++  add at at 8
++  jump block
++tail: lt at n else done
++  bytes.load byte src at ?
++  select.lt inc byte threshold 1 0
++  add total total inc
++  add at at 1
++  jump tail
++done: set count total
++  return ok
++every: set count n
++  return ok
++end
+--- a/core/std/strided_copy.vive
++++ b/core/std/strided_copy.vive
+@@ -1,5 +1,4 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-import byte_copy.vive
+ import byte_ranges.vive
+ import strided_disjoint.vive
+ 
+@@ -36,18 +35,9 @@
+   set active_rows 1
+   set step 0
+ relation_check: sub gap suffix_at prefix_len
+-  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation -> classified check_row
+-classified: lt relation 2 ?
++  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation ?
++  lt relation 2 ?
+ done: return ok
+-# INT64_MIN has no positive signed pitch. The checked extent can contain at
+-# most two such rows. Compare their active bytes directly with the gap.
+-check_row: le suffix_at low -> next_row before_gap
+-before_gap: add distance low active_width
+-  le distance prefix_len ?
+-next_row: sub active_rows active_rows 1
+-  eq active_rows 0 -> done advance_row
+-advance_row: add low low step
+-  jump check_row
+ end
+ 
+ # Pack the active rows in display order. Validate both views before writing
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -27,6 +27,45 @@
+ fits: set valid 1
+   return ok
+ invalid: set valid 0
++  return ok
++end
++
++# Open a borrowed row descriptor [first byte, width in bytes, signed pitch].
++proc byte_rows_open in data:bytes shape:span field:word count:word at?:word width?:word pitch?:word ok = at width pitch err =
++  locals next:word first:word bytes:word stride:word capacity:word valid?:word
++  span.load first shape field ?
++  add next field 1
++  span.load bytes shape next ?
++  add next next 1
++  span.load stride shape next ?
++  bytes.len capacity data
++  call byte_rows_within first capacity bytes count stride valid ?
++  eq valid 1 ?
++  set at first
++  set width bytes
++  set pitch stride
++  return ok
++end
++
++# Get the smallest span containing every active row and the offset of its
++# first display row. Repeated, overlapping and descending rows are valid.
++proc byte_rows_window in capacity:word offset:word pitch:word width:word rows:word low?:word span?:word first?:word ok = low span first err =
++  locals valid?:word steps:word travel:word stride:word
++  lt 0 rows ?
++  lt 0 width ?
++  call byte_rows_within offset capacity width rows pitch valid ?
++  eq valid 1 ?
++  sub steps rows 1
++  lt pitch 0x8000000000000000 -> forward backward
++forward: mul travel steps pitch
++  set low offset
++  set first 0
++  jump finish
++backward: sub stride 0 pitch
++  mul travel steps stride
++  sub low offset travel
++  set first travel
++finish: add span travel width
+   return ok
+ end
+ 
+--- a/ports/ffmpeg/gif_images/build.py
++++ b/ports/ffmpeg/gif_images/build.py
+@@ -35,4 +35,5 @@
+     groups.extend((src, (name,), ()) for name,(src,_) in BORROWED.items())
+     return archive_exports(out,native,runtime,cc,'vive_gif_images.h','libvive_gif_images.a',groups,
+         flags=('-O3',),procedures={name:proc for name,(_,proc) in BORROWED.items()},
+-        value_roots=tuple(name for name in ENCODER_ROOTS if name not in ('gif_encoder_plane','gif_transform_row')) + DECODER['parse.vive'])
++        value_roots=tuple(name for name in ENCODER_ROOTS if name not in ('gif_encoder_plane','gif_transform_row')) + DECODER['parse.vive'],
++        inline_private=tuple(source for source,_,_ in groups))
+--- a/ports/ffmpeg/gif_images/encode.inc
++++ b/ports/ffmpeg/gif_images/encode.inc
+@@ -86,6 +86,9 @@
+             replacement = spare.out_spare;
+         }
+     }
++    if (crop.out_disposal == GCE_DISPOSAL_BACKGROUND || (!honor && changed))
++        replacement = transparent < 256 && map ? map[transparent] : transparent;
++
+     ff_lzw_encode_init(s->lzw, s->buf, s->buf_size, 12, FF_LZW_GIF, 1);
+     for (unsigned y = 0; y < height; y++) {
+         const uint8_t *row = src.base + (origin + (int64_t)y * src.pitch);
+@@ -127,8 +130,7 @@
+         at = screen.out_size;
+     }
+     struct vive_gif_image_write_result image = vive_gif_image_write(pkt->data + at, pkt->size - at,
+-        compact, count ? sizeof(compact) : 0, count, HAVE_BIGENDIAN, left, top, width, height, crop.out_disposal,
+-        replacement, transparent, map, tables, honor, changed, s->image);
++        compact, count ? sizeof(compact) : 0, count, HAVE_BIGENDIAN, left, top, width, height, crop.out_disposal, replacement);
+     if (!image.ok)
+         return AVERROR_INVALIDDATA;
+     at += image.out_size;
+--- a/ports/ffmpeg/gif_images/packet.vive
++++ b/ports/ffmpeg/gif_images/packet.vive
+@@ -62,24 +62,8 @@
+   return ok
+ end
+ 
+-proc gif_image_write in dst:mutbytes colors:bytes count:word big:word left:word top:word width:word height:word disposal:word delta_index:word alpha:word map:bytes delta:word changed:word image:word size?:word ok = size err =
+-  locals slots:word minimum:word exponent:word packed:word bytes:word at:word n:word extent:word transparent:word
+-  # An independent GIF image must advertise its active palette's alpha even
+-  # when it has no previous frame and uses the global color table.
+-  set transparent delta_index
+-  eq disposal 2 -> source_alpha delta_frame
+-delta_frame:
+-  eq delta 0 else table
+-  or n changed image
+-  eq n 0 -> table source_alpha
+-source_alpha:
+-  set transparent alpha
+-  lt alpha 256 else table
+-  bytes.len n map
+-  eq n 0 -> table remap
+-remap:
+-  bytes.load transparent map alpha ?
+-table:
++proc gif_image_write in dst:mutbytes colors:bytes count:word big:word left:word top:word width:word height:word disposal:word transparent:word size?:word ok = size err =
++  locals slots:word minimum:word exponent:word packed:word bytes:word at:word n:word extent:word
+   set packed 0
+   set slots 0
+   eq count 0 -> have local
+--- a/ports/ffmpeg/gif_wire/fields.vive
++++ b/ports/ffmpeg/gif_wire/fields.vive
+@@ -63,18 +63,3 @@
+   set after at
+   return ok
+ end
+-
+-# Both identifiers carry the two-byte animation repeat count.
+-proc gif_loop_application_id in data:bytes ok = err =
+-  locals length:word word8:word word3:word
+-  call gif_netscape_id data -> valid animexts
+-animexts:
+-  bytes.len length data
+-  eq length GifAppId.extent ?
+-  bytes.read word8 data GifAppId.first ?
+-  eq word8 0x414e494d45585453 ?
+-  bytes.read word3 data GifAppId.last ?
+-  eq word3 0x312e30 ?
+-valid:
+-  return ok
+-end

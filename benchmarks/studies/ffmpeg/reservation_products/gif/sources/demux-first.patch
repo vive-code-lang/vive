@@ -1,0 +1,150 @@
+--- a/core/runtime/ambient_f32.h
++++ b/core/runtime/ambient_f32.h
+@@ -8,6 +8,15 @@
+ static inline bool vv_ambient_f32_from_u32(uint64_t value, uint64_t *result)
+ {
+     *result = vv_ieee_bits32((float)(uint32_t)value);
++    return true;
++}
++
++static inline bool vv_ambient_f32_from_i32(uint64_t value, uint64_t *result)
++{
++    const uint32_t bits = (uint32_t)value;
++    int32_t integer;
++    memcpy(&integer, &bits, sizeof integer);
++    *result = vv_ieee_bits32((float)integer);
+     return true;
+ }
+ 
+--- a/ports/ffmpeg/gif_demux/build.py
++++ b/ports/ffmpeg/gif_demux/build.py
+@@ -10,7 +10,7 @@
+     for name in (header, 'gif_demux_avio.h'):
+         copyfile(HERE / name, out / name)
+     probe, scan, packet = (HERE / (name + '.vive') for name in ('probe', 'input', 'packet'))
+-    groups = [(probe, ('gif_demux_probe', 'gif_demux_application_id', 'gif_demux_block_window'), ()), (scan, ('gif_demux_header',), (scan,)),
++    groups = [(probe, ('gif_demux_probe', 'gif_demux_application_id'), ()), (scan, ('gif_demux_header',), (scan,)),
+               (packet, ('gif_demux_packet',), (packet,))]
+     return archive_exports(out, native, runtime, cc, header, 'libvive_gif_demux.a', groups,
+-                           flags=('-O3',))
++                           flags=('-O3',), inline_private=(scan, packet))
+--- a/ports/ffmpeg/gif_demux/gif_demux_avio.h
++++ b/ports/ffmpeg/gif_demux/gif_demux_avio.h
+@@ -42,21 +42,6 @@
+     int size = avio_read(gif_io(job), identifier, sizeof(identifier));
+     *got = size > 0 ? size : 0;
+     *recognized = vive_gif_demux_application_id(identifier, *got);
+-    return true;
+-}
+-bool ff_vive_gifd_block_window(uint64_t job, uint64_t *pending, uint64_t *ended)
+-{
+-    AVIOContext *pb = gif_io(job);
+-    uint64_t used;
+-    if (pb->buf_ptr == pb->buf_end) {
+-        /* avio_r8 also supplies the upstream zero terminator on EOF. */
+-        uint8_t length = avio_r8(pb);
+-        return vive_gif_demux_block_window(&length, 1, &used, pending, ended);
+-    }
+-    if (!vive_gif_demux_block_window(pb->buf_ptr, pb->buf_end - pb->buf_ptr,
+-                                     &used, pending, ended))
+-        return false;
+-    pb->buf_ptr += used;
+     return true;
+ }
+ bool ff_vive_gifd_next(uint64_t job, uint64_t *value)
+--- a/ports/ffmpeg/gif_demux/input.vive
++++ b/ports/ffmpeg/gif_demux/input.vive
+@@ -6,7 +6,6 @@
+ # octets are placed in the word; absent bytes are zero as in avio_rl16.
+ private foreign trusted nounwind proc read c ff_vive_gifd_read in job:word count:word value?:word got?:word ok = value got err =
+ private foreign trusted nounwind proc app_id c ff_vive_gifd_app_id in job:word recognized?:word got?:word ok = recognized got err =
+-private foreign trusted nounwind proc block_window c ff_vive_gifd_block_window in job:word pending?:word ended?:word ok = pending ended err =
+ private foreign trusted nounwind proc next c ff_vive_gifd_next in job:word value?:word ok = value err =
+ private foreign trusted nounwind proc seekback c ff_vive_gifd_seekback in job:word count:word ok = err =
+ private foreign trusted nounwind proc position c ff_vive_gifd_tell in job:word pos?:word ok = pos err =
+@@ -49,20 +48,16 @@
+ end
+ 
+ private proc blocks in job:word ok = err =
+-  locals pending?:word ended?:word reached?:word
++  locals n?:word reached?:word
+ again:
+-  call block_window job pending ended ?
+-  eq ended 1 -> done boundary
+-boundary:
+-  drop ended
+-  eq pending 0 -> next_window straddles
+-straddles:
+-  call skip job pending reached ?
+-  eq reached 0 -> done skipped
+-skipped:
++  call read job 1 n _ ?
++  eq n 0 -> done contents
++contents:
++  call skip job n reached ?
++  eq reached 0 -> done more
++more:
+   drop reached
+-next_window:
+-  drop pending
++  drop n
+   jump again
+ done:
+   return ok
+--- a/ports/ffmpeg/gif_demux/probe.vive
++++ b/ports/ffmpeg/gif_demux/probe.vive
+@@ -24,38 +24,3 @@
+   call gif_loop_application_id data ?
+   return ok
+ end
+-
+-# Describe one available AVIO window without consuming part of a split payload.
+-# The caller can issue the original seek from the byte following its length.
+-proc gif_demux_block_window in data:bytes used?:word pending?:word ended?:word ok = used pending ended err =
+-  locals size:word pos:word n:word left:word
+-  bytes.len size data
+-  set pos 0
+-record:
+-  eq pos size -> boundary length
+-length:
+-  bytes.load n data pos ?
+-  add pos pos 1
+-  eq n 0 -> end_block payload
+-payload:
+-  sub left size pos
+-  lt left n -> split complete
+-complete:
+-  add pos pos n
+-  jump record
+-split:
+-  set used pos
+-  set pending n
+-  set ended 0
+-  return ok
+-boundary:
+-  set used pos
+-  set pending 0
+-  set ended 0
+-  return ok
+-end_block:
+-  set used pos
+-  set pending 0
+-  set ended 1
+-  return ok
+-end
+--- a/ports/ffmpeg/gif_demux/vive_gif_demux.h
++++ b/ports/ffmpeg/gif_demux/vive_gif_demux.h
+@@ -7,13 +7,11 @@
+ 
+ bool vive_gif_demux_probe(const uint8_t *, size_t);
+ bool vive_gif_demux_application_id(const uint8_t *, size_t);
+-bool vive_gif_demux_block_window(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *);
+ bool vive_gif_demux_header(uint64_t, uint64_t, uint64_t);
+ bool vive_gif_demux_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ 
+ bool ff_vive_gifd_read(uint64_t, uint64_t, uint64_t *, uint64_t *);
+ bool ff_vive_gifd_app_id(uint64_t, uint64_t *, uint64_t *);
+-bool ff_vive_gifd_block_window(uint64_t, uint64_t *, uint64_t *);
+ bool ff_vive_gifd_next(uint64_t, uint64_t *);
+ bool ff_vive_gifd_seekback(uint64_t, uint64_t);
+ bool ff_vive_gifd_tell(uint64_t, uint64_t *);

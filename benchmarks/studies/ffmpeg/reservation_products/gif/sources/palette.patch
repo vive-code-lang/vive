@@ -1,0 +1,223 @@
+--- a/core/std/byte_order.vive
++++ b/core/std/byte_order.vive
+@@ -48,18 +48,3 @@
+   set order 2
+   return ok
+ end
+-
+-# Unequal lengths cannot compare equal, even if their shared prefix matches.
+-proc byte_equal in left:bytes right:bytes equal?:word ok = equal err =
+-  locals n:word m:word order?:word
+-  bytes.len n left
+-  bytes.len m right
+-  eq n m -> compare different
+-compare:
+-  call byte_compare left right order ?
+-  select.eq equal order 1 1 0
+-  return ok
+-different:
+-  set equal 0
+-  return ok
+-end
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -90,6 +90,63 @@
+   return err
+ end
+ 
++# Repeat the first two initialized bytes in register-sized stores. The last
++# block can overlap its predecessor because both start on a pair boundary.
++private proc repeat_tile64 in data:mutbytes tile:word ok = err =
++  call repeat_tile16 data[0,16] tile ?
++  call repeat_tile16 data[16,16] tile ?
++  call repeat_tile16 data[32,16] tile ?
++  call repeat_tile16 data[48,16] tile ?
++  return ok
++end
++
++private proc repeat_tile16 in data:mutbytes tile:word ok = err =
++  bytes.write data 0 u64le tile ?
++  bytes.write data 8 u64le tile ?
++  return ok
++end
++
++private proc byte_repeat_pair in data:mutbytes ok = err =
++  locals size:word full:word value:word tile:word limit:word at:word part:word
++  bytes.len size data
++  and full size 0xfffffffffffffffe
++  bytes.read value data 0 u16le ?
++  mul tile value 0x0001000100010001
++range64: le 64 full else range16
++  sub limit full 64
++  set at 0
++loop64: lt at limit else final64
++  call repeat_tile64 data[at,64] tile ?
++  add at at 64
++  jump loop64
++final64: call repeat_tile64 data[limit,64] tile ?
++  jump tail
++range16: le 16 full else small
++  sub limit full 16
++  set at 0
++loop16: lt at limit else final16
++  call repeat_tile16 data[at,16] tile ?
++  add at at 16
++  jump loop16
++final16: call repeat_tile16 data[limit,16] tile ?
++  jump tail
++small: le 8 full else four
++  bytes.write data 0 u64le tile ?
++  sub at full 8
++  bytes.write data at u64le tile ?
++  jump tail
++four: le 4 full else tail
++  and part tile 0xffffffff
++  bytes.write data 0 u32le part ?
++  sub at full 4
++  bytes.write data at u32le part ?
++  jump tail
++tail: eq full size -> done odd
++odd: bytes.load part data 0 ?
++  bytes.store data full part ?
++done: return ok
++end
++
+ # Fill a view by repeating its initialized prefix, including a final partial copy.
+ proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+   locals size:word filled:word count:word
+@@ -97,7 +154,10 @@
+   le prefix size ?
+   eq size 0 -> done start
+ start: lt 0 prefix ?
+-  set filled prefix
++  eq prefix 2 -> pair general
++pair: call byte_repeat_pair data ?
++  return ok
++general: set filled prefix
+ loop: lt filled size else done
+   sub count size filled
+   le count filled -> copy double
+--- a/ports/ffmpeg/gif_images/build.py
++++ b/ports/ffmpeg/gif_images/build.py
+@@ -33,9 +33,10 @@
+         copyfile(src,out/name)
+     for name, direction in [('encode','encoder'), ('decode','decoder')]:
+         source = HERE / (name + '_frame.vive')
++        roots = ('gif_encoder_frame', 'gif_encoder_palette_matches') if name == 'encode' else ('gif_decoder_frame',)
+         embed_exports(out / ('vive_gif_' + name + '.inc'), native, runtime,
+                       'VIVE_GIF_' + direction.upper() + '_FRAME_BODY', 'vive_gif_images.h',
+-                      [(source, ('gif_' + direction + '_frame',), True)], inline_private=(source,))
++                      [(source, roots, True)], inline_private=(source,))
+     groups = [(HERE/file, names, ()) for file,names in (ENCODER | DECODER).items()]
+     groups.extend((src, (name,), ()) for name,(src,_) in BORROWED.items())
+     return archive_exports(out,native,runtime,cc,'vive_gif_images.h','libvive_gif_images.a',groups,
+--- a/ports/ffmpeg/gif_images/encode.inc
++++ b/ports/ffmpeg/gif_images/encode.inc
+@@ -73,12 +73,31 @@
+     return true;
+ }
+ 
+-static inline bool ff_vive_gif_e_last(uint64_t raw, uint64_t *code)
++static inline bool vive_gif_encoder_palette_matches(const uint8_t *, size_t, const uint8_t *, size_t,
++                                                     const uint8_t *, size_t, const uint8_t *, size_t,
++                                                     uint64_t, uint64_t, uint64_t, uint64_t,
++                                                     uint64_t, uint64_t);
++
++static inline bool ff_vive_gif_e_last(uint64_t raw, uint64_t *comparable, uint64_t *code)
+ {
+     GifEncodeJob *j = (void *)(uintptr_t)raw;
+     const AVPacket empty = { 0 };
+-    int ret = gif_source_plane(j->state->last_frame, 0, j->ctx->width, j->ctx->height, &empty, &j->last);
+-    return ret >= 0 || gif_encode_error(ret, code);
++    const AVFrame *previous = j->state->last_frame;
++    int ret = gif_source_plane(previous, 0, j->ctx->width, j->ctx->height, &empty, &j->last);
++    if (ret < 0)
++        return gif_encode_error(ret, code);
++    *comparable = 1;
++    if (j->ctx->pix_fmt == AV_PIX_FMT_PAL8) {
++        GifReadPlane palette;
++        ret = gif_source_plane(previous, 1, AVPALETTE_SIZE, 1, &empty, &palette);
++        if (ret < 0)
++            return gif_encode_error(ret, code);
++        *comparable = vive_gif_encoder_palette_matches(j->palette, AVPALETTE_SIZE, palette.base, AVPALETTE_SIZE,
++                j->source.base, j->source.size, j->last.base, j->last.size,
++                j->source.first, (int64_t)j->source.pitch, j->last.first, (int64_t)j->last.pitch,
++                j->ctx->width, j->ctx->height);
++    }
++    return true;
+ }
+ 
+ static inline bool ff_vive_gif_e_alpha(uint64_t raw, uint64_t *alpha, uint64_t *code)
+--- a/ports/ffmpeg/gif_images/encode_frame.vive
++++ b/ports/ffmpeg/gif_images/encode_frame.vive
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+-import storage
++import ../../../core/std/byte_order.vive
+ 
+ # Row addresses borrow either input storage or FFmpeg's transformed row.
+ # Transfer each address to LZW before producing the next one.
+@@ -9,7 +9,7 @@
+ 
+ private foreign trusted nounwind proc e_input c ff_vive_gif_e_input in job:word code?:word ok = err = code
+ private foreign trusted nounwind proc e_palette c ff_vive_gif_e_palette in job:word changed?:word code?:word ok = changed err = code
+-private foreign trusted nounwind proc e_last c ff_vive_gif_e_last in job:word code?:word ok = err = code
++private foreign trusted nounwind proc e_last c ff_vive_gif_e_last in job:word comparable?:word code?:word ok = comparable err = code
+ private foreign trusted nounwind proc e_alpha c ff_vive_gif_e_alpha in job:word alpha?:word code?:word ok = alpha err = code
+ private foreign trusted nounwind proc e_crop c ff_vive_gif_e_crop in job:word alpha:word compare:word width?:word height?:word method?:word code?:word ok = width height method err = code
+ private foreign trusted nounwind proc e_compact c ff_vive_gif_e_compact in job:word code?:word ok = err = code
+@@ -138,8 +138,42 @@
+   return ok
+ end
+ 
++# Numeric indices can be compared if a repeated index still denotes the same
++# color. Colors never referenced at an equal-index position cannot affect a delta.
++proc gif_encoder_palette_matches in current:bytes previous:bytes pixels:bytes prior:bytes first:word pitch:word old_first:word old_pitch:word width:word height:word ok = err =
++  locals order?:word y:word x:word pos:word old_pos:word index:word old_index:word entry:word color:word old_color:word
++  call byte_compare current previous order ?
++  eq order 1 -> valid rows
++rows:
++  set y 0
++row:
++  lt y height else valid
++  set x 0
++column:
++  lt x width else next_row
++  add pos first x
++  add old_pos old_first x
++  bytes.load index pixels pos ?
++  bytes.load old_index prior old_pos ?
++  eq index old_index else advance
++  shl entry index 2
++  bytes.read color current entry u32le ?
++  bytes.read old_color previous entry u32le ?
++  eq color old_color ?
++advance:
++  add x x 1
++  jump column
++next_row:
++  add first first pitch
++  add old_first old_first old_pitch
++  add y y 1
++  jump row
++valid:
++  return ok
++end
++
+ proc gif_encoder_frame in job:word indexed:word global:word image:word first:word current:word flags:word invalid:word too_large:word result?:word ok = result err =
+-  locals code?:word different?:word changed:word compare:word found?:word alpha:word width?:word height?:word method?:word delta:word replacement:word selected?:word encoded?:word chunks:word rem:word capacity:word packet?:word op:word key:word pending:GifPendingPacket held:ref<GifPendingPacket> length?:word
++  locals code?:word different?:word changed:word compare:word same?:word found?:word alpha:word width?:word height?:word method?:word delta:word replacement:word selected?:word encoded?:word chunks:word rem:word capacity:word packet?:word op:word key:word pending:GifPendingPacket held:ref<GifPendingPacket> length?:word
+   call e_input job code else failed
+   set changed 0
+   eq indexed 0 -> previous palette
+@@ -151,8 +185,8 @@
+   eq current 0 -> colors check_changed
+ check_changed:
+   eq changed 0 else colors
+-  call e_last job code else failed
+-  set compare 1
++  call e_last job same code else failed
++  set compare same
+ colors:
+   call e_alpha job found code else failed
+   set alpha 256

@@ -1,0 +1,37 @@
+--- a/libavcodec/gif.c
++++ b/libavcodec/gif.c
+@@ -73,6 +73,7 @@
+         int seen = 0;
+         for (size_t c = 0; c < colors_seen; c++) {
+             if (src[i] == dst[c]) {
++                map[i] = c;
+                 seen = 1;
+                 break;
+             }
+@@ -198,7 +199,7 @@
+         // crop left
+         while (*x_start < x_end) {
+             int is_trans = 1;
+-            for (int i = *y_start; i < y_end; i++) {
++            for (int i = *y_start; i <= y_end; i++) {
+                 if (buf[linesize * i + *x_start] != trans) {
+                     is_trans = 0;
+                     break;
+@@ -212,7 +213,7 @@
+         // crop right
+         while (x_end > *x_start) {
+             int is_trans = 1;
+-            for (int i = *y_start; i < y_end; i++) {
++            for (int i = *y_start; i <= y_end; i++) {
+                 if (buf[linesize * i + x_end] != trans) {
+                     is_trans = 0;
+                     break;
+@@ -364,7 +365,7 @@
+         shrink_palette(pal, map, shrunk_palette, &shrunk_palette_count);
+     }
+ 
+-    bcid = honor_transparency || disposal == GCE_DISPOSAL_BACKGROUND ? trans : get_palette_transparency_index(palette);
++    bcid = honor_transparency || disposal == GCE_DISPOSAL_BACKGROUND || s->image ? trans : get_palette_transparency_index(palette);
+ 
+     /* graphic control extension */
+     bytestream_put_byte(bytestream, GIF_EXTENSION_INTRODUCER);

@@ -1,0 +1,329 @@
+--- a/ports/ffmpeg/lzw/decode.vive
++++ b/ports/ffmpeg/lzw/decode.vive
+@@ -2,7 +2,7 @@
+ # FFmpeg LZW decoder, Copyright (c) 2003 Fabrice Bellard and 2006 Konstantin Shishkov.
+ import storage
+ 
+-bytefields LzwRead 26 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 first:u16le@18 previous:u16le@20 pending:u16le@22 finished:u8@24
++bytefields LzwRead 24 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 previous:u16le@18 pending:u16le@20 finished:u8@22
+ 
+ proc lzw_decode_init in state:mutbytes minimum:word mode:word ok = err =
+   locals limit:word clear:word width:word slot:word
+@@ -21,22 +21,65 @@
+   bytes.write state LzwRead.mode mode ?
+   bytes.write state LzwRead.block 0 ?
+   bytes.write state LzwRead.slot slot ?
+-  bytes.write state LzwRead.first 0 ?
+   bytes.write state LzwRead.previous 4096 ?
+   bytes.write state LzwRead.pending 0 ?
+   bytes.write state LzwRead.finished 0 ?
+   return ok
+ end
+ 
+-# The table stores (prefix << 8) | suffix. Expand into a reverse stack so a
+-# scanline or TIFF row can finish in the middle of the current dictionary word.
+-proc lzw_decode in state:mutbytes table:mutbytes stack:mutbytes src:bytes dst:mutbytes produced?:word ok = produced err =
+-  locals pos:word cache:word bits:word width:word minimum:word mode:word block:word slot:word first:word previous:word pending:word finished:word size:word capacity:word output:word clear:word endcode:word newcodes:word top:word mask:word octet:word input_code:word code:word index:word link:word suffix:word threshold:word
++# The low bytes of a chunk are its string in forward order. Two writes can
++# overlap within a short string. Neither extends beyond the string.
++private proc lzw_write_chunk in dst:mutbytes at:word data:word count:word ok = err =
++  locals low:word shift:word delta:word rest:word
++  eq count 8 -> eight words
++eight:
++  bytes.write dst at u64le data ?
++  return ok
++words:
++  le 4 count else small
++  and low data 0xffffffff
++  bytes.write dst at u32le low ?
++  eq count 4 -> done two_words
++two_words:
++  sub delta count 4
++  shl shift delta 3
++  shr rest data shift
++  and rest rest 0xffffffff
++  add delta at delta
++  bytes.write dst delta u32le rest ?
++  return ok
++small:
++  eq count 1 -> one halves
++one:
++  and low data 255
++  bytes.store dst at low ?
++  return ok
++halves:
++  and low data 65535
++  bytes.write dst at u16le low ?
++  eq count 2 -> done final_byte
++final_byte:
++  add delta at 2
++  shr low data 16
++  and low low 255
++  bytes.store dst delta low ?
++done:
++  return ok
++end
++
++# Each dictionary entry caches up to eight final bytes. Its packed metadata
++# gives the complete length, first byte, and the preceding full chunk. A word
++# that fits the row writes directly to the caller, walking backward by eight.
++# Only a word split across caller buffers needs the reverse stack.
++private proc lzw_decode_rows in state:mutbytes table:mutbytes stack:mutbytes src:bytes dst:mutbytes produced?:word ok = produced err =
++  locals pos:word cache:word bits:word width:word minimum:word mode:word block:word slot:word first:word previous:word pending:word finished:word size:word capacity:word output:word clear:word endcode:word newcodes:word top:word mask:word octet:word input_code:word index:word link:word suffix:word threshold:word pm:word pt:word cm:word ct:word am:word av:word rowend:word cursor:word length:word part:word shift:word head:word extra:word tail_index:word
+   bytes.read finished state LzwRead.finished ?
+   bytes.len capacity dst
+   set output 0
+   eq finished 0 else done
+   lt 0 capacity else done
++  bytes.len index table
++  le 49152 index ?
+   bytes.len size src
+   bytes.read pos state LzwRead.pos ?
+   bytes.read cache state LzwRead.cache ?
+@@ -46,12 +89,28 @@
+   bytes.read mode state LzwRead.mode ?
+   bytes.read block state LzwRead.block ?
+   bytes.read slot state LzwRead.slot ?
+-  bytes.read first state LzwRead.first ?
+   bytes.read previous state LzwRead.previous ?
+   bytes.read pending state LzwRead.pending ?
+   shl clear 1 minimum
+   add endcode clear 1
+   add newcodes clear 2
++  set pm 0
++  set pt 0
++  lt previous newcodes -> old_literal prior
++old_literal:
++  and pt previous 255
++  shl pm pt 12
++  or pm pm 0x100000
++  jump ready
++prior:
++  lt previous 4096 else ready
++  and index previous 4095
++  shl tail_index index 3
++  add tail_index tail_index 16384
++  shl index index 2
++  bytes.read pm table index u32le ?
++  bytes.read pt table tail_index u64le ?
++ready:
+   shl top 1 width
+   sub mask top 1
+ drain:
+@@ -114,47 +173,130 @@
+   sub mask top 1
+   set slot newcodes
+   set previous 4096
+-  set first 0
+   jump next
+ expand:
+-  set code input_code
+-  lt code slot -> chain special
++  set extra 0
++  lt input_code slot -> normal special
+ special:
+-  eq code slot else stop
++  eq input_code slot else stop
+   lt previous 4096 else stop
+-  bytes.store stack pending first ?
+-  add pending pending 1
+-  set code previous
+-chain:
+-  lt code newcodes -> literal parent
+-parent:
+-  shl index code 2
+-  bytes.read link table index u32le ?
+-  and suffix link 255
+-  bytes.store stack pending suffix ?
+-  add pending pending 1
+-  shr code link 8
+-  jump chain
+-literal:
+-  and first code 255
+-  bytes.store stack pending first ?
+-  add pending pending 1
++  set extra 1
++  shr first pm 12
++  and first first 255
++  set cm 0
++  set ct 0
++  jump learn
++normal:
++  lt input_code newcodes else lookup
++  and first input_code 255
++  shl cm first 12
++  or cm cm 0x100000
++  set ct first
++  jump learn
++lookup:
++  and index input_code 4095
++  shl tail_index index 3
++  add tail_index tail_index 16384
++  shl index index 2
++  bytes.read cm table index u32le ?
++  bytes.read ct table tail_index u64le ?
++  shr first cm 12
++  and first first 255
++learn:
+   lt slot top else remember
+   lt previous 4096 else remember
+-  shl link previous 8
+-  or link link first
+-  shl index slot 2
+-  bytes.write table index u32le link ?
++  shr length pm 20
++  and part length 7
++  eq part 0 -> new_chunk extend_chunk
++new_chunk:
++  set head previous
++  set av first
++  jump add_entry
++extend_chunk:
++  and head pm 4095
++  shl shift part 3
++  shl av first shift
++  or av av pt
++add_entry:
++  add length length 1
++  shl am length 20
++  and link pm 0xff000
++  or am am link
++  or am am head
++  and index slot 4095
++  shl tail_index index 3
++  add tail_index tail_index 16384
++  shl index index 2
++  bytes.write table index u32le am ?
++  bytes.write table tail_index u64le av ?
+   add slot slot 1
++  eq extra 0 -> remember inserted
++inserted:
++  set cm am
++  set ct av
+ remember:
+   set previous input_code
++  set pm cm
++  set pt ct
+   sub threshold top mode
+-  le threshold slot else drain
+-  lt width 12 else drain
++  le threshold slot else output_word
++  lt width 12 else output_word
+   add width width 1
+   shl top top 1
+   sub mask top 1
+-  jump drain
++output_word:
++  shr length cm 20
++  eq length 1 -> one_byte more_bytes
++one_byte:
++  bytes.store dst output first ?
++  add output output 1
++  jump complete
++more_bytes:
++  sub rowend capacity output
++  sub part length 1
++  and part part 7
++  add part part 1
++  le length rowend else split
++  add output output length
++  sub cursor output part
++  call lzw_write_chunk dst cursor ct part ?
++direct_parent:
++  and head cm 4095
++  eq head 0 -> complete read_chunk
++read_chunk:
++  shl tail_index head 3
++  add tail_index tail_index 16384
++  shl index head 2
++  bytes.read cm table index u32le ?
++  bytes.read ct table tail_index u64le ?
++  sub cursor cursor 8
++  bytes.write dst cursor u64le ct ?
++  jump direct_parent
++complete:
++  lt output capacity -> next save
++split:
++  eq part 8 -> full_stack short_chunk
++short_chunk:
++  sub part part 1
++  shl shift part 3
++  shr suffix ct shift
++  and suffix suffix 255
++  bytes.store stack pending suffix ?
++  add pending pending 1
++  lt 0 part -> short_chunk stack_parent
++full_stack:
++  bytes.write stack pending u64be ct ?
++  add pending pending 8
++stack_parent:
++  and head cm 4095
++  eq head 0 -> drain read_stack
++read_stack:
++  shl tail_index head 3
++  add tail_index tail_index 16384
++  shl index head 2
++  bytes.read cm table index u32le ?
++  bytes.read ct table tail_index u64le ?
++  jump full_stack
+ stop:
+   set finished 1
+ save:
+@@ -165,7 +307,6 @@
+   bytes.write state LzwRead.width width ?
+   bytes.write state LzwRead.block block ?
+   bytes.write state LzwRead.slot slot ?
+-  bytes.write state LzwRead.first first ?
+   bytes.write state LzwRead.previous previous ?
+   bytes.write state LzwRead.pending pending ?
+   bytes.write state LzwRead.finished finished ?
+@@ -203,3 +344,10 @@
+   set consumed pos
+   return ok
+ end
++
++# Keep the persisted control fields, 4,096 dictionary entries and reverse
++# stack in one owner. The checker verifies their three fixed, disjoint views.
++proc lzw_decode in state:mutbytes src:bytes dst:mutbytes produced?:word ok = produced err =
++  call lzw_decode_rows state[0,24] state[32,49152] state[49184,4096] src dst produced ?
++  return ok
++end
+--- a/ports/ffmpeg/lzw/ffmpeg.patch
++++ b/ports/ffmpeg/lzw/ffmpeg.patch
+@@ -27,7 +27,7 @@
+  enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+ --- a/libavcodec/lzw.c
+ +++ b/libavcodec/lzw.c
+-@@ -27,10 +27,64 @@
++@@ -27,10 +27,63 @@
+   * @author modified for use in TIFF by Konstantin Shishkov
+   */
+  
+@@ -46,8 +46,7 @@
+ +struct LZWState {
+ +    const uint8_t *src;
+ +    int size;
+-+    uint8_t state[26];
+-+    uint8_t stack[4096], table[4096 * 4];
+++    uint8_t state[32 + 4096 * 12 + 4096];
+ +};
+ +
+ +av_cold void ff_lzw_decode_open(LZWState **p)
+@@ -76,7 +75,7 @@
+ +    if (len < 0)
+ +        return -1;
+ +    struct vive_lzw_decode_result r = vive_lzw_decode(s->state, sizeof(s->state),
+-+        s->table, sizeof(s->table), s->stack, sizeof(s->stack), s->src, s->size, dst, len);
+++        s->src, s->size, dst, len);
+ +    return r.ok ? (int)r.out_produced : -1;
+ +}
+ +
+@@ -92,7 +91,7 @@
+  
+  #define LZW_MAXBITS                 12
+  #define LZW_SIZTABLE                (1<<LZW_MAXBITS)
+-@@ -227,3 +281,5 @@
++@@ -227,3 +280,5 @@
+      s->fc = fc;
+      return len - l;
+  }
