@@ -18,6 +18,9 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT))
+from benchmarks.toolchain_sources import archive
+
 PIN = "46e7f1c018e7021d0f1e0019b6db8d8b330768a9"
 KINDS = ("finish_words", "finish_owners", "dedup_words", "dedup_owners")
 SIZES = (4096, 65536)
@@ -196,17 +199,28 @@ def main():
     parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
     parser.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--rustc", default=os.environ.get("RUSTC", "rustc"))
-    parser.add_argument("--source-root", type=Path, default=ROOT,
-                        help="checkout or extraction of the public retained source tree")
+    parser.add_argument("--repo", type=Path, default=ROOT, help="Git repository containing the public compact-guard study")
+    parser.add_argument("--source-root", type=Path, help="reuse a checkout of the original compact-guard revision")
     parser.add_argument("--work", type=Path)
     args = parser.parse_args()
-    core = args.source_root.resolve() / "core"
-    study = core / "bench/compact-finish"
-    sys.path.insert(0, str(core))
-    report = {"cohort": args.cohort, "public_source": PIN, "archive": archived(study, args.cohort)}
-    if not args.archive:
-        digest = import_module("bench.compact-finish.measure").digest
-        with tempfile.TemporaryDirectory(prefix="vive-compact-guards-") as temp:
+    with tempfile.TemporaryDirectory(prefix="vive-compact-guards-") as temp:
+        source = args.source_root or Path(temp)
+        if args.source_root is None:
+            archive(args.repo, PIN, [
+                "core/bench/algorithms/measure.py",
+                "core/bench/compact-finish",
+                "core/bench/deque-gap/audit.c",
+                "core/bench/deque-gap/check.py",
+                "core/bench/lifecycles.py",
+                "core/bench/owned-vector/owner_trace.h",
+                "core/bench/vector-dedup",
+            ], source)
+        core = source.resolve() / "core"
+        study = core / "bench/compact-finish"
+        sys.path.insert(0, str(core))
+        report = {"cohort": args.cohort, "public_source": PIN, "archive": archived(study, args.cohort)}
+        if not args.archive:
+            digest = import_module("bench.compact-finish.measure").digest
             work = (args.work or Path(temp)).resolve()
             work.mkdir(parents=True, exist_ok=True)
             glibc = build(study, work, args.cohort, args.cc, args.cxx, args.rustc)
