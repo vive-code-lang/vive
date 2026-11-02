@@ -19,43 +19,51 @@ def closed [BEq α] (entry : α) (join : α → α → α)
     (List.range a.size).all fun pc => (factAt a pc).all fun f =>
       (transfer pc f).all fun (dst, out) => containsFact join (factAt a dst) out
 
-private def solve [BEq α] (size : Nat) (entry : α) (join : α → α → α)
-    (transfer : Nat → α → List (Nat × α)) : Option (Array (Option α)) := Id.run do
-  if size == 0 then return none
+/-- Visit earlier checked PCs first when joins and loop headers follow their
+    incoming definitions in source order. The closure check is order-independent. -/
+def inSourceOrder (pc : Nat) : List Nat → List Nat
+  | [] => [pc]
+  | next :: rest => if pc ≤ next then pc :: next :: rest else next :: inSourceOrder pc rest
+
+/-- Worklist result before closure validation, with the number of blocks visited. -/
+opaque iterate [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α → α → α)
+    (transfer : Nat → α → List (Nat × α))
+    (enqueue : Nat → List Nat → List Nat := List.cons) : Nat × Option (Array (Option α)) := Id.run do
+  if size == 0 then return (0,none)
   let mut facts := (Array.replicate size (none : Option α)).set! 0 (some entry)
   let mut pending := [0]
   let mut queued := (Array.replicate size false).set! 0 true
-  for _ in [:32 * size + 1] do
-    let pc :: rest := pending | return some facts
+  for visit in [:32 * size + 1] do
+    let pc :: rest := pending | return (visit,some facts)
     pending := rest
     queued := queued.set! pc false
     let some input := facts[pc]! | continue
     for (dst, out) in transfer pc input do
       -- A conservative transfer can enumerate an impossible outcome whose
       -- target was never required to exist by the checker.
-      if dst ≥ size then return none
+      if dst ≥ size then return (visit+1,none)
       let old := facts[dst]!
       if old == some out then continue
-      let merged := old.elim out (join · out)
+      let merged := old.elim out (merge pc dst · out)
       if old != some merged then
         facts := facts.set! dst (some merged)
         unless queued[dst]! do
-          pending := dst :: pending
+          pending := enqueue dst pending
           queued := queued.set! dst true
-  return none
+  return (32*size+1,none)
 
 /-- Unreached labels have no facts. Exhaustion abandons the entire analysis;
     a partially visited CFG must never license removal of a check. -/
 def forward [BEq α] (size : Nat) (entry : α) (join : α → α → α)
     (transfer : Nat → α → List (Nat × α)) : Option (Array (Option α)) := do
-  let a ← solve size entry join transfer
+  let a ← (iterate size entry (fun _ _ => join) transfer).2
   if closed entry join transfer a then return a else none
 
 theorem forward_closed [BEq α] {a : Array (Option α)}
     (produced : forward size entry join transfer = some a) :
     closed entry join transfer a = true := by
   unfold forward at produced
-  cases h : solve size entry join transfer <;> simp [h] at produced
+  cases h : (iterate size entry (fun _ _ => join) transfer).2 <;> simp [h] at produced
   exact produced.2 ▸ produced.1
 
 /-- Concrete visits to procedure blocks. The pass supplies the meaning of one
@@ -67,15 +75,15 @@ inductive Visit (step : Nat → σ → Nat → σ → Prop) (initial : σ) : Nat
 /-- Local justifications for the entry, transfer, and join are sufficient to
     establish all facts used by codegen, including unreachability of a block
     marked `none`. No assumption on scheduler order or loop trip count. -/
-theorem facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
-    (accepted : forward size entry join transfer = some a)
+theorem closed_facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
+    (accepted : closed entry join transfer a = true)
     (initialOK : meaning entry initial)
     (joinOK : ∀ {old out x}, join old out == old → meaning out x → meaning old x)
     (edgeOK : ∀ {pc f x dst y}, meaning f x → step pc x dst y →
       ∃ out, (dst, out) ∈ transfer pc f ∧ meaning out y)
     (visit : Visit step initial pc x) :
     ∃ f, factAt a pc = some f ∧ meaning f x := by
-  have valid := Bool.and_eq_true_iff.mp (forward_closed accepted)
+  have valid := Bool.and_eq_true_iff.mp accepted
   have obtainFact : ∀ {pc out x}, containsFact join (factAt a pc) out = true →
       meaning out x → ∃ f, factAt a pc = some f ∧ meaning f x := by
     intro pc out x stored correct
@@ -98,5 +106,15 @@ theorem facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
     have block := List.all_eq_true.mp valid.2 pc (List.mem_range.mpr bounded)
     rw [atPC] at block
     exact obtainFact (List.all_eq_true.mp block _ outgoing) fit'
+
+theorem facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
+    (accepted : forward size entry join transfer = some a)
+    (initialOK : meaning entry initial)
+    (joinOK : ∀ {old out x}, join old out == old → meaning out x → meaning old x)
+    (edgeOK : ∀ {pc f x dst y}, meaning f x → step pc x dst y →
+      ∃ out, (dst, out) ∈ transfer pc f ∧ meaning out y)
+    (visit : Visit step initial pc x) :
+    ∃ f, factAt a pc = some f ∧ meaning f x :=
+  closed_facts_on_visit (forward_closed accepted) initialOK joinOK edgeOK visit
 
 end Vive.Analysis

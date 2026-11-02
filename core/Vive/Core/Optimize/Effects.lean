@@ -1,28 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Model.Encoding
+import Vive.Core.Optimize.IndexedAccess
 import Vive.Analysis.Bounds
 import Vive.Core.Optimize.Inputs
 
 namespace Vive.Core.Optimizer
 
 open Vive.Analysis
-
-/-- An indexed access, measured in elements of its descriptor. Byte layouts can
-    require several consecutive elements at one dynamic offset. -/
-structure Access where
-  owner : Nat
-  index : Arg
-  width : Nat
-  deriving BEq
-
-def Access.ofOp : Op → Option Access
-  | .host (.get _ s i) | .load _ s i | .store s i _ => some ⟨s,i,1⟩
-  | .byteLoad _ s i layout | .octetLoad _ s i layout | .byteStore s i _ layout => some ⟨s,i,layout.bytes⟩
-  | _ => none
-
-def Access.atInstr : Instr → Option Access
-  | .step op .. => Access.ofOp op
-  | _ => none
 
 /-- Model the registers changed on each exit. An operation without a precise
     write summary still preserves registers absent from its operand footprint. -/
