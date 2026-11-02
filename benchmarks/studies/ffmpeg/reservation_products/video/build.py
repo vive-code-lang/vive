@@ -100,7 +100,7 @@ def apply(overlay,patch,targets,headers=(),format_targets=()):
 
 
 def build(study,args):
-    upstream,compiled=base(args,study.manifest.get('expanded_upstream',False),study.manifest.get('extra_upstream_flags',()),study.id);linker=recipe(compiled,'ffmpeg_g','libavcodec/libavcodec.a')
+    upstream,compiled=base(args,study.manifest.get('expanded_upstream',False),study.manifest.get('extra_upstream_flags',()),study.manifest.get('upstream_profile',study.id));linker=recipe(compiled,'ffmpeg_g','libavcodec/libavcodec.a')
     out=study.output(args.cache);out.mkdir(parents=True,exist_ok=True)
     spec=study.manifest; targets=spec['codec_objects']
     for arm in args.arm or spec['arms']:

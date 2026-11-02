@@ -2593,7 +2593,8 @@
       "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/oracle.py",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-qualification.json.gz",
       "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-8afd292d-fixed-clock",
-      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/r41-fourxm-four-recovered-sdks"
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/r41-fourxm-four-recovered-sdks",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz"
     ],
     "scope": "The default calls the genuine registered FFmpeg 4XM decoder on all 27 version-1 packets. --all-jobs also runs version 2, Dracula, the five independent IFR2 packets and four-frame rawvideo file/stdin commands. Eight original R41 actors and ten source-built arms preserve complete decoded rows, the original natural refusal and held-frame lifetime. The original four-SDK recovery and the two SDK origins in the fixed R41 clock are separately recorded.",
     "replay": {
@@ -2602,6 +2603,271 @@
         "python3",
         "benchmarks/studies/ffmpeg/run.py",
         "port-fourxm"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-r41-clock",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-8afd292d-original-clock-participants",
+    "title": "Original four-arm registered 4XM clock",
+    "metrics": [
+      "resident AVCodec thread CPU and wall per emitted frame",
+      "whole file and stdin process CPU and wall per emitted frame",
+      "wait4 user/system CPU and child resource counts"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-r41-clock.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-8afd292d-fixed-clock",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz"
+    ],
+    "scope": "Stock, predictive, guarded and intra providers decode all 15, 174 and 26 original film frames and the five isolated IFR2 packets. Resident trials clock the AVCodec pair. File and real OS-pipe trials clock the child through output transfer. The restored two-SDK actors and the source-built cohort are reported separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/observe.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-source-clock",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-idct-a2eade61-source",
+    "title": "Registered 4XM source stages on complete resident films",
+    "metrics": [
+      "fresh thread CPU and wall per emitted frame across ten source stages",
+      "balanced two-seed sibling admission"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-source-clock.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-predictive-copy-3683f3e2",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-p-streams-34a10b97-source",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-cold-clocks.json.gz"
+    ],
+    "scope": "The fresh receiver times the complete packet sequence and checks every picture, natural refusal and terminal frame count. Its source series includes the fixed-width predictor, P-stream check, classic RGB and row conversions, and both public issuers of the two-pass IDCT.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/observe.py",
+        "--source-series"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-predictive-instructions",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-8afd292d-original-clock-participants",
+    "title": "Registered 4XM full-film guest instructions and callback counts",
+    "metrics": [
+      "marked complete AVCodec Ir, Bc, Bcm, Bi and Bim",
+      "registered callback calls, self and inclusive Ir"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-predictive-instructions.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-p-command-fe3870d6-source",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-p-split-e7183340-source",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz"
+    ],
+    "scope": "Callgrind collects the actual AVCodec send/receive calls on the original packets. The two restored R41 SDK origins and ten rebuilt source stages retain separate instruction, callback and full-output observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py",
+        "predictive"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-classic-instructions",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-idct-a2eade61-source",
+    "title": "One warmed 4XM classic I-picture under the original marked receiver",
+    "metrics": [
+      "one-picture Ir, Bc, Bcm, Bi and Bim",
+      "native and checked IDCT and RGB callback counts and instructions"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/classic.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-classic-instructions.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-rgb-92798613-source",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-row-410f708a-source",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz"
+    ],
+    "scope": "One original I packet warms the decoder and is submitted again for the marked picture. Colour and gray 640×480 classic pictures and a 240×112 version-2 control retain both frames and the packet across teardown.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py",
+        "classic"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-classic-original-fields",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-idct-a2eade61-source",
+    "title": "Original marked 4XM picture profiles",
+    "metrics": [
+      "285 original marked picture instruction and branch counts",
+      "per-function calls, self and inclusive instructions"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/original-classic-counts.jsonl.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-classic-original-fields.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-row-410f708a-source",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-rgb-92798613-source",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz"
+    ],
+    "scope": "Recount all 285 original marked Callgrind dumps from the public fixture, or use restored source-host field directories. Each report accounts for every guest instruction. The original two-source, candidate and selected pictures remain individually named.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py",
+        "retained"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-fourxm-copy",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-predictive-copy-3683f3e2",
+    "title": "Registered 4XM prediction copy policies",
+    "metrics": [
+      "full registered AVCodec outputs, frames and refusal",
+      "before/after public issuers of the selected fixed-word copy"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/driver.py",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-predictive-copy-two-independent",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/r42-fourxm-a0b38e05-original",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz"
+    ],
+    "scope": "Decode the full 174-packet version-2 film by default. Six genuine registered products distinguish stock, prior, pair-copy, row-copy and both public issuers of the fixed-word predictor. All three films, five IFR2 pictures and bounded file/pipe commands are available through --all-jobs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-fourxm-copy"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-copy-instructions",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-predictive-copy-3683f3e2",
+    "title": "Registered 4XM fixed-width copy guest instruction controls",
+    "metrics": [
+      "complete AVCodec guest Ir and branches",
+      "prior, pairs, rows and fixed-word interventions",
+      "per-callback instructions"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-copy-instructions.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/r42-fourxm-a0b38e05-original",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz"
+    ],
+    "scope": "Use six rebuilt registered products or restore both original SDK origins and their three authentic copy-policy actors. Each policy is observed on the same complete 4XM movies and five non-predictive packets.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py",
+        "predictive",
+        "--family",
+        "fourxm-copy"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-predictor-distribution",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-predictive-copy-3683f3e2",
+    "title": "Actual 4XM predictive block geometry and arithmetic modes",
+    "metrics": [
+      "registered calls grouped by width, height, constant, add, copy and stride relationship"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/histogram.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/histogram.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/original-histograms.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-copy-instructions.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-predictive-copy-two-independent",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz"
+    ],
+    "scope": "The original link wrapper observes every real prediction call in the registered prior decoder. All four operation counts per film are checked against both original SDK records, and the full new shape histograms are retained.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/histogram.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-copy-clock",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-predictive-copy-3683f3e2",
+    "title": "Fresh resident CPU clock of the original 4XM copy policies",
+    "metrics": [
+      "fresh registered AVCodec thread CPU and wall per emitted frame",
+      "stock and both public Core issuers"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-copy-clock.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-cold-clocks.json.gz"
+    ],
+    "scope": "This two-seed resident wall and CPU clock supplements the original copy-policy guest counts. Each timed process checks the complete output on its original film.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/observe.py",
+        "--family",
+        "fourxm-copy"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-fourxm-classic-clock",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-idct-a2eade61-source",
+    "title": "Fresh native clock at the original marked 4XM I-picture",
+    "metrics": [
+      "thread CPU and wall for the second registered AVCodec send/receive",
+      "complete child wait4 CPU and resource counts"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/picture_clock.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/picture_clock.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-classic-clock.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-classic-row-410f708a-source",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-public-source.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-cold-clocks.json.gz"
+    ],
+    "scope": "The original client marked one warmed AVCodec call for Callgrind. This receiver clocks that same call with the native monotonic and thread CPU clocks and checks the two held frames and compressed packet against the original stock client.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/picture_clock.py"
       ]
     }
   }

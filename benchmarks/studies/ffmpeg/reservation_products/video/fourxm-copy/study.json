@@ -1,0 +1,205 @@
+{
+  "id": "fourxm-copy",
+  "title": "Registered 4XM fixed-width predictive copy policies",
+  "scope": "Decode the original three 4XM films and five isolated IFR2 pictures through stock FFmpeg, the prior checked predictor, pair-copy and row-copy candidates, and both public issuers of the selected fixed-width word copy. The historical variants change one checked predictor under the same AVCodec caller.",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "prior": "prior/ffmpeg",
+    "pairs": "pairs/ffmpeg",
+    "rows": "rows/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "sources": {
+    "prior": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "28dec4c2214506029feb3bc1cc3ea93ec8fb2f37",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/fourxm/build.py",
+        "ports/ffmpeg/fourxm/ffmpeg.patch",
+        "ports/ffmpeg/fourxm/fourxm_adapter.h",
+        "ports/ffmpeg/fourxm/fourxm_vive.h",
+        "ports/ffmpeg/fourxm/intra.vive",
+        "ports/ffmpeg/fourxm/predict.vive",
+        "ports/ffmpeg/fourxm/views.vive",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "source_files": {
+        "core/std/byte_io.vive": "../vp6/source/core/std/byte_io.vive",
+        "core/std/strided_range.vive": "../fourxm/source/predict/core/std/strided_range.vive",
+        "ports/ffmpeg/bsf/annexb_build.py": "../fourxm/source/predict/ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/fourxm/build.py": "../fourxm/source/intra/ports/ffmpeg/fourxm/build.py",
+        "ports/ffmpeg/fourxm/ffmpeg.patch": "../fourxm/source/intra/ports/ffmpeg/fourxm/ffmpeg.patch",
+        "ports/ffmpeg/fourxm/fourxm_adapter.h": "../fourxm/source/intra/ports/ffmpeg/fourxm/fourxm_adapter.h",
+        "ports/ffmpeg/fourxm/fourxm_vive.h": "../fourxm/source/intra/ports/ffmpeg/fourxm/fourxm_vive.h",
+        "ports/ffmpeg/fourxm/intra.vive": "../fourxm/source/intra/ports/ffmpeg/fourxm/intra.vive",
+        "ports/ffmpeg/fourxm/predict.vive": "../fourxm/source/predict/ports/ffmpeg/fourxm/predict.vive",
+        "ports/ffmpeg/fourxm/views.vive": "../fourxm/source/guard/ports/ffmpeg/fourxm/views.vive"
+      },
+      "git_files": {
+        "03f6e1a1c7f4bfe6e516251a53689e27664217cf": [
+          "ports/ffmpeg/upstream/build.py"
+        ]
+      }
+    },
+    "pairs": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "28b99af76e11aba78d73131f6d8ed6108bca2cf2",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/fourxm/build.py",
+        "ports/ffmpeg/fourxm/ffmpeg.patch",
+        "ports/ffmpeg/fourxm/fourxm_adapter.h",
+        "ports/ffmpeg/fourxm/fourxm_vive.h",
+        "ports/ffmpeg/fourxm/intra.vive",
+        "ports/ffmpeg/fourxm/predict.vive",
+        "ports/ffmpeg/fourxm/views.vive",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "source_files": {
+        "core/std/byte_io.vive": "../vp6/source/core/std/byte_io.vive",
+        "core/std/strided_range.vive": "../fourxm/source/predict/core/std/strided_range.vive",
+        "ports/ffmpeg/bsf/annexb_build.py": "../fourxm/source/predict/ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/fourxm/build.py": "../fourxm/source/intra/ports/ffmpeg/fourxm/build.py",
+        "ports/ffmpeg/fourxm/ffmpeg.patch": "../fourxm/source/intra/ports/ffmpeg/fourxm/ffmpeg.patch",
+        "ports/ffmpeg/fourxm/fourxm_adapter.h": "../fourxm/source/intra/ports/ffmpeg/fourxm/fourxm_adapter.h",
+        "ports/ffmpeg/fourxm/fourxm_vive.h": "../fourxm/source/intra/ports/ffmpeg/fourxm/fourxm_vive.h",
+        "ports/ffmpeg/fourxm/intra.vive": "../fourxm/source/intra/ports/ffmpeg/fourxm/intra.vive",
+        "ports/ffmpeg/fourxm/predict.vive": "source/pairs/ports/ffmpeg/fourxm/predict.vive",
+        "ports/ffmpeg/fourxm/views.vive": "../fourxm/source/guard/ports/ffmpeg/fourxm/views.vive"
+      },
+      "git_files": {
+        "03f6e1a1c7f4bfe6e516251a53689e27664217cf": [
+          "ports/ffmpeg/upstream/build.py"
+        ]
+      }
+    },
+    "rows": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "f24ea2242bb817b97dbaf98c19a6196121db3073",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/fourxm/build.py",
+        "ports/ffmpeg/fourxm/ffmpeg.patch",
+        "ports/ffmpeg/fourxm/fourxm_adapter.h",
+        "ports/ffmpeg/fourxm/fourxm_vive.h",
+        "ports/ffmpeg/fourxm/intra.vive",
+        "ports/ffmpeg/fourxm/predict.vive",
+        "ports/ffmpeg/fourxm/views.vive",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "source_files": {
+        "core/std/byte_io.vive": "../vp6/source/core/std/byte_io.vive",
+        "core/std/strided_copy.vive": "source/rows/core/std/strided_copy.vive",
+        "core/std/strided_range.vive": "../fourxm/source/predict/core/std/strided_range.vive",
+        "ports/ffmpeg/bsf/annexb_build.py": "../fourxm/source/predict/ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/fourxm/build.py": "../fourxm/source/intra/ports/ffmpeg/fourxm/build.py",
+        "ports/ffmpeg/fourxm/ffmpeg.patch": "../fourxm/source/intra/ports/ffmpeg/fourxm/ffmpeg.patch",
+        "ports/ffmpeg/fourxm/fourxm_adapter.h": "../fourxm/source/intra/ports/ffmpeg/fourxm/fourxm_adapter.h",
+        "ports/ffmpeg/fourxm/fourxm_vive.h": "../fourxm/source/intra/ports/ffmpeg/fourxm/fourxm_vive.h",
+        "ports/ffmpeg/fourxm/intra.vive": "../fourxm/source/intra/ports/ffmpeg/fourxm/intra.vive",
+        "ports/ffmpeg/fourxm/predict.vive": "source/rows/ports/ffmpeg/fourxm/predict.vive",
+        "ports/ffmpeg/fourxm/views.vive": "../fourxm/source/guard/ports/ffmpeg/fourxm/views.vive"
+      },
+      "git_files": {
+        "03f6e1a1c7f4bfe6e516251a53689e27664217cf": [
+          "ports/ffmpeg/upstream/build.py"
+        ],
+        "3ec18d8b5a7c645c48427f08a423ad16f8a4b918": [
+          "core/std/byte_ranges.vive"
+        ]
+      }
+    },
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "3683f3e2e6242a62897670c09883fa697e1274c8",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/fourxm/build.py",
+        "ports/ffmpeg/fourxm/ffmpeg.patch",
+        "ports/ffmpeg/fourxm/fourxm_adapter.h",
+        "ports/ffmpeg/fourxm/fourxm_vive.h",
+        "ports/ffmpeg/fourxm/intra.vive",
+        "ports/ffmpeg/fourxm/predict.vive",
+        "ports/ffmpeg/fourxm/views.vive",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "source_files": {
+        "core/std/byte_io.vive": "../vp6/source/core/std/byte_io.vive",
+        "core/std/strided_range.vive": "../fourxm/source/predict/core/std/strided_range.vive",
+        "ports/ffmpeg/bsf/annexb_build.py": "../fourxm/source/predict/ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/fourxm/build.py": "../fourxm/source/intra/ports/ffmpeg/fourxm/build.py",
+        "ports/ffmpeg/fourxm/ffmpeg.patch": "../fourxm/source/intra/ports/ffmpeg/fourxm/ffmpeg.patch",
+        "ports/ffmpeg/fourxm/fourxm_adapter.h": "../fourxm/source/intra/ports/ffmpeg/fourxm/fourxm_adapter.h",
+        "ports/ffmpeg/fourxm/fourxm_vive.h": "../fourxm/source/intra/ports/ffmpeg/fourxm/fourxm_vive.h",
+        "ports/ffmpeg/fourxm/intra.vive": "../fourxm/source/intra/ports/ffmpeg/fourxm/intra.vive",
+        "ports/ffmpeg/fourxm/predict.vive": "../fourxm/source/fixed/ports/ffmpeg/fourxm/predict.vive",
+        "ports/ffmpeg/fourxm/views.vive": "../fourxm/source/guard/ports/ffmpeg/fourxm/views.vive"
+      },
+      "git_files": {
+        "03f6e1a1c7f4bfe6e516251a53689e27664217cf": [
+          "ports/ffmpeg/upstream/build.py"
+        ]
+      }
+    }
+  },
+  "packages": {
+    "fourxm": "CONFIG_LIBVIVE_FOURXM"
+  },
+  "codec_objects": [
+    "4xm"
+  ],
+  "clients": {
+    "held": "../fourxm/held.c",
+    "resident": "../fourxm/resident.c"
+  },
+  "expanded_upstream": true,
+  "extra_upstream_flags": [
+    "--enable-decoder=fourxm,adpcm_4xm",
+    "--enable-demuxer=fourxm",
+    "--enable-muxer=framecrc,framemd5,rawvideo,null"
+  ],
+  "upstream_profile": "fourxm",
+  "arm_sources": {
+    "prior": "prior",
+    "pairs": "pairs",
+    "rows": "rows"
+  },
+  "arm_issuers": {
+    "prior": "after",
+    "pairs": "after",
+    "rows": "after"
+  },
+  "default_jobs": [
+    "registered-version2"
+  ],
+  "inputs": {
+    "version1": "https://raw.githubusercontent.com/luke-cha/fate-suite/2ce757f11e2c5fbf74ff470bb3db71212f2dc7fa/video/4xm/version1.mp4",
+    "version2": "https://fate-suite.ffmpeg.org/4xm/version2.4xm",
+    "dracula": "https://fate-suite.ffmpeg.org/4xm/dracula.4xm"
+  }
+}

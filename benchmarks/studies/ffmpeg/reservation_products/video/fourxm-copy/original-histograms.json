@@ -1,0 +1,33 @@
+{
+  "original": "3683f3e2e6242a62897670c09883fa697e1274c8",
+  "origins": [
+    "git",
+    "official"
+  ],
+  "films": {
+    "version1": {
+      "calls": 148473,
+      "copy": 126156,
+      "constant": 2545,
+      "add": 19772
+    },
+    "version2": {
+      "calls": 109031,
+      "copy": 91022,
+      "constant": 6307,
+      "add": 11702
+    },
+    "dracula": {
+      "calls": 367602,
+      "copy": 324618,
+      "constant": 6161,
+      "add": 36823
+    },
+    "ifr2": {
+      "calls": 0,
+      "copy": 0,
+      "constant": 0,
+      "add": 0
+    }
+  }
+}

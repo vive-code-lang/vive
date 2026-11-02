@@ -23,3 +23,5 @@ python3 benchmarks/studies/ffmpeg/reservation_products/prepare.py build fourxm -
 ./benchmarks/bench study ffmpeg-port-fourxm --cache "$CACHE" --job registered-version1 --rounds 2
 ./benchmarks/bench study ffmpeg-port-fourxm --cache "$CACHE" --all-jobs --input version1="$V1" --input version2="$V2" --input dracula="$DRACULA"
 ```
+
+The full-film clocks, original marked picture profiles and paired native picture clocks are in the [registered measurement report](MEASUREMENTS.md).
