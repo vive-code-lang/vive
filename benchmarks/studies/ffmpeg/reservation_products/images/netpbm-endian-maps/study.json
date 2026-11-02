@@ -1,7 +1,13 @@
 {
   "id": "netpbm-endian-maps",
   "title": "Registered Netpbm endian maps with the original public Core compiler pair",
-  "scope": "P5 grayscale and P6 RGB at 64\u00d748 and 960\u00d7540, plus two 960\u00d7540 eight-bit controls. The resident times registered AVCodec decoding. The whole-file command returns every dense frame.",
+  "scope": "The default decodes the original 64\u00d748 PGM16 and 960\u00d7540 PPM16 with stock, the held Core compiler and the selected compiler. It times both the resident AVCodec decoder and the complete file command. --all-jobs restores all six original geometries, including the two 8-bit controls, and their pixel, packet and endian-map observations.",
+  "default_jobs": [
+    "64x48-p5-gray16be-resident",
+    "64x48-p5-gray16be-cli",
+    "960x540-p6-rgb48be-resident",
+    "960x540-p6-rgb48be-cli"
+  ],
   "arms": {
     "stock": "stock/ffmpeg",
     "baseline": "baseline/ffmpeg",

@@ -13,7 +13,8 @@
     ],
     "evidence": [
       "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-endian-maps/qualification.json",
-      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-maps.json.gz"
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-maps.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-endian-maps/scope-qualification.json"
     ],
     "cases": [],
     "workloads": [
@@ -30,7 +31,7 @@
       "960x540-p6-rgb24-resident",
       "960x540-p6-rgb24-cli"
     ],
-    "scope": "P5 grayscale and P6 RGB at 64\u00d748 and 960\u00d7540, plus two 960\u00d7540 eight-bit controls. The resident times registered AVCodec decoding. The whole-file command returns every dense frame.",
+    "scope": "The default decodes the original 64\u00d748 PGM16 and 960\u00d7540 PPM16 with stock, the held Core compiler and the selected compiler. It times both the resident AVCodec decoder and the complete file command. --all-jobs restores all six original geometries, including the two 8-bit controls, and their pixel, packet and endian-map observations.",
     "requires": [
       "FFmpeg n8.1.1 Git source, Clang 18, GCC 13, Lean 4.19.0 and the original 196,668-byte FATE Lena PPM"
     ],

@@ -1,5 +1,9 @@
 # Registered Netpbm endian maps with the original public Core compiler pair
 
+The default decodes the original 64×48 PGM16 and 960×540 PPM16 with stock, the held Core compiler and the selected compiler. It times both the resident AVCodec decoder and the complete file command. `--all-jobs` restores all six original geometries, including the two 8-bit controls, and their pixel, packet and endian-map observations. The `schedule.py` command below replays the original admitted orders and repetition counts.
+
+On the Xeon Platinum 8573C the prepared default took 2.78 s and the complete registered job set took 8.07 s. Both selected packet tapes, dense frames and complete file streams matched the preceding full run byte for byte. [Output and timing checks](scope-qualification.json)
+
 The original public Core experiment compares stock FFmpeg with the 635a2d49 and 0ffd8d3e Core issuers. The three programs use FFmpeg n8.1.1. The resident client times repeated registered AVCodec send/receive calls and checks the complete frame before and after the loop. The file command records native child CPU and wall time and checks every returned pixel.
 
 The source replay ran 288 original admitted orders, 4,608 native children and 16,282,080 frames on a Xeon Platinum 8573C, with 36 separate calibration observations. At 960×540, median resident CPU was 40.80, 406.12, 39.01 µs per gray16 frame for stock, the held compiler and the selected compiler, respectively. The corresponding RGB48 medians were 197.51, 1221.94, 197.89 µs. [Original and fresh cell results](qualification.json) · [Fresh native samples](../../../../../results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-maps.json.gz)

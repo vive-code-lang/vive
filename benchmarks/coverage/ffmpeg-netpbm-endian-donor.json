@@ -13,7 +13,8 @@
     ],
     "evidence": [
       "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-endian-donor/qualification.json",
-      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-donor.json.gz"
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-donor.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-endian-donor/scope-qualification.json"
     ],
     "cases": [],
     "workloads": [
@@ -34,7 +35,7 @@
       "960x540-p6-rgb48be-resident",
       "960x540-p6-rgb48be-cli"
     ],
-    "scope": "The original private f4f5a67e and 7d2aa2ec compiler products decode the eight original P5/P6 inputs at 64\u00d748 and 960\u00d7540, in the reused AVCodec context and complete file program.",
+    "scope": "The default decodes the original 64\u00d748 PGM16 and 960\u00d7540 PPM16 with stock and both original compiler treatments. It times both the resident AVCodec decoder and the complete file command. --all-jobs restores all eight original P5/P6 geometries and their full-stream pixel observations.",
     "requires": [
       "FFmpeg n8.1.1 Git source, Clang 18, Lean 4.19.0 and the original 196,668-byte FATE Lena PPM"
     ],

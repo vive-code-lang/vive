@@ -1,0 +1,152 @@
+{
+  "study": "ffmpeg-port-netpbm-endian-maps",
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C",
+  "reference_suite_revision": "8efc94389ec9e7cbe767a382cf77ca620bd38602",
+  "default": {
+    "wall_seconds": 2.7834,
+    "cpu": 82,
+    "jobs": 4,
+    "products": [
+      "stock",
+      "baseline",
+      "candidate"
+    ],
+    "timed_arm_samples": 24,
+    "observations": [
+      {
+        "job": "64x48-p5-gray16be-resident",
+        "actors": 3,
+        "units": 64,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "64x48-p5-gray16be-cli",
+        "actors": 3,
+        "units": 256,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p6-rgb48be-resident",
+        "actors": 3,
+        "units": 64,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p6-rgb48be-cli",
+        "actors": 3,
+        "units": 2,
+        "unit": "decoded frame"
+      }
+    ]
+  },
+  "all_jobs": {
+    "wall_seconds": 8.0661,
+    "cpu": 82,
+    "jobs": 12,
+    "products": [
+      "stock",
+      "baseline",
+      "candidate"
+    ],
+    "timed_arm_samples": 72,
+    "observations": [
+      {
+        "job": "64x48-p5-gray16be-resident",
+        "actors": 3,
+        "units": 64,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "64x48-p5-gray16be-cli",
+        "actors": 3,
+        "units": 256,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "64x48-p6-rgb48be-resident",
+        "actors": 3,
+        "units": 64,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "64x48-p6-rgb48be-cli",
+        "actors": 3,
+        "units": 227,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p5-gray16be-resident",
+        "actors": 3,
+        "units": 64,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p5-gray16be-cli",
+        "actors": 3,
+        "units": 4,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p6-rgb48be-resident",
+        "actors": 3,
+        "units": 64,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p6-rgb48be-cli",
+        "actors": 3,
+        "units": 2,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p5-gray-resident",
+        "actors": 3,
+        "units": 64,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p5-gray-cli",
+        "actors": 3,
+        "units": 8,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p6-rgb24-resident",
+        "actors": 3,
+        "units": 64,
+        "unit": "decoded frame"
+      },
+      {
+        "job": "960x540-p6-rgb24-cli",
+        "actors": 3,
+        "units": 2,
+        "unit": "decoded frame"
+      }
+    ],
+    "earlier_registered_job_role_and_unit_rows_matched": 12
+  },
+  "witness": {
+    "shapes": [
+      {
+        "input": "64x48-p5-gray16be",
+        "packet_bytes": 6159,
+        "dense_frame_bytes": 6144,
+        "complete_stream_bytes": 1576704,
+        "frames_per_file": 256
+      },
+      {
+        "input": "960x540-p6-rgb48be",
+        "packet_bytes": 3110417,
+        "dense_frame_bytes": 3110400,
+        "complete_stream_bytes": 6220834,
+        "frames_per_file": 2
+      }
+    ],
+    "complete_stream_pixel_rows_equal_to_prior_full": 9,
+    "selected_workloads": [
+      "64x48-p5-gray16be",
+      "960x540-p6-rgb48be"
+    ],
+    "full_original_preflight_geometries": 16
+  }
+}

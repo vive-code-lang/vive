@@ -1,7 +1,13 @@
 {
   "id": "netpbm-endian-donor",
   "title": "Registered Netpbm decoding with the original FFmpeg port compiler donor",
-  "scope": "The original private f4f5a67e and 7d2aa2ec compiler products decode the eight original P5/P6 inputs at 64\u00d748 and 960\u00d7540, in the reused AVCodec context and complete file program.",
+  "scope": "The default decodes the original 64\u00d748 PGM16 and 960\u00d7540 PPM16 with stock and both original compiler treatments. It times both the resident AVCodec decoder and the complete file command. --all-jobs restores all eight original P5/P6 geometries and their full-stream pixel observations.",
+  "default_jobs": [
+    "64x48-p5-gray16be-resident",
+    "64x48-p5-gray16be-cli",
+    "960x540-p6-rgb48be-resident",
+    "960x540-p6-rgb48be-cli"
+  ],
   "arms": {
     "stock": "stock/ffmpeg",
     "vive": "vive/ffmpeg",

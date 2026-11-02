@@ -32,6 +32,9 @@ def prepare(study,products,work):
     original = json.loads((dataset/'pixels.json').read_text())['rows']
     expected = {(r['arm'],r['case']):r for r in original}
     wanted = {r['case'] for r in original}
+    if products.requested_jobs:
+        wanted = {key for key in setup['keys'] if any(
+            key+'-'+mode in products.requested_jobs for mode in ('resident','cli'))}
     observed = {r['case'] for r in original if r['arm']=='observe'}
     controls = {arm:study.output(products.cache)/arm for arm in study.manifest.get('pixel_controls',{})}
     cases = {}
@@ -91,11 +94,15 @@ def prepare(study,products,work):
                 pixels.append(row)
             cases[key] = case
     for source in setup['cases']:
+        if source['key'] not in wanted:
+            continue
         case = cases[source['key']]
         if any(case[k]!=source[k] for k in ('kind','codec','pixel','width','height','packet_bytes','raw_bytes','cli_frames')):
             raise ValueError('the prepared original geometry differs for '+source['key'])
     rows = {(r['arm'],r['case']):r for r in pixels}
     for previous in original:
+        if previous['case'] not in wanted:
+            continue
         current = rows[previous['arm'],previous['case']]
         if any(current[k]!=v for k,v in previous.items()):
             raise ValueError('a historical full-stream pixel or endian-map observer changed')
@@ -113,6 +120,8 @@ def jobs(study,products,work):
     timing,dataset,setup,actors,cases = prepare(study,products,work)
     result = []
     for key in setup['keys']:
+        if key not in cases:
+            continue
         for mode in ('resident','cli'):
             count = min(64,setup['repetitions'][key+'/'+mode]) if mode=='resident' else 1
             frames = count*(cases[key]['cli_frames'] if mode=='cli' else 1)

@@ -1,5 +1,9 @@
 # Registered Netpbm decoding with the original FFmpeg port compiler donor
 
+The default decodes the original 64×48 PGM16 and 960×540 PPM16 with stock and both original compiler treatments. It times both the resident AVCodec decoder and the complete file command. `--all-jobs` restores all eight original P5/P6 geometries and their full-stream pixel observations. The `schedule.py` command below replays the original admitted orders and repetition counts.
+
+On the Xeon Platinum 8573C the prepared default took 2.71 s and the complete registered job set took 8.87 s. Both selected packet tapes, dense frames and complete file streams matched the preceding full run byte for byte. [Output and timing checks](scope-qualification.json)
+
 The original FFmpeg port experiment compares stock FFmpeg with the f4f5a67e port and its 7d2aa2ec compiler donor. The three programs use FFmpeg n8.1.1. The resident client times repeated registered AVCodec send/receive calls and checks the complete frame before and after the loop. The file command records native child CPU and wall time and checks every returned pixel.
 
 The source replay ran 480 original admitted orders, 6,660 native children and 46,593,000 frames on a Xeon Platinum 8573C, with 48 separate calibration observations. At 960×540, median resident CPU was 40.88, 364.19, 39.53 µs per gray16 frame for stock, the held compiler and the selected compiler, respectively. The corresponding RGB48 medians were 202.77, 1090.74, 202.68 µs. [Original and fresh cell results](qualification.json) · [Fresh native samples](../../../../../results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-donor.json.gz)
