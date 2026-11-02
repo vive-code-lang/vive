@@ -36,7 +36,10 @@
     "cases": [
       "avc-annexb-plan"
     ],
-    "scope": "First and optimized public filter and whole-command CPU cohorts used real packet lists. The fast case exercises the actual combined scanner, including cache update callbacks. A recorder substitutes for FFmpeg's cache allocation."
+    "scope": "First and optimized public filter and whole-command CPU cohorts used real packet lists. The fast case exercises the actual combined scanner, including cache update callbacks. A recorder substitutes for FFmpeg's cache allocation. The bounded registered API and CLI convert the original ten-packet first-IDR movie.",
+    "studies": [
+      "ffmpeg-command-h264-annexb"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/hevc_annexb/wire.vive",
@@ -55,7 +58,10 @@
     "cases": [
       "hevc-annexb-plan"
     ],
-    "scope": "The original three-arm public filter and complete-command measurements replayed original media. The portable case uses the codec-specific two-pass planner, the registered client's NAL sequences and a grow-packet recorder. It checks placement and error propagation separately from copying and decode."
+    "scope": "The original three-arm public filter and complete-command measurements replayed original media. The portable case uses the codec-specific two-pass planner, the registered client's NAL sequences and a grow-packet recorder. It checks placement and error propagation separately from copying and decode. The bounded product runs the original parameter-set reload through the registered filter and remux command.",
+    "studies": [
+      "ffmpeg-command-hevc-annexb"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/vvc_annexb/wire.vive",
@@ -74,7 +80,10 @@
     "cases": [
       "vvc-annexb-plan"
     ],
-    "scope": "The original three-arm public filter and complete-command measurements replayed original media. The portable case uses the codec-specific two-pass planner, the registered client's NAL sequences and a grow-packet recorder. It checks placement and error propagation separately from copying and decode."
+    "scope": "The original three-arm public filter and complete-command measurements replayed original media. The portable case uses the codec-specific two-pass planner, the registered client's NAL sequences and a grow-packet recorder. It checks placement and error propagation separately from copying and decode. The bounded registered product converts the original VVC basic-track movie.",
+    "studies": [
+      "ffmpeg-command-vvc-annexb"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/mpeg4_unpack/wire.vive",
@@ -120,7 +129,10 @@
       "mjpeg-a-directory",
       "mjpeg-a-original-scan"
     ],
-    "scope": "The fast cases check all six directory fields on the public marker layouts and on the 2,627-byte FATE RGB JPEG with its actual 0xff offsets through SOS. Earlier cohorts also include FFmpeg allocation, APP1 directory emission, reference transfer and the complete remux command."
+    "scope": "The fast cases check all six directory fields on the public marker layouts and on the 2,627-byte FATE RGB JPEG with its actual 0xff offsets through SOS. Earlier cohorts also include FFmpeg allocation, APP1 directory emission, reference transfer and the complete remux command. The bounded public filter and remux use the original 2,627-byte baseline JPEG.",
+    "studies": [
+      "ffmpeg-command-mjpega"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/mjpeg2jpeg/wire.vive",
@@ -142,7 +154,10 @@
       "mjpeg-jfif-cached",
       "mjpeg-jfif-build-header"
     ],
-    "scope": "The initial and cached cohorts cover public AVBSF and complete FFmpeg. The fast cases separate constructing the 440-byte header from its four Huffman tables and copying the cached header plus a 2,627-byte JPEG packet tail. The registered path also opens filter contexts and allocates output packets."
+    "scope": "The initial and cached cohorts cover public AVBSF and complete FFmpeg. The fast cases separate constructing the 440-byte header from its four Huffman tables and copying the cached header plus a 2,627-byte JPEG packet tail. The registered path also opens filter contexts and allocates output packets. The bounded product converts the original baseline JPEG through the registered filter.",
+    "studies": [
+      "ffmpeg-command-jfif"
+    ]
   },
   {
     "source": "ports/ffmpeg/h264_nal.vive",
@@ -209,7 +224,10 @@
     "cases": [
       "matroska-cue-point"
     ],
-    "scope": "The process-level study covers three input sizes, pipe/file sinks, stock FFmpeg and a matched C writer, with binary file/.text sizes. The fast case serializes three indexed CuePoints using the actual packet and cluster positions from the two-track fixture. Startup, decoding, encoding, writer I/O and the remaining mux work are covered by the full command."
+    "scope": "The process-level study covers three input sizes, pipe/file sinks, stock FFmpeg and a matched C writer, with binary file/.text sizes. The fast case serializes three indexed CuePoints using the actual packet and cluster positions from the two-track fixture. Startup, decoding, encoding, writer I/O and the remaining mux work are covered by the full command. The bounded recode writes the original 14-packet fixture to a file and a pipe in stock, checked and matched-C arms.",
+    "studies": [
+      "ffmpeg-command-indexed-mkv"
+    ]
   },
   {
     "source": "ports/ffmpeg/aiff/container.vive",
@@ -227,7 +245,10 @@
     "cases": [
       "aiff-packet-policy"
     ],
-    "scope": "Fresh processes performed seekable output or demux to a null sink. The fast case replays each packet offset and short tail of the three measured PCM extents."
+    "scope": "Fresh processes performed seekable output or demux to a null sink. The fast case replays each packet offset and short tail of the three measured PCM extents. The bounded registered command finalizes the original 16-KiB AIFF and decodes every PCM sample.",
+    "studies": [
+      "ffmpeg-command-aiff"
+    ]
   },
   {
     "source": "ports/ffmpeg/probe/aiff.vive",
@@ -248,7 +269,10 @@
       "raw-probe-live-chunk",
       "raw-pcm-packet-size"
     ],
-    "scope": "Five procedure comparisons record source tokens, generated C and object text. The historical raw PCM ffprobe commands have their own stock/before/after CPU cohort. The fast case covers the measured AIFF packet procedure only."
+    "scope": "Five procedure comparisons record source tokens, generated C and object text. The historical raw PCM ffprobe commands have their own stock/before/after CPU cohort. The fast case covers the measured AIFF packet procedure only. The bounded scalar-migration replay uses the original 64-KiB raw PCM and full five-column packet CSV.",
+    "studies": [
+      "ffmpeg-command-ffprobe-scalar"
+    ]
   },
   {
     "source": "ports/ffmpeg/packet_probe/demux.vive",
@@ -268,7 +292,10 @@
       "ffprobe-shell-all",
       "ffprobe-shell-audio"
     ],
-    "scope": "The fast cases run the actual checked show_packets loop over the registered 16-kHz PCM/25-fps video cadence. A shared scripted host allocates and frees the shell, supplies reads and observes output fields. The retained three-arm FLAC and Matroska process cohort measures real FFmpeg allocation, stream reads and JSON formatting."
+    "scope": "The fast cases run the actual checked show_packets loop over the registered 16-kHz PCM/25-fps video cadence. A shared scripted host allocates and frees the shell, supplies reads and observes output fields. The retained three-arm FLAC and Matroska process cohort measures real FFmpeg allocation, stream reads and JSON formatting. The bounded complete processes autodetect WAVE or AIFF and render all requested stream, format and packet fields to JSON.",
+    "studies": [
+      "ffmpeg-command-ffprobe"
+    ]
   },
   {
     "source": "ports/ffmpeg/wav_container.vive",
@@ -341,10 +368,11 @@
       "76214966a:ports/ffmpeg/bsf/packet.vive"
     ],
     "cases": [],
-    "scope": "Conformance only. Stock/selected public packet contents, release counts and allocation errors are recorded. The chomp source change replaces its padding scan; these tracked records supply no wall-time series. Separate bounded commands time registered chomp and dump_extra on PCM packets.",
+    "scope": "Conformance only. Stock/selected public packet contents, release counts and allocation errors are recorded. The chomp source change replaces its padding scan; these tracked records supply no wall-time series. Separate bounded commands time registered chomp and dump_extra on PCM packets. The IMX bounded product checks six real MPEG-2 packets and their KLV framing.",
     "studies": [
       "ffmpeg-command-chomp",
-      "ffmpeg-command-dump-extra"
+      "ffmpeg-command-dump-extra",
+      "ffmpeg-command-imx"
     ]
   },
   {
@@ -607,7 +635,10 @@
       "ports/ffmpeg/probe/writer-results.json"
     ],
     "cases": [],
-    "scope": "Conformance only. The general probe qualification compares metadata and exact output. The reusable-shell command cohort and the Linux scalar-call study have their own rows."
+    "scope": "Conformance only. The general probe qualification compares metadata and exact output. The reusable-shell command cohort and the Linux scalar-call study have their own rows. The bounded process covers complete WAVE and AIFF JSON output for the format, streams and packets.",
+    "studies": [
+      "ffmpeg-command-ffprobe"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/daud_write.vive",
@@ -917,7 +948,10 @@
       "mkv-block-laces-ebml",
       "mkv-block-laces-max256"
     ],
-    "scope": "The portable checked lacing pass runs actual wire blocks from the registered corpus. The original thread-CPU and wall-time pairs include FFmpeg demux, AVPacket delivery and full packet drains."
+    "scope": "The portable checked lacing pass runs actual wire blocks from the registered corpus. The original thread-CPU and wall-time pairs include FFmpeg demux, AVPacket delivery and full packet drains.",
+    "studies": [
+      "ffmpeg-matroska-blocks"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_fifo/queue.vive",
@@ -933,7 +967,10 @@
     "cases": [
       "mkv-packet-fifo"
     ],
-    "scope": "The fast replay isolates FIFO policy over retained source units. The historical pairs measure the linked FFmpeg public packet-delivery path."
+    "scope": "The fast replay isolates FIFO policy over retained source units. The historical pairs measure the linked FFmpeg public packet-delivery path.",
+    "studies": [
+      "ffmpeg-matroska-fifo"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_frame/acquire.vive",
@@ -951,7 +988,10 @@
       "mkv-frame-share",
       "mkv-frame-adopt"
     ],
-    "scope": "The fast cases replay checked frame acquisition with the shared and adopted paths. The original FIFO and frameworker cohorts include allocation, delivery and complete FFmpeg packet handling."
+    "scope": "The fast cases replay checked frame acquisition with the shared and adopted paths. The original FIFO and frameworker cohorts include allocation, delivery and complete FFmpeg packet handling.",
+    "studies": [
+      "ffmpeg-matroska-frames"
+    ]
   },
   {
     "source": "ports/ffmpeg/avformat/packet/read.vive",
@@ -1109,7 +1149,10 @@
     "cases": [
       "imx-klv-write"
     ],
-    "scope": "The original registered experiment compared ordinary, ThinLTO and full-LTO instruction counts per receive. The portable writer uses four real public client boundary sizes and unaligned packet storage, verifies the complete BER header and copied payload, and excludes reference transfer and linker-specific dispatch."
+    "scope": "The original registered experiment compared ordinary, ThinLTO and full-LTO instruction counts per receive. The portable writer uses four real public client boundary sizes and unaligned packet storage, verifies the complete BER header and copied payload, and excludes reference transfer and linker-specific dispatch. The bounded product measures CPU and wall time for six original MPEG-2 packets with KLV framing.",
+    "studies": [
+      "ffmpeg-command-imx"
+    ]
   },
   {
     "source": "ports/ffmpeg/subtitle_clock/subviewer.vive",
