@@ -1,10 +1,19 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
+import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 PORT = ROOT/'ports/ffmpeg'
+
+
+def cache_path(value):
+    if value is not None:
+        return Path(value).resolve()
+    common = subprocess.check_output(
+        ["git", "-C", ROOT, "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True)
+    return Path(common.strip()).parent / ".research-cache/ffmpeg"
 
 
 @dataclass

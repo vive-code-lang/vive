@@ -20,6 +20,8 @@ class Study:
     def source(self, sources, role):
         base = Path(sources)/'reservation-products'
         spec = self.manifest['sources'][role]
+        if 'shared' in spec:
+            return base/'shared'/spec['shared']
         return base/'issuers'/spec['issuer'] if 'issuer' in spec else base/self.id/role
 
     def output(self, cache):
@@ -45,7 +47,7 @@ class Study:
         return driver
 
     def jobs(self, products, work):
-        defaults = self.manifest.get('default_jobs',()) if not products.requested_jobs else ()
+        defaults = self.manifest.get('default_jobs',()) if not products.requested_jobs and not products.all_jobs else ()
         products.requested_jobs.update(defaults)
         jobs = self.driver().jobs(self,products,work)
         if defaults:

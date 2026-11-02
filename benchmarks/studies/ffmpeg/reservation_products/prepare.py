@@ -16,6 +16,7 @@ FFMPEG=HERE.parent
 ROOT=FFMPEG.parents[2]
 sys.path[:0]=[str(FFMPEG),str(ROOT)]
 from benchmarks.studies.ffmpeg.prepare import stage_snapshot
+from model import cache_path
 from reservation_products import studies
 
 
@@ -92,7 +93,7 @@ def main():
     parser.add_argument('action',choices=('list','stage','build'))
     parser.add_argument('family',nargs='?',choices=catalog)
     parser.add_argument('--repo',type=Path,default=ROOT)
-    parser.add_argument('--cache',type=Path,default=os.environ.get('VIVE_FFMPEG_CACHE',ROOT/'.research-cache/ffmpeg'))
+    parser.add_argument('--cache',type=Path,default=os.environ.get('VIVE_FFMPEG_CACHE'))
     parser.add_argument('--sources',type=Path,help='shared source cache (default: CACHE/historical/sources)')
     parser.add_argument('--archive',type=Path,help='pinned upstream FFmpeg source archive')
     parser.add_argument('--core',type=Path,help='selected Core toolchain and runtime')
@@ -110,7 +111,7 @@ def main():
     if args.family is None:
         parser.error(args.action+' requires a family')
     study=catalog[args.family]
-    args.repo,args.cache=args.repo.resolve(),args.cache.resolve()
+    args.repo,args.cache=args.repo.resolve(),cache_path(args.cache)
     args.sources=(args.sources or args.cache/'historical/sources').resolve()
     args.archive=(args.archive or args.cache/'n8.1.1.tar.gz').resolve()
     args.tools,args.inputs=named_paths(args.tool),named_paths(args.input)

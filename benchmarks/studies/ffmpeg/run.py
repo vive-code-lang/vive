@@ -14,17 +14,18 @@ from threading import Thread
 from time import perf_counter_ns
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from model import HERE, ROOT, PORT
+from model import HERE, ROOT, PORT, cache_path
 import sibling_ticks
 sys.path[:0] = [str(PORT),str(ROOT)]
 
 
 class Products:
-    def __init__(self, cache, overrides, inputs, sources, requested_jobs=()):
+    def __init__(self, cache, overrides, inputs, sources, requested_jobs=(), *, all_jobs=False):
         self.cache = cache
         self.overrides = overrides
         self.used = {}
         self.requested_jobs = set(requested_jobs)
+        self.all_jobs = all_jobs
         self.inputs = inputs
         self.sources = sources or cache/'historical/sources'
 
@@ -144,7 +145,9 @@ def main():
     parser.add_argument('--warmups', type=int, default=0, help='untimed command repetitions before the paired rounds')
     parser.add_argument('--cache', type=Path, default=os.environ.get('VIVE_FFMPEG_CACHE'))
     parser.add_argument('--sources', type=Path, help='source snapshots created by prepare.py stage')
-    parser.add_argument('--job', action='append', default=[], metavar='NAME',
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--all-jobs', action='store_true', help='run every bounded job in this study')
+    selection.add_argument('--job', action='append', default=[], metavar='NAME',
                         help='run only the named workload within this profile (repeatable)')
     parser.add_argument('--arm', action='append', default=[], metavar='NAME=PATH',
                         help='use an explicitly prepared stock, checked or control executable')
@@ -158,11 +161,9 @@ def main():
     if args.cpu is not None:
         os.sched_setaffinity(0,{args.cpu})
     sibling = sibling_ticks.sibling_of(args.cpu)
-    if args.cache is None:
-        common=Path(subprocess.check_output(['git','-C',ROOT,'rev-parse','--path-format=absolute','--git-common-dir'],text=True).strip())
-        args.cache=common.parent/'.research-cache/ffmpeg'
+    args.cache = cache_path(args.cache)
     products = Products(args.cache, dict(arg.split('=',1) for arg in args.arm),
-        {name:Path(path).resolve() for name,path in (value.split('=',1) for value in args.input)},args.sources,args.job)
+        {name:Path(path).resolve() for name,path in (value.split('=',1) for value in args.input)},args.sources,args.job,all_jobs=args.all_jobs)
     with tempfile.TemporaryDirectory(prefix='vive-ffmpeg-product-') as temp:
         folder = args.artifacts.resolve() if args.artifacts else Path(temp).resolve()
         if args.artifacts:

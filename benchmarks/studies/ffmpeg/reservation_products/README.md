@@ -38,3 +38,5 @@ Register the historical source, observed metrics, evidence and relevant native c
 A family can set `default_jobs` to its fast selection. Repeat `--job` to run any other registered shape. For commands whose input is a pipe, set `Job.stdin_files` to the input path for each arm. The runner reads the input once before qualification, writes it to a real pipe, and collects the direct child’s wall time, CPU and peak RSS.
 
 The R48 compiler is shared across the reservations that used it. Declare a source role as `"issuer": {"issuer": "ff407853"}` and set `"compiler": "issuer"` to build its exact `nativeC` and runtime on the first preparation. The source cache stores one copy under `reservation-products/issuers/ff407853`. Install Lean 4.19.0 or pass `--tool lake=/path/to/lake`. The `--core` and `--native-c` flags select an already built issuer.
+
+Run the default jobs with `./benchmarks/bench study ffmpeg-port-bmp`. Add `-- --all-jobs` to run every bounded media and transport selection, or repeat `--job NAME` to measure a subset. `--artifacts DIR` retains the observed output and per-arm clocks.
