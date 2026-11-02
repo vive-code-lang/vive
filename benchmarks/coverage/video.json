@@ -2222,5 +2222,30 @@
         "elf"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-cyuv-artifacts",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+    "title": "CYUV pointer and span row artifacts",
+    "metrics": [
+      "code-size",
+      "correctness"
+    ],
+    "evidence": [
+      "79a79d79d:ports/ffmpeg/cyuv/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/original_artifacts.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/cyuv-artifacts.json.gz"
+    ],
+    "cases": [],
+    "scope": "Static library, row object, row .text and exported symbol sizes from the exact 918b and c6a2 issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+        "cyuv"
+      ]
+    }
   }
 ]
