@@ -116,3 +116,108 @@ shape = "split-dense-two"
 unit = "text operation"
 units_per_call = 1
 probe_calls = 128
+
+[[cases]]
+name = "stdlib-utf8-rsplit-unicode-empty-4090"
+shape = "rsplit/unicode-empty"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-dense-byte-8192"
+shape = "rsplit/periodic-hit"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-overlap-8192"
+shape = "rsplit/overlap"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-late-65536"
+shape = "rsplit/late"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-absent-65536"
+shape = "rsplit/absent"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-split-terminator-unicode-empty-4090"
+shape = "split-terminator/unicode-empty"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-split-terminator-dense-byte-8192"
+shape = "split-terminator/periodic-hit"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-split-terminator-overlap-8192"
+shape = "split-terminator/overlap"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-split-terminator-late-65536"
+shape = "split-terminator/late"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-split-terminator-absent-65536"
+shape = "split-terminator/absent"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-terminator-unicode-empty-4090"
+shape = "rsplit-terminator/unicode-empty"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-terminator-dense-byte-8192"
+shape = "rsplit-terminator/periodic-hit"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-terminator-overlap-8192"
+shape = "rsplit-terminator/overlap"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-terminator-late-65536"
+shape = "rsplit-terminator/late"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
+
+[[cases]]
+name = "stdlib-utf8-rsplit-terminator-absent-65536"
+shape = "rsplit-terminator/absent"
+unit = "text operation"
+units_per_call = 1
+probe_calls = 1
