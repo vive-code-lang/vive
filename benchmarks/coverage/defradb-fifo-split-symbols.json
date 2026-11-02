@@ -1,0 +1,26 @@
+[
+  {
+    "id": "defradb-fifo-split-function-sizes",
+    "source": "891a340f1:core/bench/deque-window/results/split-entry/old-window.symbols",
+    "title": "Previous, split typed and separately guarded raw document FIFO symbols",
+    "metrics": [
+      "compiled object symbol bytes",
+      "object member",
+      "export role"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/fifo_split_entry/README.md",
+      "benchmarks/studies/defradb/fifo_split_entry/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Reissues the original nominal owning exporter under both entry policies and reads all five recorded GNU nm extents in the actual three Clang -O3 x86-64-v3 window objects.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/fifo_split_entry/run.py",
+        "symbols"
+      ]
+    }
+  }
+]

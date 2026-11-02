@@ -47,13 +47,16 @@ def apply(directory,patch):
     run("git","apply","--no-index","--whitespace=nowarn","-",input=patch,text=True,cwd=directory)
 
 
-def producer(repo,work,lean):
+def producer(repo,work,lean,patches=()):
     base=work/"producer"
     core=base/"core"
     lib=work/"lean-lib"
     if not (lib/"Vive/Values/HostOwnedExport.olean").is_file():
         if base.exists():shutil.rmtree(base)
         git_archive(repo,OWN_EXPORT,base,"core/Vive","core/runtime","core/std","core/HostOwnMain.lean")
+        for patch in patches:
+            run("git","apply","--no-index","--whitespace=nowarn",str(patch),cwd=base,
+                env=dict(os.environ,GIT_CEILING_DIRECTORIES=str(base.resolve())))
         env=dict(os.environ,LEAN_PATH=str(lib))
         done=set()
         def compile_module(module):
@@ -72,8 +75,8 @@ def producer(repo,work,lean):
     return core,dict(os.environ,LEAN_PATH=str(lib),VIVE_STDLIB=str(core/"std"))
 
 
-def native_source(repo,work,lean):
-    core,env=producer(repo,work,lean)
+def native_source(repo,work,lean,patches=()):
+    core,env=producer(repo,work,lean,patches)
     source=work/"native-source"
     source.mkdir(exist_ok=True)
     for header in ("allocation.h","values.h","host_owned_storage.h"):

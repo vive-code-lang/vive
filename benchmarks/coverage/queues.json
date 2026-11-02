@@ -1295,7 +1295,8 @@
       "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/timing.jsonl.gz",
       "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/old-window.symbols",
       "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/split-window.symbols",
-      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/raw-window.symbols"
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/raw-window.symbols",
+      "benchmarks/studies/defradb/fifo_split_entry/qualification.json.gz"
     ],
     "cases": [
       "bounded-fifo-width-zero",
@@ -1305,14 +1306,13 @@
       "bounded-fifo-width-1025",
       "bounded-fifo-previously-wider"
     ],
-    "scope": "The same 4,096 actual Rust Docs pass through the guarded wrapper and the split typed worker. Compare stock Rust, Clang++, the previous Vive window and the split candidate at all four widths. A fresh comparison requires both original component executables. The bounded replay uses 192 saved observations.",
+    "scope": "The ordinary source-built component passes the same Rust76 Doc rows through Rust, Clang++, the previous typed window and the split typed window. It checks complete cloned-document digests at all four original widths. --full restores 112 original preflights, 32 pilots and the 192 recorded measured process selections. --regrade reads their stored outcomes.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/stdlib/queues/std_queue_bounded_fifo/component.py",
-        "--scope",
-        "split"
+        "benchmarks/studies/defradb/fifo_split_entry/run.py",
+        "clock"
       ]
     }
   }
