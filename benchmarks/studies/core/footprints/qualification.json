@@ -1,0 +1,161 @@
+{
+  "date": "2026-11-02",
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C",
+  "raw_measurements": "measurements-linux.json.gz",
+  "fifo": {
+    "compiler": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "flags": [
+      "-std=c11",
+      "-O2",
+      "-fPIC"
+    ],
+    "historical_map_units_matching_c_and_whole_object_bytes": 17,
+    "historical_word_exports_matching_c_and_text_section_bytes": 8,
+    "word_control_c_and_object_pairs_identical": 8,
+    "total_object_compiles": 83,
+    "qualified_wrapped_transfers": 30,
+    "qualified_refused_writes": 30,
+    "unification": {
+      "d969-map": {
+        "identical_objects": 6,
+        "export_count": 8,
+        "changed": {
+          "fifo_write_data": {
+            "before": {
+              "emitted_c_bytes": 5694,
+              "object_file_bytes": 2128,
+              "text_section_bytes": 640,
+              "undefined_symbols": [
+                "memcpy"
+              ]
+            },
+            "after": {
+              "emitted_c_bytes": 5520,
+              "object_file_bytes": 1720,
+              "text_section_bytes": 470,
+              "undefined_symbols": []
+            }
+          },
+          "fifo_peek_data": {
+            "before": {
+              "emitted_c_bytes": 6138,
+              "object_file_bytes": 2256,
+              "text_section_bytes": 765,
+              "undefined_symbols": [
+                "memcpy"
+              ]
+            },
+            "after": {
+              "emitted_c_bytes": 5964,
+              "object_file_bytes": 1792,
+              "text_section_bytes": 528,
+              "undefined_symbols": []
+            }
+          }
+        }
+      },
+      "b2d4-map": {
+        "identical_objects": 7,
+        "export_count": 9,
+        "changed": {
+          "fifo_write_data": {
+            "before": {
+              "emitted_c_bytes": 5694,
+              "object_file_bytes": 2128,
+              "text_section_bytes": 640,
+              "undefined_symbols": [
+                "memcpy"
+              ]
+            },
+            "after": {
+              "emitted_c_bytes": 5520,
+              "object_file_bytes": 1720,
+              "text_section_bytes": 470,
+              "undefined_symbols": []
+            }
+          },
+          "fifo_peek_data": {
+            "before": {
+              "emitted_c_bytes": 6138,
+              "object_file_bytes": 2256,
+              "text_section_bytes": 765,
+              "undefined_symbols": [
+                "memcpy"
+              ]
+            },
+            "after": {
+              "emitted_c_bytes": 5964,
+              "object_file_bytes": 1792,
+              "text_section_bytes": 528,
+              "undefined_symbols": []
+            }
+          }
+        }
+      },
+      "word-library": {
+        "identical_objects": 8,
+        "export_count": 8,
+        "changed": {}
+      }
+    },
+    "source_reconstruction": {
+      "issuers": {
+        "word": {
+          "files_equal_to_original_git": 205,
+          "original_available_in_public_store": false,
+          "public_base": "80025b367b1f3878ed755db85d532426eeeb6659",
+          "source_revision": "bbcd01db95efb49106c22a4e55f0eaa814ea00bc",
+          "changed_files": 3
+        },
+        "map": {
+          "files_equal_to_original_git": 212,
+          "original_available_in_public_store": false,
+          "public_base": "80025b367b1f3878ed755db85d532426eeeb6659",
+          "source_revision": "1352bcf87f0ddfeef20f147e0416f3af86f9611b",
+          "changed_files": 10
+        }
+      },
+      "public_rebuilt_c_and_object_pairs_identical": {
+        "b2d4-map": 9,
+        "d969-map": 8,
+        "word-library": 8,
+        "word-local": 8
+      }
+    }
+  },
+  "fir": {
+    "flags": [
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math"
+    ],
+    "original_gnu_size_text_data_bss_total_rows_checked": {
+      "clang": 7,
+      "gcc": 7
+    },
+    "clang_size_text_bytes": {
+      "historical": {
+        "generic": 7812,
+        "six_fixed_sum": 22736,
+        "literal_generic_text_section_bytes": 6944
+      },
+      "before": {
+        "generic": 9854,
+        "six_fixed_sum": 18165,
+        "literal_generic_text_section_bytes": 9006
+      },
+      "after": {
+        "generic": 9854,
+        "six_fixed_sum": 18165,
+        "literal_generic_text_section_bytes": 9006
+      }
+    },
+    "clang_before_after_identical_objects": 7,
+    "clang_before_after_identical_c_files": 0,
+    "finite_shapes_per_issuer": 12,
+    "complete_output_bytes_per_issuer": 4128
+  }
+}

@@ -1,0 +1,61 @@
+[
+  {
+    "id": "core-fifo-object-footprint",
+    "source": "core/std/byte_copy.vive",
+    "title": "Generated FIFO C units and independently compiled object footprints",
+    "metrics": [
+      "emitted_c_bytes",
+      "object_file_bytes",
+      "text_section_bytes",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/footprints/history/fifo-units.tsv",
+      "benchmarks/studies/core/footprints/history/port-exports.tsv",
+      "benchmarks/studies/core/footprints/inputs/issuers.json",
+      "core/bench/byte-copy/word.vive",
+      "benchmarks/studies/core/footprints/qualification.json",
+      "benchmarks/studies/core/footprints/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Measure all eight original and nine alias-repaired audio FIFO exports under the shared identity-map compiler. Independently emit the pinned eight-export local and standard-library word-copy controls, then measure the complete generated C file, whole GCC ELF object, executable .text section and GNU size columns. Compare the two source controls byte for byte, observe complete wrapped writes, reads and refusals, and reissue both FIFO snapshots with pre- and post-unification Core.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/footprints/fifo.py"
+      ]
+    }
+  },
+  {
+    "id": "core-fir-object-footprint",
+    "source": "core/bench/ieee/cost/supplement/fixed.vive",
+    "title": "Generic and fixed FIR resampler object footprints",
+    "metrics": [
+      "emitted_c_bytes",
+      "object_file_bytes",
+      "text_section_bytes",
+      "data_bytes",
+      "bss_bytes",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/ieee/cost/results/clang-fixed-sizes.txt",
+      "core/bench/ieee/cost/results/gcc-fixed-sizes.txt",
+      "core/bench/ieee/cost/results/fixed-commands.json",
+      "core/bench/ieee/cost/inputs/fir.tar.gz",
+      "core/bench/ieee/cost/supplement/fixed.c",
+      "benchmarks/studies/core/footprints/qualification.json",
+      "benchmarks/studies/core/footprints/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Compile the original generic FIR callback and six separately exported fixed-format wrappers with the recorded strict floating-point flags. Report each object\u2019s GNU size text/data/bss/total, literal .text section, and whole ELF file. Check complete output bytes and cursor results for the original one- and 128-output finite cases. Compare pre- and post-unification emitters independently from the original corrected-header issuer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/footprints/fir.py"
+      ]
+    }
+  }
+]

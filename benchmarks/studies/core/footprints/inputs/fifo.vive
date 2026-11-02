@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ring and growth rules of FFmpeg libavutil/fifo.c, Fabrice Bellard and Roman Shaposhnik.
+import ../../../../core/std/byte_io.vive
+import ../../../../core/std/ring_ranges.vive
+
+proc fifo_init in width:word limit?:word ok = limit err =
+  locals rem:word
+  divmod limit rem 1048576 width ?
+  eq limit 0 -> one done
+one:
+  set limit 1
+done:
+  return ok
+end
+
+# Extend with headroom only when the explicit auto-grow limit allows it.
+proc fifo_growth in cap:word used:word limit:word flags:word request:word inc?:word ok = inc err =
+  locals space:word need:word room:word half:word allow:word
+  sub space cap used
+  le request space -> fits growing
+fits:
+  set inc 0
+  return ok
+growing:
+  and allow flags 1
+  eq allow 0 -> refused enabled
+enabled:
+  lt cap limit else refused
+  sub room limit cap
+  sub need request space
+  le need room else refused
+  shr half room 1
+  lt need half -> double maximum
+double:
+  add inc need need
+  return ok
+maximum:
+  set inc room
+  return ok
+refused:
+  return err
+end
+
+proc fifo_capacity in cap:word inc:word max:word next?:word ok = next err =
+  locals room:word
+  sub room max cap
+  le inc room else refused
+  add next cap inc
+  return ok
+refused:
+  return err
+end
+
+# Growth appends as much of the wrapped prefix as will fit at the old end.
+# The remaining prefix shifts left in place, so forward copying is correct.
+private proc fifo_copy_forward in ring:mutbytes from:word to:word count:word ok = err =
+  locals v:word read:word write:word left:word
+  set read from
+  set write to
+  set left count
+wide:
+  le 8 left else tail
+  bytes.read v ring read u64le ?
+  bytes.write ring write u64le v ?
+  add read read 8
+  add write write 8
+  sub left left 8
+  jump wide
+tail:
+  eq left 0 -> done byte
+byte:
+  bytes.load v ring read ?
+  bytes.store ring write v ?
+  add read read 1
+  add write write 1
+  sub left left 1
+  jump tail
+done:
+  return ok
+end
+
+proc fifo_relocate in ring:mutbytes width:word old:word next:word head:word used:word capacity?:word ok = capacity err =
+  locals tail?:word inc:word copy:word appended:word shifted:word dst:word zero:word
+  eq old next -> done occupied
+occupied:
+  eq used 0 -> done positioning
+positioning:
+  call ring_advance old head used tail ?
+  le tail head else done
+  sub inc next old
+  select.lt copy inc tail inc tail
+  mul appended copy width
+  mul dst old width
+  set zero 0
+  call fifo_copy_forward ring zero dst appended ?
+  sub shifted tail copy
+  mul shifted shifted width
+  call fifo_copy_forward ring appended zero shifted ?
+done:
+  set capacity next
+  return ok
+end
+
+map fifo_bytes u8 u8 word_identity
+
+private proc fifo_copy in src:bytes dst:mutbytes width:word cap:word at:word need:word writing:word ok = err =
+  locals part?:word left?:word n:word off:word start:word dest:word wrote?:word
+  eq need 0 -> done first
+first:
+  call ring_split cap at need part left ?
+  mul off at width
+  mul n part width
+  eq writing 0 -> read write
+read:
+  set start off
+  set dest 0
+  jump copy
+write:
+  set start 0
+  set dest off
+copy:
+  call fifo_bytes src[start,n] dst[dest,n] wrote ?
+  drop wrote
+  eq left 0 -> done second
+second:
+  eq writing 0 -> read_wrap write_wrap
+read_wrap:
+  set start 0
+  set dest n
+  jump rest
+write_wrap:
+  set start n
+  set dest 0
+rest:
+  mul n left width
+  call fifo_bytes src[start,n] dst[dest,n] wrote ?
+done:
+  return ok
+end
+
+private proc fifo_peek_start in cap:word head:word used:word skip:word need:word at?:word ok = at err =
+  locals available:word
+  le skip used else refused
+  sub available used skip
+  le need available else refused
+  call ring_advance cap head skip at ?
+  return ok
+refused:
+  return err
+end
+
+proc fifo_write_data in src:bytes ring:mutbytes width:word cap:word head:word used:word need:word count?:word ok = count err =
+  locals at?:word space:word writing:word
+  sub space cap used
+  le need space else refused
+  call ring_advance cap head used at ?
+  set writing 1
+  call fifo_copy src ring width cap at need writing ?
+  add count used need
+  return ok
+refused:
+  return err
+end
+
+proc fifo_peek_data in ring:bytes dst:mutbytes width:word cap:word head:word used:word skip:word need:word end?:word ok = end err =
+  locals at?:word writing:word
+  call fifo_peek_start cap head used skip need at ?
+  set writing 0
+  call fifo_copy ring dst width cap at need writing ?
+  call ring_advance cap at need end ?
+  return ok
+end
+
+proc fifo_drain in cap:word head:word used:word n:word next?:word ok = next err =
+  le n used else refused
+  call ring_advance cap head n next ?
+  return ok
+refused:
+  return err
+end
+
+# Synchronous public C callback, granted the exact contiguous span in elements.
+private foreign trusted nounwind proc fifo_call c vive_fifo_call in context:word offset:word offer:word done?:word status?:word ok = done status err =
+
+proc fifo_callback in context:word width:word cap:word head:word used:word skip:word need:word writing:word done?:word status?:word end?:word ok = done status end err =
+  locals at?:word part?:word prefix?:word actual?:word code?:word pos:word bytes:word space:word left:word ret:word next?:word
+  eq writing 0 -> reading starting
+reading:
+  call fifo_peek_start cap head used skip need at ?
+  jump ready
+starting:
+  sub space cap used
+  le need space else refused
+  call ring_advance cap head used at ?
+ready:
+  set pos at
+  set left need
+  set ret 0
+again:
+  eq left 0 -> finish offer
+offer:
+  call ring_split cap pos left part prefix ?
+  drop prefix
+  mul bytes pos width
+  call fifo_call context bytes part actual code ?
+  set ret code
+  lt ret 0x8000000000000000 else finish
+  eq actual 0 -> finish advance
+advance:
+  le actual part else refused
+  call ring_advance cap pos actual next ?
+  set pos next
+  sub left left actual
+  drop next
+  drop part
+  drop code
+  drop actual
+  jump again
+finish:
+  set status ret
+  sub done need left
+  set end pos
+  return ok
+refused:
+  return err
+end

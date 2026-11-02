@@ -335,7 +335,10 @@
       "stdlib-number-positive",
       "stdlib-number-negative"
     ],
-    "scope": "The three real Number projections share 256 pseudorandom payloads. Native checks cover IEEE bits and admission under a changed rounding mode. The x86 control reads both x87 and MXCSR, and the AArch64 control reads FPCR. Historical fixed-header and direct-conversion diagnostics and resampling callback evidence have their own scopes."
+    "scope": "The three real Number projections share 256 pseudorandom payloads. Native checks cover IEEE bits and admission under a changed rounding mode. The x86 control reads both x87 and MXCSR, and the AArch64 control reads FPCR. Historical fixed-header and direct-conversion diagnostics and resampling callback evidence have their own scopes.",
+    "studies": [
+      "core-fir-object-footprint"
+    ]
   },
   {
     "id": "primitive-extractplanes",
@@ -402,7 +405,10 @@
       "stdlib-byte-copy-388",
       "stdlib-byte-copy-4096"
     ],
-    "scope": "Reuse the archived C++/Rust copy bodies and the two transfers per FIFO iteration. Input, ring and output cycle over eight byte alignments at 4, 8, 388 and 4,096 bytes. The historic FIFO units table retains generated C and object size for each exported operation."
+    "scope": "Reuse the archived C++/Rust copy bodies and the two transfers per FIFO iteration. Input, ring and output cycle over eight byte alignments at 4, 8, 388 and 4,096 bytes. The historic FIFO units table retains generated C and object size for each exported operation.",
+    "studies": [
+      "core-fifo-object-footprint"
+    ]
   },
   {
     "id": "primitive-byte-range",

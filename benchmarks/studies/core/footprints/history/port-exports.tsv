@@ -1,0 +1,9 @@
+unit	old_c_bytes	new_c_bytes	c_equal	old_text_bytes	new_text_bytes	text_equal	object_equal
+fifo_init	595	595	True	59	59	True	True
+fifo_growth	1231	1231	True	83	83	True	True
+fifo_capacity	636	636	True	26	26	True	True
+fifo_relocate	4954	4954	True	581	581	True	True
+fifo_write_data	7101	7101	True	603	603	True	True
+fifo_peek_data	7695	7695	True	722	722	True	True
+fifo_drain	1675	1675	True	74	74	True	True
+fifo_callback	5717	5717	True	735	735	True	True

@@ -1,0 +1,138 @@
+--- a/fifo.vive
++++ b/fifo.vive
+@@ -171,6 +171,58 @@
+   return ok
+ end
+ 
++# A synchronous callback may pass its granted bytes to another public FIFO
++# operation. Both ranges then belong to one allocation, even when the actual
++# copies are disjoint. Borrow the allocation once and use physical offsets.
++private proc fifo_internal_part in ring:mutbytes slot:word buf:word bytes:word writing:word ok = err =
++  eq writing 0 -> read write
++read:
++  call fifo_copy_forward ring slot buf bytes ?
++  return ok
++write:
++  call fifo_copy_forward ring buf slot bytes ?
++  return ok
++end
++
++proc fifo_internal_data in ring:mutbytes width:word cap:word head:word used:word skip:word need:word buf:word writing:word result?:word ok = result err =
++  locals at?:word part?:word tail?:word end?:word space:word pos:word size:word total:word n:word next:word
++  eq writing 0 -> read write
++read:
++  call fifo_peek_start cap head used skip need at ?
++  jump copy
++write:
++  sub space cap used
++  le need space else refused
++  call ring_advance cap head used at ?
++copy:
++  bytes.len size ring
++  le buf size else refused
++  sub space size buf
++  mul total need width
++  le total space else refused
++  call ring_split cap at need part tail ?
++  mul pos at width
++  mul n part width
++  call fifo_internal_part ring pos buf n writing ?
++  eq tail 0 -> finish wrap
++wrap:
++  add next buf n
++  mul n tail width
++  set pos 0
++  call fifo_internal_part ring pos next n writing ?
++finish:
++  eq writing 0 -> consumed appended
++consumed:
++  call ring_advance cap at need end ?
++  set result end
++  return ok
++appended:
++  add result used need
++  return ok
++refused:
++  return err
++end
++
+ proc fifo_drain in cap:word head:word used:word n:word next?:word ok = next err =
+   le n used else refused
+   call ring_advance cap head n next ?
+@@ -180,10 +232,10 @@
+ end
+ 
+ # Synchronous public C callback, granted the exact contiguous span in elements.
+-private foreign trusted nounwind proc fifo_call c vive_fifo_call in context:word offset:word offer:word done?:word status?:word ok = done status err =
++private foreign trusted nounwind proc fifo_call c vive_fifo_call in context:word offset:word offer:word done?:word status?:word cap?:word head?:word used?:word ok = done status cap head used err =
+ 
+ proc fifo_callback in context:word width:word cap:word head:word used:word skip:word need:word writing:word done?:word status?:word end?:word ok = done status end err =
+-  locals at?:word part?:word prefix?:word actual?:word code?:word pos:word bytes:word space:word left:word ret:word next?:word
++  locals at?:word part?:word prefix?:word actual?:word code?:word cap2?:word head2?:word used2?:word pos:word bytes:word space:word left:word ret:word next?:word capacity:word read_pos:word readable:word
+   eq writing 0 -> reading starting
+ reading:
+   call fifo_peek_start cap head used skip need at ?
+@@ -196,31 +248,57 @@
+   set pos at
+   set left need
+   set ret 0
++  set capacity cap
++  set read_pos head
++  set readable used
+ again:
+   eq left 0 -> finish offer
+ offer:
+-  call ring_split cap pos left part prefix ?
++  call ring_split capacity pos left part prefix ?
+   drop prefix
+   mul bytes pos width
+-  call fifo_call context bytes part actual code ?
++  call fifo_call context bytes part actual code cap2 head2 used2 ?
+   set ret code
++  set capacity cap2
++  set read_pos head2
++  set readable used2
+   lt ret 0x8000000000000000 else finish
+   eq actual 0 -> finish advance
+ advance:
+   le actual part else refused
+-  call ring_advance cap pos actual next ?
++  call ring_advance capacity pos actual next ?
+   set pos next
+   sub left left actual
+   drop next
+   drop part
+   drop code
+   drop actual
++  drop cap2
++  drop head2
++  drop used2
+   jump again
+ finish:
+   set status ret
+   sub done need left
++  eq writing 0 -> read_end published
++read_end:
+   set end pos
+   return ok
+-refused:
+-  return err
+-end
++published:
++  # FFmpeg publishes its local write position after the last callback. The
++  # callback may have changed the live read head, filled or reset the FIFO.
++  lt read_pos pos -> direct wrapping
++wrapping:
++  eq done 0 -> unchanged wrapped
++unchanged:
++  eq readable 0 -> direct wrapped
++wrapped:
++  sub space capacity read_pos
++  add end space pos
++  return ok
++direct:
++  sub end pos read_pos
++  return ok
++refused:
++  return err
++end

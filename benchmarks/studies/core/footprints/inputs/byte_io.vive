@@ -1,0 +1,34 @@
+import storage
+
+# Preserve an element when a byte map only rearranges or re-encodes it.
+proc word_identity in element:word ok = err =
+  return ok
+end
+
+proc read_le16 in src:bytes offset:word value?:word ok = value err =
+  bytes.read value src offset u16le else failed
+  return ok
+failed:
+  return err
+end
+
+proc read_le32 in src:bytes offset:word value?:word ok = value err =
+  bytes.read value src offset u32le else failed
+  return ok
+failed:
+  return err
+end
+
+proc write_le16 in dst:mutbytes offset:word value:word ok = err =
+  bytes.write dst offset u16le value else failed
+  return ok
+failed:
+  return err
+end
+
+proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+  bytes.write dst offset u32le value else failed
+  return ok
+failed:
+  return err
+end
