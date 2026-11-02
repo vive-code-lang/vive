@@ -13,7 +13,7 @@ The quick command selected the same 277 kernels from the expanded catalog. Both 
 | Apple M5 Max | 46.802 | 20.561 | 3.468 | 8,864 |
 | Intel Xeon Platinum 8573C | 23.218 | 22.067 | 1.115 | 8,864 |
 
-The Xeon used CPU 92 and its sibling accumulated zero busy ticks. On the M5, the sum of per-case wall times rose from 30.025 to 46.317 seconds relative to the earlier run below. The largest increase was `std-slice-sort-words-mixed`, which took 5.180 seconds wall time. Its 32 timed intervals totaled 36.516 ms and its four final calibration probes totaled 5.454 ms. The cause of the remaining elapsed time is unresolved. These are single observations of the developer command. Use the two-seed comparisons to assess changes in generated code. [Paired comparison](../../native-catalog/README.md)
+The Xeon used CPU 92 and its sibling accumulated zero busy ticks. On the M5, the sum of per-case wall times rose from 30.025 to 46.317 seconds relative to the earlier run below. The largest increase was `std-slice-sort-words-mixed`, which took 5.180 seconds wall time. Its 32 timed intervals totaled 36.516 ms and its four final calibration probes totaled 5.454 ms. Three later isolated runs measured driver startup, preflight, every calibration request, all timed requests and shutdown. Their complete case times were 99.728, 76.310 and 82.669 ms. The original 5.180-second stall remains unexplained. These are single observations of the developer command. Use the two-seed comparisons to assess changes in generated code. [Paired comparison](../../native-catalog/README.md)
 
 ## Earlier 2,098-input catalog
 
