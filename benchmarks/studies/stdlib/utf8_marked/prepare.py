@@ -8,11 +8,14 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
+sys.path.insert(0, str(REPO))
+from benchmarks.studies.stdlib.text_program import compile_program
 DATA = json.loads((HERE / "profiles.json").read_text())
 
 
@@ -67,52 +70,9 @@ def build_actor(args, name, actor, versions, core):
     if receipt.is_file() and json.loads(receipt.read_text()) == inputs and all(p.is_file() for p in products):
         return target / "run"
 
-    if actor["kind"] == "owner":
-        study = bench / "utf8-owned-bytes"
-        earlier = target / "earlier.vive"
-        previous_utf8 = core / "std/utf8.vive"
-        earlier.write_text((study / "raw.vive").read_text().replace(
-            "../../std/utf8.vive", os.path.relpath(previous_utf8, target)))
-        exports = [("owned", study / "measure.vive", "measure_text", "vive_text"),
-                   ("raw", study / "raw.vive", "measure_raw", "vive_raw_now"),
-                   ("before", earlier, "measure_raw", "vive_raw_before")]
-        library, driver = "text", study / "measure.rs"
-    else:
-        study = bench / "utf8-mutate"
-        if actor["kind"] == "append":
-            exports = [("unit", study / "measure.vive", "measure_mutation", "vive_mutation")]
-            library, driver = "append", study / "measure.rs"
-        else:
-            exports = [("unit", study / "search_region.vive", "search_region", "vive_search")]
-            library, driver = "search", study / "search_regions.rs"
-
-    c_flags = [args.cc, "-O3", "-march=x86-64-v3", "-std=c11", "-I", core / "runtime", "-c"]
-    objects = []
-    for label, source, entry, symbol in exports:
-        unit = target / (label + ".c")
-        with unit.open("w") as generated:
-            subprocess.run([core / ".lake/build/bin/nativeC", "export", source, entry, symbol,
-                            "--trust-foreign-module", source], stdout=generated, check=True)
-        obj = target / (label + ".o")
-        subprocess.run([*c_flags, unit, "-o", obj], check=True)
-        objects.append(obj)
-    meter = target / "meter.o"
-    subprocess.run([*c_flags, bench / "utf8-owned-bytes/meter.c", "-o", meter], check=True)
-    objects.append(meter)
-    links = []
-    if actor["kind"] == "search":
-        obj = target / "cpp.o"
-        subprocess.run([args.cxx, "-std=c++20", "-stdlib=libstdc++", "-O3", "-march=x86-64-v3",
-                        "-c", study / "search_cpp.cc", "-o", obj], check=True)
-        objects.append(obj)
-        links = ["-l", "stdc++"]
-    subprocess.run(["ar", "rcs", target / f"lib{library}.a", *objects], check=True)
-    rust = [args.rustc, "--edition=2021", "-C", "opt-level=3", "-C", "target-cpu=x86-64-v3"]
-    linkage = ["-L", target, "-l", f"static={library}", *links]
-    subprocess.run([*rust, driver, *linkage, "-o", target / "run"], check=True)
-    if actor["kind"] == "owner":
-        subprocess.run([*rust, HERE / "check_owned.rs", *linkage, "-o", target / "check_owned"],
-                       env=os.environ | {"VIVE_UTF8_OWNER_DRIVER": str(driver)}, check=True)
+    compile_program(target, actor["kind"], bench, bench, core, cc=args.cc, cxx=args.cxx, rustc=args.rustc,
+                    previous_utf8=core / "std/utf8.vive",
+                    owner_check=HERE / "check_owned.rs" if actor["kind"] == "owner" else None)
     receipt.write_text(json.dumps(inputs, indent=2) + "\n")
     return target / "run"
 

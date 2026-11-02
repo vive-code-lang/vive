@@ -14,6 +14,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prepare import DATA, options, output, prepare
+from benchmarks.studies.stdlib.text_program import instruction_count
 
 
 def select(tables, cases, full):
@@ -30,20 +31,6 @@ def select(tables, cases, full):
     if not result:
         raise ValueError("No input matched the requested table and case")
     return result
-
-
-def instruction_count(path):
-    fields = {}
-    with path.open() as trace:
-        for line in trace:
-            if line.startswith(("events:", "totals:")):
-                key, values = line.split(":", 1)
-                fields[key] = values.split()
-    index = fields["events"].index("Ir")
-    count = int(fields["totals"][index])
-    if not 0 < count < 2**63:
-        raise ValueError(f"{path} contains an invalid instruction total of {count}")
-    return count
 
 
 def measure(job, programs, directory, check_only, valgrind):

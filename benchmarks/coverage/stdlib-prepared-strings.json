@@ -1,0 +1,22 @@
+[
+  {
+    "id": "stdlib-prepared-string-operations",
+    "source": "core/bench/utf8-mutate/profile_search.py",
+    "title": "Prepared UTF-8 searches, split cursors, literal edges and raw validation",
+    "metrics": ["guest instructions in the prepared operation", "complete operation result and output witness"],
+    "evidence": [
+      "9ed532b21:core/bench/utf8-mutate/profile_search.py",
+      "525e9b8c3:core/bench/utf8-mutate/search_regions.rs",
+      "8f616f46e:core/bench/utf8-mutate/profile_edges.py",
+      "796f3de24:core/bench/utf8-mutate/profile_cpp.py",
+      "bb05a070f:core/bench/utf8-owned-bytes/profile.py",
+      "benchmarks/studies/stdlib/prepared_strings/profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Counts the marked operation on prepared text, including exhausted reverse match-index, all seven split methods and original split limits, contains and reverse split-once, literal-edge and shifted-word group treatments, and the earlier and selected raw UTF-8 validators. The shipping split benchmarks also measure their whole native export.",
+    "replay": {
+      "cwd": ".",
+      "argv": ["python3", "benchmarks/studies/stdlib/prepared_strings/run.py"]
+    }
+  }
+]
