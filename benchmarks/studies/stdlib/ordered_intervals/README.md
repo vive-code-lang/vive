@@ -50,3 +50,5 @@ python3 benchmarks/studies/stdlib/ordered_intervals/shipping_split.py \
   --cache "$cache" --after-core "$after/core" --cpu "$cpu" --sibling "$sibling" \
   --out "$cache/shipping-split.json"
 ```
+
+The shipping library transfers or repacks residents around interior pivots. The issue tracks subtree or page transfer with independent readback and allocation-refusal checks. [Interior split investigation #247](https://github.com/vive-code-lang/vive/issues/247)
