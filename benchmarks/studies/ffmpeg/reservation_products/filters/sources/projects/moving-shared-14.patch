@@ -1,0 +1,10 @@
+diff --git a/core/std/signed_divmod.vive b/core/std/signed_divmod.vive
+index 5f5c63707..f7fd3c8a7 100644
+--- a/core/std/signed_divmod.vive
++++ b/core/std/signed_divmod.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Divide two signed 64-bit words toward zero. The remainder follows the
+ # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.

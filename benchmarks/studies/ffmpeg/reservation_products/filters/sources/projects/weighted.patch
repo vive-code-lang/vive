@@ -1,0 +1,442 @@
+diff --git a/ports/ffmpeg/avfilter/maskedmerge/build.py b/ports/ffmpeg/avfilter/maskedmerge/build.py
+new file mode 100644
+index 000000000..dbe8f06a3
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedmerge/build.py
+@@ -0,0 +1,9 @@
++"""Build the checked rows for FFmpeg's three-input weighted mask."""
++from pathlib import Path
++from avfilter.flow.video import FRAMESYNC, video_rows_library
++
++def library(out, native, cc, runtime):
++    source = Path(__file__).with_name('pixels.vive')
++    return video_rows_library(out, native, cc, runtime, source, 'merge_plane_rows',
++                              ('merge_slice', 'merge_integer_row', 'merge_copy'),
++                              frame=FRAMESYNC, entry='framesync_frame', external=('merge_float_row',))
+diff --git a/ports/ffmpeg/avfilter/maskedmerge/ffmpeg.patch b/ports/ffmpeg/avfilter/maskedmerge/ffmpeg.patch
+new file mode 100644
+index 000000000..b13e3559c
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedmerge/ffmpeg.patch
+@@ -0,0 +1,67 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-maskedmerge use checked frame ownership and mask blending [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_maskedmerge"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_maskedmerge && { require libvive_maskedmerge maskedmerge_vive.h vive_merge_float_row -lvive_maskedmerge;
+++                                 avfilter_extralibs="$avfilter_extralibs libvive_maskedmerge_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/vf_maskedmerge.c
+++++ b/libavfilter/vf_maskedmerge.c
++@@ -61,6 +61,7 @@
++     AV_PIX_FMT_NONE
++ };
++ 
+++#if !CONFIG_LIBVIVE_MASKEDMERGE
++ typedef struct ThreadData {
++     AVFrame *base, *overlay, *mask;
++     AVFrame *out;
++@@ -147,6 +148,8 @@
++ 
++ static inline uint8_t read8(const uint8_t *p) { return *p; }
++ static inline void write8(uint8_t *p, uint8_t v) { *p = v; }
+++#endif
+++
++ static inline float read32(const uint8_t *p) { return av_int2float(AV_RN32(p)); }
++ static inline void write32(uint8_t *p, float v) { AV_WN32(p, av_float2int(v)); }
++ 
++@@ -170,9 +173,15 @@
++     }                                                                 \
++ }
++ 
+++#if !CONFIG_LIBVIVE_MASKEDMERGE
++ MASKEDMERGE(8,  uint8_t, uint32_t, read8, write8, 127, 255, / 255)
++ MASKEDMERGE(16, uint16_t, uint32_t, AV_RN16, AV_WN16, hhalf, mmax, / mmax)
+++#endif
++ MASKEDMERGE(32, float, float, read32, write32, 0.f, 1.f, + 0.f)
+++
+++#if CONFIG_LIBVIVE_MASKEDMERGE
+++#include <maskedmerge_adapter.h>
+++#endif
++ 
++ static int config_input(AVFilterLink *inlink)
++ {
++@@ -194,6 +203,7 @@
++     s->max  = s->depth == 32 ? 1 : (1U << s->depth) - 1;
++     s->half = s->max / 2;
++ 
+++#if !CONFIG_LIBVIVE_MASKEDMERGE
++     if (s->depth == 8)
++         s->maskedmerge = maskedmerge8;
++     else if (s->depth <= 16)
++@@ -205,6 +215,7 @@
++     ff_maskedmerge_init_x86(s);
++ #endif
++ 
+++#endif
++     return 0;
++ }
++ 
+diff --git a/ports/ffmpeg/avfilter/maskedmerge/maskedmerge_adapter.h b/ports/ffmpeg/avfilter/maskedmerge/maskedmerge_adapter.h
+new file mode 100644
+index 000000000..4446344a2
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedmerge/maskedmerge_adapter.h
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MASKEDMERGE_BODY
++#define VIVE_MASKEDMERGE_BODY <maskedmerge_vive.h>
++#endif
++#include VIVE_MASKEDMERGE_BODY
++#define VIVE_PLANE_ROWS vive_merge_plane_rows
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_three_rows.h>
++
++static bool merge_row(const void *state, const uint8_t *base, const uint8_t *overlay,
++                      const uint8_t *mask, uint8_t *dst, uint64_t bytes)
++{
++    const MaskedMergeContext *s = state;
++    if (s->depth == 32) {
++        if (vive_merge_float_row(base, bytes, overlay, bytes, mask, bytes, dst, bytes, HAVE_BIGENDIAN))
++            return true;
++        maskedmerge32(base, overlay, mask, dst, 0, 0, 0, 0, bytes / sizeof(float), 1, 0, 1);
++        return true;
++    }
++    return vive_merge_integer_row(base, bytes, overlay, bytes, mask, bytes, dst, bytes,
++                                  (s->depth + 7) / 8, HAVE_BIGENDIAN, s->max);
++}
++
++static inline bool ff_vive_framesync_render(uint64_t sync, uint64_t base, uint64_t overlay,
++                                            uint64_t mask, uint64_t dst, uint64_t *code)
++{
++    FFFrameSync *fs = (FFFrameSync *)(uintptr_t)sync;
++    const MaskedMergeContext *s = fs->opaque;
++    return ff_vive_three_input_rows(fs, base, overlay, mask, dst, s->linesize, s->height,
++                                    s->nb_planes, s->planes, merge_row, vive_merge_copy, vive_merge_slice, code);
++}
++
++static int process_frame(FFFrameSync *fs)
++{
++    return ff_vive_framesync_event(fs, vive_framesync_frame);
++}
+diff --git a/ports/ffmpeg/avfilter/maskedmerge/maskedmerge_vive.h b/ports/ffmpeg/avfilter/maskedmerge/maskedmerge_vive.h
+new file mode 100644
+index 000000000..ab992f8d2
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedmerge/maskedmerge_vive.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MASKEDMERGE_H
++#define VIVE_MASKEDMERGE_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_merge_float_row(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                          uint8_t *, size_t, uint64_t);
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_framesync.h>
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/maskedmerge/native.patch b/ports/ffmpeg/avfilter/maskedmerge/native.patch
+new file mode 100644
+index 000000000..0a64bedb0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedmerge/native.patch
+@@ -0,0 +1,166 @@
++--- a/libavfilter/vf_maskedmerge.c
+++++ b/libavfilter/vf_maskedmerge.c
++@@ -19,6 +19,8 @@
++  */
++ 
++ #include "libavutil/imgutils.h"
+++#include "libavutil/intfloat.h"
+++#include "libavutil/intreadwrite.h"
++ #include "libavutil/pixdesc.h"
++ #include "libavutil/opt.h"
++ #include "avfilter.h"
++@@ -80,18 +82,20 @@
++         const int slice_end = (h * (jobnr+1)) / nb_jobs;
++ 
++         if (!((1 << p) & s->planes)) {
++-            av_image_copy_plane(out->data[p] + slice_start * out->linesize[p],
+++            av_image_copy_plane(out->data[p] + (ptrdiff_t)slice_start * out->linesize[p],
++                                 out->linesize[p],
++-                                base->data[p] + slice_start * base->linesize[p],
+++                                base->data[p] + (ptrdiff_t)slice_start * base->linesize[p],
++                                 base->linesize[p],
++                                 s->linesize[p], slice_end - slice_start);
++             continue;
++         }
++ 
++-        s->maskedmerge(base->data[p] + slice_start * base->linesize[p],
++-                       overlay->data[p] + slice_start * overlay->linesize[p],
++-                       mask->data[p] + slice_start * mask->linesize[p],
++-                       out->data[p] + slice_start * out->linesize[p],
+++        if (slice_start == slice_end)
+++            continue;
+++        s->maskedmerge(base->data[p] + (ptrdiff_t)slice_start * base->linesize[p],
+++                       overlay->data[p] + (ptrdiff_t)slice_start * overlay->linesize[p],
+++                       mask->data[p] + (ptrdiff_t)slice_start * mask->linesize[p],
+++                       out->data[p] + (ptrdiff_t)slice_start * out->linesize[p],
++                        base->linesize[p], overlay->linesize[p],
++                        mask->linesize[p], out->linesize[p],
++                        s->width[p], slice_end - slice_start,
++@@ -123,7 +127,11 @@
++         out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
++         if (!out)
++             return AVERROR(ENOMEM);
++-        av_frame_copy_props(out, base);
+++        ret = av_frame_copy_props(out, base);
+++        if (ret < 0) {
+++            av_frame_free(&out);
+++            return ret;
+++        }
++ 
++         td.out = out;
++         td.base = base;
++@@ -137,42 +145,34 @@
++     return ff_filter_frame(outlink, out);
++ }
++ 
++-#define MASKEDMERGE(n, type, ctype, half, max, div)                    \
++-static void maskedmerge##n(const uint8_t *bbsrc, const uint8_t *oosrc, \
++-                           const uint8_t *mmsrc, uint8_t *ddst,        \
++-                           ptrdiff_t blinesize, ptrdiff_t olinesize,   \
++-                           ptrdiff_t mlinesize, ptrdiff_t dlinesize,   \
++-                           int w, int h,                               \
++-                           int hhalf, int mmax)                        \
++-{                                                                      \
++-    const type *bsrc = (const type *)bbsrc;                            \
++-    const type *osrc = (const type *)oosrc;                            \
++-    const type *msrc = (const type *)mmsrc;                            \
++-    type *dst = (type *)ddst;                                          \
++-                                                                       \
++-    dlinesize /= sizeof(type);                                         \
++-    blinesize /= sizeof(type);                                         \
++-    olinesize /= sizeof(type);                                         \
++-    mlinesize /= sizeof(type);                                         \
++-                                                                       \
++-    for (int y = 0; y < h; y++) {                                      \
++-        for (int x = 0; x < w; x++) {                                  \
++-            const type invm = max - msrc[x];                           \
++-            const ctype r = ((ctype)(bsrc[x] * invm) +                 \
++-                             (ctype)(msrc[x] * osrc[x] + half))  div;  \
++-            dst[x] = r;                                                \
++-        }                                                              \
++-                                                                       \
++-        dst  += dlinesize;                                             \
++-        bsrc += blinesize;                                             \
++-        osrc += olinesize;                                             \
++-        msrc += mlinesize;                                             \
++-    }                                                                  \
++-}
++-
++-MASKEDMERGE(8,  uint8_t,  uint16_t,   127, 255,  / 255)
++-MASKEDMERGE(16, uint16_t, uint32_t, hhalf, mmax, / mmax)
++-MASKEDMERGE(32, float,    float,      0.f, 1.f,  + 0.f)
+++static inline uint8_t read8(const uint8_t *p) { return *p; }
+++static inline void write8(uint8_t *p, uint8_t v) { *p = v; }
+++static inline float read32(const uint8_t *p) { return av_int2float(AV_RN32(p)); }
+++static inline void write32(uint8_t *p, float v) { AV_WN32(p, av_float2int(v)); }
+++
+++#define MASKEDMERGE(n, type, calc, read, write, half, max, div)        \
+++static void maskedmerge##n(const uint8_t *base, const uint8_t *overlay,\
+++                           const uint8_t *mask, uint8_t *out,          \
+++                           ptrdiff_t bs, ptrdiff_t os,                 \
+++                           ptrdiff_t ms, ptrdiff_t ds,                 \
+++                           int w, int h, int hhalf, int mmax)          \
+++{                                                                     \
+++    for (int y = 0; y < h; y++) {                                     \
+++        for (int x = 0; x < w; x++) {                                 \
+++            size_t k = (size_t)x * sizeof(type);                      \
+++            calc m = read(mask + k);                                  \
+++            type inv = max - m;                                       \
+++            calc v = ((calc)read(base + k) * inv +                    \
+++                      (m * read(overlay + k) + half)) div;            \
+++            write(out + k, v);                                        \
+++        }                                                             \
+++        base += bs; overlay += os; mask += ms; out += ds;             \
+++    }                                                                 \
+++}
+++
+++MASKEDMERGE(8,  uint8_t, uint32_t, read8, write8, 127, 255, / 255)
+++MASKEDMERGE(16, uint16_t, uint32_t, AV_RN16, AV_WN16, hhalf, mmax, / mmax)
+++MASKEDMERGE(32, float, float, read32, write32, 0.f, 1.f, + 0.f)
++ 
++ static int config_input(AVFilterLink *inlink)
++ {
++@@ -191,7 +191,7 @@
++     s->width[0]  = s->width[3]  = inlink->w;
++ 
++     s->depth = desc->comp[0].depth;
++-    s->max  = (1 << s->depth) - 1;
+++    s->max  = s->depth == 32 ? 1 : (1U << s->depth) - 1;
++     s->half = s->max / 2;
++ 
++     if (s->depth == 8)
++--- a/libavfilter/x86/vf_maskedmerge_init.c
+++++ b/libavfilter/x86/vf_maskedmerge_init.c
++@@ -30,11 +30,31 @@
++                           int w, int h,
++                           int half, int shift);
++ 
+++/* SSE2 loads and stores eight bytes per iteration. A valid AVFrame row can
+++ * end at its backing allocation, so handle the final partial block in C. */
+++static void maskedmerge8_sse2_tail(const uint8_t *b, const uint8_t *o,
+++                                   const uint8_t *m, uint8_t *d,
+++                                   ptrdiff_t bs, ptrdiff_t os,
+++                                   ptrdiff_t ms, ptrdiff_t ds,
+++                                   int w, int h, int half, int max)
+++{
+++    int full = w & ~7;
+++    if (full)
+++        ff_maskedmerge8_sse2(b, o, m, d, bs, os, ms, ds, full, h, half, max);
+++    if (full == w)
+++        return;
+++    for (int y = 0; y < h; y++) {
+++        for (int x = full; x < w; x++)
+++            d[x] = (b[x] * (255 - m[x]) + m[x] * o[x] + 127) / 255;
+++        b += bs; o += os; m += ms; d += ds;
+++    }
+++}
+++
++ av_cold void ff_maskedmerge_init_x86(MaskedMergeContext *s)
++ {
++     int cpu_flags = av_get_cpu_flags();
++ 
++     if (EXTERNAL_SSE2(cpu_flags) && s->depth == 8) {
++-        s->maskedmerge = ff_maskedmerge8_sse2;
+++        s->maskedmerge = maskedmerge8_sse2_tail;
++     }
++ }
+diff --git a/ports/ffmpeg/avfilter/maskedmerge/pixels.vive b/ports/ffmpeg/avfilter/maskedmerge/pixels.vive
+new file mode 100644
+index 000000000..615731c48
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedmerge/pixels.vive
+@@ -0,0 +1,116 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_copy.vive
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/work_partition.vive
++import ../flow/plane_samples.vive
++
++proc merge_plane_rows in start:word capacity:word width:word rows:word stride:word valid?:word ok = valid err =
++  call byte_rows_within start capacity width rows stride valid ?
++  return ok
++end
++
++proc merge_slice in height:word job:word jobs:word first?:word stop?:word ok = first stop err =
++  call u32_work_partition height job jobs first stop ?
++  return ok
++end
++
++proc merge_copy in src:bytes dst:mutbytes ok = err =
++  call byte_copy_into src dst ?
++  return ok
++end
++
++# Divide after accumulating both terms and the rounding bias at full precision.
++private proc merge_wide_row in base:bytes overlay:bytes mask:bytes dst:mutbytes step:word big:word maximum:word ok = err =
++  locals size:word offset:word half:word a?:word b?:word m?:word inv:word v:word other:word value:word rem:word
++  bytes.len size dst
++  shr half maximum 1
++  set offset 0
++next: lt offset size else done
++  call plane_read_component base offset step big a ?
++  call plane_read_component overlay offset step big b ?
++  call plane_read_component mask offset step big m ?
++  sub inv maximum m
++  and inv inv 65535
++  mul v a inv
++  mul other b m
++  add v v other
++  add v v half
++  and v v 0xffffffff
++  divmod value rem v maximum ?
++  and value value 65535
++  call plane_write_component dst offset step big value ?
++  drop a
++  drop b
++  drop m
++  add offset offset step
++  jump next
++done: return ok
++end
++
++private proc finite_component in row:bytes offset:word big:word value?:f32 ok = value err =
++  locals bits?:word exponent:word
++  call read_u32_order row offset big bits ?
++  and exponent bits 0x7f800000
++  eq exponent 0x7f800000 -> native number
++number: fp.from_bits value bits ?
++  drop bits
++  return ok
++native: drop bits
++  return err
++end
++
++# The byte numerator lies in 0..65152. This exact division by 255
++# only needs the high byte and the carry from the low byte.
++private proc weighted_byte in base:word overlay:word mask:word ok = err =
++  locals inverse:word other:word high:word
++  sub inverse 255 mask
++  mul base base inverse
++  mul other overlay mask
++  add base base other
++  add base base 128
++  shr high base 8
++  add base base high
++  shr base base 8
++  return ok
++end
++
++private map merge8 zip u8 u8 u8 to u8 weighted_byte
++
++proc merge_integer_row in base:bytes overlay:bytes mask:bytes dst:mutbytes step:word big:word maximum:word ok = err =
++  locals written?:word
++  eq step 1 -> byte wide
++byte: eq maximum 255 -> zip wide
++zip: call merge8 base overlay mask dst written ?
++  return ok
++wide: call merge_wide_row base overlay mask dst step big maximum ?
++  return ok
++end
++
++# FFmpeg's compiled scalar kernel determines NaN payloads on each target.
++# Refuse exceptional rows so the original kernel produces their wire values.
++proc merge_float_row in base:bytes overlay:bytes mask:bytes dst:mutbytes big:word ok = err =
++  locals size:word offset:word result:word exponent:word a?:f32 b?:f32 m?:f32 one:f32 inv:f32 first:f32 second:f32 combined:f32
++  bytes.len size dst
++  fp.from_bits one 0x3f800000 ?
++  set offset 0
++next: lt offset size else done
++  call finite_component base offset big a ?
++  call finite_component overlay offset big b ?
++  call finite_component mask offset big m ?
++  fp.sub inv one m
++  fp.mul first a inv
++  fp.mul second m b
++  fp.add combined first second
++  fp.bits result combined
++  and exponent result 0x7f800000
++  eq exponent 0x7f800000 -> native store
++store:
++  call write_u32_order dst offset big result ?
++  drop a
++  drop b
++  drop m
++  add offset offset 4
++  jump next
++done: return ok
++native: return err
++end

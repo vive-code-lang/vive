@@ -1,0 +1,312 @@
+diff --git a/core/std/crc32_step.vive b/core/std/crc32_step.vive
+index abda23d39..0192a1410 100644
+--- a/core/std/crc32_step.vive
++++ b/core/std/crc32_step.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Advance the input word by eight reflected IEEE CRC32 steps with polynomial
+ # 0xedb88320. The same recurrence applies above the byte-table range.
+diff --git a/ports/ffmpeg/avfilter/testsrc/colors.vive b/ports/ffmpeg/avfilter/testsrc/colors.vive
+new file mode 100644
+index 000000000..5b84b53f3
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/colors.vive
+@@ -0,0 +1,143 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../avutil/time/time.vive
++
++# The FFmpeg ABI owns the handle until checked code caches, transfers or frees it.
++resource ColorFrame address:word
++
++private foreign trusted nounwind proc start c ff_vive_colors_start in ctx:word width:word height:word once:word num:word den:word pts:word count:word ok = err =
++private foreign trusted nounwind proc publish_config c ff_vive_colors_configured in link:word width:word height:word ok = err =
++private foreign trusted nounwind proc wanted c ff_vive_colors_wanted in ctx:word yes?:word ok = yes err =
++private foreign trusted nounwind proc end_output c ff_vive_colors_end in ctx:word status:word pts:word ok = err =
++private foreign trusted nounwind proc drop_cache c ff_vive_colors_drop_cache in ctx:word ok = err =
++private foreign trusted nounwind proc drop_lut c ff_vive_colors_drop_lut in ctx:word ok = err =
++private foreign trusted nounwind proc reset_done c ff_vive_colors_reset in ctx:word ok = err =
++private foreign trusted nounwind proc new_frame c ff_vive_colors_get_frame in ctx:word raw?:word ok = raw err =
++private foreign trusted nounwind proc store_cache c ff_vive_colors_store_cache in ctx:word frame:word ok = err =
++private foreign trusted nounwind proc clone_frame c ff_vive_colors_clone in source:word raw?:word ok = raw err =
++private foreign trusted nounwind proc release_frame c ff_vive_colors_free in raw:word ok = err =
++private foreign trusted nounwind proc fill_frame c ff_vive_colors_fill in ctx:word raw:word ok = err =
++private foreign trusted nounwind proc flags c ff_vive_colors_flags in raw:word value?:word ok = value err =
++private foreign trusted nounwind proc stamp c ff_vive_colors_stamp in ctx:word raw:word pts:word duration:word value:word picture:word ok = err =
++private foreign trusted nounwind proc advance c ff_vive_colors_advance in ctx:word pts:word count:word ok = err =
++private foreign trusted nounwind proc advance_limit c ff_vive_colors_advance_limit in ctx:word count:word ok = err =
++private foreign trusted nounwind proc send_frame c ff_vive_colors_send in ctx:word raw:word status?:word ok = status err =
++
++proc colors_config in link:word width:word height:word ok = err =
++  call publish_config link width height ?
++  return ok
++end
++
++proc colors_uninit in ctx:word ok = err =
++  call drop_cache ctx ?
++  call drop_lut ctx ?
++  return ok
++end
++
++private proc cache in frame:ColorFrame ctx:word ok ctx err ctx
++  locals raw:word
++  unpack frame raw
++  call store_cache ctx raw ?
++  return ok
++end
++
++private proc emit in frame:ColorFrame ctx:word result?:word ok ctx result err ctx
++  locals raw:word
++  unpack frame raw
++  call send_frame ctx raw result ?
++  return ok
++end
++
++private proc discard in frame:ColorFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call release_frame raw -> done done
++done: return ok
++end
++
++# Stamp before painting a fresh frame. Advance both counters before transferring it,
++# including when the downstream queue returns a negative AVERROR.
++private proc deliver in frame:ColorFrame raw:word ctx:word pts:word count:word once:word key_flag:word interlaced:word picture:word bug:word result?:word ok raw ctx pts count once key_flag interlaced picture bug result err raw ctx pts count once key_flag interlaced picture bug
++  locals old?:word value:word clear:word next_pts:word next_count:word
++  call flags raw old else cleanup
++  or value old key_flag
++  drop old
++  xor clear interlaced 0xffffffff
++  and value value clear
++  call stamp ctx raw pts 1 value picture else cleanup
++  eq once 0 -> paint tick
++paint: call fill_frame ctx raw else cleanup
++tick: add next_count count 1
++  and next_count next_count 0xffffffff
++  eq pts 0x7fffffffffffffff -> limit ordinary
++ordinary: add next_pts pts 1
++  call advance ctx next_pts next_count else cleanup
++  jump transfer
++limit: call advance_limit ctx next_count else cleanup
++transfer: call emit frame ctx result ?
++  return ok
++cleanup: call discard frame -> failed failed
++failed: set result bug
++  return ok
++end
++
++proc colors_activate in ctx:word pts:word count:word duration:word num:word den:word once:word reset:word cached:word idle:word nomem:word eof:word key_flag:word interlaced:word picture:word bug:word result?:word ok = result err =
++  locals want?:word sign:word micros?:word current:word raw?:word token:word frame:ColorFrame fresh?:word cache_token:word acquired:ColorFrame
++  call wanted ctx want ?
++  eq want 0 -> not_ready duration_sign
++duration_sign: shr sign duration 63
++  eq sign 0 else choose
++  call av_rescale_q_rnd pts num den 1 1000000 5 micros else choose
++  shr sign micros 63
++  eq sign 0 else still_running
++  le duration micros -> eof_reached still_running
++still_running: drop micros
++  jump choose
++eof_reached: call end_output ctx eof pts ?
++  set result 0
++  return ok
++choose: eq once 0 -> uncached cached_state
++cached_state: set current cached
++  eq reset 0 -> has_cache invalidate
++invalidate: call drop_cache ctx ?
++  call reset_done ctx ?
++  set current 0
++has_cache: eq current 0 -> allocate_cache clone
++allocate_cache: call new_frame ctx fresh else exhausted
++  set current fresh
++  set cache_token fresh
++  pack acquired cache_token
++  call cache acquired ctx ?
++  drop fresh
++  call fill_frame ctx current else bad_cache
++clone: call clone_frame current raw else exhausted
++  jump acquired_frame
++uncached: call new_frame ctx raw else exhausted
++acquired_frame: set token raw
++  pack frame token
++  call deliver frame raw ctx pts count once key_flag interlaced picture bug result ?
++  return ok
++bad_cache: call drop_cache ctx ?
++  set result bug
++  return ok
++not_ready: set result idle
++  return ok
++exhausted: set result nomem
++  return ok
++end
++
++# The color bars take their configured geometry from the size option.
++proc bars_init in ctx:word width:word height:word rate_num:word rate_den:word ok = err =
++  call start ctx width height 1 rate_den rate_num 0 0 ?
++  return ok
++end
++
++# Uncached sources get a distinct owned frame on every request.
++proc colors_uncached_init in ctx:word width:word height:word rate_num:word rate_den:word ok = err =
++  call start ctx width height 0 rate_den rate_num 0 0 ?
++  return ok
++end
++
++# The default null source leaves the allocator's frame contents untouched.
++proc nullsrc_empty in frame:word ok = err =
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/testsrc/colorspectrum.patch b/ports/ffmpeg/avfilter/testsrc/colorspectrum.patch
+new file mode 100644
+index 000000000..899043ea2
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/colorspectrum.patch
+@@ -0,0 +1,100 @@
++diff --git a/configure b/configure
++--- a/configure
+++++ b/configure
++@@ -193,2 +193,4 @@
++   libraries must be explicitly enabled.
+++
+++  --enable-libvive-colorspectrum  use checked floating spectrum rows [no]
++ 
++@@ -2151,3 +2153,5 @@
++ 
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_colorspectrum"
+++
++ HWACCEL_LIBRARY_NONFREE_LIST="
++     cuda_nvcc
++@@ -7629,2 +7633,5 @@
++ 
+++enabled libvive_colorspectrum && { require libvive_colorspectrum vive_colorspectrum.h vive_spectrum_dimensions -lvive_colorspectrum;
+++                             avfilter_extralibs="$avfilter_extralibs libvive_colorspectrum_extralibs"; }
+++
++ if enabled libxcb; then
++diff --git a/libavfilter/vsrc_testsrc.c b/libavfilter/vsrc_testsrc.c
++--- a/libavfilter/vsrc_testsrc.c
+++++ b/libavfilter/vsrc_testsrc.c
++@@ -76,6 +76,18 @@
++ 
++     /* only used by colorspectrum */
++     int type;
+++#if CONFIG_LIBVIVE_COLORSPECTRUM && \
+++    !(defined(CONFIG_LIBVIVE_TESTSRC_COLORS) && CONFIG_LIBVIVE_TESTSRC_COLORS) && \
+++    !(defined(CONFIG_LIBVIVE_YUVTESTSRC) && CONFIG_LIBVIVE_YUVTESTSRC) && \
+++    !(defined(CONFIG_LIBVIVE_RGBTESTSRC) && CONFIG_LIBVIVE_RGBTESTSRC) && \
+++    !(defined(CONFIG_LIBVIVE_HALDCLUTSRC) && CONFIG_LIBVIVE_HALDCLUTSRC) && \
+++    !(defined(CONFIG_LIBVIVE_UNIFORM_COLOR) && CONFIG_LIBVIVE_UNIFORM_COLOR) && \
+++    !(defined(CONFIG_LIBVIVE_MOVING_TESTSRC) && CONFIG_LIBVIVE_MOVING_TESTSRC) && \
+++    !(defined(CONFIG_LIBVIVE_NULLSRC) && CONFIG_LIBVIVE_NULLSRC) && \
+++    !(defined(CONFIG_LIBVIVE_COLORCHART) && CONFIG_LIBVIVE_COLORCHART) && \
+++    !(defined(CONFIG_LIBVIVE_TESTSRC2) && CONFIG_LIBVIVE_TESTSRC2)
+++    int color_fill_failed;
+++#endif
++ 
++     /* only used by color */
++     FFDrawContext draw;
++@@ -1872,6 +1884,11 @@
++ 
++ AVFILTER_DEFINE_CLASS(colorspectrum);
++ 
+++#if CONFIG_LIBVIVE_COLORSPECTRUM
+++#include "colors_adapter.h"
+++#include "spectrum_adapter.h"
+++#endif
+++
++ static inline float mix(float a, float b, float mix)
++ {
++     return a * mix + b * (1.f - mix);
++@@ -1890,6 +1907,13 @@
++ static void colorspectrum_fill_picture(AVFilterContext *ctx, AVFrame *frame)
++ {
++     TestSourceContext *test = ctx->priv;
+++#if CONFIG_LIBVIVE_COLORSPECTRUM
+++    const int status = spectrum_checked_picture(frame, test->type);
+++    if (status) {
+++        test->color_fill_failed = status < 0;
+++        return;
+++    }
+++#endif
++     const float w = frame->width - 1.f;
++     const float h = frame->height - 1.f;
++     float c[4];
++@@ -1918,11 +1942,15 @@
++ 
++ static av_cold int colorspectrum_init(AVFilterContext *ctx)
++ {
+++#if CONFIG_LIBVIVE_COLORSPECTRUM
+++    return colors_draw_once_init(ctx, colorspectrum_fill_picture);
+++#else
++     TestSourceContext *test = ctx->priv;
++ 
++     test->draw_once = 1;
++     test->fill_picture_fn = colorspectrum_fill_picture;
++     return init(ctx);
+++#endif
++ }
++ 
++ const FFFilter ff_vsrc_colorspectrum = {
++@@ -1931,9 +1959,15 @@
++     .p.priv_class  = &colorspectrum_class,
++     .priv_size     = sizeof(TestSourceContext),
++     .init          = colorspectrum_init,
+++#if CONFIG_LIBVIVE_COLORSPECTRUM
+++    .uninit        = colors_uninit,
+++    .activate      = colors_activate,
+++    FILTER_OUTPUTS(spectrum_outputs),
+++#else
++     .uninit        = uninit,
++     .activate      = activate,
++     FILTER_OUTPUTS(outputs),
+++#endif
++     FILTER_SINGLE_PIXFMT(AV_PIX_FMT_GBRPF32),
++ };
++ 
+diff --git a/ports/ffmpeg/avfilter/testsrc/spectrum_build.py b/ports/ffmpeg/avfilter/testsrc/spectrum_build.py
+new file mode 100644
+index 000000000..32c917f7e
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/spectrum_build.py
+@@ -0,0 +1,18 @@
++"""Build the checked floating spectrum and its ordinary source-generator services."""
++import shutil
++
++from avutil.local_exports import archive_exports
++from .build import EXPORTS as BAR_EXPORTS, HERE
++
++PIXELS=('spectrum_dimensions','spectrum_level','spectrum_pixel','spectrum_row','spectrum_row_span','spectrum_store')
++EXPORTS=(BAR_EXPORTS[0],('spectrum.vive',PIXELS,()))
++ROOTS=tuple(root for _,roots,_ in EXPORTS for root in roots)
++
++
++def library(out,native,cc,runtime):
++    include=out/'include'
++    include.mkdir(parents=True,exist_ok=True)
++    for name in ('vive_testsrc.h','colors_adapter.h','vive_colorspectrum.h','spectrum_adapter.h'):
++        shutil.copyfile(HERE/name,include/name)
++    groups=[(HERE/source,roots,tuple(HERE/grant for grant in grants)) for source,roots,grants in EXPORTS]
++    return archive_exports(out,native,runtime,cc,'include/vive_colorspectrum.h','libvive_colorspectrum.a',groups)
+diff --git a/ports/ffmpeg/png_file.vive b/ports/ffmpeg/png_file.vive
+index 3c25d00b8..ddcb75f7a 100644
+--- a/ports/ffmpeg/png_file.vive
++++ b/ports/ffmpeg/png_file.vive
+@@ -24,10 +24,16 @@ done:
+   return ok
+ end
+ 
++proc png_file_signature in src:bytes ok = err =
++  locals magic:word
++  bytes.read magic src 0 u64be ?
++  eq magic 0x89504e470d0a1a0a ?
++  return ok
++end
++
+ private proc png_file_ihdr in src:bytes width?:word height?:word layout?:word interlace?:word ok = width height layout interlace err =
+   locals x:word w:word h:word format:word bits:word inter:word start:word stop:word
+-  bytes.read x src 0 u64be ?
+-  eq x 0x89504e470d0a1a0a ?
++  call png_file_signature src ?
+   bytes.read x src 8 u32be ?
+   eq x 13 ?
+   bytes.read x src 12 u32be ?

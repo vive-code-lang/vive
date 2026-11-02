@@ -1,0 +1,652 @@
+diff --git a/core/runtime/zip.h b/core/runtime/zip.h
+new file mode 100644
+index 000000000..89e20a793
+--- /dev/null
++++ b/core/runtime/zip.h
+@@ -0,0 +1,72 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_ZIP_H
++#define VIVE_ZIP_H
++#include <stdint.h>
++#include <string.h>
++
++#if (defined(__clang__) || defined(__GNUC__)) && (defined(__x86_64__) || defined(__aarch64__)) && \
++    defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
++#define VV_ZIP_VECTOR 1
++typedef uint8_t vv_v8 __attribute__((vector_size(16)));
++typedef uint16_t vv_v16 __attribute__((vector_size(16)));
++typedef uint32_t vv_v32 __attribute__((vector_size(16)));
++#define vv_zip_select(mask, yes, no) (((mask) & (yes)) | (~(mask) & (no)))
++static inline vv_v8 vv_zip_splat8(uint64_t n) { return (vv_v8){0} + (uint8_t)n; }
++static inline vv_v16 vv_zip_splat16(uint64_t n) { return (vv_v16){0} + (uint16_t)n; }
++static inline vv_v32 vv_zip_splat32(uint64_t n) { return (vv_v32){0} + (uint32_t)n; }
++
++#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_ZIP_SWAP(big) (!(big))
++#else
++#define VV_ZIP_SWAP(big) (big)
++#endif
++static inline vv_v16 vv_zip_order16(vv_v16 v, int big) {
++    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
++}
++static inline vv_v32 vv_zip_order32(vv_v32 v, int big) {
++    if (!VV_ZIP_SWAP(big)) return v;
++    return (v << 24) | ((v & UINT32_C(0xff00)) << 8) |
++           ((v >> 8) & UINT32_C(0xff00)) | (v >> 24);
++}
++static inline vv_v8 vv_zip_load8(const uint8_t *p, int big) {
++    vv_v8 x; (void)big; memcpy(&x,p,sizeof x); return x;
++}
++static inline vv_v16 vv_zip_load16(const uint8_t *p, int big) {
++    vv_v16 x; memcpy(&x,p,sizeof x); return vv_zip_order16(x,big);
++}
++static inline vv_v32 vv_zip_load32(const uint8_t *p, int big) {
++    vv_v32 x; memcpy(&x,p,sizeof x); return vv_zip_order32(x,big);
++}
++static inline void vv_zip_store8(uint8_t *p, vv_v8 v, int big) {
++    (void)big; memcpy(p,&v,sizeof v);
++}
++static inline void vv_zip_store16(uint8_t *p, vv_v16 v, int big) {
++    v=vv_zip_order16(v,big); memcpy(p,&v,sizeof v);
++}
++static inline void vv_zip_store32(uint8_t *p, vv_v32 v, int big) {
++    v=vv_zip_order32(v,big); memcpy(p,&v,sizeof v);
++}
++typedef float vv_f4 __attribute__((vector_size(16)));
++static inline vv_f4 vv_zip_f32(vv_v32 bits) {
++    vv_f4 f; memcpy(&f,&bits,sizeof f); return f;
++}
++static inline vv_v32 vv_zip_bits32(vv_f4 f) {
++    vv_v32 bits; memcpy(&bits,&f,sizeof bits); return bits;
++}
++#endif
++#endif
++
++#if defined(VV_ZIP_VECTOR) && defined(VIVE_IEEE_H) && !defined(VIVE_ZIP_IEEE_H)
++#define VIVE_ZIP_IEEE_H
++static inline vv_v32 vv_zip_lt32(vv_f4 a, vv_f4 b) {
++#if !defined(__clang__)
++    /* GCC can remove an unused comparison. Preserve invalid independently of
++       whether its result is live, as in the scalar signaling operation. */
++    const vv_v32 u=vv_zip_bits32(a), v=vv_zip_bits32(b);
++    const vv_v32 nan=((u & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000)) |
++                     ((v & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000));
++    if (nan[0] | nan[1] | nan[2] | nan[3]) feraiseexcept(FE_INVALID);
++#endif
++    return ((vv_v32)(a < b)) & 1;
++}
++#endif
+diff --git a/core/std/strided_range.vive b/core/std/strided_range.vive
+index de0a69a8a..ed4d486e2 100644
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Check all nonempty rows against one allocation. Stride is a signed word.
+ proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
+@@ -29,6 +30,28 @@ invalid: set valid 0
+   return ok
+ end
+ 
++# Get the smallest span containing every active row and the offset of its
++# first display row. Repeated, overlapping and descending rows are valid.
++proc byte_rows_window in capacity:word offset:word pitch:word width:word rows:word low?:word span?:word first?:word ok = low span first err =
++  locals valid?:word steps:word travel:word stride:word
++  lt 0 rows ?
++  lt 0 width ?
++  call byte_rows_within offset capacity width rows pitch valid ?
++  eq valid 1 ?
++  sub steps rows 1
++  lt pitch 0x8000000000000000 -> forward backward
++forward: mul travel steps pitch
++  set low offset
++  set first 0
++  jump finish
++backward: sub stride 0 pitch
++  mul travel steps stride
++  sub low offset travel
++  set first travel
++finish: add span travel width
++  return ok
++end
++
+ # Locate a single active row window. Stride and y are signed words.
+ # A zero-width window can designate the one-past position.
+ proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
+diff --git a/ports/ffmpeg/avfilter/flow/framesync.h b/ports/ffmpeg/avfilter/flow/framesync.h
+new file mode 100644
+index 000000000..7082f4bbf
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/framesync.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_FRAMESYNC_H
++#define VIVE_FFMPEG_FRAMESYNC_H
++#include <vive_link_frames.h>
++
++static inline bool ff_vive_framesync_render(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++
++static inline bool ff_vive_framesync_stamp(uint64_t sync, uint64_t dst)
++{
++    FFFrameSync *fs = (FFFrameSync *)(uintptr_t)sync;
++    ((AVFrame *)(uintptr_t)dst)->pts = av_rescale_q(fs->pts, fs->time_base, fs->parent->outputs[0]->time_base);
++    return true;
++}
++
++typedef bool (*ViveFrameSyncEvent)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++
++static inline int ff_vive_framesync_event(FFFrameSync *fs, ViveFrameSyncEvent event)
++{
++    AVFrame *input[3];
++    uint64_t status;
++    for (int i = 0; i < 3; i++) {
++        int ret = ff_framesync_get_frame(fs, i, &input[i], 0);
++        if (ret < 0)
++            return ret;
++    }
++    return event((uintptr_t)fs, (uintptr_t)fs->parent->outputs[0], (uintptr_t)input[0], (uintptr_t)input[1],
++                 (uintptr_t)input[2], fs->parent->is_disabled, &status) ? (int)(int64_t)status : AVERROR_BUG;
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/framesync_frame.vive b/ports/ffmpeg/avfilter/flow/framesync_frame.vive
+new file mode 100644
+index 000000000..59c53859c
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/framesync_frame.vive
+@@ -0,0 +1,27 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import link_frames.vive
++
++private foreign trusted nounwind proc render c ff_vive_framesync_render in sync:word center:word left:word right:word dst:word code?:word ok = err = code
++private foreign trusted nounwind proc timestamp c ff_vive_framesync_stamp in sync:word dst:word ok = err =
++
++# FFFrameSync keeps the three source frames live through this callback. Only
++# the freshly cloned or allocated destination can be sent or dropped here.
++proc framesync_frame in sync:word outlink:word center:word left:word right:word disabled:word status?:word ok sync outlink center left right disabled status err sync outlink center left right disabled
++  locals out:LinkFrame held:ref<LinkFrame> field:ref<word> dst:word
++  eq disabled 0 -> allocate clone
++clone: call link_clone_borrowed center out status -> ready failed
++allocate: call link_video_buffer outlink out status -> allocated failed
++allocated: call link_copy_borrowed_properties out center status -> ready drop_out
++ready: ref.local held out
++  ref.field field held address
++  ref.word dst field
++  drop field
++  drop held
++  eq disabled 0 -> rows dated
++rows: call render sync center left right dst status -> dated drop_out
++dated: call timestamp sync dst -> send send
++send: call link_send_frame outlink out status ?
++  return ok
++drop_out: call link_drop_frame out -> failed failed
++failed: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/flow/link_frames.h b/ports/ffmpeg/avfilter/flow/link_frames.h
+new file mode 100644
+index 000000000..52d43d993
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_frames.h
+@@ -0,0 +1,85 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_LINK_FRAMES_H
++#define VIVE_FFMPEG_LINK_FRAMES_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "libavfilter/audio.h"
++#include "libavfilter/video.h"
++static inline bool ff_vive_link_received(int value, AVFrame *frame, uint64_t *address, uint64_t *code)
++{
++    if (value > 0) {
++        *address = (uintptr_t)frame;
++        return true;
++    }
++    *code = (int64_t)value;
++    return false;
++}
++
++static inline bool ff_vive_link_take(uint64_t input, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_frame((AVFilterLink *)(uintptr_t)input, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_take_samples(uint64_t input, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_samples((AVFilterLink *)(uintptr_t)input, (int)n, (int)n, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_audio_buffer(uint64_t output, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = ff_get_audio_buffer((AVFilterLink *)(uintptr_t)output, (int)n);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_video_buffer(uint64_t output, uint64_t *address, uint64_t *code)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)output;
++    AVFrame *frame = ff_get_video_buffer(link, link->w, link->h);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_clone(uint64_t source, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = av_frame_clone((const AVFrame *)(uintptr_t)source);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_copy_properties(uint64_t dst, uint64_t src, uint64_t *code)
++{
++    int ret = av_frame_copy_props((AVFrame *)(uintptr_t)dst, (const AVFrame *)(uintptr_t)src);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++static inline bool ff_vive_link_send(uint64_t output, uint64_t address, uint64_t *code)
++{
++    *code = (int64_t)ff_filter_frame((AVFilterLink *)(uintptr_t)output, (AVFrame *)(uintptr_t)address);
++    return true;
++}
++
++static inline bool ff_vive_link_release(uint64_t address)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)address;
++    av_frame_free(&frame);
++    return true;
++}
++#else
++bool ff_vive_link_take(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_take_samples(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_audio_buffer(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_video_buffer(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_clone(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_copy_properties(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_send(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_release(uint64_t);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/link_frames.vive b/ports/ffmpeg/avfilter/flow/link_frames.vive
+new file mode 100644
+index 000000000..0d7b6553b
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_frames.vive
+@@ -0,0 +1,101 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# A successful take transfers one FFmpeg frame to the caller. An empty queue
++# or a negative error leaves the frame slot vacant.
++import storage
++
++resource LinkFrame read address:word
++
++private foreign trusted nounwind proc take c ff_vive_link_take in input:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc take_samples c ff_vive_link_take_samples in input:word n:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc audio_buffer c ff_vive_link_audio_buffer in output:word n:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc video_buffer c ff_vive_link_video_buffer in output:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc clone_frame c ff_vive_link_clone in source:word address?:word code?:word ok = address err = code
++private foreign trusted nounwind proc copy_props c ff_vive_link_copy_properties in dst:word src:word code?:word ok = err = code
++private foreign trusted nounwind proc send c ff_vive_link_send in output:word address:word code?:word ok = code err =
++private foreign trusted nounwind proc release c ff_vive_link_release in address:word ok = err =
++
++# filter_frame receives ownership of an existing AVFrame from FFmpeg.
++proc link_adopt_frame in address:word frame?:LinkFrame ok frame err -
++  pack frame address
++  return ok
++end
++
++# The caller keeps the input alive during the copy. Only the destination
++# carries a frame ownership obligation.
++proc link_copy_borrowed_properties in dst:LinkFrame address:word code?:word ok dst address err dst address code
++  locals held:ref<LinkFrame> field:ref<word> out:word
++  ref.local held dst
++  ref.field field held address
++  ref.word out field
++  drop field
++  drop held
++  call copy_props out address code else refused
++  return ok
++refused: return err
++end
++
++proc link_copy_properties in dst:LinkFrame src:LinkFrame code?:word ok dst src err dst src code
++  locals held:ref<LinkFrame> field:ref<word> in_addr:word
++  ref.local held src
++  ref.field field held address
++  ref.word in_addr field
++  drop field
++  drop held
++  call link_copy_borrowed_properties dst in_addr code else refused
++  return ok
++refused: return err
++end
++
++proc link_clone_borrowed in address:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call clone_frame address raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_video_buffer in output:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call video_buffer output raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_take_frame in input:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call take input raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_take_samples in input:word n:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call take_samples input n raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_audio_buffer in output:word n:word frame?:LinkFrame code?:word ok = frame err = code
++  locals raw?:word
++  call audio_buffer output n raw code else refused
++  pack frame raw
++  return ok
++refused: return err
++end
++
++proc link_send_frame in output:word frame:LinkFrame code?:word ok output code err output
++  locals raw:word
++  unpack frame raw
++  call send output raw code ?
++  return ok
++end
++
++proc link_drop_frame in frame:LinkFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call release raw ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/flow/three_rows.h b/ports/ffmpeg/avfilter/flow/three_rows.h
+new file mode 100644
+index 000000000..96fc5b61f
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/three_rows.h
+@@ -0,0 +1,52 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_THREE_ROWS_H
++#define VIVE_FFMPEG_THREE_ROWS_H
++#include <vive_video_rows.h>
++
++typedef bool (*ViveThreeRow)(const void *, const uint8_t *, const uint8_t *, const uint8_t *, uint8_t *, uint64_t);
++typedef bool (*ViveCopyRow)(const uint8_t *, size_t, uint8_t *, size_t);
++
++typedef struct ViveThreeRows {
++    const void *state;
++    VivePlaneView second[4], third[4];
++    ViveThreeRow render;
++    ViveCopyRow copy;
++    int mask;
++} ViveThreeRows;
++
++static bool ff_vive_three_row(const void *state, int p, const VivePlaneView *in,
++                              uint64_t y, uint8_t *dst, uint64_t bytes)
++{
++    const ViveThreeRows *rows = state;
++    const uint8_t *base = ff_vive_row_address(in, y);
++    if (!(rows->mask & (1 << p)))
++        return rows->copy(base, bytes, dst, bytes);
++    return rows->render(rows->state, base, ff_vive_row_address(&rows->second[p], y),
++                        ff_vive_row_address(&rows->third[p], y), dst, bytes);
++}
++
++static inline bool ff_vive_three_input_rows(FFFrameSync *fs, uint64_t base, uint64_t second,
++                                            uint64_t third, uint64_t dst, const int *widths,
++                                            const int *heights, int planes, int mask,
++                                            ViveThreeRow render, ViveCopyRow copy,
++                                            VivePartition partition, uint64_t *code)
++{
++    ViveThreeRows rows = { .state = fs->opaque, .mask = mask, .render = render, .copy = copy };
++    for (int p = 0; p < planes; p++) {
++        if (!(mask & (1 << p)))
++            continue;
++        if (!ff_vive_project_plane(&rows.second[p], (AVFrame *)(uintptr_t)second, p, widths[p], heights[p], false) ||
++            !ff_vive_project_plane(&rows.third[p], (AVFrame *)(uintptr_t)third, p, widths[p], heights[p], false)) {
++            *code = (int64_t)AVERROR_INVALIDDATA;
++            return false;
++        }
++    }
++    int ret = ff_vive_apply_video_rows(fs->parent, (AVFrame *)(uintptr_t)base, (AVFrame *)(uintptr_t)dst,
++                                       widths, heights, planes, &rows, ff_vive_three_row, partition);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/flow/video.py b/ports/ffmpeg/avfilter/flow/video.py
+new file mode 100644
+index 000000000..ddbc120b1
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/video.py
+@@ -0,0 +1,31 @@
++"""Build local pixel kernels with a shared AVFrame ownership path."""
++from pathlib import Path
++from shutil import copyfile
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++FRAME = HERE / 'video_frame.vive'
++LINK = HERE / 'link_frames.vive'
++FRAMESYNC = HERE / 'framesync_frame.vive'
++
++
++def video_rows_library(out, native, cc, runtime, source, geometry, operations, *,
++                       frame=FRAME, entry='video_frame', external=()):
++    name = source.parent.name
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    header = name + '_vive.h'
++    adapter = name + '_adapter.h'
++    for filename in (header, adapter):
++        copyfile(source.with_name(filename), include / filename)
++    for filename in ('vive_filter_planes.h', 'vive_filter_view.h'):
++        copyfile(HERE.parent / 'planes' / filename, include / filename)
++    copyfile(HERE / 'video_rows.h', include / 'vive_video_rows.h')
++    copyfile(LINK.with_suffix('.h'), include / 'vive_link_frames.h')
++    if frame == FRAMESYNC:
++        copyfile(HERE / 'framesync.h', include / 'vive_framesync.h')
++        copyfile(HERE / 'three_rows.h', include / 'vive_three_rows.h')
++    embed_exports(include / adapter, native, runtime, 'VIVE_' + name.upper() + '_BODY', header,
++                  [(source, (geometry, *operations), ()), (frame, (entry,), (frame, LINK))])
++    return archive_exports(out, native, runtime, cc, 'include/' + header, 'libvive_' + name + '.a',
++                           [(source, external or (geometry,), ())])
+diff --git a/ports/ffmpeg/avfilter/flow/video_rows.h b/ports/ffmpeg/avfilter/flow/video_rows.h
+new file mode 100644
+index 000000000..94360ec2f
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/video_rows.h
+@@ -0,0 +1,63 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_VIDEO_ROWS_H
++#define VIVE_VIDEO_ROWS_H
++#include <stdatomic.h>
++#include <vive_filter_view.h>
++
++typedef bool (*ViveFilterRow)(const void *state, int plane, const VivePlaneView *input,
++                              uint64_t y, uint8_t *dst, uint64_t bytes);
++typedef bool (*VivePartition)(uint64_t height, uint64_t job, uint64_t jobs,
++                              uint64_t *first, uint64_t *stop);
++
++typedef struct ViveVideoRows {
++    VivePlaneView input[4], output[4];
++    const void *state;
++    ViveFilterRow row;
++    VivePartition partition;
++    int planes, direct;
++    atomic_int error;
++} ViveVideoRows;
++
++static inline uint8_t *ff_vive_row_address(const VivePlaneView *view, uint64_t y)
++{
++    return view->top + (int64_t)y * view->stride;
++}
++
++static int ff_vive_filter_rows(AVFilterContext *ctx, void *arg, int job, int jobs)
++{
++    ViveVideoRows *work = arg;
++    for (int p = 0; p < work->planes; p++) {
++        const VivePlaneView *out = &work->output[p], *in = &work->input[p];
++        uint64_t first, stop;
++        if (!work->partition(out->rows, job, jobs, &first, &stop))
++            goto invalid;
++        for (uint64_t y = first; y < stop; y++) {
++            uint8_t *dst = ff_vive_row_address(out, y);
++            if (!work->row(work->state, p, work->direct ? NULL : in, y, dst, out->width))
++                goto invalid;
++        }
++    }
++    return 0;
++invalid:
++    atomic_store_explicit(&work->error, AVERROR_INVALIDDATA, memory_order_relaxed);
++    return AVERROR_INVALIDDATA;
++}
++
++static inline int ff_vive_apply_video_rows(AVFilterContext *ctx, AVFrame *in, AVFrame *out,
++                                          const int *widths, const int *heights, int planes,
++                                          const void *state, ViveFilterRow row, VivePartition partition)
++{
++    ViveVideoRows work = { .state = state, .row = row, .partition = partition,
++                           .planes = planes, .direct = in == out };
++    int jobs = ff_filter_get_nb_threads(ctx);
++    atomic_init(&work.error, 0);
++    for (int p = 0; p < planes; p++) {
++        jobs = FFMIN(jobs, heights[p]);
++        if (!ff_vive_project_plane(&work.output[p], out, p, widths[p], heights[p], true) ||
++            (!work.direct && !ff_vive_project_plane(&work.input[p], in, p, widths[p], heights[p], false)))
++            return AVERROR_INVALIDDATA;
++    }
++    int ret = ff_filter_execute(ctx, ff_vive_filter_rows, &work, NULL, jobs);
++    return ret < 0 ? ret : atomic_load_explicit(&work.error, memory_order_relaxed);
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/planes/vive_filter_view.h b/ports/ffmpeg/avfilter/planes/vive_filter_view.h
+index a170e7f21..5e79debc5 100644
+--- a/ports/ffmpeg/avfilter/planes/vive_filter_view.h
++++ b/ports/ffmpeg/avfilter/planes/vive_filter_view.h
+@@ -11,23 +11,21 @@ typedef struct VivePlaneView {
+     int stride;
+ } VivePlaneView;
+ 
+-enum VivePlaneAccess { VIVE_PLANE_READ, VIVE_PLANE_WRITE, VIVE_PLANE_SERIAL_WRITE };
+-
+ static inline bool ff_vive_project_plane(VivePlaneView *view, const AVFrame *frame, int p,
+-                         size_t width, size_t rows, enum VivePlaneAccess access)
++                         size_t width, size_t rows, bool writable)
+ {
+     const uintptr_t top = (uintptr_t)frame->data[p];
+     const int stride = frame->linesize[p];
+     const uint64_t pitch = stride < 0 ? -(int64_t)stride : stride;
+     if (!width || !rows)
+         return true;
+-    if (!top || (access == VIVE_PLANE_WRITE && rows > 1 && pitch < width))
++    if (!top || (writable && rows > 1 && pitch < width))
+         return false;
+     if (frame->buf[0]) {
+         AVBufferRef *owner = ff_vive_plane_owner(frame, p, width, rows, stride);
+         if (!owner)
+             return false;
+-        if (access != VIVE_PLANE_READ && (owner->buffer->flags & AV_BUFFER_FLAG_READONLY)) {
++        if (writable && (owner->buffer->flags & AV_BUFFER_FLAG_READONLY)) {
+             /* A later covering view may carry an independent write grant. */
+             for (unsigned i = 0; i < AV_NUM_DATA_POINTERS + (unsigned)frame->nb_extended_buf; i++) {
+                 AVBufferRef *other = i < AV_NUM_DATA_POINTERS ? frame->buf[i] : frame->extended_buf[i - AV_NUM_DATA_POINTERS];
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+index 2ca45f534..bffb89529 100644
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,50 +1,52 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+-
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'

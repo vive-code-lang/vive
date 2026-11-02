@@ -1,0 +1,215 @@
+diff --git a/core/runtime/ambient_f64.h b/core/runtime/ambient_f64.h
+new file mode 100644
+index 000000000..f4043fb71
+--- /dev/null
++++ b/core/runtime/ambient_f64.h
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_AMBIENT_F64_H
++#define VIVE_AMBIENT_F64_H
++#include "ieee.h"
++
++static inline bool vv_ambient_f64_add(uint64_t left, uint64_t right, uint64_t *result)
++{
++    *result = vv_ieee_bits64(vv_ieee_f64(left) + vv_ieee_f64(right));
++    return true;
++}
++
++static inline bool vv_ambient_f64_subtract(uint64_t left, uint64_t right, uint64_t *result)
++{
++    *result = vv_ieee_bits64(vv_ieee_f64(left) - vv_ieee_f64(right));
++    return true;
++}
++
++static inline bool vv_ambient_f64_multiply(uint64_t left, uint64_t right, uint64_t *result)
++{
++    *result = vv_ieee_bits64(vv_ieee_f64(left) * vv_ieee_f64(right));
++    return true;
++}
++
++static inline bool vv_ambient_f64_divide(uint64_t left, uint64_t right, uint64_t *result)
++{
++    *result = vv_ieee_bits64(vv_ieee_f64(left) / vv_ieee_f64(right));
++    return true;
++}
++
++static inline bool vv_ambient_f64_sqrt(uint64_t bits, uint64_t *result)
++{
++    *result = vv_ieee_bits64(sqrt(vv_ieee_f64(bits)));
++    return true;
++}
++
++static inline bool vv_ambient_f64_from_i32(uint64_t value, uint64_t *result)
++{
++    *result = vv_ieee_bits64((double)(int32_t)value);
++    return true;
++}
++static inline bool vv_ambient_f64_trunc_i32(uint64_t bits, uint64_t *result)
++{
++    *result = (int32_t)vv_ieee_f64(bits);
++    return true;
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/overlay/ffmpeg.patch b/ports/ffmpeg/avfilter/overlay/ffmpeg.patch
+new file mode 100644
+index 000000000..817012373
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/ffmpeg.patch
+@@ -0,0 +1,63 @@
++--- a/configure
+++++ b/configure
++@@ -178,6 +178,7 @@
++   --disable-devices        disable all devices
++   --enable-filter=NAME     enable filter NAME
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-overlay use checked software overlay pixels [no]
++   --disable-filters        disable all filters
++ 
++ External library support:
++@@ -2122,6 +2123,8 @@
++     vulkan_static
++     whisper
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_overlay"
++ 
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7020,6 +7023,8 @@
++ check_lib camera2ndk "stdbool.h stdint.h camera/NdkCameraManager.h" ACameraManager_create -lcamera2ndk
++ 
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_overlay && { require libvive_overlay overlay_vive.h vive_overlay_plane_rows -lvive_overlay;
+++                            avfilter_extralibs="$avfilter_extralibs libvive_overlay_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++ enabled avfoundation && check_apple_framework AVFoundation
++ enabled coreimage    && check_apple_framework CoreImage
++--- a/libavfilter/vf_overlay.c
+++++ b/libavfilter/vf_overlay.c
++@@ -842,6 +842,10 @@
++     return 0;
++ }
++ 
+++#if CONFIG_LIBVIVE_OVERLAY
+++#include <overlay_adapter.h>
+++#endif
+++
++ static int do_blend(FFFrameSync *fs)
++ {
++     AVFilterContext *ctx = fs->parent;
++@@ -875,6 +879,13 @@
++                s->var_values[VAR_Y], s->y);
++     }
++ 
+++#if CONFIG_LIBVIVE_OVERLAY
+++    ret = overlay_checked(ctx, mainpic, second);
+++    if (ret < 0) {
+++        av_frame_free(&mainpic);
+++        return ret;
+++    }
+++#else
++     if (s->x < mainpic->width  && s->x + second->width  >= 0 &&
++         s->y < mainpic->height && s->y + second->height >= 0) {
++         ThreadData td;
++@@ -886,6 +897,7 @@
++         ff_filter_execute(ctx, s->blend_slice, &td, NULL, FFMIN(FFMAX(1, FFMIN3(s->y + second->height, FFMIN(second->height, mainpic->height), mainpic->height - s->y)),
++                                                                 ff_filter_get_nb_threads(ctx)));
++     }
+++#endif
++     return ff_filter_frame(ctx->outputs[0], mainpic);
++ }
++ 
+diff --git a/ports/ffmpeg/avfilter/overlay/geometry.vive b/ports/ffmpeg/avfilter/overlay/geometry.vive
+new file mode 100644
+index 000000000..43bb3374b
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/geometry.vive
+@@ -0,0 +1,34 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/work_partition.vive
++
++proc overlay_plane_rows in offset:word capacity:word width:word rows:word stride:word valid?:word ok = valid err =
++  call byte_rows_within offset capacity width rows stride valid ?
++  return ok
++end
++
++proc overlay_partition in extent:word job:word jobs:word first?:word stop?:word ok = first stop err =
++  call u32_work_partition extent job jobs first stop ?
++  return ok
++end
++
++# Intersect two intervals without forming a signed end coordinate.
++proc overlay_axis in main:word over:word offset:word src?:word dst?:word count?:word ok = src dst count err =
++  locals source_left:word main_left:word
++  lt offset 0x8000000000000000 -> right left
++right: set src 0
++  set dst offset
++  jump intersect
++left: sub src 0 offset
++  set dst 0
++intersect: lt src over else empty
++  lt dst main else empty
++  sub source_left over src
++  sub main_left main dst
++  select.lt count main_left source_left main_left source_left
++  return ok
++empty: set src 0
++  set dst 0
++  set count 0
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/overlay/native.patch b/ports/ffmpeg/avfilter/overlay/native.patch
+new file mode 100644
+index 000000000..5fa68dbac
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/native.patch
+@@ -0,0 +1,33 @@
++--- a/libavfilter/vf_overlay.c
+++++ b/libavfilter/vf_overlay.c
++@@ -533,14 +533,16 @@
++             if (main_straight && alpha != 0 && alpha != max) {                                             \
++                 /* average alpha for color components, improve quality */                                  \
++                 uint8_t alpha_d;                                                                           \
++-                if (hsub && vsub && j+1 < src_hp && k+1 < src_wp) {                                        \
+++                const int right = hsub && k+1 < src_wp && ((xp+k) << hsub)+1 < dst_w;                      \
+++                const int below = vsub && j+1 < src_hp && ((yp+j) << vsub)+1 < dst_h;                      \
+++                if (right && below) {                                        \
++                     const T *next_line = CPTR_ADD(T, da, dst->linesize[3]);                                \
++                     alpha_d = (da[0] + next_line[0] +                                                      \
++                                da[1] + next_line[1]) >> 2;                                                 \
++                 } else if (hsub || vsub) {                                                                 \
++-                    alpha_h = hsub && k+1 < src_wp ?                                                       \
+++                    alpha_h = right ?                                                       \
++                         (da[0] + da[1]) >> 1 : da[0];                                                      \
++-                    alpha_v = vsub && j+1 < src_hp ?                                                       \
+++                    alpha_v = below ?                                                       \
++                         (da[0] + *CPTR_ADD(T, da, dst->linesize[3])) >> 1 : da[0];                         \
++                     alpha_d = (alpha_v + alpha_h) >> 1;                                                    \
++                 } else                                                                                     \
++--- a/libavfilter/x86/vf_overlay_init.c
+++++ b/libavfilter/x86/vf_overlay_init.c
++@@ -36,7 +36,7 @@
++ {
++     OverlayContext *s = ctx->priv;
++     const AVFilterLink *main = ctx->inputs[0];
++-    const AVFilterLink *overlay = ctx->inputs[0];
+++    const AVFilterLink *overlay = ctx->inputs[1];
++     int cpu_flags = av_get_cpu_flags();
++     int main_has_alpha = s->main_has_alpha;
++ 
+diff --git a/ports/ffmpeg/avfilter/overlay/overlay_vive.h b/ports/ffmpeg/avfilter/overlay/overlay_vive.h
+new file mode 100644
+index 000000000..2411644b0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/overlay_vive.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_OVERLAY_H
++#define VIVE_OVERLAY_H
++#include <stdbool.h>
++#include <stdint.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_overlay_plane_rows(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif

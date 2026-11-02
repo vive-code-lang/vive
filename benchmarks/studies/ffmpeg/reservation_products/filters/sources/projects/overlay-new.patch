@@ -1,0 +1,806 @@
+diff --git a/ports/ffmpeg/avfilter/overlay/blend.vive b/ports/ffmpeg/avfilter/overlay/blend.vive
+new file mode 100644
+index 000000000..7d3dc3c0e
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/blend.vive
+@@ -0,0 +1,113 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/signed_divmod.vive
++
++# The scalar 10-bit FFmpeg kernel narrows the destination alpha to eight bits
++# before this operation. Both ordinary and already-premultiplied inputs share it.
++proc overlay_effective in a:word d:word straight:word maximum:word result?:word ok = result err =
++  locals byte_d:word total:word product:word divisor:word numerator:word rem:word
++  eq straight 0 -> original adjust
++adjust: eq a 0 -> original nonzero
++nonzero: eq a maximum -> original calc
++calc: and byte_d d 255
++  add total a byte_d
++  mul total total 255
++  mul product byte_d a
++  sub divisor total product
++  mul numerator a 65025
++  divmod result rem numerator divisor ?
++  return ok
++original: set result a
++  return ok
++end
++
++# A single table covers every eight-bit straight-alpha pair. Large frames can
++# reuse it across all components and jobs without an integer division per pixel.
++proc overlay_opacity_table in table:mutbytes ok = err =
++  locals i:word a:word d:word effective?:word
++  set i 0
++next: lt i 65536 else done
++  shr a i 8
++  and d i 255
++  call overlay_effective a d 1 255 effective ?
++  bytes.write table i u8 effective ?
++  drop effective
++  add i i 1
++  jump next
++done: return ok
++end
++
++proc overlay_opacity in table:bytes a:word d:word maximum:word value?:word ok = value err =
++  locals size:word at:word
++  bytes.len size table
++  eq size 0 -> calculate lookup
++lookup: shl at a 8
++  add at at d
++  bytes.read value table at u8 ?
++  return ok
++calculate: call overlay_effective a d 1 maximum value ?
++  return ok
++end
++
++private proc overlay_div in value:word maximum:word result?:word ok = result err =
++  locals rem?:word
++  eq maximum 255 -> narrow wide
++narrow: add value value 128
++  mul value value 257
++  sar result value 16 64
++  return ok
++wide: call signed_divmod value 1023 result rem ?
++  drop rem
++  return ok
++end
++
++# kind 0 is luma or planar RGB, 1 is chroma, 2 is packed RGB, 3 is alpha.
++proc overlay_value in d:word s:word a:word effective:word kind:word straight:word maximum:word result?:word ok = result err =
++  locals inv:word weighted:word other:word mean?:word offset:word limit:word
++  eq kind 3 -> alpha color
++alpha: eq effective maximum -> copy partial_alpha
++partial_alpha: sub inv maximum d
++  mul weighted inv a
++  call overlay_div weighted maximum mean ?
++  add result d mean
++  return ok
++color: eq kind 2 -> packed planar
++packed: eq effective 0 -> keep packed_nonzero
++packed_nonzero: eq effective maximum -> copy planar
++planar: sub inv maximum effective
++  mul weighted d inv
++  eq straight 0 -> premultiplied mix
++mix: mul other s effective
++  add weighted weighted other
++  call overlay_div weighted maximum result ?
++  return ok
++premultiplied: eq maximum 255 -> byte wide
++wide: mul other s effective
++  add weighted weighted other
++  select.eq offset kind 1 512 64
++  jump finish
++byte: eq kind 1 -> uv byte_offset
++uv: sub weighted d 128
++  mul weighted weighted inv
++  set offset 128
++  jump finish
++byte_offset: select.eq offset kind 2 0 16
++finish: call overlay_div weighted maximum mean ?
++  add weighted mean s
++  drop mean
++  eq kind 1 -> chroma clamp
++chroma: add limit maximum 1
++  jump bounded
++clamp: sub weighted weighted offset
++  set limit maximum
++bounded: lt weighted 0x8000000000000000 -> cap zero
++cap: select.lt result limit weighted limit weighted
++  eq maximum 255 -> byte_result done
++byte_result: and result result 255
++done: return ok
++zero: set result 0
++  return ok
++keep: set result d
++  return ok
++copy: set result s
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/overlay/build.py b/ports/ffmpeg/avfilter/overlay/build.py
+new file mode 100644
+index 000000000..37efdb8ee
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/build.py
+@@ -0,0 +1,28 @@
++"""Build the checked pixel kernels for FFmpeg's two-input software overlay."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('overlay_vive.h', 'overlay_adapter.h'):
++        copyfile(HERE / name, include / name)
++    for name in ('vive_filter_planes.h', 'vive_filter_view.h'):
++        copyfile(HERE.parent / 'planes' / name, include / name)
++    geometry = HERE / 'geometry.vive'
++    packed = HERE / 'packed.vive'
++    planar = HERE / 'planar.vive'
++    embed_exports(include / 'overlay_adapter.h', native, runtime, 'VIVE_OVERLAY_BODY', 'overlay_vive.h',
++                  [(geometry, ('overlay_plane_rows', 'overlay_axis', 'overlay_partition'), ()),
++                   (packed, ('overlay_packed',), ()),
++                   (HERE / 'blend.vive', ('overlay_opacity_table',), ()),
++                   (HERE / 'linear.vive', ('overlay_linear', 'overlay_subsampled', 'overlay_alpha_linear'), ()),
++                   (planar, ('overlay_planar', 'overlay_alpha'), ())],
++                  inline_private=(packed, planar))
++    return archive_exports(out, native, runtime, cc, 'include/overlay_vive.h', 'libvive_overlay.a',
++                           [(geometry, ('overlay_plane_rows',), ())])
+diff --git a/ports/ffmpeg/avfilter/overlay/linear.vive b/ports/ffmpeg/avfilter/overlay/linear.vive
+new file mode 100644
+index 000000000..c283f9da1
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/linear.vive
+@@ -0,0 +1,151 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private proc overlay_mix8 in base:word over:word a:word ok = err =
++  locals inverse:word high:word
++  sub inverse 255 a
++  mul base base inverse
++  mul over over a
++  add base base over
++  add base base 128
++  shr high base 8
++  add base base high
++  shr base base 8
++  return ok
++end
++
++# For a 10-bit weighted sum v in 0..1023^2, this is floor(v / 1023).
++private proc overlay_mix10 in base:word over:word a:word ok = err =
++  locals inverse:word high:word
++  sub inverse 1023 a
++  mul base base inverse
++  mul over over a
++  add base base over
++  shr high base 10
++  add base base high
++  add base base 1
++  shr base base 10
++  return ok
++end
++
++private map overlay_zip8 zip u8 u8 u8 to u8 overlay_mix8
++private map overlay_zip10le zip u16le u16le u16le to u16le overlay_mix10
++private map overlay_zip10be zip u16be u16be u16be to u16be overlay_mix10
++
++proc overlay_linear in dst:mutbytes main:bytes src:bytes alpha:bytes step:word big:word ok = err =
++  locals written?:word
++  eq step 1 -> byte wide
++byte: call overlay_zip8 main src alpha dst written ?
++  return ok
++wide: eq big 0 -> little big_endian
++little: call overlay_zip10le main src alpha dst written ?
++  return ok
++big_endian: call overlay_zip10be main src alpha dst written ?
++  return ok
++end
++
++# One chroma value covers two consecutive alpha samples on either one or two
++# scanlines. Two halfwords (or two bytes) form a single typed map element.
++private proc overlay_chroma8_row in base:word over:word top:word bottom:word vertical:word ok = err =
++  locals a:word ar:word b:word br:word h:word flat:word box:word inverse:word other:word tmp:word
++  and a top 255
++  shr ar top 8
++  add h a ar
++  shr flat h 1
++  add flat flat a
++  shr flat flat 1
++  and b bottom 255
++  shr br bottom 8
++  add box h b
++  add box box br
++  shr box box 2
++  select.eq a vertical 0 flat box
++  sub inverse 255 a
++  mul base base inverse
++  mul other over a
++  add base base other
++  add base base 128
++  shr tmp base 8
++  add base base tmp
++  shr base base 8
++  return ok
++end
++
++private proc overlay_chroma10_row in base:word over:word top:word bottom:word vertical:word ok = err =
++  locals a:word ar:word b:word br:word h:word flat:word box:word inverse:word other:word tmp:word
++  and a top 1023
++  shr ar top 16
++  and ar ar 1023
++  add h a ar
++  shr flat h 1
++  add flat flat a
++  shr flat flat 1
++  and b bottom 1023
++  shr br bottom 16
++  and br br 1023
++  add box h b
++  add box box br
++  shr box box 2
++  select.eq a vertical 0 flat box
++  sub inverse 1023 a
++  mul base base inverse
++  mul other over a
++  add base base other
++  shr tmp base 10
++  add base base tmp
++  add base base 1
++  shr base base 10
++  return ok
++end
++
++private map overlay_uv8 zip u8 u8 u16le u16le to u8 overlay_chroma8_row with word
++private map overlay_uv10 zip u16le u16le u32le u32le to u16le overlay_chroma10_row with word
++
++proc overlay_subsampled in dst:mutbytes main:bytes src:bytes top:bytes bottom:bytes step:word vertical:word ok = err =
++  locals written?:word
++  eq step 1 -> byte wide
++byte: call overlay_uv8 main src top bottom dst vertical written ?
++  return ok
++wide: call overlay_uv10 main src top bottom dst vertical written ?
++  return ok
++end
++
++private proc overlay_alpha8 in d:word a:word ok = err =
++  locals v:word high:word
++  sub v 255 d
++  mul v v a
++  add v v 128
++  shr high v 8
++  add v v high
++  shr v v 8
++  add d d v
++  return ok
++end
++
++private proc overlay_alpha10 in d:word a:word ok = err =
++  locals v:word high:word
++  sub v 1023 d
++  mul v v a
++  shr high v 10
++  add v v high
++  add v v 1
++  shr v v 10
++  add d d v
++  return ok
++end
++
++private map overlay_a8 zip u8 u8 to u8 overlay_alpha8
++private map overlay_a10le zip u16le u16le to u16le overlay_alpha10
++private map overlay_a10be zip u16be u16be to u16be overlay_alpha10
++
++proc overlay_alpha_linear in dst:mutbytes main:bytes src:bytes step:word big:word ok = err =
++  locals written?:word
++  eq step 1 -> byte wide
++byte: call overlay_a8 main src dst written ?
++  return ok
++wide: eq big 0 -> little big_endian
++little: call overlay_a10le main src dst written ?
++  return ok
++big_endian: call overlay_a10be main src dst written ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/overlay/overlay_adapter.h b/ports/ffmpeg/avfilter/overlay/overlay_adapter.h
+new file mode 100644
+index 000000000..b08dd387e
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/overlay_adapter.h
+@@ -0,0 +1,254 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <stdatomic.h>
++#include "libavutil/thread.h"
++#include VIVE_OVERLAY_BODY
++#define VIVE_PLANE_ROWS vive_overlay_plane_rows
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_filter_view.h>
++
++typedef struct OverlayAxis {
++    uint64_t src, dst, count;
++} OverlayAxis;
++
++typedef struct OverlayComponent {
++    OverlayAxis x, y;
++    int plane, target, offset, dstep, hsub, vsub, kind;
++} OverlayComponent;
++
++typedef struct OverlayRows {
++    VivePlaneView src[4], dst[4];
++    OverlayComponent component[4];
++    int components, first, stop;
++    int step, big, has_alpha, dst_straight, src_straight;
++    int smap, dmap, sstep, dstep;
++    const uint8_t *opacity;
++    bool (*packed)(uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t, int, int);
++    int src_width, dst_width;
++    atomic_int error;
++} OverlayRows;
++
++static uint8_t overlay_opacity[256 * 256];
++static AVOnce overlay_opacity_once = AV_ONCE_INIT;
++static bool overlay_opacity_ready;
++
++static void overlay_init_opacity(void)
++{
++    overlay_opacity_ready = vive_overlay_opacity_table(overlay_opacity, sizeof(overlay_opacity));
++}
++
++/* Negotiation fixes the strides and alpha modes for a whole frame. Keeping
++ * them constant here also lets the checked worker discard the other paths. */
++#define PACKED_ROW(name, has_alpha, main_straight, over_straight) \
++static bool name(uint8_t *dst, size_t dw, const uint8_t *src, size_t sw, const uint8_t *table, size_t n, int dmap, int smap) \
++{ \
++    return vive_overlay_packed(dst, dw, src, sw, table, table ? sizeof(overlay_opacity) : 0, n, has_alpha ? 4 : 3, 4, \
++                               dmap, smap, has_alpha, main_straight, over_straight); \
++}
++PACKED_ROW(overlay_rgb_p, 0, 0, 0)
++PACKED_ROW(overlay_rgb_s, 0, 0, 1)
++PACKED_ROW(overlay_rgba_pp, 1, 0, 0)
++PACKED_ROW(overlay_rgba_ps, 1, 0, 1)
++PACKED_ROW(overlay_rgba_sp, 1, 1, 0)
++PACKED_ROW(overlay_rgba_ss, 1, 1, 1)
++#undef PACKED_ROW
++
++static int overlay_map(const uint8_t map[4])
++{
++    return map[R] | map[G] << 2 | map[B] << 4 | (map[A] & 3) << 6;
++}
++
++static bool overlay_planes(VivePlaneView planes[4], const AVFrame *frame, bool output, bool *serial)
++{
++    const ptrdiff_t unit[4] = { 1, 1, 1, 1 };
++    size_t heights[4];
++    if (av_image_fill_plane_sizes(heights, frame->format, frame->height, unit) < 0)
++        return false;
++    for (int p = 0; p < 4 && heights[p]; p++) {
++        int width = av_image_get_linesize(frame->format, frame->width, p);
++        if (width <= 0 || !ff_vive_project_plane(&planes[p], frame, p, width, heights[p],
++                    output ? VIVE_PLANE_SERIAL_WRITE : VIVE_PLANE_READ))
++            return false;
++        if (output && heights[p] > 1 && llabs((int64_t)frame->linesize[p]) < width)
++            *serial = true;
++    }
++    return true;
++}
++
++static uint8_t *overlay_row(const VivePlaneView *plane, size_t y, size_t offset)
++{
++    return plane->top + (int64_t)y * plane->stride + offset;
++}
++
++static bool overlay_axes(OverlayComponent *c, const AVFrame *dst, const AVFrame *src, int x, int y)
++{
++    return vive_overlay_axis(AV_CEIL_RSHIFT(dst->width, c->hsub), AV_CEIL_RSHIFT(src->width, c->hsub),
++                             (int64_t)(x >> c->hsub), &c->x.src, &c->x.dst, &c->x.count) &&
++           vive_overlay_axis(AV_CEIL_RSHIFT(dst->height, c->vsub), AV_CEIL_RSHIFT(src->height, c->vsub),
++                             (int64_t)(y >> c->vsub), &c->y.src, &c->y.dst, &c->y.count);
++}
++
++static bool overlay_plane_line(OverlayContext *s, const OverlayRows *w, const OverlayComponent *c,
++                               size_t sy, size_t dy)
++{
++    const VivePlaneView *sp = &w->src[c->plane], *dp = &w->dst[c->target];
++    const VivePlaneView *ap = &w->src[3], *da = &w->dst[3];
++    const size_t npix = c->x.count;
++    const size_t sx = c->x.src, dx = c->x.dst;
++    size_t ao = (sx << c->hsub) * w->step, dao = (dx << c->hsub) * w->step;
++    size_t so = sx * w->step, dest = dx * c->dstep + c->offset;
++    const size_t ay = sy << c->vsub, day = dy << c->vsub;
++    const bool below = c->vsub && sy + 1 < sp->rows;
++    const bool dbelow = below && w->dst_straight && day + 1 < da->rows;
++    const size_t hpairs = c->hsub ? FFMIN(npix, AV_CEIL_RSHIFT(w->src_width, 1) - sx - 1) : 0;
++    const size_t dhpairs = FFMIN(hpairs, (w->dst_width - (dx << c->hsub)) >> 1);
++    uint8_t *d = overlay_row(dp, dy, dest), *src = overlay_row(sp, sy, so);
++    uint8_t *a = overlay_row(ap, ay, ao), *lower = below ? overlay_row(ap, ay + 1, ao) : a;
++    uint8_t *main_a = w->dst_straight ? overlay_row(da, day, dao) : NULL;
++    uint8_t *main_lo = dbelow ? overlay_row(da, day + 1, dao) : main_a;
++    size_t n = 0;
++    if (w->step == 1 && w->src_straight && !w->has_alpha &&
++        (!c->vsub || below) && s->blend_row[c->plane]) {
++        /* The chroma routines leave at least one column for the edge rule. */
++        n = s->blend_row[c->plane](d, NULL, src, a, npix, ap->stride);
++        if (n == npix)
++            return true;
++    }
++    if (!n && npix >= 32 && c->dstep == w->step && w->src_straight && !w->dst_straight &&
++        (!c->hsub || !w->big)) {
++        uint8_t main[1024];
++        size_t size = (c->hsub ? hpairs : npix) * w->step;
++        for (size_t pos = 0; pos < size;) {
++            size_t bytes = FFMIN(sizeof(main), size - pos);
++            memcpy(main, d + pos, bytes);
++            if (c->hsub ? !vive_overlay_subsampled(d + pos, bytes, main, bytes, src + pos, bytes,
++                              a + 2 * pos, 2 * bytes, lower + 2 * pos, 2 * bytes, w->step, below)
++                        : !vive_overlay_linear(d + pos, bytes, main, bytes, src + pos, bytes,
++                              a + pos, bytes, w->step, w->big))
++                return false;
++            pos += bytes;
++        }
++        n = size / w->step;
++        if (n == npix)
++            return true;
++    }
++    size_t skip = n * w->step << c->hsub;
++    return vive_overlay_planar(d + n * c->dstep, dp->width - dest - n * c->dstep,
++                  src + n * w->step, sp->width - so - n * w->step,
++                  a + skip, ap->width - ao - skip, lower + skip, ap->width - ao - skip,
++                  main_a, main_a ? da->width - dao : 0, main_lo, main_a ? da->width - dao : 0,
++                  w->opacity, w->opacity ? sizeof(overlay_opacity) : 0,
++                  npix - n, c->dstep, w->step, w->big, c->hsub, hpairs > n ? hpairs - n : 0,
++                  below, dhpairs, dbelow, c->kind, w->dst_straight, w->src_straight);
++}
++
++static bool overlay_alpha_line(uint8_t *dst, const uint8_t *src, size_t size, const OverlayRows *w)
++{
++    uint8_t main[1024];
++    if (size < 32)
++        return vive_overlay_alpha(dst, size, src, size, size, w->step, w->big);
++    for (size_t pos = 0; pos < size;) {
++        size_t bytes = FFMIN(sizeof(main), size - pos);
++        memcpy(main, dst + pos, bytes);
++        if (!vive_overlay_alpha_linear(dst + pos, bytes, main, bytes, src + pos, bytes, w->step, w->big))
++            return false;
++        pos += bytes;
++    }
++    return true;
++}
++
++static int overlay_slices(AVFilterContext *ctx, void *arg, int job, int jobs)
++{
++    OverlayRows *w = arg;
++    for (int p = w->first; p < w->stop; p++) {
++        const OverlayComponent *c = &w->component[p];
++        uint64_t first, stop;
++        if (!c->x.count || !c->y.count)
++            continue;
++        if (!vive_overlay_partition(c->y.count, job, jobs, &first, &stop))
++            goto invalid;
++        for (uint64_t i = first; i < stop; i++) {
++            const size_t sy = c->y.src + i, dy = c->y.dst + i;
++            if (c->kind < 2) {
++                if (!overlay_plane_line(ctx->priv, w, c, sy, dy))
++                    goto invalid;
++            } else {
++                const bool packed = c->kind == 2;
++                size_t sw = c->x.count * (packed ? w->sstep : w->step);
++                size_t dw = c->x.count * (packed ? w->dstep : w->step);
++                uint8_t *src = overlay_row(&w->src[c->plane], sy, c->x.src * (packed ? w->sstep : w->step));
++                uint8_t *dst = overlay_row(&w->dst[c->target], dy, c->x.dst * (packed ? w->dstep : w->step));
++                if (packed ? !w->packed(dst, dw, src, sw, w->opacity, c->x.count, w->dmap, w->smap)
++                           : !overlay_alpha_line(dst, src, dw, w))
++                    goto invalid;
++            }
++        }
++    }
++    return 0;
++invalid:
++    atomic_store_explicit(&w->error, AVERROR_INVALIDDATA, memory_order_relaxed);
++    return AVERROR_INVALIDDATA;
++}
++
++static int overlay_checked(AVFilterContext *ctx, AVFrame *dst, const AVFrame *src)
++{
++    OverlayContext *s = ctx->priv;
++    const AVPixFmtDescriptor *desc = s->main_desc;
++    const bool rgb = desc->flags & AV_PIX_FMT_FLAG_RGB;
++    const bool packed = rgb && !(desc->flags & AV_PIX_FMT_FLAG_PLANAR);
++    OverlayRows w = { .step = desc->comp[0].depth > 8 ? 2 : 1,
++                      .big = !!(desc->flags & AV_PIX_FMT_FLAG_BE), .has_alpha = s->main_has_alpha,
++                      .src_straight = ctx->inputs[OVERLAY]->alpha_mode != AVALPHA_MODE_PREMULTIPLIED,
++                      .dst_straight = s->main_has_alpha && ctx->inputs[MAIN]->alpha_mode != AVALPHA_MODE_PREMULTIPLIED,
++                      .src_width = src->width, .dst_width = dst->width };
++    bool serial = false;
++    w.component[0] = (OverlayComponent){ .dstep = desc->comp[0].step, .kind = packed ? 2 : 0 };
++    if (!overlay_axes(&w.component[0], dst, src, s->x, s->y))
++        return AVERROR_INVALIDDATA;
++    if (!w.component[0].x.count || !w.component[0].y.count)
++        return 0;
++    if (!overlay_planes(w.src, src, false, &serial) || !overlay_planes(w.dst, dst, true, &serial))
++        return AVERROR_INVALIDDATA;
++    if (w.step == 1 && w.dst_straight && w.component[0].x.count * w.component[0].y.count >= sizeof(overlay_opacity)) {
++        ff_thread_once(&overlay_opacity_once, overlay_init_opacity);
++        if (!overlay_opacity_ready)
++            return AVERROR_BUG;
++        w.opacity = overlay_opacity;
++    }
++    if (packed) {
++        w.packed = !w.has_alpha ? (w.src_straight ? overlay_rgb_s : overlay_rgb_p) :
++                   w.dst_straight ? (w.src_straight ? overlay_rgba_ss : overlay_rgba_sp) :
++                                    (w.src_straight ? overlay_rgba_ps : overlay_rgba_pp);
++        w.dmap = overlay_map(s->main_rgba_map);
++        w.smap = overlay_map(s->overlay_rgba_map);
++        w.dstep = s->main_pix_step[0];
++        w.sstep = s->overlay_pix_step[0];
++        w.components = 1;
++    } else {
++        init_slice_fn(ctx);
++        for (int i = 1; i < 3; i++) {
++            const AVComponentDescriptor *comp = &desc->comp[rgb ? (i + 1) % 3 : i];
++            w.component[i] = (OverlayComponent){ .plane = i, .target = comp->plane, .offset = comp->offset,
++                                                 .dstep = comp->step, .hsub = s->hsub, .vsub = s->vsub,
++                                                 .kind = rgb ? 0 : 1 };
++            if (!overlay_axes(&w.component[i], dst, src, s->x, s->y))
++                return AVERROR_INVALIDDATA;
++        }
++        w.components = 3;
++        w.component[3] = w.component[0];
++        w.component[3].plane = w.component[3].target = 3;
++        w.component[3].kind = 3;
++    }
++    atomic_init(&w.error, 0);
++    w.stop = w.components;
++    int jobs = serial ? 1 : FFMIN(w.component[0].y.count, ff_filter_get_nb_threads(ctx));
++    for (;;) {
++        int ret = ff_filter_execute(ctx, overlay_slices, &w, NULL, jobs);
++        if (ret < 0 || (ret = atomic_load_explicit(&w.error, memory_order_relaxed)) < 0)
++            return ret;
++        if (w.stop != 3 || !w.has_alpha)
++            return 0;
++        /* No color reader can observe an alpha row already changed by another job. */
++        w.first = 3;
++        w.stop = 4;
++    }
++}
+diff --git a/ports/ffmpeg/avfilter/overlay/packed.vive b/ports/ffmpeg/avfilter/overlay/packed.vive
+new file mode 100644
+index 000000000..6b2bf00fc
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/packed.vive
+@@ -0,0 +1,130 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import blend.vive
++
++# Each halfword holds one color channel. Its weighted sum (including bias)
++# stays below 65536, so independent byte pairs can share a machine operation.
++private proc overlay_pair in d:word s:word a:word inverse:word straight:word value?:word ok = value err =
++  locals other:word high:word carry:word
++  and d d 0x00ff00ff
++  and s s 0x00ff00ff
++  mul d d inverse
++  eq straight 0 -> divide weighted
++weighted: mul other s a
++  add d d other
++divide: add d d 0x00800080
++  shr high d 8
++  and high high 0x00ff00ff
++  add d d high
++  shr d d 8
++  and d d 0x00ff00ff
++  eq straight 0 -> saturate done
++saturate: add d d s
++  and carry d 0x01000100
++  shr carry carry 8
++  mul carry carry 255
++  or d d carry
++done: and value d 0x00ff00ff
++  return ok
++end
++
++# The foreground always has four bytes. FFmpeg maps the channel offsets for
++# each negotiated format. Preserve the unused byte of a four-byte RGB output.
++proc overlay_packed in dst:mutbytes src:bytes table:bytes count:word dstep:word sstep:word dmap:word smap:word has_alpha:word dst_straight:word src_straight:word ok = err =
++  locals swap:word i:word dp:word sp:word sr:word sg:word sb:word sa:word dr:word dg:word db:word da:word mask:word d:word s:word a:word dest_a:word effective?:word inv:word r:word g:word b:word aligned:word low?:word high?:word other_d:word other_s:word value:word updated?:word
++  and sr smap 3
++  shr sg smap 2
++  and sg sg 3
++  shr sb smap 4
++  and sb sb 3
++  shr sa smap 6
++  and dr dmap 3
++  shr dg dmap 2
++  and dg dg 3
++  shr db dmap 4
++  and db db 3
++  shr da dmap 6
++  shl sr sr 3
++  shl sg sg 3
++  shl sb sb 3
++  shl sa sa 3
++  shl dr dr 3
++  shl dg dg 3
++  shl db db 3
++  shl da da 3
++  shl mask 255 da
++  xor swap dmap smap
++  set i 0
++  set dp 0
++  set sp 0
++next: lt i count else finish
++  bytes.read s src sp u32le ?
++  shr a s sa
++  and a a 255
++  eq a 0 -> advance get_dst
++get_dst: eq dstep 3 -> read24 read32
++read24: bytes.read d dst dp u24le ?
++  jump blend
++read32: bytes.read d dst dp u32le ?
++blend: shr dest_a d da
++  and dest_a dest_a 255
++  eq dst_straight 0 -> plain unpremultiply
++plain: set effective a
++  jump order
++unpremultiply: call overlay_opacity table a dest_a 255 effective ?
++order: eq swap 0 -> ordered check_swap
++check_swap: eq swap 34 -> swap_rg reorder
++swap_rg: eq da 24 -> swap_rb reorder
++swap_rb: and r s 255
++  shl r r 16
++  shr b s 16
++  and b b 255
++  and aligned s 0xff00ff00
++  or aligned aligned r
++  or aligned aligned b
++  jump color
++ordered: set aligned s
++  jump color
++reorder: shr r s sr
++  shr g s sg
++  shr b s sb
++  and r r 255
++  and g g 255
++  and b b 255
++  shl r r dr
++  shl g g dg
++  shl b b db
++  or aligned r g
++  or aligned aligned b
++color: eq effective 255 -> copy combine
++copy: set value aligned
++  jump alpha
++combine: sub inv 255 effective
++  shr other_d d 8
++  shr other_s aligned 8
++  call overlay_pair d aligned effective inv src_straight low ?
++  call overlay_pair other_d other_s effective inv src_straight high ?
++  shl value high 8
++  or value value low
++  drop high
++  drop low
++alpha: eq has_alpha 0 -> preserve_alpha update_alpha
++update_alpha: call overlay_value dest_a a a effective 3 1 255 updated ?
++  shl r updated da
++  drop updated
++  jump store
++preserve_alpha: shl r dest_a da
++store: xor g mask 0xffffffff
++  and value value g
++  or value value r
++  eq dstep 3 -> write24 write32
++write24: and value value 0xffffff
++  bytes.write dst dp u24le value ?
++  jump stored
++write32: bytes.write dst dp u32le value ?
++stored: drop effective
++advance: add dp dp dstep
++  add sp sp sstep
++  add i i 1
++  jump next
++finish: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/overlay/planar.vive b/ports/ffmpeg/avfilter/overlay/planar.vive
+new file mode 100644
+index 000000000..41b190cbb
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/overlay/planar.vive
+@@ -0,0 +1,94 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/plane_samples.vive
++import blend.vive
++
++# Where both neighbors exist, 4:2:0 uses their four-sample box. The one-axis
++# edge rule weights the current sample again, as does FFmpeg's 4:2:2 kernel.
++private proc overlay_sample_alpha in row:bytes lower:bytes at:word step:word big:word horizontal:word vertical:word value?:word ok = value err =
++  locals center?:word right?:word low?:word diagonal?:word next:word h:word v:word
++  call plane_read_component row at step big center ?
++  set h center
++  set v center
++  add next at step
++  eq horizontal 0 -> below get_right
++get_right: call plane_read_component row next step big right ?
++  add h center right
++  drop right
++  eq vertical 0 -> horizontal_only four
++four: call plane_read_component lower at step big low ?
++  call plane_read_component lower next step big diagonal ?
++  add h h low
++  add h h diagonal
++  shr value h 2
++  return ok
++horizontal_only: shr h h 1
++below: eq vertical 0 -> combine get_low
++get_low: call plane_read_component lower at step big low ?
++  add v center low
++  shr v v 1
++combine: add h h v
++  shr value h 1
++  return ok
++end
++
++proc overlay_planar in dst:mutbytes src:bytes alpha:bytes lower:bytes main_alpha:bytes main_lower:bytes table:bytes count:word dstep:word step:word big:word hsub:word hpairs:word vpairs:word dhpairs:word dvpairs:word kind:word dst_straight:word src_straight:word ok = err =
++  locals maximum:word i:word at:word sat:word dat:word astep:word hp:word dh:word a?:word da?:word d?:word s?:word effective?:word pixel?:word
++  select.eq maximum step 1 255 1023
++  shl astep step hsub
++  set i 0
++  set at 0
++  set sat 0
++  set dat 0
++next: lt i count else done
++  select.lt hp i hpairs 1 0
++  call overlay_sample_alpha alpha lower at step big hp vpairs a ?
++  eq dst_straight 0 -> unadjusted adjust
++adjust: select.lt dh i dhpairs 1 0
++  call overlay_sample_alpha main_alpha main_lower at step big dh dvpairs da ?
++  call overlay_opacity table a da maximum effective ?
++  drop da
++  jump blend
++unadjusted: set effective a
++blend: call plane_read_component dst dat step big d ?
++  call plane_read_component src sat step big s ?
++  call overlay_value d s a effective kind src_straight maximum pixel ?
++  call plane_write_component dst dat step big pixel ?
++  drop d
++  drop s
++  drop a
++  drop effective
++  drop pixel
++  add i i 1
++  add at at astep
++  add sat sat step
++  add dat dat dstep
++  jump next
++done: return ok
++end
++
++# The endpoint cases equal the ordinary alpha equation, including a transparent
++# or opaque destination. The color-only normalization cancels out here.
++proc overlay_alpha in dst:mutbytes src:bytes width:word step:word big:word ok = err =
++  locals at:word maximum:word d?:word a?:word inv:word product:word high:word value:word rem:word
++  select.eq maximum step 1 255 1023
++  set at 0
++next: lt at width else done
++  call plane_read_component dst at step big d ?
++  call plane_read_component src at step big a ?
++  sub inv maximum d
++  mul product inv a
++  eq step 1 -> narrow wide
++narrow: add product product 128
++  shr high product 8
++  add product product high
++  shr value product 8
++  jump store
++wide: divmod value rem product 1023 ?
++store: add value value d
++  call plane_write_component dst at step big value ?
++  drop d
++  drop a
++  add at at step
++  jump next
++done: return ok
++end

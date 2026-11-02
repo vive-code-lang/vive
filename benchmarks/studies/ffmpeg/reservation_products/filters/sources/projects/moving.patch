@@ -1,0 +1,871 @@
+diff --git a/ports/ffmpeg/avfilter/testsrc/colors.vive b/ports/ffmpeg/avfilter/testsrc/colors.vive
+new file mode 100644
+index 000000000..7aee68f98
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/colors.vive
+@@ -0,0 +1,138 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../avutil/time/time.vive
++
++# The FFmpeg ABI owns the handle until checked code caches, transfers or frees it.
++resource ColorFrame address:word
++
++private foreign trusted nounwind proc start c ff_vive_colors_start in ctx:word width:word height:word once:word num:word den:word pts:word count:word ok = err =
++private foreign trusted nounwind proc publish_config c ff_vive_colors_configured in link:word width:word height:word ok = err =
++private foreign trusted nounwind proc wanted c ff_vive_colors_wanted in ctx:word yes?:word ok = yes err =
++private foreign trusted nounwind proc end_output c ff_vive_colors_end in ctx:word status:word pts:word ok = err =
++private foreign trusted nounwind proc drop_cache c ff_vive_colors_drop_cache in ctx:word ok = err =
++private foreign trusted nounwind proc drop_lut c ff_vive_colors_drop_lut in ctx:word ok = err =
++private foreign trusted nounwind proc reset_done c ff_vive_colors_reset in ctx:word ok = err =
++private foreign trusted nounwind proc new_frame c ff_vive_colors_get_frame in ctx:word raw?:word ok = raw err =
++private foreign trusted nounwind proc store_cache c ff_vive_colors_store_cache in ctx:word frame:word ok = err =
++private foreign trusted nounwind proc clone_frame c ff_vive_colors_clone in source:word raw?:word ok = raw err =
++private foreign trusted nounwind proc release_frame c ff_vive_colors_free in raw:word ok = err =
++private foreign trusted nounwind proc fill_frame c ff_vive_colors_fill in ctx:word raw:word ok = err =
++private foreign trusted nounwind proc flags c ff_vive_colors_flags in raw:word value?:word ok = value err =
++private foreign trusted nounwind proc stamp c ff_vive_colors_stamp in ctx:word raw:word pts:word duration:word value:word picture:word ok = err =
++private foreign trusted nounwind proc advance c ff_vive_colors_advance in ctx:word pts:word count:word ok = err =
++private foreign trusted nounwind proc advance_limit c ff_vive_colors_advance_limit in ctx:word count:word ok = err =
++private foreign trusted nounwind proc send_frame c ff_vive_colors_send in ctx:word raw:word status?:word ok = status err =
++
++proc colors_config in link:word width:word height:word ok = err =
++  call publish_config link width height ?
++  return ok
++end
++
++proc colors_uninit in ctx:word ok = err =
++  call drop_cache ctx ?
++  call drop_lut ctx ?
++  return ok
++end
++
++private proc cache in frame:ColorFrame ctx:word ok ctx err ctx
++  locals raw:word
++  unpack frame raw
++  call store_cache ctx raw ?
++  return ok
++end
++
++private proc emit in frame:ColorFrame ctx:word result?:word ok ctx result err ctx
++  locals raw:word
++  unpack frame raw
++  call send_frame ctx raw result ?
++  return ok
++end
++
++private proc discard in frame:ColorFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call release_frame raw -> done done
++done: return ok
++end
++
++# Stamp before painting a fresh frame. Advance both counters before transferring it,
++# including when the downstream queue returns a negative AVERROR.
++private proc deliver in frame:ColorFrame raw:word ctx:word pts:word count:word once:word key_flag:word interlaced:word picture:word bug:word result?:word ok raw ctx pts count once key_flag interlaced picture bug result err raw ctx pts count once key_flag interlaced picture bug
++  locals old?:word value:word clear:word next_pts:word next_count:word
++  call flags raw old else cleanup
++  or value old key_flag
++  drop old
++  xor clear interlaced 0xffffffff
++  and value value clear
++  call stamp ctx raw pts 1 value picture else cleanup
++  eq once 0 -> paint tick
++paint: call fill_frame ctx raw else cleanup
++tick: add next_count count 1
++  and next_count next_count 0xffffffff
++  eq pts 0x7fffffffffffffff -> limit ordinary
++ordinary: add next_pts pts 1
++  call advance ctx next_pts next_count else cleanup
++  jump transfer
++limit: call advance_limit ctx next_count else cleanup
++transfer: call emit frame ctx result ?
++  return ok
++cleanup: call discard frame -> failed failed
++failed: set result bug
++  return ok
++end
++
++proc colors_activate in ctx:word pts:word count:word duration:word num:word den:word once:word reset:word cached:word idle:word nomem:word eof:word key_flag:word interlaced:word picture:word bug:word result?:word ok = result err =
++  locals want?:word sign:word micros?:word current:word raw?:word token:word frame:ColorFrame fresh?:word cache_token:word acquired:ColorFrame
++  call wanted ctx want ?
++  eq want 0 -> not_ready duration_sign
++duration_sign: shr sign duration 63
++  eq sign 0 else choose
++  call av_rescale_q_rnd pts num den 1 1000000 5 micros else choose
++  shr sign micros 63
++  eq sign 0 else still_running
++  le duration micros -> eof_reached still_running
++still_running: drop micros
++  jump choose
++eof_reached: call end_output ctx eof pts ?
++  set result 0
++  return ok
++choose: eq once 0 -> uncached cached_state
++cached_state: set current cached
++  eq reset 0 -> has_cache invalidate
++invalidate: call drop_cache ctx ?
++  call reset_done ctx ?
++  set current 0
++has_cache: eq current 0 -> allocate_cache clone
++allocate_cache: call new_frame ctx fresh else exhausted
++  set current fresh
++  set cache_token fresh
++  pack acquired cache_token
++  call cache acquired ctx ?
++  drop fresh
++  call fill_frame ctx current else bad_cache
++clone: call clone_frame current raw else exhausted
++  jump acquired_frame
++uncached: call new_frame ctx raw else exhausted
++acquired_frame: set token raw
++  pack frame token
++  call deliver frame raw ctx pts count once key_flag interlaced picture bug result ?
++  return ok
++bad_cache: call drop_cache ctx ?
++  set result bug
++  return ok
++not_ready: set result idle
++  return ok
++exhausted: set result nomem
++  return ok
++end
++
++# The color bars take their configured geometry from the size option.
++proc bars_init in ctx:word width:word height:word rate_num:word rate_den:word ok = err =
++  call start ctx width height 1 rate_den rate_num 0 0 ?
++  return ok
++end
++
++# Uncached sources get a distinct owned frame on every request.
++proc colors_uncached_init in ctx:word width:word height:word rate_num:word rate_den:word ok = err =
++  call start ctx width height 0 rate_den rate_num 0 0 ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/testsrc/colors_adapter.h b/ports/ffmpeg/avfilter/testsrc/colors_adapter.h
+new file mode 100644
+index 000000000..d0b320ae0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/colors_adapter.h
+@@ -0,0 +1,175 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_COLOR_SOURCE_ADAPTER_H
++#define VIVE_COLOR_SOURCE_ADAPTER_H
++#include "vive_testsrc.h"
++
++typedef void (*ColorFill)(AVFilterContext *, AVFrame *);
++
++typedef struct ColorInit {
++    AVFilterContext *ctx;
++    ColorFill fill;
++} ColorInit;
++
++static av_cold int colors_draw_once_init(AVFilterContext *ctx, ColorFill fill)
++{
++    TestSourceContext *test = ctx->priv;
++    ColorInit record = { ctx, fill };
++    return vive_bars_init((uintptr_t)&record, test->w, test->h, test->frame_rate.num,
++                           test->frame_rate.den) ? 0 : AVERROR_BUG;
++}
++
++static AVFilterContext *color_context(uint64_t raw) { return (AVFilterContext *)(uintptr_t)raw; }
++static AVFrame *color_frame(uint64_t raw) { return (AVFrame *)(uintptr_t)raw; }
++
++bool ff_vive_colors_start(uint64_t raw, uint64_t w, uint64_t h, uint64_t once, uint64_t num, uint64_t den,
++                         uint64_t pts, uint64_t count)
++{
++    ColorInit *init = (ColorInit *)(uintptr_t)raw;
++    AVFilterContext *ctx = init->ctx;
++    TestSourceContext *s = ctx->priv;
++    s->w = w; s->h = h; s->draw_once = once; s->fill_picture_fn = init->fill;
++    s->time_base = (AVRational){ num, den }; s->pts = pts; s->nb_frame = count;
++    av_log(ctx, AV_LOG_VERBOSE, "size:%dx%d rate:%d/%d duration:%f sar:%d/%d\n",
++           s->w, s->h, s->frame_rate.num, s->frame_rate.den,
++           s->duration < 0 ? -1 : (double)s->duration/1000000, s->sar.num, s->sar.den);
++    return true;
++}
++
++bool ff_vive_colors_configured(uint64_t raw, uint64_t w, uint64_t h)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)raw;
++    TestSourceContext *s = link->src->priv;
++    link->w = w; link->h = h; link->sample_aspect_ratio = s->sar;
++    ff_filter_link(link)->frame_rate = s->frame_rate;
++    link->time_base = s->time_base;
++    return true;
++}
++
++bool ff_vive_colors_wanted(uint64_t raw, uint64_t *yes)
++{
++    *yes = ff_outlink_frame_wanted(color_context(raw)->outputs[0]);
++    return true;
++}
++
++bool ff_vive_colors_end(uint64_t raw, uint64_t status, uint64_t pts)
++{
++    ff_outlink_set_status(color_context(raw)->outputs[0], (int)status, (int64_t)pts);
++    return true;
++}
++
++bool ff_vive_colors_drop_cache(uint64_t raw)
++{
++    TestSourceContext *s = color_context(raw)->priv;
++    av_frame_free(&s->picref);
++    return true;
++}
++
++bool ff_vive_colors_drop_lut(uint64_t raw)
++{
++    TestSourceContext *s = color_context(raw)->priv;
++    av_freep(&s->lut);
++    return true;
++}
++
++bool ff_vive_colors_reset(uint64_t raw)
++{
++    TestSourceContext *s = color_context(raw)->priv;
++    s->draw_once_reset = 0;
++    return true;
++}
++
++bool ff_vive_colors_get_frame(uint64_t raw, uint64_t *out)
++{
++    AVFilterContext *ctx = color_context(raw);
++    TestSourceContext *s = ctx->priv;
++    AVFrame *frame = ff_get_video_buffer(ctx->outputs[0], s->w, s->h);
++    *out = (uintptr_t)frame;
++    return frame != NULL;
++}
++
++bool ff_vive_colors_store_cache(uint64_t raw, uint64_t frame)
++{
++    TestSourceContext *s = color_context(raw)->priv;
++    s->picref = color_frame(frame);
++    return true;
++}
++
++bool ff_vive_colors_clone(uint64_t raw, uint64_t *out)
++{
++    AVFrame *frame = av_frame_clone(color_frame(raw));
++    *out = (uintptr_t)frame;
++    return frame != NULL;
++}
++
++bool ff_vive_colors_free(uint64_t raw)
++{
++    AVFrame *frame = color_frame(raw);
++    av_frame_free(&frame);
++    return true;
++}
++
++bool ff_vive_colors_fill(uint64_t raw, uint64_t frame)
++{
++    AVFilterContext *ctx = color_context(raw);
++    TestSourceContext *s = ctx->priv;
++    s->color_fill_failed = 0;
++    s->fill_picture_fn(ctx, color_frame(frame));
++    return !s->color_fill_failed;
++}
++
++bool ff_vive_colors_flags(uint64_t raw, uint64_t *value)
++{
++    *value = (unsigned)color_frame(raw)->flags;
++    return true;
++}
++
++bool ff_vive_colors_stamp(uint64_t raw, uint64_t handle, uint64_t pts, uint64_t length,
++                         uint64_t flags, uint64_t picture)
++{
++    TestSourceContext *s = color_context(raw)->priv;
++    AVFrame *frame = color_frame(handle);
++    frame->pts = pts; frame->duration = length; frame->flags = flags;
++    frame->pict_type = picture; frame->sample_aspect_ratio = s->sar;
++    return true;
++}
++
++bool ff_vive_colors_advance(uint64_t raw, uint64_t pts, uint64_t count)
++{
++    TestSourceContext *s = color_context(raw)->priv;
++    s->pts = pts; s->nb_frame = count;
++    return true;
++}
++
++/* Preserve the original signed operation at its sole unrepresentable endpoint,
++ * including the fatal signed-overflow behavior when enabled in this TU. */
++bool ff_vive_colors_advance_limit(uint64_t raw, uint64_t count)
++{
++    TestSourceContext *s = color_context(raw)->priv;
++    s->pts++;
++    s->nb_frame = count;
++    return true;
++}
++
++bool ff_vive_colors_send(uint64_t raw, uint64_t frame, uint64_t *status)
++{
++    *status = (int64_t)ff_filter_frame(color_context(raw)->outputs[0], color_frame(frame));
++    return true;
++}
++
++static int colors_activate(AVFilterContext *ctx)
++{
++    TestSourceContext *s = ctx->priv;
++    uint64_t result;
++    return vive_colors_activate((uintptr_t)ctx, s->pts, s->nb_frame, s->duration,
++                                s->time_base.num, s->time_base.den, s->draw_once,
++                                s->draw_once_reset, (uintptr_t)s->picref, FFERROR_NOT_READY,
++                                AVERROR(ENOMEM), AVERROR_EOF, AV_FRAME_FLAG_KEY,
++                                AV_FRAME_FLAG_INTERLACED, AV_PICTURE_TYPE_I, AVERROR_BUG, &result)
++         ? (int)result : AVERROR_BUG;
++}
++
++static av_cold void colors_uninit(AVFilterContext *ctx)
++{
++    av_assert0(vive_colors_uninit((uintptr_t)ctx));
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/testsrc/moving_adapter.h b/ports/ffmpeg/avfilter/testsrc/moving_adapter.h
+new file mode 100644
+index 000000000..57fae71f4
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/moving_adapter.h
+@@ -0,0 +1,60 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MOVING_TESTSRC_ADAPTER_H
++#define VIVE_MOVING_TESTSRC_ADAPTER_H
++#include "vive_moving_testsrc.h"
++
++bool ff_vive_testsrc_quad(uint64_t width, uint64_t height, uint64_t *quad)
++{
++    int w = width, h = height, radius = (w + h) / 4;
++    *quad = (uint32_t)(w * w / 4 + h * h / 4 - radius * radius);
++    return true;
++}
++
++bool ff_vive_testsrc_show_time(uint64_t count, uint64_t num, uint64_t den,
++                               uint64_t decimals, uint64_t *show)
++{
++    AVRational time_base = { num, den };
++    double time = av_q2d(time_base) * (uint32_t)count * ff_exp10(decimals);
++    *show = !(time >= INT_MAX);
++    return true;
++}
++
++bool ff_vive_testsrc_overlapping_copy(uint64_t backing, uint64_t source,
++                                     uint64_t destination, uint64_t length)
++{
++    AVBufferRef *buf = (AVBufferRef *)(uintptr_t)backing;
++    memcpy(buf->data + destination, buf->data + source, length);
++    return true;
++}
++
++static void moving_testsrc_fill(AVFilterContext *ctx, AVFrame *frame)
++{
++    TestSourceContext *test = ctx->priv;
++    AVBufferRef *buf = av_frame_get_plane_buffer(frame, 0);
++    test->color_fill_failed =
++        !buf || !vive_moving_testsrc_paint(buf->data, buf->size, (uintptr_t)buf,
++                                          frame->data[0] - buf->data,
++                                          (int64_t)frame->linesize[0], frame->width, frame->height,
++                                          test->nb_frame, test->time_base.num, test->time_base.den,
++                                          test->nb_decimals);
++}
++
++static av_cold int test_init(AVFilterContext *ctx)
++{
++    TestSourceContext *test = ctx->priv;
++    ColorInit record = { ctx, moving_testsrc_fill };
++    return vive_colors_uncached_init((uintptr_t)&record, test->w, test->h,
++                                    test->frame_rate.num, test->frame_rate.den) ? 0 : AVERROR_BUG;
++}
++
++static int moving_testsrc_config(AVFilterLink *link)
++{
++    TestSourceContext *test = link->src->priv;
++    return vive_colors_config((uintptr_t)link, test->w, test->h) ? 0 : AVERROR_BUG;
++}
++
++static const AVFilterPad moving_testsrc_outputs[] = {
++    { .name = "default", .type = AVMEDIA_TYPE_VIDEO, .config_props = moving_testsrc_config },
++};
++#endif
++
+diff --git a/ports/ffmpeg/avfilter/testsrc/moving_build.py b/ports/ffmpeg/avfilter/testsrc/moving_build.py
+new file mode 100644
+index 000000000..4b1e7020c
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/moving_build.py
+@@ -0,0 +1,21 @@
++"""Build the ordinary registered RGB24 moving test-pattern source."""
++import shutil
++
++from avutil.local_exports import archive_exports
++from .build import HERE
++
++EXPORTS = (
++    ('colors.vive', ('colors_uncached_init', 'colors_config', 'colors_activate', 'colors_uninit'), ('colors.vive',)),
++    ('moving_testsrc.vive', ('moving_testsrc_paint',), ('moving_testsrc.vive',)),
++)
++ROOTS = tuple(root for _, roots, _ in EXPORTS for root in roots)
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('vive_testsrc.h', 'colors_adapter.h', 'vive_moving_testsrc.h', 'moving_adapter.h'):
++        shutil.copyfile(HERE / name, include / name)
++    groups = [(HERE / source, roots, tuple(HERE / grant for grant in grants)) for source, roots, grants in EXPORTS]
++    return archive_exports(out, native, runtime, cc, 'include/vive_moving_testsrc.h', 'libvive_moving_testsrc.a', groups)
++
+diff --git a/ports/ffmpeg/avfilter/testsrc/moving_testsrc.patch b/ports/ffmpeg/avfilter/testsrc/moving_testsrc.patch
+new file mode 100644
+index 000000000..5f26f34a1
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/moving_testsrc.patch
+@@ -0,0 +1,66 @@
++diff --git a/configure b/configure
++index 1759694..0803e6c 100755
++--- a/configure
+++++ b/configure
++@@ -194,2 +194,4 @@ External library support:
++ 
+++  --enable-libvive-moving-testsrc use checked moving RGB24 test pattern [no]
+++
++   Also note that the following help text describes the purpose of the libraries
++@@ -2188,2 +2190,4 @@ FEATURE_LIST="
++ 
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_moving_testsrc"
+++
++ # this list should be kept in linking order
++@@ -7482,2 +7486,4 @@ enabled opengl            && { check_lib opengl GL/glx.h glXGetProcAddress "-lGL
++                              }
+++enabled libvive_moving_testsrc && { require libvive_moving_testsrc vive_moving_testsrc.h "" -lvive_moving_testsrc;
+++                                    avfilter_extralibs="$avfilter_extralibs libvive_moving_testsrc_extralibs"; }
++ enabled omx_rpi           && { test_code cc OMX_Core.h OMX_IndexConfigBrcmVideoRequestIFrame ||
++diff --git a/libavfilter/vsrc_testsrc.c b/libavfilter/vsrc_testsrc.c
++index bfc3491..a5f14df 100644
++--- a/libavfilter/vsrc_testsrc.c
+++++ b/libavfilter/vsrc_testsrc.c
++@@ -68,4 +68,11 @@ typedef struct TestSourceContext {
++     /* only used by testsrc */
++     int nb_decimals;
+++#if CONFIG_LIBVIVE_MOVING_TESTSRC && !(defined(CONFIG_LIBVIVE_TESTSRC_COLORS) && CONFIG_LIBVIVE_TESTSRC_COLORS) \
+++    && !(defined(CONFIG_LIBVIVE_YUVTESTSRC) && CONFIG_LIBVIVE_YUVTESTSRC) \
+++    && !(defined(CONFIG_LIBVIVE_RGBTESTSRC) && CONFIG_LIBVIVE_RGBTESTSRC) \
+++    && !(defined(CONFIG_LIBVIVE_HALDCLUTSRC) && CONFIG_LIBVIVE_HALDCLUTSRC) \
+++    && !(defined(CONFIG_LIBVIVE_UNIFORM_COLOR) && CONFIG_LIBVIVE_UNIFORM_COLOR)
+++    int color_fill_failed;
+++#endif
++ 
++     /* only used by testsrc2 */
++@@ -493,4 +500,9 @@ static const AVOption testsrc_options[] = {
++ AVFILTER_DEFINE_CLASS(testsrc);
++ 
+++#if CONFIG_LIBVIVE_MOVING_TESTSRC
+++#include "colors_adapter.h"
+++#include "moving_adapter.h"
+++#else
+++
++ /**
++  * Fill a rectangle with value val.
++@@ -683,4 +695,6 @@ static av_cold int test_init(AVFilterContext *ctx)
++ }
++ 
+++#endif
+++
++ const FFFilter ff_vsrc_testsrc = {
++     .p.name        = "testsrc",
++@@ -689,7 +703,13 @@ const FFFilter ff_vsrc_testsrc = {
++     .priv_size     = sizeof(TestSourceContext),
++     .init          = test_init,
+++#if CONFIG_LIBVIVE_MOVING_TESTSRC
+++    .uninit        = colors_uninit,
+++    .activate      = colors_activate,
+++    FILTER_OUTPUTS(moving_testsrc_outputs),
+++#else
++     .uninit        = uninit,
++     .activate      = activate,
++     FILTER_OUTPUTS(outputs),
+++#endif
++     FILTER_SINGLE_PIXFMT(AV_PIX_FMT_RGB24),
++ };
+diff --git a/ports/ffmpeg/avfilter/testsrc/moving_testsrc.vive b/ports/ffmpeg/avfilter/testsrc/moving_testsrc.vive
+new file mode 100644
+index 000000000..2638b0f74
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/moving_testsrc.vive
+@@ -0,0 +1,283 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Based on FFmpeg libavfilter/vsrc_testsrc.c by Nicolas George, Stefano Sabatini and Paul B Mahol.
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/byte_ranges.vive
++import ../../avutil/time/time.vive
++
++# The source performs these operations under the caller's native arithmetic environment.
++private foreign trusted nounwind proc native_quad c ff_vive_testsrc_quad in width:word height:word quad?:word ok = quad err =
++private foreign trusted nounwind proc show_time c ff_vive_testsrc_show_time in count:word num:word den:word decimals:word show?:word ok = show err =
++private foreign trusted nounwind proc overlapping_copy c ff_vive_testsrc_overlapping_copy in backing:word source:word destination:word count:word ok = err =
++
++private table digit_masks u8
++  125 96 55 103 106 79 95 97 127 111
++end
++
++# The low-to-high nibbles give x, y, width and height in segment units.
++private table digit_segments u16
++  0x1501 0x1561 0x15c1 0x5110 0x5170 0x5116 0x5176
++end
++
++# Retain a short row's actual prefix; its first unavailable component ends the call.
++private proc row_prefix in origin:word capacity:word pitch:word y:word width:word first?:word span?:word ok = first span err =
++  locals room:word
++  call byte_row_offset origin capacity pitch y 0 0 first ?
++  sub room capacity first
++  le width room -> complete short
++complete: set span width
++  return ok
++short: set span room
++  return ok
++end
++
++private proc rgb in row:mutbytes at:word red:word green:word blue:word ok = err =
++  locals next:word
++  bytes.store row at red ?
++  add next at 1
++  bytes.store row next green ?
++  add next next 1
++  bytes.store row next blue ?
++  return ok
++end
++
++private proc bars_row in row:mutbytes width:word quad:word ok = err =
++  locals x:word at:word color:word rest:word dx:word bits:word sign:word red:word green:word blue:word
++  set x 0
++  set at 0
++  set color 0
++  set rest 0
++  sub dx 1 width
++pixel: lt x width else done
++  and sign quad 0x80000000
++  set bits color
++  eq sign 0 -> store invert
++invert: xor bits bits 7
++store: and red bits 1
++  sub red 0 red
++  and red red 255
++  shr green bits 1
++  and green green 1
++  sub green 0 green
++  and green green 255
++  shr blue bits 2
++  and blue blue 1
++  sub blue 0 blue
++  and blue blue 255
++  call rgb row at red green blue ?
++  add quad quad dx
++  add dx dx 2
++  add x x 1
++  add at at 3
++  add rest rest 8
++  lt rest width -> pixel next_color
++next_color: sub rest rest width
++  add color color 1
++  jump pixel
++done: return ok
++end
++
++private proc bars in pixels:mutbytes origin:word pitch:word width:word height:word ok = err =
++  locals y:word capacity:word active:word first?:word span?:word radius:word q:word term:word dy:word
++  bytes.len capacity pixels
++  mul active width 3
++  le width 46340 else large
++  le height 46340 else large
++  add radius width height
++  shr radius radius 2
++  mul radius radius radius
++  mul q width width
++  shr q q 2
++  mul term height height
++  shr term term 2
++  add q q term
++  sub q q radius
++  jump begin
++large: call native_quad width height q ?
++begin: set y 0
++  sub dy 1 height
++loop: lt y height else done
++  call row_prefix origin capacity pitch y active first span ?
++  call bars_row pixels[first,span] width q ?
++  drop first
++  drop span
++  add q q dy
++  add dy dy 2
++  add y y 1
++  jump loop
++done: return ok
++end
++
++private proc gradient_row in row:mutbytes width:word grad:word ok = err =
++  locals x:word at:word dgrad:word drgrad:word rgrad:word sector:word part:word inv:word
++  divmod dgrad drgrad 1536 width ?
++  set rgrad 0
++  set x 0
++  set at 0
++pixel: lt x width else done
++  divmod sector part grad 256 ?
++  sub inv 255 part
++  eq sector 0 -> red_to_yellow s1
++s1: eq sector 1 -> yellow_to_green s2
++s2: eq sector 2 -> green_to_cyan s3
++s3: eq sector 3 -> cyan_to_blue s4
++s4: eq sector 4 -> blue_to_magenta magenta_to_red
++red_to_yellow: call rgb row at 255 part 0 ?
++  jump advance
++yellow_to_green: call rgb row at inv 255 0 ?
++  jump advance
++green_to_cyan: call rgb row at 0 255 part ?
++  jump advance
++cyan_to_blue: call rgb row at 0 inv 255 ?
++  jump advance
++blue_to_magenta: call rgb row at part 0 255 ?
++  jump advance
++magenta_to_red: call rgb row at 255 0 inv ?
++advance: add grad grad dgrad
++  add rgrad rgrad drgrad
++  lt rgrad 1536 -> phase carry
++carry: add grad grad 1
++  sub rgrad rgrad 1536
++phase: lt grad 1536 -> next wrap
++wrap: sub grad grad 1536
++next: add x x 1
++  add at at 3
++  jump pixel
++done: return ok
++end
++
++private proc repeat_row in pixels:mutbytes backing:word previous:word next:word width:word ok = err =
++  locals gap:word
++  eq previous next -> move direction
++direction: lt previous next -> right left
++right: sub gap next previous
++  jump disjoint
++left: sub gap previous next
++disjoint: lt gap width -> overlap move
++move: call byte_move pixels previous next width ?
++  return ok
++# The original passes partially overlapping rows to memcpy. Enter that same
++# host operation only after both byte windows have been checked in full.
++overlap: call overlapping_copy backing previous next width ?
++  return ok
++end
++
++private proc gradient in pixels:mutbytes backing:word origin:word pitch:word width:word height:word count:word num:word den:word ok = err =
++  locals y:word capacity:word active:word first?:word span?:word copies:word start:word previously:word next?:word quotient:word grad:word rem:word
++  mul start count 256
++  mul start start num
++  and start start 0xffffffff
++  divmod quotient rem start den ?
++  divmod rem grad quotient 1536 ?
++  bytes.len capacity pixels
++  mul active width 3
++  mul y height 3
++  shr y y 2
++  call row_prefix origin capacity pitch y active first span ?
++  call gradient_row pixels[first,span] width grad ?
++  set previously first
++  drop first
++  drop span
++  shr copies height 3
++copy: eq copies 0 -> done another
++another: add y y 1
++  call byte_row_offset origin capacity pitch y 0 active next ?
++  call repeat_row pixels backing previously next active ?
++  set previously next
++  drop next
++  sub copies copies 1
++  jump copy
++done: return ok
++end
++
++private proc rectangle in pixels:mutbytes origin:word pitch:word x:word y:word width:word height:word value:word ok = err =
++  locals capacity:word at?:word left:word length:word line:word remaining:word
++  bytes.len capacity pixels
++  mul left x 3
++  mul length width 3
++  set line y
++  set remaining height
++row: eq remaining 0 -> done fill
++fill: call byte_row_offset origin capacity pitch line left length at ?
++  call byte_fill pixels at length value ?
++  drop at
++  add line line 1
++  sub remaining remaining 1
++  jump row
++done: return ok
++end
++
++private proc digit in pixels:mutbytes origin:word pitch:word x:word y:word size:word value:word ok = err =
++  locals mask:word index:word bit:word segment:word dx:word dy:word width:word height:word
++  mul width size 8
++  mul height size 13
++  call rectangle pixels origin pitch x y width height 0 ?
++  set mask value
++  call digit_masks mask ?
++  set index 0
++loop: lt index 7 else done
++  shr bit mask index
++  and bit bit 1
++  eq bit 0 -> next segment_on
++segment_on: set segment index
++  call digit_segments segment ?
++  and dx segment 15
++  mul dx dx size
++  add dx x dx
++  shr dy segment 4
++  and dy dy 15
++  mul dy dy size
++  add dy y dy
++  shr width segment 8
++  and width width 15
++  mul width width size
++  shr height segment 12
++  mul height height size
++  call rectangle pixels origin pitch dx dy width height 255 ?
++next: add index index 1
++  jump loop
++done: return ok
++end
++
++private proc digits in pixels:mutbytes origin:word pitch:word width:word height:word count:word num:word den:word decimals:word ok = err =
++  locals size:word rem:word tall:word draw?:word scale:word index:word seconds?:word next:word last:word x:word y:word step:word
++  divmod size rem width 80 ?
++  eq size 0 -> done fits
++fits: mul tall size 13
++  le tall height else done
++  call show_time count num den decimals draw ?
++  eq draw 0 -> done scale_time
++scale_time: drop draw
++  set scale 1
++  set index 0
++power: lt index decimals else timestamp
++  mul scale scale 10
++  add index index 1
++  jump power
++timestamp: mul next count num
++  and next next 0xffffffff
++  call av_rescale_rnd next scale den 0 seconds ?
++  mul x size 64
++  sub x width x
++  shr x x 1
++  sub x width x
++  sub y height tall
++  shr y y 1
++  mul step size 8
++  set index 0
++loop: sub x x step
++  divmod next last seconds 10 ?
++  call digit pixels origin pitch x y size last ?
++  set seconds next
++  eq seconds 0 -> done more
++more: add index index 1
++  lt index 8 -> loop done
++done: return ok
++end
++
++proc moving_testsrc_paint in pixels:mutbytes backing:word origin:word pitch:word width:word height:word count:word num:word den:word decimals:word ok = err =
++  call bars pixels origin pitch width height ?
++  call gradient pixels backing origin pitch width height count num den ?
++  call digits pixels origin pitch width height count num den decimals ?
++  return ok
++end
++
+diff --git a/ports/ffmpeg/avfilter/testsrc/vive_moving_testsrc.h b/ports/ffmpeg/avfilter/testsrc/vive_moving_testsrc.h
+new file mode 100644
+index 000000000..f30bb0e4a
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/vive_moving_testsrc.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MOVING_TESTSRC_H
++#define VIVE_MOVING_TESTSRC_H
++#include <stdbool.h>
++#include <stdint.h>
++#include "vive_testsrc.h"
++
++bool vive_colors_uncached_init(uint64_t ctx, uint64_t width, uint64_t height,
++                               uint64_t rate_num, uint64_t rate_den);
++bool vive_moving_testsrc_paint(uint8_t *pixels, uint64_t capacity, uint64_t backing, uint64_t origin,
++                             uint64_t pitch, uint64_t width, uint64_t height,
++                             uint64_t count, uint64_t num, uint64_t den, uint64_t decimals);
++bool ff_vive_testsrc_quad(uint64_t width, uint64_t height, uint64_t *quad);
++bool ff_vive_testsrc_show_time(uint64_t count, uint64_t num, uint64_t den,
++                             uint64_t decimals, uint64_t *show);
++bool ff_vive_testsrc_overlapping_copy(uint64_t backing, uint64_t source,
++                                     uint64_t destination, uint64_t length);
++#endif
++
+diff --git a/ports/ffmpeg/avfilter/testsrc/vive_testsrc.h b/ports/ffmpeg/avfilter/testsrc/vive_testsrc.h
+index 69fe5b4ec..bcc2e7ec0 100644
+--- a/ports/ffmpeg/avfilter/testsrc/vive_testsrc.h
++++ b/ports/ffmpeg/avfilter/testsrc/vive_testsrc.h
+@@ -5,33 +5,35 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+-bool vive_allrgb_row(uint8_t *, size_t, uint64_t);
+-bool vive_allyuv_row(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+-
+-bool vive_allrgb_init(uint64_t, uint64_t, uint64_t);
+-bool vive_allrgb_config(uint64_t, uint64_t, uint64_t);
+-bool vive_allrgb_paint(uint64_t);
+-bool vive_allrgb_uninit(uint64_t);
+-bool vive_allrgb_activate(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++bool vive_colors_config(uint64_t, uint64_t, uint64_t);
++bool vive_colors_uninit(uint64_t);
++bool vive_colors_activate(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ 
+-bool ff_vive_allrgb_start(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool ff_vive_allrgb_configured(uint64_t, uint64_t, uint64_t);
+-bool ff_vive_allrgb_map(uint64_t);
+-bool ff_vive_allrgb_wanted(uint64_t, uint64_t *);
+-bool ff_vive_allrgb_end(uint64_t, uint64_t, uint64_t);
+-bool ff_vive_allrgb_drop_cache(uint64_t);
+-bool ff_vive_allrgb_drop_lut(uint64_t);
+-bool ff_vive_allrgb_reset(uint64_t);
+-bool ff_vive_allrgb_get_frame(uint64_t, uint64_t *);
+-bool ff_vive_allrgb_store_cache(uint64_t, uint64_t);
+-bool ff_vive_allrgb_clone(uint64_t, uint64_t *);
+-bool ff_vive_allrgb_free(uint64_t);
+-bool ff_vive_allrgb_fill(uint64_t, uint64_t);
+-bool ff_vive_allrgb_row_at(uint64_t, uint64_t, uint64_t);
+-bool ff_vive_allrgb_flags(uint64_t, uint64_t *);
+-bool ff_vive_allrgb_stamp(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+-bool ff_vive_allrgb_advance(uint64_t, uint64_t, uint64_t);
+-bool ff_vive_allrgb_advance_limit(uint64_t, uint64_t);
+-bool ff_vive_allrgb_send(uint64_t, uint64_t, uint64_t *);
++bool vive_bars_init(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_smpte_paint(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_smptehd_paint(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_pal75_paint(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_pal100_paint(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_bars_plane(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_bars_space(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_bars_plane(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++
++bool ff_vive_colors_start(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_colors_configured(uint64_t, uint64_t, uint64_t);
++bool ff_vive_colors_wanted(uint64_t, uint64_t *);
++bool ff_vive_colors_end(uint64_t, uint64_t, uint64_t);
++bool ff_vive_colors_drop_cache(uint64_t);
++bool ff_vive_colors_drop_lut(uint64_t);
++bool ff_vive_colors_reset(uint64_t);
++bool ff_vive_colors_get_frame(uint64_t, uint64_t *);
++bool ff_vive_colors_store_cache(uint64_t, uint64_t);
++bool ff_vive_colors_clone(uint64_t, uint64_t *);
++bool ff_vive_colors_free(uint64_t);
++bool ff_vive_colors_fill(uint64_t, uint64_t);
++bool ff_vive_colors_flags(uint64_t, uint64_t *);
++bool ff_vive_colors_stamp(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_colors_advance(uint64_t, uint64_t, uint64_t);
++bool ff_vive_colors_advance_limit(uint64_t, uint64_t);
++bool ff_vive_colors_send(uint64_t, uint64_t, uint64_t *);
+ #endif

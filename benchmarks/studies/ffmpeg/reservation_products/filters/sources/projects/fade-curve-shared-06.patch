@@ -1,0 +1,323 @@
+diff --git a/core/std/signed_arithmetic.vive b/core/std/signed_arithmetic.vive
+index 8886cbcab..22473f682 100644
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -1,4 +1,14 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Unsigned magnitude, including 2^63 for the smallest signed 64-bit word.
++proc i64_magnitude in value:word magnitude?:word ok = magnitude err =
++  locals mask:word
++  sar mask value 63 64
++  xor magnitude value mask
++  sub magnitude magnitude mask
++  return ok
++end
+ 
+ # A sum of different signs always fits. With equal signs, the sum must keep
+ # that sign. Leave the output vacant when the mathematical sum overflows i64.
+@@ -26,6 +36,22 @@ done:
+   return ok
+ end
+ 
++# Clamp subtraction to the signed word range. Only opposite signs can overflow.
++proc i64_saturating_sub in a:word b:word out?:word ok = out err =
++  locals value:word opposite:word changed:word sign:word
++  sub value a b
++  xor opposite a b
++  xor changed a value
++  and changed changed opposite
++  shr changed changed 63
++  eq changed 0 -> exact clamp
++clamp: shr sign a 63
++  add out 0x7fffffffffffffff sign
++  return ok
++exact: set out value
++  return ok
++end
++
+ # Sign-extend the low width bits of any word. A zero-width field is zero.
+ proc word_sign_extend in value:word width:word out?:word ok = out err =
+   locals shift:word shifted:word
+@@ -41,6 +67,52 @@ zero:
+   return ok
+ end
+ 
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
++  return ok
++end
++
++# Compare elapsed time with an unsigned duration across the entire signed clock range.
++proc i64_elapsed_lt in current:word start:word duration:word ok = err =
++  locals elapsed:word
++  call i64_lt current start -> before forward
++forward: sub elapsed current start
++  lt elapsed duration ?
++before: return ok
++end
++
++# Time left until start + duration, clipped to [0, INT64_MAX]. The endpoints
++# can span more than a signed word and the duration itself can be negative.
++proc i64_duration_remaining in current:word start:word duration:word left?:word ok = left err =
++  locals distance:word magnitude:word room:word
++  call i64_lt current start -> earlier later
++later: call i64_lt duration 0 -> zero elapsed
++elapsed: sub distance current start
++  le duration distance -> zero subtract
++subtract: sub left duration distance
++  return ok
++earlier: sub distance start current
++  call i64_lt duration 0 -> negative positive
++positive: sub room 0x7fffffffffffffff duration
++  le distance room -> sum high
++sum: add left distance duration
++  return ok
++negative: sub magnitude 0 duration
++  le distance magnitude -> zero difference
++difference: sub distance distance magnitude
++  le distance 0x7fffffffffffffff -> exact high
++exact: set left distance
++  return ok
++high: set left 0x7fffffffffffffff
++  return ok
++zero: set left 0
++  return ok
++end
++
+ # Clamp a signed word to inclusive bounds. Reversed bounds return err.
+ proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+   locals low:word high:word key:word
+@@ -53,19 +125,3 @@ proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+   select.lt out key low lower out
+   return ok
+ end
+-
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
+-  return ok
+-exact: set out value
+-  return ok
+-end
+diff --git a/ports/ffmpeg/avfilter/afade/afade.vive b/ports/ffmpeg/avfilter/afade/afade.vive
+new file mode 100644
+index 000000000..9d455b98a
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/afade.vive
+@@ -0,0 +1,35 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++
++private foreign trusted nounwind proc writable c ff_vive_fade_writable in address:word ok = err =
++private foreign trusted nounwind proc apply c ff_vive_fade_apply in link:word input:word output:word phase:word index:word ok = err =
++
++# The writable path borrows one frame for both sample views. The copy path
++# owns the new frame until the render succeeds, then releases the old input.
++proc fade_frame in link:word address:word count:word phase:word index:word unity:word code?:word ok link count phase index unity code err link count phase index unity
++  locals src:LinkFrame dst:LinkFrame borrow:ref<LinkFrame> view?:word other:ref<LinkFrame> out?:word
++  call link_adopt_frame address src ?
++  eq phase 2 -> test_unity render
++test_unity: eq unity 1 -> send_input render
++render: ref.local borrow src
++  call link_frame_address borrow view -> test_writable test_writable
++test_writable: call writable view -> inplace allocate
++inplace: call apply link view view phase index -> finish finish
++finish: drop borrow
++send_input: call link_send_frame link src code ?
++  return ok
++allocate: call link_audio_buffer link count dst code -> props free_src
++props: call link_copy_borrowed_properties dst view code -> copy free_both
++copy: ref.local other dst
++  call link_frame_address other out -> samples samples
++samples: call apply link view out phase index -> done done
++done: drop other
++  drop borrow
++  call link_drop_frame src -> send_output send_output
++send_output: call link_send_frame link dst code ?
++  return ok
++free_both: call link_drop_frame dst -> free_src free_src
++free_src: drop borrow
++  call link_drop_frame src -> failed failed
++failed: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/afade/crossfade.vive b/ports/ffmpeg/avfilter/afade/crossfade.vive
+new file mode 100644
+index 000000000..cc4210e97
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/crossfade.vive
+@@ -0,0 +1,109 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++
++private foreign trusted nounwind proc timestamp c ff_vive_cross_stamp in output:word frame:word pts?:word ok = pts err =
++private foreign trusted nounwind proc render_one c ff_vive_cross_one in ctx:word src:word dst:word side:word ok = err =
++private foreign trusted nounwind proc render_mix c ff_vive_cross_mix in ctx:word left:word right:word dst:word ok = err =
++private foreign trusted nounwind proc warn c ff_vive_cross_short in ctx:word which:word index:word actual:word used:word ok = err =
++
++# Each frame advances the output clock by the number of samples actually
++# delivered, even when FFmpeg splits an input frame to form the transition.
++private proc send_next in output:word frame:LinkFrame code?:word ok output code err output
++  locals borrow:ref<LinkFrame> raw?:word pts?:word
++  ref.local borrow frame
++  call link_frame_address borrow raw -> stamp stamp
++stamp: call timestamp output raw pts -> send failed
++send: drop borrow
++  call link_send_frame_at output frame pts code ?
++  return ok
++failed: drop borrow
++  call link_drop_frame frame -> error error
++error: return err
++end
++
++proc cross_pass in input:word output:word samples:word code?:word ok = code err =
++  locals frame:LinkFrame
++  eq samples 0 -> whole partial
++whole: call link_take_frame input frame code -> deliver done
++partial: call link_take_samples input samples frame code -> deliver done
++deliver: call send_next output frame code ?
++done: return ok
++end
++
++private proc fade_one in ctx:word input:word output:word count:word side:word code?:word ok = code err =
++  locals src:LinkFrame dst:LinkFrame a:ref<LinkFrame> b:ref<LinkFrame> i?:word o?:word
++  call link_audio_buffer output count dst code -> take done
++take: call link_take_samples input count src code -> borrow free_dst
++borrow: ref.local a src
++  ref.local b dst
++  call link_frame_address a i -> destination destination
++destination: call link_frame_address b o -> render render
++render: call render_one ctx i o side -> release release
++release: drop a
++  drop b
++  call link_drop_frame src -> send send
++send: call send_next output dst code ?
++done: return ok
++free_dst: call link_drop_frame dst -> done done
++end
++
++private proc fade_mix in ctx:word left:word right:word output:word count:word code?:word ok = code err =
++  locals dst:LinkFrame x:LinkFrame y:LinkFrame a:ref<LinkFrame> b:ref<LinkFrame> d:ref<LinkFrame>
++  locals i?:word j?:word o?:word
++  call link_audio_buffer output count dst code -> take0 done
++take0: call link_take_samples left count x code -> take1 free_dst
++take1: call link_take_samples right count y code -> borrow free_x
++borrow: ref.local a x
++  ref.local b y
++  ref.local d dst
++  call link_frame_address a i -> address1 address1
++address1: call link_frame_address b j -> destination destination
++destination: call link_frame_address d o -> render render
++render: call render_mix ctx i j o -> release release
++release: drop a
++  drop b
++  drop d
++  call link_drop_frame x -> other other
++other: call link_drop_frame y -> send send
++send: call send_next output dst code ?
++done: return ok
++free_x: call link_drop_frame x -> free_dst free_dst
++free_dst: call link_drop_frame dst -> done done
++end
++
++# For overlap, forward any unmatched prefix and mix the common suffix.
++# Otherwise emit two distinct fades. Every failed take releases earlier takes.
++proc cross_transition in ctx:word left:word right:word output:word idx:word first:word queued:word second:word length:word overlap:word code?:word ok = code err =
++  locals mix:word surplus:word side:word which:word next:word negative:word
++  eq overlap 0 -> separate together
++together: select.lt mix first second first second
++  lt mix length -> short_overlap combine
++short_overlap: add next idx 1
++  select.lt which second first next idx
++  call warn ctx 0 which mix mix -> prefix prefix
++prefix: lt mix first -> forward combine
++forward: sub surplus first mix
++  call cross_pass left output surplus code -> forwarded failed
++forwarded: shr negative code 63
++  eq negative 0 -> discard done
++discard: drop code
++combine: eq mix 0 -> empty mixed
++mixed: call fade_mix ctx left right output mix code -> done failed
++separate: add next idx 1
++  lt first length -> short_left fade_left
++short_left: call warn ctx 1 idx first first -> fade_left fade_left
++fade_left: eq first 0 -> right_warning outgoing
++outgoing: set side 0
++  call fade_one ctx left output first side code -> advanced failed
++advanced: shr negative code 63
++  eq negative 0 -> continue done
++continue: drop code
++right_warning: lt second length -> short_right fade_right
++short_right: call warn ctx 2 next queued second -> fade_right fade_right
++fade_right: eq second 0 -> empty incoming
++incoming: set side 1
++  call fade_one ctx right output second side code -> done failed
++empty: set code 0
++done: return ok
++failed: return err
++end
+diff --git a/ports/ffmpeg/avfilter/afade/window.vive b/ports/ffmpeg/avfilter/afade/window.vive
+new file mode 100644
+index 000000000..60a32a8c8
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/window.vive
+@@ -0,0 +1,46 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/signed_arithmetic.vive
++
++# Phase 0 scales to silence, 1 intersects the fade and 2 scales to unity.
++# FFmpeg includes a frame touching either endpoint in the fade itself.
++proc fade_window in cur:word count:word start:word length:word outgoing:word phase?:word index?:word ok = phase index err =
++  locals frame_end?:word fade_end?:word
++  call i64_saturating_add cur count frame_end ?
++  call i64_saturating_add start length fade_end ?
++  call i64_lt frame_end start -> before check_end
++check_end: call i64_lt fade_end cur -> after within
++before: set phase outgoing
++  shl phase phase 1
++  set index 0
++  return ok
++after: sub phase 1 outgoing
++  shl phase phase 1
++  set index 0
++  return ok
++within: set phase 1
++  eq outgoing 0 -> fade_in fade_out
++fade_in: sub index cur start
++  return ok
++fade_out: sub index fade_end cur
++  return ok
++end
++
++# An intermediate short clip contributes half its input to each neighboring fade.
++proc cross_window in queued:word length:word middle:word ended:word usable?:word ready?:word ok = usable ready err =
++  locals count:word needed:word
++  eq middle 0 -> last intermediate
++last: set count queued
++  set needed length
++  jump limit
++intermediate: shl needed length 1
++  eq ended 0 -> full reserve
++full: set count queued
++  jump limit
++reserve: shr count queued 1
++limit: select.lt usable count length count length
++  lt queued needed -> status sufficient
++status: set ready ended
++  return ok
++sufficient: set ready 1
++  return ok
++end

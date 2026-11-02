@@ -1,0 +1,175 @@
+diff --git a/ports/ffmpeg/avfilter/testsrc/spectrum.vive b/ports/ffmpeg/avfilter/testsrc/spectrum.vive
+new file mode 100644
+index 000000000..07b974e24
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/spectrum.vive
+@@ -0,0 +1,169 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/byte_copy.vive
++
++proc spectrum_dimensions in width:word height:word dx?:word dy?:word ok = dx dy err =
++  locals w:f32 h:f32 one:f32
++  lt 1 width ?
++  lt 1 height ?
++  fp.from_bits one 0x3f800000 ?
++  fp.of_word w width
++  fp.sub w w one
++  fp.bits dx w
++  fp.of_word h height
++  fp.sub h h one
++  fp.bits dy h
++  return ok
++end
++
++# The original spectrum uses nonnegative finite coordinates in its regular
++# width and height range. A hue phase is at most ten, so reduction modulo
++# six is either the original value or one exact subtraction.
++private proc spectrum_channel in hue:f32 phase:word shade:f32 bias:f32 value?:word ok = value err =
++  locals t:f32 one:f32 two:f32 three:f32 six:f32 part:f32 mix:f32 raw:word sign:word
++  fp.from_bits one 0x3f800000 ?
++  fp.from_bits two 0x40000000 ?
++  fp.from_bits three 0x40400000 ?
++  fp.from_bits six 0x40c00000 ?
++  fp.from_bits t phase ?
++  fp.add t hue t
++  fp.bits raw t
++  lt raw 0x40c00000 -> reduced subtract
++subtract: fp.sub t t six
++reduced: fp.sub t t three
++  fp.bits raw t
++  and raw raw 0x7fffffff
++  fp.from_bits t raw ?
++  fp.sub t t one
++  fp.bits raw t
++  and sign raw 0x80000000
++  eq sign 0 -> ceiling zero
++zero: fp.from_bits t 0 ?
++  jump curve
++ceiling: lt 0x3f800000 raw -> full curve
++full: fp.from_bits t 0x3f800000 ?
++curve: fp.mul part two t
++  fp.sub part three part
++  fp.mul t t t
++  fp.mul t t part
++  fp.sub part one shade
++  fp.mul t t part
++  fp.mul mix bias shade
++  fp.add t mix t
++  fp.bits value t
++  return ok
++end
++
++# Compute the native vertical saturation once per row. The caller uses the
++# original floating path for a degenerate extent or nondefault environment.
++proc spectrum_level in denominator:word y:word mode:word shade?:word bias?:word ok = shade bias err =
++  locals h:f32 yh:f32 one:f32 half:f32 two:f32 t:f32 raw:word
++  fp.from_bits one 0x3f800000 ?
++  fp.from_bits half 0x3f000000 ?
++  fp.from_bits two 0x40000000 ?
++  fp.from_bits h denominator ?
++  fp.of_word yh y
++  fp.div yh yh h
++  eq mode 2 -> both single
++single: eq mode 1 -> white black
++black: fp.bits shade yh
++  set bias 0
++  return ok
++white: fp.sub t one yh
++  fp.bits shade t
++  set bias 0x3f800000
++  return ok
++both: fp.bits raw yh
++  lt 0x3f000000 raw -> below above
++below: fp.sub t yh half
++  fp.mul t two t
++  fp.bits shade t
++  set bias 0
++  return ok
++above: fp.mul t two yh
++  fp.sub t one t
++  fp.bits shade t
++  set bias 0x3f800000
++  return ok
++end
++
++proc spectrum_pixel in denominator:word x:word shade:word bias:word red?:word green?:word blue?:word ok = red green blue err =
++  locals w:f32 hue:f32 six:f32 saturation:f32 offset:f32 r?:word g?:word b?:word
++  fp.from_bits six 0x40c00000 ?
++  fp.from_bits saturation shade ?
++  fp.from_bits offset bias ?
++  fp.from_bits w denominator ?
++  fp.of_word hue x
++  fp.div hue hue w
++  fp.mul hue hue six
++  call spectrum_channel hue 0 saturation offset r ?
++  call spectrum_channel hue 0x40800000 saturation offset g ?
++  call spectrum_channel hue 0x40000000 saturation offset b ?
++  set red r
++  set green g
++  set blue b
++  return ok
++end
++
++# The original wide loop computes four pixels before publishing R, G, B.
++# Its scalar tail and frames with overlapping plane envelopes publish each pixel.
++proc spectrum_row in r:mutbytes g:mutbytes b:mutbytes tile:mutbytes pixels:word denominator:word shade:word bias:word big:word grouped:word ok = err =
++  locals x:word at:word i:word pos:word remaining:word channel:word red?:word green?:word blue?:word copied?:word
++  set x 0
++  eq grouped 0 -> pixel batch
++batch: sub remaining pixels x
++  lt remaining 4 -> pixel four
++four: set i 0
++sample: add pos x i
++  call spectrum_pixel denominator pos shade bias red green blue ?
++  shl at i 2
++  call write_u32_order tile at big red ?
++  add channel at 16
++  call write_u32_order tile channel big green ?
++  add channel at 32
++  call write_u32_order tile channel big blue ?
++  drop red
++  drop green
++  drop blue
++  add i i 1
++  lt i 4 -> sample commit
++commit: shl at x 2
++  call byte_copy_bulk tile[0,16] r[at,16] copied ?
++  drop copied
++  call byte_copy_bulk tile[16,16] g[at,16] copied ?
++  drop copied
++  call byte_copy_bulk tile[32,16] b[at,16] copied ?
++  drop copied
++  add x x 4
++  jump batch
++pixel: lt x pixels else done
++  call spectrum_pixel denominator x shade bias red green blue ?
++  shl at x 2
++  call write_u32_order r at big red ?
++  call write_u32_order g at big green ?
++  call write_u32_order b at big blue ?
++  drop red
++  drop green
++  drop blue
++  add x x 1
++  jump pixel
++done: return ok
++end
++
++# A physical alias or shortened backing is borrowed one channel at a time.
++proc spectrum_row_span in origin:word capacity:word stride:word y:word pixels:word offset?:word ok = offset err =
++  locals width:word
++  shl width pixels 2
++  call byte_row_offset origin capacity stride y 0 width offset ?
++  return ok
++end
++
++proc spectrum_store in dst:mutbytes origin:word stride:word y:word x:word big:word value:word ok = err =
++  locals at:word offset?:word capacity:word
++  bytes.len capacity dst
++  shl at x 2
++  call byte_row_offset origin capacity stride y at 4 offset ?
++  call write_u32_order dst offset big value ?
++  return ok
++end

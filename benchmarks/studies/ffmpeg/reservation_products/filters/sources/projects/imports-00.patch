@@ -1,0 +1,284 @@
+diff --git a/ports/ffmpeg/avutil/rational/reduce.vive b/ports/ffmpeg/avutil/rational/reduce.vive
+index b283b67f1..99dbcfad2 100644
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -1,29 +1,12 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+ # See ../../upstream/licenses/COPYING.LGPLv2.1.
+-
+-# C's signed quotient rounds towards zero. A word retains the magnitude of
+-# INT64_MIN without invoking a signed negation in the native adapter.
+-private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
+-  locals am:word bm:word n:word d:word sign:word
+-  sar am a 63 64
+-  sar bm b 63 64
+-  xor n a am
+-  sub n n am
+-  xor d b bm
+-  sub d d bm
+-  divmod q r n d ?
+-  xor sign am bm
+-  xor q q sign
+-  sub q q sign
+-  xor r r am
+-  sub r r am
+-  return ok
+-end
++import storage
++import ../../../../core/std/signed_divmod.vive
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+-private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++proc rat_gcd in a:word b:word g?:word ok = g err =
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -34,16 +17,42 @@ absolute:
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
+   return ok
++one:
++  set g 1
++  return ok
+ take_a:
+   set g a
+   return ok
+@@ -68,13 +77,32 @@ proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok =
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
+-  call rat_divmod n p quo residue ?
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
++  call signed_divmod n p quo residue ?
+   set n quo
+   drop quo
+   drop residue
+-  call rat_divmod d p quo residue ?
++  call signed_divmod d p quo residue ?
+   set d quo
+   drop quo
+   drop residue
+@@ -95,7 +123,7 @@ approximate:
+ convergent:
+   eq d 0 -> best step
+ step:
+-  call rat_divmod n d quo residue ?
++  call signed_divmod n d quo residue ?
+   set q quo
+   drop quo
+   set rem residue
+@@ -122,7 +150,7 @@ limit:
+   eq curN 0 -> limit_den limit_num
+ limit_num:
+   sub scratch max oldN
+-  call rat_divmod scratch curN quo residue ?
++  call signed_divmod scratch curN quo residue ?
+   set cap quo
+   drop quo
+   drop residue
+@@ -130,7 +158,7 @@ limit_den:
+   eq curD 0 -> choose den_cap
+ den_cap:
+   sub scratch max oldD
+-  call rat_divmod scratch curD quo residue ?
++  call signed_divmod scratch curD quo residue ?
+   set bound quo
+   drop quo
+   drop residue
+@@ -169,10 +197,21 @@ end
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+-  call rat_divmod ad g q rem ?
++  call signed_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+diff --git a/ports/ffmpeg/avutil/time/time.vive b/ports/ffmpeg/avutil/time/time.vive
+index 91e77723b..387113d26 100644
+--- a/ports/ffmpeg/avutil/time/time.vive
++++ b/ports/ffmpeg/avutil/time/time.vive
+@@ -1,8 +1,8 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
+ # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ import ../rational/reduce.vive
+-import ../../../../core/std/signed_arithmetic.vive
+ 
+ private proc i32 in x:word out?:word ok = out err =
+   shl out x 32
+@@ -229,6 +229,20 @@ end
+ 
+ # Check the signed intermediates used by the stateful functions. The two-word
+ # rescale above handles its own sentinel as part of the published FFmpeg API.
++private proc signed_add in a:word b:word out?:word ok = out err =
++  locals sum:word ab:word ax:word
++  add sum a b
++  xor ab a b
++  shr ab ab 63
++  eq ab 1 -> valid same_sign
++same_sign:
++  xor ax a sum
++  le ax 9223372036854775807 ?
++valid:
++  set out sum
++  return ok
++end
++
+ private proc signed_sub in a:word b:word out?:word ok = out err =
+   locals diff:word ab:word ax:word
+   sub diff a b
+@@ -242,6 +256,19 @@ valid:
+   return ok
+ end
+ 
++private proc saturated_add in a:word b:word out?:word ok = out err =
++  call signed_add a b out -> done clamp
++clamp:
++  lt a 9223372036854775808 -> high low
++high:
++  set out 9223372036854775807
++  return ok
++low:
++  set out 9223372036854775808
++done:
++  return ok
++end
++
+ proc av_add_stable in tn:word td:word ts:word inum:word iden:word inc:word out?:word ok = out err =
+   locals n:word d:word m:word scale:word ma:word da:word q:word rem:word sign:word limit:word less:word smaller:word near:word old:word oldTs:word next:word offset:word
+   eq inc 1 -> original multiply
+@@ -289,7 +316,7 @@ advance:
+   add old old 1
+   call av_rescale_q_rnd old n d tn td near next ?
+   call signed_sub ts oldTs offset ?
+-  call i64_saturating_add next offset out ?
++  call saturated_add next offset out ?
+   return ok
+ unchanged:
+   set out ts
+@@ -315,7 +342,7 @@ scales:
+   eq less 0 -> simple bounds
+ simple:
+   call av_rescale_q_rnd ts inum iden fn fd near base ?
+-  call i64_checked_add base dur next ?
++  call signed_add base dur next ?
+   call av_rescale_q_rnd ts inum iden onum oden near published ?
+   jump done
+ bounds:
+@@ -323,22 +350,22 @@ bounds:
+   set down 2
+   set up 3
+   set copy ts
+-  call i64_checked_add ts copy twice ?
++  call signed_add ts copy twice ?
+   call signed_sub twice one early ?
+-  call i64_checked_add twice one late ?
++  call signed_add twice one late ?
+   call av_rescale_q_rnd early inum iden fn fd down a ?
+   sar a a 1 64
+   call av_rescale_q_rnd late inum iden fn fd up rounded ?
+-  call i64_checked_add rounded one plus ?
++  call signed_add rounded one plus ?
+   sar b plus 1 64
+   set copy a
+-  call i64_checked_add a copy lowTwice ?
++  call signed_add a copy lowTwice ?
+   call signed_sub lowTwice b lo ?
+   call signed_less last lo below ?
+   eq below 1 -> simple upper
+ upper:
+   set copy b
+-  call i64_checked_add b copy highTwice ?
++  call signed_add b copy highTwice ?
+   call signed_sub highTwice a hi ?
+   call signed_less hi last above ?
+   eq above 1 -> simple clip
+@@ -359,7 +386,7 @@ at_b:
+ inside:
+   set pos last
+ clipped:
+-  call i64_checked_add pos dur next ?
++  call signed_add pos dur next ?
+   call av_rescale_q_rnd pos fn fd onum oden near published ?
+ done:
+   set out published

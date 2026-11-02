@@ -1,0 +1,177 @@
+diff --git a/core/Vive/Values/LiteralTable.lean b/core/Vive/Values/LiteralTable.lean
+index a0830c3..6bf65b6 100644
+--- a/core/Vive/Values/LiteralTable.lean
++++ b/core/Vive/Values/LiteralTable.lean
+@@ -1,4 +1,4 @@
+-import Vive.Values.IR
++import Vive.Values.ByteLiterals
+ 
+ /-! A dense literal table is a checked in-place word procedure. The immutable
+     data belongs to its lookup instruction, rather than to runtime storage. -/
+@@ -22,6 +22,14 @@ def wordLiteral? (token : String) : Result (Option UInt64) := do
+ 
+ private def WordWidth.maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
+ 
++private def WordWidth.byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
++  unless token.startsWith "be\"" do throw s!"expected a word literal, got '{token}'"
++  let bytes ← ByteLiterals.decode (token.drop 2)
++  let count := width.bits / 8
++  unless bytes.size == count do
++    throw s!"big-endian entry has {bytes.size} bytes, expected {count} for u{width.bits}"
++  return bytes.foldl (fun word byte => (word <<< 8) ||| byte.toUInt64) 0
++
+ def WordTable.check (t : WordTable) : Result Unit := do
+   TableSpec.checkCount t.words.size
+   let max := t.width.maxWord
+@@ -37,7 +45,9 @@ def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : Wor
+       let i := data.size
+       let atRow := fun msg => s!"{row.location}: table '{name}'[{i}]: {msg}"
+       if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
+-      let some n ← (wordLiteral? token).mapError atRow | throw <| atRow s!"expected a word literal, got '{token}'"
++      let n ← match ← (wordLiteral? token).mapError atRow with
++        | some n => pure n
++        | none => (width.byteEntry token).mapError atRow
+       if n > max then throw <| atRow s!"'{token}' does not fit in u{width.bits}"
+       data := data.push n
+   if data.isEmpty then throw s!"{loc}: table '{name}' must have at least one entry"
+diff --git a/core/lakefile.toml b/core/lakefile.toml
+index 168543f..86caaff 100644
+--- a/core/lakefile.toml
++++ b/core/lakefile.toml
+@@ -9,7 +9,7 @@ text = true
+ 
+ [[lean_lib]]
+ name = "Vive"
+-roots = ["Vive", "Vive.Values.ScalarForwarding", "Vive.Values.ForeignWords"]
++roots = ["Vive", "Vive.Values.ScalarForwarding", "Vive.Values.ForeignWords", "Vive.Values.LowWordBounds"]
+ needs = ["structuralKeys"]
+ 
+ [[lean_exe]]
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index 4f6354e..c8010f8 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -139,6 +139,79 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+     return width < n || y + tail - x < width;
+ }
+ 
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
+@@ -274,6 +347,43 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+     return i < s->cap && s->used[i];
+ }
+ 
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
++static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
++    if (start >= s->cap) return 0;
++    uint64_t n = s->cap - start;
++    if (n > 64) n = 64;
++    const unsigned char *used = s->used + start;
++    uint64_t mask = 0, i = 0;
++#ifdef VV_LITTLE_WORD
++    for (; i + 8 <= n; i += 8) {
++        uint64_t word;
++        memcpy(&word, used + i, sizeof(word));
++        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
++        mask |= byte << i;
++    }
++#endif
++    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
++    return mask;
++}
++
+ static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+     return i < s->cap && !s->used[i];
+ }

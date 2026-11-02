@@ -1,0 +1,11 @@
+# Registered source, mask, overlay, and fade graphs
+
+The Linux cohort ran 94 jobs across the Git and official FFmpeg 8.1.1 source distributions. Each case uses its original registered member and a complete output check. Build and selection follow the commands in `README.md`. Each source role is staged from public Git and the small retained historical deltas.
+
+- `colorspectrum` counts the real first draw or cached clone. Both complete floating RGB frames, PTS and retained reference counts are checked.
+- `testsrc-graph` times the warmed moving RGB24 graph and offers the original two-frame whole-process and fill-function instruction controls. `nullsrc-graph` counts 32 warmed sink requests while checking the borrowed frame lifetime. Its normal public comparison uses the stock and selected registrations. The wider historical R30 product has a different surrounding SDK.
+- `weighted-mask` and `masked-minmax` count `process_frame` on three genuine inputs. Both sizes, all three formats, negative strides and writable or held buffers keep their original labels. The weighted source compares the preceding and selected signed compiler against native FFmpeg. Other experimental historical lowering arms remain in the original R44 reports.
+- `software-overlay` separates the wrapped blend-slice clock from the graph pull. Its whole-command selections render 12 frames from the FATE CAVS film and the lossless stamp reconstructed from `filter/pixelart0.png`. Supply cached media with `--input overlay-cavs=PATH` and `--input overlay-git-stamp=PATH` or `--input overlay-official-stamp=PATH`. The qualification used both original stamps and matched all ten archived frame CRC files.
+- `audio-fades` times the complete FFmpeg process on 30 seconds of repeated FATE stereo music per input. Linear and sine fades, overlapping and non-overlapping transitions compare all PCM output bytes. The official source also offers the original 32-, 64-, 128- and 256-sample block-size controls.
+
+`qualification-graphs-linux.json` records the observed counters and paired medians. The closed source-host archive contains all process samples, source-specific build commands, canonical complete output witnesses, and the original overlay CRC files.

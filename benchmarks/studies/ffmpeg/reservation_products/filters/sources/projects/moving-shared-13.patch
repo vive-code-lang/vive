@@ -1,0 +1,57 @@
+diff --git a/ports/ffmpeg/png_file.vive b/ports/ffmpeg/png_file.vive
+index 3c25d00b8..cb5662d18 100644
+--- a/ports/ffmpeg/png_file.vive
++++ b/ports/ffmpeg/png_file.vive
+@@ -1,7 +1,23 @@
+ import png_file_raster.vive
+-import ../../core/std/crc32_step.vive
+ 
+ # PNG CRC32 is reflected, including the four-byte type and all chunk data.
++private proc png_file_crc_entry in value:word ok = err =
++  tabulate u32 256
++  locals bit:word count:word
++  set count 8
++bit_loop:
++  and bit value 1
++  shr value value 1
++  eq bit 0 -> next polynomial
++polynomial:
++  xor value value 0xedb88320
++next:
++  sub count count 1
++  eq count 0 -> done bit_loop
++done:
++  return ok
++end
++
+ proc png_file_crc in src:bytes start:word end:word ok = err =
+   locals pos:word crc:word ch:word table:word stored:word
+   set pos start
+@@ -12,7 +28,7 @@ byte:
+   bytes.load ch src pos ?
+   xor table ch crc
+   and table table 255
+-  call crc32_ieee_step8 table ?
++  call png_file_crc_entry table ?
+   shr crc crc 8
+   xor crc crc table
+   add pos pos 1
+@@ -24,10 +40,16 @@ done:
+   return ok
+ end
+ 
++proc png_file_signature in src:bytes ok = err =
++  locals magic:word
++  bytes.read magic src 0 u64be ?
++  eq magic 0x89504e470d0a1a0a ?
++  return ok
++end
++
+ private proc png_file_ihdr in src:bytes width?:word height?:word layout?:word interlace?:word ok = width height layout interlace err =
+   locals x:word w:word h:word format:word bits:word inter:word start:word stop:word
+-  bytes.read x src 0 u64be ?
+-  eq x 0x89504e470d0a1a0a ?
++  call png_file_signature src ?
+   bytes.read x src 8 u32be ?
+   eq x 13 ?
+   bytes.read x src 12 u32be ?

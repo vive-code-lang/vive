@@ -1,0 +1,1110 @@
+{
+  "machine": "Intel Xeon Platinum 8573C, x86_64 Linux, CPU 80 / sibling 81",
+  "cohorts": 16,
+  "qualified_jobs": 94,
+  "timed_processes": 566,
+  "original_overlay_crc_matches": 10,
+  "method": "Guest Ir counts the source-selected region. Registered group time uses the historical inner denominator. Whole-process ratios use paired role orders. Each arm passed a complete output comparison outside timing. The archived source-specific overlay CRCs matched byte for byte.",
+  "scope": "The two sources ran the small original spectrum, null and moving charts, all twelve shapes of each mask family, ten overlay pilot shapes and five overlay commands, and the four 30-second release fade commands. Larger chart selections, release overlay grouping and official fade block-size pilots are separate selectable jobs.",
+  "cohort_readings": {
+    "batch-fades-git-public-source": {
+      "git-linear-fade-release": {
+        "unit": "stereo output sample frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 0.99194,
+          "transfer": 0.85513,
+          "curve": 0.92098
+        },
+        "selected_over_stock": 0.92098,
+        "checked_bytes": 5292000
+      },
+      "git-sine-fade-release": {
+        "unit": "stereo output sample frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 0.9898,
+          "transfer": 0.99485,
+          "curve": 1.06186
+        },
+        "selected_over_stock": 1.06186,
+        "checked_bytes": 5292000
+      },
+      "git-overlap-release": {
+        "unit": "stereo output sample frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 0.9999,
+          "transfer": 0.85894,
+          "curve": 0.96576
+        },
+        "selected_over_stock": 0.96576,
+        "checked_bytes": 7056000
+      },
+      "git-separate-release": {
+        "unit": "stereo output sample frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 0.97322,
+          "transfer": 0.96862,
+          "curve": 1.04995
+        },
+        "selected_over_stock": 1.04995,
+        "checked_bytes": 10584000
+      }
+    },
+    "batch-fades-official": {
+      "official-linear-fade-release": {
+        "unit": "stereo output sample frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 0.99936,
+          "transfer": 1.07392,
+          "curve": 1.1075
+        },
+        "selected_over_stock": 1.1075,
+        "checked_bytes": 5292000
+      },
+      "official-sine-fade-release": {
+        "unit": "stereo output sample frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.00123,
+          "transfer": 1.02862,
+          "curve": 1.05453
+        },
+        "selected_over_stock": 1.05453,
+        "checked_bytes": 5292000
+      },
+      "official-overlap-release": {
+        "unit": "stereo output sample frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 0.97236,
+          "transfer": 0.98875,
+          "curve": 1.05442
+        },
+        "selected_over_stock": 1.05442,
+        "checked_bytes": 7056000
+      },
+      "official-separate-release": {
+        "unit": "stereo output sample frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.00784,
+          "transfer": 1.02658,
+          "curve": 1.04257
+        },
+        "selected_over_stock": 1.04257,
+        "checked_bytes": 10584000
+      }
+    },
+    "batch-masked-minmax-git": {
+      "git-gray-31x17-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 16653,
+          "native": 16656,
+          "selected": 15163
+        },
+        "selected_over_stock": 0.91053,
+        "checked_bytes": 527
+      },
+      "git-gray-31x17-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 17079,
+          "native": 17082,
+          "selected": 15559
+        },
+        "selected_over_stock": 0.911,
+        "checked_bytes": 527
+      },
+      "git-gray16le-31x17-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 18264,
+          "native": 18267,
+          "selected": 18117
+        },
+        "selected_over_stock": 0.99195,
+        "checked_bytes": 1054
+      },
+      "git-gray16le-31x17-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 18690,
+          "native": 18693,
+          "selected": 18581
+        },
+        "selected_over_stock": 0.99417,
+        "checked_bytes": 1054
+      },
+      "git-grayf32le-31x17-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 20258,
+          "native": 20261,
+          "selected": 22270
+        },
+        "selected_over_stock": 1.09932,
+        "checked_bytes": 2108
+      },
+      "git-grayf32le-31x17-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 20636,
+          "native": 20639,
+          "selected": 22890
+        },
+        "selected_over_stock": 1.10923,
+        "checked_bytes": 2108
+      },
+      "git-gray-320x180-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 239857,
+          "native": 239860,
+          "selected": 186234
+        },
+        "selected_over_stock": 0.77644,
+        "checked_bytes": 57600
+      },
+      "git-gray-320x180-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 240153,
+          "native": 240156,
+          "selected": 193734
+        },
+        "selected_over_stock": 0.80671,
+        "checked_bytes": 57600
+      },
+      "git-gray16le-320x180-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 344194,
+          "native": 344197,
+          "selected": 345471
+        },
+        "selected_over_stock": 1.00371,
+        "checked_bytes": 115200
+      },
+      "git-gray16le-320x180-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 344514,
+          "native": 344517,
+          "selected": 360195
+        },
+        "selected_over_stock": 1.04552,
+        "checked_bytes": 115200
+      },
+      "git-grayf32le-320x180-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 668027,
+          "native": 668030,
+          "selected": 586504
+        },
+        "selected_over_stock": 0.87796,
+        "checked_bytes": 230400
+      },
+      "git-grayf32le-320x180-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 668294,
+          "native": 668297,
+          "selected": 615575
+        },
+        "selected_over_stock": 0.92111,
+        "checked_bytes": 230400
+      }
+    },
+    "batch-masked-minmax-official": {
+      "official-gray-31x17-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 16573,
+          "native": 16576,
+          "selected": 15083
+        },
+        "selected_over_stock": 0.91009,
+        "checked_bytes": 527
+      },
+      "official-gray-31x17-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 16999,
+          "native": 17002,
+          "selected": 15479
+        },
+        "selected_over_stock": 0.91058,
+        "checked_bytes": 527
+      },
+      "official-gray16le-31x17-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 18184,
+          "native": 18187,
+          "selected": 18037
+        },
+        "selected_over_stock": 0.99192,
+        "checked_bytes": 1054
+      },
+      "official-gray16le-31x17-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 18610,
+          "native": 18613,
+          "selected": 18501
+        },
+        "selected_over_stock": 0.99414,
+        "checked_bytes": 1054
+      },
+      "official-grayf32le-31x17-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 20178,
+          "native": 20181,
+          "selected": 22190
+        },
+        "selected_over_stock": 1.09971,
+        "checked_bytes": 2108
+      },
+      "official-grayf32le-31x17-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 20556,
+          "native": 20559,
+          "selected": 22810
+        },
+        "selected_over_stock": 1.10965,
+        "checked_bytes": 2108
+      },
+      "official-gray-320x180-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 239777,
+          "native": 239780,
+          "selected": 186154
+        },
+        "selected_over_stock": 0.77636,
+        "checked_bytes": 57600
+      },
+      "official-gray-320x180-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 240073,
+          "native": 240076,
+          "selected": 193654
+        },
+        "selected_over_stock": 0.80665,
+        "checked_bytes": 57600
+      },
+      "official-gray16le-320x180-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 344114,
+          "native": 344117,
+          "selected": 345391
+        },
+        "selected_over_stock": 1.00371,
+        "checked_bytes": 115200
+      },
+      "official-gray16le-320x180-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 344434,
+          "native": 344437,
+          "selected": 360115
+        },
+        "selected_over_stock": 1.04553,
+        "checked_bytes": 115200
+      },
+      "official-grayf32le-320x180-maskedmin-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 667947,
+          "native": 667950,
+          "selected": 586424
+        },
+        "selected_over_stock": 0.87795,
+        "checked_bytes": 230400
+      },
+      "official-grayf32le-320x180-maskedmax-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 668214,
+          "native": 668217,
+          "selected": 615495
+        },
+        "selected_over_stock": 0.9211,
+        "checked_bytes": 230400
+      }
+    },
+    "batch-overlay-git": {
+      "git-420-logo-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 0.3861,
+          "native": 0.38232,
+          "selected": 0.45408
+        },
+        "selected_over_stock": 1.1725,
+        "checked_bytes": 3110400
+      },
+      "git-420-full-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 0.26187,
+          "native": 0.26253,
+          "selected": 0.27906
+        },
+        "selected_over_stock": 1.05956,
+        "checked_bytes": 3110400
+      },
+      "git-422-full-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 0.31792,
+          "native": 0.31503,
+          "selected": 0.36823
+        },
+        "selected_over_stock": 1.15737,
+        "checked_bytes": 1843200
+      },
+      "git-444-full-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 0.39556,
+          "native": 0.40184,
+          "selected": 0.41817
+        },
+        "selected_over_stock": 1.0618,
+        "checked_bytes": 2764800
+      },
+      "git-nv12-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 1.66802,
+          "native": 1.66642,
+          "selected": 1.9314
+        },
+        "selected_over_stock": 1.1579,
+        "checked_bytes": 3110400
+      },
+      "git-p10-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 2.02024,
+          "native": 2.01222,
+          "selected": 1.53582
+        },
+        "selected_over_stock": 0.76385,
+        "checked_bytes": 6220800
+      },
+      "git-yuva-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 5.61371,
+          "native": 6.18986,
+          "selected": 7.14765
+        },
+        "selected_over_stock": 1.27777,
+        "checked_bytes": 2304000
+      },
+      "git-rgba-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 3.82296,
+          "native": 3.79039,
+          "selected": 4.25576
+        },
+        "selected_over_stock": 1.11594,
+        "checked_bytes": 8294400
+      },
+      "git-rgb24-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 2.27196,
+          "native": 2.23127,
+          "selected": 3.43582
+        },
+        "selected_over_stock": 1.49799,
+        "checked_bytes": 2764800
+      },
+      "git-premul-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 3.88863,
+          "native": 3.9344,
+          "selected": 5.13496
+        },
+        "selected_over_stock": 1.3196,
+        "checked_bytes": 3686400
+      }
+    },
+    "batch-overlay-official": {
+      "official-420-logo-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 0.39045,
+          "native": 0.38661,
+          "selected": 0.46691
+        },
+        "selected_over_stock": 1.20398,
+        "checked_bytes": 3110400
+      },
+      "official-420-full-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 0.29518,
+          "native": 0.28524,
+          "selected": 0.29705
+        },
+        "selected_over_stock": 1.00478,
+        "checked_bytes": 3110400
+      },
+      "official-422-full-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 0.36147,
+          "native": 0.36168,
+          "selected": 0.41279
+        },
+        "selected_over_stock": 1.14674,
+        "checked_bytes": 1843200
+      },
+      "official-444-full-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 0.45244,
+          "native": 0.4419,
+          "selected": 0.45115
+        },
+        "selected_over_stock": 0.99715,
+        "checked_bytes": 2764800
+      },
+      "official-nv12-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 1.91035,
+          "native": 1.93877,
+          "selected": 2.01407
+        },
+        "selected_over_stock": 1.04892,
+        "checked_bytes": 3110400
+      },
+      "official-p10-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 2.31888,
+          "native": 2.39638,
+          "selected": 1.73113
+        },
+        "selected_over_stock": 0.75692,
+        "checked_bytes": 6220800
+      },
+      "official-yuva-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 6.2728,
+          "native": 6.77418,
+          "selected": 6.54988
+        },
+        "selected_over_stock": 1.04209,
+        "checked_bytes": 2304000
+      },
+      "official-rgba-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 4.20003,
+          "native": 3.89403,
+          "selected": 4.66188
+        },
+        "selected_over_stock": 1.11504,
+        "checked_bytes": 8294400
+      },
+      "official-rgb24-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 2.37078,
+          "native": 2.43627,
+          "selected": 3.55912
+        },
+        "selected_over_stock": 1.48422,
+        "checked_bytes": 2764800
+      },
+      "official-premul-pilot": {
+        "unit": "blended overlay pixels",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 4.47619,
+          "native": 4.38712,
+          "selected": 5.65102
+        },
+        "selected_over_stock": 1.27292,
+        "checked_bytes": 3686400
+      }
+    },
+    "batch-weighted-mask-git": {
+      "git-gray-31x17-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 12646,
+          "native": 12656,
+          "counted": 24868,
+          "selected": 16572
+        },
+        "selected_over_stock": 1.31045,
+        "checked_bytes": 527
+      },
+      "git-gray-31x17-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 13004,
+          "native": 13014,
+          "counted": 25230,
+          "selected": 16934
+        },
+        "selected_over_stock": 1.30221,
+        "checked_bytes": 527
+      },
+      "git-gray16le-31x17-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 21926,
+          "native": 21923,
+          "counted": 27787,
+          "selected": 28399
+        },
+        "selected_over_stock": 1.29522,
+        "checked_bytes": 1054
+      },
+      "git-gray16le-31x17-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 22284,
+          "native": 22281,
+          "counted": 28149,
+          "selected": 28761
+        },
+        "selected_over_stock": 1.29066,
+        "checked_bytes": 1054
+      },
+      "git-grayf32le-31x17-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 19690,
+          "native": 19690,
+          "counted": 51542,
+          "selected": 51542
+        },
+        "selected_over_stock": 2.61767,
+        "checked_bytes": 2108
+      },
+      "git-grayf32le-31x17-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 17722,
+          "native": 17722,
+          "counted": 51924,
+          "selected": 51924
+        },
+        "selected_over_stock": 2.92992,
+        "checked_bytes": 2108
+      },
+      "git-gray-320x180-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 203582,
+          "native": 203592,
+          "counted": 1246818,
+          "selected": 262038
+        },
+        "selected_over_stock": 1.28714,
+        "checked_bytes": 57600
+      },
+      "git-gray-320x180-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 203940,
+          "native": 203950,
+          "counted": 1247180,
+          "selected": 262400
+        },
+        "selected_over_stock": 1.28665,
+        "checked_bytes": 57600
+      },
+      "git-gray16le-320x180-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 1057731,
+          "native": 1057728,
+          "counted": 1391028,
+          "selected": 1459968
+        },
+        "selected_over_stock": 1.38028,
+        "checked_bytes": 115200
+      },
+      "git-gray16le-320x180-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 1058051,
+          "native": 1058048,
+          "counted": 1391352,
+          "selected": 1460292
+        },
+        "selected_over_stock": 1.38017,
+        "checked_bytes": 115200
+      },
+      "git-grayf32le-320x180-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 749818,
+          "native": 749818,
+          "counted": 3808981,
+          "selected": 3808981
+        },
+        "selected_over_stock": 5.07987,
+        "checked_bytes": 230400
+      },
+      "git-grayf32le-320x180-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 410965,
+          "native": 410965,
+          "counted": 3809252,
+          "selected": 3809252
+        },
+        "selected_over_stock": 9.26904,
+        "checked_bytes": 230400
+      }
+    },
+    "batch-weighted-mask-official": {
+      "official-gray-31x17-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 12389,
+          "native": 12399,
+          "counted": 24611,
+          "selected": 16315
+        },
+        "selected_over_stock": 1.31689,
+        "checked_bytes": 527
+      },
+      "official-gray-31x17-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 12747,
+          "native": 12757,
+          "counted": 24973,
+          "selected": 16677
+        },
+        "selected_over_stock": 1.30831,
+        "checked_bytes": 527
+      },
+      "official-gray16le-31x17-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 21669,
+          "native": 21666,
+          "counted": 27530,
+          "selected": 28142
+        },
+        "selected_over_stock": 1.29872,
+        "checked_bytes": 1054
+      },
+      "official-gray16le-31x17-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 22027,
+          "native": 22024,
+          "counted": 27892,
+          "selected": 28504
+        },
+        "selected_over_stock": 1.29405,
+        "checked_bytes": 1054
+      },
+      "official-grayf32le-31x17-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 19433,
+          "native": 19433,
+          "counted": 51285,
+          "selected": 51285
+        },
+        "selected_over_stock": 2.63907,
+        "checked_bytes": 2108
+      },
+      "official-grayf32le-31x17-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 17465,
+          "native": 17465,
+          "counted": 51667,
+          "selected": 51667
+        },
+        "selected_over_stock": 2.95832,
+        "checked_bytes": 2108
+      },
+      "official-gray-320x180-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 203325,
+          "native": 203335,
+          "counted": 1246561,
+          "selected": 261781
+        },
+        "selected_over_stock": 1.2875,
+        "checked_bytes": 57600
+      },
+      "official-gray-320x180-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 203683,
+          "native": 203693,
+          "counted": 1246923,
+          "selected": 262143
+        },
+        "selected_over_stock": 1.28701,
+        "checked_bytes": 57600
+      },
+      "official-gray16le-320x180-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 1057474,
+          "native": 1057471,
+          "counted": 1390771,
+          "selected": 1459711
+        },
+        "selected_over_stock": 1.38038,
+        "checked_bytes": 115200
+      },
+      "official-gray16le-320x180-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 1057794,
+          "native": 1057791,
+          "counted": 1391095,
+          "selected": 1460035
+        },
+        "selected_over_stock": 1.38026,
+        "checked_bytes": 115200
+      },
+      "official-grayf32le-320x180-held1": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 749561,
+          "native": 749561,
+          "counted": 3808724,
+          "selected": 3808724
+        },
+        "selected_over_stock": 5.08127,
+        "checked_bytes": 230400
+      },
+      "official-grayf32le-320x180-held0": {
+        "unit": "three-input pixels",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 410708,
+          "native": 410708,
+          "counted": 3808995,
+          "selected": 3808995
+        },
+        "selected_over_stock": 9.27422,
+        "checked_bytes": 230400
+      }
+    },
+    "charts-moving-git": {
+      "git-resident-320x240-bounded": {
+        "unit": "post-warmup registered frame pulls",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 138230.5,
+          "selected": 112331.5
+        },
+        "selected_over_stock": 0.81264,
+        "checked_bytes": 2534400
+      }
+    },
+    "charts-moving-official-fixed": {
+      "official-resident-320x240-bounded": {
+        "unit": "post-warmup registered frame pulls",
+        "metric": "registered_ns_per_unit",
+        "arms": {
+          "stock": 139015.5,
+          "selected": 114037.75
+        },
+        "selected_over_stock": 0.81325,
+        "checked_bytes": 2534400
+      }
+    },
+    "charts-null-git": {
+      "git-64x48-rgb24": {
+        "unit": "post-warmup unpainted graph pulls",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 103848,
+          "selected": 106792
+        },
+        "selected_over_stock": 1.02835,
+        "checked_bytes": 121
+      }
+    },
+    "charts-null-official": {
+      "official-64x48-rgb24": {
+        "unit": "post-warmup unpainted graph pulls",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 103848,
+          "selected": 106792
+        },
+        "selected_over_stock": 1.02835,
+        "checked_bytes": 121
+      }
+    },
+    "charts-spectrum-git": {
+      "git-320x240-draw": {
+        "unit": "registered buffer request",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 9159408,
+          "scalar": 11922454,
+          "grouped": 13403446,
+          "words": 12534406
+        },
+        "selected_over_stock": 1.36847,
+        "checked_bytes": 1843200
+      },
+      "git-320x240-clone": {
+        "unit": "registered buffer request",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 3597,
+          "scalar": 3708,
+          "grouped": 3708,
+          "words": 3708
+        },
+        "selected_over_stock": 1.03086,
+        "checked_bytes": 1843200
+      }
+    },
+    "charts-spectrum-official": {
+      "official-320x240-draw": {
+        "unit": "registered buffer request",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 9159388,
+          "scalar": 11922434,
+          "grouped": 13403426,
+          "words": 12534386
+        },
+        "selected_over_stock": 1.36847,
+        "checked_bytes": 1843200
+      },
+      "official-320x240-clone": {
+        "unit": "registered buffer request",
+        "metric": "guest_instructions",
+        "arms": {
+          "stock": 3597,
+          "scalar": 3708,
+          "grouped": 3708,
+          "words": 3708
+        },
+        "selected_over_stock": 1.03086,
+        "checked_bytes": 1843200
+      }
+    },
+    "film-overlay-git": {
+      "git-720p422-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.03756,
+          "selected": 1.10177
+        },
+        "selected_over_stock": 1.10177,
+        "checked_bytes": 812
+      },
+      "git-1080p420-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.00886,
+          "selected": 1.02131
+        },
+        "selected_over_stock": 1.02131,
+        "checked_bytes": 813
+      },
+      "git-1080p10-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 0.97316,
+          "selected": 0.91132
+        },
+        "selected_over_stock": 0.91132,
+        "checked_bytes": 813
+      },
+      "git-1080pRGBA-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.03706,
+          "selected": 1.00686
+        },
+        "selected_over_stock": 1.00686,
+        "checked_bytes": 813
+      },
+      "git-1080pNV12-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.00807,
+          "selected": 0.99205
+        },
+        "selected_over_stock": 0.99205,
+        "checked_bytes": 813
+      }
+    },
+    "film-overlay-official": {
+      "official-720p422-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.00808,
+          "selected": 0.94814
+        },
+        "selected_over_stock": 0.94814,
+        "checked_bytes": 812
+      },
+      "official-1080p420-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.07291,
+          "selected": 1.01268
+        },
+        "selected_over_stock": 1.01268,
+        "checked_bytes": 813
+      },
+      "official-1080p10-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.03868,
+          "selected": 0.97279
+        },
+        "selected_over_stock": 0.97279,
+        "checked_bytes": 813
+      },
+      "official-1080pRGBA-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 1.00238,
+          "selected": 0.99454
+        },
+        "selected_over_stock": 0.99454,
+        "checked_bytes": 813
+      },
+      "official-1080pNV12-cli": {
+        "unit": "filtered video frames",
+        "metric": "paired_process_wall_ratio",
+        "arms": {
+          "stock": 1.0,
+          "native": 0.9945,
+          "selected": 0.94587
+        },
+        "selected_over_stock": 0.94587,
+        "checked_bytes": 813
+      }
+    }
+  },
+  "source_host_payload": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-filters-second-seven-linux"
+}

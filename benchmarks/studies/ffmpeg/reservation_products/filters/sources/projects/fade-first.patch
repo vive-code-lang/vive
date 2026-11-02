@@ -1,0 +1,314 @@
+diff --git a/ports/ffmpeg/avfilter/afade/afade_adapter.h b/ports/ffmpeg/avfilter/afade/afade_adapter.h
+new file mode 100644
+index 000000000..38a18d422
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/afade_adapter.h
+@@ -0,0 +1,126 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_AFADE_BODY
++#define VIVE_AFADE_BODY <vive_afade.h>
++#endif
++#include VIVE_AFADE_BODY
++
++static inline bool ff_vive_fade_writable(uint64_t address)
++{
++    return av_frame_is_writable((AVFrame *)(uintptr_t)address);
++}
++
++static inline bool ff_vive_fade_apply(uint64_t link, uint64_t input, uint64_t output,
++                                      uint64_t phase, uint64_t index)
++{
++    const AVFilterLink *outlink = (AVFilterLink *)(uintptr_t)link;
++    const AudioFadeContext *s = outlink->src->priv;
++    const AVFrame *src = (AVFrame *)(uintptr_t)input;
++    AVFrame *dst = (AVFrame *)(uintptr_t)output;
++    int samples = src->nb_samples, channels = src->ch_layout.nb_channels;
++
++    if (phase == 1)
++        s->fade_samples(dst->extended_data, src->extended_data, samples, channels,
++                        s->type ? -1 : 1, (int64_t)index, s->nb_samples,
++                        s->curve, s->silence, s->unity);
++    else if (!phase && s->silence == 0.)
++        av_samples_set_silence(dst->extended_data, 0, samples, channels, dst->format);
++    else
++        s->scale_samples(dst->extended_data, src->extended_data, samples,
++                         channels, phase ? s->unity : s->silence);
++    return true;
++}
++
++#if CONFIG_AFADE_FILTER
++static int filter_frame(AVFilterLink *inlink, AVFrame *input)
++{
++    AudioFadeContext *s = inlink->dst->priv;
++    AVFilterLink *outlink = inlink->dst->outputs[0];
++    int64_t cur = av_rescale_q(input->pts, inlink->time_base, (AVRational){ 1, inlink->sample_rate });
++    uint64_t phase, index, code;
++    if (!vive_fade_window(cur, input->nb_samples, s->start_sample, s->nb_samples, s->type, &phase, &index))
++        return AVERROR_BUG;
++    return vive_fade_frame((uintptr_t)outlink, (uintptr_t)input, input->nb_samples, phase, index,
++                           s->unity == 1.0, &code) ? (int)(int64_t)code : AVERROR_BUG;
++}
++#endif
++
++static inline bool ff_vive_cross_stamp(uint64_t output, uint64_t frame, uint64_t *pts)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)output;
++    AudioFadeContext *s = link->src->priv;
++    AVFrame *f = (AVFrame *)(uintptr_t)frame;
++    *pts = s->pts;
++    s->pts += av_rescale_q(f->nb_samples, (AVRational){ 1, link->sample_rate }, link->time_base);
++    return true;
++}
++
++static inline bool ff_vive_cross_one(uint64_t context, uint64_t input, uint64_t output, uint64_t side)
++{
++    const AVFilterContext *ctx = (AVFilterContext *)(uintptr_t)context;
++    const AudioFadeContext *s = ctx->priv;
++    const AVFrame *src = (AVFrame *)(uintptr_t)input;
++    AVFrame *dst = (AVFrame *)(uintptr_t)output;
++    int n = src->nb_samples;
++    s->fade_samples(dst->extended_data, src->extended_data, n, dst->ch_layout.nb_channels,
++                    side ? 1 : -1, side ? 0 : n - 1, n, side ? s->curve2 : s->curve, 0., 1.);
++    return true;
++}
++
++static inline bool ff_vive_cross_mix(uint64_t context, uint64_t left, uint64_t right, uint64_t output)
++{
++    const AVFilterContext *ctx = (AVFilterContext *)(uintptr_t)context;
++    const AudioFadeContext *s = ctx->priv;
++    const AVFrame *a = (AVFrame *)(uintptr_t)left, *b = (AVFrame *)(uintptr_t)right;
++    AVFrame *dst = (AVFrame *)(uintptr_t)output;
++    s->crossfade_samples(dst->extended_data, a->extended_data, b->extended_data,
++                         dst->nb_samples, dst->ch_layout.nb_channels, s->curve, s->curve2);
++    return true;
++}
++
++static inline bool ff_vive_cross_short(uint64_t context, uint64_t mode, uint64_t index,
++                                       uint64_t actual, uint64_t used)
++{
++    AVFilterContext *ctx = (AVFilterContext *)(uintptr_t)context;
++    const AudioFadeContext *s = ctx->priv;
++    const char *name = !mode ? "crossfade" : mode == 1 ? "fade-out" : "fade-in";
++    av_log(ctx, AV_LOG_WARNING, "Input %d duration (%d samples) "
++           "is shorter than crossfade duration (%"PRId64" samples), "
++           "%s will be shorter by %"PRId64" samples.\n",
++           (int)index, (int)actual, s->nb_samples, name, s->nb_samples - (int64_t)used);
++    return true;
++}
++
++#if CONFIG_ACROSSFADE_FILTER
++static int pass_samples(AVFilterLink *input, AVFilterLink *output, unsigned n, int64_t *pts)
++{
++    uint64_t code;
++    return vive_cross_pass((uintptr_t)input, (uintptr_t)output, n, &code) ? (int)(int64_t)code : AVERROR_BUG;
++}
++
++static int pass_frame(AVFilterLink *input, AVFilterLink *output, int64_t *pts)
++{
++    return pass_samples(input, output, 0, pts);
++}
++
++static bool cross_ready(AVFilterContext *ctx, int idx, uint64_t *usable)
++{
++    const AudioFadeContext *s = ctx->priv;
++    AVFilterLink *link = ctx->inputs[idx];
++    uint64_t ready;
++    vive_cross_window(ff_inlink_queued_samples(link), s->nb_samples, idx < s->nb_inputs - 1,
++                      !!ff_outlink_get_status(link), usable, &ready);
++    return ready;
++}
++
++static int pass_crossfade(AVFilterContext *ctx, int idx0, int idx1)
++{
++    AudioFadeContext *s = ctx->priv;
++    AVFilterLink *left = ctx->inputs[idx0], *right = ctx->inputs[idx1];
++    uint64_t usable, code;
++    cross_ready(ctx, idx1, &usable);
++    return vive_cross_transition((uintptr_t)ctx, (uintptr_t)left, (uintptr_t)right,
++                                 (uintptr_t)ctx->outputs[0], idx0, ff_inlink_queued_samples(left),
++                                 ff_inlink_queued_samples(right), usable, s->nb_samples, s->overlap,
++                                 &code) ? (int)(int64_t)code : AVERROR_BUG;
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/afade/build.py b/ports/ffmpeg/avfilter/afade/build.py
+new file mode 100644
+index 000000000..36ff10ffe
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/build.py
+@@ -0,0 +1,26 @@
++"""Build the checked fade-window archive and co-compile frame transfers into FFmpeg."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('vive_afade.h', 'afade_adapter.h'):
++        copyfile(HERE / name, include / name)
++    flow = HERE.parent / 'flow'
++    for name in ('link_status', 'link_frames'):
++        copyfile(flow / (name + '.h'), include / ('vive_' + name + '.h'))
++    frames = HERE / 'afade.vive'
++    transfers = (frames, flow / 'link_frames.vive')
++    cross = HERE / 'crossfade.vive'
++    local = [(frames, ('fade_frame',), transfers),
++             (cross, ('cross_pass', 'cross_transition'), (cross, flow / 'link_frames.vive'))]
++    embed_exports(include / 'afade_adapter.h', native, runtime, 'VIVE_AFADE_BODY',
++                  'vive_afade.h', local)
++    return archive_exports(out, native, runtime, cc, 'include/vive_afade.h', 'libvive_afade.a',
++                           [(HERE / 'window.vive', ('fade_window', 'cross_window'), ())])
+diff --git a/ports/ffmpeg/avfilter/afade/ffmpeg.patch b/ports/ffmpeg/avfilter/afade/ffmpeg.patch
+new file mode 100644
+index 000000000..3393ef5aa
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/ffmpeg.patch
+@@ -0,0 +1,94 @@
++--- a/configure
+++++ b/configure
++@@ -178,6 +178,7 @@
++   --disable-devices        disable all devices
++   --enable-filter=NAME     enable filter NAME
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-afade   use checked audio fade frames and transitions [no]
++   --disable-filters        disable all filters
++ 
++ External library support:
++@@ -2122,6 +2123,8 @@
++     vulkan_static
++     whisper
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_afade"
++ 
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7020,6 +7023,8 @@
++ check_lib camera2ndk "stdbool.h stdint.h camera/NdkCameraManager.h" ACameraManager_create -lcamera2ndk
++ 
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_afade && { require libvive_afade vive_afade.h vive_fade_window -lvive_afade;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_afade_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++ enabled avfoundation && check_apple_framework AVFoundation
++ enabled coreimage    && check_apple_framework CoreImage
++--- a/libavfilter/af_afade.c
+++++ b/libavfilter/af_afade.c
++@@ -291,6 +291,10 @@
++ 
++     return 0;
++ }
+++
+++#if CONFIG_LIBVIVE_AFADE
+++#include <afade_adapter.h>
+++#endif
++ 
++ #if CONFIG_AFADE_FILTER
++ 
++@@ -350,6 +354,7 @@
++     return 0;
++ }
++ 
+++#if !CONFIG_LIBVIVE_AFADE
++ static int filter_frame(AVFilterLink *inlink, AVFrame *buf)
++ {
++     AudioFadeContext *s     = inlink->dst->priv;
++@@ -406,6 +411,8 @@
++ 
++     return ff_filter_frame(outlink, out_buf);
++ }
+++
+++#endif
++ 
++ static int process_command(AVFilterContext *ctx, const char *cmd, const char *args,
++                            char *res, int res_len, int flags)
++@@ -544,6 +551,7 @@
++ CROSSFADE(s16, int16_t)
++ CROSSFADE(s32, int32_t)
++ 
+++#if !CONFIG_LIBVIVE_AFADE
++ static int pass_frame(AVFilterLink *inlink, AVFilterLink *outlink, int64_t *pts)
++ {
++     AVFrame *in;
++@@ -696,6 +704,8 @@
++     }
++ }
++ 
+++#endif
+++
++ static int activate(AVFilterContext *ctx)
++ {
++     AudioFadeContext *s   = ctx->priv;
++@@ -735,6 +745,10 @@
++     /* At this point, in0 has reached EOF with no more samples remaining
++      * except those that we want to crossfade */
++     av_assert0(queued_samples0 <= s->nb_samples);
+++#if CONFIG_LIBVIVE_AFADE
+++    uint64_t usable;
+++    if (cross_ready(ctx, idx1, &usable)) {
+++#else
++     int queued_samples1 = ff_inlink_queued_samples(in1);
++ 
++     /* If this clip is sandwiched between two other clips, buffer at least
++@@ -745,6 +759,7 @@
++         needed_samples *= 2;
++ 
++     if (queued_samples1 >= needed_samples || ff_outlink_get_status(in1)) {
+++#endif
++         /* The first filter may EOF before delivering any samples, in which
++          * case it's possible for pass_crossfade() to be a no-op. Just ensure
++          * the activate() function runs again after incrementing the index to
+diff --git a/ports/ffmpeg/avfilter/afade/native.patch b/ports/ffmpeg/avfilter/afade/native.patch
+new file mode 100644
+index 000000000..84e4dcb89
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/native.patch
+@@ -0,0 +1,11 @@
++--- a/libavfilter/af_afade.c
+++++ b/libavfilter/af_afade.c
++@@ -283,7 +283,7 @@
++     }
++ 
++     if (s->duration)
++-        s->nb_samples = av_rescale(s->duration, outlink->sample_rate, AV_TIME_BASE);
+++        s->nb_samples = FFMAX(1, av_rescale(s->duration, outlink->sample_rate, AV_TIME_BASE));
++     s->duration = 0;
++     if (s->start_time)
++         s->start_sample = av_rescale(s->start_time, outlink->sample_rate, AV_TIME_BASE);
+diff --git a/ports/ffmpeg/avfilter/afade/vive_afade.h b/ports/ffmpeg/avfilter/afade/vive_afade.h
+new file mode 100644
+index 000000000..cb7f98193
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/vive_afade.h
+@@ -0,0 +1,27 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_AFADE_H
++#define VIVE_AFADE_H
++
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_fade_window(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++
++bool vive_cross_window(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++#define VIVE_FADE_HOST static inline
++#else
++#define VIVE_FADE_HOST
++#endif
++
++VIVE_FADE_HOST bool ff_vive_fade_writable(uint64_t);
++VIVE_FADE_HOST bool ff_vive_fade_apply(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++VIVE_FADE_HOST bool ff_vive_cross_stamp(uint64_t, uint64_t, uint64_t *);
++VIVE_FADE_HOST bool ff_vive_cross_one(uint64_t, uint64_t, uint64_t, uint64_t);
++VIVE_FADE_HOST bool ff_vive_cross_mix(uint64_t, uint64_t, uint64_t, uint64_t);
++VIVE_FADE_HOST bool ff_vive_cross_short(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++#undef VIVE_FADE_HOST
++
++#endif

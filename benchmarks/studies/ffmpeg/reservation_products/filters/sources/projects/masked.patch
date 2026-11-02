@@ -1,0 +1,366 @@
+diff --git a/ports/ffmpeg/avfilter/maskedminmax/build.py b/ports/ffmpeg/avfilter/maskedminmax/build.py
+new file mode 100644
+index 000000000..9424b2862
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedminmax/build.py
+@@ -0,0 +1,11 @@
++"""Compile the registered three-input mask filters and their frame ownership path."""
++from pathlib import Path
++from avfilter.flow.video import FRAMESYNC, video_rows_library
++
++
++def library(out, native, cc, runtime):
++    source = Path(__file__).with_name('pixels.vive')
++    return video_rows_library(out, native, cc, runtime, source, 'masked_plane_rows',
++                              ('masked_slice', 'masked_row', 'masked_copy'),
++                              frame=FRAMESYNC, entry='framesync_frame',
++                              external=('masked_float_row',))
+diff --git a/ports/ffmpeg/avfilter/maskedminmax/ffmpeg.patch b/ports/ffmpeg/avfilter/maskedminmax/ffmpeg.patch
+new file mode 100644
+index 000000000..45bbd1293
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedminmax/ffmpeg.patch
+@@ -0,0 +1,66 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-maskedminmax use checked maskedmin and maskedmax [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_maskedminmax"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_maskedminmax && { require libvive_maskedminmax maskedminmax_vive.h vive_masked_float_row -lvive_maskedminmax;
+++                                  avfilter_extralibs="$avfilter_extralibs libvive_maskedminmax_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/vf_maskedminmax.c
+++++ b/libavfilter/vf_maskedminmax.c
++@@ -105,12 +105,18 @@
++     }                                                                 \
++ }
++ 
+++#if !CONFIG_LIBVIVE_MASKEDMINMAX
++ MASKED(min8,  uint8_t,  read8,   write8,  <)
++ MASKED(max8,  uint8_t,  read8,   write8,  >)
++ MASKED(min16, uint16_t, AV_RN16, AV_WN16, <)
++ MASKED(max16, uint16_t, AV_RN16, AV_WN16, >)
+++#endif
++ MASKED(min32, float,    read32,  write32, <)
++ MASKED(max32, float,    read32,  write32, >)
+++
+++#if CONFIG_LIBVIVE_MASKEDMINMAX
+++#include <maskedminmax_adapter.h>
+++#endif
++ 
++ static int config_input(AVFilterLink *inlink)
++ {
++@@ -133,16 +139,19 @@
++ 
++     s->depth = desc->comp[0].depth;
++ 
+++#if !CONFIG_LIBVIVE_MASKEDMINMAX
++     if (desc->comp[0].depth == 8)
++         s->maskedminmax = s->maskedmin ? maskedmin8  : maskedmax8;
++     else if (desc->comp[0].depth <= 16)
++         s->maskedminmax = s->maskedmin ? maskedmin16 : maskedmax16;
++     else
++         s->maskedminmax = s->maskedmin ? maskedmin32 : maskedmax32;
+++#endif
++ 
++     return 0;
++ }
++ 
+++#if !CONFIG_LIBVIVE_MASKEDMINMAX
++ static int maskedminmax_slice(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     MaskedMinMaxContext *s = ctx->priv;
++@@ -222,6 +231,8 @@
++ 
++     return ff_filter_frame(outlink, out);
++ }
+++
+++#endif
++ 
++ static int config_output(AVFilterLink *outlink)
++ {
+diff --git a/ports/ffmpeg/avfilter/maskedminmax/maskedminmax_adapter.h b/ports/ffmpeg/avfilter/maskedminmax/maskedminmax_adapter.h
+new file mode 100644
+index 000000000..7c06f9c66
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedminmax/maskedminmax_adapter.h
+@@ -0,0 +1,39 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MASKEDMINMAX_BODY
++#define VIVE_MASKEDMINMAX_BODY <maskedminmax_vive.h>
++#endif
++#include VIVE_MASKEDMINMAX_BODY
++#define VIVE_PLANE_ROWS vive_masked_plane_rows
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_three_rows.h>
++
++static bool masked_row(const void *state, const uint8_t *src, const uint8_t *left,
++                       const uint8_t *right, uint8_t *dst, uint64_t bytes)
++{
++    const MaskedMinMaxContext *s = state;
++    if (s->depth == 32) {
++        if (vive_masked_float_row(src, bytes, left, bytes, right, bytes, dst, bytes,
++                                  HAVE_BIGENDIAN, s->maskedmin))
++            return true;
++        /* The views already cover the row. FFmpeg's scalar operation also
++           supports FP control modes outside the checked IEEE environment. */
++        (s->maskedmin ? maskedmin32 : maskedmax32)(src, dst, left, right, bytes / sizeof(float));
++        return true;
++    }
++    return vive_masked_row(src, bytes, left, bytes, right, bytes, dst, bytes,
++                           (s->depth + 7) / 8, HAVE_BIGENDIAN, s->maskedmin);
++}
++
++static inline bool ff_vive_framesync_render(uint64_t sync, uint64_t center, uint64_t left,
++                                         uint64_t right, uint64_t dst, uint64_t *code)
++{
++    FFFrameSync *fs = (FFFrameSync *)(uintptr_t)sync;
++    const MaskedMinMaxContext *s = fs->opaque;
++    return ff_vive_three_input_rows(fs, center, left, right, dst, s->linesize, s->planeheight,
++                                    s->nb_planes, s->planes, masked_row, vive_masked_copy, vive_masked_slice, code);
++}
++
++static int process_frame(FFFrameSync *fs)
++{
++    return ff_vive_framesync_event(fs, vive_framesync_frame);
++}
+diff --git a/ports/ffmpeg/avfilter/maskedminmax/maskedminmax_vive.h b/ports/ffmpeg/avfilter/maskedminmax/maskedminmax_vive.h
+new file mode 100644
+index 000000000..1c6e3ed43
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedminmax/maskedminmax_vive.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MASKEDMINMAX_H
++#define VIVE_MASKEDMINMAX_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_masked_float_row(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                           uint8_t *, size_t, uint64_t, uint64_t);
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_framesync.h>
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/maskedminmax/native.patch b/ports/ffmpeg/avfilter/maskedminmax/native.patch
+new file mode 100644
+index 000000000..6a1caca13
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedminmax/native.patch
+@@ -0,0 +1,75 @@
++--- a/libavfilter/vf_maskedminmax.c
+++++ b/libavfilter/vf_maskedminmax.c
++@@ -19,6 +19,8 @@
++  */
++ 
++ #include "libavutil/imgutils.h"
+++#include "libavutil/intfloat.h"
+++#include "libavutil/intreadwrite.h"
++ #include "libavutil/pixdesc.h"
++ #include "libavutil/opt.h"
++ #include "avfilter.h"
++@@ -85,26 +87,30 @@
++     AV_PIX_FMT_NONE
++ };
++ 
++-#define MASKED(n, type, op)                                \
++-static void masked##n(const uint8_t *ssrc, uint8_t *ddst,  \
++-                      const uint8_t *ff1,                  \
++-                      const uint8_t *ff2, int w)           \
++-{                                                          \
++-    const type *src = (const type *)ssrc;                  \
++-    const type *f1 = (const type *)ff1;                    \
++-    const type *f2 = (const type *)ff2;                    \
++-    type *dst = (type *)ddst;                              \
++-                                                           \
++-    for (int x = 0; x < w; x++)                            \
++-        dst[x] = FFABS(src[x] - f2[x]) op FFABS(src[x] - f1[x]) ? f2[x] : f1[x]; \
++-}
++-
++-MASKED(min8,  uint8_t,  <)
++-MASKED(max8,  uint8_t,  >)
++-MASKED(min16, uint16_t, <)
++-MASKED(max16, uint16_t, >)
++-MASKED(min32, float,    <)
++-MASKED(max32, float,    >)
+++static inline uint8_t read8(const uint8_t *p) { return *p; }
+++static inline void write8(uint8_t *p, uint8_t v) { *p = v; }
+++static inline float read32(const uint8_t *p) { return av_int2float(AV_RN32(p)); }
+++static inline void write32(uint8_t *p, float v) { AV_WN32(p, av_float2int(v)); }
+++
+++#define MASKED(n, type, read, write, op)                              \
+++static void masked##n(const uint8_t *src, uint8_t *dst,                \
+++                      const uint8_t *f1, const uint8_t *f2, int w)    \
+++{                                                                     \
+++    for (int x = 0; x < w; x++) {                                     \
+++        size_t off = (size_t)x * sizeof(type);                         \
+++        type center = read(src + off);                                 \
+++        type left = read(f1 + off), right = read(f2 + off);            \
+++        write(dst + off, FFABS(center - right) op FFABS(center - left) \
+++                         ? right : left);                              \
+++    }                                                                 \
+++}
+++
+++MASKED(min8,  uint8_t,  read8,   write8,  <)
+++MASKED(max8,  uint8_t,  read8,   write8,  >)
+++MASKED(min16, uint16_t, AV_RN16, AV_WN16, <)
+++MASKED(max16, uint16_t, AV_RN16, AV_WN16, >)
+++MASKED(min32, float,    read32,  write32, <)
+++MASKED(max32, float,    read32,  write32, >)
++ 
++ static int config_input(AVFilterLink *inlink)
++ {
++@@ -198,7 +204,11 @@
++         out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
++         if (!out)
++             return AVERROR(ENOMEM);
++-        av_frame_copy_props(out, src);
+++        ret = av_frame_copy_props(out, src);
+++        if (ret < 0) {
+++            av_frame_free(&out);
+++            return ret;
+++        }
++ 
++         td.src = src;
++         td.f1 = f1;
+diff --git a/ports/ffmpeg/avfilter/maskedminmax/pixels.vive b/ports/ffmpeg/avfilter/maskedminmax/pixels.vive
+new file mode 100644
+index 000000000..cd93fd293
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedminmax/pixels.vive
+@@ -0,0 +1,127 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_copy.vive
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/work_partition.vive
++import ../flow/plane_samples.vive
++
++proc masked_plane_rows in start:word capacity:word width:word rows:word stride:word valid?:word ok = valid err =
++  call byte_rows_within start capacity width rows stride valid ?
++  return ok
++end
++
++proc masked_slice in height:word job:word jobs:word first?:word stop?:word ok = first stop err =
++  call u32_work_partition height job jobs first stop ?
++  return ok
++end
++
++proc masked_copy in src:bytes dst:mutbytes ok = err =
++  call byte_copy_into src dst ?
++  return ok
++end
++
++private proc integer_distance in a:word b:word value?:word ok = value err =
++  lt a b -> smaller larger
++smaller: sub value b a
++  return ok
++larger: sub value a b
++  return ok
++end
++
++# Equal distances retain the first candidate.
++private proc choose_distance in left:word right:word dl:word dr:word minimum:word value?:word ok = value err =
++  eq minimum 0 -> far near
++far: select.lt value dl dr right left
++  return ok
++near: select.lt value dr dl right left
++  return ok
++end
++
++private proc masked_unusual_step in center:bytes left:bytes right:bytes dst:mutbytes step:word big:word minimum:word ok = err =
++  locals bytes:word offset:word a?:word b?:word c?:word dl?:word dr?:word value?:word
++  bytes.len bytes dst
++  set offset 0
++next: lt offset bytes else done
++  call plane_read_component center offset step big c ?
++  call plane_read_component left offset step big a ?
++  call plane_read_component right offset step big b ?
++  call integer_distance c a dl ?
++  call integer_distance c b dr ?
++  call choose_distance a b dl dr minimum value ?
++  call plane_write_component dst offset step big value ?
++  drop a
++  drop b
++  drop c
++  drop value
++  drop dl
++  drop dr
++  add offset offset step
++  jump next
++done: return ok
++end
++
++
++# All three readers advance together. Each mapper returns the original candidate
++# word, preserving its representation even when a floating subtraction is unordered.
++private proc integer_pixel in center:word left:word right:word minimum:word ok = err =
++  locals dl:word dr:word forward:word backward:word lhs:word rhs:word
++  sub forward center left
++  sub backward left center
++  select.lt dl center left backward forward
++  sub forward center right
++  sub backward right center
++  select.lt dr center right backward forward
++  select.eq lhs minimum 0 dl dr
++  select.eq rhs minimum 0 dr dl
++  select.lt center lhs rhs right left
++  return ok
++end
++
++private proc float_pixel in center:word left:word right:word minimum:word ok = err =
++  locals x:f32 a:f32 b:f32 dl:f32 dr:f32 first:word second:word lbits:word rbits:word choose:word
++  fp.from_bits x center ?
++  fp.from_bits a left ?
++  fp.from_bits b right ?
++  fp.sub dl x a
++  fp.sub dr x b
++  fp.bits lbits dl
++  fp.bits rbits dr
++  and lbits lbits 0x7fffffff
++  and rbits rbits 0x7fffffff
++  select.eq first minimum 0 lbits rbits
++  select.eq second minimum 0 rbits lbits
++  fp.from_bits dl first ?
++  fp.from_bits dr second ?
++  fp.lt choose dl dr
++  select.eq center choose 0 left right
++  return ok
++end
++
++private map mask8 zip u8 u8 u8 to u8 integer_pixel with word
++private map mask16le zip u16le u16le u16le to u16le integer_pixel with word
++private map mask16be zip u16be u16be u16be to u16be integer_pixel with word
++private map mask32le zip u32le u32le u32le to u32le float_pixel with word
++private map mask32be zip u32be u32be u32be to u32be float_pixel with word
++
++proc masked_row in center:bytes left:bytes right:bytes dst:mutbytes step:word big:word minimum:word ok = err =
++  locals written?:word
++  eq step 1 -> byte wider
++byte: call mask8 center left right dst minimum written ?
++  return ok
++wider: eq step 2 -> wide other
++wide: eq big 0 -> little network
++little: call mask16le center left right dst minimum written ?
++  return ok
++network: call mask16be center left right dst minimum written ?
++  return ok
++other: call masked_unusual_step center left right dst step big minimum ?
++  return ok
++end
++
++proc masked_float_row in center:bytes left:bytes right:bytes dst:mutbytes big:word minimum:word ok = err =
++  locals written?:word
++  eq big 0 -> little network
++little: call mask32le center left right dst minimum written ?
++  return ok
++network: call mask32be center left right dst minimum written ?
++  return ok
++end

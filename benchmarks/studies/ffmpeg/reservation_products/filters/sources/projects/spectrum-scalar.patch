@@ -1,0 +1,266 @@
+diff --git a/ports/ffmpeg/avfilter/testsrc/spectrum.vive b/ports/ffmpeg/avfilter/testsrc/spectrum.vive
+new file mode 100644
+index 000000000..da9e13a47
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/spectrum.vive
+@@ -0,0 +1,142 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/byte_io.vive
++
++proc spectrum_dimensions in width:word height:word dx?:word dy?:word ok = dx dy err =
++  locals w:f32 h:f32 one:f32
++  lt 1 width ?
++  lt 1 height ?
++  fp.from_bits one 0x3f800000 ?
++  fp.of_word w width
++  fp.sub w w one
++  fp.bits dx w
++  fp.of_word h height
++  fp.sub h h one
++  fp.bits dy h
++  return ok
++end
++
++# The original spectrum uses nonnegative finite coordinates in its regular
++# width and height range. A hue phase is at most ten, so reduction modulo
++# six is either the original value or one exact subtraction.
++private proc spectrum_channel in hue:f32 phase:word shade:f32 bias:f32 value?:word ok = value err =
++  locals t:f32 one:f32 two:f32 three:f32 six:f32 part:f32 mix:f32 raw:word sign:word
++  fp.from_bits one 0x3f800000 ?
++  fp.from_bits two 0x40000000 ?
++  fp.from_bits three 0x40400000 ?
++  fp.from_bits six 0x40c00000 ?
++  fp.from_bits t phase ?
++  fp.add t hue t
++  fp.bits raw t
++  lt raw 0x40c00000 -> reduced subtract
++subtract: fp.sub t t six
++reduced: fp.sub t t three
++  fp.bits raw t
++  and raw raw 0x7fffffff
++  fp.from_bits t raw ?
++  fp.sub t t one
++  fp.bits raw t
++  and sign raw 0x80000000
++  eq sign 0 -> ceiling zero
++zero: fp.from_bits t 0 ?
++  jump curve
++ceiling: lt 0x3f800000 raw -> full curve
++full: fp.from_bits t 0x3f800000 ?
++curve: fp.mul part two t
++  fp.sub part three part
++  fp.mul t t t
++  fp.mul t t part
++  fp.sub part one shade
++  fp.mul t t part
++  fp.mul mix bias shade
++  fp.add t mix t
++  fp.bits value t
++  return ok
++end
++
++# Compute the native vertical saturation once per row. The caller uses the
++# original floating path for a degenerate extent or nondefault environment.
++proc spectrum_level in denominator:word y:word mode:word shade?:word bias?:word ok = shade bias err =
++  locals h:f32 yh:f32 one:f32 half:f32 two:f32 t:f32 raw:word
++  fp.from_bits one 0x3f800000 ?
++  fp.from_bits half 0x3f000000 ?
++  fp.from_bits two 0x40000000 ?
++  fp.from_bits h denominator ?
++  fp.of_word yh y
++  fp.div yh yh h
++  eq mode 2 -> both single
++single: eq mode 1 -> white black
++black: fp.bits shade yh
++  set bias 0
++  return ok
++white: fp.sub t one yh
++  fp.bits shade t
++  set bias 0x3f800000
++  return ok
++both: fp.bits raw yh
++  lt 0x3f000000 raw -> below above
++below: fp.sub t yh half
++  fp.mul t two t
++  fp.bits shade t
++  set bias 0
++  return ok
++above: fp.mul t two yh
++  fp.sub t one t
++  fp.bits shade t
++  set bias 0x3f800000
++  return ok
++end
++
++proc spectrum_pixel in denominator:word x:word shade:word bias:word red?:word green?:word blue?:word ok = red green blue err =
++  locals w:f32 hue:f32 six:f32 saturation:f32 offset:f32 r?:word g?:word b?:word
++  fp.from_bits six 0x40c00000 ?
++  fp.from_bits saturation shade ?
++  fp.from_bits offset bias ?
++  fp.from_bits w denominator ?
++  fp.of_word hue x
++  fp.div hue hue w
++  fp.mul hue hue six
++  call spectrum_channel hue 0 saturation offset r ?
++  call spectrum_channel hue 0x40800000 saturation offset g ?
++  call spectrum_channel hue 0x40000000 saturation offset b ?
++  set red r
++  set green g
++  set blue b
++  return ok
++end
++
++# The frame owner hands the regular path three separately borrowed rows.
++# Each actual store remains in the source R, G, B order.
++proc spectrum_row in r:mutbytes g:mutbytes b:mutbytes pixels:word denominator:word shade:word bias:word big:word ok = err =
++  locals x:word at:word red?:word green?:word blue?:word
++  set x 0
++pixel: lt x pixels else done
++  call spectrum_pixel denominator x shade bias red green blue ?
++  shl at x 2
++  call write_u32_order r at big red ?
++  call write_u32_order g at big green ?
++  call write_u32_order b at big blue ?
++  drop red
++  drop green
++  drop blue
++  add x x 1
++  jump pixel
++done: return ok
++end
++
++# A physical alias or shortened backing is borrowed one channel at a time.
++proc spectrum_row_span in origin:word capacity:word stride:word y:word pixels:word offset?:word ok = offset err =
++  locals width:word
++  shl width pixels 2
++  call byte_row_offset origin capacity stride y 0 width offset ?
++  return ok
++end
++
++proc spectrum_store in dst:mutbytes origin:word stride:word y:word x:word big:word value:word ok = err =
++  locals at:word offset?:word capacity:word
++  bytes.len capacity dst
++  shl at x 2
++  call byte_row_offset origin capacity stride y at 4 offset ?
++  call write_u32_order dst offset big value ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/testsrc/spectrum_adapter.h b/ports/ffmpeg/avfilter/testsrc/spectrum_adapter.h
+new file mode 100644
+index 000000000..4c33c8959
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/spectrum_adapter.h
+@@ -0,0 +1,92 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SPECTRUM_ADAPTER_H
++#define VIVE_SPECTRUM_ADAPTER_H
++#include <limits.h>
++#include "vive_colorspectrum.h"
++
++typedef struct SpectrumPlane {
++    AVBufferRef *buffer;
++    uint64_t origin;
++    int pitch;
++} SpectrumPlane;
++
++static int spectrum_rows_overlap(const uint8_t *a, const uint8_t *b, size_t bytes)
++{
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    return (x >= y ? x - y : y - x) < bytes;
++}
++
++/* Return zero before any write when the original floating environment or
++ * signed native pitch multiplication is needed. A short backing can refuse
++ * after an earlier physical channel was written. */
++static int spectrum_checked_picture(AVFrame *frame, int mode)
++{
++    static const uint8_t rgb_planes[] = { 2, 0, 1 };
++    SpectrumPlane planes[3];
++    uint64_t dx, dy;
++    const size_t width = frame->width;
++    const size_t row_bytes = width * sizeof(float);
++
++    for (int i = 0; i < 3; i++) {
++        const int p = rgb_planes[i];
++        const int64_t last = (int64_t)(frame->height - 1) * frame->linesize[p];
++        if (last < INT_MIN || last > INT_MAX)
++            return 0;
++    }
++    if (!vive_spectrum_dimensions(width, frame->height, &dx, &dy))
++        return 0;
++    for (int i = 0; i < 3; i++) {
++        const int p = rgb_planes[i];
++        AVBufferRef *buffer = av_frame_get_plane_buffer(frame, p);
++        planes[i] = (SpectrumPlane) {
++            .buffer = buffer,
++            .origin = buffer ? frame->data[p] - buffer->data : 0,
++            .pitch = frame->linesize[p],
++        };
++    }
++    for (int y = 0; y < frame->height; y++) {
++        uint64_t shade, bias;
++        uint8_t *rows[3] = { 0 };
++        if (!vive_spectrum_level(dy, y, mode, &shade, &bias))
++            return -1;
++        for (int i = 0; i < 3; i++) {
++            const SpectrumPlane *p = &planes[i];
++            uint64_t offset;
++            if (p->buffer && vive_spectrum_row_span(p->origin, p->buffer->size, (int64_t)p->pitch,
++                                                    y, width, &offset))
++                rows[i] = p->buffer->data + offset;
++        }
++        if (rows[0] && rows[1] && rows[2] &&
++            !spectrum_rows_overlap(rows[0], rows[1], row_bytes) &&
++            !spectrum_rows_overlap(rows[0], rows[2], row_bytes) &&
++            !spectrum_rows_overlap(rows[1], rows[2], row_bytes)) {
++            if (!vive_spectrum_row(rows[0], row_bytes, rows[1], row_bytes, rows[2], row_bytes,
++                                   width, dx, shade, bias, HAVE_BIGENDIAN))
++                return -1;
++            continue;
++        }
++        for (size_t x = 0; x < width; x++) {
++            uint64_t rgb[3];
++            if (!vive_spectrum_pixel(dx, x, shade, bias, rgb, rgb + 1, rgb + 2))
++                return -1;
++            for (int i = 0; i < 3; i++) {
++                const SpectrumPlane *p = &planes[i];
++                if (!p->buffer || !vive_spectrum_store(p->buffer->data, p->buffer->size, p->origin,
++                                                      (int64_t)p->pitch, y, x, HAVE_BIGENDIAN, rgb[i]))
++                    return -1;
++            }
++        }
++    }
++    return 1;
++}
++
++static int spectrum_config(AVFilterLink *out)
++{
++    const TestSourceContext *s = out->src->priv;
++    return vive_colors_config((uintptr_t)out, s->w, s->h) ? 0 : AVERROR_BUG;
++}
++
++static const AVFilterPad spectrum_outputs[] = {
++    { .name = "default", .type = AVMEDIA_TYPE_VIDEO, .config_props = spectrum_config },
++};
++#endif
+diff --git a/ports/ffmpeg/avfilter/testsrc/vive_colorspectrum.h b/ports/ffmpeg/avfilter/testsrc/vive_colorspectrum.h
+new file mode 100644
+index 000000000..d4c960e68
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/testsrc/vive_colorspectrum.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_COLORSPECTRUM_H
++#define VIVE_COLORSPECTRUM_H
++#include "vive_testsrc.h"
++
++bool vive_spectrum_dimensions(uint64_t width, uint64_t height, uint64_t *dx, uint64_t *dy);
++bool vive_spectrum_level(uint64_t dy, uint64_t y, uint64_t mode, uint64_t *shade, uint64_t *bias);
++bool vive_spectrum_pixel(uint64_t dx, uint64_t x, uint64_t shade, uint64_t bias, uint64_t *r, uint64_t *g, uint64_t *b);
++bool vive_spectrum_row(uint8_t *r, size_t r_bytes, uint8_t *g, size_t g_bytes, uint8_t *b, size_t b_bytes,
++                       uint64_t pixels, uint64_t dx, uint64_t shade, uint64_t bias, uint64_t big);
++bool vive_spectrum_row_span(uint64_t origin, uint64_t capacity, uint64_t pitch, uint64_t y, uint64_t pixels, uint64_t *offset);
++bool vive_spectrum_store(uint8_t *dst, size_t bytes, uint64_t origin, uint64_t pitch, uint64_t y,
++                         uint64_t x, uint64_t big, uint64_t value);
++#endif

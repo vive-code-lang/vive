@@ -1,0 +1,530 @@
+diff --git a/core/std/bit_reader.vive b/core/std/bit_reader.vive
+index 5451a5f83..824a3b270 100644
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,70 +1,16 @@
+-# Peek one to eight MSB-first bits. If the view ends inside the field,
+-# the error arm returns its available prefix padded with low zeroes.
+-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+-  locals at:word offset:word window:word need:word shift:word mask:word complete:word
+-  lt 0 width else missing
+-  le width 8 else missing
+-  shr at pos 3
+-  and offset pos 7
+-  eq width 1 -> bit field
+-bit:
+-  bytes.load window src at else missing
+-  sub shift 7 offset
+-  shr value window shift
+-  and value value 1
+-  return ok
+-field:
+-  add need offset width
+-  set complete 1
+-  bytes.read window src at u16be else last
+-  jump extract
+-last:
+-  bytes.load window src at else missing
+-  shl window window 8
+-  select.le complete need 8 1 0
+-extract:
+-  sub shift 16 need
+-  shr value window shift
+-  shl mask 1 width
+-  sub mask mask 1
+-  and value value mask
+-  eq complete 1 -> full partial
+-full:
+-  return ok
+-missing:
+-  set value 0
+-partial:
+-  return err
+-end
++import storage
+ 
+ # Read from the high bit of each byte first. Commit the cursor only after the
+ # whole field fits. A zero-width field is valid at the end of the input.
+ proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
++  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+   le width 64 else failed
+   sub room 0xffffffffffffffff width
+   le pos room else failed
+   set cur pos
+   set acc 0
+   set left width
+-  eq left 0 -> empty window
+-window:
+-  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+-  shr at pos 3
+-  bytes.len n src
+-  le 8 n else fallback
+-  sub room n 8
+-  select.lt at room at room at
+-  shl shift at 3
+-  sub bit pos shift
+-  add room width bit
+-  le room 64 else fallback
+-  bytes.read octet src at u64be else fallback
+-  shl octet octet bit
+-  sub shift 64 width
+-  shr value octet shift
+-  add pos pos width
+-  return ok
++  eq left 0 -> empty next
+ empty:
+   bytes.len n src
+   shr at pos 3
+@@ -73,13 +19,6 @@ boundary:
+   eq at n else failed
+   and bit pos 7
+   eq bit 0 -> done failed
+-fallback:
+-  le width 8 -> small next
+-small:
+-  call bits_peek_u8 src pos width small_value else failed
+-  set value small_value
+-  add pos pos width
+-  return ok
+ next:
+   shr at cur 3
+   bytes.load octet src at else failed
+@@ -119,14 +58,18 @@ proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word o
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+index c83510e8c..58cfa8bb6 100644
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@ bulk:
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+index 6664cc56e..eb2a1d80d 100644
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,15 +1,5 @@
+ import byte_copy.vive
+ 
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+-
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+ private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
+@@ -118,21 +108,3 @@ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+diff --git a/core/std/strided_range.vive b/core/std/strided_range.vive
+index de0a69a8a..358bba89d 100644
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Check all nonempty rows against one allocation. Stride is a signed word.
+ proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
+diff --git a/ports/ffmpeg/avfilter/testsrc/build.py b/ports/ffmpeg/avfilter/testsrc/build.py
+index a470b0d0b..67314f7b3 100644
+--- a/ports/ffmpeg/avfilter/testsrc/build.py
++++ b/ports/ffmpeg/avfilter/testsrc/build.py
+@@ -1,23 +1,50 @@
+-"""Build the registered allrgb source and the allyuv pixel row."""
++"""Build the original PAL and SMPTE registrations' checked callbacks."""
+ from pathlib import Path
+-import shutil
+ import json
++import shutil
+ import subprocess
+ 
+ from avutil.local_exports import archive_exports
+ 
+ HERE = Path(__file__).resolve().parent
++FILTERS = ('pal75bars', 'pal100bars', 'smptebars', 'smptehdbars')
++EXPORTS = (
++    ('colors.vive', ('bars_init', 'colors_config', 'colors_activate', 'colors_uninit'), ('colors.vive',)),
++    ('bars.vive', ('bars_plane', 'bars_space'), ()),
++    ('palbars.vive', ('pal75_paint', 'pal100_paint'), ('bars.vive',)),
++    ('smptebars.vive', ('smpte_paint',), ('bars.vive',)),
++    ('smptehdbars.vive', ('smptehd_paint',), ('bars.vive',)),
++)
++ROOTS = tuple(name for _, roots, _ in EXPORTS for name in roots)
++YUV_EXPORTS = (EXPORTS[0], ('yuvtestsrc.vive', ('yuvtest_paint', 'yuv_store', 'yuv_row_span', 'yuv_bytes_row'), ('yuvtestsrc.vive',)))
++YUV_ROOTS = tuple(name for _, roots, _ in YUV_EXPORTS for name in roots)
+ 
+ 
+ def library(out, native, cc, runtime):
+-    include = out / "include"
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('vive_testsrc.h', 'colors_adapter.h', 'bars_adapter.h'):
++        shutil.copyfile(HERE / name, include / name)
++    def enum_name(proc, *args):
++        result = json.loads(subprocess.check_output([native, 'reference', HERE / 'bars.vive', proc, *args]))
++        return result['result'].to_bytes(8, 'big').lstrip(b'\0').decode('ascii')
++
++    formats = ['AV_PIX_FMT_' + enum_name('bar_format', str(i)) for i in range(6)]
++    color_range = 'AVCOL_RANGE_' + enum_name('bar_range')
++    (include / 'vive_color_formats.h').write_text(
++        '#define VIVE_BAR_PIXEL_FORMATS ' + ', '.join(formats) + '\n'
++        '#define VIVE_BAR_COLOR_RANGE ' + color_range + '\n')
++    return _archive(out, native, runtime, cc, EXPORTS, 'vive_testsrc.h', 'libvive_testsrc_colors.a')
++
++
++def yuv_library(out, native, cc, runtime):
++    include = out / 'include'
+     include.mkdir(parents=True, exist_ok=True)
+-    for header in ("vive_testsrc.h", "allrgb_adapter.h"):
+-        shutil.copyfile(HERE / header, include / header)
+-    bits = json.loads(subprocess.check_output([native, "reference", HERE / "descriptor.vive", "allrgb_pixel_format"]))["result"]
+-    name = bits.to_bytes(8, "big").lstrip(b"\0").decode("ascii")
+-    (include / "vive_allrgb_format.h").write_text(f"#define VIVE_ALLRGB_PIXEL_FORMAT AV_PIX_FMT_{name}\n")
+-    return archive_exports(out, native, runtime, cc, "include/vive_testsrc.h", "libvive_testsrc_colors.a",
+-                           [(HERE / "rows.vive", ("allrgb_row", "allyuv_row"), ()),
+-                            (HERE / "allrgb.vive", ("allrgb_init", "allrgb_config", "allrgb_activate",
+-                                                   "allrgb_paint", "allrgb_uninit"), (HERE / "allrgb.vive",))])
++    for name in ('vive_testsrc.h', 'colors_adapter.h', 'vive_yuvtestsrc.h', 'yuvtest_adapter.h'):
++        shutil.copyfile(HERE / name, include / name)
++    return _archive(out, native, runtime, cc, YUV_EXPORTS, 'vive_yuvtestsrc.h', 'libvive_yuvtestsrc.a')
++
++
++def _archive(out, native, runtime, cc, exports, header, name):
++    groups = [(HERE / source, names, tuple(HERE / grant for grant in grants)) for source, names, grants in exports]
++    return archive_exports(out, native, runtime, cc, 'include/' + header, name, groups)
+diff --git a/ports/ffmpeg/flac_metadata.vive b/ports/ffmpeg/flac_metadata.vive
+new file mode 100644
+index 000000000..86356f10e
+--- /dev/null
++++ b/ports/ffmpeg/flac_metadata.vive
+@@ -0,0 +1,253 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# Fixed FLAC frame-header rate codes. The last four codes need extra bytes
++# or are reserved; a markerless demuxer cannot infer those rates at open time.
++table flac_rate_code u32
++  0 88200 176400 192000 8000 16000 22050 24000 32000 44100 48000 96000
++  0 0 0 0
++end
++
++# A metadata header contains the last-block bit, seven-bit type and 24-bit size.
++proc flac_metadata_header in src:bytes at:word last?:word kind?:word size?:word ok = last kind size err =
++  locals header:word type:word
++  bytes.read header src at u32be ?
++  shr last header 31
++  shr type header 24
++  and kind type 127
++  and size header 0xffffff
++  return ok
++end
++
++proc flac_streaminfo_header in src:bytes at:word last?:word ok = last err =
++  locals end?:word kind?:word size?:word
++  call flac_metadata_header src at end kind size ?
++  eq kind 0 ?
++  eq size 34 ?
++  set last end
++  return ok
++end
++
++# The bottom four bits of byte 13 lead the 36-bit total sample count.
++proc flac_streaminfo_samples in src:bytes start:word total?:word ok = total err =
++  locals at:word hi:word lo:word
++  add at start 13
++  bytes.load hi src at ?
++  and hi hi 15
++  shl hi hi 32
++  add at at 1
++  bytes.read lo src at u32be ?
++  add total hi lo
++  return ok
++end
++
++# The twenty-bit rate, channel count and bit depth share four bytes.
++proc flac_streaminfo_values in src:bytes start:word rate?:word channels?:word depth?:word ok = rate channels depth err =
++  locals at:word value:word n:word
++  add at start 10
++  bytes.read value src at u32be ?
++  shr rate value 12
++  shr n value 9
++  and n n 7
++  add channels n 1
++  shr n value 4
++  and n n 31
++  add depth n 1
++  return ok
++end
++
++# The shared frame grammar uses these tables before the decoder applies STREAMINFO.
++table flac_number_min u32
++  0 0 128 2048 65536 2097152 67108864 2147483648
++end
++
++table flac_block_code u16
++  0 192 576 1152 2304 4608 0 0 256 512 1024 2048 4096 8192 16384 32768
++end
++
++table flac_depth_code u8
++  0 8 12 0 16 20 24 32
++end
++
++# The prefix supplies the number of coded bytes and the first payload bits.
++proc flac_number_prefix in first:word count?:word raw?:word ok = count raw err =
++  locals inverse:word length:word mask:word shift:word
++  lt first 128 -> single multibyte
++single:
++  set count 1
++  set raw first
++  return ok
++multibyte:
++  xor inverse first 255
++  shl inverse inverse 56
++  clz length inverse
++  le 2 length ?
++  le length 7 ?
++  sub shift 7 length
++  shl mask 1 shift
++  sub mask mask 1
++  and raw first mask
++  set count length
++  return ok
++end
++
++# The raw decoder accepts a bare 34-byte STREAMINFO record or a full fLaC
++# preamble. It skips the first metadata header without inspecting its type.
++proc flac_codec_extradata in src:bytes start?:word trailing?:word reason?:word ok = start trailing reason err =
++  locals size:word marker:word at:word extra:word why:word
++  bytes.len size src
++  set at 0
++  set extra 0
++  set why 0
++  le 34 size else short
++  bytes.read marker src 0 u32be ?
++  eq marker 0x664c6143 -> tagged bare
++bare:
++  sub extra size 34
++  jump done
++tagged:
++  le 42 size else short_tagged
++  set at 8
++  jump done
++short:
++  set why 1
++  jump done
++short_tagged:
++  set why 2
++done:
++  set start at
++  set trailing extra
++  set reason why
++  return ok
++end
++
++proc flac_streaminfo_maxima in src:bytes start:word block?:word frame?:word ok = block frame err =
++  locals at:word width:word extent:word
++  add at start 2
++  bytes.read width src at u16be ?
++  add at start 7
++  bytes.read extent src at u24be ?
++  set block width
++  set frame extent
++  return ok
++end
++
++# FFmpeg publishes the corrected maximum block length even on the first
++# error. A bad sample depth also publishes the frame length, rate and count
++# of channels before returning. Only success updates the codec context.
++proc flac_codec_streaminfo in src:bytes block?:word frame?:word rate?:word channels?:word depth?:word samples?:word reason?:word detail?:word ok = block frame rate channels depth samples reason detail err =
++  locals maxBlock:word maxFrame:word hz:word ch:word bits:word total:word why:word bad:word
++  call flac_streaminfo_maxima src 0 maxBlock maxFrame ?
++  set why 0
++  set bad 0
++  le 16 maxBlock else small_block
++  call flac_streaminfo_values src 0 hz ch bits ?
++  le 4 bits else small_depth
++  call flac_streaminfo_samples src 0 total ?
++  jump done
++small_block:
++  set bad maxBlock
++  set maxBlock 16
++  set maxFrame 0
++  set hz 0
++  set ch 0
++  set bits 0
++  set total 0
++  set why 1
++  jump done
++small_depth:
++  set bad bits
++  set bits 16
++  set total 0
++  set why 2
++done:
++  set block maxBlock
++  set frame maxFrame
++  set rate hz
++  set channels ch
++  set depth bits
++  set samples total
++  set reason why
++  set detail bad
++  return ok
++end
++
++# An incomplete inline preamble leaves the decoder waiting. Its first complete
++# block must be STREAMINFO, even though bare codec extradata can carry other
++# block types. The full chain size is checked separately, after installation.
++proc flac_inline_streaminfo in src:bytes present?:word ok = present err =
++  locals size:word last:word
++  bytes.len size src
++  le 42 size -> complete incomplete
++complete:
++  call flac_streaminfo_header src 4 last ?
++  set present 1
++  return ok
++incomplete:
++  set present 0
++  return ok
++end
++
++# Advance over one bounded payload without imposing a policy on its block type.
++proc flac_metadata_next in src:bytes at:word following?:word last?:word kind?:word ok = following last kind err =
++  locals size:word end:word tag:word payload:word body:word remaining:word
++  call flac_metadata_header src at end tag payload ?
++  bytes.len size src
++  add body at 4
++  sub remaining size body
++  le payload remaining ?
++  add following body payload
++  set last end
++  set kind tag
++  return ok
++end
++
++proc flac_inline_extent in src:bytes extent?:word ok = extent err =
++  locals at:word last:word kind:word following:word
++  set at 4
++next:
++  call flac_metadata_next src at following last kind ?
++  drop kind
++  set at following
++  drop following
++  eq last 1 -> complete more
++more:
++  drop last
++  jump next
++complete:
++  set extent at
++  return ok
++end
++
++# Resolve inherited frame fields in FFmpeg's publication order. A decoder can
++# retain a discovered depth or block limit when it rejects a later field.
++proc flac_frame_parameters in oldDepth:word incomingDepth:word maximum:word block:word oldRate:word incomingRate:word depth?:word bound?:word rate?:word reason?:word ok = depth bound rate reason err =
++  set bound maximum
++  set rate oldRate
++  select.eq depth incomingDepth 0 oldDepth incomingDepth
++  eq depth 0 -> missing_depth depth_found
++depth_found:
++  eq oldDepth 0 -> block_limit depth_match
++depth_match:
++  eq depth oldDepth else changed_depth
++block_limit:
++  select.eq bound maximum 0 65535 maximum
++  le block bound else large_block
++  select.eq rate incomingRate 0 oldRate incomingRate
++  eq rate 0 -> missing_rate valid
++valid:
++  set reason 0
++  return ok
++missing_depth:
++  set reason 1
++  return ok
++changed_depth:
++  set reason 2
++  return ok
++large_block:
++  set reason 3
++  return ok
++missing_rate:
++  set reason 4
++  return ok
++end
+diff --git a/ports/ffmpeg/png.vive b/ports/ffmpeg/png.vive
+index 590337e9d..16698bc9c 100644
+--- a/ports/ffmpeg/png.vive
++++ b/ports/ffmpeg/png.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # W3C PNG §9. Byte lanes are independent within each scanline. A lane starts
+ # with a zero left byte and a zero upper-left byte. Arithmetic wraps at 8 bits.
+ private proc png_row_shape in n:word capacity:word kind:word bpp:word ok = err =
+diff --git a/ports/ffmpeg/png_file_samples.vive b/ports/ffmpeg/png_file_samples.vive
+index ebc523e51..ab20f3226 100644
+--- a/ports/ffmpeg/png_file_samples.vive
++++ b/ports/ffmpeg/png_file_samples.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # A layout is the adjacent IHDR bit-depth and color-type bytes, in network order.
+ private table png_file_channels u8
+   1 0 3 1 2 0 4

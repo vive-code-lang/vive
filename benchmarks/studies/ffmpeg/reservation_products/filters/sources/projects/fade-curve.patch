@@ -1,0 +1,824 @@
+diff --git a/ports/ffmpeg/avfilter/afade/afade_adapter.h b/ports/ffmpeg/avfilter/afade/afade_adapter.h
+new file mode 100644
+index 000000000..7593c7086
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/afade_adapter.h
+@@ -0,0 +1,205 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_AFADE_BODY
++#define VIVE_AFADE_BODY <vive_afade.h>
++#endif
++#include "libavutil/intfloat.h"
++#include VIVE_AFADE_BODY
++
++/* Run each uniform libm operation across a block without redispatching per sample. */
++static inline void fade_math(unsigned op, const uint64_t *args, uint64_t *results, int n)
++{
++#define FADE_MATH(expression) do {                           \
++        for (int i = 0; i < n; i++) {                        \
++            double x = av_int2double(args[i]);               \
++            results[i] = av_double2int(expression);          \
++        }                                                    \
++    } while (0)
++    switch (op) {
++    case 1: FADE_MATH(sin(x)); break;
++    case 2: FADE_MATH(cos(x)); break;
++    case 3: FADE_MATH(log10(x)); break;
++    case 4: FADE_MATH(sqrt(x)); break;
++    case 5: FADE_MATH(cbrt(x)); break;
++    case 6: FADE_MATH(exp(x)); break;
++    case 7: FADE_MATH(asin(x)); break;
++    case 8: FADE_MATH(acos(x)); break;
++    case 9: FADE_MATH(pow(x, 0.25)); break;
++    }
++#undef FADE_MATH
++}
++
++enum { FADE_BATCH = 64, FADE_MATH_FINAL = 0x8000, FADE_MIXED = 0xffff };
++#define FADE_BLOCK(name) uint64_t name[FADE_BATCH]
++#define FADE_ROW(block, row, n, step, curve, at, length, low, high) \
++    fade_row(block, row, n, step, curve, at, length, low, high)
++
++static void fade_block(uint64_t *gains, int n, int step, int curve, int64_t at,
++                       int64_t range, double silence, double unity)
++{
++    uint16_t tags[FADE_BATCH];
++    uint64_t values[FADE_BATCH], mode;
++    uint64_t low = av_double2int(silence), high = av_double2int(unity);
++    size_t bytes = n * sizeof(*gains), tag_bytes = n * sizeof(*tags);
++
++    if (vive_fade_prepare_block(curve, at, step, n, range, low, high,
++                                (uint8_t *)gains, bytes, (uint8_t *)tags, tag_bytes,
++                                AV_HAVE_BIGENDIAN, &mode)) {
++        if (!mode)
++            return;
++        if (mode == FADE_MIXED) {
++            for (int i = 0; i < n; i++) {
++                unsigned op = tags[i] >> 5;
++                if (op)
++                    fade_math(op, gains + i, values + i, 1);
++            }
++        } else if (mode & FADE_MATH_FINAL) {
++            fade_math((mode & ~FADE_MATH_FINAL) >> 5, gains, gains, n);
++            return;
++        } else {
++            fade_math(mode >> 5, gains, values, n);
++        }
++        double sigmoid_base = 0., sigmoid_width = 0.;
++        if (curve == LOSI) {
++            const double a = 1. / (1. - 0.787) - 1.;
++            sigmoid_base = 1. / (1. + exp(a));
++            sigmoid_width = 1. / (1. + exp(-a)) - sigmoid_base;
++        }
++        if (vive_fade_finish_block(n, mode, low, high, av_double2int(sigmoid_base),
++                                   av_double2int(sigmoid_width), (uint8_t *)gains, bytes,
++                                   (const uint8_t *)tags, tag_bytes,
++                                   (const uint8_t *)values, bytes, AV_HAVE_BIGENDIAN))
++            return;
++    }
++    for (int i = 0; i < n; i++)
++        gains[i] = av_double2int(native_fade_gain(curve, at + i * step, range, silence, unity));
++}
++
++static inline double fade_row(uint64_t *gains, int row, int rows, int step, int curve,
++                              int64_t at, int64_t range, double silence, double unity)
++{
++    int lane = row % FADE_BATCH;
++    if (!lane)
++        fade_block(gains, FFMIN(FADE_BATCH, rows - row), step, curve, at, range, silence, unity);
++    return av_int2double(gains[lane]);
++}
++
++static inline bool ff_vive_fade_writable(uint64_t address)
++{
++    return av_frame_is_writable((AVFrame *)(uintptr_t)address);
++}
++
++static inline bool ff_vive_fade_apply(uint64_t link, uint64_t input, uint64_t output,
++                                      uint64_t phase, uint64_t index)
++{
++    const AVFilterLink *outlink = (AVFilterLink *)(uintptr_t)link;
++    const AudioFadeContext *s = outlink->src->priv;
++    const AVFrame *src = (AVFrame *)(uintptr_t)input;
++    AVFrame *dst = (AVFrame *)(uintptr_t)output;
++    int samples = src->nb_samples, channels = src->ch_layout.nb_channels;
++
++    if (phase == 1)
++        s->fade_samples(dst->extended_data, src->extended_data, samples, channels,
++                        s->type ? -1 : 1, (int64_t)index, s->nb_samples,
++                        s->curve, s->silence, s->unity);
++    else if (!phase && s->silence == 0.)
++        av_samples_set_silence(dst->extended_data, 0, samples, channels, dst->format);
++    else
++        s->scale_samples(dst->extended_data, src->extended_data, samples,
++                         channels, phase ? s->unity : s->silence);
++    return true;
++}
++
++#if CONFIG_AFADE_FILTER
++static int filter_frame(AVFilterLink *inlink, AVFrame *input)
++{
++    AudioFadeContext *s = inlink->dst->priv;
++    AVFilterLink *outlink = inlink->dst->outputs[0];
++    int64_t cur = av_rescale_q(input->pts, inlink->time_base, (AVRational){ 1, inlink->sample_rate });
++    uint64_t phase, index, code;
++    if (!vive_fade_window(cur, input->nb_samples, s->start_sample, s->nb_samples, s->type, &phase, &index))
++        return AVERROR_BUG;
++    return vive_fade_frame((uintptr_t)outlink, (uintptr_t)input, input->nb_samples, phase, index,
++                           s->unity == 1.0, &code) ? (int)(int64_t)code : AVERROR_BUG;
++}
++#endif
++
++static inline bool ff_vive_cross_stamp(uint64_t output, uint64_t frame, uint64_t *pts)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)output;
++    AudioFadeContext *s = link->src->priv;
++    AVFrame *f = (AVFrame *)(uintptr_t)frame;
++    *pts = s->pts;
++    s->pts += av_rescale_q(f->nb_samples, (AVRational){ 1, link->sample_rate }, link->time_base);
++    return true;
++}
++
++static inline bool ff_vive_cross_one(uint64_t context, uint64_t input, uint64_t output, uint64_t side)
++{
++    const AVFilterContext *ctx = (AVFilterContext *)(uintptr_t)context;
++    const AudioFadeContext *s = ctx->priv;
++    const AVFrame *src = (AVFrame *)(uintptr_t)input;
++    AVFrame *dst = (AVFrame *)(uintptr_t)output;
++    int n = src->nb_samples;
++    s->fade_samples(dst->extended_data, src->extended_data, n, dst->ch_layout.nb_channels,
++                    side ? 1 : -1, side ? 0 : n - 1, n, side ? s->curve2 : s->curve, 0., 1.);
++    return true;
++}
++
++static inline bool ff_vive_cross_mix(uint64_t context, uint64_t left, uint64_t right, uint64_t output)
++{
++    const AVFilterContext *ctx = (AVFilterContext *)(uintptr_t)context;
++    const AudioFadeContext *s = ctx->priv;
++    const AVFrame *a = (AVFrame *)(uintptr_t)left, *b = (AVFrame *)(uintptr_t)right;
++    AVFrame *dst = (AVFrame *)(uintptr_t)output;
++    s->crossfade_samples(dst->extended_data, a->extended_data, b->extended_data,
++                         dst->nb_samples, dst->ch_layout.nb_channels, s->curve, s->curve2);
++    return true;
++}
++
++static inline bool ff_vive_cross_short(uint64_t context, uint64_t mode, uint64_t index,
++                                       uint64_t actual, uint64_t used)
++{
++    AVFilterContext *ctx = (AVFilterContext *)(uintptr_t)context;
++    const AudioFadeContext *s = ctx->priv;
++    const char *name = !mode ? "crossfade" : mode == 1 ? "fade-out" : "fade-in";
++    av_log(ctx, AV_LOG_WARNING, "Input %d duration (%d samples) "
++           "is shorter than crossfade duration (%"PRId64" samples), "
++           "%s will be shorter by %"PRId64" samples.\n",
++           (int)index, (int)actual, s->nb_samples, name, s->nb_samples - (int64_t)used);
++    return true;
++}
++
++#if CONFIG_ACROSSFADE_FILTER
++static int pass_samples(AVFilterLink *input, AVFilterLink *output, unsigned n, int64_t *pts)
++{
++    uint64_t code;
++    return vive_cross_pass((uintptr_t)input, (uintptr_t)output, n, &code) ? (int)(int64_t)code : AVERROR_BUG;
++}
++
++static int pass_frame(AVFilterLink *input, AVFilterLink *output, int64_t *pts)
++{
++    return pass_samples(input, output, 0, pts);
++}
++
++static bool cross_ready(AVFilterContext *ctx, int idx, uint64_t *usable)
++{
++    const AudioFadeContext *s = ctx->priv;
++    AVFilterLink *link = ctx->inputs[idx];
++    uint64_t ready;
++    vive_cross_window(ff_inlink_queued_samples(link), s->nb_samples, idx < s->nb_inputs - 1,
++                      !!ff_outlink_get_status(link), usable, &ready);
++    return ready;
++}
++
++static int pass_crossfade(AVFilterContext *ctx, int idx0, int idx1)
++{
++    AudioFadeContext *s = ctx->priv;
++    AVFilterLink *left = ctx->inputs[idx0], *right = ctx->inputs[idx1];
++    uint64_t usable, code;
++    cross_ready(ctx, idx1, &usable);
++    return vive_cross_transition((uintptr_t)ctx, (uintptr_t)left, (uintptr_t)right,
++                                 (uintptr_t)ctx->outputs[0], idx0, ff_inlink_queued_samples(left),
++                                 ff_inlink_queued_samples(right), usable, s->nb_samples, s->overlap,
++                                 &code) ? (int)(int64_t)code : AVERROR_BUG;
++}
++#endif
+diff --git a/ports/ffmpeg/avfilter/afade/build.py b/ports/ffmpeg/avfilter/afade/build.py
+new file mode 100644
+index 000000000..adfcae4f2
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/build.py
+@@ -0,0 +1,29 @@
++"""Co-compile frame transfers into FFmpeg and build the IEEE gain curves separately."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('vive_afade.h', 'afade_adapter.h'):
++        copyfile(HERE / name, include / name)
++    flow = HERE.parent / 'flow'
++    for name in ('link_status', 'link_frames'):
++        copyfile(flow / (name + '.h'), include / ('vive_' + name + '.h'))
++    frames = HERE / 'afade.vive'
++    transfers = (frames, flow / 'link_frames.vive')
++    cross = HERE / 'crossfade.vive'
++    curves = HERE / 'curves.vive'
++    local = [(frames, ('fade_frame',), transfers),
++             (cross, ('cross_pass', 'cross_transition'), (cross, flow / 'link_frames.vive'))]
++    embed_exports(include / 'afade_adapter.h', native, runtime, 'VIVE_AFADE_BODY',
++                  'vive_afade.h', local)
++    return archive_exports(out, native, runtime, cc, 'include/vive_afade.h', 'libvive_afade.a',
++                           [(HERE / 'window.vive', ('fade_window', 'cross_window'), ()),
++                            (curves, ('fade_prepare_block', 'fade_finish_block'), ())],
++                           flags=('-O3', '-fno-fast-math', '-frounding-math', '-ffp-contract=off'))
+diff --git a/ports/ffmpeg/avfilter/afade/curves.vive b/ports/ffmpeg/avfilter/afade/curves.vive
+new file mode 100644
+index 000000000..2c531d6e0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/curves.vive
+@@ -0,0 +1,331 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Gain curves from FFmpeg libavfilter/af_afade.c, Copyright (c) 2013-2015 Paul B Mahol.
++import ../../../../core/std/byte_io.vive
++
++private proc position in index:word range:word denom:f64 t?:f64 ok = t err =
++  locals sign:word num:f64
++  shr sign index 63
++  eq sign 0 -> high zero
++high: le range index -> one ratio
++ratio: fp.of_word num index
++  fp.div t num denom
++  return ok
++zero: fp.from_bits t 0
++  return ok
++one: fp.from_bits t 0x3ff0000000000000
++  return ok
++end
++
++private proc amplitude in gain:f64 low:f64 scale:f64 bits?:word ok = bits err =
++  locals weighted:f64 value:f64
++  fp.mul weighted scale gain
++  fp.add value low weighted
++  fp.bits bits value
++  return ok
++end
++
++# Finish algebraic curves immediately. For a transcendental curve return the
++# libm operation, its argument, and the curve to finish after libm returns.
++# Keeping libm outside checked floating-point code avoids saving its caller's
++# FP control registers around every sample.
++private proc fade_prepare in curve:word index:word range:word denom:f64 low:f64 scale:f64 op?:word continuation?:word arg?:word ok = op continuation arg err =
++  locals t?:f64 one:f64 two:f64 half:f64 zero:f64 pi:f64 a:f64 b:f64 c:f64 g:f64 flag:word
++  call position index range denom t ?
++  fp.from_bits zero 0
++  fp.from_bits one 0x3ff0000000000000
++  fp.from_bits two 0x4000000000000000
++  fp.from_bits half 0x3fe0000000000000
++  fp.from_bits pi 0x400921fb54442d18
++  eq curve 0 -> linear qsin_type
++qsin_type: eq curve 1 -> qsin esin_type
++esin_type: eq curve 2 -> esin hsin_type
++hsin_type: eq curve 3 -> hsin log_type
++log_type: eq curve 4 -> log ipar_type
++ipar_type: eq curve 5 -> ipar qua_type
++qua_type: eq curve 6 -> qua cub_type
++cub_type: eq curve 7 -> cub squ_type
++squ_type: eq curve 8 -> squ cbr_type
++cbr_type: eq curve 9 -> cbr par_type
++par_type: eq curve 10 -> par exp_type
++exp_type: eq curve 11 -> exp iqsin_type
++iqsin_type: eq curve 12 -> iqsin ihsin_type
++ihsin_type: eq curve 13 -> ihsin dese_type
++dese_type: eq curve 14 -> double_curve desi_type
++desi_type: eq curve 15 -> double_curve losi_type
++losi_type: eq curve 16 -> losi sinc_type
++sinc_type: eq curve 17 -> sinc isinc_type
++isinc_type: eq curve 18 -> isinc quat_type
++quat_type: eq curve 19 -> quartic quatr_type
++quatr_type: eq curve 20 -> quart_root qsin2_type
++qsin2_type: eq curve 21 -> qsin hsin2_type
++hsin2_type: eq curve 22 -> hsin nofade
++linear: fp.add g t zero
++  jump direct
++nofade: fp.add g one zero
++  jump direct
++qsin: fp.mul a t pi
++  fp.div a a two
++  set op 1
++  jump request
++esin: fp.mul a two t
++  fp.sub a a one
++  fp.mul b a a
++  fp.mul b b a
++  fp.add b b one
++  fp.from_bits c 0x3fe921fb54442d18
++  fp.mul a c b
++  set op 2
++  jump request
++hsin: fp.mul a t pi
++  set op 2
++  jump request
++log: fp.add a t zero
++  set op 3
++  jump request
++ipar: fp.sub a one t
++  fp.mul b a a
++  fp.sub g one b
++  jump direct
++qua: fp.mul g t t
++  jump direct
++cub: fp.mul a t t
++  fp.mul g a t
++  jump direct
++squ: fp.add a t zero
++  set op 4
++  jump request
++cbr: fp.add a t zero
++  set op 5
++  jump request
++par: fp.sub a one t
++  set op 4
++  jump request
++exp: fp.from_bits a 0xc027069e2aa2aa5a
++  fp.sub b one t
++  fp.mul a a b
++  set op 6
++  jump request
++iqsin: fp.add a t zero
++  set op 7
++  jump request
++ihsin: fp.mul a two t
++  fp.sub a one a
++  set op 8
++  jump request
++double_curve: fp.lt flag half t
++  eq flag 0 -> first second
++first: fp.mul a two t
++  jump double_shape
++second: fp.sub b one t
++  fp.mul a two b
++double_shape: eq curve 14 -> seat sigmoid
++seat: set op 5
++  # 23 resumes the reflected half of the double-exponential seat.
++  select.eq continuation flag 0 14 23
++  jump argument
++sigmoid: fp.mul c a a
++  fp.mul c c a
++  fp.div g c two
++  eq flag 0 -> direct reflect
++reflect: fp.sub g one g
++  jump direct
++# The input scale is 1 / (1 - 0.787) - 1.
++losi: fp.from_bits a 0x400d8f0602675c8e
++  fp.sub b t half
++  fp.mul b b a
++  fp.mul b b two
++  fp.neg a b
++  set op 6
++  jump request
++sinc: fp.lt flag t one
++  eq flag 0 -> nofade sinc_eval
++sinc_eval: fp.sub b one t
++  fp.mul a pi b
++  set op 1
++  jump request
++isinc: fp.bits flag t
++  eq flag 0 -> linear isinc_eval
++isinc_eval: fp.mul a pi t
++  set op 1
++  jump request
++quartic: fp.mul a t t
++  fp.mul b a t
++  fp.mul g b t
++  jump direct
++quart_root: fp.add a t zero
++  set op 9
++request: set continuation curve
++argument: fp.bits arg a
++  return ok
++direct: call amplitude g low scale arg ?
++  set op 0
++  set continuation 0
++  return ok
++end
++
++# The native host computes exactly one primitive libm value per request.
++private proc fade_finish in curve:word argument:word value:word low:f64 scale:f64 sigmoid_base:f64 sigmoid_width:f64 result?:word ok = result err =
++  locals m:f64 a:f64 b:f64 c:f64 g:f64 one:f64 two:f64 zero:f64 flag:word
++  fp.from_bits m value
++  fp.from_bits one 0x3ff0000000000000
++  fp.from_bits two 0x4000000000000000
++  fp.from_bits zero 0
++  eq curve 2 -> invert hsin_type
++hsin_type: eq curve 3 -> half_cos log_type
++log_type: eq curve 4 -> log par_type
++par_type: eq curve 10 -> invert iqsin_type
++iqsin_type: eq curve 12 -> iqsin ihsin_type
++ihsin_type: eq curve 13 -> ihsin dese_type
++dese_type: eq curve 14 -> half_root losi_type
++losi_type: eq curve 16 -> losi sinc_type
++sinc_type: eq curve 17 -> sinc isinc_type
++isinc_type: eq curve 18 -> isinc qsin2_type
++qsin2_type: eq curve 21 -> square hsin2_type
++hsin2_type: eq curve 22 -> half_cos dese_right
++dese_right: eq curve 23 -> half_root identity
++identity: fp.add g m zero
++  jump done
++invert: fp.sub g one m
++  jump done
++half_cos: fp.sub a one m
++  fp.div g a two
++  eq curve 22 -> square_gain done
++square: fp.add g m zero
++square_gain: fp.mul g g g
++  jump done
++log: fp.from_bits a 0x3fc999999999999a
++  fp.mul b a m
++  fp.add g one b
++  fp.lt flag zero g
++  eq flag 0 -> floor ceiling
++floor: fp.add g zero zero
++  jump done
++ceiling: fp.lt flag g one
++  eq flag 1 -> done cap
++cap: fp.add g one zero
++  jump done
++iqsin: fp.from_bits a 0x3fe45f306dc9c883
++  fp.mul g a m
++  jump done
++ihsin: fp.from_bits a 0x3fd45f306dc9c883
++  fp.mul g a m
++  jump done
++half_root: fp.div g m two
++  eq curve 14 -> done reflect
++reflect: fp.sub g one g
++  jump done
++losi: fp.add a one m
++  fp.div a one a
++  fp.sub a a sigmoid_base
++  fp.div g a sigmoid_width
++  jump done
++sinc: fp.from_bits a argument
++  fp.div g m a
++  jump done
++isinc: fp.from_bits a argument
++  fp.div a m a
++  fp.sub g one a
++done: call amplitude g low scale result ?
++  return ok
++end
++
++# Most curves use the same libm operation and continuation throughout a block.
++# Only the reflected seat and sinc endpoints can change the continuation per row.
++# The tag is (operation << 5) | continuation. 0xffff selects per-row tags.
++proc fade_prepare_block in curve:word start:word step:word count:word range:word silence:word unity:word args:mutbytes tags:mutbytes big:word mode?:word ok = mode err =
++  locals i:word index:word offset:word tag_offset:word op?:word next?:word value?:word tag:word varied:word
++  locals low:f64 high:f64 scale:f64 denom:f64 t?:f64
++  fp.from_bits low silence
++  fp.from_bits high unity
++  fp.sub scale high low
++  fp.of_word denom range
++  set i 0
++  set index start
++  eq curve 0 -> linear classify
++linear: lt i count -> ramp direct_done
++ramp: call position index range denom t ?
++  call amplitude t low scale value ?
++  shl offset i 3
++  call write_u64_order args offset big value ?
++  drop t
++  drop value
++  add index index step
++  add i i 1
++  jump linear
++direct_done: set mode 0
++  return ok
++classify: eq curve 14 -> different sinc
++sinc: eq curve 17 -> different isinc
++isinc: eq curve 18 -> different uniform
++different: set varied 1
++  jump begin
++uniform: set varied 0
++begin: set tag 0
++loop: lt i count -> prepare done
++prepare: call fade_prepare curve index range denom low scale op next value ?
++  shl offset i 3
++  call write_u64_order args offset big value ?
++  shl tag op 5
++  or tag tag next
++  eq varied 0 -> advance write_tag
++write_tag: shl tag_offset i 1
++  call write_u16_order tags tag_offset big tag ?
++advance: drop op
++  drop next
++  drop value
++  add index index step
++  add i i 1
++  jump loop
++done: eq varied 0 -> uniform_mode mixed_mode
++mixed_mode: set mode 0xffff
++  return ok
++uniform_mode: eq silence 0 -> check_unity ordinary_tag
++check_unity: eq unity 0x3ff0000000000000 -> primitive ordinary_tag
++  # For these curves the nonnegative libm value is already the final gain.
++primitive: eq curve 1 -> ready_value sqrt_curve
++sqrt_curve: eq curve 8 -> ready_value cbrt_curve
++cbrt_curve: eq curve 9 -> ready_value exp_curve
++exp_curve: eq curve 11 -> ready_value quart_root_curve
++quart_root_curve: eq curve 20 -> ready_value ordinary_tag
++ready_value: or mode tag 0x8000
++  return ok
++ordinary_tag: set mode tag
++  return ok
++end
++
++private proc finish_one in i:word next:word low:f64 scale:f64 sigmoid_base:f64 sigmoid_width:f64 args:mutbytes values:bytes big:word ok = err =
++  locals offset:word arg?:word value?:word gain?:word
++  shl offset i 3
++  call read_u64_order args offset big arg ?
++  call read_u64_order values offset big value ?
++  call fade_finish next arg value low scale sigmoid_base sigmoid_width gain ?
++  call write_u64_order args offset big gain ?
++  return ok
++end
++
++proc fade_finish_block in count:word mode:word silence:word unity:word sigmoid_low:word sigmoid_span:word args:mutbytes tags:bytes values:bytes big:word ok = err =
++  locals i:word tag_offset:word tag?:word op:word next:word low:f64 high:f64 scale:f64 sigmoid_base:f64 sigmoid_width:f64
++  fp.from_bits sigmoid_base sigmoid_low
++  fp.from_bits sigmoid_width sigmoid_span
++  fp.from_bits low silence
++  fp.from_bits high unity
++  fp.sub scale high low
++  set i 0
++  eq mode 0xffff -> mixed fixed
++fixed: and next mode 31
++fixed_loop: lt i count -> uniform_row done
++uniform_row: call finish_one i next low scale sigmoid_base sigmoid_width args values big ?
++  add i i 1
++  jump fixed_loop
++mixed: lt i count -> inspect done
++inspect: shl tag_offset i 1
++  call read_u16_order tags tag_offset big tag ?
++  shr op tag 5
++  and next tag 31
++  drop tag
++  eq op 0 -> advance finish
++finish: call finish_one i next low scale sigmoid_base sigmoid_width args values big ?
++advance: add i i 1
++  jump mixed
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/afade/ffmpeg.patch b/ports/ffmpeg/avfilter/afade/ffmpeg.patch
+new file mode 100644
+index 000000000..4107724e5
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/ffmpeg.patch
+@@ -0,0 +1,157 @@
++--- a/configure
+++++ b/configure
++@@ -178,6 +178,7 @@
++   --disable-devices        disable all devices
++   --enable-filter=NAME     enable filter NAME
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-afade   use checked audio fade frames and transitions [no]
++   --disable-filters        disable all filters
++ 
++ External library support:
++@@ -2122,6 +2123,8 @@
++     vulkan_static
++     whisper
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_afade"
++ 
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7020,6 +7023,8 @@
++ check_lib camera2ndk "stdbool.h stdint.h camera/NdkCameraManager.h" ACameraManager_create -lcamera2ndk
++ 
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_afade && { require libvive_afade vive_afade.h vive_fade_window -lvive_afade;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_afade_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++ enabled avfoundation && check_apple_framework AVFoundation
++ enabled coreimage    && check_apple_framework CoreImage
++--- a/libavfilter/af_afade.c
+++++ b/libavfilter/af_afade.c
++@@ -73,7 +73,7 @@
++         AV_SAMPLE_FMT_NONE
++     };
++ 
++-static double fade_gain(int curve, int64_t index, int64_t range, double silence, double unity)
+++static double native_fade_gain(int curve, int64_t index, int64_t range, double silence, double unity)
++ {
++ #define CUBE(a) ((a)*(a)*(a))
++     double gain;
++@@ -162,6 +162,14 @@
++ 
++     return silence + (unity - silence) * gain;
++ }
+++
+++#if CONFIG_LIBVIVE_AFADE
+++#include <afade_adapter.h>
+++#else
+++#define FADE_BLOCK(name)
+++#define FADE_ROW(block, row, n, step, curve, at, range, low, high) \
+++    native_fade_gain(curve, at, range, low, high)
+++#endif
++ 
++ #define FADE_PLANAR(name, type)                                             \
++ static void fade_samples_## name ##p(uint8_t **dst, uint8_t * const *src,   \
++@@ -171,8 +179,9 @@
++ {                                                                           \
++     int i, c;                                                               \
++                                                                             \
+++    FADE_BLOCK(block);                                                       \
++     for (i = 0; i < nb_samples; i++) {                                      \
++-        double gain = fade_gain(curve, start + i * dir,range,silence,unity);\
+++        double gain = FADE_ROW(block, i, nb_samples, dir, curve, start+i*dir, range, silence, unity); \
++         for (c = 0; c < channels; c++) {                                    \
++             type *d = (type *)dst[c];                                       \
++             const type *s = (type *)src[c];                                 \
++@@ -192,8 +201,9 @@
++     const type *s = (type *)src[0];                                         \
++     int i, c, k = 0;                                                        \
++                                                                             \
+++    FADE_BLOCK(block);                                                       \
++     for (i = 0; i < nb_samples; i++) {                                      \
++-        double gain = fade_gain(curve, start + i * dir,range,silence,unity);\
+++        double gain = FADE_ROW(block, i, nb_samples, dir, curve, start+i*dir, range, silence, unity); \
++         for (c = 0; c < channels; c++, k++)                                 \
++             d[k] = s[k] * gain;                                             \
++     }                                                                       \
++@@ -350,6 +360,7 @@
++     return 0;
++ }
++ 
+++#if !CONFIG_LIBVIVE_AFADE
++ static int filter_frame(AVFilterLink *inlink, AVFrame *buf)
++ {
++     AudioFadeContext *s     = inlink->dst->priv;
++@@ -415,6 +426,8 @@
++ 
++     return ff_filter_frame(outlink, out_buf);
++ }
+++
+++#endif
++ 
++ static int process_command(AVFilterContext *ctx, const char *cmd, const char *args,
++                            char *res, int res_len, int flags)
++@@ -511,9 +524,11 @@
++ {                                                                              \
++     int i, c;                                                                  \
++                                                                                \
+++    FADE_BLOCK(left);                                                        \
+++    FADE_BLOCK(right);                                                       \
++     for (i = 0; i < nb_samples; i++) {                                         \
++-        double gain0 = fade_gain(curve0, nb_samples - 1 - i, nb_samples,0.,1.);\
++-        double gain1 = fade_gain(curve1, i, nb_samples, 0., 1.);               \
+++        double gain0 = FADE_ROW(left, i, nb_samples, -1, curve0, nb_samples-1-i, nb_samples, 0., 1.); \
+++        double gain1 = FADE_ROW(right, i, nb_samples, 1, curve1, i, nb_samples, 0., 1.); \
++         for (c = 0; c < channels; c++) {                                       \
++             type *d = (type *)dst[c];                                          \
++             const type *s0 = (type *)cf0[c];                                   \
++@@ -535,9 +550,11 @@
++     const type *s1 = (type *)cf1[0];                                        \
++     int i, c, k = 0;                                                        \
++                                                                             \
+++    FADE_BLOCK(left);                                                        \
+++    FADE_BLOCK(right);                                                       \
++     for (i = 0; i < nb_samples; i++) {                                      \
++-        double gain0 = fade_gain(curve0, nb_samples - 1-i,nb_samples,0.,1.);\
++-        double gain1 = fade_gain(curve1, i, nb_samples, 0., 1.);            \
+++        double gain0 = FADE_ROW(left, i, nb_samples, -1, curve0, nb_samples-1-i, nb_samples, 0., 1.); \
+++        double gain1 = FADE_ROW(right, i, nb_samples, 1, curve1, i, nb_samples, 0., 1.); \
++         for (c = 0; c < channels; c++, k++)                                 \
++             d[k] = s0[k] * gain0 + s1[k] * gain1;                           \
++     }                                                                       \
++@@ -553,6 +570,7 @@
++ CROSSFADE(s16, int16_t)
++ CROSSFADE(s32, int32_t)
++ 
+++#if !CONFIG_LIBVIVE_AFADE
++ static int pass_frame(AVFilterLink *inlink, AVFilterLink *outlink, int64_t *pts)
++ {
++     AVFrame *in;
++@@ -705,6 +723,8 @@
++     }
++ }
++ 
+++#endif
+++
++ static int activate(AVFilterContext *ctx)
++ {
++     AudioFadeContext *s   = ctx->priv;
++@@ -744,6 +764,10 @@
++     /* At this point, in0 has reached EOF with no more samples remaining
++      * except those that we want to crossfade */
++     av_assert0(queued_samples0 <= s->nb_samples);
+++#if CONFIG_LIBVIVE_AFADE
+++    uint64_t usable;
+++    if (cross_ready(ctx, idx1, &usable)) {
+++#else
++     int queued_samples1 = ff_inlink_queued_samples(in1);
++ 
++     /* If this clip is sandwiched between two other clips, buffer at least
++@@ -754,6 +778,7 @@
++         needed_samples *= 2;
++ 
++     if (queued_samples1 >= needed_samples || ff_outlink_get_status(in1)) {
+++#endif
++         /* The first filter may EOF before delivering any samples, in which
++          * case it's possible for pass_crossfade() to be a no-op. Just ensure
++          * the activate() function runs again after incrementing the index to
+diff --git a/ports/ffmpeg/avfilter/afade/native.patch b/ports/ffmpeg/avfilter/afade/native.patch
+new file mode 100644
+index 000000000..35509a1f4
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/native.patch
+@@ -0,0 +1,33 @@
++--- a/libavfilter/af_afade.c
+++++ b/libavfilter/af_afade.c
++@@ -283,7 +283,7 @@
++     }
++ 
++     if (s->duration)
++-        s->nb_samples = av_rescale(s->duration, outlink->sample_rate, AV_TIME_BASE);
+++        s->nb_samples = FFMAX(1, av_rescale(s->duration, outlink->sample_rate, AV_TIME_BASE));
++     s->duration = 0;
++     if (s->start_time)
++         s->start_sample = av_rescale(s->start_time, outlink->sample_rate, AV_TIME_BASE);
++@@ -366,10 +366,19 @@
++     if (av_frame_is_writable(buf)) {
++         out_buf = buf;
++     } else {
+++        int ret;
+++
++         out_buf = ff_get_audio_buffer(outlink, nb_samples);
++-        if (!out_buf)
+++        if (!out_buf) {
+++            av_frame_free(&buf);
++             return AVERROR(ENOMEM);
++-        av_frame_copy_props(out_buf, buf);
+++        }
+++        ret = av_frame_copy_props(out_buf, buf);
+++        if (ret < 0) {
+++            av_frame_free(&out_buf);
+++            av_frame_free(&buf);
+++            return ret;
+++        }
++     }
++ 
++     if ((!s->type && (cur_sample + nb_samples < s->start_sample)) ||
+diff --git a/ports/ffmpeg/avfilter/afade/vive_afade.h b/ports/ffmpeg/avfilter/afade/vive_afade.h
+new file mode 100644
+index 000000000..cac6b6e58
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/afade/vive_afade.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_AFADE_H
++#define VIVE_AFADE_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_fade_window(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_cross_window(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++
++bool vive_fade_prepare_block(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                             uint64_t, uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
++bool vive_fade_finish_block(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                            uint8_t *, size_t, const uint8_t *,
++                            size_t, const uint8_t *, size_t, uint64_t);
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++#define VIVE_FADE_HOST static inline
++#else
++#define VIVE_FADE_HOST
++#endif
++
++VIVE_FADE_HOST bool ff_vive_fade_writable(uint64_t);
++VIVE_FADE_HOST bool ff_vive_fade_apply(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++VIVE_FADE_HOST bool ff_vive_cross_stamp(uint64_t, uint64_t, uint64_t *);
++VIVE_FADE_HOST bool ff_vive_cross_one(uint64_t, uint64_t, uint64_t, uint64_t);
++VIVE_FADE_HOST bool ff_vive_cross_mix(uint64_t, uint64_t, uint64_t, uint64_t);
++VIVE_FADE_HOST bool ff_vive_cross_short(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++#undef VIVE_FADE_HOST
++
++#endif
