@@ -1,0 +1,25 @@
+source = "core/std/byte_order.vive"
+procedure = "byte_compare"
+description = "Compare the borrowed public DocID strings used to resolve a DefraDB unique-index conflict."
+evidence = "ports/defradb/unique_index/binding.rs"
+
+[[cases]]
+name = "defradb-docid-early"
+shape = "early"
+unit = "DocID comparison"
+units_per_call = 1
+probe_calls = 131072
+
+[[cases]]
+name = "defradb-docid-equal"
+shape = "equal"
+unit = "DocID comparison"
+units_per_call = 1
+probe_calls = 131072
+
+[[cases]]
+name = "defradb-docid-late"
+shape = "late"
+unit = "DocID comparison"
+units_per_call = 1
+probe_calls = 131072
