@@ -1,0 +1,220 @@
+--- a/configure
++++ b/configure
+@@ -344,2 +344,3 @@
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-hashenc use checked hash muxer records [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+@@ -2118,2 +2119,3 @@
+     opengl
++    libvive_hashenc
+     openssl
+@@ -7469,2 +7471,4 @@
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_hashenc && { require libvive_hashenc hashenc_vive.h vive_framehash_record -lvive_hashenc;
++                             avformat_extralibs="$avformat_extralibs libvive_hashenc_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+--- a/libavformat/hashenc.c
++++ b/libavformat/hashenc.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+@@ -30,4 +31,8 @@
+ #include "internal.h"
+ #include "mux.h"
++
++#if CONFIG_LIBVIVE_HASHENC
++#include "packet_adapter.h"
++#endif
+ 
+ struct HashContext {
+@@ -121,4 +126,5 @@
+ 
+ #if CONFIG_HASH_MUXER || CONFIG_MD5_MUXER || CONFIG_STREAMHASH_MUXER
++#if !CONFIG_LIBVIVE_HASHENC
+ static char get_media_type_char(enum AVMediaType type)
+ {
+@@ -133,8 +139,18 @@
+ }
+ 
++#endif
++
+ static int hash_write_packet(struct AVFormatContext *s, AVPacket *pkt)
+ {
+     struct HashContext *c = s->priv_data;
++#if CONFIG_LIBVIVE_HASHENC
++    uint64_t slot;
++    int ret = ff_vive_hash_slot(pkt, c->per_stream, s->nb_streams, &slot);
++    if (ret < 0)
++        return ret;
++    av_hash_update(c->hashes[slot], pkt->data, pkt->size);
++#else
+     av_hash_update(c->hashes[c->per_stream ? pkt->stream_index : 0], pkt->data, pkt->size);
++#endif
+     return 0;
+ }
+@@ -146,4 +162,17 @@
+     for (int i = 0; i < num_hashes; i++) {
+         char buf[AV_HASH_MAX_SIZE*2+128];
++#if CONFIG_LIBVIVE_HASHENC
++        const char *name = av_hash_get_name(c->hashes[i]);
++        enum AVMediaType media = c->per_stream ? s->streams[i]->codecpar->codec_type : AVMEDIA_TYPE_UNKNOWN;
++        uint64_t prefix;
++        int hex;
++        if (!vive_hashenc_trailer((const uint8_t *)name, strlen(name), (uint8_t *)buf, sizeof(buf) - 200,
++                                  c->per_stream, i, media, &prefix))
++            return AVERROR_BUG;
++        hex = ff_vive_hash_hex(c->hashes[i], buf + prefix, sizeof(buf) - prefix, 1);
++        if (hex < 0)
++            return hex;
++        avio_write(s->pb, (uint8_t *)buf, prefix + hex);
++#else
+         if (c->per_stream) {
+             AVStream *st = s->streams[i];
+@@ -156,4 +185,5 @@
+         av_strlcatf(buf, sizeof(buf), "\n");
+         avio_write(s->pb, buf, strlen(buf));
++#endif
+     }
+ 
+@@ -233,5 +263,5 @@
+ 
+ #if CONFIG_FRAMEHASH_MUXER || CONFIG_FRAMEMD5_MUXER
+-static void framehash_print_extradata(struct AVFormatContext *s)
++static int framehash_print_extradata(struct AVFormatContext *s)
+ {
+     int i;
+@@ -244,12 +274,23 @@
+             char buf[AV_HASH_MAX_SIZE*2+1];
+ 
++#if CONFIG_LIBVIVE_HASHENC
++            if (par->extradata_size < 0)
++                return AVERROR_INVALIDDATA;
++#endif
+             avio_printf(s->pb, "#extradata %d, %31d, ", i, par->extradata_size);
+             av_hash_init(c->hashes[0]);
+             av_hash_update(c->hashes[0], par->extradata, par->extradata_size);
++#if CONFIG_LIBVIVE_HASHENC
++            int ret = ff_vive_write_framehash_hex(s->pb, c->hashes[0], buf, sizeof(buf), 0);
++            if (ret < 0)
++                return ret;
++#else
+             av_hash_final_hex(c->hashes[0], buf, sizeof(buf));
+             avio_write(s->pb, buf, strlen(buf));
++#endif
+             avio_printf(s->pb, "\n");
+         }
+     }
++    return 0;
+ }
+ 
+@@ -274,5 +315,7 @@
+     avio_printf(s->pb, "#version: %d\n", c->format_version);
+     avio_printf(s->pb, "#hash: %s\n", av_hash_get_name(c->hashes[0]));
+-    framehash_print_extradata(s);
++    int ret = framehash_print_extradata(s);
++    if (ret < 0)
++        return ret;
+     ff_framehash_write_header(s);
+     avio_printf(s->pb, "#stream#, dts,        pts, duration,     size, hash\n");
+@@ -285,12 +328,31 @@
+     char buf[AV_HASH_MAX_SIZE*2+128];
+     int len;
++#if CONFIG_LIBVIVE_HASHENC
++    uint64_t prefix, slot;
++    int ret = ff_vive_hash_slot(pkt, 0, s->nb_streams, &slot);
++    if (ret < 0)
++        return ret;
++#endif
+     av_hash_init(c->hashes[0]);
+     av_hash_update(c->hashes[0], pkt->data, pkt->size);
+ 
++#if CONFIG_LIBVIVE_HASHENC
++    if (!vive_framehash_record((uint8_t *)buf, sizeof(buf) - (AV_HASH_MAX_SIZE * 2 + 1),
++                               pkt->stream_index, pkt->dts, pkt->pts, pkt->duration, pkt->size, &prefix))
++        return AVERROR_BUG;
++    len = prefix;
++#else
+     snprintf(buf, sizeof(buf) - (AV_HASH_MAX_SIZE * 2 + 1), "%d, %10"PRId64", %10"PRId64", %8"PRId64", %8d, ",
+              pkt->stream_index, pkt->dts, pkt->pts, pkt->duration, pkt->size);
+     len = strlen(buf);
++#endif
++#if CONFIG_LIBVIVE_HASHENC
++    ret = ff_vive_write_framehash_hex(s->pb, c->hashes[0], buf, sizeof(buf), len);
++    if (ret < 0)
++        return ret;
++#else
+     av_hash_final_hex(c->hashes[0], buf + len, sizeof(buf) - len);
+     avio_write(s->pb, buf, strlen(buf));
++#endif
+ 
+     if (c->format_version > 1 && pkt->side_data_elems) {
+@@ -309,6 +371,12 @@
+                      ", %8zu, ", pkt->side_data[i].size);
+             len = strlen(buf);
++#if CONFIG_LIBVIVE_HASHENC
++            ret = ff_vive_write_framehash_hex(s->pb, c->hashes[0], buf, sizeof(buf), len);
++            if (ret < 0)
++                return ret;
++#else
+             av_hash_final_hex(c->hashes[0], buf + len, sizeof(buf) - len);
+             avio_write(s->pb, buf, strlen(buf));
++#endif
+         }
+     }
+--- a/libavformat/framehash.c
++++ b/libavformat/framehash.c
+@@ -19,8 +19,12 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/channel_layout.h"
+ #include "internal.h"
+ #include "version.h"
+ 
++#if CONFIG_LIBVIVE_HASHENC
++#include "header_adapter.h"
++#else
+ int ff_framehash_write_header(AVFormatContext *s)
+ {
+@@ -53,2 +57,3 @@
+     return 0;
+ }
++#endif
+--- a/libavformat/framecrcenc.c
++++ b/libavformat/framecrcenc.c
+@@ -35,4 +35,8 @@
+ #include "internal.h"
+ #include "mux.h"
++
++#if CONFIG_LIBVIVE_HASHENC
++#include "span_adapter.h"
++#endif
+ 
+ static int framecrc_write_header(struct AVFormatContext *s)
+@@ -68,4 +72,17 @@
+ static int framecrc_write_packet(struct AVFormatContext *s, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_HASHENC
++    char buf[256];
++    uint64_t prefix, slot;
++    uint32_t crc;
++    int ret = ff_vive_hash_slot(pkt, 0, s->nb_streams, &slot);
++    if (ret < 0)
++        return ret;
++    crc = av_adler32_update(0, pkt->data, pkt->size);
++    if (!vive_framehash_record((uint8_t *)buf, sizeof(buf), pkt->stream_index, pkt->dts,
++                               pkt->pts, pkt->duration, pkt->size, &prefix))
++        return AVERROR_BUG;
++    snprintf(buf + prefix, sizeof(buf) - prefix, "0x%08"PRIx32, crc);
++#else
+     uint32_t crc = av_adler32_update(0, pkt->data, pkt->size);
+     char buf[256];
+@@ -73,4 +90,5 @@
+     snprintf(buf, sizeof(buf), "%d, %10"PRId64", %10"PRId64", %8"PRId64", %8d, 0x%08"PRIx32,
+              pkt->stream_index, pkt->dts, pkt->pts, pkt->duration, pkt->size, crc);
++#endif
+     if (pkt->flags != AV_PKT_FLAG_KEY)
+         av_strlcatf(buf, sizeof(buf), ", F=0x%0X", pkt->flags);

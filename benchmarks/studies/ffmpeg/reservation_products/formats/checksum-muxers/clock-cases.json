@@ -1,0 +1,320 @@
+{
+  "hash/file": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-fflags",
+      "+bitexact",
+      "-f",
+      "avi",
+      "-i",
+      "@film",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "hash",
+      "pipe:1"
+    ],
+    "bytes": 72
+  },
+  "hash/pipe": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-fflags",
+      "+bitexact",
+      "-f",
+      "avi",
+      "-i",
+      "pipe:0",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "hash",
+      "pipe:1"
+    ],
+    "bytes": 72
+  },
+  "hash/resident": {
+    "repeats": 16,
+    "initial_packets": 906,
+    "bytes": 72
+  },
+  "md5/file": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-fflags",
+      "+bitexact",
+      "-f",
+      "avi",
+      "-i",
+      "@film",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "md5",
+      "pipe:1"
+    ],
+    "bytes": 37
+  },
+  "md5/pipe": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-fflags",
+      "+bitexact",
+      "-f",
+      "avi",
+      "-i",
+      "pipe:0",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "md5",
+      "pipe:1"
+    ],
+    "bytes": 37
+  },
+  "md5/resident": {
+    "repeats": 16,
+    "initial_packets": 906,
+    "bytes": 37
+  },
+  "streamhash/file": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-fflags",
+      "+bitexact",
+      "-f",
+      "avi",
+      "-i",
+      "@film",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "streamhash",
+      "pipe:1"
+    ],
+    "bytes": 152
+  },
+  "streamhash/pipe": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-fflags",
+      "+bitexact",
+      "-f",
+      "avi",
+      "-i",
+      "pipe:0",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "streamhash",
+      "pipe:1"
+    ],
+    "bytes": 152
+  },
+  "streamhash/resident": {
+    "repeats": 16,
+    "initial_packets": 906,
+    "bytes": 152
+  },
+  "framehash/file": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-threads",
+      "1",
+      "-f",
+      "avi",
+      "-i",
+      "@film",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a?",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "framehash",
+      "pipe:1"
+    ],
+    "bytes": 101771
+  },
+  "framehash/pipe": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-threads",
+      "1",
+      "-f",
+      "avi",
+      "-i",
+      "pipe:0",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a?",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "framehash",
+      "pipe:1"
+    ],
+    "bytes": 101883
+  },
+  "framehash/resident": {
+    "repeats": 16,
+    "initial_packets": 906,
+    "bytes": 101777
+  },
+  "framemd5/file": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-threads",
+      "1",
+      "-f",
+      "avi",
+      "-i",
+      "@film",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a?",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "framemd5",
+      "pipe:1"
+    ],
+    "bytes": 72776
+  },
+  "framemd5/pipe": {
+    "argv": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-threads",
+      "1",
+      "-f",
+      "avi",
+      "-i",
+      "pipe:0",
+      "-map",
+      "0:v",
+      "-map",
+      "0:a?",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "framemd5",
+      "pipe:1"
+    ],
+    "bytes": 72856
+  },
+  "framemd5/resident": {
+    "repeats": 16,
+    "initial_packets": 906,
+    "bytes": 72782
+  },
+  "framecrc/file": {
+    "argv": [
+      "-nostdin",
+      "-fflags",
+      "+bitexact",
+      "-v",
+      "error",
+      "-f",
+      "avi",
+      "-i",
+      "@film",
+      "-map",
+      "0:v?",
+      "-map",
+      "0:a?",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "framecrc",
+      "pipe:1"
+    ],
+    "bytes": 58610
+  },
+  "framecrc/pipe": {
+    "argv": [
+      "-nostdin",
+      "-fflags",
+      "+bitexact",
+      "-v",
+      "error",
+      "-f",
+      "avi",
+      "-i",
+      "pipe:0",
+      "-map",
+      "0:v?",
+      "-map",
+      "0:a?",
+      "-c",
+      "copy",
+      "-bitexact",
+      "-f",
+      "framecrc",
+      "pipe:1"
+    ],
+    "bytes": 52809
+  },
+  "framecrc/resident": {
+    "repeats": 16,
+    "initial_packets": 906,
+    "bytes": 58616
+  }
+}

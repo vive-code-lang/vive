@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../avutil/decimal.vive
+import ../../../core/std/byte_copy.vive
+import hex_bytes.vive
+
+# Combined hashes share one context. A stream hash uses the packet's stream
+# index to select the context originally allocated for that AVStream.
+proc hashenc_slot in separate:word streams:word index:word size:word available:word slot?:word ok = slot err =
+  le size 0x7fffffff ?
+  le size available ?
+  eq separate 0 -> global stream
+global:
+  set slot 0
+  return ok
+stream:
+  lt index streams ?
+  set slot index
+  return ok
+end
+
+private table hashenc_media u8
+  118 97 100 115 116  # video, audio, data, subtitle, attachment
+end
+
+# Write the same bounded prefix as FFmpeg's trailer snprintf, which limits
+# even a long algorithm name to room for the digest that follows it.
+proc hashenc_trailer in name:bytes dst:mutbytes separate:word index:word media:word written?:word ok = written err =
+  locals at:word end?:word cap:word size:word room:word copied?:word
+  bytes.len cap dst
+  lt 0 cap ?
+  sub cap cap 1
+  set at 0
+  eq separate 0 -> algorithm stream
+stream:
+  call ff_decimal dst at index 0 end ?
+  set at end
+  bytes.write dst at u8 44 ?
+  add at at 1
+  call hashenc_media media else unknown
+  jump tag
+unknown:
+  set media 63
+tag:
+  bytes.write dst at u8 media ?
+  add at at 1
+  bytes.write dst at u8 44 ?
+  add at at 1
+algorithm:
+  le at cap ?
+  sub room cap at
+  bytes.len size name
+  select.lt size size room size room
+  call byte_copy_bulk name[0,size] dst[at,size] copied ?
+  add at at copied
+  lt at cap -> equals finish
+equals:
+  bytes.write dst at u8 61 ?
+  add at at 1
+finish:
+  bytes.write dst at u8 0 ?
+  set written at
+  return ok
+end
+
+# The hash library supplies its binary digest. Emit lower-case hex, an
+# optional line feed, and the trailing NUL used by native string callers.
+proc hashenc_hex in digest:bytes dst:mutbytes newline:word written?:word ok = written err =
+  locals size:word cap:word tail:word limit:word used?:BytesWritten
+  bytes.len cap dst
+  bytes.len size digest
+  le newline 1 ?
+  add tail newline 1
+  le tail cap ?
+  sub limit cap tail
+  shr limit limit 1
+  le size limit ?
+  call hex_pairs_written digest dst used ?
+  call hex_suffix dst newline used written ?
+  return ok
+end

@@ -1,0 +1,62 @@
+{
+  "id": "checksum-muxers",
+  "scope": "Six FFmpeg checksum muxers over the original one-minute AVI. File-input and kernel-stdin process time, registered resident header/packet/trailer time, and complete output bytes are measured independently.",
+  "default_jobs": [
+    "archive-framehash-file"
+  ],
+  "sources": {
+    "provider": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "840180dd9d2813b31f873669a61a182a7929ace5",
+      "files": [
+        "core/runtime/allocation.h",
+        "ports/ffmpeg/avutil/decimal.vive",
+        "ports/ffmpeg/avutil/local_exports.h"
+      ],
+      "git_files": {
+        "2acadc8afec46f5652308fcd0ba526beaf5a7028": [
+          "core/std/byte_copy.vive"
+        ],
+        "a0b1b59a849ad9580d6cc279da2c5a0271a7e45c": [
+          "core/std/byte_io.vive"
+        ],
+        "cdd805b63bc9b41cb62260d9fa88ae6856a19d77": [
+          "core/runtime/values.h"
+        ]
+      },
+      "patch": "source/checked-inputs.patch",
+      "source_files": {
+        "ports/ffmpeg/hashenc/frame.vive": "source/frame.vive",
+        "ports/ffmpeg/hashenc/stream.vive": "source/stream.vive",
+        "ports/ffmpeg/hashenc/header.vive": "source/header.vive",
+        "ports/ffmpeg/hashenc/hex_bytes.vive": "source/hex_bytes.vive",
+        "ports/ffmpeg/hashenc/hashenc_vive.h": "source/hashenc_vive.h",
+        "ports/ffmpeg/hashenc/hashenc_adapter.h": "source/hashenc_adapter.h",
+        "ports/ffmpeg/hashenc/span_adapter.h": "source/span_adapter.h",
+        "ports/ffmpeg/hashenc/packet_adapter.h": "source/packet_adapter.h",
+        "ports/ffmpeg/hashenc/header_adapter.h": "source/header_adapter.h",
+        "ports/ffmpeg/hashenc/ffmpeg.patch": "source/ffmpeg.patch",
+        "ports/ffmpeg/hashenc/resident.c": "source/resident.c"
+      }
+    },
+    "issuer": {
+      "issuer": "918b011b"
+    },
+    "before-issuer": {
+      "issuer": "b5df8260"
+    },
+    "after-issuer": {
+      "issuer": "c6014b6e"
+    }
+  },
+  "arms": {
+    "archive-stock": "archive/stock/ffmpeg",
+    "archive-checked": "archive/checked/ffmpeg",
+    "archive-before": "archive/before/ffmpeg",
+    "archive-after": "archive/after/ffmpeg",
+    "git-stock": "git/stock/ffmpeg",
+    "git-checked": "git/checked/ffmpeg",
+    "git-before": "git/before/ffmpeg",
+    "git-after": "git/after/ffmpeg"
+  }
+}

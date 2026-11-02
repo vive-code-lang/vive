@@ -1,0 +1,40 @@
+import storage
+
+private record BytesWritten value:word
+
+private table hashenc_digit u8
+  48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
+end
+
+private proc hashenc_pair in value:word ok = err =
+  locals low:word
+  and low value 15
+  shr value value 4
+  call hashenc_digit value ?
+  call hashenc_digit low ?
+  shl value value 8
+  or value value low
+  return ok
+end
+
+private map hashenc_pairs u8 u16be hashenc_pair
+
+proc hex_pairs_written in digest:bytes dst:mutbytes written?:BytesWritten ok = written err =
+  locals at?:word
+  call hashenc_pairs digest dst at ?
+  pack written at
+  return ok
+end
+
+proc hex_suffix in dst:mutbytes newline:word written:BytesWritten count?:word ok dst newline count err dst newline
+  locals at:word
+  unpack written at
+  eq newline 0 -> finish line
+line:
+  bytes.write dst at u8 10 ?
+  add at at 1
+finish:
+  bytes.write dst at u8 0 ?
+  set count at
+  return ok
+end

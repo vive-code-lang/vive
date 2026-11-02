@@ -1,0 +1,239 @@
+[
+  {
+    "id": "ffmpeg-checksum-hash",
+    "source": "FFmpeg R25 registered checksum muxers and 432-group original clock",
+    "title": "Registered FFmpeg hash muxer",
+    "metrics": [
+      "ns per original AVPacket in registered header/packet/trailer",
+      "complete file-input process wall and child CPU ns",
+      "complete kernel-stdin process wall and child CPU ns",
+      "complete output wire bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/source/resident.c",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/clock-cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/original-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/wires.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/RESULTS.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "The resident timer preloads the real 906 packets. Complete file-input and kernel-stdin FFTools commands have separate denominators. The bounded selection uses one four-arm order per boundary, with both historical and frozen registrations. The original schedule admits 24 orders per cell, repeats the resident pass 16 times and launches four CLI processes per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/run.py",
+        "hash"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-checksum-md5",
+    "source": "FFmpeg R25 registered checksum muxers and 432-group original clock",
+    "title": "Registered FFmpeg md5 muxer",
+    "metrics": [
+      "ns per original AVPacket in registered header/packet/trailer",
+      "complete file-input process wall and child CPU ns",
+      "complete kernel-stdin process wall and child CPU ns",
+      "complete output wire bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/source/resident.c",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/clock-cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/original-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/wires.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/RESULTS.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "The resident timer preloads the real 906 packets. Complete file-input and kernel-stdin FFTools commands have separate denominators. The bounded selection uses one four-arm order per boundary, with both historical and frozen registrations. The original schedule admits 24 orders per cell, repeats the resident pass 16 times and launches four CLI processes per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/run.py",
+        "md5"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-checksum-streamhash",
+    "source": "FFmpeg R25 registered checksum muxers and 432-group original clock",
+    "title": "Registered FFmpeg streamhash muxer",
+    "metrics": [
+      "ns per original AVPacket in registered header/packet/trailer",
+      "complete file-input process wall and child CPU ns",
+      "complete kernel-stdin process wall and child CPU ns",
+      "complete output wire bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/source/resident.c",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/clock-cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/original-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/wires.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/RESULTS.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "The resident timer preloads the real 906 packets. Complete file-input and kernel-stdin FFTools commands have separate denominators. The bounded selection uses one four-arm order per boundary, with both historical and frozen registrations. The original schedule admits 24 orders per cell, repeats the resident pass 16 times and launches four CLI processes per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/run.py",
+        "streamhash"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-checksum-framecrc",
+    "source": "FFmpeg R25 registered checksum muxers and 432-group original clock",
+    "title": "Registered FFmpeg framecrc muxer",
+    "metrics": [
+      "ns per original AVPacket in registered header/packet/trailer",
+      "complete file-input process wall and child CPU ns",
+      "complete kernel-stdin process wall and child CPU ns",
+      "complete output wire bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/source/resident.c",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/clock-cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/original-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/wires.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/RESULTS.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/diagnostics/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-framehash-prefix-video",
+      "ffmpeg-framehash-prefix-audio",
+      "ffmpeg-framehash-prefix-extrema"
+    ],
+    "scope": "The resident timer preloads the real 906 packets. Complete file-input and kernel-stdin FFTools commands have separate denominators. The bounded selection uses one four-arm order per boundary, with both historical and frozen registrations. The original schedule admits 24 orders per cell, repeats the resident pass 16 times and launches four CLI processes per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/run.py",
+        "framecrc"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-checksum-framehash",
+    "source": "FFmpeg R25 registered checksum muxers and 432-group original clock",
+    "title": "Registered FFmpeg framehash muxer",
+    "metrics": [
+      "ns per original AVPacket in registered header/packet/trailer",
+      "complete file-input process wall and child CPU ns",
+      "complete kernel-stdin process wall and child CPU ns",
+      "complete output wire bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/source/resident.c",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/clock-cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/original-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/wires.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/RESULTS.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/diagnostics/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-framehash-prefix-video",
+      "ffmpeg-framehash-prefix-audio",
+      "ffmpeg-framehash-prefix-extrema"
+    ],
+    "scope": "The resident timer preloads the real 906 packets. Complete file-input and kernel-stdin FFTools commands have separate denominators. The bounded selection uses one four-arm order per boundary, with both historical and frozen registrations. The original schedule admits 24 orders per cell, repeats the resident pass 16 times and launches four CLI processes per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/run.py",
+        "framehash"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-checksum-framemd5",
+    "source": "FFmpeg R25 registered checksum muxers and 432-group original clock",
+    "title": "Registered FFmpeg framemd5 muxer",
+    "metrics": [
+      "ns per original AVPacket in registered header/packet/trailer",
+      "complete file-input process wall and child CPU ns",
+      "complete kernel-stdin process wall and child CPU ns",
+      "complete output wire bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/source/resident.c",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/clock-cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/original-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/wires.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/RESULTS.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/diagnostics/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-framehash-prefix-video",
+      "ffmpeg-framehash-prefix-audio",
+      "ffmpeg-framehash-prefix-extrema"
+    ],
+    "scope": "The resident timer preloads the real 906 packets. Complete file-input and kernel-stdin FFTools commands have separate denominators. The bounded selection uses one four-arm order per boundary, with both historical and frozen registrations. The original schedule admits 24 orders per cell, repeats the resident pass 16 times and launches four CLI processes per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/run.py",
+        "framemd5"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-checksum-cohort",
+    "source": "FFmpeg R25 registered checksum muxers and 432-group original clock",
+    "title": "All six registered checksum muxers",
+    "metrics": [
+      "ns per original AVPacket in registered header/packet/trailer",
+      "complete file-input process wall and child CPU ns",
+      "complete kernel-stdin process wall and child CPU ns",
+      "complete output wire bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/source/resident.c",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/clock-cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/original-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/wires.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/RESULTS.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/diagnostics/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-framehash-prefix-video",
+      "ffmpeg-framehash-prefix-audio",
+      "ffmpeg-framehash-prefix-extrema"
+    ],
+    "scope": "The resident timer preloads the real 906 packets. Complete file-input and kernel-stdin FFTools commands have separate denominators. The bounded selection uses one four-arm order per boundary, with both historical and frozen registrations. The original schedule admits 24 orders per cell, repeats the resident pass 16 times and launches four CLI processes per arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/run.py",
+        "all"
+      ]
+    }
+  }
+]

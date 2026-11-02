@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../avutil/decimal.vive
+import ../../../core/std/byte_copy.vive
+
+# The three common fields precede optional audio or video fields. Ordinal
+# UINT64_MAX asks whether the original file writes its software header.
+proc framehash_header_tag in streams:word exact:word media:word ordinal:word tag?:word ok = tag err =
+  eq ordinal 0xffffffffffffffff -> software field
+software:
+  eq streams 0 -> stop flags
+flags:
+  eq exact 0 -> identify stop
+identify:
+  set tag 7
+  return ok
+field:
+  lt ordinal 3 -> common optional
+optional:
+  lt ordinal 5 else stop
+  eq media 1 -> common video
+video:
+  eq media 0 else stop
+  add tag ordinal 2
+  return ok
+common:
+  set tag ordinal
+  return ok
+stop:
+  set tag 8
+  return ok
+end
+
+private table header_label_at u8
+  0 2 12 20 31 50 60 63 71
+end
+
+private table header_label u8
+  116 98                                              # tb
+  109 101 100 105 97 95 116 121 112 101               # media_type
+  99 111 100 101 99 95 105 100                        # codec_id
+  115 97 109 112 108 101 95 114 97 116 101            # sample_rate
+  99 104 97 110 110 101 108 95 108 97 121 111 117 116 95 110 97 109 101 # channel_layout_name
+  100 105 109 101 110 115 105 111 110 115             # dimensions
+  115 97 114                                          # sar
+  115 111 102 116 119 97 114 101                      # software
+end
+
+private proc header_integer in dst:mutbytes at:word value:word ok = err =
+  locals negative:word end?:word
+  sar value value 0 32
+  shr negative value 63
+  eq negative 0 -> write signed
+signed:
+  sub value 0 value
+write:
+  call ff_decimal dst at value negative end ?
+  set at end
+  return ok
+end
+
+proc framehash_header_line in text:bytes dst:mutbytes tag:word index:word first:word second:word written?:word ok = written err =
+  locals at:word start:word end:word ch:word length:word copied?:word
+  set start tag
+  call header_label_at start ?
+  add end tag 1
+  call header_label_at end ?
+  bytes.write dst 0 u8 35 ?
+  set at 1
+name:
+  set ch start
+  call header_label ch ?
+  bytes.write dst at u8 ch ?
+  add at at 1
+  add start start 1
+  lt start end -> name stream
+stream:
+  eq tag 7 -> separator numbered
+numbered:
+  bytes.write dst at u8 32 ?
+  add at at 1
+  call header_integer dst at index ?
+separator:
+  bytes.write dst at u16be 0x3a20 ?
+  add at at 2
+  eq tag 0 -> ratio sample
+sample:
+  eq tag 3 -> number dims
+dims:
+  eq tag 5 -> dimensions sar
+sar:
+  eq tag 6 -> ratio string
+string:
+  bytes.len length text
+  call byte_copy_bulk text dst[at,length] copied ?
+  add at at copied
+  jump line
+number:
+  call header_integer dst at first ?
+  jump line
+dimensions:
+  set ch 120
+  jump pair
+ratio:
+  set ch 47
+pair:
+  call header_integer dst at first ?
+  bytes.write dst at u8 ch ?
+  add at at 1
+  call header_integer dst at second ?
+line:
+  bytes.write dst at u8 10 ?
+  add written at 1
+  return ok
+end
