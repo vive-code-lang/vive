@@ -1,0 +1,261 @@
+diff --git a/ports/ffmpeg/webp/predict.vive b/ports/ffmpeg/webp/predict.vive
+index 922c42767..44eb0b7f3 100644
+--- a/ports/ffmpeg/webp/predict.vive
++++ b/ports/ffmpeg/webp/predict.vive
+@@ -11,14 +11,63 @@ private proc webp_average in a:word b:word ok = err =
+   return ok
+ end
+ 
+-# Modes 11..13 use all four channels for the select decision, or clamp the
+-# full/half gradient independently for every channel.
++
++# Two byte channels have sixteen bits of space each. A bias of 256 keeps
++# subtraction inside the lane. Bits 8 and 9 select the unclipped or high result.
++private proc webp_gradient_pair in mode:word left:word top:word corner:word lanes?:word ok = lanes err =
++  locals a:word b:word c:word d:word negative:word correction:word keep:word high:word
++  and a left 0x00ff00ff
++  and c corner 0x00ff00ff
++  add d a 0x01000100
++  sub d d c
++  eq mode 12 -> full half
++full:
++  and b top 0x00ff00ff
++  add d d b
++  jump clamp
++half:
++  # Truncate the signed half-gradient toward zero on an odd negative delta.
++  shr negative d 8
++  xor negative negative 0x00010001
++  and correction negative d
++  and correction correction 0x00010001
++  shr d d 1
++  and d d 0x00ff00ff
++  add d d a
++  add d d 0x00800080
++  add d d correction
++clamp:
++  shr keep d 8
++  and keep keep 0x00010001
++  mul keep keep 255
++  shr high d 9
++  and high high 0x00010001
++  mul high high 255
++  and lanes d keep
++  add lanes lanes high
++  return ok
++end
++
+ private proc webp_gradient in mode:word left:word top:word corner:word predicted?:word ok = predicted err =
+-  locals shift:word l:word t:word c:word dl:word dt:word sl:word st:word d:word step:word v:word pixel:word lo:word hi:word
++  locals shift:word l:word t:word c:word dl:word dt:word sl:word st:word lo:word hi:word upper:word lower:word
++  eq mode 11 -> select halves
++halves:
++  eq mode 12 -> pairs mean
++mean:
++  call webp_average left top ?
++pairs:
++  call webp_gradient_pair mode left top corner lower ?
++  shr l left 8
++  shr t top 8
++  shr c corner 8
++  call webp_gradient_pair mode l t c upper ?
++  shl upper upper 8
++  add predicted upper lower
++  return ok
++select:
+   set shift 0
+   set sl 0
+   set st 0
+-  set pixel 0
+ channel:
+   shr l left shift
+   and l l 255
+@@ -26,8 +75,6 @@ channel:
+   and t t 255
+   shr c corner shift
+   and c c 255
+-  eq mode 11 -> select gradient
+-select:
+   select.lt lo l c l c
+   select.lt hi l c c l
+   sub dl hi lo
+@@ -36,42 +83,11 @@ select:
+   select.lt hi t c c t
+   sub dt hi lo
+   add st st dt
+-  jump next
+-gradient:
+-  add d l t
+-  eq mode 12 -> full half
+-full:
+-  select.lt d d c c d
+-  sub v d c
+-  jump clamp
+-half:
+-  shr d d 1
+-  lt d c -> negative positive
+-negative:
+-  sub step c d
+-  shr step step 1
+-  select.lt v d step step d
+-  sub v v step
+-  jump clamp
+-positive:
+-  sub step d c
+-  shr step step 1
+-  add v d step
+-clamp:
+-  select.lt v 255 v 255 v
+-  shl v v shift
+-  add pixel pixel v
+-next:
+   add shift shift 8
+-  lt shift 32 -> channel finish
+-finish:
+-  eq mode 11 -> pick computed
++  lt shift 32 -> channel pick
+ pick:
+   select.lt predicted st sl left top
+   return ok
+-computed:
+-  set predicted pixel
+-  return ok
+ end
+ 
+ private proc webp_prediction in mode:word left:word top:word corner:word right:word pred?:word ok = pred err =
+@@ -120,74 +136,86 @@ mean:
+   return ok
+ end
+ 
++
++# Add the four residual channels independently and carry the reconstructed pixel.
++private proc webp_add_residual in img:mutbytes at:word value:word ok = err =
++  locals residual:word low:word high:word
++  bytes.read residual img at u32be ?
++  and low residual 0x00ff00ff
++  and high value 0x00ff00ff
++  add low low high
++  and low low 0x00ff00ff
++  and high residual 0xff00ff00
++  and value value 0xff00ff00
++  add high high value
++  and high high 0xff00ff00
++  add value high low
++  bytes.write img at u32be value ?
++  return ok
++end
++
+ proc webp_restore_predict in img:mutbytes map:bytes w:word h:word tile:word written?:word ok = written err =
+-  locals x:word y:word at:word across:word stride:word prior:word offset:word index:word mode:word left:word top:word corner:word right:word pred:word residual:word low:word high:word active:word
++  locals x:word y:word at:word stride:word across:word maprow:word index:word limit:word mode:word prior:word left:word top:word corner:word right:word pred:word
++  set at 0
++  eq h 0 -> done width
++width:
++  eq w 0 -> done setup
++setup:
+   shl stride w 2
+   shl across 1 tile
+   add across across w
+   sub across across 1
+   shr across across tile
++  set left 0xff000000
+   set x 0
+-  set y 0
+-  set at 0
++first_row:
++  call webp_add_residual img at left ?
++  add at at 4
++  add x x 1
++  lt x w -> first_row lower
++lower:
++  set y 1
+ row:
+-  lt y h -> column done
+-column:
+-  lt x w -> pixel advance
+-pixel:
+-  eq x 0 -> first_column later
++  lt y h -> first_column done
+ first_column:
+-  eq y 0 -> origin top_border
+-origin:
+-  set active 0xff000000
+-  jump add_residual
+-top_border:
+   sub prior at stride
+-  bytes.read active img prior u32be ?
+-  jump add_residual
+-later:
+-  sub offset at 4
+-  bytes.read left img offset u32be ?
+-  eq y 0 -> left_border interior
+-left_border:
+-  set active left
+-  jump add_residual
++  bytes.read corner img prior u32be ?
++  set left corner
++  call webp_add_residual img at left ?
++  add at at 4
++  set x 1
++  lt x w -> interior advance_row
+ interior:
+-  shr index y tile
+-  mul index index across
+-  shr offset x tile
+-  add index index offset
++  add prior prior 4
++  bytes.read top img prior u32be ?
++  shr maprow y tile
++  mul maprow maprow across
++span:
++  shr index x tile
++  add limit index 1
++  shl limit limit tile
++  select.lt limit w limit w limit
++  add index index maprow
+   shl index index 2
+   add index index 2
+   bytes.load mode map index ?
+-  sub prior at stride
+-  bytes.read top img prior u32be ?
+-  sub offset prior 4
+-  bytes.read corner img offset u32be ?
+-  add offset prior 4
+-  # At the right edge this is the first reconstructed pixel of the current row.
+-  bytes.read right img offset u32be ?
++column:
++  # On the right edge, top-right is the reconstructed first pixel of this row.
++  add prior prior 4
++  bytes.read right img prior u32be ?
+   call webp_prediction mode left top corner right pred ?
+-  set active pred
++  set left pred
+   drop pred
+-add_residual:
+-  bytes.read residual img at u32be ?
+-  and low residual 0x00ff00ff
+-  and high active 0x00ff00ff
+-  add low low high
+-  and low low 0x00ff00ff
+-  and high residual 0xff00ff00
+-  and active active 0xff00ff00
+-  add high high active
+-  and high high 0xff00ff00
+-  add high low high
+-  bytes.write img at u32be high ?
++  call webp_add_residual img at left ?
++  set corner top
++  set top right
+   add at at 4
+   add x x 1
+-  jump column
+-advance:
++  lt x limit -> column end_span
++end_span:
++  lt x w -> span advance_row
++advance_row:
+   add y y 1
+-  set x 0
+   jump row
+ done:
+   set written at

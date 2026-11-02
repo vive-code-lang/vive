@@ -1,0 +1,298 @@
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index d661da877..1e655e383 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,6 +9,14 @@
+ #include <string.h>
+ #include "allocation.h"
+ 
++/* Enable fixed byte permutations only when the target has a native shuffle. */
++#if defined(__has_builtin) && (defined(__SSSE3__) || defined(__ARM_NEON))
++#if __has_builtin(__builtin_shufflevector)
++typedef uint8_t vv_vec16 __attribute__((vector_size(16)));
++#define VV_SHUFFLE16(x, y, ...) __builtin_shufflevector(x, y, __VA_ARGS__)
++#endif
++#endif
++
+ /* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+ #if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+@@ -27,6 +35,26 @@
+ #endif
+ #endif
+ 
++/* Compare the first word without a library call when it decides the order. */
++static inline int vv_compare_bytes(const uint8_t *left, const uint8_t *right, size_t n) {
++#ifdef VV_BIG_WORD
++    if (n >= 8) {
++        uint64_t a, b;
++        (memcpy)(&a, left, sizeof a);
++        (memcpy)(&b, right, sizeof b);
++        if (a != b) {
++            a = VV_BIG_WORD(64, a);
++            b = VV_BIG_WORD(64, b);
++            return (a > b) - (a < b);
++        }
++        return n == 8 ? 0 : memcmp(left + 8, right + 8, n - 8);
++    }
++#endif
++    if (!n) return 0;
++    int first = (int)left[0] - (int)right[0];
++    return first || n == 1 ? first : memcmp(left + 1, right + 1, n - 1);
++}
++
+ static inline uint64_t vv_clz64(uint64_t word) {
+     if (!word) return 64;
+ #if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
+diff --git a/ports/ffmpeg/webp/decode.c b/ports/ffmpeg/webp/decode.c
+index 418cec290..60ada2e34 100644
+--- a/ports/ffmpeg/webp/decode.c
++++ b/ports/ffmpeg/webp/decode.c
+@@ -10,9 +10,9 @@ bool vive_webp_entropy_header(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t
+ bool vive_webp_meta_count(const uint8_t *,size_t,uint64_t *);
+ bool vive_webp_bank_info(uint64_t,uint64_t *,uint64_t *);
+ bool vive_webp_groups(const uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,
+-                      uint64_t,uint64_t,uint64_t,uint64_t *);
++                      uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ bool vive_webp_pixels(const uint8_t *,size_t,const uint8_t *,size_t,const uint8_t *,size_t,
+-                      uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
++                      uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ bool vive_webp_restore_predict(uint8_t *,size_t,const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ bool vive_webp_restore_color(uint8_t *,size_t,const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ bool vive_webp_restore_palette(uint8_t *,size_t,uint64_t *);
+@@ -20,7 +20,7 @@ bool vive_webp_expand(const uint8_t *,size_t,const uint8_t *,size_t,uint8_t *,si
+ bool vive_webp_rgba(const uint8_t *,size_t,uint8_t *,size_t,uint64_t *);
+ 
+ struct Plane { uint8_t *data; size_t size; };
+-struct Reader { const uint8_t *data; size_t size; uint64_t pos; };
++struct Reader { const uint8_t *data; size_t size; uint64_t pos; bool ffmpeg; };
+ struct Transform { uint64_t kind, width, scale; struct Plane map; };
+ 
+ static bool allocate_plane(struct Plane *plane,uint64_t w,uint64_t h)
+@@ -49,12 +49,12 @@ static bool entropy_image(struct Reader *r,uint64_t w,uint64_t h,bool main,struc
+     size_t table_size=(size_t)(groups*bank);
+     tables=malloc(table_size);
+     if(!tables || !vive_webp_groups(r->data,r->size,tables,table_size,lens,sizeof lens,code,sizeof code,
+-                                    r->pos,groups,bits,&r->pos)) goto done;
++                                    r->pos,groups,bits,r->ffmpeg,&r->pos)) goto done;
+     size_t cache_size=bits ? (size_t)4<<bits : 0;
+     if(cache_size && !(cache=calloc(1,cache_size))) goto done;
+     if(!allocate_plane(out,w,h)) goto done;
+     ok=vive_webp_pixels(r->data,r->size,tables,table_size,meta.data,meta.size,cache,cache_size,out->data,out->size,
+-                        r->pos,w,h,bits,tile,&r->pos);
++                        r->pos,w,h,bits,tile,r->ffmpeg,&r->pos);
+ done:
+     free(tables);free(cache);free(meta.data);
+     return ok;
+@@ -78,14 +78,18 @@ static bool restore(struct Transform *t,uint64_t height,struct Plane *image)
+     return true;
+ }
+ 
+-static bool decode(const uint8_t *src,size_t size,uint8_t *dst,size_t capacity,uint64_t *written,bool rgba)
++static bool independent(const uint8_t *src,size_t size,uint8_t *dst,size_t capacity,uint64_t *written)
+ {
+-    uint64_t w,h,alpha,offset,payload;
+-    if(!vv_byte_range_valid(written,sizeof *written) || !vv_byte_range_valid(src,size) || !vv_byte_range_valid(dst,capacity) ||
+-       vv_byte_ranges_overlap(src,size,dst,capacity) || vv_byte_ranges_overlap(dst,capacity,written,sizeof *written) ||
+-       vv_byte_ranges_overlap(src,size,written,sizeof *written) ||
+-       !vive_webp_info(src,size,&w,&h,&alpha,&offset,&payload) || w*h*4>capacity) return false;
+-    struct Reader r={src+offset+5,(size_t)payload-5,0};
++    return vv_byte_range_valid(written,sizeof *written) && vv_byte_range_valid(src,size) &&
++           vv_byte_range_valid(dst,capacity) && !vv_byte_ranges_overlap(src,size,dst,capacity) &&
++           !vv_byte_ranges_overlap(dst,capacity,written,sizeof *written) &&
++           !vv_byte_ranges_overlap(src,size,written,sizeof *written);
++}
++
++static bool decode_pixels(struct Reader r,uint64_t w,uint64_t h,uint8_t *dst,size_t capacity,
++                          uint64_t *written,bool rgba,WebPGetARGB get_frame,void *opaque)
++{
++    ptrdiff_t stride=0;
+     struct Transform transforms[4]={0};
+     struct Plane image={0};
+     uint64_t seen=0,width=w,kind,scale,aux_w,aux_h,next_width;
+@@ -100,9 +104,14 @@ static bool decode(const uint8_t *src,size_t size,uint8_t *dst,size_t capacity,u
+         seen|=UINT64_C(1)<<kind;
+         width=next_width;
+     }
++    if(get_frame && !get_frame(opaque,&dst,&stride)) goto done;
+     if(!entropy_image(&r,width,h,true,&image)) goto done;
+     for(size_t i=count;i>0;i--) if(!restore(&transforms[i-1],h,&image)) goto done;
+-    if(rgba) ok=vive_webp_rgba(image.data,image.size,dst,capacity,written);
++    if(get_frame) {
++        for(uint64_t y=0;y<h;y++)
++            memcpy(dst+(ptrdiff_t)y*stride,image.data+y*w*4,(size_t)w*4);
++        ok=true;
++    } else if(rgba) ok=vive_webp_rgba(image.data,image.size,dst,capacity,written);
+     else {
+         memcpy(dst,image.data,image.size);
+         *written=image.size;
+@@ -114,6 +123,32 @@ done:
+     return ok;
+ }
+ 
++bool webp_decode_argb_payload(const uint8_t *bits,size_t size,uint64_t w,uint64_t h,
++                              uint8_t *dst,size_t capacity,uint64_t *written)
++{
++    return w && h && w<=16384 && h<=16384 && w*h*4<=capacity &&
++           independent(bits,size,dst,capacity,written) &&
++           decode_pixels((struct Reader){bits,size,0,false},w,h,dst,capacity,written,false,NULL,NULL);
++}
++
++bool webp_decode_argb_frame(const uint8_t *bits,size_t size,uint64_t w,uint64_t h,
++                            WebPGetARGB get_frame,void *opaque)
++{
++    static const uint8_t zero=0;
++    if(!w || !h || w>16384 || h>16384 || !get_frame || !vv_byte_range_valid(bits,size)) return false;
++    /* A short VP8L header reaches main-image allocation through a zero
++     * transform bit in FFmpeg's padded input. Entropy still has to decode. */
++    struct Reader r={size?bits:&zero,size?size:1,0,true};
++    return decode_pixels(r,w,h,NULL,0,NULL,false,get_frame,opaque);
++}
++
++static bool decode(const uint8_t *src,size_t size,uint8_t *dst,size_t capacity,uint64_t *written,bool rgba)
++{
++    uint64_t w,h,alpha,offset,payload;
++    return independent(src,size,dst,capacity,written) &&
++           vive_webp_info(src,size,&w,&h,&alpha,&offset,&payload) && w*h*4<=capacity &&
++           decode_pixels((struct Reader){src+offset+5,(size_t)payload-5,0,false},w,h,dst,capacity,written,rgba,NULL,NULL);
++}
+ 
+ bool webp_decode_rgba(const uint8_t *src,size_t size,uint8_t *rgba,size_t capacity,uint64_t *written)
+ {
+diff --git a/ports/ffmpeg/webp/entropy.vive b/ports/ffmpeg/webp/entropy.vive
+index 7b2fb47ae..185c8c6f8 100644
+--- a/ports/ffmpeg/webp/entropy.vive
++++ b/ports/ffmpeg/webp/entropy.vive
+@@ -105,7 +105,7 @@ end
+ 
+ # Decode one entropy image into private ARGB pixels. The five canonical
+ # trees in each spatial group are green/length/cache, red, blue, alpha, distance.
+-proc webp_pixels in src:bytes trees:bytes meta:bytes cache:mutbytes dst:mutbytes start:word w:word h:word bits:word tile:word next?:word ok = next err =
++proc webp_pixels in src:bytes trees:bytes meta:bytes cache:mutbytes dst:mutbytes start:word w:word h:word bits:word tile:word ffmpeg:word next?:word ok = next err =
+   locals pos:word green:word bank:word pixels:word i:word group:word base:word at:word tree_size:word symbol:word g:word r:word b:word a:word pixel:word count:word distance:word code:word j:word hash:word shift:word pending:word reference:word decoded_distance:word capacity:word span:word across:word x:word y:word
+   call webp_bank_info bits green bank ?
+   set pos start
+@@ -174,16 +174,34 @@ match:
+   sub code symbol 256
+   call webp_prefix src pos code count ?
+   sub j pixels i
++  eq ffmpeg 0 -> bound clip
++clip:
++  select.lt count j count j count
++bound:
+   le count j ?
+   add at base green
+   add at at 1728
+   set tree_size 144
+   drop symbol
+   call webp_symbol src pos trees[at,tree_size] symbol ?
++  lt symbol 40 ?
+   call webp_prefix src pos symbol distance ?
+   call webp_distance distance w decoded_distance ?
+-  le decoded_distance i ?
++  le decoded_distance i -> history before_origin
++before_origin:
++  eq ffmpeg 1 ?
++  # Upstream clamps a reference above the picture to row zero, preserving
++  # its horizontal coordinate. It must still precede the current pixel.
++  divmod x j i w ?
++  divmod x reference decoded_distance w ?
++  add j j w
++  sub j j reference
++  divmod x reference j w ?
++  lt reference i ?
++  jump matches
++history:
+   sub reference i decoded_distance
++matches:
+   drop decoded_distance
+   set pending count
+   drop count
+diff --git a/ports/ffmpeg/webp/huffman.vive b/ports/ffmpeg/webp/huffman.vive
+index 5d033fee3..191503628 100644
+--- a/ports/ffmpeg/webp/huffman.vive
++++ b/ports/ffmpeg/webp/huffman.vive
+@@ -136,7 +136,7 @@ leaf:
+   return ok
+ end
+ 
+-private proc webp_read_tree in src:bytes pos:word tree:mutbytes lens:mutbytes code:mutbytes alphabet:word ok = err =
++private proc webp_read_tree in src:bytes pos:word tree:mutbytes lens:mutbytes code:mutbytes alphabet:word ffmpeg:word ok = err =
+   locals width:word flag:word second:word a:word b:word n:word i:word at:word length:word tokens:word previous:word symbol:word repeat:word end:word v:word
+   set width 1
+   call webp_read src pos width flag ?
+@@ -147,7 +147,9 @@ simple:
+   call webp_read src pos width flag ?
+   select.eq width flag 0 1 8
+   call webp_read src pos width a ?
+-  lt a alphabet ?
++  # FFmpeg diagnoses a large simple distance symbol when a match uses it.
++  select.eq n ffmpeg 0 alphabet 256
++  lt a n ?
+   eq second 0 -> single pair
+ single:
+   add a a 1
+@@ -156,7 +158,7 @@ single:
+ pair:
+   set width 8
+   call webp_read src pos width b ?
+-  lt b alphabet ?
++  lt b n ?
+   set at 64
+   call webp_zero tree at ?
+   bytes.write tree 2 u16le 2 ?
+@@ -263,7 +265,7 @@ proc webp_bank_info in bits:word green?:word bank?:word ok = green bank err =
+ end
+ 
+ # Build each prefix group once, preserving the bit position of its first pixel.
+-proc webp_groups in src:bytes trees:mutbytes lens:mutbytes code:mutbytes start:word groups:word bits:word next?:word ok = next err =
++proc webp_groups in src:bytes trees:mutbytes lens:mutbytes code:mutbytes start:word groups:word bits:word ffmpeg:word next?:word ok = next err =
+   locals pos:word i:word at:word n:word gsize:word bank:word cache:word cap:word needed:word size:word j:word
+   lt 0 groups ?
+   le groups 65536 ?
+@@ -278,20 +280,20 @@ group:
+   shl cache 1 bits
+   select.eq cache bits 0 0 cache
+   add n cache 280
+-  call webp_read_tree src pos trees[at,gsize] lens code n ?
++  call webp_read_tree src pos trees[at,gsize] lens code n ffmpeg ?
+   add at at gsize
+   set n 256
+   set size 576
+   set j 0
+ channel:
+-  call webp_read_tree src pos trees[at,size] lens code n ?
++  call webp_read_tree src pos trees[at,size] lens code n ffmpeg ?
+   add at at size
+   add j j 1
+   lt j 3 -> channel distance
+ distance:
+   set n 40
+   set size 144
+-  call webp_read_tree src pos trees[at,size] lens code n ?
++  call webp_read_tree src pos trees[at,size] lens code n ffmpeg ?
+   add at at size
+   add i i 1
+   lt i groups -> group done
+diff --git a/ports/ffmpeg/webp/webp.h b/ports/ffmpeg/webp/webp.h
+index 64f5baf8d..846835841 100644
+--- a/ports/ffmpeg/webp/webp.h
++++ b/ports/ffmpeg/webp/webp.h
+@@ -21,4 +21,17 @@ bool vive_webp_info(const uint8_t *src,size_t length,uint64_t *width,uint64_t *h
+  * leaves the destination bytes and written count unchanged. */
+ bool webp_decode_rgba(const uint8_t *src,size_t length,uint8_t *rgba,size_t capacity,uint64_t *written);
+ bool webp_decode_argb(const uint8_t *src,size_t length,uint8_t *argb,size_t capacity,uint64_t *written);
++/* Decode the headerless VP8L entropy bytes of a WebP ALPH chunk.
++ * Pixels are tightly packed ARGB8; refusals preserve the output. */
++bool webp_decode_argb_payload(const uint8_t *bits,size_t length,uint64_t width,uint64_t height,
++                              uint8_t *argb,size_t capacity,uint64_t *written);
++bool vive_webp_vp8l_header(const uint8_t *chunk,size_t length,uint64_t *width,uint64_t *height,
++                          uint64_t *alpha,uint64_t *supported);
++
++/* The registered decoder acquires its public ARGB frame after transform
++ * maps and before main-image entropy. The callback supplies logical row zero
++ * and its signed stride, with storage for width * 4 visible bytes per row. */
++typedef bool (*WebPGetARGB)(void *opaque,uint8_t **data,ptrdiff_t *stride);
++bool webp_decode_argb_frame(const uint8_t *bits,size_t length,uint64_t width,uint64_t height,
++                            WebPGetARGB get_frame,void *opaque);
+ #endif

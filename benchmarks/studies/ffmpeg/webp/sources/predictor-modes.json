@@ -1,0 +1,44 @@
+{
+  "rgb_lena_lossless.webp": {
+    "argb_framecrc": "dfcd01ae",
+    "grid": "128x128",
+    "tile_log2": 3,
+    "mode_pixel_count": [
+      0,
+      1192,
+      5064,
+      1584,
+      312,
+      1208,
+      192,
+      768,
+      1128,
+      2872,
+      809,
+      872,
+      0,
+      128
+    ]
+  },
+  "test_webp_js.webp": {
+    "argb_framecrc": "d8543bcc",
+    "grid": "2048x396",
+    "tile_log2": 4,
+    "mode_pixel_count": [
+      0,
+      217472,
+      29696,
+      256,
+      704,
+      9392,
+      192,
+      70336,
+      0,
+      0,
+      0,
+      58469,
+      132128,
+      289920
+    ]
+  }
+}

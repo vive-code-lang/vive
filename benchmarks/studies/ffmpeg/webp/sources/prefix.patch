@@ -1,0 +1,278 @@
+diff --git a/ports/ffmpeg/webp/decode.c b/ports/ffmpeg/webp/decode.c
+index 60ada2e34..c737d15f4 100644
+--- a/ports/ffmpeg/webp/decode.c
++++ b/ports/ffmpeg/webp/decode.c
+@@ -9,10 +9,11 @@ bool vive_webp_transform_header(const uint8_t *,size_t,uint64_t,uint64_t,uint64_
+ bool vive_webp_entropy_header(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
+ bool vive_webp_meta_count(const uint8_t *,size_t,uint64_t *);
+ bool vive_webp_bank_info(uint64_t,uint64_t *,uint64_t *);
+-bool vive_webp_groups(const uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,
++bool vive_webp_lookup_size(uint64_t,uint64_t,uint64_t,uint64_t *);
++bool vive_webp_groups(const uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,
+                       uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ bool vive_webp_pixels(const uint8_t *,size_t,const uint8_t *,size_t,const uint8_t *,size_t,
+-                      uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
++                      uint8_t *,size_t,uint8_t *,size_t,const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ bool vive_webp_restore_predict(uint8_t *,size_t,const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ bool vive_webp_restore_color(uint8_t *,size_t,const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ bool vive_webp_restore_palette(uint8_t *,size_t,uint64_t *);
+@@ -33,7 +34,7 @@ static bool allocate_plane(struct Plane *plane,uint64_t w,uint64_t h)
+ 
+ static bool entropy_image(struct Reader *r,uint64_t w,uint64_t h,bool main,struct Plane *out)
+ {
+-    uint64_t bits,tile,groups=1,green,bank;
++    uint64_t bits,tile,groups=1,green,bank,lookup_size;
+     uint8_t lens[280+2048],code[64+19*2];
+     struct Plane meta={0};
+     uint8_t *tables=NULL,*cache=NULL;
+@@ -47,14 +48,17 @@ static bool entropy_image(struct Reader *r,uint64_t w,uint64_t h,bool main,struc
+     /* Each of the five trees in every group needs at least four encoded bits. */
+     if(groups>(r->size*UINT64_C(8)-r->pos)/20 || !vive_webp_bank_info(bits,&green,&bank)) goto done;
+     size_t table_size=(size_t)(groups*bank);
+-    tables=malloc(table_size);
+-    if(!tables || !vive_webp_groups(r->data,r->size,tables,table_size,lens,sizeof lens,code,sizeof code,
+-                                    r->pos,groups,bits,r->ffmpeg,&r->pos)) goto done;
++    if(!vive_webp_lookup_size(w,h,groups,&lookup_size)) goto done;
++    tables=malloc(table_size+(size_t)lookup_size);
++    if(!tables) goto done;
++    uint8_t *lookup=tables+table_size;
++    if(!vive_webp_groups(r->data,r->size,tables,table_size,lens,sizeof lens,code,sizeof code,
++                         lookup,lookup_size,r->pos,groups,bits,r->ffmpeg,&r->pos)) goto done;
+     size_t cache_size=bits ? (size_t)4<<bits : 0;
+     if(cache_size && !(cache=calloc(1,cache_size))) goto done;
+     if(!allocate_plane(out,w,h)) goto done;
+     ok=vive_webp_pixels(r->data,r->size,tables,table_size,meta.data,meta.size,cache,cache_size,out->data,out->size,
+-                        r->pos,w,h,bits,tile,r->ffmpeg,&r->pos);
++                        lookup,lookup_size,r->pos,w,h,bits,tile,r->ffmpeg,&r->pos);
+ done:
+     free(tables);free(cache);free(meta.data);
+     return ok;
+diff --git a/ports/ffmpeg/webp/entropy.vive b/ports/ffmpeg/webp/entropy.vive
+index 185c8c6f8..08acf262f 100644
+--- a/ports/ffmpeg/webp/entropy.vive
++++ b/ports/ffmpeg/webp/entropy.vive
+@@ -105,8 +105,8 @@ end
+ 
+ # Decode one entropy image into private ARGB pixels. The five canonical
+ # trees in each spatial group are green/length/cache, red, blue, alpha, distance.
+-proc webp_pixels in src:bytes trees:bytes meta:bytes cache:mutbytes dst:mutbytes start:word w:word h:word bits:word tile:word ffmpeg:word next?:word ok = next err =
+-  locals pos:word green:word bank:word pixels:word i:word group:word base:word at:word tree_size:word symbol:word g:word r:word b:word a:word pixel:word count:word distance:word code:word j:word hash:word shift:word pending:word reference:word decoded_distance:word capacity:word span:word across:word x:word y:word
++proc webp_pixels in src:bytes trees:bytes meta:bytes cache:mutbytes dst:mutbytes fast:bytes start:word w:word h:word bits:word tile:word ffmpeg:word next?:word ok = next err =
++  locals pos:word green:word bank:word pixels:word i:word group:word base:word at:word tree_size:word symbol:word g:word r:word b:word a:word pixel:word count:word distance:word code:word j:word hash:word shift:word pending:word reference:word decoded_distance:word capacity:word span:word across:word x:word y:word fs:word fa:word fgroup:word
+   call webp_bank_info bits green bank ?
+   set pos start
+   lt 0 w ?
+@@ -122,6 +122,9 @@ proc webp_pixels in src:bytes trees:bytes meta:bytes cache:mutbytes dst:mutbytes
+   add across across w
+   sub across across 1
+   shr across across tile
++  bytes.len fs fast
++  select.eq fs fs 0 0 1024
++  mul fgroup fs 5
+   set group 0
+   set i 0
+   set reference 0
+@@ -139,17 +142,21 @@ spatial:
+   and group group 65535
+ choose:
+   mul base group bank
+-  call webp_symbol src pos trees[base,green] symbol ?
++  mul fa group fgroup
++  call webp_pixel_symbol src pos trees[base,green] fast[fa,fs] symbol ?
+   lt symbol 256 -> literal match_or_cache
+ literal:
+   set g symbol
+   add at base green
+   set tree_size 576
+-  call webp_symbol src pos trees[at,tree_size] r ?
++  add fa fa fs
++  call webp_pixel_symbol src pos trees[at,tree_size] fast[fa,fs] r ?
+   add at at tree_size
+-  call webp_symbol src pos trees[at,tree_size] b ?
++  add fa fa fs
++  call webp_pixel_symbol src pos trees[at,tree_size] fast[fa,fs] b ?
+   add at at tree_size
+-  call webp_symbol src pos trees[at,tree_size] a ?
++  add fa fa fs
++  call webp_pixel_symbol src pos trees[at,tree_size] fast[fa,fs] a ?
+   shl pixel a 24
+   shl r r 16
+   add pixel pixel r
+@@ -183,7 +190,9 @@ bound:
+   add at at 1728
+   set tree_size 144
+   drop symbol
+-  call webp_symbol src pos trees[at,tree_size] symbol ?
++  add fa fa fgroup
++  sub fa fa fs
++  call webp_pixel_symbol src pos trees[at,tree_size] fast[fa,fs] symbol ?
+   lt symbol 40 ?
+   call webp_prefix src pos symbol distance ?
+   call webp_distance distance w decoded_distance ?
+diff --git a/ports/ffmpeg/webp/huffman.vive b/ports/ffmpeg/webp/huffman.vive
+index 191503628..78e831e0e 100644
+--- a/ports/ffmpeg/webp/huffman.vive
++++ b/ports/ffmpeg/webp/huffman.vive
+@@ -248,6 +248,117 @@ finish:
+   return ok
+ end
+ 
++# A short canonical code can be decoded directly from the next 9 low bits.
++# Longer codes retain the exact canonical decoder, including packet tails.
++private table webp_reverse_nibble u8
++  0 8 4 12 2 10 6 14 1 9 5 13 3 11 7 15
++end
++
++# One group has five 512-entry lookup tables of 16-bit (symbol, length) pairs.
++# Skip their setup when the image has fewer than 512 pixels per group.
++proc webp_lookup_size in w:word h:word groups:word size?:word ok = size err =
++  locals pixels:word cost:word
++  mul pixels w h
++  mul cost groups 512
++  lt pixels cost -> none table
++none:
++  set size 0
++  return ok
++table:
++  mul size groups 5120
++  return ok
++end
++
++private proc webp_index_tree in tree:bytes lookup:mutbytes ok = err =
++  locals n:word fixed:word len:word first:word count:word index:word j:word at:word symbol:word packed:word code:word lo:word hi:word rev:word shift:word step:word
++  bytes.len n lookup
++  eq n 0 -> done prepare
++prepare:
++  bytes.read fixed tree 0 u16le ?
++  eq fixed 0 -> clear done
++clear:
++  call webp_zero lookup n ?
++  set len 1
++  set first 0
++  set index 0
++level:
++  shl at len 1
++  bytes.read count tree at u16le ?
++  shl step 1 len
++  set j 0
++codes:
++  lt j count -> code next_level
++code:
++  shl at index 1
++  add at at 64
++  bytes.read symbol tree at u16le ?
++  shl packed symbol 4
++  add packed packed len
++  add code first j
++  and lo code 15
++  call webp_reverse_nibble lo ?
++  shl rev lo 4
++  shr hi code 4
++  and hi hi 15
++  call webp_reverse_nibble hi ?
++  add rev rev hi
++  shl rev rev 1
++  shr hi code 8
++  add rev rev hi
++  sub shift 9 len
++  shr code rev shift
++fill:
++  shl at code 1
++  bytes.write lookup at u16le packed ?
++  add code code step
++  lt code 512 -> fill next_code
++next_code:
++  add index index 1
++  add j j 1
++  jump codes
++next_level:
++  add first first count
++  shl first first 1
++  add len len 1
++  le len 9 -> level done
++done:
++  return ok
++end
++
++proc webp_pixel_symbol in src:bytes pos:word tree:bytes lookup:bytes symbol?:word ok = symbol err =
++  locals n:word fixed:word at:word left:word shift:word word:word packed:word used:word
++  bytes.len n lookup
++  eq n 0 -> slow available
++available:
++  bytes.read fixed tree 0 u16le ?
++  eq fixed 0 -> window constant
++constant:
++  sub symbol fixed 1
++  return ok
++window:
++  shr at pos 3
++  bytes.len left src
++  le at left ?
++  sub left left at
++  lt left 2 -> slow fast
++fast:
++  bytes.read word src at u16le ?
++  and shift pos 7
++  shr word word shift
++  and at word 511
++  shl at at 1
++  bytes.read packed lookup at u16le ?
++  and used packed 15
++  eq used 0 -> slow entry
++entry:
++  add pos pos used
++  shr symbol packed 4
++  return ok
++slow:
++  call webp_symbol src pos tree symbol ?
++  return ok
++end
++
+ # All trees in a group share one byte bank. Layout depends only on the cache
+ # alphabet, so a tile's group can be addressed without a native pointer table.
+ proc webp_bank_info in bits:word green?:word bank?:word ok = green bank err =
+@@ -265,8 +376,8 @@ proc webp_bank_info in bits:word green?:word bank?:word ok = green bank err =
+ end
+ 
+ # Build each prefix group once, preserving the bit position of its first pixel.
+-proc webp_groups in src:bytes trees:mutbytes lens:mutbytes code:mutbytes start:word groups:word bits:word ffmpeg:word next?:word ok = next err =
+-  locals pos:word i:word at:word n:word gsize:word bank:word cache:word cap:word needed:word size:word j:word
++proc webp_groups in src:bytes trees:mutbytes lens:mutbytes code:mutbytes fast:mutbytes start:word groups:word bits:word ffmpeg:word next?:word ok = next err =
++  locals pos:word i:word at:word n:word gsize:word bank:word cache:word cap:word needed:word size:word j:word fa:word fs:word
+   lt 0 groups ?
+   le groups 65536 ?
+   call webp_bank_info bits gsize bank ?
+@@ -276,17 +387,24 @@ proc webp_groups in src:bytes trees:mutbytes lens:mutbytes code:mutbytes start:w
+   set pos start
+   set at 0
+   set i 0
++  set fa 0
++  bytes.len fs fast
++  select.eq fs fs 0 0 1024
+ group:
+   shl cache 1 bits
+   select.eq cache bits 0 0 cache
+   add n cache 280
+   call webp_read_tree src pos trees[at,gsize] lens code n ffmpeg ?
++  call webp_index_tree trees[at,gsize] fast[fa,fs] ?
++  add fa fa fs
+   add at at gsize
+   set n 256
+   set size 576
+   set j 0
+ channel:
+   call webp_read_tree src pos trees[at,size] lens code n ffmpeg ?
++  call webp_index_tree trees[at,size] fast[fa,fs] ?
++  add fa fa fs
+   add at at size
+   add j j 1
+   lt j 3 -> channel distance
+@@ -294,6 +412,8 @@ distance:
+   set n 40
+   set size 144
+   call webp_read_tree src pos trees[at,size] lens code n ffmpeg ?
++  call webp_index_tree trees[at,size] fast[fa,fs] ?
++  add fa fa fs
+   add at at size
+   add i i 1
+   lt i groups -> group done

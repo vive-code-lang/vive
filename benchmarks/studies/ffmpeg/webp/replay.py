@@ -12,6 +12,13 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[4]
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from prepare import stage as stage_ffmpeg_sources
+
+SOURCE_BASE = "f57f315639bdfcb476a3c0efde4c636620bd07b6"
+DECODER_FILES = ("bits.vive", "decode.c", "encode.vive", "entropy.vive", "huffman.vive", "output.vive",
+                 "predict.vive", "read.vive", "render.vive", "transforms.vive", "webp.h")
+RUNTIME_HEADERS = ("values.h", "allocation.h")
 PACKET_SOURCE = "64e5a9889"
 REVISIONS = {
     "initial": "ea763d64f4ece412df9456e844f238f2f5e7a54e",
@@ -33,34 +40,43 @@ def run(argv, **kwargs):
     return result.stdout
 
 
-def archived(revision, path):
-    return run(["git", "-C", ROOT, "show", revision + ":" + path])
+def source(role, out, compiler, packet_sources):
+    for directory, names in (("ports/ffmpeg/webp", DECODER_FILES), ("core/runtime", RUNTIME_HEADERS)):
+        (out / directory).mkdir(parents=True)
+        for name in names:
+            data = run(["git", "-C", ROOT, "show", f"{SOURCE_BASE}:{directory}/{name}"])
+            (out / directory / name).write_bytes(data)
+    webp = out / "ports/ffmpeg/webp"
+    vp8 = out / "ports/ffmpeg/vp8"
+    vp8.mkdir()
+    (vp8 / "vp8_webp_lossless.h").write_bytes((packet_sources / "ports/ffmpeg/vp8/vp8_webp_lossless.h").read_bytes())
+    (webp / "riff.vive").write_bytes((packet_sources / "ports/ffmpeg/webp/riff.vive").read_bytes())
 
+    def apply(name):
+        run(["git", "apply", "--whitespace=nowarn", HERE / "sources" / (name + ".patch")],
+            cwd=out, env={**os.environ, "GIT_CEILING_DIRECTORIES": str(out.resolve().parent)})
 
-def source(revision, role, out, compiler):
-    webp, vp8 = out / "webp", out / "vp8"
-    webp.mkdir(); vp8.mkdir()
-    entries = run(["git", "-C", ROOT, "ls-tree", "--name-only", revision + ":ports/ffmpeg/webp"]).decode().splitlines()
+    apply("initial")
+    if role != "initial":
+        apply("prefix")
+    if role in ("rows", "packed", "predict-selected"):
+        predictor = webp / "predict.vive"
+        old = predictor.read_text()
+        apply("predictor")
+        if role != "predict-selected":
+            new = predictor.read_text()
+            old_boundary = old.index("proc webp_restore_predict")
+            new_boundary = new.index("# Add the four residual channels")
+            hybrid = old[:old_boundary] + new[new_boundary:] if role == "rows" else new[:new_boundary] + old[old_boundary:]
+            predictor.write_text(hybrid)
+
+    for name in RUNTIME_HEADERS:
+        (webp / name).write_bytes((out / "core/runtime" / name).read_bytes())
     explicit_storage = "import storage" in (compiler.parents[3] / "std/bit_reader_le.vive").read_text().splitlines()
-    for name in entries:
-        if not (name.endswith(".vive") or name in ("decode.c", "webp.h")):
-            continue
-        data = archived(revision, "ports/ffmpeg/webp/" + name)
-        if name.endswith(".vive") and not explicit_storage:
-            data = b"".join(line for line in data.splitlines(keepends=True) if line.rstrip() != b"import storage")
-        (webp / name).write_bytes(data)
-    for name in ("values.h", "allocation.h"):
-        (webp / name).write_bytes(archived(revision, "core/runtime/" + name))
-    (vp8 / "vp8_webp_lossless.h").write_bytes(archived(revision, "ports/ffmpeg/vp8/vp8_webp_lossless.h"))
-    if role in ("rows", "packed"):
-        old = archived(REVISIONS["predict-control"], "ports/ffmpeg/webp/predict.vive").decode()
-        new = (webp / "predict.vive").read_text()
-        if not explicit_storage:
-            old = "".join(line for line in old.splitlines(keepends=True) if line.rstrip() != "import storage")
-        old_boundary = old.index("proc webp_restore_predict")
-        new_boundary = new.index("# Add the four residual channels")
-        hybrid = old[:old_boundary] + new[new_boundary:] if role == "rows" else new[:new_boundary] + old[old_boundary:]
-        (webp / "predict.vive").write_text(hybrid)
+    if not explicit_storage:
+        for module in webp.glob("*.vive"):
+            lines = module.read_bytes().splitlines(keepends=True)
+            module.write_bytes(b"".join(line for line in lines if line.rstrip() != b"import storage"))
     return webp, vp8
 
 
@@ -100,18 +116,19 @@ def prepare(args, roles, directory):
                  *flags["EXTRALIBS-avcodec"], *flags["EXTRALIBS-avutil"]]
     client = directory / "client.o"
     run([args.cc, "-std=c11", "-O3", *includes, "-c", HERE / "client.c", "-o", client])
+    packet_sources = stage_ffmpeg_sources(ROOT, directory / "sources", "vp8")
+    packet = packet_sources / "ports/ffmpeg/vp8"
     patched = directory / "patched/libavcodec"
     patched.mkdir(parents=True)
     (patched / "webp.c").write_bytes((ffsource / "libavcodec/webp.c").read_bytes())
-    patch = archived(PACKET_SOURCE, "ports/ffmpeg/vp8/webp_lossless.patch")
+    patch = (packet / "webp_lossless.patch").read_bytes()
     patch = patch[patch.index(b"--- a/libavcodec/webp.c"):]
     run(["patch", "-s", "-p1"], cwd=patched.parent, input=patch)
     for role in roles:
         objects = []
         if role != "stock":
-            revision = REVISIONS.get(role, REVISIONS["predict-selected"])
             out = directory / (role + "-objects"); out.mkdir()
-            webp, vp8 = source(revision, role, out, args.compiler)
+            webp, vp8 = source(role, out, args.compiler, packet_sources)
             required = {symbol.removeprefix("vive_") for symbol in re.findall(r"\b(vive_webp_\w+)\(", (webp / "decode.c").read_text())}
             required.add("webp_vp8l_header")
             for module in webp.glob("*.vive"):
@@ -133,7 +150,7 @@ def prepare(args, roles, directory):
             objects.extend([host, registered])
             if role == "predict-selected":
                 probe = out / "predict-modes.c"
-                probe.write_bytes(archived(PACKET_SOURCE, "ports/ffmpeg/vp8/experiments/webp_predict_modes.c"))
+                probe.write_bytes((packet / "experiments/webp_predict_modes.c").read_bytes())
                 observed, real = out / "observe.o", out / "real-predict.o"
                 run([args.cc, "-std=c11", "-O3", "-D__wrap_vive_webp_restore_predict=vive_webp_restore_predict",
                      "-c", probe, "-o", observed])
@@ -149,6 +166,7 @@ def prepare(args, roles, directory):
         if role != "stock":
             assert all(name in symbols for name in (b"webp_decode_argb_frame", b"vive_webp_pixels", b"vive_webp_vp8l_header"))
     (directory / "build.json").write_text(json.dumps({"roles": roles, "revisions": REVISIONS,
+        "source_base": SOURCE_BASE, "packet_source": PACKET_SOURCE,
         "ffmpeg": "8.1.1", "compiler": str(args.compiler), "stock_build": str(build), "ffmpeg_flags": flags}, indent=2) + "\n")
 
 
@@ -190,7 +208,7 @@ def replay(args, directory, work):
     if not version.startswith("ffmpeg version 8.1.1 "):
         raise ValueError("expected an independent FFmpeg 8.1.1 rawvideo oracle")
     summary = []
-    historical_modes = json.loads(archived(PACKET_SOURCE, "ports/ffmpeg/vp8/results/webp-lossless-predictor-profile-linux.json"))["modes"]
+    historical_modes = json.loads((HERE / "sources/predictor-modes.json").read_text())
     for family in ROLES if args.family == "all" else [args.family]:
         roles = ROLES[family]
         frame_rows = []
