@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Tile, Copyright (c) 2012 Nicolas George.
+import storage
+
+resource TileFrame address:word
+private foreign trusted nounwind proc prepare c ff_vive_tile_prepare in job:word input:word fresh?:word previous?:word ok = fresh previous err =
+private foreign trusted nounwind proc views c ff_vive_tile_views in job:word input:word whole:word ok = err =
+private foreign trusted nounwind proc fill c ff_vive_tile_fill in job:word whole:word index:word ok = err =
+private foreign trusted nounwind proc copy_tile c ff_vive_tile_copy in job:word raw:word previous:word source:word dest:word ok = err =
+private foreign trusted nounwind proc advance c ff_vive_tile_advance in job:word next:word ok = err =
+private foreign trusted nounwind proc take c ff_vive_tile_take in job:word previous:word raw?:word ok = raw err =
+private foreign trusted nounwind proc release c ff_vive_tile_release in raw:word ok = err =
+private foreign trusted nounwind proc submit c ff_vive_tile_submit in job:word raw:word keep:word status?:word ok = status err =
+
+private proc drop_frame in frame:TileFrame ok - err -
+  locals raw:word
+  unpack frame raw
+  call release raw -> done done
+done: return ok
+end
+
+private proc discard_slot in job:word slot:word ok = err =
+  locals raw?:word frame:TileFrame which:word
+  set which slot
+  call take job which raw else done
+  pack frame raw
+  call drop_frame frame -> done done
+done: return ok
+end
+
+private proc publish in frame:TileFrame job:word keep:word status?:word ok job keep status err job keep
+  locals raw:word
+  unpack frame raw
+  call submit job raw keep status ?
+  return ok
+end
+
+# Complete the partial canvas at EOF, retain the overlap, and move the
+# original reference into the receiver. The graph no longer owns that frame.
+proc tile_finish in job:word current:word count:word keep:word status?:word ok = status err =
+  locals index:word raw?:word token:word frame:TileFrame
+  set index current
+pad: lt index count else ready
+  call fill job 0 index ?
+  add index index 1
+  jump pad
+ready: call take job 0 raw ?
+  set token raw
+  pack frame token
+  call publish frame job keep status ?
+  return ok
+end
+
+# Consume every input once, including allocation, bounds and drawing errors.
+proc tile_accept in job:word input:word current:word count:word keep:word blank:word nomem:word invalid:word status?:word ok = status err =
+  locals frame:TileFrame token:word fresh?:word previous?:word first:word src:word dst:word next:word code:word whole:word
+  set token input
+  pack frame token
+  call prepare job input fresh previous else oom
+  and whole fresh blank
+  call views job input whole else bad
+  eq fresh 0 -> overlap init
+init: eq blank 0 -> overlap background
+background: call fill job 1 0 else bad
+overlap: eq previous 0 -> incoming prior
+prior: sub first count keep
+  set src first
+  set dst 0
+copy: lt src count else incoming
+  call copy_tile job previous 1 src dst else bad
+  add src src 1
+  add dst dst 1
+  jump copy
+incoming: call copy_tile job input 0 0 current else bad
+  call drop_frame frame -> consumed consumed
+consumed: add next current 1
+  eq next count -> output store
+store: call advance job next ?
+  set status 0
+  return ok
+output: call tile_finish job next count keep status ?
+  return ok
+oom: set code nomem
+  jump failed
+bad: set code invalid
+  eq fresh 0 -> failed discard
+discard: call discard_slot job 0 -> failed failed
+failed: call drop_frame frame -> report report
+report: set status code
+  return ok
+end
+
+# Both state slots transfer their frames to this procedure at graph teardown.
+proc tile_close in job:word ok = err =
+  call discard_slot job 0 ?
+  call discard_slot job 1 ?
+  return ok
+end

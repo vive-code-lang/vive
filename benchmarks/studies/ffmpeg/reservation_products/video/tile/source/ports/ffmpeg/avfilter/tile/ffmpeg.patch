@@ -1,0 +1,129 @@
+--- a/configure
++++ b/configure
+@@ -247,4 +247,5 @@
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
++  --enable-libvive-tile     enable checked software tile geometry [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+@@ -2059,4 +2060,5 @@
+     libklvanc
+     libkvazaar
++    libvive_tile
+     liblc3
+     liblcevc_dec
+@@ -7285,4 +7287,6 @@
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
++enabled libvive_tile       && { require libvive_tile vive_tile.h "vive_tile_axis" -lvive_tile;
++                               avfilter_extralibs="$avfilter_extralibs libvive_tile_extralibs"; }
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+ enabled liblensfun        && require_pkg_config liblensfun lensfun lensfun.h lf_db_create
+--- a/libavfilter/vf_tile.c
++++ b/libavfilter/vf_tile.c
+@@ -24,4 +24,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/imgutils.h"
+ #include "libavutil/opt.h"
+@@ -48,4 +49,8 @@
+     uint8_t rgba_color[4];
+ } TileContext;
++
++#if CONFIG_LIBVIVE_TILE
++#include <tile_adapter.h>
++#endif
+ 
+ #define OFFSET(x) offsetof(TileContext, x)
+@@ -73,4 +78,7 @@
+ static av_cold int init(AVFilterContext *ctx)
+ {
++#if CONFIG_LIBVIVE_TILE
++    return ff_vive_tile_init(ctx);
++#else
+     TileContext *tile = ctx->priv;
+ 
+@@ -110,4 +118,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -127,7 +136,12 @@
+     FilterLink *il = ff_filter_link(inlink);
+     FilterLink *ol = ff_filter_link(outlink);
++    int ret;
++#if CONFIG_LIBVIVE_TILE
++    ret = ff_vive_tile_size(ctx, outlink);
++    if (ret < 0)
++        return ret;
++#else
+     const unsigned total_margin_w = (tile->w - 1) * tile->padding + 2*tile->margin;
+     const unsigned total_margin_h = (tile->h - 1) * tile->padding + 2*tile->margin;
+-    int ret;
+ 
+     if (inlink->w > (INT_MAX - total_margin_w) / tile->w) {
+@@ -143,4 +157,5 @@
+     outlink->w = tile->w * inlink->w + total_margin_w;
+     outlink->h = tile->h * inlink->h + total_margin_h;
++#endif
+     outlink->sample_aspect_ratio = inlink->sample_aspect_ratio;
+     ol->frame_rate = av_mul_q(il->frame_rate, av_make_q(1, tile->nb_frames - tile->overlap));
+@@ -155,4 +170,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_TILE
+ static void get_tile_pos(AVFilterContext *ctx, unsigned *x, unsigned *y, unsigned current)
+ {
+@@ -179,6 +195,12 @@
+ }
+ 
++#endif
+ static int end_last_frame(AVFilterContext *ctx)
+ {
++#if CONFIG_LIBVIVE_TILE
++    TileContext *s = ctx->priv;
++    uint64_t status;
++    return vive_tile_finish((uintptr_t)ctx, s->current, s->nb_frames, s->overlap, &status) ? (int)status : AVERROR(EINVAL);
++#else
+     TileContext *tile     = ctx->priv;
+     AVFilterLink *outlink = ctx->outputs[0];
+@@ -196,4 +218,5 @@
+     tile->out_ref = NULL;
+     return ret;
++#endif
+ }
+ 
+@@ -204,4 +227,12 @@
+ static int filter_frame(AVFilterLink *inlink, AVFrame *picref)
+ {
++#if CONFIG_LIBVIVE_TILE
++    AVFilterContext *ctx = inlink->dst;
++    TileContext *s = ctx->priv;
++    uint64_t status;
++    return vive_tile_accept((uintptr_t)ctx, (uintptr_t)picref, s->current, s->nb_frames, s->overlap,
++                            s->margin || s->padding || s->init_padding, (int64_t)AVERROR(ENOMEM),
++                            (int64_t)AVERROR(EINVAL), &status) ? (int)status : AVERROR(EINVAL);
++#else
+     AVFilterContext *ctx  = inlink->dst;
+     TileContext *tile     = ctx->priv;
+@@ -253,4 +284,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -270,8 +302,12 @@
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
++#if CONFIG_LIBVIVE_TILE
++    vive_tile_close((uintptr_t)ctx);
++#else
+     TileContext *tile = ctx->priv;
+ 
+     av_frame_free(&tile->out_ref);
+     av_frame_free(&tile->prev_out_ref);
++#endif
+ }
+ 

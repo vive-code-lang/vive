@@ -1,0 +1,65 @@
+{
+  "id": "tile",
+  "title": "Colored Tile mosaics and retained overlap",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "f8194d5699874044c35d368534566ad30a6b2e55",
+      "files": [
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/build.py",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/tile/access.vive",
+        "ports/ffmpeg/avfilter/tile/build.py",
+        "ports/ffmpeg/avfilter/tile/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/tile/frame.vive",
+        "ports/ffmpeg/avfilter/tile/tile.vive",
+        "ports/ffmpeg/avfilter/tile/tile_adapter.h",
+        "ports/ffmpeg/avfilter/tile/vive_tile.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "directory": "source"
+    },
+    "previous": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "2ab20c7b3914a98a86828c1f188c08d22745e052",
+      "files": [
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/build.py",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/tile/build.py",
+        "ports/ffmpeg/avfilter/tile/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/tile/frame.vive",
+        "ports/ffmpeg/avfilter/tile/tile.vive",
+        "ports/ffmpeg/avfilter/tile/tile_adapter.h",
+        "ports/ffmpeg/avfilter/tile/vive_tile.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "directory": "previous"
+    }
+  },
+  "arms": {
+    "stock": "stock/registered",
+    "previous": "previous/registered",
+    "before": "before/registered",
+    "after": "after/registered"
+  },
+  "inputs": {},
+  "arm_sources": {
+    "previous": "previous"
+  },
+  "arm_issuers": {
+    "previous": "after"
+  },
+  "filter_object": "vf_tile",
+  "package": "avfilter/tile",
+  "macro": "CONFIG_LIBVIVE_TILE",
+  "scope": "The registered Tile graph clocks complete RGB and planar mosaics with colored borders and optional retained tiles."
+}

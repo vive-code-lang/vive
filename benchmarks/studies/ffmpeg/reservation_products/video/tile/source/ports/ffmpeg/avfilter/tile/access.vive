@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../../../../core/std/strided_disjoint.vive
+
+# Views are the complete output (0), an output tile (1), the input (2) or
+# a tile in the retained mosaic (3). Signed pitch is normalized on projection.
+private foreign trusted nounwind proc project c ff_vive_tile_region in views:word kind:word index:word p:word lo?:word width?:word rows?:word pitch?:word ok = lo width rows pitch err =
+
+private proc separate in views:word left:word at:word p:word right:word from:word q:word ok = err =
+  locals a?:word aw?:word an?:word ap?:word b?:word bw?:word bn?:word bp?:word relation?:word tail:word
+  locals kind:word index:word
+  set kind left
+  set index at
+  call project views kind index p a aw an ap ?
+  set kind right
+  set index from
+  call project views kind index q b bw bn bp ?
+  le bn 1 -> check wide
+wide: lt bp bw else check
+  sub tail bn 1
+  mul tail tail bp
+  add bw bw tail
+  set bn 1
+check: call byte_rows_relation a aw an ap b bw bn bp relation ?
+  lt relation 2 ?
+  return ok
+end
+
+# Compare the bytes one drawing operation will write with every live read,
+# including later reads from a retained mosaic, before any drawing starts.
+private proc permitted in views:word kind:word index:word planes:word count:word prior:word ok = err =
+  locals p:word q:word src:word first:word
+  sub first count prior
+  set p 0
+plane: lt p planes else done
+  set q 0
+input: lt q planes else next_plane
+  call separate views kind index p 2 0 q ?
+  set src first
+overlap: lt src count else advance
+  call separate views kind index p 3 src q ?
+  add src src 1
+  jump overlap
+advance: add q q 1
+  jump input
+next_plane: add p p 1
+  jump plane
+done: return ok
+end
+
+proc tile_access in views:word current:word count:word prior:word whole:word planes:word ok = err =
+  locals p:word q:word dst:word
+  set p 0
+output: lt p planes else writes
+  add q p 1
+pair: lt q planes else next
+  call separate views 0 0 p 0 0 q ?
+  add q q 1
+  jump pair
+next: add p p 1
+  jump output
+writes: eq whole 0 -> partial all
+all: call permitted views 0 0 planes count prior ?
+  return ok
+partial: call permitted views 1 current planes count prior ?
+  set dst 0
+retained: lt dst prior else done
+  call permitted views 1 dst planes count prior ?
+  add dst dst 1
+  jump retained
+done: return ok
+end

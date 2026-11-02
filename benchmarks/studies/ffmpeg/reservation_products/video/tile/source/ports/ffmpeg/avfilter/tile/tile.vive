@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Tile, Copyright (c) 2012 Nicolas George.
+import storage
+
+# Report option diagnostics in their original order. The unsigned grid,
+# border and AVOption values come from FFmpeg's 32-bit option fields.
+proc tile_options in cols:word rows:word requested:word margin:word pad:word overlap:word initial:word frames?:word keep?:word start?:word warnings?:word problem?:word ok = frames keep start warnings problem err =
+  locals n:word edge:word twice:word count:word held:word position:word warn:word reason:word
+  set count requested
+  set held overlap
+  set position 0
+  set warn 0
+  set reason 0
+  lt 0 cols else grid_error
+  lt 0 rows else grid_error
+  mul n cols rows
+  le n 0xffffffff else grid_error
+  add twice margin margin
+  sub edge cols 1
+  mul edge edge pad
+  add edge edge twice
+  le edge 0xffffffff else border_error
+  sub edge rows 1
+  mul edge edge pad
+  add edge edge twice
+  le edge 0xffffffff else border_error
+  eq count 0 -> all some
+all: set count n
+  jump holding
+some: le count n else count_error
+holding: lt held count -> leading clamp
+clamp: sub held count 1
+  set warn 1
+leading: lt initial count -> first ignored
+first: set position initial
+  jump done
+ignored: or warn warn 2
+  jump done
+grid_error: set reason 1
+  jump done
+border_error: set reason 2
+  jump done
+count_error: set reason 3
+done: set frames count
+  set keep held
+  set start position
+  set warnings warn
+  set problem reason
+  return ok
+end
+
+# Keep the complete axis in one word until it fits the signed AVFilter dimension.
+proc tile_axis in pixels:word count:word margin:word pad:word extent?:word ok = extent err =
+  locals tiles:word gaps:word edge:word total:word
+  mul tiles pixels count
+  sub gaps count 1
+  mul gaps gaps pad
+  add edge margin margin
+  add total tiles gaps
+  add total total edge
+  le total 0x7fffffff ?
+  set extent total
+  return ok
+end
+
+proc tile_position in index:word cols:word width:word height:word margin:word pad:word x?:word y?:word ok = x y err =
+  locals row:word col:word step:word
+  divmod row col index cols ?
+  add step width pad
+  mul x step col
+  add x x margin
+  add step height pad
+  mul y step row
+  add y y margin
+  return ok
+end
