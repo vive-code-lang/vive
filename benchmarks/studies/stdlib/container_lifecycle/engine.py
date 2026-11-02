@@ -44,7 +44,8 @@ def comparisons(samples, groups, pairs):
             for case, by_arm in sorted(durations.items())]
 
 
-def sample(name, sampler, products, output, cpu, *, full=False, selected=None, target_ms=None, seed=None, frozen=False):
+def sample(name, sampler, products, output, cpu, *, full=False, selected=None, target_ms=None, seed=None, comparison="original"):
+    frozen = comparison != "original"
     family = FAMILIES[name]
     plan = original_plan(family)
     cases = selected or (plan["cases"] if full else family["quick"])
@@ -67,7 +68,7 @@ def sample(name, sampler, products, output, cpu, *, full=False, selected=None, t
     grade = grade_rows(samples, groups, fresh_plan, digest(family))
     pairs = [("after", arm) for arm in ("before", "cpp", "rust")] if frozen else [
         (arms[-2], arm) for arm in arms if arm != arms[-2]]
-    result = {"family": name, "comparison": "frozen" if frozen else "original",
+    result = {"family": name, "comparison": comparison,
               "scope": "selected" if selected else "full" if full else "bounded", "cpu": cpu, "sibling": fresh_plan["sibling"],
               "seed": fresh_plan["seed"], "grade": grade, "cases": comparisons(samples, groups, pairs)}
     (output / "report.json").write_text(json.dumps(result, indent=2) + "\n")

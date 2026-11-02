@@ -79,7 +79,8 @@
         "status": "scored"
       }
     ],
-    "oracle": "capacity"
+    "oracle": "capacity",
+    "frozen_program": "storage"
   },
   "resize": {
     "program": "resize",

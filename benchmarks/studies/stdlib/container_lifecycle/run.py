@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 from engine import FAMILIES, FROZEN_ARMS, comparisons, digest, grade_rows, original_plan, sample
 from observers import heap, instructions
 from prepare import RECIPES, programs, sampler, stage_input
+from released import programs_for_release
 
 DEFAULT_CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "vive-bench/container-lifecycle"
 
@@ -87,7 +88,7 @@ def main():
     parser.add_argument("--repo", type=Path, default=HERE.parents[3])
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--cpu", type=int, help="Linux logical CPU with one idle SMT sibling")
-    parser.add_argument("--comparison", choices=("original", "frozen"), default="original")
+    parser.add_argument("--comparison", choices=("original", "frozen", "release"), default="original")
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--full", action="store_true", help="all recorded input cells at 175 ms per arm")
     scope.add_argument("--case", action="append", type=case_arg, metavar="KIND/SIZE/MODE/LAYOUT",
@@ -125,7 +126,7 @@ def main():
         parser.error("choose a recorded input from --list-cases")
     repo, cache = args.repo.resolve(), args.cache.resolve()
     if args.stage_only:
-        if args.comparison == "frozen":
+        if args.comparison != "original":
             role = family.get("frozen_program", family["program"])
             keys = [RECIPES["roles"][role]["program"], "before", "after"]
         else:
@@ -138,7 +139,7 @@ def main():
     if not sys.platform.startswith("linux"):
         parser.error("the original Clang and Rust clients target x86-64-v3 Linux; use --history to grade their records here")
     overrides = {k: Path(v) for k, v in (option.split("=", 1) for option in args.issuer)}
-    frozen = args.comparison == "frozen"
+    frozen = args.comparison != "original"
     cases = args.case or (plan["cases"] if args.full else family["quick"])
     kinds = sorted({case[0] for case in cases})
     arms = FROZEN_ARMS if frozen else tuple(family["arms"])
@@ -152,7 +153,10 @@ def main():
             else:
                 role, language = family["arms"][arm]
                 compiler = "historical"
-            path = programs(repo, cache, role, compiler, kind, args, overrides)
+            if args.comparison == "release" and language == "vive":
+                path = programs_for_release(repo, cache, role, compiler, kind, family, args, overrides)
+            else:
+                path = programs(repo, cache, role, compiler, kind, args, overrides)
             links[kind, arm] = (path, language)
     if args.prepare_only:
         print(json.dumps({kind + "/" + arm: str(path) for (kind, arm), (path, _) in links.items()}, indent=2))
@@ -174,7 +178,7 @@ def main():
             (output / "instructions.json").write_text(json.dumps(result, indent=2) + "\n")
         else:
             result = sample(args.family, sampler(repo, cache), executable, output, cpu, full=args.full,
-                            selected=args.case, target_ms=args.target_ms, seed=args.seed, frozen=frozen)
+                            selected=args.case, target_ms=args.target_ms, seed=args.seed, comparison=args.comparison)
         print(json.dumps(result, indent=2))
 
 
