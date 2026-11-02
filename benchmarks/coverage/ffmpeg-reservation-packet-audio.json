@@ -164,5 +164,88 @@
         "0"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vp9-reorder",
+    "source": "c784cbbc0f9ea9d35e0efcdddd2c8e9bd5a125bd:ports/ffmpeg/bsf/vp9_raw_reorder/order.vive",
+    "title": "VP9 R52 raw packet reorder over original AVBSF histories",
+    "metrics": [
+      "registered AVBSF operation ns",
+      "AVBSF events",
+      "output packets",
+      "output bytes"
+    ],
+    "evidence": [
+      "c784cbbc0f9ea9d35e0efcdddd2c8e9bd5a125bd:ports/ffmpeg/bsf/vp9_raw_reorder/order.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/vp9-reorder-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The registered VP9 raw-reorder BSF replays the original real and reorder-heavy send/receive/flush schedules 192 times each. The two FFmpeg distributions compare unmodified C and installed checked translation units. The complete record includes emitted bytes, packet metadata and diagnostics. The six-film decoder/FFprobe/FATE checks in the original study are separate conformance observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vp9-reorder-parser",
+        "--job",
+        "official-reorder-real",
+        "--job",
+        "official-reorder-heavy",
+        "--job",
+        "git-reorder-real",
+        "--job",
+        "git-reorder-heavy",
+        "--rounds",
+        "2",
+        "--warmups",
+        "0"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-vp9-parser",
+    "source": "c784cbbc0f9ea9d35e0efcdddd2c8e9bd5a125bd:ports/ffmpeg/vp9/parser/frame.vive",
+    "title": "VP9 R52 picture parser on original AVParser packets",
+    "metrics": [
+      "registered AVParser operation ns",
+      "input packets",
+      "parser fields",
+      "output bytes"
+    ],
+    "evidence": [
+      "c784cbbc0f9ea9d35e0efcdddd2c8e9bd5a125bd:ports/ffmpeg/vp9/parser/frame.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/vp9-parser-xeon.json.gz"
+    ],
+    "cases": [
+      "vp9-picture-class-real",
+      "vp9-picture-class-synthetic"
+    ],
+    "scope": "The original 74 real and 1,024 synthetic packet records drive the installed VP9 parser for 8,192 and 640 repeats. Two independent SDKs compare unmodified C and the installed checked classifier. Complete parser records cover bytes, field values, timestamps and alias behavior. The two four-arm native cases separately time the underlying checked export.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vp9-reorder-parser",
+        "--job",
+        "official-parser-real",
+        "--job",
+        "official-parser-classes",
+        "--job",
+        "git-parser-real",
+        "--job",
+        "git-parser-classes",
+        "--rounds",
+        "2",
+        "--warmups",
+        "0"
+      ]
+    }
   }
 ]

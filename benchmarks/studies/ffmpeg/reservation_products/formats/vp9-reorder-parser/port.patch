@@ -1,0 +1,163 @@
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Peek one to eight MSB-first bits. If the view ends inside the field,
+ # the error arm returns its available prefix padded with low zeroes.
+ proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+@@ -119,14 +121,18 @@
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -8,11 +9,13 @@
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=(), *, procedures=None, value_roots=(), inline_private=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
++        if source in inline_private:
++            trust.append('--inline-private')
+         for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+                                 value_roots=value_roots, grants=trust):
+             obj = c.with_suffix('.o')
+@@ -28,11 +31,9 @@
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +44,18 @@
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+--- a/ports/ffmpeg/bsf/padded_bits.vive
++++ b/ports/ffmpeg/bsf/padded_bits.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ import ../../../core/std/bit_reader.vive
+ 
+ # FFmpeg supplies zero-filled padding after each input buffer. Extend any
+--- a/ports/ffmpeg/bsf/vp9_raw_reorder/order.vive
++++ b/ports/ffmpeg/bsf/vp9_raw_reorder/order.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ # Visit retained frames in slot order. Equal timestamps keep the first frame.
+ proc vp9_reorder_before in pending:word has_prior:word candidate:word prior:word ok = err =
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated
+--- a/ports/ffmpeg/vp9/parser/frame.vive
++++ b/ports/ffmpeg/vp9/parser/frame.vive
+@@ -1,17 +1,17 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavcodec/vp9_parser.c: one byte determines both public fields.
++import storage
+ proc vp9_frame_class in packet:bytes profile?:word key?:word ok = profile key err =
+-  locals n:word first:word high:word mask:word
+-  stage results
++  locals n:word first:word p:word high:word mask:word
+   bytes.len n packet
+   le n 268435391 ?
+   bytes.load first packet 0 ?
+-  shr profile first 5
+-  and profile profile 1
++  shr p first 5
++  and p p 1
+   shr high first 3
+   and high high 2
+-  or profile profile high
+-  eq profile 3 -> extended ordinary
++  or p p high
++  eq p 3 -> extended ordinary
+ extended:
+   and high first 8
+   eq high 0 ?
+@@ -20,6 +20,7 @@
+ ordinary:
+   set mask 12
+ classify:
++  set profile p
+   # Either show_existing_frame or an inter frame makes a predicted picture.
+   and first first mask
+   eq first 0 -> intra predicted

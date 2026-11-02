@@ -1,0 +1,40 @@
+{
+  "id": "vp9-reorder-parser",
+  "title": "Registered VP9 packet reorder and picture parser",
+  "scope": "Registered VP9 packet reorder and picture parser. The timing uses both original FFmpeg upstream distributions and the original installed Core provider.",
+  "sources": {
+    "port": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "f37113677257ce7e643f5546e00a1ea2474b9b14",
+      "files": [
+        "core/std/bit_reader.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/padded_bits.vive",
+        "ports/ffmpeg/bsf/vp9_raw_reorder/build.py",
+        "ports/ffmpeg/bsf/vp9_raw_reorder/ffmpeg.patch",
+        "ports/ffmpeg/bsf/vp9_raw_reorder/order.vive",
+        "ports/ffmpeg/bsf/vp9_raw_reorder/vp9_reorder_adapter.h",
+        "ports/ffmpeg/bsf/vp9_raw_reorder/vp9_reorder_vive.h",
+        "ports/ffmpeg/bsf/vp9_raw_reorder/wire.vive",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/vp9/parser/build.py",
+        "ports/ffmpeg/vp9/parser/ffmpeg.patch",
+        "ports/ffmpeg/vp9/parser/frame.vive",
+        "ports/ffmpeg/vp9/parser/vp9_parser_adapter.h",
+        "ports/ffmpeg/vp9/parser/vp9_parser_vive.h"
+      ],
+      "patch": "port.patch"
+    },
+    "issuer": {
+      "issuer": "51cc2bed"
+    }
+  },
+  "compiler": "issuer",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "arms": {
+    "matched": "git/matched/reorder",
+    "checked": "git/checked/reorder"
+  },
+  "inputs": {}
+}
