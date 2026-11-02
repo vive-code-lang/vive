@@ -16,6 +16,8 @@ Use `coverage` to find the benchmark behind an earlier performance result. The r
 
 The runner needs Python 3.11+, the repository's Lean/Lake toolchain, Clang, clang++ and rustc. It builds the Core compiler using Lake on `PATH` or the matching toolchain in the repository's `.research-cache/toolchains/`. Set `--lake /path/to/lake` for another installation. `--cc`, `--cxx` and `--rustc` select native compilers. The default artifact directory is timestamped under `.research-cache/microbench/`.
 
+The [historical performance comparison](results/2026-11-02-history/README.md) runs 1,633 inputs from 445 native kernels on M5 Max and Xeon. It includes the full pre/post, Clang C++ and Rust cohorts, generated-code experiments and source-backed studies of the original product, allocation, compiler and authoring costs.
+
 The [Core unification study](results/2026-11-02-unification/README.md) compares 13 historical workloads on Apple M5 Max and Intel Xeon, with raw paired samples, controlled diagnostic variants and reproduction commands.
 
 ## Compare two compiler revisions
