@@ -10,7 +10,7 @@ def select_environment(environment):
     if environment:
         prefix = str(Path(environment).resolve())
         os.environ['VIVE_BENCH_TOKEN_ENV'] = prefix
-        paths = sysconfig.get_paths(vars={'base': prefix, 'platbase': prefix})
+        paths = sysconfig.get_paths(scheme='venv', vars={'base': prefix, 'platbase': prefix})
         for directory in (paths['purelib'], paths['platlib']):
             if directory not in sys.path:
                 sys.path.insert(0, directory)
