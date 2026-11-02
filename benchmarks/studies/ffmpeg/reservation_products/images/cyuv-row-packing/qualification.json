@@ -1,0 +1,115 @@
+{
+  "study": "ffmpeg-port-cyuv-row-packing",
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64, Clang 18",
+  "jobs": [
+    "cyuv-resident",
+    "cyuv-file",
+    "cyuv-pipe",
+    "cyuv-first-send",
+    "cyuv-first-external-row",
+    "cyuv-four-packet-send",
+    "cyuv-four-packet-external-row",
+    "aura-resident",
+    "aura-file",
+    "aura-pipe",
+    "aura-first-send",
+    "aura-first-external-row",
+    "aura-four-packet-send",
+    "aura-four-packet-external-row"
+  ],
+  "arms": [
+    "release-stock",
+    "release-scalar",
+    "release-packed",
+    "git-stock",
+    "git-scalar",
+    "git-packed"
+  ],
+  "clock_and_guest_scopes": {
+    "scalar": {
+      "original_attempts": 298,
+      "original_excluded_attempts": 154,
+      "accepted_original_orders": 144,
+      "source_native_children": 960,
+      "matched_group_order": true
+    },
+    "packed": {
+      "original_attempts": 182,
+      "original_excluded_attempts": 38,
+      "accepted_original_orders": 144,
+      "source_native_children": 3456,
+      "matched_group_order": true
+    },
+    "first": {
+      "measured_arm_samples": 36,
+      "exact_archived_ir_samples": 4,
+      "send_marker_decoder_calls": [
+        6
+      ],
+      "archived_send_marker_decoder_calls": [
+        5
+      ]
+    },
+    "four-packet": {
+      "measured_arm_samples": 36,
+      "exact_archived_ir_samples": 12,
+      "send_marker_decoder_calls": [
+        5
+      ],
+      "archived_send_marker_decoder_calls": [
+        5
+      ]
+    }
+  },
+  "original_and_rebuilt_ir_per_external_row": {
+    "aura/release-scalar": 3171,
+    "aura/release-packed": 2477,
+    "cyuv/release-scalar": 3463,
+    "cyuv/release-packed": 2697
+  },
+  "source_callback_objects": [
+    {
+      "origin": "release",
+      "body": "scalar",
+      "callback_object_bytes": 3800,
+      "callback_text_bytes": 1053,
+      "checked_imports": [
+        "vive_cyuv_disjoint",
+        "vive_cyuv_layout",
+        "vive_cyuv_plane",
+        "vive_cyuv_row",
+        "vive_cyuv_width"
+      ]
+    },
+    {
+      "origin": "release",
+      "body": "packed",
+      "callback_object_bytes": 3800,
+      "callback_text_bytes": 1053,
+      "checked_imports": [
+        "vive_cyuv_disjoint",
+        "vive_cyuv_layout",
+        "vive_cyuv_plane",
+        "vive_cyuv_row",
+        "vive_cyuv_width"
+      ]
+    },
+    {
+      "origin": "git",
+      "body": "scalar",
+      "callback_object_bytes": 7192,
+      "callback_text_bytes": 4343,
+      "checked_imports": []
+    },
+    {
+      "origin": "git",
+      "body": "packed",
+      "callback_object_bytes": 7144,
+      "callback_text_bytes": 4292,
+      "checked_imports": []
+    }
+  ],
+  "output": "150 complete 176\u00d7144 CYUV frames; 24 complete 160\u00d7120 Auravision frames and its original 13,984-byte truncated final packet. The first-output CLI writes one complete independently reconstructed frame.",
+  "issue": "https://github.com/vive-code-lang/vive/issues/213",
+  "numeric_evidence": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/cyuv-row-packing.json.gz"
+}

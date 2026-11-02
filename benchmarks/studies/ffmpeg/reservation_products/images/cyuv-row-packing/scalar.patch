@@ -1,0 +1,957 @@
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,24 +9,11 @@
+ #include <string.h>
+ #include "allocation.h"
+ 
++/* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+-#define VV_HAS_BUILTIN(op) __has_builtin(op)
+-#else
+-#define VV_HAS_BUILTIN(op) 0
+-#endif
+-
+-/* x86 rotates byte, halfword and word lanes directly. AArch64 starts at 32 bits. */
+-#if defined(__i386__) || defined(__x86_64__)
+-#define VV_DIRECT_ROTATE(width) 1
+-#elif defined(__aarch64__)
+-#define VV_DIRECT_ROTATE(width) ((width) == 32)
+-#else
+-#define VV_DIRECT_ROTATE(width) 0
+-#endif
+-
+-/* A fixed-size memcpy can use a host word when its byte order is known. */
+-#if VV_HAS_BUILTIN(__builtin_bswap16) && VV_HAS_BUILTIN(__builtin_bswap32) && VV_HAS_BUILTIN(__builtin_bswap64)
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+ #define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
+ #endif
+ #if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+ #define VV_LITTLE_WORD(bits, value) (value)
+@@ -39,22 +26,6 @@
+ #define VV_LITTLE_WORD VV_SWAP_WORD
+ #endif
+ #endif
+-
+-typedef struct { uint64_t hi, lo; } vv_product_words;
+-
+-static inline vv_product_words vv_word_product(uint64_t a, uint64_t b) {
+-#if defined(__SIZEOF_INT128__)
+-    const __uint128_t full = (__uint128_t)a * b;
+-    return (vv_product_words){(uint64_t)(full >> 64), (uint64_t)full};
+-#else
+-    const uint64_t al = (uint32_t)a, bl = (uint32_t)b;
+-    const uint64_t ah = a >> 32, bh = b >> 32;
+-    const uint64_t ll = al * bl, hl = ah * bl, lh = al * bh;
+-    const uint64_t carry = (ll >> 32) + (uint32_t)hl + (uint32_t)lh;
+-    return (vv_product_words){ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32),
+-                              (carry << 32) | (uint32_t)ll};
+-#endif
+-}
+ 
+ static inline uint64_t vv_clz64(uint64_t word) {
+     if (!word) return 64;
+@@ -92,33 +63,6 @@
+ #endif
+ }
+ 
+-/* If one operand fits, clipping its peer to the lane maximum preserves min. */
+-static inline uint64_t vv_word_min(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_min)
+-    if (__builtin_constant_p(x <= UINT16_MAX) && x <= UINT16_MAX) {
+-        uint16_t right = y < UINT16_MAX ? (uint16_t)y : UINT16_MAX;
+-        return __builtin_elementwise_min((uint16_t)x, right);
+-    }
+-    if (__builtin_constant_p(y <= UINT16_MAX) && y <= UINT16_MAX) {
+-        uint16_t left = x < UINT16_MAX ? (uint16_t)x : UINT16_MAX;
+-        return __builtin_elementwise_min(left, (uint16_t)y);
+-    }
+-#endif
+-#endif
+-    return vv_select(x < y, x, y);
+-}
+-
+-static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_max)
+-    if (__builtin_constant_p((x | y) <= UINT16_MAX) && (x | y) <= UINT16_MAX)
+-        return __builtin_elementwise_max((uint16_t)x, (uint16_t)y);
+-#endif
+-#endif
+-    return vv_select(x < y, y, x);
+-}
+-
+ /* Untimed tests can supply allocators with the same signatures as libc. */
+ #ifndef VV_MALLOC
+ #define VV_MALLOC malloc
+@@ -162,26 +106,6 @@
+    address ranges before entering Vive, without forming past-the-end pointers. */
+ static inline bool vv_byte_range_valid(const void *data, size_t len) {
+     return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
+-}
+-
+-typedef struct vv_addr_range {
+-    uintptr_t first, last;
+-} vv_addr_range;
+-
+-/* Nonempty live objects start above zero. The reversed empty interval thus
+-   misses even a live object whose last byte is UINTPTR_MAX. */
+-static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, size_t len) {
+-    if (!len) {
+-        *range = (vv_addr_range){ UINTPTR_MAX, 0 };
+-        return true;
+-    }
+-    range->first = (uintptr_t)data;
+-    range->last = range->first + (len - 1);
+-    return range->first && range->first <= range->last;
+-}
+-
+-static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
+-    return a.first <= b.last && b.first <= a.last;
+ }
+ 
+ /* Word spans use element counts internally and byte extents for host alias checks. */
+@@ -211,12 +135,6 @@
+                                           const void *b, size_t m) {
+     if (!n || !m) return false;
+     uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+-#ifdef __clang__
+-    /* Two equal power-of-two ranges aligned to their size overlap only at
+-       the same address. Keep the general path for unknown caller addresses. */
+-    bool aligned_peers = n == m && !(n & (n - 1)) && !((x | y) & (n - 1));
+-    if (__builtin_constant_p(aligned_peers) && aligned_peers) return a == b;
+-#endif
+     uintptr_t tail = m - 1, width = n + tail;
+     return width < n || y + tail - x < width;
+ }
+@@ -231,6 +149,69 @@
+     if (n == 1) *dst = *src;
+ }
+ 
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
+@@ -245,34 +226,6 @@
+     out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
+     out->len = (size_t)count;
+     return true;
+-}
+-
+-/* Return the view length when no octet matches. The backward search uses
+-   bounded memchr blocks, then selects the last hit in the matching block. */
+-static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
+-    const uint8_t *data = view->data;
+-    size_t remaining = view->len;
+-    while (remaining) {
+-        size_t maximum = reverse ? 2048 : (size_t)PTRDIFF_MAX;
+-        size_t width = remaining < maximum ? remaining : maximum;
+-        size_t start = reverse ? remaining - width : view->len - remaining;
+-        if (reverse && data[start + width - 1] == needle) return start + width - 1;
+-        const uint8_t *hit = memchr(data + start, needle, width);
+-        if (hit) {
+-            if (!reverse) return start + (size_t)(hit - (data + start));
+-            size_t at = start + width;
+-            do { --at; } while (data[at] != needle);
+-            return at;
+-        }
+-        remaining -= width;
+-    }
+-    return view->len;
+-}
+-
+-/* Both views contain initialized uint64_t elements and may overlap. */
+-static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
+-    return left->len == right->len &&
+-        (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
+ }
+ 
+ typedef struct vv_buffer {
+@@ -353,127 +306,11 @@
+     size_t read;
+ } vv_compact;
+ 
+-static inline size_t vv_compact_unread(const vv_compact *cursor) {
+-    return cursor->storage.len - cursor->read;
+-}
+-
+-/* Slice indices are relative to the contiguous unread interval. */
+-static inline bool vv_compact_slice_open(vv_slice *out, const vv_compact *cursor,
+-                                         uint64_t start, uint64_t count, size_t stride) {
+-    if (start > vv_compact_unread(cursor)) return false;
+-    return vv_slice_open(out, cursor->storage.data, cursor->storage.len,
+-                         cursor->read + (size_t)start, count, stride);
+-}
+-
+ /* The caller has already dropped the initialized prefix. */
+ static inline void vv_buffer_free(vv_buffer *buf) {
+     VV_FREE(buf->data);
+     buf->data = NULL;
+     buf->len = buf->cap = 0;
+-}
+-
+-/* The source ends at or before the uninitialized tail. The reservation has
+-   already checked cap * stride, and length changes only after the copy. */
+-static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
+-                                            uint64_t stop, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first > buf->cap - buf->len)
+-        return false;
+-    size_t count = (size_t)(stop - first);
+-    if (count) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + buf->len * stride, bytes + (size_t)first * stride, count * stride);
+-        buf->len += count;
+-    }
+-    return true;
+-}
+-
+-/* Reverse complete blocks from opposite ends. The caller exchanges the
+-   remaining elements with its normal typed operation. */
+-static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride) {
+-#if VV_HAS_BUILTIN(__builtin_shufflevector) && (defined(__x86_64__) || defined(__aarch64__)) && !defined(__CHERI_PURE_CAPABILITY__)
+-    if (stride != 8 && stride != 16) return 0;
+-    typedef uint64_t block __attribute__((vector_size(64)));
+-    unsigned char *bytes = start;
+-    const size_t width = sizeof(block) / stride;
+-    size_t k = 0;
+-    for (; count / 2 - k >= width; k += width) {
+-        unsigned char *front = bytes + k * stride;
+-        unsigned char *back = bytes + (count - k - width) * stride;
+-        block a, b;
+-        memcpy(&a, front, sizeof(a));
+-        memcpy(&b, back, sizeof(b));
+-        if (stride == 8) {
+-            a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
+-            b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
+-        } else {
+-            a = __builtin_shufflevector(a,a,6,7,4,5,2,3,0,1);
+-            b = __builtin_shufflevector(b,b,6,7,4,5,2,3,0,1);
+-        }
+-        memcpy(front, &b, sizeof(b));
+-        memcpy(back, &a, sizeof(a));
+-    }
+-    return k;
+-#else
+-    (void)start;
+-    (void)count;
+-    (void)stride;
+-    return 0;
+-#endif
+-}
+-
+-/* Only scalar elements may be copied. Validate both extents even for a no-op. */
+-static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
+-                                         uint64_t stop, uint64_t dest, size_t stride) {
+-    if (first > stop || stop > buf->len || dest > buf->len || stop - first > buf->len - dest)
+-        return false;
+-    if (first != stop && first != dest) {
+-        unsigned char *bytes = buf->data;
+-        memmove(bytes + (size_t)dest * stride, bytes + (size_t)first * stride,
+-                (size_t)(stop - first) * stride);
+-    }
+-    return true;
+-}
+-
+-/* The initialized range and disjoint source are checked before the first write. */
+-static inline bool vv_buffer_copy_from_slice(vv_buffer *buf, uint64_t first, uint64_t stop,
+-                                              const vv_slice *source, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first != source->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + (size_t)first * stride, source->data, source->len * stride);
+-    }
+-    return true;
+-}
+-
+-/* Admission excludes any source view of the exclusive destination. */
+-static inline bool vv_buffer_append_slice(vv_buffer *buf, const vv_slice *source, size_t stride) {
+-    if (source->len > buf->cap - buf->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + buf->len * stride, source->data, source->len * stride);
+-        buf->len += source->len;
+-    }
+-    return true;
+-}
+-
+-/* The live prefix owns every element. The floor never enlarges the buffer. */
+-static inline size_t vv_buffer_shrink_target(const vv_buffer *buf, uint64_t floor) {
+-    if (floor >= buf->cap) return buf->cap;
+-    return floor > buf->len ? (size_t)floor : buf->len;
+-}
+-
+-static inline bool vv_buffer_shrink_to(vv_buffer *buf, uint64_t floor, size_t stride) {
+-    size_t target = vv_buffer_shrink_target(buf, floor);
+-    if (target == buf->cap) return true;
+-    if (!target) {
+-        vv_buffer_free(buf);
+-        return true;
+-    }
+-    void *data = vv_allocation_result(VV_REALLOC(buf->data, target * stride));
+-    if (!data) return false;
+-    buf->data = data;
+-    buf->cap = target;
+-    return true;
+ }
+ 
+ typedef struct vv_slots {
+@@ -551,81 +388,6 @@
+     return i < s->cap && !s->used[i];
+ }
+ 
+-/* Move opaque residents without copying their custody. The overlapping
+-   portion remains occupied and only the two exposed ends change flags. */
+-static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t stop,
+-                                       uint64_t dest, size_t stride) {
+-    if (first > stop || stop > s->cap || dest > s->cap || stop - first > s->cap - dest)
+-        return false;
+-    size_t count = (size_t)(stop - first);
+-    if (!count) return true;
+-    if (memchr(s->used + first, 0, count)) return false;
+-    if (first == dest) return true;
+-    size_t distance = first < dest ? dest - first : first - dest;
+-    size_t exposed = distance < count ? distance : count;
+-    size_t incoming = dest < first ? dest : dest + count - exposed;
+-    size_t outgoing = dest < first ? stop - exposed : first;
+-    if (memchr(s->used + incoming, 1, exposed)) return false;
+-    unsigned char *data = s->data;
+-    memmove(data + dest * stride, data + first * stride, count * stride);
+-    memset(s->used + outgoing, 0, exposed);
+-    memset(s->used + incoming, 1, exposed);
+-    return true;
+-}
+-
+-/* The ranges are disjoint and have equal size. Copying fixed-size blocks
+-   lets the compiler exchange several opaque residents at a time. */
+-static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char *restrict b, size_t n) {
+-    unsigned char temp[256];
+-    while (n >= sizeof(temp)) {
+-        memcpy(temp, a, sizeof(temp));
+-        memcpy(a, b, sizeof(temp));
+-        memcpy(b, temp, sizeof(temp));
+-        a += sizeof(temp);
+-        b += sizeof(temp);
+-        n -= sizeof(temp);
+-    }
+-    if (n) {
+-        memcpy(temp, a, n);
+-        memcpy(a, b, n);
+-        memcpy(b, temp, n);
+-    }
+-}
+-
+-/* Rotate two initialized runs. Occupancy and owner identities stay with
+-   the same backing, and all refusal checks precede the first byte move. */
+-static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
+-                                   uint64_t stop, size_t stride) {
+-    if (first > cut || cut > stop || stop > s->cap) return false;
+-    if (first == stop) return true;
+-    if (memchr(s->used + first, 0, stop-first)) return false;
+-    if (cut == first || cut == stop) return true;
+-    unsigned char *start = (unsigned char *)s->data + first * stride;
+-    size_t left = (cut-first) * stride, right = (stop-cut) * stride;
+-    unsigned char temp[256];
+-    while (left > sizeof(temp) && right > sizeof(temp)) {
+-        if (left <= right) {
+-            vv_swap_byte_blocks(start, start + left, left);
+-            start += left;
+-            right -= left;
+-        } else {
+-            vv_swap_byte_blocks(start + left - right, start + left, right);
+-            left -= right;
+-        }
+-    }
+-    if (!left || !right) return true;
+-    if (left <= right) {
+-        memcpy(temp, start, left);
+-        memmove(start, start + left, right);
+-        memcpy(start + right, temp, left);
+-    } else {
+-        memcpy(temp, start + left, right);
+-        memmove(start + right, start, left);
+-        memcpy(start, temp, right);
+-    }
+-    return true;
+-}
+-
+ /* Generated typed moves call these after checking the source or destination. */
+ static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+     s->used[i] = 1;
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -33,15 +33,6 @@
+   return err
+ end
+ 
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -59,24 +50,3 @@
+ network: bytes.write dst offset u32be value ?
+   return ok
+ end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+diff --git a/core/std/strided_disjoint.vive b/core/std/strided_disjoint.vive
+--- a/core/std/strided_disjoint.vive
++++ b/core/std/strided_disjoint.vive
+@@ -1,29 +1,20 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import strided_range.vive
+ 
+-# The half-open address range covering rows in increasing address order.
+-# A read may have overlapping rows. Empty views touch no address.
+-proc byte_rows_end in base:word width:word rows:word pitch:word end?:word ok = end err =
++# Rows are described in increasing address order, by their lowest byte and
++# nonnegative pitch. Their half-open endpoint must fit in one machine word.
++private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+   locals limit:word valid?:word last:word span:word
+-  eq rows 0 -> empty bytes
+-bytes: eq width 0 -> empty bound
+-bound: lt pitch 0x8000000000000000 ?
+-  set limit 0xffffffffffffffff
++  lt pitch 0x8000000000000000 ?
++  le rows 1 -> extent separated
++separated: le width pitch ?
++extent: set limit 0xffffffffffffffff
+   call byte_rows_within base limit width rows pitch valid ?
+   eq valid 1 ?
+   sub last rows 1
+   mul span last pitch
+   add span span width
+   add end base span
+-  return ok
+-empty: set end base
+-  return ok
+-end
+-
+-private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+-  le rows 1 -> extent separated
+-separated: le width pitch ?
+-extent: call byte_rows_end base width rows pitch end ?
+   return ok
+ end
+ 
+diff --git a/core/std/strided_range.vive b/core/std/strided_range.vive
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -29,77 +29,3 @@
+ invalid: set valid 0
+   return ok
+ end
+-
+-# Locate a single active row window. Stride and y are signed words.
+-# A zero-width window can designate the one-past position.
+-proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
+-  locals limit:word step:word rows:word negative:word travel:word start:word room:word q:word r:word available:word tail:word
+-  le origin capacity ?
+-  le width capacity ?
+-  sub limit capacity width
+-  xor negative stride y
+-  set step stride
+-  set rows y
+-  lt stride 0x8000000000000000 -> index flip_stride
+-flip_stride: sub step 0 stride
+-index: lt y 0x8000000000000000 -> grid flip_index
+-flip_index: sub rows 0 y
+-grid: eq step 0 -> zero nonzero
+-nonzero: le step 0xffffffff else wide
+-  le rows 0xffffffff else wide
+-  mul travel rows step
+-  lt negative 0x8000000000000000 -> forward backward
+-zero: set travel 0
+-forward: le origin limit ?
+-  sub room limit origin
+-  le x room ?
+-  sub room room x
+-  le travel room ?
+-  add start origin x
+-  add start start travel
+-  jump done
+-backward: le travel x -> gain loss
+-gain: sub travel x travel
+-  le origin limit ?
+-  sub room limit origin
+-  le travel room ?
+-  add start origin travel
+-  jump done
+-loss: sub travel travel x
+-  le travel origin ?
+-  sub start origin travel
+-  jump bounded
+-# The usual signed 32-bit coordinates fit one word of multiplication.
+-# For wider inputs, compare quotients before multiplying.
+-wide: lt negative 0x8000000000000000 -> wide_forward wide_backward
+-wide_forward: le origin limit ?
+-  sub room limit origin
+-  le x room ?
+-  sub room room x
+-  divmod q r room step ?
+-  le rows q ?
+-  mul travel rows step
+-  add start origin x
+-  add start start travel
+-  jump done
+-wide_backward: divmod q r x step ?
+-  le rows q -> within_x past_x
+-within_x: mul travel rows step
+-  jump gain
+-past_x: sub rows rows q
+-  divmod available tail origin step ?
+-  le rows available -> within_origin crossing
+-within_origin: mul travel rows step
+-  sub start origin travel
+-  add start start r
+-  jump bounded
+-# A final step can be covered jointly by the two remainders.
+-crossing: sub rows rows available
+-  eq rows 1 ?
+-  sub travel step tail
+-  le travel r ?
+-  sub start r travel
+-bounded: le start limit ?
+-done: set offset start
+-  return ok
+-end
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,33 +2,28 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+     for name in ('values.h', 'allocation.h'):
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+diff --git a/ports/ffmpeg/bsf/annexb_build.py b/ports/ffmpeg/bsf/annexb_build.py
+--- a/ports/ffmpeg/bsf/annexb_build.py
++++ b/ports/ffmpeg/bsf/annexb_build.py
+@@ -13,13 +13,12 @@
+           "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le", "--enable-filter=scale,format,anull,null"]
+ 
+ 
+-def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, extra_headers=()):
++def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, component=None):
+     out.mkdir(exist_ok=True, parents=True)
+-    adapter = here.name + "_adapter.h"
++    component = component or here.name
++    adapter = component + "_adapter.h"
+     for name in (header, adapter):
+         shutil.copyfile(here/name, out/name)
+-    for dependency in extra_headers:
+-        shutil.copyfile(dependency, out/dependency.name)
+     if local:
+         from avutil.local_exports import embed_exports
+         entries = [(here/file, names, True) for file, names in groups.items()]
+@@ -35,7 +34,7 @@
+             subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", core/"runtime",
+                             "-include", here/header, "-c", unit, "-o", obj], check=True)
+             objects.append(obj)
+-    archive = out/("libvive_" + here.name + ".a")
++    archive = out/("libvive_" + component + ".a")
+     subprocess.run(["ar", "rcs", archive, *objects], check=True)
+     return archive
+ 
+@@ -51,7 +50,7 @@
+ 
+ 
+ def registered(a, here, components, build_library, *, unit=None, groups=None,
+-               programs=("ffprobe", "ffmpeg"), version3=True):
++               programs=("ffprobe", "ffmpeg"), component=None, prerequisites=(), version3=True):
+     out, core = a.out.resolve(), a.core.resolve()
+     out.mkdir(exist_ok=True, parents=True)
+     src, target = out/("src-" + a.mode), out/a.mode
+@@ -64,12 +63,16 @@
+     if a.mode == "vive":
+         link = out/"link"
+         build_library(link, core, a.native or core/".lake/build/bin/nativeC", a.cc, san, a.local_exports)
+-        patch = here/"ffmpeg.patch"
+-        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
+-            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        # The feature patch can change the lines used to recognize its prerequisites.
++        feature = here/"ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", feature], cwd=src, env=env, capture_output=True).returncode:
++            for patch in prerequisites:
++                if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++                    subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++            subprocess.run(["git", "apply", feature], cwd=src, env=env, check=True)
+         if version3:
+             flags.append("--enable-version3")
+-        flags.append("--enable-libvive-" + here.name.replace("_","-"))
++        flags.append("--enable-libvive-" + (component or here.name).replace("_","-"))
+         cflags += ["-I" + str(link)]
+         ldflags += ["-L" + str(link)]
+     if cflags:
+@@ -89,7 +92,7 @@
+     p.add_argument("--archive", type=Path, required=True)
+     p.add_argument("--core", type=Path, default=Path(__file__).resolve().parents[3]/"core")
+     p.add_argument("--native", type=Path)
+-    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
++    p.add_argument("--cc", default="cc")
+     p.add_argument("--sanitize", action="store_true")
+     p.add_argument("--local-exports", action="store_true",
+                    help="compile checked functions in the registered FFmpeg translation unit")
+diff --git a/ports/ffmpeg/cyuv/cyuv.vive b/ports/ffmpeg/cyuv/cyuv.vive
+--- a/ports/ffmpeg/cyuv/cyuv.vive
++++ b/ports/ffmpeg/cyuv/cyuv.vive
+@@ -92,7 +92,7 @@
+ end
+ 
+ private proc cyuv_planar in packed:bytes yt:bytes ut:bytes vt:bytes y:mutbytes u:mutbytes v:mutbytes groups:word ok = err =
+-  locals group:word at:word ly:word triple:word first:word second:word third:word ypred:word upred:word vpred:word nibble:word pixels:word shifted:word
++  locals group:word at:word ly:word first:word second:word third:word ypred:word upred:word vpred:word nibble:word
+   set at 0
+   set ly 0
+   set group 0
+@@ -100,12 +100,12 @@
+   set upred 0
+   set vpred 0
+ read_group:
+-  bytes.read triple packed at u24le ?
+-  add at at 3
+-  and first triple 255
+-  shr second triple 8
+-  and second second 255
+-  shr third triple 16
++  bytes.read first packed at u8 ?
++  add at at 1
++  bytes.read second packed at u8 ?
++  add at at 1
++  bytes.read third packed at u8 ?
++  add at at 1
+   eq group 0 -> reset accumulate
+ reset:
+   and upred first 240
+@@ -123,21 +123,20 @@
+ write_first:
+   bytes.write u group u8 upred ?
+   bytes.write v group u8 vpred ?
+-  set pixels ypred
++  bytes.write y ly u8 ypred ?
++  add ly ly 1
+   and nibble second 15
+   call cyuv_delta yt nibble ypred ?
+-  shl shifted ypred 8
+-  or pixels pixels shifted
++  bytes.write y ly u8 ypred ?
++  add ly ly 1
+   and nibble third 15
+   call cyuv_delta yt nibble ypred ?
+-  shl shifted ypred 16
+-  or pixels pixels shifted
++  bytes.write y ly u8 ypred ?
++  add ly ly 1
+   shr nibble third 4
+   call cyuv_delta yt nibble ypred ?
+-  shl shifted ypred 24
+-  or pixels pixels shifted
+-  bytes.write y ly u32le pixels ?
+-  add ly ly 4
++  bytes.write y ly u8 ypred ?
++  add ly ly 1
+   add group group 1
+   lt group groups -> read_group done
+ done:
+diff --git a/ports/ffmpeg/cyuv/qualify.py b/ports/ffmpeg/cyuv/qualify.py
+new file mode 100644
+--- /dev/null
++++ b/ports/ffmpeg/cyuv/qualify.py
+@@ -0,0 +1,120 @@
++"""Decode each original AVI by file and kernel pipe against its demuxed packet bytes."""
++import argparse
++import json
++from pathlib import Path
++import subprocess
++
++FILMS = {'cyuv': 'cyuv/cyuv.avi', 'aura': 'auravision/SOUVIDEO.AVI'}
++
++
++def pixels(name, width, height, packet):
++    """Return complete logical Y, U, V planes or packed top-to-bottom UYVY."""
++    groups = width // 4
++    if len(packet) == width * height * 2:
++        row = width * 2
++        return b''.join(packet[y*row:(y+1)*row] for y in reversed(range(height)))
++    assert width % 4 == 0 and len(packet) == 48 + height * groups * 3
++    delta = memoryview(packet)[:48].cast('b')
++    y_table = delta[16:32] if name == 'aura' else delta[:16]
++    u_table = delta[32:] if name == 'aura' else delta[16:32]
++    v_table = delta[32:]
++    y_plane, u_plane, v_plane = bytearray(), bytearray(), bytearray()
++    offset = 48
++    for _ in range(height):
++        yp = up = vp = 0
++        for x in range(groups):
++            first, second, third = packet[offset:offset+3]
++            offset += 3
++            if x == 0:
++                yp, up, vp = (first & 15) << 4, first & 240, second & 240
++            else:
++                yp = (yp + y_table[first & 15]) & 255
++                up = (up + u_table[first >> 4]) & 255
++                vp = (vp + v_table[second >> 4]) & 255
++            u_plane.append(up)
++            v_plane.append(vp)
++            y_plane.append(yp)
++            for index in (second & 15, third & 15, third >> 4):
++                yp = (yp + y_table[index]) & 255
++                y_plane.append(yp)
++    return bytes(y_plane + u_plane + v_plane)
++
++
++def parse_packets(raw):
++    opened = json.loads(raw)
++    stream, = opened['streams']
++    packets = []
++    for item in opened['packets']:
++        data = b''.join(bytes.fromhex(line.split(':',1)[1][1:40]) for line in item['data'].splitlines() if line)
++        assert len(data) == int(item['size'])
++        packets.append(data)
++    return stream, packets
++
++
++def picture_packets(name, width, height, packets):
++    valid = {48 + (width//4)*3*height, width*height*2}
++    bad = [(i,len(packet)) for i,packet in enumerate(packets) if len(packet) not in valid]
++    expected = [(24,13984)] if name=='aura' else []
++    assert bad == expected, (name,bad)
++    return [packet for packet in packets if len(packet) in valid],bad
++
++
++def run(roots, samples, output):
++    output.mkdir(parents=True,exist_ok=True)
++    suites = []
++    controls = {}
++    fatal_controls = {}
++    for label in ('native-archive', 'external-archive', 'off-git', 'local-git'):
++        home = roots/label
++        bound = json.loads((home/'bound.json').read_text())
++        suite = {'label':label,'source':bound,'programs':[]}
++        for name, relative in FILMS.items():
++            sample = samples/relative
++            for mode in ('file','pipe'):
++                key = name+'-'+mode
++                infile = str(sample) if mode=='file' else 'pipe:0'
++                data = sample.read_bytes() if mode=='pipe' else None
++                ctx = ['-v','error','-f','avi','-i',infile]
++                probe = [str(home/'bin/ffprobe'),*ctx,'-select_streams','v:0','-show_streams','-show_packets','-show_data',
++                         '-show_entries','stream=codec_name,width,height,pix_fmt:packet=stream_index,size,data','-of','json']
++                probed = subprocess.run(probe,input=data,capture_output=True,check=True,timeout=180)
++                stream, packets = parse_packets(probed.stdout)
++                assert stream['codec_name']==name and stream['pix_fmt']=='yuv411p' and packets, stream
++                packed = b''.join(packets)
++                w,h=stream['width'],stream['height']
++                complete,bad=picture_packets(name,w,h,packets)
++                if key not in controls:
++                    wire = b''.join(pixels(name,w,h,p) for p in complete)
++                    controls[key] = (stream,tuple(map(len,packets)),packed,wire)
++                    (output/(key+'.raw')).write_bytes(wire)
++                    (output/(key+'-first.packet')).write_bytes(packets[0])
++                    (output/(key+'-last.packet')).write_bytes(packets[-1])
++                golden = controls[key]
++                assert (stream,tuple(map(len,packets)),packed)==golden[:3], (label,key)
++                cmd = [str(home/'bin/ffmpeg'),'-nostdin','-threads','1',*ctx,'-map','0:v:0','-an','-fps_mode','passthrough','-threads','1','-c:v','rawvideo','-pix_fmt','yuv411p','-f','rawvideo','pipe:1']
++                read = subprocess.run(cmd,input=data,capture_output=True,check=True,timeout=180)
++                assert read.stdout == golden[3], (label,key,len(read.stdout),len(golden[3]),next((i for i,(a,b) in enumerate(zip(read.stdout,golden[3])) if a!=b),None))
++                fatal_cmd = [cmd[0],'-xerror',*cmd[1:]]
++                fatal = subprocess.run(fatal_cmd,input=data,capture_output=True,timeout=180)
++                assert bool(fatal.returncode) == bool(bad), (key,fatal.returncode,fatal.stderr)
++                if key not in fatal_controls:
++                    fatal_controls[key] = (fatal.returncode,fatal.stdout)
++                    (output/(key+'-fatal.raw')).write_bytes(fatal.stdout)
++                assert (fatal.returncode,fatal.stdout) == fatal_controls[key], (label,key)
++                assert golden[3].startswith(fatal.stdout), (label,key,len(fatal.stdout))
++                if bad:
++                    assert b'got a buffer with 13984 bytes when 14448 were expected' in read.stderr, (label,key,read.stderr)
++                suite['programs'].append({'name':'decoders:'+name,'mode':mode,'width':w,'height':h,'packets':len(packets),'packet_bytes':len(packed),
++                                          'frames':len(complete),'invalid_packets':bad,'pixel_bytes':len(read.stdout),'probe':probe,'decode':cmd,
++                                          'probe_stderr':probed.stderr.decode(),'decode_stderr':read.stderr.decode(),'fatal':fatal_cmd,
++                                          'fatal_return':fatal.returncode,'fatal_bytes':len(fatal.stdout),'fatal_stderr':fatal.stderr.decode()})
++        suites.append(suite)
++        (output/'verified.json').write_text(json.dumps(suites,indent=2)+'\n')
++
++
++if __name__ == '__main__':
++    p = argparse.ArgumentParser(description=__doc__)
++    for name in ('roots','samples','output'):
++        p.add_argument(name,type=Path)
++    a=p.parse_args()
++    run(a.roots,a.samples,a.output)
+diff --git a/ports/ffmpeg/upstream/avclient.py b/ports/ffmpeg/upstream/avclient.py
+--- a/ports/ffmpeg/upstream/avclient.py
++++ b/ports/ffmpeg/upstream/avclient.py
+@@ -3,8 +3,8 @@
+ import subprocess
+ 
+ 
+-def client_link(build):
+-    version = subprocess.check_output([build / "ffprobe", "-version"], text=True).splitlines()[0]
++def client_link(build, runner=()):
++    version = subprocess.check_output([*runner, build / "ffprobe", "-version"], text=True).splitlines()[0]
+     if not version.startswith("ffprobe version 8.1.1 "):
+         raise ValueError(f"expected the pinned FFmpeg 8.1.1 build, found {version}")
+     lines = subprocess.check_output(["make", "-snW", "libavformat/libavformat.a", "V=1", "ffprobe_g"],
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
