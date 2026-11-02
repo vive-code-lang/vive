@@ -1,0 +1,77 @@
+import ../../std/owned_hash_map.vive
+
+# Both insertion interfaces give back the incoming owners if storage fails.
+private proc first_put in map:HashMap<owner,owner> key:owner value:owner via:word ok map via err =
+  locals added:word occupied:MapEntry<owner,owner> vacant:MapVacant<owner,owner> old:owner
+  eq via 0 -> direct entry
+direct:
+  call map_insert<owner,owner> map key value added else refused
+  drop added
+  return ok
+entry:
+  call map_entry<owner,owner> map key occupied old vacant else empty
+  drop value
+replace:
+  call map_close<owner,owner> occupied old map -> done replace
+empty:
+  call map_vacant_insert<owner,owner> vacant value map else recover
+done:
+  return ok
+recover:
+  call map_vacant_close<owner,owner> vacant map key -> refused recover
+refused:
+  return err
+end
+
+proc first_owned_map in key_tag:word value_tag:word via:word retry:word result?:word ok = result err =
+  locals map:HashMap<owner,owner> key:owner value:owner check:word tag:word view:ref<HashMap<owner,owner>> cap:word length:word h:word
+  call map_init<owner,owner> map 0 else refused
+  xor check key_tag 90
+  owner.from key key_tag check else no_key
+  xor check value_tag 90
+  owner.from value value_tag check else no_value
+  call first_put map key value via -> stored inspect
+stored:
+  set result 1
+  drop map
+  return ok
+inspect:
+  ref.local view map
+  call map_capacity_ref<owner,owner> view cap else release_view
+  drop view
+  call map_len<owner,owner> map length else both
+  set h 13
+  owner.load tag key 0 else both
+  mul h h 33
+  add h h tag
+  owner.load tag value 0 else both
+  mul h h 33
+  add h h tag
+  mul h h 33
+  add h h cap
+  mul h h 33
+  add h h length
+  mul h h 33
+  eq retry 0 -> return_both retry_put
+retry_put:
+  call first_put map key value via else both
+  add h h 1
+  jump finish
+return_both:
+  drop key
+  drop value
+finish:
+  drop map
+  set result h
+  return ok
+release_view:
+  drop view
+both:
+  drop value
+no_value:
+  drop key
+no_key:
+  drop map
+refused:
+  return err
+end

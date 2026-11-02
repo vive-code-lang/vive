@@ -1,0 +1,19 @@
+import ../../std/owned_hash_map.vive
+
+proc borrowed_resident_removal in map:HashMap<word,word> query:ref<word> ok = err =
+  locals view:ref<HashMap<word,word>> key:ref<word> value:ref<word> removed:word
+  ref.local view map
+  call map_get_key_value<word,word> view query key value else absent
+  drop value
+  call map_remove_ref<word,word> map key removed else refused
+  drop key
+  drop view
+  return ok
+refused:
+  drop key
+  drop view
+  return err
+absent:
+  drop view
+  return err
+end

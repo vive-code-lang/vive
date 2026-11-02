@@ -1,0 +1,347 @@
+[
+  {
+    "id": "stdlib-xatu-default-hash-map",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/defaults/empty_map.vive",
+    "title": "Default hash map construction, first backing and short lifetimes",
+    "metrics": [
+      "elapsed ns per lifecycle",
+      "marked guest instructions",
+      "allocation requests",
+      "requested bytes",
+      "first-backing refusal",
+      "original-owner retry"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/defaults/empty_map.vive",
+      "benchmarks/studies/stdlib/xatu_collections/README.md",
+      "benchmarks/studies/stdlib/xatu_collections/original-measurements.json.gz",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Construct, fill, read and drop maps at zero, one, four and 64 residents. Reissue eager and deferred backing under each selected issuer, plus the exact four-slot map variant. Replay 180 original first-insert ownership histories per issuer.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "map"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "map"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-xatu-default-hash-set",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/defaults/empty_set.vive",
+    "title": "Default hash set construction, first backing and short lifetimes",
+    "metrics": [
+      "elapsed ns per lifecycle",
+      "marked guest instructions",
+      "allocation requests",
+      "requested bytes",
+      "first-backing refusal",
+      "original-owner retry"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/defaults/empty_set.vive",
+      "benchmarks/studies/stdlib/xatu_collections/README.md",
+      "benchmarks/studies/stdlib/xatu_collections/original-measurements.json.gz",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Construct, fill, read and drop sets at zero, one, four and 64 residents. Reissue eager and deferred backing under each selected issuer, plus the exact four-slot map variant. Replay 180 original first-insert ownership histories per issuer.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "set"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "set"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-xatu-map-first-backing",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/defaults/four-eight.json.gz",
+    "title": "Four- versus eight-slot initial hash-map backing, exact allocator and instruction windows",
+    "metrics": [
+      "allocation count",
+      "requested bytes",
+      "balanced frees",
+      "first-use guest instructions",
+      "warmed guest instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/defaults/first-backing/units.json.gz",
+      "benchmarks/studies/stdlib/xatu_collections/sources/defaults/first-backing/warm.json.gz",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "All 196 original size, salt and reserve inputs with archived four-slot, eight-slot, public and C++ products, reissued selected compiler variants and Rust. First-use and warmed two-call Callgrind windows are separate. The original profile covers all 63 archived instruction observations.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/resources.py",
+        "first-backing"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/resources.py",
+        "first-backing"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-xatu-map-phases",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/phases/consecutive.vive",
+    "title": "Insertion, successful lookup and destruction across 64 independent hash maps",
+    "metrics": [
+      "elapsed ns per marked phase",
+      "guest instructions",
+      "allocation requests",
+      "requested bytes",
+      "program break bytes",
+      "brk calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/phases/consecutive.vive",
+      "benchmarks/studies/stdlib/xatu_collections/README.md",
+      "benchmarks/studies/stdlib/xatu_collections/original-measurements.json.gz",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "All 4,096 residents and lookups across 64 maps, three key distributions and two reservation policies. Three original phase marks, whole lifecycle, matched controls and the glibc trimming intervention.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "phases",
+        "--syscalls"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "phases",
+        "--syscalls"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-xatu-map-probe-geometry",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/phases/probe_histogram.c",
+    "title": "Actual word-map find probes and C++ bucket positions",
+    "metrics": [
+      "slot visits",
+      "C++ bucket positions",
+      "query count",
+      "probe histogram",
+      "capacity"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/phases/probe_histogram.c",
+      "benchmarks/studies/stdlib/xatu_collections/README.md",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "All 144 original histograms across three distributions, three resident counts, four salts and two reservations. Count checked find slots and separately enumerate the C++ bucket up to each hit.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/resources.py",
+        "geometry"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/resources.py",
+        "geometry"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-xatu-map-disposal",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/phases/vector-clear-release.vive",
+    "title": "Allocator effects of three checked vector-of-map disposal orders",
+    "metrics": [
+      "marked allocator state",
+      "program break bytes",
+      "brk calls",
+      "minor faults"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/phases/vector-clear-release.vive",
+      "benchmarks/studies/stdlib/xatu_collections/README.md",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Bounded original 64-map batch, 64 residents, two reservation and trim modes. Observe implicit drop, explicit vector drop and clear followed by release. The original larger batch range is available separately.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/resources.py",
+        "disposal"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/resources.py",
+        "disposal"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-xatu-borrowed-map-remove",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/removal/removal_series.vive",
+    "title": "Remove owning map residents through a borrowed packed byte window",
+    "metrics": [
+      "elapsed ns per marked remove batch",
+      "marked guest instructions",
+      "query allocations",
+      "returned owner address",
+      "refusal schedules"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/removal/removal_series.vive",
+      "benchmarks/studies/stdlib/xatu_collections/README.md",
+      "benchmarks/studies/stdlib/xatu_collections/original-measurements.json.gz",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "128 short or long owning keys with all-hit and three-quarter-hit input. Separate prepared lookup/removal/disposal from setup and residual drop. Run genuine copied/borrowed, transparent C++ and Rust controls, plus the four original custody receivers.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "removal"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "removal"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-xatu-packed-tree-split",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/packed/measure.vive",
+    "title": "Packed and online B-tree split intervals and complete lifecycles",
+    "metrics": [
+      "split ns",
+      "lifecycle ns",
+      "marked guest instructions",
+      "requested bytes",
+      "returned offered owners"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/packed/measure.vive",
+      "benchmarks/studies/stdlib/xatu_collections/README.md",
+      "benchmarks/studies/stdlib/xatu_collections/original-measurements.json.gz",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Prepare 4,096 entries in flat, packed and online maps. Split at interior and exterior pivots and check the full sorted result pair, with original 65,536-entry scale available. Replay every original online owning insert denial.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "packed"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "packed"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-xatu-record-offsets",
+    "source": "benchmarks/studies/stdlib/xatu_collections/sources/record/frames.json",
+    "title": "Sort four captured six-record RSTM frames with the compiled FFmpeg comparator",
+    "metrics": [
+      "elapsed ns per sort",
+      "marked guest instructions",
+      "ordered record bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/xatu_collections/sources/record/frames.json",
+      "benchmarks/studies/stdlib/xatu_collections/README.md",
+      "core/bench/mutable-records/results/baseline-elapsed.tsv",
+      "core/bench/mutable-records/results/run-aware-elapsed.tsv",
+      "benchmarks/studies/stdlib/xatu_collections/qualification-linux.json",
+      "benchmarks/studies/stdlib/xatu_collections/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Run the initial and run-aware checked stdlib sorters, libc qsort, Clang++ std::sort and Rust unstable sorting with the recovered 15-byte Xeon FFmpeg comparator and the four original complete images. Frame restore and validation surround the marked call.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "record"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/xatu_collections/run.py",
+        "--family",
+        "record"
+      ]
+    }
+  }
+]

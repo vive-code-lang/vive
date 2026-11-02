@@ -1,0 +1,276 @@
+import pages.vive
+import ../btree-order/append.vive
+
+# Marks allocator observations. The actual Rust and physical word workload use
+# the ordinary public split with no allocator hooks.
+private foreign trusted nounwind proc page_mark c page_marker in kind:word index:word ok = err =
+
+private proc box in tag:word payload?:owner ok = payload err =
+  locals tail:word
+  xor tail tag 90
+  owner.from payload tag tail ?
+  return ok
+end
+
+private proc keys in rank:word tag:word key?:AppendKey ok = key err =
+  locals payload:owner stored:word
+  call box tag payload ?
+  set stored rank
+  pack key stored payload
+  return ok
+end
+
+private proc owning_leaf in start:word stop:word reverse:word index:word leaf?:BTreeMap<AppendKey,owner> ok = leaf err =
+  locals width:word kind:word i:word rank:word tag:word key:AppendKey value:owner
+  sub width stop start
+  set kind 1
+  call page_mark kind index -> create create
+create:
+  call btree_init<AppendKey,owner> leaf width else failed
+  set kind 0
+  call page_mark kind index -> initialize initialize
+initialize:
+  set i start
+next:
+  lt i stop else done
+  eq reverse 0 -> ascending descending
+ascending:
+  set rank i
+  jump item
+descending:
+  sub rank i start
+  sub rank stop rank
+  sub rank rank 1
+item:
+  mul rank rank 2
+  add rank rank 1
+  set tag rank
+  call keys rank tag key else broken
+  add tag rank 2000000
+  call box tag value else bad_key
+  call btree_try_insert<AppendKey,owner> leaf key value else bad_pair
+  add i i 1
+  jump next
+done:
+  return ok
+bad_pair:
+  drop value
+bad_key:
+  drop key
+broken:
+  call btree_drop<AppendKey,owner> leaf -> failed failed
+failed:
+  return err
+end
+
+private proc owning_tree in n:word width:word reverse:word tree?:PageLevel<BTreeMap<AppendKey,owner>> ok = tree err =
+  locals groups:word left:word index:word start:word stop:word leaf:BTreeMap<AppendKey,owner>
+  divmod groups left n width ?
+  eq left 0 -> reserve round_up
+round_up:
+  add groups groups 1
+reserve:
+  call page_directory<BTreeMap<AppendKey,owner>> groups tree ?
+  set index 0
+  set start 0
+next:
+  lt start n else done
+  add stop start width
+  select.lt stop n stop n stop
+  call owning_leaf start stop reverse index leaf else broken
+  call page_push<BTreeMap<AppendKey,owner>> tree leaf else bad_leaf
+  set start stop
+  add index index 1
+  jump next
+done:
+  return ok
+bad_leaf:
+  call btree_drop<AppendKey,owner> leaf -> broken broken
+broken:
+  drop tree
+  return err
+end
+
+private proc owning_drain in tree:PageLevel<BTreeMap<AppendKey,owner>> h:word ok h err h
+  locals at:word leaf:BTreeMap<AppendKey,owner> iter:BTreeIntoIter<AppendKey,owner> item:KeyValue<AppendKey,owner> key:AppendKey value:owner box:owner rank:word a:word b:word expected:word
+  set at 0
+page:
+  call page_take<AppendKey,owner> tree at leaf else done
+open:
+  call btree_into_iter<AppendKey,owner> leaf iter else open
+next:
+  call btree_into_next<AppendKey,owner> iter item else close
+  unpack item key value
+  unpack key rank box
+  owner.load a box 0 else bad
+  owner.load b value 0 else bad
+  add expected rank 2000000
+  eq a rank else bad
+  eq b expected else bad
+  mul h h 33
+  add h h a
+  mul h h 33
+  add h h b
+  drop box
+  drop value
+  jump next
+close:
+  call btree_into_release_empty<AppendKey,owner> iter else next
+  add at at 1
+  jump page
+done:
+  call page_release_empty<BTreeMap<AppendKey,owner>> tree -> settled invalid
+settled:
+  return ok
+bad:
+  drop box
+  drop value
+  call btree_into_drop<AppendKey,owner> iter -> invalid invalid
+invalid:
+  drop tree
+  return err
+end
+
+proc page_owner_image in n:word q:word width:word reverse:word result?:word ok = result err =
+  locals tree:PageLevel<BTreeMap<AppendKey,owner>> upper:PageLevel<BTreeMap<AppendKey,owner>> pivot:AppendKey query:ref<AppendKey> kind:word tag:word flag:word h:word
+  call owning_tree n width reverse tree ?
+  add tag q 4000000
+  call keys q tag pivot else bad_tree
+  ref.local query pivot
+  set kind 2
+  set flag 0
+  call page_mark kind flag -> split split
+split:
+  call page_split_off<AppendKey,owner> tree query upper -> accepted rejected
+accepted:
+  set flag 1
+  set kind 3
+  call page_mark kind flag -> read_lower read_lower
+read_lower:
+  drop query
+  drop pivot
+  set kind 4
+  call page_mark kind flag -> low low
+low:
+  set h 7
+  call owning_drain tree h else bad_upper
+  mul h h 33
+  add h h 0xfeed
+  set kind 5
+  call page_mark kind flag -> high high
+high:
+  call owning_drain upper h else fail
+  set result h
+  return ok
+rejected:
+  set kind 3
+  call page_mark kind flag -> original original
+original:
+  drop query
+  drop pivot
+  set kind 4
+  call page_mark kind flag -> full full
+full:
+  set h 7
+  call owning_drain tree h else fail
+  mul h h 33
+  add result h 0xfeed
+  return ok
+bad_upper:
+  drop upper
+  return err
+bad_tree:
+  drop tree
+fail:
+  return err
+end
+
+private proc online_owners in n:word width:word order:word tree?:PageLevel<BTreeMap<AppendKey,owner>> ok = tree err =
+  locals i:word rank:word zero:word key:AppendKey value:owner tag:word
+  set i 0
+  set zero 0
+  call page_directory<BTreeMap<AppendKey,owner>> zero tree ?
+next:
+  lt i n else done
+  eq order 0 -> forward backward
+forward:
+  set rank i
+  jump fields
+backward:
+  sub rank n i
+  sub rank rank 1
+fields:
+  mul rank rank 2
+  add rank rank 1
+  set tag rank
+  call keys rank tag key else fail
+  add tag rank 2000000
+  call box tag value else fail_key
+  call page_try_insert<AppendKey,owner> tree key value width else fail_pair
+  add i i 1
+  jump next
+done:
+  return ok
+fail_pair:
+  drop value
+fail_key:
+  drop key
+fail:
+  drop tree
+  return err
+end
+
+private proc mark_count in tree:PageLevel<BTreeMap<AppendKey,owner>> val kind:word ok = err =
+  locals view:ref<PageLevel<BTreeMap<AppendKey,owner>>> n:word
+  ref.local view tree
+  call page_child_count<BTreeMap<AppendKey,owner>> view n else failed
+  drop view
+  call page_mark kind n ?
+  return ok
+failed:
+  drop view
+  return err
+end
+
+proc online_owner_image in n:word q:word width:word order:word result?:word ok = result err =
+  locals tree:PageLevel<BTreeMap<AppendKey,owner>> key:AppendKey value:owner tag:word kind:word flag:word h:word
+  call online_owners n width order tree ?
+  call mark_count tree 7 else bad_tree
+  set kind 6
+  set flag 0
+  call page_mark kind flag -> offer offer
+offer:
+  set tag q
+  call keys q tag key else bad_tree
+  add tag q 2000000
+  call box tag value else bad_key
+  set kind 2
+  call page_mark kind flag -> insert insert
+insert:
+  call page_try_insert<AppendKey,owner> tree key value width -> accepted rejected
+accepted:
+  set flag 1
+  set kind 3
+  call page_mark kind flag -> read_shape read_shape
+rejected:
+  set kind 3
+  call page_mark kind flag -> recover recover
+recover:
+  drop key
+  drop value
+read_shape:
+  call mark_count tree 8 else bad_tree
+  set kind 4
+  call page_mark kind flag -> drain drain
+drain:
+  set h 7
+  call owning_drain tree h else fail
+  set result h
+  return ok
+bad_key:
+  drop key
+bad_tree:
+  drop tree
+fail:
+  return err
+end

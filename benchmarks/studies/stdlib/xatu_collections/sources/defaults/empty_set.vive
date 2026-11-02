@@ -1,0 +1,99 @@
+import ../../std/owned_hash_set.vive
+
+proc empty_set_work in mode:word key:word extra:word result?:word ok = result err =
+  locals table:HashSet<word> view:ref<HashSet<word>> query:ref<word> resident:ref<word> item:word inserted:word
+  call set_init<word> table 0 else refused
+  eq mode 0 -> length choose
+length:
+  call set_len<word> table result else failed
+  jump finish
+choose:
+  eq mode 1 -> lookup insert
+insert:
+  set item key
+  call set_insert<word> table item inserted else failed
+  drop inserted
+lookup:
+  ref.local view table
+  ref.local query key
+  call set_get<word> view query resident else missing
+  ref.word result resident
+  drop resident
+  drop query
+  drop view
+  jump finish
+missing:
+  drop query
+  drop view
+  set result 0
+finish:
+  drop table
+  return ok
+failed:
+  drop table
+refused:
+  return err
+end
+
+# Observe every value after a short sequence of adjacent distinct keys.
+proc set_series in n:word salt:word spare:word result?:word ok = result err =
+  locals table:HashSet<word> i:word k:word v:word added:word view:ref<HashSet<word>> query:ref<word> resident:ref<word> h:word
+  call set_init<word> table spare else refused
+  set i 0
+fill:
+  lt i n else read
+  add k i salt
+  call set_insert<word> table k added else failed
+  drop added
+  add i i 1
+  jump fill
+read:
+  ref.local view table
+  set h 7
+  set i 0
+get:
+  lt i n else finish
+  add k i salt
+  ref.local query k
+  call set_get<word> view query resident else absent
+  ref.word v resident
+  drop resident
+  drop query
+  xor v v 90
+  mul h h 33
+  add h h v
+  add i i 1
+  jump get
+finish:
+  drop view
+  drop table
+  set result h
+  return ok
+absent:
+  drop query
+  drop view
+failed:
+  drop table
+refused:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals table:HashSet<word> root:ref<HashSet<word>> initial:word size:word k:word added:word
+  call set_init<word> table 0 ?
+  ref.local root table
+  call set_capacity_ref<word> root initial else release
+  drop root
+  set k 73
+  call set_insert<word> table k added else failed
+  call set_len<word> table size else failed
+  mul initial initial 33
+  add result initial size
+  drop table
+  return ok
+release:
+  drop root
+failed:
+  drop table
+  return err
+end

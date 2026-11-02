@@ -1,0 +1,14 @@
+{
+  "histories": 958,
+  "original_residents": 30644,
+  "successful_offers": 644,
+  "duplicate_offers": 314,
+  "denied_attempts": 228,
+  "returned_offers": 228,
+  "preserved_two_nonempty_children": 12,
+  "admitted_after_denial": 0,
+  "reference": "53 original-owner page splits",
+  "source": "8c2e058376fda826d0db657a6b6a5795155ba718",
+  "issuer": "53cd8d27783e5c87ea059bebcb7ab22028d2e68a",
+  "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+}
