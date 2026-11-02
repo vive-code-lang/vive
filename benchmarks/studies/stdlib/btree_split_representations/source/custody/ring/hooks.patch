@@ -1,0 +1,63 @@
+--- a/unit.c
++++ b/unit.c
+@@ -30,6 +30,12 @@
+ typedef const vv_type_5 *vv_ref_14;
+ typedef const uint64_t *vv_ref_15;
+ typedef const vv_type_3 *vv_ref_16;
++
++#define PAGE_RECORD vv_type_5
++#define PAIR_RECORD vv_type_3
++#define DIRECTORY_RECORD vv_type_7
++#include "packed-observe.inc"
++#include "ring-directory-observe.inc"
+ 
+ static inline bool vv_p_0(uint64_t *restrict a0, uint64_t *restrict a1, uint64_t *restrict a2, uint64_t *restrict a3, uint64_t *restrict a4);
+ static inline bool vv_p_1(vv_type_8 *restrict a0, uint64_t *restrict a1);
+@@ -705,7 +711,7 @@
+   vv_type_3 s3;
+   goto L0;
+ L0: if (!((*a0).read < (*a0).storage.len)) goto L2; s3 = ((vv_type_3 *)(*a0).storage.data)[(*a0).read++]; goto L1;
+-L1: if (!((*a1).len < (*a1).cap)) goto L1; ((vv_type_3 *)(*a1).data)[(*a1).len++] = s3; goto L0;
++L1: if (!((*a1).len < (*a1).cap)) goto L1; ((vv_type_3 *)(*a1).data)[(*a1).len++] = s3; note_pair(); goto L0;
+ L2: (*a2) = (*a0).storage; (*a2).len = (*a0).kept; goto L3;
+ L3: return true;
+ }
+@@ -758,6 +764,7 @@
+ }
+ 
+ static inline bool vv_p_30(vv_type_8 *restrict a0, const vv_ref_9 *restrict a1, vv_type_8 *restrict a2) {
++  ring_begin(&(*a0).f0, (*a1)->f0);
+   vv_type_7 s3;
+   vv_type_7 s4;
+   vv_ref_11 s5;
+@@ -797,7 +804,7 @@
+ L18: if (vv_p_2(&s4, &s19)) goto L19; goto L38;
+ L19: (*a2).f0 = s3; goto L20;
+ L20: (*a0).f0 = s4; goto L21;
+-L21: return true;
++L21: ring_end(&(*a0).f0, &(*a2).f0, true); return true;
+ L22: if (vv_p_31(&s3, &s14, &s4)) goto L23; goto L38;
+ L23: goto L40;
+ L24: s18 = s17 - s15; goto L25;
+@@ -815,10 +822,10 @@
+ L36:  goto L37;
+ L37:  goto L38;
+ L38: (*a0).f0 = s3; goto L39;
+-L39: return false;
++L39: ring_end(&(*a0).f0, NULL, false); return false;
+ L40: (*a0).f0 = s3; goto L41;
+ L41: (*a2).f0 = s4; goto L42;
+-L42: return true;
++L42: ring_end(&(*a0).f0, &(*a2).f0, true); return true;
+ }
+ 
+ static inline bool vv_p_31(vv_type_7 *restrict a0, uint64_t *restrict a1, vv_type_7 *restrict a2) {
+@@ -862,7 +869,7 @@
+ L7: s8 = s8 & s5; goto L8;
+ L8: s9 = (*a3) + s7; goto L9;
+ L9: s9 = s9 & s6; goto L10;
+-L10: if (!(vv_slots_has(&(*a0), s8) && vv_slots_vacant(&(*a2), s9))) goto L11; ((vv_type_5 *)(*a2).data)[s9] = ((vv_type_5 *)(*a0).data)[s8]; vv_slots_occupy(&(*a2), s9); vv_slots_vacate(&(*a0), s8); goto L11;
++L10: if (!(vv_slots_has(&(*a0), s8) && vv_slots_vacant(&(*a2), s9))) goto L11; ((vv_type_5 *)(*a2).data)[s9] = ((vv_type_5 *)(*a0).data)[s8]; vv_slots_occupy(&(*a2), s9); vv_slots_vacate(&(*a0), s8); note_page(); goto L11;
+ L11: s7 = s7 + UINT64_C(1); goto L12;
+ L12: goto L5;
+ L13: return true;

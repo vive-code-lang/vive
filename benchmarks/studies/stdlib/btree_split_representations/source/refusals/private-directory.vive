@@ -1,0 +1,8 @@
+import ../xatu-btree-packed-leaves/core/bench/btree-order/keys.vive
+proc wrong in tree:ref<PagedMap<Scheduled,Scheduled>> n?:word ok = n err =
+  locals pages:ref<Vector<BTreePage<Scheduled,Scheduled>>>
+  ref.field pages tree pages
+  buffer.len n pages
+  drop pages
+  return ok
+end

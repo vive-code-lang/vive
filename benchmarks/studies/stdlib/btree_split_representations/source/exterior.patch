@@ -1,0 +1,85 @@
+--- a/core/std/paged_btree.vive
++++ b/core/std/paged_btree.vive
+@@ -52,6 +52,17 @@
+   locals lo:word hi:word mid:word order:word
+   set lo 0
+   buffer.len hi entries
++  eq hi 0 -> absent first
++first:
++  call page_key_order<K,V> entries query lo order else refused
++  eq order 0 -> interior first_result
++first_result:
++  set pos lo
++  select.eq equal order 1 1 0
++  return ok
++interior:
++  drop order
++  set lo 1
+ search:
+   lt lo hi else absent
+   sub mid hi lo
+@@ -81,21 +92,46 @@
+   return err
+ end
+ 
+-# First subtree whose last key is at or above the query. The end index
+-# represents a query above the whole directory.
++private proc directory_high_order<K:ord,V> in pages:ref<Vector<BTreePage<K,V>>> query:ref<K> index:word order?:word ok = order err =
++  locals page:ref<BTreePage<K,V>> last:word
++  set last 1
++  call vector_get<BTreePage<K,V>> pages index page ?
++  call page_edge_order<K,V> page query last order else release
++  drop page
++  return ok
++release:
++  drop page
++  return err
++end
++
++# The two exterior probes resolve increasing and decreasing insertion streams.
++# Between them, the last page is already a known upper bound.
+ private proc page_locate<K:ord,V> in pages:ref<Vector<BTreePage<K,V>>> query:ref<K> at?:word ok = at err =
+-  locals lo:word hi:word mid:word page:ref<BTreePage<K,V>> last:word order:word
++  locals lo:word hi:word mid:word order:word
+   set lo 0
+   buffer.len hi pages
+-  set last 1
++  eq hi 0 -> done right
++right:
++  sub mid hi 1
++  call directory_high_order<K,V> pages query mid order else refused
++  eq order 0 -> above left
++above:
++  set at hi
++  return ok
++left:
++  drop order
++  call directory_high_order<K,V> pages query lo order else refused
++  eq order 0 -> interior done
++interior:
++  drop order
++  set lo 1
++  sub hi hi 1
+ search:
+   lt lo hi else done
+   sub mid hi lo
+   shr mid mid 1
+   add mid mid lo
+-  call vector_get<BTreePage<K,V>> pages mid page else failed
+-  call page_edge_order<K,V> page query last order else release
+-  drop page
++  call directory_high_order<K,V> pages query mid order else refused
+   eq order 0 -> greater lower
+ greater:
+   add lo mid 1
+@@ -108,9 +144,7 @@
+ done:
+   set at lo
+   return ok
+-release:
+-  drop page
+-failed:
++refused:
+   return err
+ end
+ 

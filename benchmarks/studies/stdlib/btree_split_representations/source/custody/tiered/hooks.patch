@@ -1,0 +1,72 @@
+--- a/unit.c
++++ b/unit.c
+@@ -26,6 +26,12 @@
+ typedef const vv_type_5 *vv_ref_15;
+ typedef const vv_type_3 *vv_ref_16;
+ typedef const uint64_t *vv_ref_17;
++
++#define GROUP_RECORD vv_type_7
++#define PAGE_RECORD vv_type_5
++#define PAIR_RECORD vv_type_3
++#include "packed-observe.inc"
++#include "tiered-observe.inc"
+ 
+ static inline bool vv_p_0(uint64_t *restrict a0, uint64_t *restrict a1, uint64_t *restrict a2, uint64_t *restrict a3, uint64_t *restrict a4);
+ static inline bool vv_p_1(vv_type_9 *restrict a0, uint64_t *restrict a1);
+@@ -642,7 +648,7 @@
+   vv_type_3 s3;
+   goto L0;
+ L0: if (!((*a0).read < (*a0).storage.len)) goto L2; s3 = ((vv_type_3 *)(*a0).storage.data)[(*a0).read++]; goto L1;
+-L1: if (!((*a1).len < (*a1).cap)) goto L1; ((vv_type_3 *)(*a1).data)[(*a1).len++] = s3; goto L0;
++L1: if (!((*a1).len < (*a1).cap)) goto L1; ((vv_type_3 *)(*a1).data)[(*a1).len++] = s3; note_pair(); goto L0;
+ L2: (*a2) = (*a0).storage; (*a2).len = (*a0).kept; goto L3;
+ L3: return true;
+ }
+@@ -820,7 +826,7 @@
+   vv_type_5 s3;
+   goto L0;
+ L0: if (!((*a0).read < (*a0).storage.len)) goto L2; s3 = ((vv_type_5 *)(*a0).storage.data)[(*a0).read++]; goto L1;
+-L1: if (!((*a1).len < (*a1).cap)) goto L1; ((vv_type_5 *)(*a1).data)[(*a1).len++] = s3; goto L0;
++L1: if (!((*a1).len < (*a1).cap)) goto L1; ((vv_type_5 *)(*a1).data)[(*a1).len++] = s3; tier_note_page(); goto L0;
+ L2: (*a2) = (*a0).storage; (*a2).len = (*a0).kept; goto L3;
+ L3: return true;
+ }
+@@ -858,6 +864,7 @@
+ }
+ 
+ static inline bool vv_p_39(vv_type_9 *restrict a0, const vv_ref_10 *restrict a1, vv_type_9 *restrict a2) {
++  tier_begin(&(*a0).f0, (*a1)->f0);
+   vv_buffer s3;
+   vv_buffer s4;
+   vv_ref_11 s5;
+@@ -889,7 +896,7 @@
+ L15: if (vv_buffer_init(&s4, UINT64_C(0), sizeof(vv_type_7))) goto L16; goto L33;
+ L16: (*a2).f0 = s3; goto L17;
+ L17: (*a0).f0 = s4; goto L18;
+-L18: return true;
++L18: tier_end(&(*a0).f0, &(*a2).f0, true); return true;
+ L19: if (vv_p_40(&s3, &s10, &s4)) goto L20; goto L33;
+ L20: goto L35;
+ L21: s12 = s9 - s10; goto L22;
+@@ -905,10 +912,10 @@
+ L31:  goto L32;
+ L32:  goto L33;
+ L33: (*a0).f0 = s3; goto L34;
+-L34: return false;
++L34: tier_end(&(*a0).f0, NULL, false); return false;
+ L35: (*a0).f0 = s3; goto L36;
+ L36: (*a2).f0 = s4; goto L37;
+-L37: return true;
++L37: tier_end(&(*a0).f0, &(*a2).f0, true); return true;
+ }
+ 
+ static inline bool vv_p_40(vv_buffer *restrict a0, uint64_t *restrict a1, vv_buffer *restrict a2) {
+@@ -931,7 +938,7 @@
+   vv_type_7 s3;
+   goto L0;
+ L0: if (!((*a0).read < (*a0).storage.len)) goto L2; s3 = ((vv_type_7 *)(*a0).storage.data)[(*a0).read++]; goto L1;
+-L1: if (!((*a1).len < (*a1).cap)) goto L1; ((vv_type_7 *)(*a1).data)[(*a1).len++] = s3; goto L0;
++L1: if (!((*a1).len < (*a1).cap)) goto L1; ((vv_type_7 *)(*a1).data)[(*a1).len++] = s3; tier_note_group(s3.f0.len); goto L0;
+ L2: (*a2) = (*a0).storage; (*a2).len = (*a0).kept; goto L3;
+ L3: return true;
+ }

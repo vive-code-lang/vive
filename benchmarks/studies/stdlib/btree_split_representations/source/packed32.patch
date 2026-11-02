@@ -1,0 +1,38 @@
+--- a/core/std/paged_btree.vive
++++ b/core/std/paged_btree.vive
+@@ -1,7 +1,7 @@
+ import key_value.vive
+ import vector_transfer.vive
+ 
+-# A page owns an ordered buffer of up to 64 entries. The directory holds
++# A page owns an ordered buffer of up to 32 entries. The directory holds
+ # nonempty, disjoint pages in increasing key order.
+ private record BTreePage<K,V> entries:Vector<KeyValue<K,V>>
+ private record PagedMap<K,V> pages:Vector<BTreePage<K,V>>
+@@ -12,7 +12,7 @@
+   eq reserve 0 -> allocate count
+ count:
+   sub capacity reserve 1
+-  shr capacity capacity 5
++  shr capacity capacity 4
+   add capacity capacity 1
+ allocate:
+   buffer.init pages capacity ?
+@@ -165,7 +165,7 @@
+   locals pages:Vector<BTreePage<K,V>> page:BTreePage<K,V> high:BTreePage<K,V> entries:Vector<KeyValue<K,V>> right:Vector<KeyValue<K,V>> pair:KeyValue<K,V> needle:ref<K> root:ref<Vector<BTreePage<K,V>>> view:ref<Vector<KeyValue<K,V>>> len:word at:word beyond:word pos:word equal:word size:word cap:word extra:word half:word next:word
+   unpack map pages
+   buffer.len len pages
+-  set cap 64
++  set cap 32
+   eq len 0 -> first locate
+ first:
+   set extra 1
+@@ -230,7 +230,7 @@
+ outer_put:
+   buffer.put right pair -> install outer_put
+ balanced:
+-  set half 32
++  set half 16
+ transfer:
+   call vector_append_suffix_reserved<KeyValue<K,V>> right entries half else transfer
+   pack pair key value

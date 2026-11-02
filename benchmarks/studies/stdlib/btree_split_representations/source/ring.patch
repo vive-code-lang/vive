@@ -1,0 +1,391 @@
+--- a/core/bench/btree-order/keys.vive
++++ b/core/bench/btree-order/keys.vive
+@@ -761,17 +761,13 @@
+ end
+ 
+ private proc paged_word_drain in map:PagedMap<word,word> h:word ok h err h
+-  locals pages:Vector<BTreePage<word,word>> cur:compact<BTreePage<word,word>> page:BTreePage<word,word>
+-  call paged_into_pages<word,word> map pages -> open open
+-open:
+-  compact.open cur pages
++  locals pages:Deque<BTreePage<word,word>> page:BTreePage<word,word>
++  call paged_into_pages<word,word> map pages -> next next
+ next:
+-  compact.next cur page else close
++  call deque_pop_front<BTreePage<word,word>> pages page else release
+   call packed_word_drain page h -> next next
+-close:
+-  compact.close pages cur else close
+ release:
+-  buffer.release_empty pages -> done release
++  call deque_release_empty<BTreePage<word,word>> pages -> done next
+ done:
+   return ok
+ end
+@@ -796,17 +792,13 @@
+ end
+ 
+ private proc paged_owned_drain in map:PagedMap<Scheduled,Scheduled> h:word ok h err h
+-  locals pages:Vector<BTreePage<Scheduled,Scheduled>> cur:compact<BTreePage<Scheduled,Scheduled>> page:BTreePage<Scheduled,Scheduled>
+-  call paged_into_pages<Scheduled,Scheduled> map pages -> open open
+-open:
+-  compact.open cur pages
++  locals pages:Deque<BTreePage<Scheduled,Scheduled>> page:BTreePage<Scheduled,Scheduled>
++  call paged_into_pages<Scheduled,Scheduled> map pages -> next next
+ next:
+-  compact.next cur page else close
++  call deque_pop_front<BTreePage<Scheduled,Scheduled>> pages page else release
+   call packed_owned_drain page h -> next next
+-close:
+-  compact.close pages cur else close
+ release:
+-  buffer.release_empty pages -> done release
++  call deque_release_empty<BTreePage<Scheduled,Scheduled>> pages -> done next
+ done:
+   return ok
+ end
+@@ -902,3 +894,115 @@
+ fail:
+   return err
+ end
++
++# A rejected duplicate returns the two incoming owners; the resident stays in
++# the map. Allocation refusal before the pair exists has its own exit.
++private proc reuse_binding in tree:PagedMap<Scheduled,Scheduled> rank:word base:word h:word inserted?:word ok = inserted err =
++  locals key:Scheduled value:Scheduled tag:word
++  add tag base rank
++  call task rank tag key else failed
++  add tag tag 1000000
++  call task rank tag value else only_key
++  call paged_try_insert<Scheduled,Scheduled> tree key value -> accepted recovered
++recovered:
++  call finish key h -> recovered_value recovered_value
++recovered_value:
++  call finish value h -> rejected rejected
++rejected:
++  set inserted 0
++  return ok
++accepted:
++  set inserted 1
++  return ok
++only_key:
++  call finish key h -> failed failed
++failed:
++  return err
++end
++
++# Refill both independent halves, recover a distinct equal key, then split
++# the upper half again and settle three owning maps in either direction.
++proc paged_reuse in n:word q:word shape:word reverse:word result?:word ok = result err =
++  locals tree:PagedMap<Scheduled,Scheduled> upper:PagedMap<Scheduled,Scheduled> last:PagedMap<Scheduled,Scheduled> tmp:PagedMap<Scheduled,Scheduled> key:Scheduled query:ref<Scheduled> i:word rank:word base:word tag:word h:word inserted:word
++  set h 7
++  set i 0
++  set base 1000000
++  call paged_init<Scheduled,Scheduled> tree n ?
++fill:
++  lt i n else pivot
++  call split_rank n shape i rank else discard_tree
++  call reuse_binding tree rank base h inserted else discard_tree
++  eq inserted 1 else discard_tree
++  drop rank
++  drop inserted
++  add i i 1
++  jump fill
++pivot:
++  add tag q 3000000
++  call task q tag key else discard_tree
++  ref.local query key
++  call paged_split_off<Scheduled,Scheduled> tree query upper else first_refused
++  drop query
++  call finish key h -> duplicate duplicate
++duplicate:
++  eq n 0 -> refill_low choose
++choose:
++  set rank 1
++  set base 4000000
++  lt rank q -> duplicate_low duplicate_high
++duplicate_low:
++  call reuse_binding tree rank base h inserted -> check_duplicate discard_both
++duplicate_high:
++  call reuse_binding upper rank base h inserted -> check_duplicate discard_both
++check_duplicate:
++  eq inserted 0 else discard_both
++  drop inserted
++refill_low:
++  mul rank n 2
++  add rank rank 2
++  set base 6000000
++  call reuse_binding tree rank base h inserted else discard_both
++  eq inserted 1 else discard_both
++  drop inserted
++  add rank rank 2
++  set base 8000000
++  call reuse_binding upper rank base h inserted else discard_both
++  eq inserted 1 else discard_both
++  add tag rank 10000000
++  call task rank tag key else discard_both
++  ref.local query key
++  call paged_split_off<Scheduled,Scheduled> upper query last else second_refused
++  drop query
++  call finish key h -> choose_order choose_order
++choose_order:
++  eq reverse 0 -> first swap
++swap:
++  move tree tmp
++  move last tree
++  move tmp last
++first:
++  call paged_owned_drain tree h -> second second
++second:
++  mul h h 33
++  add h h 0xfeed
++  call paged_owned_drain upper h -> third third
++third:
++  mul h h 33
++  add h h 0xfeed
++  call paged_owned_drain last h -> done done
++done:
++  set result h
++  return ok
++second_refused:
++  drop query
++  call finish key h -> discard_both discard_both
++first_refused:
++  drop query
++  call finish key h -> discard_tree discard_tree
++discard_both:
++  call paged_owned_drain upper h -> discard_tree discard_tree
++discard_tree:
++  call paged_owned_drain tree h -> failed failed
++failed:
++  return err
++end
+--- a/core/std/paged_btree.vive
++++ b/core/std/paged_btree.vive
+@@ -1,13 +1,14 @@
+ import key_value.vive
++import owned_deque.vive
+ import vector_transfer.vive
+ 
+ # A page owns an ordered buffer of up to 32 entries. The directory holds
+ # nonempty, disjoint pages in increasing key order.
+ private record BTreePage<K,V> entries:Vector<KeyValue<K,V>>
+-private record PagedMap<K,V> pages:Vector<BTreePage<K,V>>
++private record PagedMap<K,V> pages:Deque<BTreePage<K,V>>
+ 
+ proc paged_init<K,V> in map?:PagedMap<K,V> reserve:word ok map reserve err reserve
+-  locals pages:Vector<BTreePage<K,V>> capacity:word
++  locals pages:Deque<BTreePage<K,V>> capacity:word
+   set capacity 0
+   eq reserve 0 -> allocate count
+ count:
+@@ -15,7 +16,7 @@
+   shr capacity capacity 4
+   add capacity capacity 1
+ allocate:
+-  buffer.init pages capacity ?
++  call deque_init<BTreePage<K,V>> pages capacity ?
+   pack map pages
+   return ok
+ end
+@@ -92,10 +93,10 @@
+   return err
+ end
+ 
+-private proc directory_high_order<K:ord,V> in pages:ref<Vector<BTreePage<K,V>>> query:ref<K> index:word order?:word ok = order err =
++private proc directory_high_order<K:ord,V> in pages:ref<Deque<BTreePage<K,V>>> query:ref<K> index:word order?:word ok = order err =
+   locals page:ref<BTreePage<K,V>> last:word
+   set last 1
+-  call vector_get<BTreePage<K,V>> pages index page ?
++  call deque_get<BTreePage<K,V>> pages index page ?
+   call page_edge_order<K,V> page query last order else release
+   drop page
+   return ok
+@@ -106,10 +107,10 @@
+ 
+ # The two exterior probes resolve increasing and decreasing insertion streams.
+ # Between them, the last page is already a known upper bound.
+-private proc page_locate<K:ord,V> in pages:ref<Vector<BTreePage<K,V>>> query:ref<K> at?:word ok = at err =
++private proc page_locate<K:ord,V> in pages:ref<Deque<BTreePage<K,V>>> query:ref<K> at?:word ok = at err =
+   locals lo:word hi:word mid:word order:word
+   set lo 0
+-  buffer.len hi pages
++  call deque_len_ref<BTreePage<K,V>> pages hi ?
+   eq hi 0 -> done right
+ right:
+   sub mid hi 1
+@@ -148,35 +149,22 @@
+   return err
+ end
+ 
+-# Put a page taken by vector_swap_remove back into its original slot.
+-# The directory retains that slot's capacity throughout the edit.
+-private proc page_replace<K,V> in pages:Vector<BTreePage<K,V>> at:word page:BTreePage<K,V> ok pages at err pages at
+-  locals tail:word
+-  buffer.len tail pages
+-put:
+-  buffer.put pages page else put
+-restore:
+-  buffer.swap pages at tail -> done restore
+-done:
+-  return ok
+-end
+-
+ proc paged_try_insert<K:ord,V> in map:PagedMap<K,V> key:K value:V ok map err map key value
+-  locals pages:Vector<BTreePage<K,V>> page:BTreePage<K,V> high:BTreePage<K,V> entries:Vector<KeyValue<K,V>> right:Vector<KeyValue<K,V>> pair:KeyValue<K,V> needle:ref<K> root:ref<Vector<BTreePage<K,V>>> view:ref<Vector<KeyValue<K,V>>> len:word at:word beyond:word pos:word equal:word size:word cap:word extra:word half:word next:word
++  locals pages:Deque<BTreePage<K,V>> page:BTreePage<K,V> high:BTreePage<K,V> edit:DequeEntry<BTreePage<K,V>> entries:Vector<KeyValue<K,V>> right:Vector<KeyValue<K,V>> pair:KeyValue<K,V> needle:ref<K> root:ref<Deque<BTreePage<K,V>>> view:ref<Vector<KeyValue<K,V>>> len:word at:word beyond:word pos:word equal:word size:word cap:word extra:word half:word next:word
+   unpack map pages
+-  buffer.len len pages
++  call deque_len<BTreePage<K,V>> pages len else refused
+   set cap 32
+   eq len 0 -> first locate
+ first:
+   set extra 1
+-  call vector_reserve<BTreePage<K,V>> pages extra else refused
++  call deque_reserve<BTreePage<K,V>> pages extra else refused
+   buffer.init entries cap else refused
+   pack pair key value
+ first_put:
+   buffer.put entries pair else first_put
+   pack page entries
+ first_page:
+-  buffer.put pages page -> accepted first_page
++  call deque_push_back<BTreePage<K,V>> pages page -> accepted first_page
+ locate:
+   ref.local root pages
+   ref.local needle key
+@@ -188,7 +176,7 @@
+ last:
+   sub at at 1
+ open:
+-  call vector_swap_remove<BTreePage<K,V>> pages at page else refused
++  call deque_open<BTreePage<K,V>> pages at edit page else refused
+   unpack page entries
+   buffer.len size entries
+   eq beyond 1 -> append search
+@@ -211,12 +199,19 @@
+ insert_at:
+   call vector_insert_reserved<KeyValue<K,V>> entries pos pair else insert_at
+   pack page entries
+-  call page_replace<K,V> pages at page -> accepted accepted
++close_insert:
++  call deque_close<BTreePage<K,V>> edit page pages -> accepted close_insert
+ split:
+   # Both destination allocations precede the first resident transfer.
+-  set extra 2
+-  call vector_reserve<BTreePage<K,V>> pages extra else original
+   buffer.init right cap else original
++  pack page entries
++close_full:
++  call deque_close<BTreePage<K,V>> edit page pages else close_full
++  set extra 1
++  call deque_reserve<BTreePage<K,V>> pages extra else release_right
++reopen:
++  call deque_open<BTreePage<K,V>> pages at edit page else reopen
++  unpack page entries
+   add next at 1
+   eq beyond 1 -> outer check_left
+ check_left:
+@@ -244,15 +239,19 @@
+ install:
+   pack page entries
+   pack high right
+-  call page_replace<K,V> pages at page -> put_high put_high
++close_low:
++  call deque_close<BTreePage<K,V>> edit page pages -> put_high close_low
+ put_high:
+-  call vector_insert_reserved<BTreePage<K,V>> pages next high -> accepted put_high
++  call deque_insert<BTreePage<K,V>> pages next high -> accepted put_high
++release_right:
++  buffer.release_empty right -> refused release_right
+ bad_page:
+   drop view
+   drop needle
+ original:
+   pack page entries
+-  call page_replace<K,V> pages at page -> refused refused
++close_original:
++  call deque_close<BTreePage<K,V>> edit page pages -> refused close_original
+ bad_root:
+   drop needle
+   drop root
+@@ -267,18 +266,19 @@
+ # Split the boundary buffer in order and transfer all higher page descriptors.
+ # Both destinations exist before either source moves.
+ proc paged_split_off<K:ord,V> in map:PagedMap<K,V> query:ref<K> upper?:PagedMap<K,V> ok = upper err =
+-  locals pages:Vector<BTreePage<K,V>> suffix:Vector<BTreePage<K,V>> root:ref<Vector<BTreePage<K,V>>> resident:ref<BTreePage<K,V>> view:ref<Vector<KeyValue<K,V>>> page:BTreePage<K,V> high:BTreePage<K,V> entries:Vector<KeyValue<K,V>> right:Vector<KeyValue<K,V>> len:word at:word pos:word equal:word size:word count:word after:word
++  locals pages:Deque<BTreePage<K,V>> suffix:Deque<BTreePage<K,V>> root:ref<Deque<BTreePage<K,V>>> resident:ref<BTreePage<K,V>> view:ref<Vector<KeyValue<K,V>>> page:BTreePage<K,V> high:BTreePage<K,V> edit:DequeEntry<BTreePage<K,V>> entries:Vector<KeyValue<K,V>> right:Vector<KeyValue<K,V>> len:word at:word pos:word equal:word size:word count:word zero:word
+   unpack map pages
+-  buffer.len len pages
++  call deque_len<BTreePage<K,V>> pages len else refused
++  set zero 0
+   ref.local root pages
+   call page_locate<K,V> root query at else bad_root
+   eq at len -> above inspect
+ above:
+   drop root
+-  buffer.init suffix 0 else refused
++  call deque_init<BTreePage<K,V>> suffix zero else refused
+   jump done
+ inspect:
+-  call vector_get<BTreePage<K,V>> root at resident else bad_root
++  call deque_get<BTreePage<K,V>> root at resident else bad_root
+   ref.field view resident entries
+   buffer.len size view
+   call page_position<K,V> view query pos equal else bad_view
+@@ -289,33 +289,32 @@
+ boundary:
+   eq at 0 -> all whole
+ all:
+-  buffer.init suffix 0 else refused
++  call deque_init<BTreePage<K,V>> suffix zero else refused
+   pack upper pages
+   pack map suffix
+   return ok
+ whole:
+-  call vector_split_off<BTreePage<K,V>> pages at suffix else refused
++  call deque_split_off<BTreePage<K,V>> pages at suffix else refused
+   jump done
+ interior:
+-  sub count len at
+-  buffer.init suffix count else refused
+   sub count size pos
+-  buffer.init right count else release
+-take:
+-  call vector_swap_remove<BTreePage<K,V>> pages at page else take
++  buffer.init right count else refused
++  # The suffix directory has a slot for the upper part of the boundary
++  # page. The original directory retains room for its lower part.
++  call deque_split_off<BTreePage<K,V>> pages at suffix else release
++open_boundary:
++  call deque_open<BTreePage<K,V>> suffix zero edit page else open_boundary
+   unpack page entries
+ cut:
+   call vector_append_suffix_reserved<KeyValue<K,V>> right entries pos else cut
+   pack page entries
+   pack high right
+-  call page_replace<K,V> pages at page -> first first
+-first:
+-  buffer.put suffix high else first
+-  add after at 1
+-move_pages:
+-  call vector_append_suffix_reserved<BTreePage<K,V>> suffix pages after -> done move_pages
++close_boundary:
++  call deque_close<BTreePage<K,V>> edit high suffix else close_boundary
++restore_low:
++  call deque_push_back<BTreePage<K,V>> pages page -> done restore_low
+ release:
+-  buffer.release_empty suffix -> refused release
++  buffer.release_empty right -> refused release
+ bad_view:
+   drop view
+   drop resident
+@@ -330,7 +329,7 @@
+   return ok
+ end
+ 
+-proc paged_into_pages<K,V> in map:PagedMap<K,V> pages?:Vector<BTreePage<K,V>> ok pages err pages
++proc paged_into_pages<K,V> in map:PagedMap<K,V> pages?:Deque<BTreePage<K,V>> ok pages err pages
+   unpack map pages
+   return ok
+ end

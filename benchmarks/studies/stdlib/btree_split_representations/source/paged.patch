@@ -1,0 +1,426 @@
+--- a/core/bench/btree-order/keys.vive
++++ b/core/bench/btree-order/keys.vive
+@@ -1,4 +1,5 @@
+ import ../../std/btree_set.vive
++import ../../std/paged_btree.vive
+ 
+ resource Scheduled order priority:word payload:owner
+ 
+@@ -716,3 +717,146 @@
+ fail:
+   return err
+ end
++
++private proc word_split_drain_map in tree:BTreeMap<word,word> h:word ok h err h
++  locals iter:BTreeIntoIter<word,word> pair:KeyValue<word,word> k:word v:word
++open:
++  call btree_into_iter<word,word> tree iter else open
++next:
++  call btree_into_next<word,word> iter pair else close
++  unpack pair k v
++  mul h h 33
++  add h h k
++  mul h h 33
++  add h h v
++  drop k
++  drop v
++  jump next
++close:
++  call btree_into_release_empty<word,word> iter else next
++  return ok
++end
++
++private proc paged_word_drain in map:PagedMap<word,word> h:word ok h err h
++  locals pages:Vector<BTreeMap<word,word>> cur:compact<BTreeMap<word,word>> page:BTreeMap<word,word>
++  call paged_into_pages<word,word> map pages -> open open
++open:
++  compact.open cur pages
++next:
++  compact.next cur page else close
++  call word_split_drain_map page h -> next next
++close:
++  compact.close pages cur else close
++release:
++  buffer.release_empty pages -> done release
++done:
++  return ok
++end
++
++private proc paged_owned_drain in map:PagedMap<Scheduled,Scheduled> h:word ok h err h
++  locals pages:Vector<BTreeMap<Scheduled,Scheduled>> cur:compact<BTreeMap<Scheduled,Scheduled>> page:BTreeMap<Scheduled,Scheduled>
++  call paged_into_pages<Scheduled,Scheduled> map pages -> open open
++open:
++  compact.open cur pages
++next:
++  compact.next cur page else close
++  call recover_drain page h -> next next
++close:
++  compact.close pages cur else close
++release:
++  buffer.release_empty pages -> done release
++done:
++  return ok
++end
++
++proc paged_split_word_map in n:word q:word shape:word reverse:word result?:word ok = result err =
++  locals tree:PagedMap<word,word> upper:PagedMap<word,word> tmp:PagedMap<word,word> query:ref<word> i:word k:word v:word h:word
++  set h 7
++  set i 0
++  call paged_init<word,word> tree n ?
++fill:
++  lt i n else pivot
++  call split_rank n shape i k else failed
++  add v k 2000000
++  call paged_try_insert<word,word> tree k v else failed
++  add i i 1
++  jump fill
++pivot:
++  ref.local query q
++  call paged_split_off<word,word> tree query upper else refused
++  drop query
++  eq reverse 0 -> drain swap
++swap:
++  move tree tmp
++  move upper tree
++  move tmp upper
++drain:
++  call paged_word_drain tree h -> boundary boundary
++boundary:
++  mul h h 33
++  add h h 0xfeed
++  call paged_word_drain upper h -> done done
++done:
++  set result h
++  return ok
++refused:
++  drop query
++failed:
++  call paged_word_drain tree h -> failed_exit failed_exit
++failed_exit:
++  return err
++end
++
++proc paged_split_owner_map in n:word q:word shape:word reverse:word result?:word ok = result err =
++  locals tree:PagedMap<Scheduled,Scheduled> upper:PagedMap<Scheduled,Scheduled> tmp:PagedMap<Scheduled,Scheduled> key:Scheduled value:Scheduled query:ref<Scheduled> i:word rank:word tag:word h:word
++  set h 7
++  set i 0
++  call paged_init<Scheduled,Scheduled> tree n ?
++fill:
++  lt i n else pivot
++  call split_rank n shape i rank else discard
++  add tag rank 1000000
++  call task rank tag key else discard
++  add tag rank 2000000
++  call task rank tag value else discard_key
++  call paged_try_insert<Scheduled,Scheduled> tree key value else discard_pair
++  drop rank
++  add i i 1
++  jump fill
++pivot:
++  add tag q 3000000
++  call task q tag key else discard
++  ref.local query key
++  call paged_split_off<Scheduled,Scheduled> tree query upper else refused
++  drop query
++  call finish key h -> choose choose
++choose:
++  eq reverse 0 -> first swap
++swap:
++  move tree tmp
++  move upper tree
++  move tmp upper
++first:
++  call paged_owned_drain tree h -> boundary boundary
++boundary:
++  mul h h 33
++  add h h 0xfeed
++  call paged_owned_drain upper h -> done done
++refused:
++  drop query
++  set h 23
++  call finish key h -> original original
++original:
++  call paged_owned_drain tree h -> done done
++done:
++  set result h
++  return ok
++discard_pair:
++  call finish value h -> discard_key discard_key
++discard_key:
++  call finish key h -> discard discard
++discard:
++  call paged_owned_drain tree h -> fail fail
++fail:
++  return err
++end
+--- /dev/null
++++ b/core/std/paged_btree.vive
+@@ -0,0 +1,268 @@
++import btree.vive
++import vector_transfer.vive
++
++# Sorted, nonoverlapping, nonempty subtrees. Each descriptor owns all three
++# arenas of its subtree. An empty map has no pages.
++private record PagedMap<K,V> pages:Vector<BTreeMap<K,V>>
++
++proc paged_init<K,V> in map?:PagedMap<K,V> reserve:word ok map reserve err reserve
++  locals pages:Vector<BTreeMap<K,V>> capacity:word
++  set capacity 0
++  eq reserve 0 -> allocate count
++count:
++  sub capacity reserve 1
++  shr capacity capacity 5
++  add capacity capacity 1
++allocate:
++  buffer.init pages capacity ?
++  pack map pages
++  return ok
++end
++
++private proc page_edge_order<K:ord,V> in page:ref<BTreeMap<K,V>> query:ref<K> last:word order?:word ok = order err =
++  locals entry:ref<KeyValue<K,V>> key:ref<K>
++  eq last 0 -> first end_key
++first:
++  call btree_first_key_value<K,V> page entry ?
++  jump compare
++end_key:
++  call btree_last_key_value<K,V> page entry ?
++compare:
++  ref.field key entry key
++  ref.cmp order key query
++  drop key
++  drop entry
++  return ok
++end
++
++# First subtree whose last key is at or above the query. The end index
++# represents a query above the whole directory.
++private proc page_locate<K:ord,V> in pages:ref<Vector<BTreeMap<K,V>>> query:ref<K> at?:word ok = at err =
++  locals lo:word hi:word mid:word page:ref<BTreeMap<K,V>> last:word order:word
++  set lo 0
++  buffer.len hi pages
++  set last 1
++search:
++  lt lo hi else done
++  sub mid hi lo
++  shr mid mid 1
++  add mid mid lo
++  call vector_get<BTreeMap<K,V>> pages mid page else failed
++  call page_edge_order<K,V> page query last order else release
++  drop page
++  eq order 0 -> greater lower
++greater:
++  add lo mid 1
++  jump next
++lower:
++  set hi mid
++next:
++  drop order
++  jump search
++done:
++  set at lo
++  return ok
++release:
++  drop page
++failed:
++  return err
++end
++
++# Put a page taken by vector_swap_remove back into its original slot.
++# The directory retains that slot's capacity throughout the edit.
++private proc page_replace<K,V> in pages:Vector<BTreeMap<K,V>> at:word page:BTreeMap<K,V> ok pages at err pages at
++  locals tail:word
++  buffer.len tail pages
++put:
++  buffer.put pages page else put
++restore:
++  buffer.swap pages at tail -> done restore
++done:
++  return ok
++end
++
++# The destination has space for every resident and owns a disjoint key range.
++private proc page_rejoin<K:ord,V> in low:BTreeMap<K,V> high:BTreeMap<K,V> ok low err low
++  locals pair:KeyValue<K,V> key:K value:V
++next:
++  call btree_pop_last<K,V> high pair else close
++  unpack pair key value
++insert:
++  call btree_try_insert<K,V> low key value -> next insert
++close:
++  call btree_release_empty<K,V> high -> done next
++done:
++  return ok
++end
++
++# Split a full 64-resident construction page. Both arenas already have
++# room, so the operation moves only the upper 32 residents.
++private proc page_move_upper<K:ord,V> in low:BTreeMap<K,V> high:BTreeMap<K,V> ok = err =
++  locals left:word pair:KeyValue<K,V> key:K value:V
++  set left 32
++next:
++  eq left 0 -> done take
++take:
++  call btree_pop_last<K,V> low pair else failed
++  unpack pair key value
++  call btree_try_insert<K,V> high key value else restore
++  sub left left 1
++  jump next
++restore:
++  call btree_try_insert<K,V> low key value -> failed restore
++failed:
++  return err
++done:
++  return ok
++end
++
++proc paged_try_insert<K:ord,V> in map:PagedMap<K,V> key:K value:V ok map err map key value
++  locals pages:Vector<BTreeMap<K,V>> root:ref<Vector<BTreeMap<K,V>>> page:BTreeMap<K,V> high:BTreeMap<K,V> view:ref<BTreeMap<K,V>> needle:ref<K> equal:ref<KeyValue<K,V>> len:word at:word next:word size:word reserve:word extra:word last:word order:word
++  unpack map pages
++  buffer.len len pages
++  set reserve 64
++  eq len 0 -> first locate
++first:
++  set extra 1
++  call vector_reserve<BTreeMap<K,V>> pages extra else refused
++  call btree_init<K,V> page reserve else refused
++  call btree_try_insert<K,V> page key value else release_first
++first_put:
++  buffer.put pages page -> accepted first_put
++release_first:
++  call btree_release_empty<K,V> page -> refused release_first
++locate:
++  ref.local needle key
++  ref.local root pages
++  call page_locate<K,V> root needle at else bad_root
++  drop root
++  drop needle
++  eq at len -> use_last open
++use_last:
++  sub at at 1
++open:
++  call vector_swap_remove<BTreeMap<K,V>> pages at page else refused
++  call btree_len<K,V> page size else original
++  lt size reserve -> insert split
++insert:
++  call btree_try_insert<K,V> page key value else original
++  call page_replace<K,V> pages at page -> accepted accepted
++split:
++  ref.local needle key
++  ref.local view page
++  call btree_get_key_value<K,V> view needle equal -> duplicate absent
++duplicate:
++  drop equal
++  drop view
++  drop needle
++  jump original
++absent:
++  drop view
++  drop needle
++  # Restore the edited page and install a second one without another reserve.
++  set extra 2
++  call vector_reserve<BTreeMap<K,V>> pages extra else original
++  call btree_init<K,V> high reserve else original
++  call page_move_upper<K,V> page high else rollback
++  ref.local needle key
++  ref.local view page
++  set last 1
++  call page_edge_order<K,V> view needle last order else bad_page
++  drop view
++  drop needle
++  eq order 0 -> insert_high insert_low
++insert_high:
++  call btree_try_insert<K,V> high key value else rollback
++  jump install
++insert_low:
++  call btree_try_insert<K,V> page key value else rollback
++install:
++  call page_replace<K,V> pages at page -> new_slot new_slot
++new_slot:
++  add next at 1
++put_high:
++  call vector_insert_reserved<BTreeMap<K,V>> pages next high -> accepted put_high
++bad_page:
++  drop view
++  drop needle
++rollback:
++  call page_rejoin<K,V> page high -> original original
++original:
++  call page_replace<K,V> pages at page -> refused refused
++bad_root:
++  drop root
++  drop needle
++refused:
++  pack map pages
++  return err
++accepted:
++  pack map pages
++  return ok
++end
++
++# Only an interior boundary page visits individual residents. Higher pages
++# transfer as descriptors. If its split refuses, append them to the original
++# directory, which still owns enough capacity for every one.
++proc paged_split_off<K:ord,V> in map:PagedMap<K,V> query:ref<K> upper?:PagedMap<K,V> ok = upper err =
++  locals pages:Vector<BTreeMap<K,V>> suffix:Vector<BTreeMap<K,V>> root:ref<Vector<BTreeMap<K,V>>> resident:ref<BTreeMap<K,V>> page:BTreeMap<K,V> piece:BTreeMap<K,V> len:word at:word after:word zero:word one:word order:word
++  unpack map pages
++  buffer.len len pages
++  set zero 0
++  set one 1
++  ref.local root pages
++  call page_locate<K,V> root query at else bad_root
++  eq at len -> above inspect
++above:
++  drop root
++  buffer.init suffix 0 else refused
++  jump done
++inspect:
++  call vector_get<BTreeMap<K,V>> root at resident else bad_root
++  call page_edge_order<K,V> resident query zero order else bad_resident
++  drop resident
++  drop root
++  eq order 0 -> interior boundary
++boundary:
++  eq at 0 -> all move_suffix
++all:
++  buffer.init suffix 0 else refused
++  pack upper pages
++  pack map suffix
++  return ok
++move_suffix:
++  call vector_split_off<BTreeMap<K,V>> pages at suffix else refused
++  jump done
++interior:
++  add after at 1
++  call vector_split_off<BTreeMap<K,V>> pages after suffix else refused
++  call vector_reserve<BTreeMap<K,V>> suffix one else rejoin
++  buffer.take pages page else rejoin
++  call btree_split_off<K,V> page query piece else restore
++put_low:
++  buffer.put pages page else put_low
++put_high:
++  call vector_insert_reserved<BTreeMap<K,V>> suffix zero piece -> done put_high
++restore:
++  buffer.put pages page else restore
++rejoin:
++  call vector_append<BTreeMap<K,V>> pages suffix else rejoin
++release:
++  buffer.release_empty suffix -> refused release
++bad_resident:
++  drop resident
++bad_root:
++  drop root
++refused:
++  pack map pages
++  return err
++done:
++  pack map pages
++  pack upper suffix
++  return ok
++end
++
++# Consume the experimental map for its ordered iteration and custody receiver.
++proc paged_into_pages<K,V> in map:PagedMap<K,V> pages?:Vector<BTreeMap<K,V>> ok pages err pages
++  unpack map pages
++  return ok
++end

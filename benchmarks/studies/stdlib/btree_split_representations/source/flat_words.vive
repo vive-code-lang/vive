@@ -1,0 +1,56 @@
+private proc word_split_drain_map in tree:BTreeMap<word,word> h:word ok h err h
+  locals iter:BTreeIntoIter<word,word> pair:KeyValue<word,word> k:word v:word
+open:
+  call btree_into_iter<word,word> tree iter else open
+next:
+  call btree_into_next<word,word> iter pair else close
+  unpack pair k v
+  mul h h 33
+  add h h k
+  mul h h 33
+  add h h v
+  drop k
+  drop v
+  jump next
+close:
+  call btree_into_release_empty<word,word> iter else next
+  return ok
+end
+
+proc word_split_off_map in n:word q:word shape:word reverse:word result?:word ok = result err =
+  locals tree:BTreeMap<word,word> upper:BTreeMap<word,word> tmp:BTreeMap<word,word> query:ref<word> i:word k:word v:word h:word
+  set h 7
+  set i 0
+  call btree_init<word,word> tree n ?
+fill:
+  lt i n else pivot
+  call split_rank n shape i k else failed
+  add v k 2000000
+  call btree_try_insert<word,word> tree k v else failed
+  add i i 1
+  jump fill
+pivot:
+  ref.local query q
+  call btree_split_off<word,word> tree query upper else refused
+  drop query
+  eq reverse 0 -> drain swap
+swap:
+  move tree tmp
+  move upper tree
+  move tmp upper
+drain:
+  call word_split_drain_map tree h -> boundary boundary
+boundary:
+  mul h h 33
+  add h h 0xfeed
+  call word_split_drain_map upper h -> done done
+done:
+  set result h
+  return ok
+refused:
+  drop query
+failed:
+  call btree_drop<word,word> tree -> failed_exit failed_exit
+failed_exit:
+  return err
+end

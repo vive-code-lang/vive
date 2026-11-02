@@ -1,0 +1,127 @@
+[
+  {
+    "id": "stdlib-btree-split-midpoint",
+    "title": "Arbitrary-key BTreeMap midpoint split",
+    "source": "benchmarks/studies/stdlib/btree_split_representations/source/sources.json",
+    "metrics": [
+      "guest instructions",
+      "split call edge",
+      "complete ordered-map outcomes",
+      "allocation-refusal and owner identity"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_split_representations/README.md",
+      "benchmarks/studies/stdlib/btree_split_representations/history.json.gz",
+      "benchmarks/studies/stdlib/btree_split_representations/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_split_representations/measurements-linux.json.gz",
+      "benchmarks/studies/stdlib/btree_split_representations/source/custody/history.json.gz"
+    ],
+    "scope": "108 original flat, paged and Rust marked calls cover pristine whole, outlined whole with its split edge and the isolated split. The ordinary selection uses the ascending 4,096-word midpoint. Frozen pre/post issuers and the released library are measured at the same boundaries with independent Rust and Clang++ controls. Optional custody mode records original page transfers and rollback.",
+    "requires": "Linux x86-64 with Callgrind, Clang/Clang++ 18, Rust 1.88, Lean 4.19 and the pinned source SDKs, or their prepared products. The recorded-output regrade requires Python.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/btree_split_representations/run.py",
+        "midpoint"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-split-phases",
+    "title": "Ordered-map construction, interior split and drain",
+    "source": "benchmarks/studies/stdlib/btree_split_representations/source/sources.json",
+    "metrics": [
+      "guest instructions",
+      "split call edge",
+      "complete ordered-map outcomes",
+      "allocation-refusal and owner identity",
+      "construction, split and drain instruction regions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_split_representations/README.md",
+      "benchmarks/studies/stdlib/btree_split_representations/history.json.gz",
+      "benchmarks/studies/stdlib/btree_split_representations/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_split_representations/measurements-linux.json.gz",
+      "benchmarks/studies/stdlib/btree_split_representations/source/custody/history.json.gz"
+    ],
+    "scope": "60 original processes divide the actual outlined public call into 180 construction, split and drain regions. The ordinary selection uses the affine 4,096-owner midpoint and reversed drain. Frozen pre/post issuers and the released library are measured at the same boundaries with independent Rust and Clang++ controls. Optional custody mode records original page transfers and rollback.",
+    "requires": "Linux x86-64 with Callgrind, Clang/Clang++ 18, Rust 1.88, Lean 4.19 and the pinned source SDKs, or their prepared products. The recorded-output regrade requires Python.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/btree_split_representations/run.py",
+        "phases"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-split-packed",
+    "title": "Packed leaf capacities and exterior split search",
+    "source": "benchmarks/studies/stdlib/btree_split_representations/source/sources.json",
+    "metrics": [
+      "guest instructions",
+      "split call edge",
+      "complete ordered-map outcomes",
+      "allocation-refusal and owner identity"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_split_representations/README.md",
+      "benchmarks/studies/stdlib/btree_split_representations/history.json.gz",
+      "benchmarks/studies/stdlib/btree_split_representations/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_split_representations/measurements-linux.json.gz",
+      "benchmarks/studies/stdlib/btree_split_representations/source/custody/history.json.gz"
+    ],
+    "scope": "264 original profiles compare the packed leaf and exterior lookup treatments, 16/32/64-entry capacities, both payloads and whole-map scaling through 65,536 entries. The ordinary selection uses 64 permuted word keys. Frozen pre/post issuers and the released library are measured at the same boundaries with independent Rust and Clang++ controls. Optional custody mode records original page transfers and rollback.",
+    "requires": "Linux x86-64 with Callgrind, Clang/Clang++ 18, Rust 1.88, Lean 4.19 and the pinned source SDKs, or their prepared products. The recorded-output regrade requires Python.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/btree_split_representations/run.py",
+        "packed"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-split-directory",
+    "title": "Ring and tiered ordered-map split directories",
+    "source": "benchmarks/studies/stdlib/btree_split_representations/source/sources.json",
+    "metrics": [
+      "guest instructions",
+      "split call edge",
+      "complete ordered-map outcomes",
+      "allocation-refusal and owner identity"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/btree_split_representations/README.md",
+      "benchmarks/studies/stdlib/btree_split_representations/history.json.gz",
+      "benchmarks/studies/stdlib/btree_split_representations/qualification-linux.json",
+      "benchmarks/studies/stdlib/btree_split_representations/measurements-linux.json.gz",
+      "benchmarks/studies/stdlib/btree_split_representations/source/custody/history.json.gz"
+    ],
+    "scope": "120 original profiles cover the ring and three-level directories at the 4,096-entry midpoint and their whole lifecycle from 64 through 65,536 entries. The ordinary selection uses 64 permuted word keys. Frozen pre/post issuers and the released library are measured at the same boundaries with independent Rust and Clang++ controls. Optional custody mode records original page transfers and rollback.",
+    "requires": "Linux x86-64 with Callgrind, Clang/Clang++ 18, Rust 1.88, Lean 4.19 and the pinned source SDKs, or their prepared products. The recorded-output regrade requires Python.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/btree_split_representations/run.py",
+        "directory"
+      ]
+    }
+  }
+]
