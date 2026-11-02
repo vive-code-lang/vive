@@ -356,7 +356,10 @@
       "std-slice-iter-owner-nth-back",
       "std-slice-iter-owner-reverse"
     ],
-    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts."
+    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts.",
+    "studies": [
+      "stdlib-slice-iterator-clocks"
+    ]
   },
   {
     "source": "core/bench/slice-chunks/traversal/workload.vive",
@@ -381,7 +384,10 @@
       "std-slice-chunks-owner-rchunks-alternating",
       "std-slice-chunks-owner-reverse-exact"
     ],
-    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts."
+    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts.",
+    "studies": [
+      "stdlib-slice-chunk-position-clocks"
+    ]
   },
   {
     "source": "core/bench/slice-split/query/workload.vive",
@@ -757,7 +763,10 @@
       "std-slice-iter-owner-alternating",
       "std-slice-iter-owner-reverse"
     ],
-    "scope": "Forward, reverse and mixed-end traversal share the original two-word owning pivot. The retained profiles distinguish instruction counts and simulated cache misses from elapsed time."
+    "scope": "Forward, reverse and mixed-end traversal share the original two-word owning pivot. The retained profiles distinguish instruction counts and simulated cache misses from elapsed time.",
+    "studies": [
+      "stdlib-slice-iterator-clocks"
+    ]
   },
   {
     "source": "core/bench/slice-chunk-by/README.md",

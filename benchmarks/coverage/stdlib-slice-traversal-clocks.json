@@ -1,0 +1,35 @@
+[
+  {
+    "id": "stdlib-slice-chunk-position-clocks",
+    "source": "37f3d106:core/bench/slice-chunks/traversal/results/paired-rust.tsv",
+    "title": "Resident windows and chunks with a position-only endpoint comparison",
+    "components": ["stdlib", "core"],
+    "metrics": ["resident query elapsed_ns", "paired elapsed ratio", "child wall_ns", "child CPU/wall", "sibling busy ticks", "complete digest", "query allocation counts", "marked query Callgrind Ir, Dr, Dw and Bc"],
+    "evidence": [
+      "37f3d106:core/bench/slice-chunks/traversal/measure.py",
+      "37f3d106:core/bench/slice-chunks/traversal/results/allocations.tsv",
+      "benchmarks/studies/stdlib/slice_traversal_clocks/history.json.gz"
+    ],
+    "cases": ["std-slice-chunks-word-windows-three", "std-slice-chunks-word-chunks-three", "std-slice-chunks-owner-reverse-exact"],
+    "scope": "The original 2276952c checked and Rust queries compare the endpoints of each returned range. Twelve window/chunk modes, words and two-word owners, two input sizes and two object link orders give 96 cells and 768 admitted pairs. The source handoff retained the same 2,472-child tape. Shipping mode holds the program fixed for both unification issuers and independent Clang++/Rust controls.",
+    "requires": ["Linux x86-64", "Lean/Lake 4.19 for cold issuers", "Clang 18", "Rust 1.88"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/slice_traversal_clocks/run.py", "stdlib-slice-chunk-position-clocks"]}
+  },
+  {
+    "id": "stdlib-slice-iterator-clocks",
+    "source": "0114c3b43:core/bench/slice-iter/traversal/results/paired-rust.tsv",
+    "title": "Resident slice iterator queries and the original borrowed-owner order comparison",
+    "components": ["stdlib", "core"],
+    "metrics": ["resident query elapsed_ns", "paired elapsed ratio", "child wall_ns", "child CPU/wall", "sibling busy ticks", "complete digest", "query allocation counts", "marked query Callgrind Ir, Dr, Dw and Bc"],
+    "evidence": [
+      "93f2f51a:core/bench/slice-iter/traversal/measure.py",
+      "0114c3b43:core/bench/slice-iter/traversal/owner-order/results/fast-ratios.tsv",
+      "0114c3b43:core/bench/slice-iter/traversal/owner-order/results/controls-ratios.tsv",
+      "benchmarks/studies/stdlib/slice_traversal_clocks/history.json.gz"
+    ],
+    "cases": ["std-slice-iter-owner-forward", "std-slice-iter-word-nth", "std-slice-iter-owner-alternating"],
+    "scope": "The original 93f2f51a checked and Rust programs scan, skip, clone or exhaust resident iterators on 64 geometries. The --owner-order profile runs 24 cells with the original and revised owner comparison, Rust and Clang++. The two source tapes contain 1,350 and 1,256 children. Shipping mode times both frozen issuers against independent Rust and Clang++ programs.",
+    "requires": ["Linux x86-64", "Lean/Lake 4.19 for cold issuers", "Clang 18", "Rust 1.88"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/slice_traversal_clocks/run.py", "stdlib-slice-iterator-clocks"]}
+  }
+]

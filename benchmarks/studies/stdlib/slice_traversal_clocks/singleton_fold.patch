@@ -1,0 +1,26 @@
+--- a/core/bench/slice-chunks/traversal/workload.vive
++++ b/core/bench/slice-chunks/traversal/workload.vive
+@@ -122,6 +122,23 @@
+ private proc traverse<T:key> in data:slice<T> mode:word h?:word ok = h err =
+   locals width:word mixed:word reverse:word
+   set h 7
++  eq mode 1 -> singleton try_chunks
++try_chunks:
++  eq mode 4 -> singleton ordinary
++singleton:
++  slice.len width data
++fold:
++  eq width 0 -> folded one
++one:
++  mul h h 33
++  add h h 1
++  mul h h 33
++  add h h 1
++  sub width width 1
++  jump fold
++folded:
++  return ok
++ordinary:
+   eq mode 0 -> baseline windows
+ baseline:
+   call read_range<T> data h else refused
