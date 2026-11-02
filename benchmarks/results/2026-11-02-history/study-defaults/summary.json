@@ -1,0 +1,603 @@
+{
+  "registry_revision": "c4c3d057c62bb3419c0f9c7cdc39cc0a6a8f71a4",
+  "runnable_selectors": 1161,
+  "ordinary_observed": 1161,
+  "source_only_conformance": [
+    "formats-registered-adts-dts-e-ac-3-core-and-mov-subtitle-text-filters",
+    "formats-matroska-demux-incremental-pipe-input-tracks-lacing-cues-and-seeking",
+    "formats-ffmpeg-rational-arithmetic-and-timestamp-rescaling-in-matroska-paths",
+    "formats-matroska-remux-packet-clocks-ownership-and-injected-i-o-failures",
+    "primitive-primitive-semantics"
+  ],
+  "unimplemented_acceptance": [
+    "defradb-full-matched-database-deployment-acceptance"
+  ],
+  "normal_rows": 1409,
+  "host_refusals": 4,
+  "selectors_with_an_unrecorded_source_cohort": 142,
+  "observer_ids": {
+    "live output check": 12,
+    "live observation": 1042,
+    "retained observation": 57,
+    "live source accounting": 40,
+    "live and retained observation": 8,
+    "source observation": 3
+  },
+  "explicitly_prepared_elapsed_groups": [
+    {
+      "host": "Linux",
+      "registered_measurements": "artifact size",
+      "selectors": 9,
+      "minimum": 0.181672,
+      "median": 0.535521,
+      "maximum": 1.892
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "artifact size, memory and allocation",
+      "selectors": 1,
+      "minimum": 0.348911,
+      "median": 0.348911,
+      "maximum": 0.348911
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "artifact size, source accounting",
+      "selectors": 1,
+      "minimum": 0.215,
+      "median": 0.215,
+      "maximum": 0.215
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "elapsed time",
+      "selectors": 200,
+      "minimum": 0.166,
+      "median": 0.795779,
+      "maximum": 15.383
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "elapsed time, artifact size",
+      "selectors": 8,
+      "minimum": 0.219,
+      "median": 2.29,
+      "maximum": 6.433
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "elapsed time, guest instructions",
+      "selectors": 35,
+      "minimum": 0.213,
+      "median": 1.684,
+      "maximum": 11.25
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "elapsed time, guest instructions, artifact size",
+      "selectors": 4,
+      "minimum": 0.193,
+      "median": 2.033668,
+      "maximum": 9.01402
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "elapsed time, guest instructions, artifact size, source accounting",
+      "selectors": 1,
+      "minimum": 1.831044,
+      "median": 1.831044,
+      "maximum": 1.831044
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "elapsed time, guest instructions, memory and allocation",
+      "selectors": 5,
+      "minimum": 0.290543,
+      "median": 2.061838,
+      "maximum": 6.821
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "elapsed time, hardware or stack samples",
+      "selectors": 1,
+      "minimum": 0.993,
+      "median": 0.993,
+      "maximum": 0.993
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "elapsed time, memory and allocation",
+      "selectors": 13,
+      "minimum": 0.279,
+      "median": 1.595838,
+      "maximum": 10.018
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "guest instructions",
+      "selectors": 122,
+      "minimum": 0.44582,
+      "median": 1.528899,
+      "maximum": 17.297178
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "guest instructions, artifact size",
+      "selectors": 3,
+      "minimum": 1.633738,
+      "median": 2.7971,
+      "maximum": 13.887
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "guest instructions, artifact size, source accounting",
+      "selectors": 1,
+      "minimum": 11.070974,
+      "median": 11.070974,
+      "maximum": 11.070974
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "guest instructions, memory and allocation",
+      "selectors": 3,
+      "minimum": 1.140823,
+      "median": 2.619,
+      "maximum": 3.034412
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "guest instructions, source accounting",
+      "selectors": 1,
+      "minimum": 3.3777765,
+      "median": 3.3777765,
+      "maximum": 3.3777765
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "memory and allocation",
+      "selectors": 5,
+      "minimum": 0.137,
+      "median": 0.144272,
+      "maximum": 2.7482725
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "outputs and events",
+      "selectors": 81,
+      "minimum": 0.140245,
+      "median": 1.168553,
+      "maximum": 15.295463
+    },
+    {
+      "host": "Linux",
+      "registered_measurements": "source accounting",
+      "selectors": 2,
+      "minimum": 0.491,
+      "median": 1.1975495,
+      "maximum": 1.904099
+    },
+    {
+      "host": "macOS",
+      "registered_measurements": "artifact size",
+      "selectors": 1,
+      "minimum": 1.927202,
+      "median": 1.927202,
+      "maximum": 1.927202
+    },
+    {
+      "host": "macOS",
+      "registered_measurements": "artifact size, source accounting",
+      "selectors": 1,
+      "minimum": 1.696231,
+      "median": 1.696231,
+      "maximum": 1.696231
+    },
+    {
+      "host": "macOS",
+      "registered_measurements": "elapsed time",
+      "selectors": 32,
+      "minimum": 0.304338,
+      "median": 0.5762985,
+      "maximum": 9.289189
+    },
+    {
+      "host": "macOS",
+      "registered_measurements": "elapsed time, hardware or stack samples",
+      "selectors": 1,
+      "minimum": 1.145913,
+      "median": 1.145913,
+      "maximum": 1.145913
+    },
+    {
+      "host": "macOS",
+      "registered_measurements": "outputs and events",
+      "selectors": 9,
+      "minimum": 1.325113,
+      "median": 2.59629,
+      "maximum": 8.158442
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "artifact size",
+      "selectors": 1,
+      "minimum": 0.324208,
+      "median": 0.324208,
+      "maximum": 0.324208
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "elapsed time",
+      "selectors": 15,
+      "minimum": 0.19022650000000002,
+      "median": 3.407354,
+      "maximum": 10.939236
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "elapsed time, artifact size",
+      "selectors": 1,
+      "minimum": 0.219,
+      "median": 0.219,
+      "maximum": 0.219
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "elapsed time, artifact size, memory and allocation",
+      "selectors": 1,
+      "minimum": 0.6043765,
+      "median": 0.6043765,
+      "maximum": 0.6043765
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "elapsed time, guest instructions",
+      "selectors": 9,
+      "minimum": 0.213,
+      "median": 2.260105,
+      "maximum": 2.303728
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "elapsed time, guest instructions, artifact size",
+      "selectors": 1,
+      "minimum": 0.685828,
+      "median": 0.685828,
+      "maximum": 0.685828
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "elapsed time, guest instructions, memory and allocation",
+      "selectors": 1,
+      "minimum": 11.929905,
+      "median": 11.929905,
+      "maximum": 11.929905
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "elapsed time, memory and allocation",
+      "selectors": 1,
+      "minimum": 6.130094,
+      "median": 6.130094,
+      "maximum": 6.130094
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "guest instructions",
+      "selectors": 31,
+      "minimum": 0.738953,
+      "median": 1.86889,
+      "maximum": 4.540474
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "guest instructions, memory and allocation",
+      "selectors": 1,
+      "minimum": 1.047991,
+      "median": 1.047991,
+      "maximum": 1.047991
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "memory and allocation",
+      "selectors": 2,
+      "minimum": 0.136,
+      "median": 0.8080849999999999,
+      "maximum": 1.48017
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "outputs and events",
+      "selectors": 5,
+      "minimum": 0.219898,
+      "median": 0.459675,
+      "maximum": 1.378
+    },
+    {
+      "host": "unspecified",
+      "registered_measurements": "source accounting",
+      "selectors": 2,
+      "minimum": 3.134,
+      "median": 3.5265,
+      "maximum": 3.919
+    }
+  ],
+  "retained_observers": {
+    "unique_retained_only": [
+      "avutil-audio-fifo-command",
+      "avutil-buffer-dispatch",
+      "avutil-channel-command",
+      "avutil-fifo-command",
+      "avutil-frame-command",
+      "avutil-pool-callbacks",
+      "avutil-sample-placement",
+      "core-scoped-audio-historical-regrade",
+      "defradb-first-plans",
+      "defradb-flat",
+      "defradb-go-artifacts",
+      "defradb-go-helpers",
+      "defradb-linked-query",
+      "defradb-linker-footprint",
+      "defradb-node-lifecycle",
+      "defradb-page-comparison",
+      "defradb-retained-code",
+      "defradb-rust-artifacts",
+      "defradb-upstream-allocation",
+      "defradb-upstream-planner",
+      "defradb-upstream-query",
+      "defradb-upstream-rss",
+      "defradb-upstream-sizes",
+      "defradb-upstream-startup-disk",
+      "defradb-vector-suite",
+      "defradb-warm-plans",
+      "ffmpeg-avfifo-copy-map-original-blocks",
+      "ffmpeg-flac-planner-original-blocks",
+      "ffmpeg-fourxm-classic-original-fields",
+      "ffmpeg-g711-avcodec-original-blocks",
+      "ffmpeg-vp6-callback-instructions",
+      "hash-borrowed-hash-lookup-after-independent-query-owner-release",
+      "hash-cached-occupied-and-vacant-hash-map-entry-tickets",
+      "hash-compact-set-growth-sparse-capacity-and-shuffled-queries",
+      "hash-empty-reserved-table-destruction",
+      "hash-full-and-partial-hash-drains-early-close-and-retained-refill",
+      "hash-hash-reserve-shrink-and-no-op-capacity-requests",
+      "hash-hash-set-replacement-displacement-and-spare-capacity",
+      "hash-isolated-hash-clear-and-empty-clock-intervals",
+      "hash-mutable-map-keys-values-and-value-only-visits",
+      "hash-owned-deque-map-and-set-lifecycles",
+      "hash-owning-hash-set-union-intersection-and-difference",
+      "hash-retaining-hash-backing-across-clear-and-refill",
+      "hash-shared-and-consuming-map-traversal",
+      "hash-shared-and-consuming-word-and-owning-hash-set-scans",
+      "queues-allocator-trim-threshold-during-asymmetric-heap-append",
+      "queues-cloning-real-defradb-documents-into-the-slow-cursor-window",
+      "queues-defradb-slow-backward-cursor-in-full-query-servers",
+      "queues-heap-append-backing-placement-and-geometric-reserve",
+      "queues-occupancy-reads-flag-writes-and-allocation-layout-during-deque-growth",
+      "queues-representing-occupied-cells-as-contiguous-runs",
+      "queues-resource-aware-priority-ordering-in-append-bulk-and-online-heaps",
+      "queues-splitting-raw-and-typed-entries-for-cloned-document-windows",
+      "stdlib-deque-original-source-marks",
+      "stdlib-fifo-capacity-original-processes",
+      "stdlib-utf8-scalar-original-instructions",
+      "surface-agent-receipts"
+    ],
+    "by_registry_area": {
+      "avutil": 7,
+      "avutil-fifo-copy-map": 1,
+      "core-scoped-audio-products": 1,
+      "defradb": 18,
+      "ffmpeg-flac-planner": 1,
+      "ffmpeg-g711-avcodec": 1,
+      "hash": 14,
+      "queues": 8,
+      "stdlib-deque-source-marks": 1,
+      "stdlib-fifo-capacity": 1,
+      "stdlib-utf8-scalar-instructions": 1,
+      "surface": 1,
+      "video": 2
+    },
+    "intersections": {
+      "stdlib_supplement": [
+        "queues-allocator-trim-threshold-during-asymmetric-heap-append",
+        "queues-heap-append-backing-placement-and-geometric-reserve",
+        "queues-occupancy-reads-flag-writes-and-allocation-layout-during-deque-growth",
+        "queues-representing-occupied-cells-as-contiguous-runs",
+        "queues-resource-aware-priority-ordering-in-append-bulk-and-online-heaps",
+        "stdlib-utf8-scalar-original-instructions"
+      ],
+      "ffmpeg_supplement": [
+        "avutil-audio-fifo-command",
+        "avutil-buffer-dispatch",
+        "avutil-channel-command",
+        "avutil-fifo-command",
+        "avutil-frame-command",
+        "avutil-pool-callbacks",
+        "avutil-sample-placement",
+        "ffmpeg-avfifo-copy-map-original-blocks",
+        "ffmpeg-flac-planner-original-blocks",
+        "ffmpeg-fourxm-classic-original-fields",
+        "ffmpeg-g711-avcodec-original-blocks",
+        "ffmpeg-vp6-callback-instructions"
+      ],
+      "stdlib_ffmpeg": []
+    },
+    "source_accounting": [
+      "authoring-provider-editor-context",
+      "authoring-signed-nintendo",
+      "authoring-six-check-control",
+      "authoring-staged-results",
+      "authoring-wordtable-literals",
+      "core-flac-frame-emission",
+      "core-scalar-input-tokens",
+      "core-scoped-compiler-products",
+      "ffmpeg-authoring-av-source",
+      "ffmpeg-authoring-codec-source",
+      "ffmpeg-authoring-container-source",
+      "ffmpeg-authoring-hflip-source",
+      "ffmpeg-authoring-parallel-source",
+      "ffmpeg-authoring-recode-source",
+      "ffmpeg-authoring-release-source",
+      "ffmpeg-authoring-resource-forms",
+      "ffmpeg-exports-native-recoder",
+      "ffmpeg-png-renderer-source-accounting",
+      "surface-authoring",
+      "surface-collection-source-closures",
+      "surface-context-delivery",
+      "surface-early-editor-exchanges",
+      "surface-edits",
+      "surface-export-invocation-tokens",
+      "surface-lexical-source-accounts",
+      "surface-module-forwarders",
+      "surface-module-outcome-context",
+      "surface-module-outcomes",
+      "surface-named-result-source",
+      "surface-nested-cleanup-source",
+      "surface-operation-context",
+      "surface-operation-context-rows",
+      "surface-operation-settlement",
+      "surface-operation-source-histories",
+      "surface-outcome-routing",
+      "surface-ownership-source-histories",
+      "surface-provider-edit-payloads",
+      "surface-provider-scoped-source",
+      "surface-resource-forwarders",
+      "surface-settlement-positional-source"
+    ],
+    "mixed_live_retained": [
+      "defradb-counter-ffi",
+      "defradb-counter-operand",
+      "ffmpeg-authoring-encode",
+      "ffmpeg-authoring-hflip-row",
+      "ffmpeg-authoring-paeth",
+      "ffmpeg-authoring-pcm24",
+      "ffmpeg-authoring-recode",
+      "ffmpeg-authoring-transcode"
+    ]
+  },
+  "selectors_with_any_outer_wall": 990,
+  "selectors_with_explicitly_prepared_programs_and_wall": 599,
+  "selectors_without_a_recorded_host": 94,
+  "selectors_without_a_recorded_public_command_revision": 94,
+  "browse_rows": 1175,
+  "ordinary_selectors_by_observer": {
+    "live and retained observation": 8,
+    "live observation": 1042,
+    "live output check": 11,
+    "live source accounting": 40,
+    "retained observation": 57,
+    "source observation": 3
+  },
+  "prepared_slowest": [
+    {
+      "study": "ffmpeg-stack-guest-instructions",
+      "observer": "live observation",
+      "measurements": "guest instructions",
+      "host": "Linux",
+      "seconds": 17.297178
+    },
+    {
+      "study": "stdlib-hash-storage-joined-clock",
+      "observer": "live observation",
+      "measurements": "elapsed time",
+      "host": "Linux",
+      "seconds": 15.383
+    },
+    {
+      "study": "ffmpeg-extractplanes-registered",
+      "observer": "live observation",
+      "measurements": "outputs and events",
+      "host": "Linux",
+      "seconds": 15.295463
+    },
+    {
+      "study": "ffmpeg-port-supercut",
+      "observer": "live observation",
+      "measurements": "guest instructions, artifact size",
+      "host": "Linux",
+      "seconds": 13.887
+    },
+    {
+      "study": "ffmpeg-port-dpx-rows",
+      "observer": "live observation",
+      "measurements": "elapsed time",
+      "host": "Linux",
+      "seconds": 12.187
+    },
+    {
+      "study": "stdlib-xatu-deque-relocation",
+      "observer": "live observation",
+      "measurements": "elapsed time, guest instructions, memory and allocation",
+      "host": "unspecified",
+      "seconds": 11.929905
+    },
+    {
+      "study": "ffmpeg-port-alias-pix-byte-fill",
+      "observer": "live observation",
+      "measurements": "elapsed time, guest instructions",
+      "host": "Linux",
+      "seconds": 11.25
+    },
+    {
+      "study": "core-family-policy-export-instructions",
+      "observer": "live observation",
+      "measurements": "guest instructions, artifact size, source accounting",
+      "host": "Linux",
+      "seconds": 11.070974
+    },
+    {
+      "study": "ffmpeg-port-smc-encoder",
+      "observer": "live observation",
+      "measurements": "elapsed time, guest instructions",
+      "host": "Linux",
+      "seconds": 11.061
+    },
+    {
+      "study": "stdlib-hash-set-directory-phases",
+      "observer": "live observation",
+      "measurements": "elapsed time",
+      "host": "Linux",
+      "seconds": 10.939236
+    },
+    {
+      "study": "ffmpeg-vp56-vector-instructions",
+      "observer": "live observation",
+      "measurements": "guest instructions",
+      "host": "Linux",
+      "seconds": 10.148103
+    },
+    {
+      "study": "vector-compact-guard-promotion",
+      "observer": "live observation",
+      "measurements": "elapsed time, memory and allocation",
+      "host": "Linux",
+      "seconds": 10.018
+    },
+    {
+      "study": "ffmpeg-mp3-demux-crc",
+      "observer": "live observation",
+      "measurements": "elapsed time",
+      "host": "Linux",
+      "seconds": 9.809576
+    },
+    {
+      "study": "stdlib-hash-set-bitmap-clear",
+      "observer": "live observation",
+      "measurements": "elapsed time",
+      "host": "Linux",
+      "seconds": 9.737045
+    },
+    {
+      "study": "ffmpeg-cabac-throughput",
+      "observer": "live observation",
+      "measurements": "elapsed time",
+      "host": "Linux",
+      "seconds": 9.636803
+    }
+  ],
+  "prepared_study_host_observer_seconds": {
+    "groups": 599,
+    "minimum": 0.136,
+    "median": 1.227,
+    "maximum": 17.297178
+  }
+}

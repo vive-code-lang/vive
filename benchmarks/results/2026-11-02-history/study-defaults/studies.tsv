@@ -1,0 +1,1176 @@
+study	ordinary_observer	measurements	outcome	host	setup	prepared_wall_s
+authoring-av1-value-ffi	live observation	source accounting	passed	Linux	setup unrecorded	
+authoring-provider-editor-context	live source accounting	source accounting	live source accounting	unspecified	setup unrecorded	
+authoring-signed-nintendo	live source accounting	source accounting	live source accounting	unspecified	setup unrecorded	
+authoring-six-check-control	live source accounting	source accounting	live source accounting	unspecified	setup unrecorded	
+authoring-staged-compiler	live observation	guest instructions, source accounting	passed	Linux	setup unrecorded	
+authoring-staged-results	live source accounting	source accounting	live source accounting	unspecified	setup unrecorded	
+authoring-wordtable-literals	live source accounting	source accounting	live source accounting	unspecified	setup unrecorded	
+avutil-audio-fifo-command	retained observation	elapsed time	retained observer	macOS	retained data	
+avutil-buffer-dispatch	retained observation	elapsed time	retained observer	macOS	retained data	
+avutil-buffer-lifetime	live observation	elapsed time	passed	Linux	prepared programs	1.202
+avutil-channel-command	retained observation	elapsed time	retained observer	macOS	retained data	
+avutil-channel-public	live observation	elapsed time	passed	Linux	prepared programs	1.427
+avutil-cli-audio-fifo	live observation	elapsed time	passed	Linux	prepared programs	1.811
+avutil-cli-buffer-mask	live observation	elapsed time	passed	Linux	prepared programs	2.185
+avutil-cli-channelmap	live observation	elapsed time	passed	Linux	prepared programs	1.678
+avutil-cli-frame-pool	live observation	elapsed time, artifact size	passed	Linux	prepared programs	6.433
+avutil-cli-sample-placement	live observation	elapsed time, artifact size	passed	Linux	prepared programs	1.95
+avutil-combined-frame-pool	live observation	elapsed time, artifact size	passed	Linux	prepared programs	2.63
+avutil-fifo-command	retained observation	elapsed time	retained observer	macOS	retained data	
+avutil-fifo-resident	live observation	elapsed time	passed	Linux	prepared programs	1.65
+avutil-frame-command	retained observation	elapsed time	retained observer	macOS	retained data	
+avutil-frame-stage	live observation	elapsed time	passed	Linux	prepared programs	1.483
+avutil-pool-callbacks	retained observation	elapsed time	retained observer	macOS	retained data	
+avutil-pool-linkage	live observation	elapsed time, artifact size	passed	Linux	prepared programs	1.769
+avutil-pool-stage	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	0.953
+avutil-rational-public	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.86
+avutil-sample-placement	retained observation	elapsed time, artifact size	retained observer	macOS	retained data	
+avutil-sample-public	live observation	elapsed time	passed	Linux	prepared programs	1.297
+bend-proof-erasure	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+core-aac-config-emission	live observation	source accounting	passed	Linux	setup unrecorded	
+core-activation-frame-cost	live observation	elapsed time, artifact size, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+core-activation-output-staging	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	setup unrecorded	
+core-affine-integer-fir	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-affine-swr-stream	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-backpointer-generated-moves	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+core-backptr-export	live observation	source accounting, memory and allocation	timed expected compiler refusal	Linux	prepared toolchain with program build	
+core-binary-search-bounds-controls	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-bounded-unary-bit-count-clock	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-byte-view-export-instructions	live observation	guest instructions, artifact size, source accounting	passed	Linux	setup unrecorded	
+core-cid-generated-value-binding	live observation	elapsed time, guest instructions, artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+core-cid-value-return	live observation	elapsed time, guest instructions, artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+core-clang-call-copies	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-collection-linked-text	live observation	artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+core-concrete-instance-traversal	live observation	guest instructions, artifact size, source accounting	timed compiler checks with refusals	Linux	prepared inputs with unrecorded client setup	
+core-contextual-private-calls	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-design-closed-jobs	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-dev-loop-foreign-parameters-abi	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-foreign-parameters-admission	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-foreign-slots-admission	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-foreign-slots-rename	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-png	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-record-declarations	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-record-fields	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-reference-memory-release	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-remaining	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-remaining-import	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-slice-instruction	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-worker-context-planning	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-dev-loop-worker-joined-emission	live observation	elapsed time	passed	Linux	setup and edit operation	
+core-ebml-shift-prototype-clock	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-ebml-shift-selection-clock	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-entry-span-compiler-rss	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-entry-span-frame-cursor-clocks	live observation	elapsed time, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+core-export-placement-objects	live observation	artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+core-export-placement-programs	live observation	artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+core-family-policy-export-instructions	live observation	guest instructions, artifact size, source accounting	passed	Linux	prepared programs	11.070974
+core-fifo-object-footprint	live observation	source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+core-fir-object-footprint	live observation	source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+core-fixed-load-compiler-rss	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-fixed-load-frame-cursor-clocks	live observation	elapsed time, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+core-flac-frame-emission	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+core-foreign-job-footprints	live observation	artifact size	passed	Linux	prepared programs	1.892
+core-foreign-parameter-exports	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-foreign-slot-exports	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-foreign-worker-exports	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	4.092019
+core-foreign-worker-products	live observation	memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+core-fork-protocol-size	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+core-integer-fir-mode-specialization	live observation	guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-internal-merge-refusal	live observation	elapsed time, guest instructions	timed expected runtime refusal	Linux	prepared inputs with unrecorded client setup	
+core-internal-merge-refusal	live observation	elapsed time, guest instructions	timed expected runtime refusal	macOS	setup unrecorded	
+core-issued-method-names	live observation	guest instructions, artifact size, source accounting	timed compiler checks with refusals	Linux	prepared inputs with unrecorded client setup	
+core-joined-record-parents	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-label-condition-exports	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	3.834265
+core-latm-writer-emission	live observation	source accounting	passed	Linux	setup unrecorded	
+core-literal-loop-call-exports	live observation	guest instructions, artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+core-loop-version-symbols	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+core-observed-program-footprints	live observation	artifact size	passed	Linux	prepared programs	0.626
+core-ordinary-bindings	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-owned-channel-field-projections	live observation	artifact size	passed	Linux	setup unrecorded	
+core-owned-channel-footprints	live observation	artifact size	passed	Linux	setup unrecorded	
+core-owner-iterator-branches	live observation	guest instructions	passed	Linux	setup unrecorded	
+core-page-cursor-c-mechanisms	live observation	elapsed time	passed	Linux	setup unrecorded	
+core-page-cursor-issuer-cost	live observation	guest instructions, source accounting	passed	Linux	setup unrecorded	
+core-page-cursor-media	live observation	elapsed time	passed	Linux	setup unrecorded	
+core-page-cursor-products	live observation	elapsed time	passed	Linux	setup unrecorded	
+core-page-cursor-source-forms	live observation	elapsed time	passed	Linux	setup unrecorded	
+core-pcm-layout-exports	live observation	elapsed time, source accounting	passed	Linux	prepared toolchain with program build	
+core-private-proc-compile	live observation	source accounting, memory and allocation	passed	Linux	prepared toolchain with program build	
+core-query-shape-footprints	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+core-rawformat-mux-archives	live observation	artifact size	passed	Linux	setup unrecorded	
+core-reachable-collector	live observation	elapsed time, artifact size	passed	unspecified	setup unrecorded	
+core-reachable-collector-footprints	live observation	artifact size	passed	unspecified	setup unrecorded	
+core-reachable-collector-instructions	live observation	guest instructions	passed	unspecified	setup unrecorded	
+core-record-export-footprint	live observation	source accounting, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+core-record-linked-worker-frames	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+core-record-native-fitted	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-record-regolith-callbacks	live observation	elapsed time, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+core-record-rust-thresholds	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-record-scan-instructions	live observation	guest instructions, hardware or stack samples	passed	Linux	prepared inputs with unrecorded client setup	
+core-recursive-disposal	live observation	memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+core-reference-calls	live observation	elapsed time	passed	Linux	prepared toolchain with program build	
+core-reference-disposer	live observation	elapsed time	passed	Linux	prepared toolchain with program build	
+core-reference-disposer-proofs	live observation	elapsed time, guest instructions, artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+core-reference-memory-execution	live observation	elapsed time, guest instructions	timed expected runtime refusal	Linux	prepared programs	6.5975
+core-reference-memory-exports	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-request-reply-products	live observation	artifact size	live artifact with runtime refusal	Linux	prepared toolchain with program build	
+core-resource-equation-exports	live observation	elapsed time, guest instructions	timed expected compiler refusal	Linux	prepared programs	4.879749
+core-return-slot-traversal	live observation	elapsed time, artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+core-rust-stride-geometry	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-scalar-input-compile	live observation	elapsed time, source accounting, memory and allocation	passed	Linux	prepared toolchain with program build	
+core-scalar-input-tokens	live source accounting	source accounting	live source accounting	Linux	prepared toolchain with program build	
+core-scoped-audio-historical-regrade	retained observation	elapsed time, guest instructions, source accounting	retained observer	Linux	retained data	
+core-scoped-audio-historical-regrade	retained observation	elapsed time, guest instructions, source accounting	retained observer	macOS	retained data	
+core-scoped-compiler-products	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+core-scoped-export-profile	live observation	guest instructions	live counter with compiler refusal	Linux	setup unrecorded	
+core-select-store-ffv1-v3	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-select-store-gray	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-select-store-issuer	live observation	guest instructions, source accounting	passed	Linux	prepared programs	3.377776
+core-sibling-read-export-clock	live observation	elapsed time, artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+core-source-method-disposal	live observation	guest instructions, artifact size, source accounting	timed compiler checks with refusals	Linux	prepared inputs with unrecorded client setup	
+core-specialized-frame-scanner	live observation	elapsed time, artifact size	passed	Linux	prepared programs	0.23
+core-srt-mux-archives	live observation	artifact size	passed	Linux	setup unrecorded	
+core-static-policy-size	live observation	source accounting	passed	unspecified	setup unrecorded	
+core-stereo-peak-vectorization	live observation	elapsed time	passed	Linux	setup unrecorded	
+core-typed-wire-delegation-products	live observation	outputs and events	passed	Linux	setup unrecorded	
+core-typed-wire-footprints	live observation	artifact size	passed	Linux	setup unrecorded	
+core-unread-cursor-relative-bounds	live observation	elapsed time	passed	Linux	prepared programs	0.366743
+core-unread-cursor-state-clocks	live observation	elapsed time, guest instructions, artifact size	passed	Linux	prepared programs	0.685828
+core-vector-countdown-lifecycles	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+core-volume-provider-symbols	live observation	source accounting	passed	Linux	prepared programs	0.491
+core-wire-choice-products	live observation	outputs and events	passed	Linux	setup unrecorded	
+core-word-narrow-worklist	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+core-word-narrow-worklist	live observation	elapsed time, guest instructions	passed	macOS	setup unrecorded	
+core-word-or-form	live observation	source accounting	passed	Linux	prepared toolchain with program build	
+core-worker-function-exports	live observation	elapsed time, guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-canonical-journal-reopen	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-cidtext-constructor	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-compact-ordering	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-compiler-exports	live observation	guest instructions, artifact size, source accounting	passed	Linux	setup unrecorded	
+defradb-counter-ffi	live and retained observation	elapsed time	live scalar with retained integration	Linux	setup unrecorded	
+defradb-counter-ffi-archive	live observation	artifact size, source accounting	passed	Linux	prepared programs	0.215
+defradb-counter-operand	live and retained observation	outputs and events	live scalar with retained integration	Linux	setup unrecorded	
+defradb-direct-host	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-direct-host-observers	live observation	outputs and events	passed	Linux	prepared programs	0.273
+defradb-diskann-distance-search	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-diskann-table-search	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-doc-fifo-component	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.277
+defradb-doc-fifo-query	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-docid-sha1-providers	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-document-blocks	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-filtered-prefix	live observation	memory and allocation	passed	Linux	setup unrecorded	
+defradb-first-plans	retained observation	elapsed time	retained observer	Linux	retained data	
+defradb-flat	retained observation	elapsed time	retained observer	macOS	retained data	
+defradb-full-matched-database-deployment-acceptance	unimplemented acceptance		unimplemented acceptance			
+defradb-genesis-codegen	live observation	guest instructions	passed	Linux	setup unrecorded	
+defradb-go-artifacts	retained observation	artifact size	retained observer	Linux	retained data	
+defradb-go-helpers	retained observation	outputs and events	retained observer	Linux	retained data	
+defradb-index-materialization	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-index-selector-allocations	live observation	memory and allocation	passed	Linux	setup unrecorded	
+defradb-index-selector-orders	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-kmeans-assignment	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-linked-query	retained observation	outputs and events	retained observer	Linux	retained data	
+defradb-linker-footprint	retained observation	elapsed time, artifact size	retained observer	Linux	retained data	
+defradb-natural-rest	live observation	outputs and events	passed	Linux	cold preparation included	
+defradb-node-lifecycle	retained observation	elapsed time, memory and allocation	retained observer	Linux	retained data	
+defradb-number-projection	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-numeric-control-elf	live observation	artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-original-cli-elf-symbols	live observation	artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-page-comparison	retained observation	elapsed time, artifact size	retained observer	macOS	retained data	
+defradb-physical-reopen	live observation	outputs and events	passed	Linux	setup unrecorded	
+defradb-postgres-grouped-response	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-postgres-having-loopback	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-postgres-having-splitter	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-pq-indexed-distances	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-pq-table-preparation	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-public-graphql	live observation	outputs and events	live api with expected rejection	Linux	setup unrecorded	
+defradb-query-node-linker	live observation	elapsed time, memory and allocation	passed	unspecified	setup unrecorded	
+defradb-query-node-shipping	live observation	memory and allocation	passed	unspecified	setup unrecorded	
+defradb-rank-state	live observation	outputs and events	passed	Linux	setup unrecorded	
+defradb-release-elf	live observation	artifact size	passed	Linux	setup unrecorded	
+defradb-retained-code	retained observation	outputs and events	retained observer	Linux	retained data	
+defradb-rust-artifacts	retained observation	artifact size	retained observer	Linux	retained data	
+defradb-rust-packing	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-scoped-word-update	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-server-startup	live observation	elapsed time, memory and allocation	passed	Linux	setup unrecorded	
+defradb-stored-identity-controls	live observation	guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-stored-requests	live observation	elapsed time	passed	Linux	setup unrecorded	
+defradb-stored-title-utf8	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+defradb-upstream-allocation	retained observation	memory and allocation	retained observer	Linux	retained data	
+defradb-upstream-planner	retained observation	elapsed time	retained observer	Linux	retained data	
+defradb-upstream-query	retained observation	elapsed time	retained observer	Linux	retained data	
+defradb-upstream-rss	retained observation	outputs and events	retained observer	Linux	retained data	
+defradb-upstream-sizes	retained observation	outputs and events	retained observer	Linux	retained data	
+defradb-upstream-startup-disk	retained observation	elapsed time	retained observer	Linux	retained data	
+defradb-vector-suite	retained observation	elapsed time	retained observer	Linux	retained data	
+defradb-warm-plans	retained observation	elapsed time	retained observer	Linux	retained data	
+ffmpeg-amr-command	live observation	elapsed time	passed	Linux	prepared programs	0.234916
+ffmpeg-amr-decode	live observation	elapsed time	passed	Linux	prepared programs	0.246624
+ffmpeg-amv-resample-events	live output check	elapsed time, guest instructions	passed	Linux	prepared programs	5.702827
+ffmpeg-asetnsamples-registered-instructions	live observation	guest instructions	passed	Linux	prepared programs	4.525091
+ffmpeg-aura2-controls	live observation	outputs and events	passed	unspecified	prepared programs	0.219898
+ffmpeg-authoring-av-source	live source accounting	outputs and events	live source accounting	macOS	setup unrecorded	
+ffmpeg-authoring-codec-source	live source accounting	outputs and events	live source accounting	macOS	setup unrecorded	
+ffmpeg-authoring-container-source	live source accounting	outputs and events	live source accounting	macOS	setup unrecorded	
+ffmpeg-authoring-encode	live and retained observation	source accounting	live grader with retained attempts	macOS	setup unrecorded	
+ffmpeg-authoring-hflip-row	live and retained observation	source accounting	live grader with retained attempts	macOS	setup unrecorded	
+ffmpeg-authoring-hflip-source	live source accounting	source accounting	live source accounting	macOS	setup unrecorded	
+ffmpeg-authoring-paeth	live and retained observation	source accounting	live grader with retained attempts	macOS	setup unrecorded	
+ffmpeg-authoring-parallel-source	live source accounting	source accounting	live source accounting	macOS	setup unrecorded	
+ffmpeg-authoring-pcm24	live and retained observation	source accounting	live grader with retained attempts	macOS	setup unrecorded	
+ffmpeg-authoring-recode	live and retained observation	elapsed time, source accounting	live grader with retained attempts	macOS	setup unrecorded	
+ffmpeg-authoring-recode-source	live source accounting	source accounting	live source accounting	macOS	setup unrecorded	
+ffmpeg-authoring-release-source	live source accounting	source accounting	source accounting with unavailable fields	Linux	prepared programs	1.029825
+ffmpeg-authoring-resource-forms	live source accounting	source accounting	live source accounting	macOS	setup unrecorded	
+ffmpeg-authoring-transcode	live and retained observation	source accounting	live grader with retained attempts	macOS	setup unrecorded	
+ffmpeg-av-recoder-linked-footprints	live observation	elapsed time, artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-av1-value-return	live observation	elapsed time, guest instructions, artifact size	passed	Linux	prepared programs	3.381508
+ffmpeg-avexpr-bitwise-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-avexpr-parser-instructions	live observation	guest instructions	live counter with parser refusals	Linux	setup unrecorded	
+ffmpeg-avfifo-copy-map-cli	live observation	elapsed time	passed	Linux	prepared programs	0.487781
+ffmpeg-avfifo-copy-map-original-blocks	retained observation	elapsed time	retained observer	Linux	retained data	
+ffmpeg-avfifo-copy-map-resident	live observation	elapsed time	passed	Linux	prepared programs	0.193875
+ffmpeg-avi-opendml-allocation	live observation	outputs and events	passed	macOS	prepared programs	1.48997
+ffmpeg-bmp-encoder-helper-instructions	live observation	guest instructions	passed	Linux	prepared programs	2.897699
+ffmpeg-bmp-registered-callbacks	live observation	guest instructions	passed	Linux	prepared programs	5.210303
+ffmpeg-bsf-chomp-marked-receive	live observation	guest instructions	passed	unspecified	setup unrecorded	
+ffmpeg-bsf-imx-linker-profiles	live observation	guest instructions	passed	unspecified	setup unrecorded	
+ffmpeg-bsf-imx-local-linkage	live observation	guest instructions	passed	unspecified	setup unrecorded	
+ffmpeg-bsf-imx-provider-composition	live observation	guest instructions	passed	unspecified	setup unrecorded	
+ffmpeg-cabac-pc-profile	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-cabac-throughput	live observation	elapsed time	passed	Linux	prepared programs	9.636803
+ffmpeg-cabac-unification	live observation	elapsed time	passed	Linux	prepared programs	1.158701
+ffmpeg-checksum-cohort	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-checksum-framecrc	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-checksum-framehash	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-checksum-framemd5	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-checksum-hash	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-checksum-md5	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-checksum-streamhash	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-combined-release-applications	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-combined-release-corrections	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-combined-release-registries	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-command-aiff	live observation	elapsed time	passed	macOS	prepared programs	0.453309
+ffmpeg-command-amr-format	live observation	elapsed time	passed	Linux	prepared programs	2.579892
+ffmpeg-command-amr-parser	live observation	elapsed time	passed	Linux	prepared programs	3.902235
+ffmpeg-command-audio	live observation	elapsed time	passed	macOS	prepared programs	0.420492
+ffmpeg-command-caf	live observation	elapsed time	passed	Linux	prepared programs	0.693
+ffmpeg-command-caf-variants	live observation	elapsed time	passed	Linux	prepared programs	2.418351
+ffmpeg-command-chomp	live observation	elapsed time	passed	macOS	prepared programs	0.551516
+ffmpeg-command-cyuv	live observation	elapsed time	passed	Linux	prepared programs	0.205
+ffmpeg-command-daud	live observation	elapsed time	passed	Linux	prepared programs	0.205
+ffmpeg-command-dump-extra	live observation	elapsed time	passed	macOS	prepared programs	0.389421
+ffmpeg-command-ffprobe	live observation	elapsed time	passed	macOS	prepared programs	0.470888
+ffmpeg-command-ffprobe-options	live observation	elapsed time	passed	Linux	prepared programs	1.108005
+ffmpeg-command-ffprobe-scalar	live observation	elapsed time	passed	Linux	prepared programs	0.188
+ffmpeg-command-ffprobe-stream	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	1.595838
+ffmpeg-command-ffv1	live observation	elapsed time	passed	macOS	prepared programs	0.747547
+ffmpeg-command-fieldorder	live observation	elapsed time	passed	Linux	prepared programs	0.209
+ffmpeg-command-flac	live observation	elapsed time	passed	macOS	prepared programs	0.582529
+ffmpeg-command-g711	live observation	elapsed time	passed	macOS	prepared programs	0.972835
+ffmpeg-command-h264	live observation	elapsed time	passed	macOS	prepared programs	0.601981
+ffmpeg-command-h264-annexb	live observation	elapsed time	passed	Linux	prepared programs	0.786256
+ffmpeg-command-h264-lossless	live observation	elapsed time	passed	macOS	prepared programs	0.582616
+ffmpeg-command-hevc-annexb	live observation	elapsed time	passed	Linux	prepared programs	0.732
+ffmpeg-command-hflip	live observation	elapsed time	passed	macOS	prepared programs	0.46546
+ffmpeg-command-ima	live observation	elapsed time	passed	macOS	prepared programs	0.427391
+ffmpeg-command-imx	live observation	elapsed time	passed	Linux	prepared programs	2.015267
+ffmpeg-command-indexed-mkv	live observation	elapsed time	passed	macOS	prepared programs	1.193636
+ffmpeg-command-jfif	live observation	elapsed time	passed	Linux	prepared programs	1.119085
+ffmpeg-command-linear-pcm	live observation	elapsed time	passed	Linux	prepared programs	1.682836
+ffmpeg-command-mjpega	live observation	elapsed time	passed	Linux	prepared programs	0.749392
+ffmpeg-command-mp3	live observation	elapsed time	passed	macOS	prepared programs	0.621059
+ffmpeg-command-mp3-synthesis	live observation	elapsed time	passed	Linux	prepared programs	2.850006
+ffmpeg-command-mp3-window	live observation	elapsed time	passed	Linux	prepared programs	5.209208
+ffmpeg-command-mpeg4-encode	live observation	elapsed time	passed	macOS	prepared programs	0.487824
+ffmpeg-command-mpeg4-unpack	live observation	elapsed time	passed	Linux	prepared programs	0.186
+ffmpeg-command-mszh-backptr	live observation	elapsed time	passed	Linux	prepared programs	1.177846
+ffmpeg-command-ogg-flac	live observation	elapsed time	passed	Linux	prepared programs	0.612
+ffmpeg-command-ogg-vorbis	live observation	elapsed time	passed	Linux	prepared programs	1.284
+ffmpeg-command-parallel	live observation	elapsed time	passed	macOS	prepared programs	0.570068
+ffmpeg-command-pcm-xor	live observation	elapsed time	passed	Linux	prepared programs	3.510634
+ffmpeg-command-pcm24	live observation	elapsed time	passed	macOS	prepared programs	0.52067
+ffmpeg-command-play	live observation	elapsed time	passed	macOS	prepared programs	9.289189
+ffmpeg-command-play-clock	live observation	elapsed time	passed	Linux	prepared programs	2.684
+ffmpeg-command-play-refresh	live observation	elapsed time	passed	Linux	prepared programs	2.691
+ffmpeg-command-png	live observation	elapsed time	passed	macOS	prepared programs	1.452468
+ffmpeg-command-qoi	live observation	elapsed time	passed	macOS	prepared programs	0.559721
+ffmpeg-command-qoi-resident	live observation	elapsed time	passed	macOS	prepared programs	2.702079
+ffmpeg-command-raw-pcm-read	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-command-raw-pcm-size	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-command-rawvideo	live observation	elapsed time	passed	Linux	prepared programs	0.204
+ffmpeg-command-resample	live observation	elapsed time	passed	macOS	prepared programs	0.417049
+ffmpeg-command-serial	live observation	elapsed time	passed	macOS	prepared programs	0.592748
+ffmpeg-command-transcode	live observation	elapsed time	passed	macOS	prepared programs	0.787231
+ffmpeg-command-transpose	live observation	elapsed time	passed	macOS	prepared programs	0.769538
+ffmpeg-command-vflip	live observation	elapsed time	passed	Linux	prepared programs	0.241
+ffmpeg-command-volume	live observation	elapsed time	passed	macOS	prepared programs	0.487028
+ffmpeg-command-vp8	live observation	elapsed time	passed	Linux	prepared programs	0.766
+ffmpeg-command-vvc-annexb	live observation	elapsed time	passed	Linux	prepared programs	0.805302
+ffmpeg-command-webp	live observation	elapsed time	passed	macOS	prepared programs	0.588415
+ffmpeg-cyuv-artifacts	live observation	outputs and events	passed	Linux	prepared programs	0.153159
+ffmpeg-exports-disc-forwarding	live observation	artifact size	passed	Linux	prepared programs	0.540163
+ffmpeg-exports-disc-literals	live observation	artifact size	passed	Linux	prepared programs	0.535521
+ffmpeg-exports-native-recoder	live source accounting	source accounting	live source accounting	macOS	prepared programs	0.252307
+ffmpeg-exports-recoder-unification	live observation	artifact size, source accounting	passed	Linux	setup unrecorded	
+ffmpeg-exports-resource-forms	live observation	artifact size, source accounting	passed	macOS	prepared programs	1.696231
+ffmpeg-exports-transcode-ergonomics	live observation	artifact size	unimplemented source forms with live products	macOS	prepared programs	1.927202
+ffmpeg-extractplanes-code-size	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-extractplanes-code-size	live output check	outputs and events	passed	Linux	prepared programs	0.7415
+ffmpeg-extractplanes-registered	live observation	outputs and events	passed	Linux	prepared programs	15.295463
+ffmpeg-fits-row-effects	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-flac-darwin-cycles	live observation	elapsed time, hardware or stack samples	passed	macOS	prepared programs	1.145913
+ffmpeg-flac-planner-avcodec	live observation	elapsed time, hardware or stack samples	passed	Linux	prepared programs	0.993
+ffmpeg-flac-planner-original-blocks	retained observation	elapsed time, hardware or stack samples	retained observer	Linux	retained data	
+ffmpeg-fourxm-classic-clock	live observation	outputs and events	passed	Linux	prepared programs	1.751884
+ffmpeg-fourxm-classic-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-fourxm-classic-original-fields	retained observation	artifact size	retained observer	Linux	retained data	
+ffmpeg-fourxm-copy-clock	live observation	outputs and events	passed	Linux	prepared programs	1.659114
+ffmpeg-fourxm-copy-instructions	live observation	guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-fourxm-predictive-instructions	live observation	guest instructions, artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-fourxm-predictor-distribution	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-fourxm-r41-clock	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-fourxm-source-clock	live observation	outputs and events	passed	Linux	prepared programs	2.876965
+ffmpeg-g711-avcodec-arithmetic	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	0.319
+ffmpeg-g711-avcodec-checked-map	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	0.286
+ffmpeg-g711-avcodec-map	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	0.279
+ffmpeg-g711-avcodec-original-blocks	retained observation	outputs and events	retained observer	Linux	retained data	
+ffmpeg-g711-avcodec-pc-samples	live observation	outputs and events	passed	macOS	prepared inputs with unrecorded client setup	
+ffmpeg-g711-avcodec-table	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	0.283
+ffmpeg-geq-alpha-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-geq-frame-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-geq-integral-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-geq-output-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-geq-pixels-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-geq-sampling-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-gif-unification-instructions	live observation	guest instructions	passed	Linux	prepared programs	3.438
+ffmpeg-h264-chroma-decoder	live observation	outputs and events	passed	Linux	prepared programs	1.171295
+ffmpeg-h264-idct-decoder	live observation	outputs and events	passed	Linux	prepared programs	1.064064
+ffmpeg-h264-idct-dispatch	live observation	outputs and events	passed	Linux	prepared programs	0.208767
+ffmpeg-h264-intra-chroma	live observation	elapsed time	passed	Linux	prepared programs	
+ffmpeg-h264-intra-filtered	live observation	elapsed time	passed	Linux	prepared programs	
+ffmpeg-h264-intra-lossless	live observation	elapsed time	passed	Linux	prepared programs	
+ffmpeg-h264-intra-luma16	live observation	elapsed time	passed	Linux	prepared programs	
+ffmpeg-h264-intra-spatial	live observation	elapsed time	passed	Linux	prepared programs	
+ffmpeg-h264-luma-decoder	live observation	outputs and events	passed	Linux	prepared programs	1.484795
+ffmpeg-h264-nal-workspace	live observation	outputs and events	passed	Linux	prepared programs	1.234527
+ffmpeg-h264-qpel-callbacks	live observation	outputs and events	passed	Linux	prepared programs	1.817182
+ffmpeg-h264-qpel-conformance	live observation	outputs and events	passed	Linux	prepared programs	1.855279
+ffmpeg-huffman-planner	live observation	outputs and events	passed	unspecified	prepared programs	0.459675
+ffmpeg-image2-macho-footprint	live observation	outputs and events	passed	macOS	prepared programs	8.158442
+ffmpeg-imagepipe-elf-footprint	live observation	artifact size	passed	Linux	prepared programs	0.798365
+ffmpeg-indexed-mkv-full-footprints	live observation	artifact size	passed	Linux	setup unrecorded	
+ffmpeg-jpeg-marker-scan	live observation	outputs and events	passed	Linux	prepared programs	2.059279
+ffmpeg-jpegls-elf-artifacts	live observation	outputs and events	passed	Linux	prepared programs	0.528847
+ffmpeg-jpegls-export-placement-clock	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-jpegls-golomb-artifacts	live observation	outputs and events	passed	Linux	prepared programs	0.341915
+ffmpeg-jpegls-golomb-products	live observation	outputs and events	passed	Linux	prepared programs	1.166629
+ffmpeg-jpegls-marker-scan	live observation	outputs and events	passed	Linux	prepared programs	1.656061
+ffmpeg-jpegls-sample-products	live observation	outputs and events	passed	Linux	prepared programs	1.126461
+ffmpeg-jpegls-state-products	live observation	outputs and events	passed	Linux	prepared programs	1.138255
+ffmpeg-mace-archive-members	live observation	artifact size	passed	Linux	prepared programs	0.388
+ffmpeg-mace-command	live observation	elapsed time, guest instructions, artifact size	passed	Linux	prepared programs	9.01402
+ffmpeg-masked-clamp-films	live observation	outputs and events	passed	Linux	prepared programs	0.167665
+ffmpeg-masked-clamp-frames	live observation	outputs and events	passed	Linux	prepared programs	0.151441
+ffmpeg-masked-clamp-width	live observation	outputs and events	passed	Linux	prepared programs	0.140245
+ffmpeg-masked-difference-films	live observation	outputs and events	passed	Linux	prepared programs	0.173568
+ffmpeg-masked-difference-frames	live observation	outputs and events	passed	unspecified	setup unrecorded	
+ffmpeg-masked-difference-frozen	live observation	guest instructions	passed	Linux	prepared programs	1.656378
+ffmpeg-masked-difference-instructions	live observation	guest instructions	passed	Linux	prepared programs	2.509
+ffmpeg-masked-difference-prefix	live observation	outputs and events	passed	Linux	prepared programs	0.825872
+ffmpeg-matroska-blocks	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-matroska-fifo	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-matroska-frames	live observation	elapsed time	passed	Linux	setup unrecorded	
+ffmpeg-mjpeg-cli-artifacts	live observation	outputs and events	passed	Linux	prepared programs	0.289892
+ffmpeg-mov-audio-index	live observation	elapsed time	passed	Linux	prepared programs	0.557482
+ffmpeg-mov-dispatcher-elf-footprint	live observation	artifact size	passed	Linux	prepared programs	0.495453
+ffmpeg-mov-helper-elf-footprint	live observation	artifact size	passed	Linux	prepared programs	0.46366
+ffmpeg-mp3-demux-content	live observation	elapsed time	passed	Linux	prepared programs	4.231312
+ffmpeg-mp3-demux-crc	live observation	elapsed time	passed	Linux	prepared programs	9.809576
+ffmpeg-mp3-demux-packet	live observation	elapsed time	passed	Linux	prepared programs	3.549866
+ffmpeg-mp3-demux-seek	live observation	elapsed time	passed	Linux	prepared programs	8.669565
+ffmpeg-n64-literal-calls	live observation	guest instructions, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-packed-lane-unaffected-exports	live observation	outputs and events	passed	Linux	prepared programs	2.0359
+ffmpeg-parser-fragments-ir	live observation	guest instructions	passed	Linux	prepared programs	3.606103
+ffmpeg-pcm-rechunk-command	live observation	elapsed time	passed	unspecified	setup unrecorded	
+ffmpeg-pcm24-registered-artifacts	live observation	artifact size	passed	Linux	prepared programs	0.181672
+ffmpeg-pcm24-resident-counted	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-pcm24-resident-frozen	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-pcm24-resident-memcpy	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-pcm24-resident-pair	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-png-encoder-workspace	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-png-registered-decoder	live observation	outputs and events	passed	Linux	prepared programs	2.981246
+ffmpeg-png-renderer-source-accounting	live source accounting	source accounting	live source accounting	Linux	prepared programs	0.534203
+ffmpeg-png-warm-inflate	live observation	outputs and events	passed	Linux	prepared programs	1.168553
+ffmpeg-png-window-command	live observation	outputs and events	passed	Linux	prepared programs	3.236465
+ffmpeg-png-window-raster	live observation	outputs and events	passed	Linux	prepared programs	2.610811
+ffmpeg-port-adelay	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	2.515
+ffmpeg-port-alias-pix	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	6.358
+ffmpeg-port-alias-pix-byte-fill	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	11.25
+ffmpeg-port-aptx	live observation	elapsed time	passed	Linux	prepared programs	1.487698
+ffmpeg-port-argo-cvg-packets	live observation	guest instructions	passed	Linux	prepared programs	1.125
+ffmpeg-port-asetrate	live observation	guest instructions	passed	Linux	prepared programs	2.378
+ffmpeg-port-audio-fades	live observation	elapsed time	passed	Linux	prepared programs	0.697
+ffmpeg-port-aura2	live observation	elapsed time	passed	Linux	prepared programs	0.231
+ffmpeg-port-av1-annexb-packets	live observation	elapsed time	passed	Linux	prepared programs	2.096
+ffmpeg-port-av1-format-probes	live observation	elapsed time	passed	Linux	prepared programs	1.267
+ffmpeg-port-av1-raw-packets	live observation	elapsed time	passed	Linux	prepared programs	2.079
+ffmpeg-port-av1-s8-s9-remux	live observation	elapsed time	passed	Linux	prepared programs	0.518
+ffmpeg-port-av1-s9-sequence	live observation	elapsed time	passed	Linux	prepared programs	0.47
+ffmpeg-port-av1-sequence-reader	live observation	elapsed time	passed	Linux	prepared programs	2.268
+ffmpeg-port-biquad-signed	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.776
+ffmpeg-port-blackframe	live observation	elapsed time	passed	Linux	prepared programs	0.228
+ffmpeg-port-bmp	live observation	elapsed time	passed	Linux	prepared programs	0.382
+ffmpeg-port-channelsplit	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	2.362
+ffmpeg-port-cljr-codec	live observation	elapsed time	passed	Linux	prepared programs	8.743
+ffmpeg-port-color-filters	live observation	elapsed time	passed	Linux	prepared programs	1.06
+ffmpeg-port-colorspectrum	live observation	guest instructions	passed	Linux	prepared programs	3.376
+ffmpeg-port-cyuv-films	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	1.684
+ffmpeg-port-cyuv-row-packing	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	3.467
+ffmpeg-port-cyuv-stride	live observation	elapsed time	passed	Linux	prepared programs	3.673
+ffmpeg-port-cyuv-stride-allocator	live observation	elapsed time	passed	Linux	prepared programs	7.533
+ffmpeg-port-cyuv-stride-paired	live observation	elapsed time	passed	Linux	prepared programs	3.017
+ffmpeg-port-dpx-rows	live observation	elapsed time	passed	Linux	prepared programs	12.187
+ffmpeg-port-dsd	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	prepared programs	3.02615
+ffmpeg-port-dvd-subtitle-callbacks	live observation	guest instructions	passed	Linux	prepared programs	4.259
+ffmpeg-port-fastaudio	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.532896
+ffmpeg-port-ffplay-callbacks	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	1.86
+ffmpeg-port-fits-controller	live observation	elapsed time	passed	Linux	prepared programs	1.661
+ffmpeg-port-fits-signed16	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.924
+ffmpeg-port-flac-fixed-order	live observation	elapsed time, guest instructions, artifact size, source accounting	passed	Linux	prepared programs	1.831044
+ffmpeg-port-fourxm	live observation	elapsed time	passed	Linux	prepared programs	0.863
+ffmpeg-port-fourxm-copy	live observation	outputs and events	passed	Linux	prepared programs	0.372
+ffmpeg-port-frame-metadata	live observation	elapsed time	passed	Linux	prepared programs	0.382
+ffmpeg-port-freezedetect	live observation	guest instructions	passed	Linux	prepared programs	2.436
+ffmpeg-port-g722	live observation	elapsed time	passed	Linux	prepared programs	0.481156
+ffmpeg-port-g726	live observation	elapsed time	passed	Linux	prepared programs	0.381334
+ffmpeg-port-g726-format	live observation	elapsed time	passed	Linux	prepared programs	0.394677
+ffmpeg-port-game-adpcm	live observation	elapsed time	passed	Linux	prepared programs	0.524667
+ffmpeg-port-gif-alpha	live observation	elapsed time	passed	Linux	prepared programs	0.705
+ffmpeg-port-gif-demux	live observation	elapsed time	passed	Linux	prepared programs	0.224
+ffmpeg-port-gif-images	live observation	elapsed time	passed	Linux	prepared programs	0.224
+ffmpeg-port-gif-lifecycle	live observation	elapsed time	passed	Linux	prepared programs	0.241
+ffmpeg-port-gif-lzw	live observation	elapsed time	passed	Linux	prepared programs	0.25
+ffmpeg-port-gif-mux	live observation	elapsed time	passed	Linux	prepared programs	0.612
+ffmpeg-port-gif-palette	live observation	elapsed time	passed	Linux	prepared programs	0.586
+ffmpeg-port-gif-parser	live observation	elapsed time	passed	Linux	prepared programs	0.235
+ffmpeg-port-gif-unification	live observation	elapsed time	passed	Linux	prepared programs	0.38
+ffmpeg-port-h264-deblock	live observation	outputs and events	passed	Linux	prepared programs	6.355
+ffmpeg-port-huffman-lengths	live observation	elapsed time	passed	Linux	prepared programs	1.721054
+ffmpeg-port-ircam	live observation	elapsed time	passed	Linux	prepared programs	0.398
+ffmpeg-port-loco-films	live observation	elapsed time	passed	Linux	prepared programs	4.125
+ffmpeg-port-loco-predictors	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	4.476
+ffmpeg-port-lumakey	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	2.466
+ffmpeg-port-mace-held	live observation	guest instructions	passed	Linux	prepared programs	7.797
+ffmpeg-port-masked-minmax	live observation	guest instructions	passed	Linux	prepared programs	2.43
+ffmpeg-port-mov-horizontal-fov	live observation	guest instructions	passed	Linux	prepared programs	1.89
+ffmpeg-port-mpeg-layers	live observation	elapsed time	passed	Linux	prepared programs	0.751266
+ffmpeg-port-mpegps-mux	live observation	guest instructions	passed	Linux	prepared programs	2.715
+ffmpeg-port-n64-vadpcm	live observation	elapsed time	passed	Linux	prepared programs	0.678944
+ffmpeg-port-negate	live observation	guest instructions	passed	Linux	prepared programs	3.091
+ffmpeg-port-netpbm-controller	live observation	elapsed time	passed	Linux	prepared programs	1.486
+ffmpeg-port-netpbm-endian-donor	live observation	elapsed time	passed	Linux	prepared programs	2.631
+ffmpeg-port-netpbm-endian-maps	live observation	elapsed time, artifact size	passed	Linux	prepared programs	2.679
+ffmpeg-port-nintendo-packet-dispatch	live observation	guest instructions	passed	Linux	prepared programs	2.569
+ffmpeg-port-nullsrc-graph	live observation	guest instructions	passed	Linux	prepared programs	1.51
+ffmpeg-port-parser-fragments	live observation	elapsed time	passed	Linux	prepared programs	3.152
+ffmpeg-port-pcx	live observation	elapsed time	passed	Linux	prepared programs	0.453191
+ffmpeg-port-prores-alpha	live observation	outputs and events	passed	Linux	prepared programs	2.615
+ffmpeg-port-prores-aw	live observation	outputs and events	passed	Linux	prepared programs	1.62
+ffmpeg-port-prores-dsp	live observation	outputs and events	passed	Linux	prepared programs	0.677
+ffmpeg-port-prores-family	live observation	outputs and events	passed	Linux	prepared programs	0.806
+ffmpeg-port-prores-frame	live observation	outputs and events	passed	Linux	prepared programs	0.418
+ffmpeg-port-prores-ks	live observation	outputs and events	passed	Linux	prepared programs	6.902
+ffmpeg-port-prores-staged-parser	live observation	outputs and events	passed	Linux	prepared programs	0.229
+ffmpeg-port-qoa-decoder	live observation	elapsed time	passed	Linux	prepared programs	1.313
+ffmpeg-port-rawcodec-row-strategies	live observation	elapsed time	passed	Linux	prepared programs	1.464
+ffmpeg-port-rawvideo-callback	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	prepared programs	6.821
+ffmpeg-port-rawvideo-encoder	live observation	elapsed time	passed	Linux	prepared programs	1.194
+ffmpeg-port-reverse-audio	live observation	elapsed time	passed	Linux	prepared programs	0.226
+ffmpeg-port-reverse-audio-guest	live observation	guest instructions	passed	Linux	prepared programs	1.786
+ffmpeg-port-rpza-encoder	live observation	elapsed time	passed	Linux	prepared programs	5.314
+ffmpeg-port-scdet	live observation	guest instructions	passed	Linux	prepared programs	3.259
+ffmpeg-port-sgi	live observation	elapsed time	passed	Linux	prepared programs	1.102
+ffmpeg-port-sgi-repeat	live observation	elapsed time	passed	Linux	prepared programs	1.862
+ffmpeg-port-shuffleframes	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.217
+ffmpeg-port-shuffleframes-guest	live observation	guest instructions	passed	Linux	prepared programs	1.552
+ffmpeg-port-shuffleframes-ownership	live observation	outputs and events	passed	Linux	prepared programs	0.176
+ffmpeg-port-silencedetect	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.565
+ffmpeg-port-smacker-audio	live observation	guest instructions	passed	Linux	prepared programs	2.143
+ffmpeg-port-smacker-index	live observation	guest instructions	passed	Linux	prepared programs	0.841
+ffmpeg-port-smc-encoder	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	11.061
+ffmpeg-port-software-overlay	live observation	elapsed time	passed	Linux	prepared programs	0.322
+ffmpeg-port-sox	live observation	elapsed time	passed	Linux	prepared programs	0.36
+ffmpeg-port-stack	live observation	elapsed time	passed	Linux	prepared programs	1.291
+ffmpeg-port-stream-specifiers	live observation	elapsed time	passed	Linux	prepared programs	0.679
+ffmpeg-port-subtitle-ass-ssa	live observation	guest instructions	passed	Linux	prepared programs	1.182
+ffmpeg-port-subtitle-html-lifetime	live observation	guest instructions	passed	Linux	prepared programs	2.247
+ffmpeg-port-subtitle-html-service	live observation	guest instructions	passed	Linux	prepared programs	1.244
+ffmpeg-port-subtitle-movtext-ambient	live observation	guest instructions	passed	Linux	prepared programs	1.428
+ffmpeg-port-subtitle-movtext-encoder	live observation	guest instructions	passed	Linux	prepared programs	1.42
+ffmpeg-port-subtitle-movtext-frame	live observation	guest instructions	passed	Linux	prepared programs	1.287
+ffmpeg-port-subtitle-movtext-render	live observation	guest instructions	passed	Linux	prepared programs	1.285
+ffmpeg-port-subtitle-movtext-tables	live observation	guest instructions	passed	Linux	prepared programs	1.267
+ffmpeg-port-subtitle-sami	live observation	guest instructions	passed	Linux	prepared programs	1.22
+ffmpeg-port-subtitle-srt-decimal	live observation	guest instructions	passed	Linux	prepared programs	0.764
+ffmpeg-port-subtitle-srt-decoder	live observation	guest instructions	passed	Linux	prepared programs	1.145
+ffmpeg-port-subtitle-srt-encoder	live observation	guest instructions	passed	Linux	prepared programs	1.35
+ffmpeg-port-subtitle-subrip-reader	live observation	guest instructions	passed	Linux	prepared programs	1.227
+ffmpeg-port-subtitle-subrip-render	live observation	guest instructions	passed	Linux	prepared programs	1.348
+ffmpeg-port-subtitle-webvtt	live observation	guest instructions	passed	Linux	prepared programs	1.452
+ffmpeg-port-sunrast	live observation	elapsed time	passed	Linux	prepared programs	1.543
+ffmpeg-port-sunrast-literals	live observation	elapsed time	passed	Linux	prepared programs	2.469
+ffmpeg-port-supercut	live observation	guest instructions, artifact size	passed	Linux	prepared programs	13.887
+ffmpeg-port-targa	live observation	elapsed time	passed	Linux	prepared programs	0.848
+ffmpeg-port-targa-bulk	live observation	elapsed time	passed	Linux	prepared programs	1.768
+ffmpeg-port-testsrc-graph	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.231
+ffmpeg-port-text-subtitles	live observation	elapsed time	passed	Linux	prepared programs	0.244
+ffmpeg-port-threshold	live observation	guest instructions	passed	Linux	prepared programs	3.89
+ffmpeg-port-tile	live observation	elapsed time	passed	Linux	prepared programs	0.335
+ffmpeg-port-untile	live observation	elapsed time	passed	Linux	prepared programs	0.378
+ffmpeg-port-v210	live observation	outputs and events	passed	Linux	prepared programs	3.121
+ffmpeg-port-vc3-decoder	live observation	outputs and events	passed	Linux	prepared programs	3.566
+ffmpeg-port-vc3-encoder	live observation	outputs and events	passed	Linux	prepared programs	1.039
+ffmpeg-port-vc3-packet-reader	live observation	outputs and events	passed	Linux	prepared programs	0.721
+ffmpeg-port-vc3-weights	live observation	outputs and events	passed	Linux	prepared programs	4.601
+ffmpeg-port-vcr1-byte-lowering	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	3.812
+ffmpeg-port-vcr1-compiler-carry	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	1.447
+ffmpeg-port-vcr1-decode	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	4.54
+ffmpeg-port-vcr1-four-row	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	9.507
+ffmpeg-port-vcr1-r38-row-controls	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	1.386
+ffmpeg-port-vima	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.539942
+ffmpeg-port-vividas-format	live observation	guest instructions, memory and allocation	passed	Linux	prepared programs	2.619
+ffmpeg-port-volumedetect	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.233
+ffmpeg-port-vp56-vector	live observation	outputs and events	passed	Linux	prepared programs	0.665
+ffmpeg-port-vp6	live observation	outputs and events	passed	Linux	prepared programs	0.801
+ffmpeg-port-vp6-diagonal	live observation	elapsed time	passed	Linux	prepared programs	0.821
+ffmpeg-port-vp9-initial-superframes	live observation	elapsed time	passed	Linux	prepared programs	0.272
+ffmpeg-port-vp9-parser	live observation	elapsed time	passed	Linux	prepared programs	0.557
+ffmpeg-port-vp9-reorder	live observation	elapsed time	passed	Linux	prepared programs	0.471
+ffmpeg-port-vp9-selected-superframes	live observation	elapsed time	passed	Linux	prepared programs	0.407
+ffmpeg-port-weighted-mask	live observation	guest instructions	passed	Linux	prepared programs	3.193
+ffmpeg-port-wnv1-readers	live observation	elapsed time	passed	Linux	prepared programs	6.636
+ffmpeg-port-wnv1-stripped	live observation	elapsed time	passed	Linux	prepared programs	4.627
+ffmpeg-port-xwd	live observation	elapsed time	passed	Linux	prepared programs	3.014
+ffmpeg-port-xwd-tight	live observation	elapsed time	passed	Linux	prepared programs	1.421
+ffmpeg-prores-staged-artifacts	live observation	source accounting	passed	Linux	prepared programs	1.904099
+ffmpeg-qtrle-held-frame-first	live observation	outputs and events	passed	Linux	prepared programs	1.615846
+ffmpeg-qtrle-held-frame-selected	live observation	outputs and events	passed	Linux	prepared programs	1.512377
+ffmpeg-recode-thread-overlap	live observation	elapsed time	passed	macOS	prepared programs	8.490829
+ffmpeg-registered-daud	live output check	elapsed time	passed	Linux	prepared programs	0.217462
+ffmpeg-registered-disc-pcm	live output check	elapsed time	passed	Linux	prepared programs	0.641115
+ffmpeg-registered-s302m	live output check	elapsed time	passed	Linux	prepared programs	0.317774
+ffmpeg-resident-volume	live output check	elapsed time	passed	Linux	prepared programs	0.288068
+ffmpeg-rgb10-owners	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-rgb10-registered	live observation	elapsed time, guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-rgb10-row-control	live observation	elapsed time, guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-rgb10-row-placement	live observation	elapsed time, guest instructions, artifact size	passed	Linux	setup unrecorded	
+ffmpeg-scc-lifetime	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-selected-fir	live output check	elapsed time	passed	Linux	prepared programs	0.222692
+ffmpeg-stack-guest-instructions	live observation	guest instructions	passed	Linux	prepared programs	17.297178
+ffmpeg-swr-simple-fill-clock	live observation	elapsed time	passed	Linux	prepared programs	0.485367
+ffmpeg-swscale-gray-wire	live observation	outputs and events	live qualification with native refusals	Linux	prepared programs	7.735431
+ffmpeg-swscale-monochrome-wire	live observation	elapsed time	live qualification with native refusals	Linux	prepared programs	2.723474
+ffmpeg-tile-guest-instructions	live observation	guest instructions	passed	Linux	prepared programs	7.25559
+ffmpeg-transpose-dispatch-footprints	live observation	artifact size	passed	macOS	prepared inputs with unrecorded client setup	
+ffmpeg-transpose-resident-dispatch	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-transpose-resident-initial	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-transpose-resident-maintained	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-transpose-tiles-maintained	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-transpose-tiles-residual-overlap	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-transpose-tiles-residual-quiet	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+ffmpeg-untile-guest-instructions	live observation	guest instructions	passed	Linux	prepared programs	8.943346
+ffmpeg-vc3-original-decoder	live observation	outputs and events	passed	Linux	prepared programs	2.5496
+ffmpeg-vc3-weight-clock	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-vc3-weight-fixed-address	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-volume-gain-copy-clocks	live observation	elapsed time	passed	macOS	prepared programs	0.491212
+ffmpeg-volume-loop-source-clock	live observation	elapsed time	passed	macOS	prepared programs	0.592082
+ffmpeg-volume-map-source-clock	live observation	elapsed time	passed	macOS	prepared programs	0.304338
+ffmpeg-volume-signed-source-clock	live observation	elapsed time	passed	macOS	prepared programs	0.455532
+ffmpeg-vp56-vector-instructions	live observation	guest instructions	passed	Linux	prepared programs	10.148103
+ffmpeg-vp6-callback-instructions	retained observation	guest instructions, artifact size	retained observer	Linux	retained data	
+ffmpeg-vp6-diagonal-dsp-clock	live observation	elapsed time	passed	Linux	prepared programs	0.464174
+ffmpeg-vp6-diagonal-dsp-instructions	live observation	guest instructions, artifact size	passed	Linux	prepared programs	2.7971
+ffmpeg-vp6-diagonal-original-clock	live observation	elapsed time	passed	Linux	prepared programs	1.446919
+ffmpeg-vp6-diagonal-original-instructions	live observation	guest instructions, artifact size	passed	Linux	prepared programs	1.633738
+ffmpeg-vp6-guest-instructions	live observation	outputs and events	passed	Linux	prepared programs	4.568932
+ffmpeg-vp6-header-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+ffmpeg-vp6-original-clock	live observation	outputs and events	passed	Linux	prepared programs	5.409426
+ffmpeg-vp8-coeff-artifacts	live observation	outputs and events	passed	Linux	prepared programs	0.158876
+ffmpeg-vp8-motion-profile	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-vp8-packed-profile	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-vp8-residual-profile	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-wave-info-ownership	live observation	artifact size, memory and allocation	passed	Linux	prepared programs	0.348911
+ffmpeg-wave-volume	live output check	elapsed time	passed	Linux	prepared programs	0.16522
+ffmpeg-wavpack-contextual	live output check	elapsed time	passed	Linux	prepared programs	1.15385
+ffmpeg-wavpack-decode-corpus	live output check	elapsed time	passed	Linux	prepared programs	2.252956
+ffmpeg-wavpack-dsd	live output check	elapsed time	passed	Linux	prepared programs	3.488196
+ffmpeg-wavpack-encoder-issuance	live output check	elapsed time, artifact size, source accounting	passed	Linux	prepared programs	1.618433
+ffmpeg-webp-predictor-profile	live observation	outputs and events	passed	Linux	setup unrecorded	
+ffmpeg-webp-prefix-profile	live observation	outputs and events	passed	Linux	setup unrecorded	
+flac-resident-encoder	live observation	elapsed time	passed	Linux	prepared programs	3.765485
+formats-ffmpeg-rational-arithmetic-and-timestamp-rescaling-in-matroska-paths	source-only conformance		source-only conformance			
+formats-matroska-demux-incremental-pipe-input-tracks-lacing-cues-and-seeking	source-only conformance		source-only conformance			
+formats-matroska-remux-packet-clocks-ownership-and-injected-i-o-failures	source-only conformance		source-only conformance			
+formats-registered-adts-dts-e-ac-3-core-and-mov-subtitle-text-filters	source-only conformance		source-only conformance			
+hash-borrowed-hash-lookup-after-independent-query-owner-release	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-cached-occupied-and-vacant-hash-map-entry-tickets	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-compact-set-growth-sparse-capacity-and-shuffled-queries	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-default-map-storage-instructions	live observation	guest instructions	passed	Linux	prepared programs	5.264031
+hash-default-set-rust-allocations	live observation	memory and allocation	passed	Linux	prepared programs	0.144272
+hash-default-set-storage-allocations	live observation	memory and allocation	passed	unspecified	prepared programs	1.48017
+hash-default-set-storage-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.974644
+hash-empty-reserved-table-destruction	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-full-and-partial-hash-drains-early-close-and-retained-refill	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-hash-map-retain-extract-mutate-and-early-close	live observation	elapsed time, guest instructions	passed	unspecified	prepared programs	2.209468
+hash-hash-reserve-shrink-and-no-op-capacity-requests	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-hash-set-replacement-displacement-and-spare-capacity	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-isolated-hash-clear-and-empty-clock-intervals	retained observation	elapsed time, memory and allocation	retained observer	macOS	retained data	
+hash-map-mut-instructions	live observation	guest instructions	passed	unspecified	prepared toolchain with program build	
+hash-map-mut-placement-clock	live observation	elapsed time	passed	unspecified	prepared toolchain with program build	
+hash-map-mut-resident-controls	live observation	guest instructions	passed	unspecified	prepared toolchain with program build	
+hash-map-mut-scan-policies	live observation	guest instructions	passed	unspecified	prepared toolchain with program build	
+hash-map-storage-phase-instructions	live observation	guest instructions	passed	Linux	prepared programs	2.297575
+hash-mutable-map-keys-values-and-value-only-visits	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-occupancy-capacity-instructions	live observation	guest instructions	passed	Linux	prepared programs	0.833
+hash-occupancy-early-home-clock	live observation	elapsed time	passed	Linux	prepared programs	0.173
+hash-occupancy-edit-instructions	live observation	guest instructions	passed	Linux	prepared programs	0.687
+hash-occupancy-fixed-heap	live observation	memory and allocation	passed	Linux	prepared programs	0.137
+hash-occupancy-frozen-operations	live observation	elapsed time	passed	Linux	prepared programs	0.289
+hash-occupancy-indexed-groups-clock	live observation	elapsed time	passed	Linux	prepared programs	0.187
+hash-occupancy-linked-groups-clock	live observation	elapsed time	passed	Linux	prepared programs	0.193
+hash-occupancy-linked-heap	live observation	memory and allocation	passed	Linux	prepared programs	0.137
+hash-occupancy-live-chain-clock	live observation	elapsed time	passed	Linux	prepared programs	0.185
+hash-occupancy-membership-instructions	live observation	guest instructions	passed	Linux	prepared programs	0.74
+hash-occupancy-occupancy-mask-clock	live observation	elapsed time	passed	Linux	prepared programs	0.181
+hash-occupancy-occupancy-mask-cxx-clock	live observation	elapsed time	passed	Linux	prepared programs	0.207
+hash-occupancy-outlined-scan-clock	live observation	elapsed time	passed	Linux	prepared programs	0.201
+hash-occupancy-pair-instructions	live observation	guest instructions	passed	Linux	prepared programs	0.603
+hash-occupancy-projection-instructions	live observation	guest instructions	passed	Linux	prepared programs	0.823
+hash-occupancy-reused-home-clock	live observation	elapsed time	passed	Linux	prepared programs	0.166
+hash-occupancy-shared-cursor-clock	live observation	elapsed time	passed	Linux	prepared programs	0.202
+hash-occupancy-shipping-operations	live observation	elapsed time	passed	Linux	prepared programs	0.286
+hash-occupancy-short-tail-clock	live observation	elapsed time	passed	Linux	prepared programs	0.205
+hash-owned-deque-map-and-set-lifecycles	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-owning-hash-set-union-intersection-and-difference	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-owning-map-filter-earlier-instructions	live observation	guest instructions	passed	Linux	prepared programs	2.595
+hash-policy-capacity-instructions	live observation	outputs and events	passed	Linux	prepared programs	1.006
+hash-policy-chain-order	live observation	outputs and events	passed	Linux	prepared programs	8.5824
+hash-policy-clang-instructions	live observation	outputs and events	passed	Linux	prepared programs	1.4651
+hash-policy-delivery-instructions	live observation	guest instructions	passed	Linux	prepared programs	5.813647
+hash-policy-dense-instructions	live observation	outputs and events	passed	Linux	prepared programs	1.8479
+hash-policy-e2-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.42135
+hash-policy-frozen-elapsed	live observation	elapsed time	passed	Linux	prepared programs	1.1603
+hash-policy-historical-elapsed	live observation	elapsed time	passed	Linux	prepared programs	0.6764
+hash-policy-initial-instructions	live observation	outputs and events	passed	Linux	prepared programs	0.9721
+hash-policy-precursor-chains-instructions	live observation	outputs and events	passed	Linux	prepared programs	3.8075
+hash-policy-precursor-grouped-instructions	live observation	outputs and events	passed	Linux	prepared programs	3.7866
+hash-policy-precursor-stable-instructions	live observation	outputs and events	passed	Linux	prepared programs	3.7845
+hash-policy-precursor-trial-17d-instructions	live observation	outputs and events	passed	Linux	prepared programs	3.7764
+hash-policy-unification-instructions	live observation	outputs and events	passed	Linux	prepared programs	2.6258
+hash-retaining-hash-backing-across-clear-and-refill	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-shared-and-consuming-map-traversal	retained observation	memory and allocation	retained observer	macOS	retained data	
+hash-shared-and-consuming-word-and-owning-hash-set-scans	retained observation	memory and allocation	retained observer	macOS	retained data	
+layout-index-proofs	live observation	elapsed time	passed	Linux	prepared toolchain with program build	
+layout-sharing-fold	live observation	elapsed time, artifact size	passed	Linux	prepared toolchain with program build	
+numeric-domain-artifacts	live observation	elapsed time	passed	Linux	prepared toolchain with program build	
+numeric-domain-widths	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-a-captured-identity-map-over-bytes	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-admit-consecutive-multiword-outputs-on-one-borrowed-view	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-affine-and-axpy-over-short-views	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+optimizer-balanced-and-tail-interleaving-across-two-input-views	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-batch-four-codec-exports-in-one-compiler-process	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-binary-search-over-a-shrinking-owner-span	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-borrowed-fixed-word-loads-and-result-admission	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-byte-slice-equality-and-early-mismatch	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-call-fanout-mixed-dead-chains-and-late-bank-cascades	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-callee-effects-invalidate-owner-bounds	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-caller-local-and-externally-called-checked-exports	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-carry-a-measured-span-through-a-checked-call	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-checked-address-arithmetic-at-32-and-64-bits	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-compaction-of-adjacent-equal-runs	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-compile-equality-and-inclusive-loop-header-controls	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-compiler-cost-as-join-count-and-fact-diversity-grow	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-complete-reference-requests-for-interleaving-and-stable-sorting	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-constant-byte-offsets-in-wav-png-and-md5	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-constant-edges-refusing-arms-and-channel-effects	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-contiguous-affine-and-axpy-lanes	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+optimizer-count-trailing-bits-in-a-wavpack-unary-run	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-discard-unreachable-edges-and-procedures-from-an-export	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-downstream-c-compilers	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-eliminate-transfers-across-owner-moves	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-end-to-end-export-cost-for-range-directed-indexed-algorithms	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-equal-width-byte-permutations-in-wave-pcm-layout-maps	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-export-schedules	live observation	elapsed time	passed	Linux	prepared inputs with unrecorded client setup	
+optimizer-fixed-byte-suffix-bounds-across-a-checked-view	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-fixed-width-endian-loads-and-stores	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-forward-a-saved-word-across-the-digest-loop	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-forward-owner-loads-through-scratch-and-invalidate-on-writes	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-full-checked-collection-lifetimes	live observation	memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+optimizer-guarded-finite-binary32-accumulation-over-views	live observation	guest instructions	passed	Linux	prepared toolchain with program build	
+optimizer-infer-minimum-span-extent-at-procedure-entry	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-inline-private-calls-to-small-counted-loops	live observation	guest instructions	passed	Linux	prepared inputs with unrecorded client setup	
+optimizer-integer-nanoseconds-to-nearest-even-binary64-ebml-bits	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-keep-scalar-call-loop-values-out-of-the-bank	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-late-scratch-reachability-across-joins-and-backedges	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-leading-and-trailing-zero-counts	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-linearity-of-a-gf-2-byte-fold	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-literal-branches-and-data-flow-joins	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-literal-owner-extent-join-and-loop-bounds	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-llvm-tail-vectorization-on-short-axpy-and-affine-rows	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+optimizer-lower-repeated-stores-with-a-counted-field-cursor	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-memory-reachability-and-forwarded-loads-at-joins	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-mixed-endian-strip-with-an-observable-short-second-input	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-named-call-bounds-distinct-roots-and-joins	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-narrow-private-rolling-word-workers-to-32-bits	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-nested-checked-calls-and-reverse-scratch-moves	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-ordinary-frame-and-copied-owner-comparison	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+optimizer-ordinary-owner-prefix-fold-and-copied-frame-boundary	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+optimizer-original-ordinary-collection-and-reserved-map-timing-cohorts	live observation	memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+optimizer-output-cursor-bounded-by-the-consumed-input	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-paired-native-comparisons-with-rotating-execution-order	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+optimizer-pass-planning-cost-with-multiple-callers	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-planning-range-proofs-across-independent-byte-scans	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-pointer-chase-with-observable-failure-prefix-state	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-preserve-observable-branches-across-silent-return-arms	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-preserve-source-control-flow-for-byte-copy-field-map-and-order-operations	live observation	outputs and events	passed	Linux	prepared programs	0.322
+optimizer-propagate-checked-index-ranges-across-a-word-table-walk	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-range-directed-split-and-refused-output-prefixes	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-range-dominated-byte-loads-writes-and-fills	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-remove-unreachable-word-bank-operations-transitively	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-replace-a-checked-buffer-descriptor	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-reserved-eight-lane-word-map-build-replace-and-erase	live observation	guest instructions, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+optimizer-run-of-bytes-below-an-ascii-threshold	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-shared-checked-worker-under-many-callers	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-shared-query-bodies-across-typed-layout-families	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-specialize-an-owned-loop-for-two-usable-extents	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-stable-merge-with-three-independently-shortened-inputs	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+optimizer-track-remaining-bytes-and-the-cursor-together	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-unsigned-lexicographic-ordering-of-real-defradb-keys	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-version-a-buffer-scan-on-the-entry-range	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-wave-layouts	live observation	elapsed time	passed	Linux	prepared programs	0.835
+optimizer-word-interleave-and-propagation-through-a-joined-index	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-word-rotations-and-boolean-circuits-in-sha	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+optimizer-wordwise-wavpack-unary-reader-and-bounded-word-narrowing	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+ordered-full-and-bounded-mutable-ordered-map-operation-clock	live observation	outputs and events	passed	unspecified	prepared toolchain with program build	
+ordered-linked-defradb-memorynodestore-prefix-iteration	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+ordered-mutable-ordered-iterators-ranges-and-owner-replacement	live observation	memory and allocation	passed	unspecified	prepared toolchain with program build	
+ordered-per-yield-ordered-set-size-hints-and-allocation-accounting	live observation	memory and allocation	passed	unspecified	prepared toolchain with program build	
+ordered-projected-key-and-value-clone-histories	live observation	guest instructions, memory and allocation	passed	unspecified	prepared toolchain with program build	
+ordered-recovered-entry-candidates-and-replacing-stored-set-keys	live observation	memory and allocation	passed	unspecified	prepared toolchain with program build	
+ordered-shared-iterator-clones-and-projected-map-keys-values	live observation	guest instructions, memory and allocation	passed	unspecified	prepared toolchain with program build	
+primitive-flac-md5	live observation	memory and allocation	passed	unspecified	prepared toolchain with program build	
+primitive-packed-lookup	live observation	memory and allocation	passed	unspecified	prepared toolchain with program build	
+primitive-packed-pairs	live observation	memory and allocation	passed	unspecified	prepared toolchain with program build	
+primitive-primitive-semantics	source-only conformance		source-only conformance			
+primitive-utf8-validation	live observation	memory and allocation	passed	unspecified	prepared toolchain with program build	
+prototype-native-arithmetic	live observation	elapsed time, artifact size	passed	Linux	prepared toolchain with program build	
+prototype-query-cache	live observation	elapsed time	passed	Linux	prepared toolchain with program build	
+prototype-wasm-arithmetic	live observation	elapsed time	passed	Linux	prepared toolchain with program build	
+queues-allocator-trim-threshold-during-asymmetric-heap-append	retained observation	memory and allocation	retained observer	macOS	retained data	
+queues-cloning-real-defradb-documents-into-the-slow-cursor-window	retained observation	outputs and events	retained observer	macOS	retained data	
+queues-defradb-slow-backward-cursor-in-full-query-servers	retained observation	artifact size	retained observer	macOS	retained data	
+queues-heap-append-backing-placement-and-geometric-reserve	retained observation	memory and allocation	retained observer	macOS	retained data	
+queues-occupancy-reads-flag-writes-and-allocation-layout-during-deque-growth	retained observation	memory and allocation	retained observer	macOS	retained data	
+queues-representing-occupied-cells-as-contiguous-runs	retained observation	memory and allocation	retained observer	macOS	retained data	
+queues-resource-aware-priority-ordering-in-append-bulk-and-online-heaps	retained observation	memory and allocation	retained observer	macOS	retained data	
+queues-splitting-raw-and-typed-entries-for-cloned-document-windows	retained observation	outputs and events	retained observer	macOS	retained data	
+read-span-nested-worker	live observation	memory and allocation	passed	unspecified	prepared toolchain with program build	
+runtime-borrow	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-boxed-instructions	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-btree-clear-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-btree-consuming-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-channels	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+runtime-choice-allocation	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-choice-scalar	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+runtime-cleanup	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+runtime-collections	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+runtime-deque-drain-instructions	live observation	guest instructions	passed	Linux	prepared toolchain with program build	
+runtime-deque-filter-instructions	live observation	guest instructions	passed	Linux	prepared toolchain with program build	
+runtime-deque-growth-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-descriptor-choice	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-fifo-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-foreign	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+runtime-foreign-buffers	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-handoff	live observation	outputs and events	passed	Linux	prepared programs	1.966
+runtime-handoff-size	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+runtime-hash-drain-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-hash-resize-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-hash-storage-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-hash-traversal-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-heap-traversal-instructions	live observation	guest instructions	passed	Linux	prepared toolchain with program build	
+runtime-host	live observation	outputs and events	passed	Linux	prepared programs	0.439
+runtime-host-events	live observation	elapsed time, memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-list-clear-instructions	live observation	guest instructions	passed	Linux	prepared toolchain with program build	
+runtime-map-entry-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-owned-collection-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-owned-collection-profile	live observation	hardware or stack samples	passed	Linux	prepared toolchain with program build	
+runtime-pipeline	live observation	outputs and events	passed	Linux	prepared programs	0.384
+runtime-resources	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-scalar-inputs	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+runtime-sequence-traversal-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-set-heap	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-slice-chunk-counters	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-slice-iterator-counters	live observation	guest instructions, memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-sparse-move	live observation	memory and allocation	passed	Linux	prepared toolchain with program build	
+runtime-vector-reverse-instructions	live observation	guest instructions	passed	Linux	prepared toolchain with program build	
+runtime-vector-traversal-instructions	live observation	guest instructions	passed	Linux	prepared toolchain with program build	
+runtime-walk	live observation	outputs and events	passed	Linux	prepared toolchain with program build	
+shared-iteration-frozen-lifecycle	live observation	elapsed time	passed	Linux	prepared programs	0.517
+shared-iteration-historical-lifecycle	live observation	elapsed time	passed	Linux	prepared programs	0.929
+shared-iteration-integrated-lifecycle	live observation	elapsed time	passed	Linux	prepared programs	0.5
+shared-iteration-map-cursor-control	live observation	elapsed time	passed	Linux	prepared programs	0.262
+slices-lexical-split-footprint	live observation	artifact size, source accounting	passed	Linux	prepared toolchain with program build	
+stdlib-allocation-borrowed-tree	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-btree-relations	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-btree-set-ranges	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-compact-finish	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-deque-index-shifts	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-deque-rotate	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-deque-search	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-deque-swap	live observation	memory and allocation	unsupported frozen instruction with live historical counts	Linux	setup unrecorded	
+stdlib-allocation-deque-transfer	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-deque-truncate	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-heap-drain	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-heap-storage	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-linked-list	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-order-statistics	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-ordered	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-ordered-entry	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-owned-vector	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-priority-algorithms	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-sequence-shrink	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-slice-match	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-vector-cursor-slice	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-vector-dedup	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-vector-drain	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-vector-search	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-vector-shifts	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-vector-transfer	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-allocation-vector-truncate	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-borrowed-clone-clock	live observation	elapsed time	passed	Linux	prepared programs	0.272
+stdlib-borrowed-ordered-removal-guest	live observation	guest instructions	passed	Linux	prepared programs	1.288
+stdlib-btree-adaptive-page-search	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-append-marked-instructions	live observation	guest instructions	passed	Linux	prepared programs	7.808
+stdlib-btree-dense-nodes	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-locality-page-search	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-online-page-intervals	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-promoted-median-clock	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.664
+stdlib-btree-recursive-boundary	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-recursive-equality	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-recursive-online	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-relation-initial-controls	live observation	elapsed time	passed	Linux	prepared programs	0.285
+stdlib-btree-relation-original-controls	live observation	elapsed time	passed	Linux	prepared programs	0.258
+stdlib-btree-relation-resident-queries	live observation	elapsed time	passed	Linux	prepared programs	0.263
+stdlib-btree-relation-skew-probe	live observation	elapsed time	passed	Linux	prepared programs	0.306
+stdlib-btree-relation-unification	live observation	elapsed time	passed	Linux	prepared programs	2.67
+stdlib-btree-relation-variants	live observation	elapsed time	passed	Linux	prepared programs	1.555
+stdlib-btree-scattered-page-search	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-spine-append-clock	live observation	elapsed time	passed	Linux	prepared programs	0.505
+stdlib-btree-subtree-cache-branches	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-btree-threaded-append-clock	live observation	elapsed time	passed	Linux	prepared programs	0.212
+stdlib-btree-word-search-counters	live observation	outputs and events	passed	Linux	setup unrecorded	
+stdlib-byte-suffix-bounds	live observation	guest instructions	passed	unspecified	prepared programs	1.818093
+stdlib-byte-suffix-instructions	live observation	guest instructions	passed	unspecified	prepared programs	3.239808
+stdlib-byte-suffix-loop	live observation	guest instructions	passed	unspecified	prepared programs	1.905841
+stdlib-c78-consuming-map-projection-instructions	live observation	guest instructions	passed	Linux	prepared programs	0.495729
+stdlib-c78-projected-owner-search	live observation	guest instructions	passed	Linux	prepared programs	0.725
+stdlib-cached-key-adaptive	live observation	elapsed time	passed	Linux	prepared programs	2.328
+stdlib-cached-key-clang	live observation	elapsed time	passed	Linux	prepared programs	1.341
+stdlib-cached-key-dense	live observation	elapsed time	passed	Linux	prepared programs	1.917
+stdlib-cached-key-locality	live observation	guest instructions	passed	unspecified	prepared programs	1.420899
+stdlib-cached-key-public-radix	live observation	elapsed time	passed	Linux	prepared programs	2.025
+stdlib-cached-key-radix	live observation	elapsed time	passed	Linux	prepared programs	1.791
+stdlib-cached-key-rust	live observation	elapsed time	passed	Linux	prepared programs	1.429
+stdlib-cached-sort-final-word-plans	live observation	guest instructions	passed	Linux	prepared programs	0.68889
+stdlib-cached-sort-integrated-word-plans	live observation	guest instructions	passed	Linux	prepared programs	0.686469
+stdlib-cached-suffix-source-marks	live observation	outputs and events	passed	unspecified	prepared programs	0.947325
+stdlib-child-reversal-owner-width-clock	live observation	elapsed time	passed	Linux	prepared programs	0.279
+stdlib-child-reversal-owners-clock	live observation	elapsed time	passed	Linux	prepared programs	0.271
+stdlib-child-reversal-source-marks	live observation	guest instructions	passed	Linux	prepared programs	1.446959
+stdlib-child-reversal-words-clock	live observation	elapsed time	passed	Linux	prepared programs	0.261
+stdlib-clone-from-slice-clock	live observation	elapsed time	passed	Linux	prepared programs	0.454
+stdlib-consuming-map-projection-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.587303
+stdlib-deque-contiguous-joined-marks	live observation	guest instructions	passed	Linux	prepared programs	0.516958
+stdlib-deque-contiguous-occupied-marks	live observation	guest instructions	passed	Linux	prepared programs	0.521743
+stdlib-deque-exact-reserve-guest	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-deque-growth-existing-clock	live observation	elapsed time	passed	unspecified	prepared programs	3.353765
+stdlib-deque-growth-transfer-clock	live observation	elapsed time	passed	unspecified	prepared programs	3.407354
+stdlib-deque-indexed-swap-clock	live observation	elapsed time	passed	Linux	prepared programs	2.851089
+stdlib-deque-legacy-growth-clock	live observation	elapsed time	passed	Linux	prepared programs	3.027199
+stdlib-deque-marked-contiguous	live observation	guest instructions	passed	unspecified	prepared programs	0.762095
+stdlib-deque-masked-chunks-clock	live observation	elapsed time	passed	Linux	prepared programs	3.82343
+stdlib-deque-matched-slide-helper-clock	live observation	elapsed time	passed	Linux	prepared programs	2.568219
+stdlib-deque-mut-cursor-marks	live observation	guest instructions	passed	Linux	prepared programs	0.508547
+stdlib-deque-mut-paired-run-marks	live observation	guest instructions	passed	Linux	prepared programs	0.507159
+stdlib-deque-original-source-marks	retained observation	guest instructions	retained observer	Linux	retained data	
+stdlib-deque-prepared-drain-clock	live observation	elapsed time, artifact size	passed	Linux	prepared programs	0.219
+stdlib-deque-projected-search	live observation	guest instructions	passed	unspecified	prepared programs	2.86124
+stdlib-deque-resident-range-clock	live observation	elapsed time	passed	Linux	prepared programs	3.28527
+stdlib-deque-resident-swap-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.105
+stdlib-deque-retain-aggregate-exchange	live observation	guest instructions	passed	Linux	prepared programs	1.524334
+stdlib-deque-retain-c79-control	live observation	guest instructions	passed	Linux	prepared programs	1.528493
+stdlib-deque-retain-current-exchange	live observation	guest instructions	passed	Linux	prepared programs	1.529305
+stdlib-deque-retain-current-original	live observation	guest instructions	passed	Linux	prepared programs	1.544217
+stdlib-deque-retain-direct-final	live observation	guest instructions	passed	Linux	prepared programs	1.546539
+stdlib-deque-retain-direct-first	live observation	guest instructions	passed	Linux	prepared programs	1.543095
+stdlib-deque-retain-direct-physical	live observation	guest instructions	passed	Linux	prepared programs	1.581999
+stdlib-deque-retain-sparse-exchange	live observation	guest instructions	passed	Linux	prepared programs	1.537416
+stdlib-deque-scalar-bulk-slide-clock	live observation	elapsed time	passed	Linux	prepared programs	2.534745
+stdlib-deque-search-anchored-clock	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	7.840047
+stdlib-deque-search-hoisted-clock	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	7.928162
+stdlib-deque-single-query-source-marks	live observation	outputs and events	passed	Linux	prepared programs	1.021607
+stdlib-deque-sparse-reserve-guest	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-deque-split-reserve-clock	live observation	elapsed time	passed	Linux	prepared programs	3.117872
+stdlib-deque-stable-removal-clock	live observation	elapsed time	passed	Linux	prepared programs	2.705475
+stdlib-deque-transfer-clock	live observation	elapsed time	passed	Linux	prepared programs	1.755799
+stdlib-deque-truncate-fixed-clock	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	2.20095
+stdlib-deque-truncate-layout-clock	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	prepared programs	2.061838
+stdlib-deque-truncate-runs-clock	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	4.036156
+stdlib-disjoint-range-reversal-clock	live observation	elapsed time	passed	Linux	prepared programs	0.244
+stdlib-fifo-capacity-original-processes	retained observation	memory and allocation	retained observer	Linux	retained data	
+stdlib-fifo-capacity-snapshots	live observation	memory and allocation	passed	unspecified	prepared programs	0.136
+stdlib-gapped-disjoint-ranges	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-hash-clear-occupied-search	live observation	elapsed time	passed	Linux	prepared programs	4.524975
+stdlib-hash-clear-sparse-bulk	live observation	elapsed time	passed	Linux	prepared programs	4.542448
+stdlib-hash-clear-word-four-arm	live observation	elapsed time	passed	Linux	prepared programs	7.00431
+stdlib-hash-clear-word-three-arm	live observation	elapsed time	passed	Linux	prepared programs	4.635154
+stdlib-hash-map-borrowed-removal-clock	live observation	elapsed time	passed	unspecified	prepared programs	0.210478
+stdlib-hash-map-borrowed-removal-instructions	live observation	guest instructions	passed	unspecified	prepared programs	0.765489
+stdlib-hash-set-bitmap-clear	live observation	elapsed time	passed	Linux	prepared programs	9.737045
+stdlib-hash-set-borrowed-removal-clock	live observation	elapsed time	passed	unspecified	prepared programs	0.205285
+stdlib-hash-set-borrowed-removal-instructions	live observation	guest instructions	passed	unspecified	prepared programs	0.738953
+stdlib-hash-set-directory-operations	live observation	elapsed time	passed	Linux	prepared programs	7.898336
+stdlib-hash-set-directory-phases	live observation	elapsed time	passed	Linux	prepared programs	10.939236
+stdlib-hash-storage-joined-clock	live observation	elapsed time	passed	Linux	prepared programs	15.383
+stdlib-heap-append-allocator-syscalls	live observation	outputs and events	passed	Linux	prepared programs	1.003671
+stdlib-heap-append-realloc-observations	live observation	memory and allocation	passed	Linux	prepared programs	2.748273
+stdlib-heap-iterator-frozen	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.537
+stdlib-heap-iterator-lifecycle-instructions	live observation	guest instructions	passed	unspecified	prepared programs	3.519536
+stdlib-indexed-chunk-rows	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-linked-extract-clocks	live observation	outputs and events	passed	Linux	prepared programs	0.185
+stdlib-linked-extract-instructions	live observation	outputs and events	passed	Linux	prepared programs	1.083
+stdlib-linked-list-clear-frozen	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.53
+stdlib-linked-list-clear-instructions	live observation	guest instructions	passed	unspecified	prepared programs	4.540474
+stdlib-mutable-adjacent-groups	live observation	elapsed time, guest instructions	passed	Linux	setup unrecorded	
+stdlib-mutable-chunk-short-boundary	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-mutable-disjoint-endpoints	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-mutable-one-sided-takes	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-mutable-predicate-splits	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-natural-order-source-marks	live observation	outputs and events	passed	Linux	prepared programs	1.368174
+stdlib-nested-rotation-instructions	live observation	elapsed time, guest instructions	passed	unspecified	prepared programs	0.513
+stdlib-object-deque-window	live observation	outputs and events	passed	unspecified	prepared programs	0.353233
+stdlib-object-vector-back	live observation	artifact size	passed	unspecified	prepared programs	0.324208
+stdlib-octet-append-alignment-instructions	live observation	guest instructions, memory and allocation	passed	Linux	prepared programs	1.140823
+stdlib-octet-append-instructions	live observation	guest instructions, memory and allocation	passed	Linux	prepared programs	3.034412
+stdlib-octet-map-history-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.089429
+stdlib-ordered-map-set-iterator-guest	live observation	guest instructions	passed	unspecified	prepared programs	0.905383
+stdlib-ordered-mutable-clocks	live observation	outputs and events	passed	Linux	prepared programs	0.186
+stdlib-ordered-partition-dedicated	live observation	elapsed time	passed	Linux	prepared programs	0.283
+stdlib-ordered-partition-selected	live observation	elapsed time	passed	Linux	prepared programs	0.488
+stdlib-ordered-partition-source-marks	live observation	guest instructions	passed	Linux	prepared programs	1.116468
+stdlib-ordered-projection-cpp	live observation	outputs and events	passed	Linux	prepared programs	0.159
+stdlib-ordered-projection-forward	live observation	outputs and events	passed	Linux	prepared programs	0.15
+stdlib-ordered-projection-phases-guest	live observation	guest instructions	passed	Linux	prepared programs	0.939
+stdlib-ordered-projection-range	live observation	outputs and events	passed	Linux	prepared programs	0.153
+stdlib-ordered-projection-whole-guest	live observation	guest instructions	passed	Linux	prepared programs	0.533
+stdlib-ordered-retain-advance-clock	live observation	elapsed time	passed	Linux	prepared programs	0.4681
+stdlib-ordered-retain-deferred-clock	live observation	elapsed time	passed	Linux	prepared programs	0.4397
+stdlib-ordered-retain-keep-profile	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	1.905
+stdlib-ordered-retain-source-grids	live observation	guest instructions	passed	Linux	prepared programs	1.337
+stdlib-ordered-retain-worker-interventions	live observation	guest instructions	passed	Linux	prepared programs	0.891
+stdlib-overlapping-scalar-copy-clock	live observation	elapsed time	passed	Linux	prepared programs	0.27
+stdlib-overlapping-word-copy-clock	live observation	elapsed time	passed	Linux	prepared programs	0.275
+stdlib-owned-stable-sort-direct	live observation	guest instructions	passed	Linux	prepared programs	2.808386
+stdlib-owned-stable-sort-indirect	live observation	guest instructions	passed	Linux	prepared programs	2.661309
+stdlib-owned-stable-sort-natural	live observation	guest instructions	passed	Linux	prepared programs	2.607494
+stdlib-prepared-allocation-deque-range	live observation	outputs and events	passed	unspecified	setup unrecorded	
+stdlib-prepared-allocation-slice-match	live observation	outputs and events	passed	unspecified	setup unrecorded	
+stdlib-prepared-allocation-slice-match-three-way	live observation	guest instructions	passed	unspecified	setup unrecorded	
+stdlib-prepared-clone-instructions	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-prepared-string-operations	live observation	guest instructions	passed	unspecified	prepared programs	0.879054
+stdlib-range-transform-checked-copy-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.889193
+stdlib-range-transform-scalar-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.86889
+stdlib-reversal-width-control-marks	live observation	guest instructions	passed	Linux	prepared programs	1.804552
+stdlib-scalar-vector-hybrid-instructions	live observation	guest instructions	passed	unspecified	prepared programs	2.075103
+stdlib-scalar-vector-release-instructions	live observation	guest instructions	passed	unspecified	prepared programs	2.551313
+stdlib-scoped-rank-comparator	live observation	outputs and events	passed	Linux	setup unrecorded	
+stdlib-scoped-rank-credit	live observation	outputs and events	passed	Linux	setup unrecorded	
+stdlib-scoped-rank-endpoint-scan	live observation	outputs and events	passed	Linux	setup unrecorded	
+stdlib-scoped-rank-partition	live observation	outputs and events	passed	Linux	setup unrecorded	
+stdlib-scoped-rank-pivot-release	live observation	outputs and events	passed	Linux	setup unrecorded	
+stdlib-scoped-rank-resample	live observation	outputs and events	passed	Linux	setup unrecorded	
+stdlib-scoped-sort-clock	live observation	elapsed time, guest instructions	passed	unspecified	setup unrecorded	
+stdlib-scoped-sort-orientation	live observation	elapsed time, guest instructions	passed	unspecified	setup unrecorded	
+stdlib-scoped-sort-owners	live observation	memory and allocation	passed	unspecified	setup unrecorded	
+stdlib-scoped-sort-triples	live observation	elapsed time, guest instructions	passed	unspecified	setup unrecorded	
+stdlib-sequence-resize-generic-instructions	live observation	guest instructions	passed	unspecified	prepared programs	2.704893
+stdlib-sequence-resize-owning-instructions	live observation	guest instructions	passed	unspecified	prepared programs	1.46119
+stdlib-sequence-resize-word-instructions	live observation	guest instructions	passed	unspecified	prepared programs	1.371604
+stdlib-shared-slice-endpoint-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.08
+stdlib-slice-chunk-position-clocks	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	prepared programs	0.290543
+stdlib-slice-clone-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.914709
+stdlib-slice-edit-marked-visits	live observation	guest instructions	passed	Linux	prepared programs	2.267
+stdlib-slice-edit-private-handler	live observation	guest instructions	passed	Linux	prepared programs	1.569
+stdlib-slice-fill-instructions	live observation	guest instructions	passed	Linux	prepared programs	2.61966
+stdlib-slice-iterator-clocks	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	prepared programs	0.297069
+stdlib-slice-match-edge-clock	live observation	elapsed time	passed	Linux	prepared programs	2.442853
+stdlib-slice-match-grouped-clock	live observation	elapsed time	passed	Linux	prepared programs	3.084418
+stdlib-slice-match-lifecycle-clock	live observation	elapsed time	passed	Linux	prepared programs	2.686364
+stdlib-slice-match-prepared-clock	live observation	elapsed time	passed	Linux	prepared programs	2.861184
+stdlib-slice-resident-values	live observation	elapsed time, memory and allocation	passed	unspecified	prepared programs	6.130094
+stdlib-slice-split-address-clock	live observation	elapsed time, guest instructions, artifact size	passed	Linux	prepared programs	0.193
+stdlib-slice-split-predicate-clock	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	0.306
+stdlib-slice-split-resident-modes	live observation	guest instructions	passed	Linux	prepared programs	1.657069
+stdlib-sort-successor-record	live observation	elapsed time	passed	unspecified	setup unrecorded	
+stdlib-sort-successor-stable	live observation	elapsed time	passed	unspecified	setup unrecorded	
+stdlib-split-equality-clang-clock	live observation	elapsed time, guest instructions	passed	unspecified	prepared programs	2.260105
+stdlib-split-equality-held-clock	live observation	elapsed time, guest instructions	passed	unspecified	prepared programs	2.273643
+stdlib-split-equality-prefix-clock	live observation	elapsed time, guest instructions	passed	unspecified	prepared programs	2.303728
+stdlib-split-equality-public-clock	live observation	elapsed time, guest instructions	passed	unspecified	prepared programs	2.276641
+stdlib-split-equality-resident-clock	live observation	elapsed time, guest instructions	passed	unspecified	prepared programs	2.27393
+stdlib-stable-fastpath-clock	live observation	elapsed time	passed	Linux	prepared programs	0.2321
+stdlib-stable-merge-clock	live observation	elapsed time	passed	Linux	prepared programs	0.2279
+stdlib-stable-ties-clock	live observation	elapsed time	passed	Linux	prepared programs	0.2598
+stdlib-structural-set-renderer-clock	live observation	elapsed time, artifact size, memory and allocation	passed	unspecified	prepared programs	0.604376
+stdlib-text-marked-counters	live observation	guest instructions	passed	Linux	setup unrecorded	
+stdlib-text-source-history	live observation	guest instructions, memory and allocation	passed	unspecified	prepared programs	1.047991
+stdlib-two-buffer-deque-clock	live observation	elapsed time	passed	unspecified	prepared programs	0.190227
+stdlib-two-buffer-deque-heap	live observation	memory and allocation	passed	Linux	prepared programs	0.175
+stdlib-utf8-borrowed-range-clocks	live observation	elapsed time	passed	Linux	prepared programs	0.177
+stdlib-utf8-borrowed-range-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.397
+stdlib-utf8-buffered-split-clock	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.225
+stdlib-utf8-fresh-search-clock	live observation	elapsed time, guest instructions	passed	Linux	prepared programs	0.213
+stdlib-utf8-iterator-clocks	live observation	elapsed time	passed	unspecified	prepared programs	0.255871
+stdlib-utf8-iterator-instructions	live observation	guest instructions	passed	unspecified	prepared programs	1.463947
+stdlib-utf8-marked-append-range	live observation	guest instructions	passed	Linux	prepared programs	0.7193
+stdlib-utf8-marked-cached-pattern	live observation	guest instructions	passed	Linux	prepared programs	1.1014
+stdlib-utf8-marked-find	live observation	guest instructions	passed	Linux	prepared programs	0.8366
+stdlib-utf8-marked-owner	live observation	guest instructions	passed	Linux	prepared programs	0.5341
+stdlib-utf8-marked-split	live observation	guest instructions	passed	Linux	prepared programs	0.8424
+stdlib-utf8-marked-word-buffer	live observation	guest instructions	passed	Linux	prepared programs	0.7696
+stdlib-utf8-owned-range-instructions	live observation	guest instructions	passed	Linux	prepared programs	1.407
+stdlib-utf8-range-replacement-clang	live observation	outputs and events	passed	Linux	setup unrecorded	
+stdlib-utf8-scalar-instructions	live observation	outputs and events	passed	unspecified	prepared programs	1.378
+stdlib-utf8-scalar-original-instructions	retained observation	outputs and events	retained observer	macOS	retained data	
+stdlib-vector-adjacent-predicate-instructions	live observation	guest instructions	passed	Linux	prepared programs	5.045
+stdlib-vector-clang-unique-paired-clock	live observation	elapsed time	passed	Linux	prepared programs	0.251
+stdlib-vector-clang-unique-production-clock	live observation	elapsed time	passed	Linux	prepared programs	0.262
+stdlib-vector-clang-unique-shared-clock	live observation	elapsed time	passed	Linux	prepared programs	0.256
+stdlib-vector-dedup-cursor-clock	live observation	elapsed time	passed	Linux	prepared programs	0.241
+stdlib-vector-dedup-rust-slp-clock	live observation	elapsed time	passed	Linux	prepared programs	0.182
+stdlib-vector-direct-edits	live observation	elapsed time	passed	Linux	prepared programs	0.8941
+stdlib-vector-extend-within-instructions	live observation	guest instructions	passed	unspecified	prepared programs	3.065983
+stdlib-vector-first-duplicate-clock	live observation	elapsed time	passed	Linux	prepared programs	0.349
+stdlib-vector-first-duplicate-instructions	live observation	guest instructions	passed	Linux	prepared programs	6.414
+stdlib-vector-keyed-dedup-instructions	live observation	guest instructions	passed	Linux	prepared programs	3.235
+stdlib-vector-mutable-predicate-instructions	live observation	guest instructions	passed	Linux	prepared programs	4.927
+stdlib-vector-readonly-clang-instructions	live observation	guest instructions	passed	Linux	prepared programs	4.077
+stdlib-vector-splice-3b8-marks	live observation	guest instructions	passed	Linux	prepared programs	1.534533
+stdlib-vector-splice-exchange-marks	live observation	guest instructions	passed	Linux	prepared programs	1.341965
+stdlib-vector-splice-f8-marks	live observation	guest instructions	passed	Linux	prepared programs	1.464534
+stdlib-vector-splice-original-marks	live observation	guest instructions	passed	Linux	prepared programs	1.404733
+stdlib-vector-splice-prepared-controls	live observation	guest instructions	passed	Linux	prepared programs	1.633766
+stdlib-vector-splice-single-drain-marks	live observation	guest instructions	passed	Linux	prepared programs	1.540474
+stdlib-word-generic-join-instructions	live observation	guest instructions	passed	Linux	prepared programs	3.968
+stdlib-word-join-placement	live observation	elapsed time, guest instructions	passed	Linux	setup unrecorded	
+stdlib-word-sort-current-median-marks	live observation	guest instructions	passed	Linux	prepared programs	0.44582
+stdlib-word-sort-oriented-marks	live observation	guest instructions	passed	Linux	prepared programs	0.472071
+stdlib-word-sort-relative-median-marks	live observation	guest instructions	passed	Linux	prepared programs	0.46504
+stdlib-word-sort-typed-adaptive-marks	live observation	guest instructions	passed	Linux	prepared programs	0.460684
+stdlib-word-sort-typed-median-marks	live observation	guest instructions	passed	Linux	prepared programs	0.479068
+stdlib-word-sort-typed-repair-marks	live observation	guest instructions	passed	Linux	prepared programs	0.471707
+stdlib-word-sort-typed-wide-marks	live observation	guest instructions	passed	Linux	prepared programs	0.45866
+stdlib-xatu-borrowed-map-remove	live observation	elapsed time, guest instructions, memory and allocation	timed expected compiler refusal	Linux	setup unrecorded	
+stdlib-xatu-default-hash-map	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	setup unrecorded	
+stdlib-xatu-default-hash-set	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	setup unrecorded	
+stdlib-xatu-deque-relocation	live observation	elapsed time, guest instructions, memory and allocation	passed	unspecified	prepared programs	11.929905
+stdlib-xatu-map-disposal	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-xatu-map-first-backing	live observation	guest instructions, memory and allocation	passed	Linux	setup unrecorded	
+stdlib-xatu-map-phases	live observation	elapsed time, guest instructions, memory and allocation	passed	Linux	setup unrecorded	
+stdlib-xatu-map-probe-geometry	live observation	memory and allocation	passed	Linux	setup unrecorded	
+stdlib-xatu-packed-tree-split	live observation	elapsed time, guest instructions	passed	Linux	setup unrecorded	
+stdlib-xatu-record-offsets	live observation	elapsed time, guest instructions	passed	Linux	setup unrecorded	
+stdlib-xatu-typed-rank-clock	live observation	elapsed time	passed	Linux	prepared programs	2.288
+surface-agent-receipts	retained observation	source accounting	retained observer	Linux	retained data	
+surface-authoring	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-av1	live observation	elapsed time, artifact size	passed	Linux	setup unrecorded	
+surface-av1-header-costs	live observation	elapsed time, artifact size, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+surface-byte-batch	live observation	elapsed time, artifact size	passed	Linux	setup unrecorded	
+surface-byte-spelling	source observation	source accounting	source only proposal	Linux	setup unrecorded	
+surface-call-sharing-artifacts	live observation	elapsed time, artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-collection-source-closures	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-context-delivery	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-conversion-guard-elf	live observation	source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-declaration-snapshot	live observation	elapsed time, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+surface-dispatch-command-resources	live observation	elapsed time, memory and allocation	passed	Linux	prepared inputs with unrecorded client setup	
+surface-early-editor-exchanges	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-edits	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-export-invocation-tokens	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-exports	live observation	elapsed time, source accounting	passed	Linux	setup unrecorded	
+surface-failure-policy-costs	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-frontend	live observation	elapsed time	passed	Linux	setup unrecorded	
+surface-inference	live observation	elapsed time, source accounting	passed	Linux	setup unrecorded	
+surface-layouts	live observation	elapsed time, artifact size	passed	Linux	setup unrecorded	
+surface-lazy-local-elf	live observation	source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-lexical-source-accounts	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-module-edits	live observation	elapsed time	passed	Linux	setup unrecorded	
+surface-module-forwarders	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-module-outcome-context	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-module-outcomes	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-named-peer-artifacts	live observation	source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-named-result-source	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-named-rust-peer-artifacts	live observation	outputs and events	passed	Linux	prepared inputs with unrecorded client setup	
+surface-nested-cleanup-source	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-nullary-artifacts	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-nullary-reconciled-artifacts	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-operation-context	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-operation-context-rows	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-operation-settlement	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-operation-source-histories	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-outcome-products	source observation	source accounting	source only proposal	Linux	setup unrecorded	
+surface-outcome-routing	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-output-slot-elf	live observation	source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-ownership-source-histories	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-provider	live observation	elapsed time, artifact size	passed	Linux	prepared programs	3.194
+surface-provider-declaration-size	live observation	artifact size	passed	Linux	prepared inputs with unrecorded client setup	
+surface-provider-edit-payloads	live source accounting	source accounting	live source accounting	Linux	prepared inputs with unrecorded client setup	
+surface-provider-edits	live observation	elapsed time	passed	Linux	prepared programs	
+surface-provider-scoped-source	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-public-export-artifacts	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-reader-loop-costs	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-reader-terminal-footprints	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-resource-forwarders	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-settlement-positional-source	live source accounting	source accounting	live source accounting	Linux	setup unrecorded	
+surface-slot-pressure	live observation	elapsed time, artifact size	passed	Linux	setup unrecorded	
+surface-stored-choice	source observation	source accounting	source only ineligible comparison	Linux	setup unrecorded	
+surface-temporary-word-elf	live observation	source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-temporary-word-footprints	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-terminal-drop-artifacts	live observation	artifact size, source accounting	passed	Linux	prepared inputs with unrecorded client setup	
+surface-terminal-sharing	live observation	elapsed time, artifact size	passed	Linux	cold preparation included	
+swscale-ffmpeg-nearest-bilinear-and-bicubic-resizing	live observation	outputs and events	passed	macOS	prepared programs	2.59629
+swscale-ffmpeg-nearest-bilinear-and-bicubic-resizing	live output check	outputs and events	comparison withheld by result check	Linux	prepared programs	
+swscale-ffmpeg-planar-yuv-and-rgb-conversions	live observation	outputs and events	passed	macOS	prepared programs	1.325113
+swscale-five-measured-stages-of-grayscale-resizing	live observation	outputs and events	passed	macOS	prepared programs	2.02496
+swscale-five-measured-stages-of-grayscale-resizing	live output check	outputs and events	comparison withheld by result check	Linux	prepared programs	
+swscale-generated-packed-map-loops-object-size-and-vectorization	live observation	outputs and events	passed	macOS	prepared programs	3.459559
+swscale-packed-ffmpeg-pixel-maps-and-rgb-block-tails	live observation	outputs and events	passed	macOS	prepared programs	3.929795
+swscale-packed-horizontal-gray-filter-and-frame-stage-costs	live observation	outputs and events	passed	macOS	prepared programs	2.550282
+swscale-packed-horizontal-gray-filter-and-frame-stage-costs	live output check	outputs and events	comparison withheld by result check	Linux	prepared programs	
+swscale-point-scaling-across-the-independent-chroma-grid	live observation	outputs and events	passed	macOS	prepared programs	2.895306
+swscale-point-scaling-across-the-independent-chroma-grid	live output check	outputs and events	comparison withheld by result check	Linux	prepared programs	
+vector-compact-guard-promotion	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	10.018
+vector-compact-guard-screen	live observation	elapsed time, memory and allocation	passed	Linux	prepared programs	7.646
+vectors-clone-region	live observation	guest instructions, memory and allocation	passed	unspecified	setup unrecorded	
+vectors-extend-region	live observation	guest instructions, memory and allocation	passed	unspecified	setup unrecorded	
+vectors-flatten-region	live observation	guest instructions, memory and allocation	passed	unspecified	setup unrecorded	
+vectors-octet-append-layouts	live observation	elapsed time, memory and allocation	passed	unspecified	setup unrecorded	
+vectors-octet-append-region	live observation	elapsed time, guest instructions, memory and allocation	passed	unspecified	setup unrecorded	
+vectors-octet-collections-region	live observation	elapsed time, guest instructions	passed	unspecified	setup unrecorded	
+vectors-octet-search-region	live observation	elapsed time, guest instructions	passed	unspecified	setup unrecorded	
+vectors-resize-region	live observation	guest instructions, memory and allocation	passed	unspecified	setup unrecorded	
+vectors-splice-region	live observation	guest instructions, memory and allocation	passed	unspecified	setup unrecorded	
+webp-lossless-predictor-throughput	live observation	outputs and events	passed	Linux	prepared programs	9.369672
+webp-lossless-prefix-throughput	live observation	outputs and events	passed	Linux	prepared programs	4.567033
+webp-lossless-transform-throughput	live observation	outputs and events	passed	Linux	prepared programs	0.413428
