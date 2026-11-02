@@ -1,0 +1,535 @@
+import storage
+
+private proc read_pair in left:bytes right:bytes index:word out?:word ok left right index out err left right index
+  locals a:word b:word
+  bytes.load a left index else fail
+  bytes.load b right index else fail
+  add out a b
+  return ok
+fail:
+  return err
+end
+
+private proc write_byte in dst:mutbytes index:word value:word mode:word ok = err =
+  bytes.store dst index value else fail
+  eq mode 2 -> crash done
+crash:
+  fault
+done:
+  return ok
+fail:
+  return err
+end
+
+proc exercise in left:bytes index:word out?:word dst:mutbytes right:bytes second:mutbytes value:word mode:word ok left index out dst right second value mode err left index dst right second value mode
+  locals a:word b:word v:word
+  eq mode 0 -> lengths copy
+lengths:
+  bytes.len a left
+  bytes.len b dst
+  add out a b
+  return ok
+copy:
+  call read_pair left left index a else fail
+  call read_pair left right index b else fail
+  call write_byte dst index value mode else fail
+  bytes.load v dst index else fail
+  bytes.store second index v else fail
+  shl a a 65
+  add a a b
+  add out a v
+  return ok
+fail:
+  return err
+end
+
+# The two readers share one backing region. The caller may write again on return.
+proc reborrow in dst:mutbytes index:word out?:word ok = out err =
+  call read_pair dst dst index out else refused
+  bytes.store dst index 42 else discard
+  return ok
+discard:
+  drop out
+refused:
+  return err
+end
+
+proc guarded_byte in src:bytes pos:word value?:word ok = value err =
+  locals n:word
+  bytes.len n src
+  lt pos n -> read absent
+read: bytes.load value src pos ?
+  return ok
+absent: set value 0
+  return ok
+end
+
+proc shared_refusal in src:bytes pos:word other:word value?:word ok = value err =
+  locals n:word first:word
+  bytes.len n src
+  lt pos n -> read absent
+read: bytes.load first src pos ?
+  bytes.load value src other ?
+  add value value first
+  return ok
+absent: set value 0
+  return ok
+end
+
+proc length_recovery in data:mutbytes ok = err =
+  locals length:word
+  bytes.len length data
+  eq 3 length -> accepted refused
+refused:
+  bytes.store data 0 41 ?
+  return err
+accepted:
+  return ok
+end
+
+proc above_two in data:bytes n?:word ok = n err =
+  locals length:word
+  bytes.len length data
+  lt 2 length ?
+  set n length
+  return ok
+end
+
+proc at_most_two in data:bytes n?:word ok = n err =
+  locals length:word
+  bytes.len length data
+  le length 2 ?
+  set n length
+  return ok
+end
+
+private proc second_length in first:bytes second:bytes n?:word ok = n err =
+  call above_two second n ?
+  return ok
+end
+
+proc forwarded in source:bytes other:bytes n?:word ok = n err =
+  call second_length other source n ?
+  return ok
+end
+
+proc recover_call in data:mutbytes n?:word ok = n err =
+  call above_two data n else repair
+  return ok
+repair:
+  bytes.store data 0 42 ?
+  return err
+end
+
+proc shorter_window in data:bytes n?:word ok = n err =
+  call at_most_two data[1,2] n ?
+  return ok
+end
+
+proc periodic_gather in data:bytes target:mutbytes start:word stop:word out?:word ok = out err =
+  locals i:word slot:word value:word sum:word
+  set i start
+  set sum 0
+loop:
+  lt i stop else finish
+  add i i 3
+  and slot 3 i
+  bytes.load value data slot ?
+  bytes.store target slot value ?
+  add sum sum value
+  jump loop
+finish:
+  set out sum
+  return ok
+end
+
+proc projected_join in data:bytes target:mutbytes stop:word bypass:word sum?:word ok = sum err =
+  locals i:word index:word value:word phase:word total:word
+  set i 0
+  set total 0
+loop:
+  lt i stop else finish
+  eq i bypass -> override project
+override:
+  set index 1000
+  jump read
+project:
+  shr index i 65
+read:
+  bytes.load value data index ?
+  bytes.store target i value ?
+  and phase i 1
+  add total total phase
+  add i i 1
+  jump loop
+finish:
+  set sum total
+  return ok
+end
+
+proc periodic_map in data:bytes target:mutbytes stop:word out?:word ok = out err =
+  locals i:word phase:word digit:word mapped:word
+  set i 0
+loop:
+  lt i stop else finish
+  and phase i 3
+  bytes.load digit data i ?
+  and digit digit 7
+  eq digit 7 -> alternate choose
+alternate:
+  set digit 13
+  jump low
+choose:
+  lt 3 digit -> high low
+high:
+  xor mapped 12 digit
+  jump joined
+low:
+  add mapped digit 80
+joined:
+  add mapped mapped phase
+  eq digit 2 else write
+  bytes.store target stop mapped ?
+write:
+  bytes.store target i mapped ?
+  add i i 1
+  jump loop
+finish:
+  set out i
+  return ok
+end
+
+# An alternate entry into the low arm can carry a value outside the lookup domain.
+proc mapped_bytes in data:bytes target:mutbytes skip:word ok = err =
+  locals i:word size:word digit:word value:word
+  set i 0
+  bytes.len size data
+  eq size 0 -> done body
+body:
+  bytes.load digit data i ?
+  and digit digit 7
+  eq i skip -> special choose
+special:
+  set digit 120
+  jump low
+choose:
+  le 3 digit -> high low
+high:
+  xor value digit 12
+  jump write
+low:
+  add value digit 80
+write:
+  bytes.store target i value ?
+  add i i 1
+  lt i size -> body done
+done:
+  return ok
+end
+
+# Only the comparison can enter a specialized path. The alternate entry uses
+# the wide arm directly, and the exit can change format before reentering.
+proc versioned_reads in data:bytes target:mutbytes format:word bounce:word stop:word ok = err =
+  locals i:word value:word adjacent:word other:word
+  set i 0
+  eq stop 0 -> done entry
+entry:
+  eq bounce 1 -> wide choose
+choose:
+  eq format 1 -> narrow wide
+narrow:
+  bytes.read value data i u16be ?
+  add adjacent i 1
+  bytes.read other data adjacent u16be ?
+  jump write
+wide:
+  bytes.read value data i u32le ?
+  add adjacent i 1
+  bytes.read other data adjacent u32le ?
+write:
+  xor value value other
+  and value value 255
+  bytes.store target i value ?
+  add i i 1
+  eq i bounce -> change next
+next:
+  lt i stop -> choose done
+done:
+  return ok
+change:
+  xor format format 1
+  lt i stop -> choose done
+end
+
+# An alternate entry can supply different offsets before the first lap.
+proc strided_pairs in a:bytes b:bytes out:mutbytes start:word row:word unit:word count:word bypass:word ok = err =
+  locals i:word scale:word xat:word yat:word x:word y:word
+  set i 0
+  eq count 0 -> done entry
+entry:
+  eq bypass 0 -> head alternate
+alternate:
+  set xat 1
+  set yat 3
+  jump format
+head:
+  mul scale i unit
+  add xat start scale
+  add yat row scale
+format:
+  eq unit 2 -> narrow wide
+narrow:
+  bytes.read x a xat u16be ?
+  bytes.read y b yat u16be ?
+  jump mix
+wide:
+  bytes.read x a xat u32le ?
+  bytes.read y b yat u32le ?
+mix:
+  xor x x y
+  and x x 255
+  bytes.store out i x ?
+  add i i 1
+  lt i count -> head done
+done:
+  return ok
+end
+
+proc cursor_windows in a:bytes b:bytes low:mutbytes words:mutbytes unit:word count:word ok = err =
+  locals i:word offset:word at:word bt:word x:word y:word value:word byte:word
+  set i 0
+  eq count 0 -> done head
+head:
+  mul offset i unit
+  add at 0 offset
+  add bt 1 offset
+  eq unit 2 -> narrow wide
+narrow:
+  bytes.read x a at u16le ?
+  bytes.read y b bt u16le ?
+  jump mix
+wide:
+  bytes.read x a at u32le ?
+  bytes.read y b bt u32le ?
+mix:
+  xor value x y
+  and byte value 255
+  bytes.store low i byte ?
+  bytes.write words i u16be value ?
+  add i i 1
+  lt i count -> head done
+done:
+  return ok
+end
+
+proc scaled_band in out:mutbytes adc:word sample:word bypass:word level?:word scaled?:word sign?:word ok = level scaled sign err =
+  locals field:word peak:word mask:word value:word
+  set field adc
+  set peak sample
+  set mask 0
+  eq bypass 0 -> convert compare
+convert:
+  and field adc 4095
+  shl field field 9
+  sext peak sample 16
+  shl peak peak 9
+  sar mask peak 63 64
+  xor peak mask peak
+  sub peak peak mask
+compare:
+  select.le value field peak field peak
+  shr value value 12
+  bytes.write out 0 u16le value ?
+  set level value
+  set scaled field
+  set sign mask
+  return ok
+end
+
+proc byte_digits in out:mutbytes val value:word seed:word inside:word ok = err =
+  locals count:word
+  set count seed
+  eq inside 0 -> head bump
+head:
+  eq value 0 -> done bump
+bump:
+  add count count 3
+  shr value value 72
+  jump head
+done:
+  bytes.store out 0 119 ?
+  bytes.write out 1 u64be count ?
+  return ok
+end
+
+proc accept_sample in value:word cap:word ok = err =
+  eq cap 99 -> faulting compare
+faulting:
+  eq value 4 -> crash accepted
+crash:
+  fault
+compare:
+  le value cap -> accepted refused
+accepted:
+  return ok
+refused:
+  return err
+end
+
+private proc write_tagged in src:bytes dst:mutbytes tags:mutbytes pos:word out:word mark:word val limit:word cap:word ok = err =
+  locals value:word low:word
+again:
+  bytes.read value src pos u16le ?
+  add pos pos 2
+  bytes.write dst out u16be value ?
+  add out out 2
+  call accept_sample value cap ?
+  and low value 255
+  bytes.store tags mark low ?
+  add mark mark 1
+  lt out limit -> again done
+done:
+  return ok
+end
+
+proc tagged_words in src:bytes dst:mutbytes tags:mutbytes val limit:word cap:word accepted?:word words?:word markers?:word ok = accepted words markers err =
+  locals pos:word out:word mark:word
+  set pos 0
+  set out 0
+  set mark 0
+  call write_tagged src dst tags pos out mark limit cap -> success refusal
+success:
+  set accepted 1
+  jump progress
+refusal:
+  set accepted 0
+progress:
+  set words out
+  set markers mark
+  return ok
+end
+
+proc clipped_write in out:mutbytes sample:word limit:word other:word ok = err =
+  locals cap:word value:word
+  and cap limit 255
+  select.lt value sample cap sample cap
+  bytes.store out 0 value ?
+  select.le cap cap sample cap sample
+  bytes.store out 1 cap ?
+  select.eq value sample cap other cap
+  bytes.store out 2 value ?
+  return ok
+end
+
+proc packed_words in out:mutbytes left:word right:word bypass:word width:word sum?:word lowx?:word lowy?:word high?:word ok = sum lowx lowy high err =
+  locals x:word y:word signs:word value:word
+  set x left
+  set y right
+  set signs bypass
+  eq width 4 -> four eight
+four:
+  eq bypass 0 -> begin4 mask4
+begin4:
+  xor signs x y
+mask4:
+  and signs signs 0x80808080
+  and x x 0x7f7f7f7f
+  and y y 0x7f7f7f7f
+  add value x y
+  xor value value signs
+  bytes.write out 0 u32le value ?
+  jump finish
+eight:
+  eq bypass 0 -> begin8 mask8
+begin8:
+  xor signs x y
+mask8:
+  and signs signs 0x8080808080808080
+  and x x 0x7f7f7f7f7f7f7f7f
+  and y y 0x7f7f7f7f7f7f7f7f
+  add value x y
+  xor value value signs
+  bytes.write out 0 u64le value ?
+finish:
+  set sum value
+  set lowx x
+  set lowy y
+  set high signs
+  return ok
+end
+
+proc projected_samples in data:bytes target:mutbytes start:word stop:word total?:word ok = total err =
+  locals i:word at:word phase:word value:word sum:word
+  set i start
+  set sum 0
+loop:
+  lt i stop else finish
+  shr at i 65
+  bytes.load value data at ?
+  and phase i 3
+  add value value phase
+  bytes.store target i value ?
+  add sum sum value
+  add i i 3
+  jump loop
+finish:
+  set total sum
+  return ok
+end
+
+proc projected_limit in data:bytes target:mutbytes stop:word cap:word out?:word ok = out err =
+  locals i:word at:word phase:word value:word limit:word
+  set i 0
+  bytes.len limit data
+  eq cap 0 -> loop override
+override:
+  set limit cap
+loop:
+  lt i stop else finish
+  shr at i 65
+  bytes.load value data at ?
+  add at at 1
+  le limit at -> high low
+high:
+  xor value value 99
+  jump write
+low:
+  add value value 1
+write:
+  and phase i 3
+  add value value phase
+  bytes.store target i value ?
+  add i i 3
+  jump loop
+finish:
+  set out i
+  return ok
+end
+
+proc projected_bypass in data:bytes target:mutbytes stop:word skip:word ok = err =
+  locals i:word at:word value:word phase:word limit:word
+  set i 0
+  bytes.len limit data
+loop:
+  lt i stop else done
+  set value 42
+  eq i skip -> bypass read
+bypass:
+  set at 999
+  jump test
+read:
+  shr at i 1
+  bytes.load value data at ?
+  add at at 1
+test:
+  lt at limit else write
+  add value value 100
+write:
+  and phase i 3
+  add value value phase
+  bytes.store target i value ?
+  add i i 3
+  jump loop
+done:
+  return ok
+end

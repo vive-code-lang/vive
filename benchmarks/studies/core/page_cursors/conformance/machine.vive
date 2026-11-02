@@ -1,0 +1,129 @@
+import storage
+
+proc accept_tag in cap:word tag:word ok = err =
+  le tag cap -> accepted refused
+accepted:
+  return ok
+refused:
+  return err
+end
+
+proc copy_0 in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u16le ?
+  add start start 2
+  bytes.write dst output u16le tag ?
+  add output output 2
+  bytes.read payload src start u32be ?
+  add start start 4
+  call accept_tag cap tag ?
+  bytes.write dst output u32le payload ?
+  add output output 4
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc copy_1 in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u8 ?
+  add start start 1
+  bytes.write dst output u8 tag ?
+  add output output 1
+  bytes.read payload src start u16le ?
+  add start start 2
+  call accept_tag cap tag ?
+  bytes.write dst output u16be payload ?
+  add output output 2
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc copy_2 in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u32le ?
+  add start start 4
+  bytes.write dst output u32be tag ?
+  add output output 4
+  bytes.read payload src start u8 ?
+  add start start 1
+  call accept_tag cap tag ?
+  bytes.write dst output u8 payload ?
+  add output output 1
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc copy_3 in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u32be ?
+  add start start 4
+  bytes.write dst output u32le tag ?
+  add output output 4
+  bytes.read payload src start u32le ?
+  add start start 4
+  call accept_tag cap tag ?
+  bytes.write dst output u32be payload ?
+  add output output 4
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc copy_4 in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u16be ?
+  add start start 2
+  bytes.write dst output u16le tag ?
+  add output output 2
+  bytes.read payload src start u64be ?
+  add start start 8
+  call accept_tag cap tag ?
+  bytes.write dst output u64le payload ?
+  add output output 8
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc copy_5 in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u64le ?
+  add start start 8
+  bytes.write dst output u64be tag ?
+  add output output 8
+  bytes.read payload src start u64be ?
+  add start start 8
+  call accept_tag cap tag ?
+  bytes.write dst output u64le payload ?
+  add output output 8
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end

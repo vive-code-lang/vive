@@ -1,0 +1,217 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../avutil/decoder_planes.vive
+
+# Each four-row band holds four starting values, one byte per first-row
+# pixel and a half-byte per pixel for each of the next three rows.
+proc vcr1_shape in width:word height:word size?:word cw?:word ch?:word ok = size cw ch err =
+  locals remainder:word area:word needed:word
+  le width 0x7fffffff ?
+  le height 0x7fffffff ?
+  and remainder width 7
+  eq remainder 0 ?
+  and remainder height 3
+  eq remainder 0 ?
+  shr area width 3
+  mul area area height
+  mul needed area 5
+  add needed needed height
+  add needed needed 32
+  le needed 0x7fffffff ?
+  set size needed
+  shr cw width 2
+  shr ch height 2
+  return ok
+end
+
+# An incomplete packet has its own AVCodec error and diagnostic. An
+# overdeclared AVBufferRef cannot supply the bytes claimed by the packet.
+proc vcr1_packet in width:word height:word packet_size:word available:word size?:word cw?:word ch?:word short_packet?:word ok = size cw ch short_packet err =
+  locals total?:word chroma_width?:word chroma_height?:word short:word
+  call vcr1_shape width height total chroma_width chroma_height ?
+  set short 1
+  lt packet_size 0x8000000000000000 else done
+  le total packet_size else done
+  le packet_size available ?
+  set short 0
+done:
+  set size total
+  set cw chroma_width
+  set ch chroma_height
+  set short_packet short
+  return ok
+end
+
+# Four consecutive luma rows share one YUV410 chroma row.
+proc vcr1_chroma_row in row:word chroma_rows:word chroma?:word ok = chroma err =
+  locals index:word
+  shr index row 2
+  lt index chroma_rows ?
+  set chroma index
+  return ok
+end
+
+proc vcr1_plane in extent:word offset:word pitch:word width:word rows:word base:word packet:word readable:word low?:word step?:word ok = low step err =
+  call decoder_writable_plane extent offset pitch width rows base packet readable low step ?
+  return ok
+end
+
+proc vcr1_disjoint in left:word lwidth:word lrows:word lstep:word right:word rwidth:word rrows:word rstep:word ok = err =
+  locals relation?:word
+  call byte_rows_relation left lwidth lrows lstep right rwidth rrows rstep relation ?
+  lt relation 2 ?
+  return ok
+end
+
+# Each compressed byte names two successive luma deltas. Store their prefix
+# sums in separate 16-bit lanes once per packet.
+proc vcr1_pairs in src:bytes pairs:mutbytes ok = err =
+  locals length:word code:word low:word high:word first:word second:word entry:word
+  bytes.len length src
+  le 32 length ?
+  bytes.len length pairs
+  eq length 1024 ?
+  set code 0
+pair:
+  and low code 15
+  shl low low 1
+  shr high code 4
+  shl high high 1
+  bytes.load first src low ?
+  bytes.load second src high ?
+  add second second first
+  shl second second 16
+  or entry first second
+  shl low code 2
+  bytes.write pairs low u32le entry ?
+  add code code 1
+  lt code 256 -> pair done
+done:
+  return ok
+end
+
+private proc vcr1_pair in pairs:bytes code:word value?:word ok = value err =
+  locals at:word
+  and at code 255
+  shl at at 2
+  bytes.read value pairs at u32le ?
+  return ok
+end
+
+# Each lane stays below 1,276. Adding the previous pixel to every lane
+# therefore cannot carry into the next lane. Publish the low byte of each.
+private proc vcr1_four in pairs:bytes codes:word prior:word pixels?:word last?:word ok = pixels last err =
+  locals low?:word high?:word step:word lanes:word part:word
+  call vcr1_pair pairs codes low ?
+  shr codes codes 8
+  call vcr1_pair pairs codes high ?
+  shr step low 16
+  # The following group depends only on these two pair totals.
+  shr last high 16
+  add last last step
+  add last last prior
+  and last last 255
+  mul step step 0x10001
+  add high high step
+  shl high high 32
+  or lanes low high
+  drop low
+  drop high
+  mul prior prior 0x1000100010001
+  add lanes lanes prior
+  and lanes lanes 0x00ff00ff00ff00ff
+  shr part lanes 8
+  or lanes lanes part
+  and lanes lanes 0x0000ffff0000ffff
+  shr part lanes 16
+  or pixels lanes part
+  and pixels pixels 0xffffffff
+  return ok
+end
+
+# A borrowed view contains one active row. Disjoint interleaved planes can
+# share the same frame allocation, and the compressed packet can live in a gap.
+proc vcr1_row in src:bytes pairs:bytes y:mutbytes cb:mutbytes cr:mutbytes row:word width:word ok = err =
+  locals delta?:word pixels?:word last?:word n:word cw:word band:word half:word pitch:word phase:word at:word x:word cbpos:word running:word packed:word codes:word part:word sample:word
+  lt 0 width ?
+  le width 0x7fffffff ?
+  le row 0x7fffffff ?
+  and part width 7
+  eq part 0 ?
+  bytes.len n pairs
+  eq n 1024 ?
+  bytes.len n y
+  eq n width ?
+  shr cw width 2
+  bytes.len n cb
+  eq n cw ?
+  bytes.len n cr
+  eq n cw ?
+  shr half width 1
+  mul pitch half 5
+  add pitch pitch 4
+  shr band row 2
+  mul at band pitch
+  add at at 32
+  and phase row 3
+  add part at phase
+  bytes.load running src part ?
+  add at at 4
+  eq phase 0 -> begin later_row
+later_row:
+  sub part phase 1
+  mul part part half
+  add at at part
+  add at at width
+begin:
+  # The first delta cancels: every row begins at the band's stored origin.
+  add part at 2
+  bytes.load sample src part ?
+  call vcr1_pair pairs sample delta ?
+  and delta delta 255
+  sub running running delta
+  and running running 255
+  drop delta
+  set x 0
+  set cbpos 0
+  eq phase 0 -> color luma
+color:
+  bytes.read packed src at u32le ?
+  add at at 4
+  shr codes packed 16
+  and codes codes 255
+  and part packed 255
+  shl part part 8
+  or codes codes part
+  shr sample packed 24
+  bytes.store cb cbpos sample ?
+  shr sample packed 8
+  and sample sample 255
+  bytes.store cr cbpos sample ?
+  add cbpos cbpos 1
+  call vcr1_four pairs codes running pixels last ?
+  bytes.write y x u32le pixels ?
+  add x x 4
+  set running last
+  drop pixels
+  drop last
+  lt x width -> color done
+luma:
+  bytes.read packed src at u32le ?
+  add at at 4
+  shr codes packed 16
+  call vcr1_four pairs codes running pixels last ?
+  bytes.write y x u32le pixels ?
+  add x x 4
+  set running last
+  drop pixels
+  drop last
+  call vcr1_four pairs packed running pixels last ?
+  bytes.write y x u32le pixels ?
+  add x x 4
+  set running last
+  drop pixels
+  drop last
+  lt x width -> luma done
+done:
+  return ok
+end

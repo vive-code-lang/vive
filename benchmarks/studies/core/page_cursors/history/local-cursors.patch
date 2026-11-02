@@ -1,0 +1,150 @@
+diff --git a/core/Vive/Values/Native/PostTestedSpans.lean b/core/Vive/Values/Native/PostTestedSpans.lean
+index 3cb01148f..e41b27292 100644
+--- a/core/Vive/Values/Native/PostTestedSpans.lean
++++ b/core/Vive/Values/Native/PostTestedSpans.lean
+@@ -4,11 +4,20 @@ import Vive.Values.Native.CloneStep
+ namespace Vive.Values.Native
+ open Instructions PostTestedSpans
+ 
+-private def endName (s : PostTestedSpans.Plan p) := s!"vv_span_end_{s.region.first}"
+ private def fastLabel (s : PostTestedSpans.Plan p) (pc : Nat) := s!"{label pc}_span_{s.region.first}"
++private def entryLabel (s : PostTestedSpans.Plan p) := s!"vv_span_enter_{s.region.first}"
+ 
+-def postTestedDeclaration (s : PostTestedSpans.Plan p) : Statement :=
+-  .whenTarget Target.clangX86Speed ("  uint64_t " ++ endName s ++ ";")
++private def carried (e : Emitter) (s : PostTestedSpans.Plan e.proc) : List Nat := Id.run do
++  let slots := (s.fields.map (·.index)).eraseDups.filter fun i => i < e.argumentCount && !e.valueInputs.contains i
++  -- A single reader/writer pair already keeps one indirect cursor cheaply.
++  if s.fields.length == 2 && slots.length == 1 then return []
++  return slots
++
++private def limitName (s : PostTestedSpans.Plan p) (localCursors : List Nat) :=
++  (if localCursors.isEmpty then "vv_span_end_" else "vv_span_left_") ++ toString s.region.first
++
++def Emitter.postTestedDeclaration (e : Emitter) (s : PostTestedSpans.Plan e.proc) : Statement :=
++  .whenTarget Target.clangX86Speed ("  uint64_t " ++ limitName s (carried e s) ++ ";")
+ 
+ private def literal (n : Nat) := s!"UINT64_C({n})"
+ 
+@@ -18,6 +27,10 @@ def Emitter.postTestedGate (e : Emitter) (s : PostTestedSpans.Plan e.proc) (orig
+   let cursor := e.place s.cursor
+   let bound := e.arg s.bound
+   let stride := literal s.counter.stride
++  let locals := carried e s
++  let limit := limitName s locals
++  let initial := if locals.isEmpty then cursor ++ " + n * " ++ stride else "n"
++  let entry := if locals.isEmpty then fastLabel s s.region.first else entryLabel s
+   let rooms := (s.fields.map fun f => (f.view,f.index,f.track.stride)).eraseDups
+   let guards := rooms.map fun (view,index,width) =>
+     let base := e.place index
+@@ -26,18 +39,35 @@ def Emitter.postTestedGate (e : Emitter) (s : PostTestedSpans.Plan e.proc) (orig
+       ") / " ++ literal width ++ " : 0; if (fit < n) n = fit; }"
+   let body := "if (" ++ cursor ++ " < " ++ bound ++ ") {\n    uint64_t n = UINT64_C(1) + (" ++
+     bound ++ " - UINT64_C(1) - " ++ cursor ++ ") / " ++ stride ++ ";\n" ++ String.intercalate "\n" guards ++
+-    "\n    if (n) { " ++ endName s ++ " = " ++ cursor ++ " + n * " ++ stride ++ "; " ++
+-    Statement.jump (fastLabel s s.region.first) ++ " } " ++ Statement.jump (label s.region.first) ++
++    "\n    if (n) { " ++ limit ++ " = " ++ initial ++ "; " ++
++    Statement.jump entry ++ " } " ++ Statement.jump (label s.region.first) ++
+     "\n  } " ++ Statement.jump (label s.exit)
+   .target Target.clangX86Speed body original
+ 
++/-- The gate has already read these cursors on the ordinary path. Rebind each
++    word argument to a local for the duration of the clone. Every edge leaving
++    the clone publishes its current values, including a fault cleanup edge. -/
++private def carryCursors (s : PostTestedSpans.Plan p) (slots : List Nat) (body : Statement) : Statement := Id.run do
++  if slots.isEmpty then return body
++  let names := s.region.body.map (fastLabel s)
++  let prepare := slots.map fun i => s!"uint64_t *const vv_outer_{i} = a{i}; uint64_t vv_cursor_{i} = *a{i};"
++  let rebind := slots.map fun i => s!"uint64_t *const a{i} = &vv_cursor_{i};"
++  let writeBack := String.intercalate " " (slots.map fun i => s!"*vv_outer_{i} = vv_cursor_{i};")
++  let body := body.mapJumps fun dest =>
++    if names.contains dest then .jump dest else "{ " ++ writeBack ++ " " ++ Statement.jump dest ++ " }"
++  return Statement.mark (entryLabel s) ++ " {\n" ++ String.intercalate "\n" prepare ++
++    "\n{\n" ++ String.intercalate "\n" rebind ++ "\n" ++ body ++ "\n}\n}"
++
+ def Emitter.postTestedBody (e : Emitter) (p : Checked) (cleanups : List (List Nat)) (window : Option (Window.Plan e.proc))
+     (ranges : Range.Plan e.proc) (hot : Bool) (s : PostTestedSpans.Plan e.proc) : Result Statement := do
+   let name := fastLabel s
+   let target := fun dst => if s.region.inside dst then name dst else label dst
++  let locals := carried e s
++  let limit := limitName s locals
++  let nextLap := if locals.isEmpty then e.place s.cursor ++ " < " ++ limit else "--" ++ limit
+   let steps ← s.region.body.mapM fun pc => do
+     let stmt ← if pc == s.region.last then
+-      pure ("if (" ++ e.place s.cursor ++ " < " ++ endName s ++ ") " ++ Statement.jump (name s.region.first) ++
++      pure ("if (" ++ nextLap ++ ") " ++ Statement.jump (name s.region.first) ++
+         " if (" ++ e.place s.cursor ++ " < " ++ e.arg s.bound ++ ") " ++ Statement.jump (label s.region.first) ++
+         " " ++ Statement.jump (label s.exit))
+     else
+@@ -49,6 +79,6 @@ def Emitter.postTestedBody (e : Emitter) (p : Checked) (cleanups : List (List Na
+         | _ => throw "unexpected terminal in a post-tested span"
+       step.render target pc
+     return Statement.mark (name pc) ++ " " ++ stmt
+-  return Statement.whenTarget Target.clangX86Speed (Statement.join "\n" steps)
++  return Statement.whenTarget Target.clangX86Speed (carryCursors s locals (Statement.join "\n" steps))
+ 
+ end Vive.Values.Native
+diff --git a/core/Vive/Values/Native/Statement.lean b/core/Vive/Values/Native/Statement.lean
+index b43fac7fb..f0612ea97 100644
+--- a/core/Vive/Values/Native/Statement.lean
++++ b/core/Vive/Values/Native/Statement.lean
+@@ -20,13 +20,16 @@ instance : Append Statement := ⟨append⟩
+ instance : HAppend String Statement Statement := ⟨fun s r => append (text s) r⟩
+ instance : HAppend Statement String Statement := ⟨fun l s => append l (text s)⟩
+ 
+-def retarget (old newName : String) : Statement → Statement
+-  | .jump name => .jump (if name == old then newName else name)
+-  | .append l r => .append (retarget old newName l) (retarget old newName r)
+-  | .whenTarget test y => .whenTarget test (retarget old newName y)
+-  | .target test y n => .target test (retarget old newName y) (retarget old newName n)
++def mapJumps (f : String → Statement) : Statement → Statement
++  | .jump name => f name
++  | .append l r => .append (mapJumps f l) (mapJumps f r)
++  | .whenTarget test y => .whenTarget test (mapJumps f y)
++  | .target test y n => .target test (mapJumps f y) (mapJumps f n)
+   | s => s
+ 
++def retarget (old newName : String) : Statement → Statement :=
++  mapJumps fun name => .jump (if name == old then newName else name)
++
+ def join (sep : String) : List Statement → Statement
+   | [] => text ""
+   | x :: xs => xs.foldl (fun p q => p ++ sep ++ q) x
+diff --git a/core/Vive/Values/Native/WorkerRenderer.lean b/core/Vive/Values/Native/WorkerRenderer.lean
+index 117d15831..409fc4465 100644
+--- a/core/Vive/Values/Native/WorkerRenderer.lean
++++ b/core/Vive/Values/Native/WorkerRenderer.lean
+@@ -530,7 +530,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
+   let tables := maps.map fun t => Statement.whenTarget clangX86Speed
+     (tableDeclaration t.words .u8 (mapTableName t.site.pc))
+   let prelude := ((← e.tabulation tableWords) ++ locals).map Statement.text ++ tables ++
+-    periodic.flatMap quotientDeclarations ++ versions.flatMap InvariantVersion.prefixDeclaration ++ spans.map postTestedDeclaration
++    periodic.flatMap quotientDeclarations ++ versions.flatMap InvariantVersion.prefixDeclaration ++ spans.map e.postTestedDeclaration
+   let countedBodies ← counted.mapM (e.countedBody p plans window ranges hot)
+   let periodicBodies ← periodic.mapM (e.periodicBody p plans window ranges hot maps)
+   let versionBodies ← versions.mapM (e.invariantBody p plans window ranges hot)
+diff --git a/core/Vive/Values/PostTestedSpanBounds.lean b/core/Vive/Values/PostTestedSpanBounds.lean
+index 9f830000b..bc73148ea 100644
+--- a/core/Vive/Values/PostTestedSpanBounds.lean
++++ b/core/Vive/Values/PostTestedSpanBounds.lean
+@@ -184,4 +184,20 @@ theorem before_limit (active : start < limit) (room : count ≤ 1 + (limit-1-sta
+   have span := FixedGroups.quotient_extent _ _ _ enough
+   omega
+ 
++/-- A positive word countdown chooses the same next lap as the exclusive
++    cursor end. A completed lap consumes exactly one, without wrapping. -/
++theorem countdown_next (active : j < count) (fits : count < UInt64.size) (positive : 0 < stride) :
++    (UInt64.ofNat (count-j) - 1 ≠ 0) ↔ start + (j+1)*stride < start + count*stride := by
++  have value : (UInt64.ofNat (count-j)).toNat = count-j :=
++    UInt64.toNat_ofNat_of_lt' (by omega)
++  have enough : (1 : UInt64) ≤ UInt64.ofNat (count-j) := by
++    rw [UInt64.le_iff_toNat_le,value]; change 1 ≤ count-j; omega
++  have next := UInt64.toNat_sub_of_le _ _ enough
++  rw [value] at next
++  have zero : (UInt64.ofNat (count-j) - 1 = 0) ↔ (UInt64.ofNat (count-j) - 1).toNat = 0 :=
++    ⟨fun h => by rw [h]; rfl,fun h => UInt64.toNat_inj.mp h⟩
++  rw [Nat.add_lt_add_iff_left,Nat.mul_lt_mul_right positive,ne_eq,zero,next]
++  change (¬count-j-1 = 0) ↔ j+1 < count
++  omega
++
+ end Vive.Values.PostTestedSpans

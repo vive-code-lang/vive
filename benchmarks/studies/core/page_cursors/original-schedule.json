@@ -1,0 +1,26 @@
+{
+  "pages": {
+    "full-page": 4655,
+    "helper-fails": 4655,
+    "partial-dst": 4596,
+    "four": 77143,
+    "one": 83077,
+    "wide-page": 248,
+    "partial-tags": 4675,
+    "partial-src": 4635
+  },
+  "media": {
+    "pam/gray65535/clang-speed": 349,
+    "pam/gray1000/clang-O3": 79,
+    "mp3/git/file": 1,
+    "pam/gray251/clang-O3": 79,
+    "pam/gray1000/clang-speed": 69,
+    "mp3/official/pipe": 1,
+    "pam/gray255/clang-speed": 494,
+    "mp3/git/pipe": 1,
+    "pam/gray255/clang-O3": 613,
+    "mp3/official/file": 1,
+    "pam/gray251/clang-speed": 81,
+    "pam/gray65535/clang-O3": 299
+  }
+}

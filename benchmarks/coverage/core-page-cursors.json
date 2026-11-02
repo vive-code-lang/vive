@@ -1,0 +1,187 @@
+[
+  {
+    "id": "core-page-cursor-products",
+    "source": "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+    "title": "Checked mixed-endian page conversion across direct and common wrappers",
+    "metrics": [
+      "child CPU ns per complete conversion",
+      "monotonic wall ns per complete conversion",
+      "paired role ratios"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/page_cursors/README.md",
+      "benchmarks/studies/core/page_cursors/HISTORY.md",
+      "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+      "benchmarks/studies/core/page_cursors/pages.py"
+    ],
+    "cases": [
+      "core-page-cursor-one",
+      "core-page-cursor-four",
+      "core-page-cursor-full-page",
+      "core-page-cursor-wide-page",
+      "core-page-cursor-helper-fails",
+      "core-page-cursor-partial-src",
+      "core-page-cursor-partial-dst",
+      "core-page-cursor-partial-tags"
+    ],
+    "scope": "One record by default. Full selects eight original page tapes, two historic compiler issuers, a common wrapper, original C++ and Rust, tuned C++, and a repeated-image control.",
+    "requires": [
+      "Linux",
+      "Lean 4.19 for one-time historical issuer builds",
+      "Clang C++",
+      "Rust"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/page_cursors/replay.py",
+        "pages"
+      ]
+    }
+  },
+  {
+    "id": "core-page-cursor-source-forms",
+    "source": "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+    "title": "Local cursor source declaration isolation",
+    "metrics": [
+      "child CPU ns per complete conversion",
+      "monotonic wall ns per complete conversion",
+      "number of carried word cursors"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/page_cursors/README.md",
+      "benchmarks/studies/core/page_cursors/HISTORY.md",
+      "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+      "benchmarks/studies/core/page_cursors/pages.py"
+    ],
+    "cases": [
+      "core-page-cursor-one",
+      "core-page-cursor-four",
+      "core-page-cursor-full-page",
+      "core-page-cursor-wide-page",
+      "core-page-cursor-helper-fails",
+      "core-page-cursor-partial-src",
+      "core-page-cursor-partial-dst",
+      "core-page-cursor-partial-tags"
+    ],
+    "scope": "Five independently compiled by-value/by-reference cursor declarations and four page shapes. Full replays the 1,440 original timed children.",
+    "requires": [
+      "Linux",
+      "Lean 4.19 for one-time historical issuer builds",
+      "Clang"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/page_cursors/replay.py",
+        "source"
+      ]
+    }
+  },
+  {
+    "id": "core-page-cursor-c-mechanisms",
+    "source": "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+    "title": "Isolate cursor writeback and count-down in the emitted worker",
+    "metrics": [
+      "child CPU ns per complete conversion",
+      "monotonic wall ns per complete conversion",
+      "paired C intervention ratios"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/page_cursors/README.md",
+      "benchmarks/studies/core/page_cursors/HISTORY.md",
+      "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+      "benchmarks/studies/core/page_cursors/mechanisms.py"
+    ],
+    "cases": [
+      "core-page-cursor-one",
+      "core-page-cursor-four",
+      "core-page-cursor-full-page",
+      "core-page-cursor-wide-page",
+      "core-page-cursor-helper-fails",
+      "core-page-cursor-partial-src",
+      "core-page-cursor-partial-dst",
+      "core-page-cursor-partial-tags"
+    ],
+    "scope": "Six original generated-C interventions, tuned C++ and a repeated baseline share the same wrapper. Full replays six page tapes and 1,536 timed children.",
+    "requires": [
+      "Linux",
+      "Lean 4.19 for one-time historical issuer builds",
+      "Clang C++"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/page_cursors/replay.py",
+        "mechanisms"
+      ]
+    }
+  },
+  {
+    "id": "core-page-cursor-media",
+    "source": "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+    "title": "PAM frame conversion and the standalone fixed Layer III stream",
+    "metrics": [
+      "PAM frame child CPU ns",
+      "PAM frame monotonic wall ns",
+      "complete MP3 child CPU ns",
+      "complete MP3 monotonic wall ns",
+      "hybrid callback wall ns across 383 calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/page_cursors/README.md",
+      "benchmarks/studies/core/page_cursors/HISTORY.md",
+      "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+      "benchmarks/studies/core/page_cursors/media.py"
+    ],
+    "cases": [],
+    "scope": "The fastest default converts a real 176\u00d7144 8-bit PAM frame. Full covers four maxval settings under Clang -O2/-O3 and file/stdin MP3 against independently acquired release/Git SDK PCM oracles. All 1,296 original fresh children are selectable.",
+    "requires": [
+      "Linux",
+      "Lean 4.19 for one-time historical issuer builds",
+      "Clang"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/page_cursors/replay.py",
+        "media"
+      ]
+    }
+  },
+  {
+    "id": "core-page-cursor-issuer-cost",
+    "source": "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+    "title": "Seven complete compiler exports under original broad and final cursor selection",
+    "metrics": [
+      "whole nativeC Callgrind guest instructions",
+      "emitted C bytes",
+      "source equality across issuers"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/page_cursors/README.md",
+      "benchmarks/studies/core/page_cursors/HISTORY.md",
+      "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
+      "benchmarks/studies/core/page_cursors/issuer_cost.py",
+      "407e65755:ports/ffmpeg/avutil/decoder_planes.vive"
+    ],
+    "cases": [],
+    "scope": "The default counts one parent/final mp3_reorder pair. Full covers VCR1, PAM, MP3 and four DefraDB roots, with original parent/broad and parent/final ABBA pairs. --before-core and --core add a separate pre/post pair.",
+    "requires": [
+      "Linux",
+      "Lean 4.19 for one-time historical issuer builds",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/page_cursors/issuer_cost.py"
+      ]
+    }
+  }
+]

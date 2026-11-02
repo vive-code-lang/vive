@@ -1,0 +1,121 @@
+import storage
+
+proc accept_tag in cap:word tag:word ok = err =
+  le tag cap -> accepted refused
+accepted:
+  return ok
+refused:
+  return err
+end
+
+proc bump_cursor in x:word val step:word ok = err =
+  add x x step
+  return ok
+end
+
+proc interior_entry in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+  set marker 37
+  eq cap 0 -> mark_step again
+again:
+  bytes.read tag src start u16le ?
+  add start start 2
+  bytes.write dst output u16le tag ?
+  add output output 2
+  bytes.read payload src start u32be ?
+  add start start 4
+  call accept_tag cap tag ?
+  bytes.write dst output u32le payload ?
+  add output output 4
+  and marker tag 255
+mark_step:
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc changed_bound in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u16le ?
+  add start start 2
+  bytes.write dst output u16le tag ?
+  add output output 2
+  bytes.read payload src start u32be ?
+  add start start 4
+  call accept_tag cap tag ?
+  bytes.write dst output u32le payload ?
+  add output output 4
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  add limit limit 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc helper_cursor in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u16le ?
+  add start start 2
+  bytes.write dst output u16le tag ?
+  add output output 2
+  bytes.read payload src start u32be ?
+  call bump_cursor start cap ?
+  call accept_tag cap tag ?
+  bytes.write dst output u32le payload ?
+  add output output 4
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc dynamic_stride in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u16le ?
+  add start start 2
+  bytes.write dst output u16le tag ?
+  add output output 2
+  bytes.read payload src start u32be ?
+  add start start 4
+  call accept_tag cap tag ?
+  bytes.write dst output u32le payload ?
+  add output output cap
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
+
+proc interior_branch in src:bytes dst:mutbytes tags:mutbytes val start:word output:word marks:word limit:word cap:word ok = err =
+  locals tag:word payload:word marker:word
+again:
+  bytes.read tag src start u16le ?
+  add start start 2
+  bytes.write dst output u16le tag ?
+  add output output 2
+  bytes.read payload src start u32be ?
+  add start start 4
+  eq cap 1 -> skip payload_cap
+payload_cap:
+  call accept_tag cap tag ?
+  bytes.write dst output u32le payload ?
+  add output output 4
+skip:
+  and marker tag 255
+  bytes.store tags marks marker ?
+  add marks marks 1
+  lt output limit -> again done
+done:
+  return ok
+end
