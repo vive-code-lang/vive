@@ -1,0 +1,12 @@
+[
+  {
+    "id": "core-reachable-collector",
+    "source": "265c35f80271a254032b919c6938fc6677d4a5f7:core/Vive/Values/Instantiation.lean",
+    "title": "Time source-ordered reachable instructions through complete Core compiler commands",
+    "metrics": ["whole compiler process wall ns", "paired source and same-source null effects", "95% block intervals", "worker and sibling busy ticks", "generated C and Clang object bytes"],
+    "evidence": ["benchmarks/studies/core/reachable_collector/README.md", "benchmarks/studies/core/reachable_collector/qualification.json", "benchmarks/studies/core/reachable_collector/observations.json.gz", "benchmarks/studies/core/reachable_collector/original-effects.json", "benchmarks/studies/core/reachable_collector/original-samples.json.gz"],
+    "cases": [],
+    "scope": "The quick profile runs complete CAVLC C export and the eight- and 32-element B-tree references on independent stock and collector builds. The original profile restores four genuine compiler builds, 28 command scopes, all 24 balanced statistical blocks, and 2,688 children. A standalone guest-instruction screen used an earlier pair of source revisions.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/core/compiler_trials/run.py", "--study", "benchmarks/studies/core/reachable_collector/study.json"]}
+  }
+]

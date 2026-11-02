@@ -1,0 +1,12 @@
+[
+  {
+    "id": "core-reachable-collector-instructions",
+    "source": "010295b8f5588198fa04d388cbb836fead22e539:core/Vive/Values/Instantiation.lean",
+    "title": "Count nativeC instructions and reachable-result construction calls",
+    "metrics": ["whole-process guest Ir", "zipIdx, filter and collector call counts", "visible reachable symbol calls and inclusive Ir", "complete compiler output bytes"],
+    "evidence": ["benchmarks/studies/core/reachable_collector/instruction-cases.json", "benchmarks/studies/core/reachable_collector/README.md", "benchmarks/studies/core/reachable_collector/qualification.json", "benchmarks/studies/core/reachable_collector/observations.json.gz"],
+    "cases": [],
+    "scope": "The default runs the original CAVLC export through stock and collector nativeC under Callgrind. The full selector restores all eight original instruction-screen cases, plus a separately measured 4,096-instruction straight-line export on the later source pair. Valgrind elapsed time records diagnostic cost.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/core/reachable_collector/instructions.py"]}
+  }
+]

@@ -1,0 +1,260 @@
+{
+  "study": "core-reachable-collector-instructions",
+  "cases": {
+    "cavlc": {
+      "argv": [
+        "export",
+        "ports/ffmpeg/h264_entropy/cavlc.vive",
+        "h264_cavlc",
+        "vive_slot_probe"
+      ],
+      "historical": {
+        "baseline_Ir": 58238107,
+        "candidate_Ir": 57702274,
+        "percent_change": -0.9200728313507822,
+        "output_bytes": 24829,
+        "identical_output": true
+      },
+      "edge_counts": {
+        "stock": {
+          "zipIdx_calls": 125,
+          "filter_calls": 125,
+          "collector_calls": 0,
+          "visible_incoming_symbol_calls": 125,
+          "visible_incoming_symbol_Ir": 1556048
+        },
+        "walk": {
+          "zipIdx_calls": 0,
+          "filter_calls": 0,
+          "collector_calls": 125,
+          "visible_incoming_symbol_calls": 60,
+          "visible_incoming_symbol_Ir": 504332
+        }
+      }
+    },
+    "set-range-32": {
+      "argv": [
+        "reference",
+        "core/bench/btree-set-ranges/set_ranges.vive",
+        "set_ranges_run",
+        "32",
+        "1"
+      ],
+      "historical": {
+        "baseline_Ir": 245102905,
+        "candidate_Ir": 242587866,
+        "percent_change": -1.026115541143835,
+        "output_bytes": 31,
+        "identical_output": true
+      },
+      "edge_counts": {
+        "stock": {
+          "zipIdx_calls": 771,
+          "filter_calls": 771,
+          "collector_calls": 0,
+          "visible_incoming_symbol_calls": 771,
+          "visible_incoming_symbol_Ir": 7168048
+        },
+        "walk": {
+          "zipIdx_calls": 0,
+          "filter_calls": 0,
+          "collector_calls": 771,
+          "visible_incoming_symbol_calls": 500,
+          "visible_incoming_symbol_Ir": 3030587
+        }
+      }
+    },
+    "set-range-8": {
+      "argv": [
+        "reference",
+        "core/bench/btree-set-ranges/set_ranges.vive",
+        "set_ranges_run",
+        "8",
+        "0"
+      ],
+      "historical": {
+        "baseline_Ir": 230984737,
+        "candidate_Ir": 228480612,
+        "percent_change": -1.0841084274758828,
+        "output_bytes": 28,
+        "identical_output": true
+      },
+      "edge_counts": {
+        "stock": {
+          "zipIdx_calls": 771,
+          "filter_calls": 771,
+          "collector_calls": 0,
+          "visible_incoming_symbol_calls": 771,
+          "visible_incoming_symbol_Ir": 7167944
+        },
+        "walk": {
+          "zipIdx_calls": 0,
+          "filter_calls": 0,
+          "collector_calls": 771,
+          "visible_incoming_symbol_calls": 500,
+          "visible_incoming_symbol_Ir": 3030171
+        }
+      }
+    },
+    "mp3": {
+      "argv": [
+        "export",
+        "ports/ffmpeg/mpaudio/fixed_frame.vive",
+        "mp3_pcm_frame",
+        "vive_slot_probe"
+      ],
+      "historical": {
+        "baseline_Ir": 151385427,
+        "candidate_Ir": 150539482,
+        "percent_change": -0.5588021362188278,
+        "output_bytes": 34432,
+        "identical_output": true
+      },
+      "edge_counts": {
+        "stock": {
+          "zipIdx_calls": 191,
+          "filter_calls": 191,
+          "collector_calls": 0,
+          "visible_incoming_symbol_calls": 191,
+          "visible_incoming_symbol_Ir": 2415852
+        },
+        "walk": {
+          "zipIdx_calls": 0,
+          "filter_calls": 0,
+          "collector_calls": 191,
+          "visible_incoming_symbol_calls": 64,
+          "visible_incoming_symbol_Ir": 513571
+        }
+      }
+    },
+    "matroska": {
+      "argv": [
+        "export",
+        "ports/ffmpeg/matroska/stream.vive",
+        "mkv_stream_time",
+        "vive_slot_probe"
+      ],
+      "historical": {
+        "baseline_Ir": 158546639,
+        "candidate_Ir": 158067004,
+        "percent_change": -0.302519815636082,
+        "output_bytes": 1624,
+        "identical_output": true
+      },
+      "edge_counts": {
+        "stock": {
+          "zipIdx_calls": 91,
+          "filter_calls": 91,
+          "collector_calls": 0,
+          "visible_incoming_symbol_calls": 91,
+          "visible_incoming_symbol_Ir": 1447903
+        },
+        "walk": {
+          "zipIdx_calls": 0,
+          "filter_calls": 0,
+          "collector_calls": 91,
+          "visible_incoming_symbol_calls": 8,
+          "visible_incoming_symbol_Ir": 38517
+        }
+      }
+    },
+    "g711": {
+      "argv": [
+        "export",
+        "ports/ffmpeg/g711.vive",
+        "encode_mulaw",
+        "vive_slot_probe"
+      ],
+      "historical": {
+        "baseline_Ir": 755723005,
+        "candidate_Ir": 755485858,
+        "percent_change": -0.03138014833887759,
+        "output_bytes": 62941,
+        "identical_output": true
+      },
+      "edge_counts": {
+        "stock": {
+          "zipIdx_calls": 53,
+          "filter_calls": 53,
+          "collector_calls": 0,
+          "visible_incoming_symbol_calls": 53,
+          "visible_incoming_symbol_Ir": 705825
+        },
+        "walk": {
+          "zipIdx_calls": 0,
+          "filter_calls": 0,
+          "collector_calls": 53,
+          "visible_incoming_symbol_calls": 17,
+          "visible_incoming_symbol_Ir": 153233
+        }
+      }
+    },
+    "flac16": {
+      "argv": [
+        "export",
+        "ports/ffmpeg/flac_framing.vive",
+        "flac_crc16",
+        "vive_slot_probe"
+      ],
+      "historical": {
+        "baseline_Ir": 823104802,
+        "candidate_Ir": 822793623,
+        "percent_change": -0.0378055138597011,
+        "output_bytes": 16856,
+        "identical_output": true
+      },
+      "edge_counts": {
+        "stock": {
+          "zipIdx_calls": 69,
+          "filter_calls": 69,
+          "collector_calls": 0,
+          "visible_incoming_symbol_calls": 69,
+          "visible_incoming_symbol_Ir": 914250
+        },
+        "walk": {
+          "zipIdx_calls": 0,
+          "filter_calls": 0,
+          "collector_calls": 69,
+          "visible_incoming_symbol_calls": 14,
+          "visible_incoming_symbol_Ir": 165307
+        }
+      }
+    },
+    "owned": {
+      "argv": [
+        "reference",
+        "core/examples/owned-records.vive",
+        "main"
+      ],
+      "historical": {
+        "baseline_Ir": 21511593,
+        "candidate_Ir": 21416464,
+        "percent_change": -0.4422220148921574,
+        "output_bytes": 28,
+        "identical_output": true
+      },
+      "edge_counts": {
+        "stock": {
+          "zipIdx_calls": 47,
+          "filter_calls": 47,
+          "collector_calls": 0,
+          "visible_incoming_symbol_calls": 47,
+          "visible_incoming_symbol_Ir": 261008
+        },
+        "walk": {
+          "zipIdx_calls": 0,
+          "filter_calls": 0,
+          "collector_calls": 47,
+          "visible_incoming_symbol_calls": 12,
+          "visible_incoming_symbol_Ir": 45025
+        }
+      }
+    }
+  },
+  "linear": {
+    "baseline": 570035979,
+    "selected": 562992774,
+    "percent": -1.2355720093941702,
+    "identical_c_bytes": 194697
+  }
+}

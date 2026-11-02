@@ -1,0 +1,12 @@
+[
+  {
+    "id": "core-reachable-collector-footprints",
+    "source": "265c35f80271a254032b919c6938fc6677d4a5f7:core/Vive/Values/Instantiation.lean",
+    "title": "Measure the generated Lean module C and compiler object text",
+    "metrics": ["issued module C bytes", "ordinary ELF relocatable object bytes", "GNU size text bytes", "ELF .text section-family bytes"],
+    "evidence": ["benchmarks/studies/core/reachable_collector/README.md", "benchmarks/studies/core/reachable_collector/qualification.json"],
+    "cases": [],
+    "scope": "The exact stock and candidate Lean compilers produce the complete Instantiation.c and Instantiation.c.o.export files. GNU size text includes read-only sections, while the separate ELF .text sum measures executable instruction sections.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/core/reachable_collector/footprints.py"]}
+  }
+]

@@ -38,7 +38,7 @@ def execute(argv, env, stdout, stderr, status):
     return dict(wall_ns=elapsed, child_user_ns=round(usage.ru_utime * 1e9), child_system_ns=round(usage.ru_stime * 1e9))
 
 
-def observe_ir(profile, labels):
+def observe_ir(profile, labels=False, *, predicates=None):
     total = None
     symbols, edges = {}, defaultdict(lambda: [0, 0])
     matcher = re.compile(r'^(c?fn)=\((\d+)\)(?: (.+))?$')
@@ -49,7 +49,7 @@ def observe_ir(profile, labels):
                 raise ValueError(f'{profile}: expected Callgrind Ir')
             if line.startswith('summary: '):
                 total = int(line.split()[1])
-            if not labels:
+            if not (labels or predicates):
                 continue
             m = matcher.match(line.rstrip())
             if m:
@@ -68,13 +68,13 @@ def observe_ir(profile, labels):
     if total is None:
         raise ValueError(f'no completed Callgrind summary in {profile}')
     result = {'guest_instructions': total}
-    if labels:
+    if labels and predicates is None:
         predicates = {'label_string_hash': lambda a,b: ('_Statement_collect' in a or '_Statement_targets' in a) and b == 'lean_string_hash',
                       'target_fold': lambda a,b: a.endswith('_Statement_renderLines') and '_Statement_targets' in b,
                       'render': lambda a,b: b.endswith('_Statement_renderLines')}
-        for name, include in predicates.items():
-            matches = [v for (a,b),v in edges.items() if include(symbols[a], symbols[b])]
-            result[name] = dict(calls=sum(v[0] for v in matches), inclusive_ir=sum(v[1] for v in matches))
+    for name, include in (predicates or {}).items():
+        matches = [v for (a,b),v in edges.items() if include(symbols[a], symbols[b])]
+        result[name] = dict(calls=sum(v[0] for v in matches), inclusive_ir=sum(v[1] for v in matches))
     return result
 
 
