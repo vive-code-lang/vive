@@ -1,0 +1,41 @@
+[
+  {
+    "id": "core-internal-merge-refusal",
+    "source": "Core value-range stable merge, original outlined fallback diagnostic",
+    "title": "Stable merge success and partial refusal across two scalar limits",
+    "metrics": [
+      "native monotonic ns per private checked merge",
+      "verified written prefix and exit status",
+      "Callgrind Ir per merge",
+      "compiled helper text bytes"
+    ],
+    "evidence": [
+      "a7882e004:core/bench/optimizer/value-ranges/results/merge-refusal.tsv",
+      "a7882e004:core/bench/optimizer/value-ranges/README.md",
+      "a7882e004:core/bench/algorithms/stable.vive",
+      "a7882e004:core/std/stable_sort.vive",
+      "benchmarks/studies/core/merge_refusal/host.c",
+      "benchmarks/studies/core/merge_refusal/support.c",
+      "benchmarks/studies/core/merge_refusal/control.cpp",
+      "benchmarks/studies/core/merge_refusal/control.rs",
+      "benchmarks/results/2026-11-02-history/evidence/optimizer/merge-refusal.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original host calls the private worker on already-owned 32- or 4,096-record arrays. Every child checks the full destination and status across valid, short-source, immediately refused, short-destination and short-records inputs. The full original four-role selection restores all 960 ordered observations. A second selection compares before/after issuers with independent Clang++ and Rust workers under the same host.",
+    "requires": [
+      "Linux x86-64",
+      "Git history",
+      "Lean/Lake 4.19.0",
+      "Clang C/C++",
+      "Rust",
+      "optional Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/merge_refusal/run.py"
+      ]
+    }
+  }
+]
