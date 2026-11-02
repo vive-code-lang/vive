@@ -1,0 +1,6245 @@
+{
+  "scope": "Selected summary values from the original private review receipts. JSON paths identify the exact historical fields and dimensions. Each value retains its original unit and comparison. Historical periods, provider sets and full corpus sizes differ from the bounded replays.",
+  "records": [
+    {
+      "study": "ffmpeg-command-daud",
+      "source": "347b922e8:ports/ffmpeg/daud/linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "timing",
+            0,
+            "paired_cpu_ratio_median"
+          ],
+          "dimensions": {
+            "packets": 2,
+            "wire_bytes": 72008
+          },
+          "value": 0.983293291747456
+        },
+        {
+          "json_path": [
+            "timing",
+            0,
+            "paired_cpu_ratio_quartiles"
+          ],
+          "dimensions": {
+            "packets": 2,
+            "wire_bytes": 72008
+          },
+          "value": [
+            0.9594418950733405,
+            0.983293291747456,
+            1.0163492104851903
+          ]
+        },
+        {
+          "json_path": [
+            "timing",
+            0,
+            "stock_cpu_s_median"
+          ],
+          "dimensions": {
+            "packets": 2,
+            "wire_bytes": 72008
+          },
+          "value": 0.0012660000000000032
+        },
+        {
+          "json_path": [
+            "timing",
+            0,
+            "vive_cpu_s_median"
+          ],
+          "dimensions": {
+            "packets": 2,
+            "wire_bytes": 72008
+          },
+          "value": 0.0012604999999999977
+        },
+        {
+          "json_path": [
+            "timing",
+            1,
+            "paired_cpu_ratio_median"
+          ],
+          "dimensions": {
+            "packets": 466,
+            "wire_bytes": 16777864
+          },
+          "value": 0.9997453321213234
+        },
+        {
+          "json_path": [
+            "timing",
+            1,
+            "paired_cpu_ratio_quartiles"
+          ],
+          "dimensions": {
+            "packets": 466,
+            "wire_bytes": 16777864
+          },
+          "value": [
+            0.9860474569706896,
+            0.9997453321213234,
+            1.0162779341644033
+          ]
+        },
+        {
+          "json_path": [
+            "timing",
+            1,
+            "stock_cpu_s_median"
+          ],
+          "dimensions": {
+            "packets": 466,
+            "wire_bytes": 16777864
+          },
+          "value": 0.00591750000000002
+        },
+        {
+          "json_path": [
+            "timing",
+            1,
+            "vive_cpu_s_median"
+          ],
+          "dimensions": {
+            "packets": 466,
+            "wire_bytes": 16777864
+          },
+          "value": 0.0059274999999999745
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-caf",
+      "source": "b04d63cd9:ports/ffmpeg/caf/index_cost.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 14957
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 0.8732
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 13080.02
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 13078.55
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 11331.69
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 11331.86
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 200000
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 1.0895
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 199.86
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 199.83
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 218.62
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 218.46
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 9791
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 1.0403
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 13418.46
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 13415.36
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 13934.22
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 13934.46
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 709
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 0.2554
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 286240.9
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 285186.74
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 72624.42
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 72455.43
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 52197
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 1.0095
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 2456.43
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 2455.91
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 2468.25
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 2468.14
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 125
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1.0607
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1359350.76
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1357264.8
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1451761.3
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1451331.2
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-caf",
+      "source": "b04d63cd9:ports/ffmpeg/caf/index_cost_replay.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 14684
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 0.875
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 13731.55
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 13731.78
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 12025.18
+        },
+        {
+          "json_path": [
+            "measurements",
+            0,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "open"
+          },
+          "value": 12023.1
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 200000
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 1.0593
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 205.51
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 205.51
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 218.37
+        },
+        {
+          "json_path": [
+            "measurements",
+            1,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "seek"
+          },
+          "value": 218.37
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 10151
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 1.039
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 13364.9
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 13365.06
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 13835.96
+        },
+        {
+          "json_path": [
+            "measurements",
+            2,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 128,
+            "operation": "mux"
+          },
+          "value": 13835.16
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 693
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 0.2597
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 287461.34
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 286085.28
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 75276.15
+        },
+        {
+          "json_path": [
+            "measurements",
+            3,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "open"
+          },
+          "value": 74639.83
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 60386
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 1.0043
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 2559.66
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 2559.51
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 2582.16
+        },
+        {
+          "json_path": [
+            "measurements",
+            4,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "seek"
+          },
+          "value": 2582.05
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "iterations"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 127
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "paired_median_cpu_ratio"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1.0363
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "summary",
+            "stock",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1343399.72
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "summary",
+            "stock",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1343249.61
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "summary",
+            "vive",
+            "median_wall_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1394662.2
+        },
+        {
+          "json_path": [
+            "measurements",
+            5,
+            "summary",
+            "vive",
+            "median_cpu_ns"
+          ],
+          "dimensions": {
+            "pairs": 9,
+            "packets": 16384,
+            "operation": "mux"
+          },
+          "value": 1394415.75
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-ogg-flac",
+      "source": "6a1cae3be:ports/ffmpeg/ogg/flac_registered/linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "packet_drain",
+            "rows",
+            "unmodified-stock",
+            0,
+            "median_paired_cpu_ratio"
+          ],
+          "dimensions": {
+            "case": "stock-muxed"
+          },
+          "value": 0.9956539626197731
+        },
+        {
+          "json_path": [
+            "packet_drain",
+            "rows",
+            "unmodified-stock",
+            1,
+            "median_paired_cpu_ratio"
+          ],
+          "dimensions": {
+            "case": "chained-meta"
+          },
+          "value": 1.0125437572928822
+        },
+        {
+          "json_path": [
+            "packet_drain",
+            "rows",
+            "native-flac-on-checked-ogg",
+            0,
+            "median_paired_cpu_ratio"
+          ],
+          "dimensions": {
+            "case": "stock-muxed"
+          },
+          "value": 1.0005833816489935
+        },
+        {
+          "json_path": [
+            "packet_drain",
+            "rows",
+            "native-flac-on-checked-ogg",
+            1,
+            "median_paired_cpu_ratio"
+          ],
+          "dimensions": {
+            "case": "chained-meta"
+          },
+          "value": 0.9991435912075364
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-ogg-vorbis",
+      "source": "5d33ae92f:ports/ffmpeg/ogg/vorbis/linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "packet_drain",
+            "controls",
+            "unmodified-stock",
+            0,
+            "median_paired_cpu_ratio"
+          ],
+          "dimensions": {
+            "case": "mux-first"
+          },
+          "value": 1.0642941778424087
+        },
+        {
+          "json_path": [
+            "packet_drain",
+            "controls",
+            "unmodified-stock",
+            1,
+            "median_paired_cpu_ratio"
+          ],
+          "dimensions": {
+            "case": "rc2-test2_small"
+          },
+          "value": 1.0528221992949875
+        },
+        {
+          "json_path": [
+            "packet_drain",
+            "controls",
+            "lacing-only",
+            0,
+            "median_paired_cpu_ratio"
+          ],
+          "dimensions": {
+            "case": "mux-first"
+          },
+          "value": 1.0889514523106503
+        },
+        {
+          "json_path": [
+            "packet_drain",
+            "controls",
+            "lacing-only",
+            1,
+            "median_paired_cpu_ratio"
+          ],
+          "dimensions": {
+            "case": "rc2-test2_small"
+          },
+          "value": 1.0624208166845337
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-rawvideo",
+      "source": "045298cec:ports/ffmpeg/rawvideo/linux-benchmark.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "cases",
+            0,
+            "stock_ms",
+            "median"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 768
+          },
+          "value": 9.729323
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "vive_ms",
+            "median"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 768
+          },
+          "value": 9.7890615
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "median_paired_vive_over_stock"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 768
+          },
+          "value": 1.0058264228812694
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "stock_ms",
+            "median"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 768
+          },
+          "value": 17.080754499999998
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "vive_ms",
+            "median"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 768
+          },
+          "value": 18.1996015
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "median_paired_vive_over_stock"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 768
+          },
+          "value": 1.0477113727749372
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "stock_ms",
+            "median"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 48
+          },
+          "value": 32.01805
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "vive_ms",
+            "median"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 48
+          },
+          "value": 32.088477
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "median_paired_vive_over_stock"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 48
+          },
+          "value": 1.0009411307985028
+        },
+        {
+          "json_path": [
+            "cases",
+            3,
+            "stock_ms",
+            "median"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 48
+          },
+          "value": 40.0352835
+        },
+        {
+          "json_path": [
+            "cases",
+            3,
+            "vive_ms",
+            "median"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 48
+          },
+          "value": 40.160404
+        },
+        {
+          "json_path": [
+            "cases",
+            3,
+            "median_paired_vive_over_stock"
+          ],
+          "dimensions": {
+            "pairs": 12,
+            "frames": 48
+          },
+          "value": 1.0003524586981714
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-vp8",
+      "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-baseline-linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07122050510204081
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.4548518605442176
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 6.386529552023409
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.33098914749999997
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.4052835200000002
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 10.288202938738348
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-vp8",
+      "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-direct-linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "named_direct",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.06663221598639456
+        },
+        {
+          "json_path": [
+            "named_direct",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.37307095238095234
+        },
+        {
+          "json_path": [
+            "named_direct",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.59895760418847
+        },
+        {
+          "json_path": [
+            "named_direct",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3288818575
+        },
+        {
+          "json_path": [
+            "named_direct",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.926005985
+        },
+        {
+          "json_path": [
+            "named_direct",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 8.89683002656965
+        },
+        {
+          "json_path": [
+            "repeat_baseline_with_sibling_activity",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.09461498639455782
+        },
+        {
+          "json_path": [
+            "repeat_baseline_with_sibling_activity",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.7580004557823129
+        },
+        {
+          "json_path": [
+            "repeat_baseline_with_sibling_activity",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 8.011420649804295
+        },
+        {
+          "json_path": [
+            "repeat_baseline_with_sibling_activity",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.33363057749999997
+        },
+        {
+          "json_path": [
+            "repeat_baseline_with_sibling_activity",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.4304493225000003
+        },
+        {
+          "json_path": [
+            "repeat_baseline_with_sibling_activity",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 10.28217901430213
+        },
+        {
+          "json_path": [
+            "quiet_baseline_repeat",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07119988265306122
+        },
+        {
+          "json_path": [
+            "quiet_baseline_repeat",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.4580191819727891
+        },
+        {
+          "json_path": [
+            "quiet_baseline_repeat",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 6.432864281597193
+        },
+        {
+          "json_path": [
+            "quiet_baseline_repeat",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.330588225
+        },
+        {
+          "json_path": [
+            "quiet_baseline_repeat",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.3931056324999997
+        },
+        {
+          "json_path": [
+            "quiet_baseline_repeat",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 10.263842980190839
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            0,
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07195638945578231
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            0,
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.406682112244898
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            0,
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.651785968149595
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            0,
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.333822595
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            0,
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.04225117
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            0,
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.113377031893243
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            1,
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.06791202551020409
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            1,
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3952685918367347
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            1,
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.820303383196011
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            1,
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.330870035
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            1,
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.0235314424999995
+        },
+        {
+          "json_path": [
+            "quiet_direct_repeats",
+            1,
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.138124105133906
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-vp8",
+      "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-motion-linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "provisional_factorial",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.0705777380952381
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3906461955782313
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.534977545626223
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3301089025
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.016905315
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.13912133890421
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07058754761904762
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.37724723469387755
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.344387890196084
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.330122755
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9221459325000003
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 8.851694977827265
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07244998809523809
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3718733078231293
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.1328277284778645
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.33152991249999997
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.5134210274999997
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 7.581279796283842
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07396269047619047
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3546623996598639
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 4.795152763865914
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.33163981
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.41715079
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 7.288482013061098
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            4,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07075398299319728
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            4,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.34154980952380953
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            4,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 4.8272873847490425
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            4,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.33173367499999995
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            4,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.4332393975
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            4,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 7.334918281962181
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            5,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07206644897959183
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            5,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.36696093877551017
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            5,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.091980303891873
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            5,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.331601665
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            5,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.55168945
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            5,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 7.695044142797052
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            6,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07111684013605443
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            6,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.39271794557823125
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            6,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.522151220820809
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            6,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.33105679250000003
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            6,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.018737005
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            6,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.118486837873897
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            7,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07065767857142857
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            7,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.38992831802721084
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            7,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.518555462206819
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            7,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.32920756
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            7,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9971028575
+        },
+        {
+          "json_path": [
+            "provisional_factorial",
+            7,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.103991589682812
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07062375340136054
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3412350119047619
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 4.8317314709329535
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.32996475999999997
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.37857773
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 7.208581092114201
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07080494897959184
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3201575221088435
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 4.52168283040671
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3296439025
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.0260366075
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 6.146137065283652
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07091583673469389
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3199783945578231
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 4.512086570379298
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.32955281000000003
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.0245263975
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 6.143253330171876
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.0706280731292517
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.34083851870748294
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 4.825822135678786
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.32966732249999997
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.3741176824999997
+        },
+        {
+          "json_path": [
+            "shared_pass_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 7.201555994376725
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07231852040816328
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.4042254591836735
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.5895150633923185
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3297361225
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.0149412399999997
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.143496979163997
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07130309693877551
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3212985017006803
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 4.506094622742174
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3343042275
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.03767367
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 6.0952674312202655
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07064984523809523
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3212254761904762
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 4.546725829446936
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.33057852249999997
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.0418487924999997
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 6.176592408540394
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07085212074829933
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.39359146598639455
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.555111997065267
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.33004946749999997
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.00810329
+        },
+        {
+          "json_path": [
+            "named_run_order",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.114098298007406
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-vp8",
+      "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-residual-linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "scanner_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07036757823129251
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3915040884353741
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.56369990663217
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.32148186749999996
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.0103629275
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.364020903916145
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07045622448979591
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.39028308503401354
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.539369840780182
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.329819965
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.0106580075
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.128186062053581
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.0707357006802721
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.39401338265306124
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.570219547750235
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3299444825
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.0209337974999997
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.155885179865068
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07062238775510205
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.39658484353741497
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.615568322507817
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.32738029750000003
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.0277240925
+        },
+        {
+          "json_path": [
+            "scanner_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.248339364405398
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07035070238095237
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3925371904761905
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.579719564853569
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.330045275
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.0603539250000003
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.272527610037745
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07229375170068028
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.398705768707483
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.515079233379047
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3311673825
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9922249325
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.035385399104031
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.0704846343537415
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3905206547619048
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.5405076346427125
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3293835
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9879192775
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.071247580707595
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07028362414965987
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3856712636054422
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.487355956263798
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3298392475
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.990242285
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.065756448525732
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            4,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07000114455782314
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            4,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.38633390136054424
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            4,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.51896549407732
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            4,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.329106275
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            4,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9730163525
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            4,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.033605793447725
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            5,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07024697789115647
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            5,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3842028265306123
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            5,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.469314667542165
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            5,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.32980254750000004
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            5,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9941086925
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            5,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.078488675106426
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            6,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07051791836734694
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            6,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3896930017006803
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            6,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.526155773213041
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            6,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3269035
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            6,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9481044625
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            6,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.018271332365666
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            7,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07047090136054421
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            7,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3956188027210884
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            7,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.613931354404252
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            7,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.329807325
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            7,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.0572515375
+        },
+        {
+          "json_path": [
+            "mask_clear_screen",
+            7,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.269810903987654
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07058919387755103
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3968737806122449
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            0,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.622302208191951
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3299644175
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.062014575
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            0,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.279832650440255
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07059563775510205
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3916547142857143
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            1,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.547859991638206
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.329027105
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9996571875
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            1,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.11674795758848
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.07067806462585034
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.3896556547619048
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            2,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.5131058953669925
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.3284864325
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 2.9677824475000003
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            2,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.03471849632633
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.0701393656462585
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 0.38766960204081635
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            3,
+            "benchmark",
+            "cases",
+            0,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": 5.527132993987894
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 0.32868899000000007
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "median",
+            "vp8_vive",
+            "median_ms_per_picture"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 3.07030925
+        },
+        {
+          "json_path": [
+            "named_comparison",
+            3,
+            "benchmark",
+            "cases",
+            1,
+            "wall_ratio_checked_over_stock"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": 9.3410772596916
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-vp8",
+      "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-modes-perf-linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "cohorts",
+            0,
+            "cases",
+            0,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": {
+            "stock": 0.07132514965986395,
+            "checked": 0.08194848979591837,
+            "control": 0.08197069727891157,
+            "modes": 0.07131906122448979
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            0,
+            "cases",
+            1,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": {
+            "stock": 0.33028747,
+            "checked": 0.376176375,
+            "control": 0.37581787499999997,
+            "modes": 0.3336687575
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            1,
+            "cases",
+            0,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": {
+            "stock": 0.07097283333333333,
+            "checked": 0.08175082142857143,
+            "control": 0.08154908333333333,
+            "modes": 0.07129793537414966
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            1,
+            "cases",
+            1,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": {
+            "stock": 0.330692575,
+            "checked": 0.37610338,
+            "control": 0.3753955625,
+            "modes": 0.33416224250000004
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            2,
+            "cases",
+            0,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": {
+            "stock": 0.07050703741496599,
+            "checked": 0.08154496258503402,
+            "control": 0.08118847448979592,
+            "modes": 0.07100575340136055
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            2,
+            "cases",
+            1,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": {
+            "stock": 0.3296388525,
+            "checked": 0.3752289475,
+            "control": 0.3734483025,
+            "modes": 0.332849245
+          }
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-vp8",
+      "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-perf-linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "cohorts",
+            0,
+            "cases",
+            0,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": {
+            "stock": 0.08868911224489795,
+            "checked": 0.13333285544217688
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            0,
+            "cases",
+            1,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": {
+            "stock": 0.500823085,
+            "checked": 0.6851737225
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            1,
+            "cases",
+            0,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": {
+            "stock": 0.1067882619047619,
+            "checked": 0.15009128401360544
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            1,
+            "cases",
+            1,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": {
+            "stock": 0.5096131775,
+            "checked": 0.692553245
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            2,
+            "cases",
+            0,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-00-comprehensive-002.ivf"
+          },
+          "value": {
+            "stock": 0.10694736734693878,
+            "checked": 0.14973119727891157
+          }
+        },
+        {
+          "json_path": [
+            "cohorts",
+            2,
+            "cases",
+            1,
+            "median_ms_per_frame"
+          ],
+          "dimensions": {
+            "fixture": "vp80-03-segmentation-1408.ivf"
+          },
+          "value": {
+            "stock": 0.49701292,
+            "checked": 0.6769226425
+          }
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-fieldorder",
+      "source": "90adf58c2:ports/ffmpeg/fieldorder/linux-x86_64.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            0,
+            "paired_median"
+          ],
+          "dimensions": {
+            "repeats": 9,
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": 0.9992723439338396
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            0,
+            "ratio_range"
+          ],
+          "dimensions": {
+            "repeats": 9,
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": [
+            0.9783174786564908,
+            1.0121846189759682
+          ]
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            1,
+            "paired_median"
+          ],
+          "dimensions": {
+            "repeats": 9,
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": 1.0131999828386344
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            1,
+            "ratio_range"
+          ],
+          "dimensions": {
+            "repeats": 9,
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": [
+            0.9736436147415474,
+            1.0262802583693829
+          ]
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            2,
+            "paired_median"
+          ],
+          "dimensions": {
+            "repeats": 9,
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": 0.9969000442818415
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            2,
+            "ratio_range"
+          ],
+          "dimensions": {
+            "repeats": 9,
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": [
+            0.9851819467437858,
+            1.0069017372329905
+          ]
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            3,
+            "paired_median"
+          ],
+          "dimensions": {
+            "repeats": 9,
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": 0.9992988577586787
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            3,
+            "ratio_range"
+          ],
+          "dimensions": {
+            "repeats": 9,
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": [
+            0.9884906200195284,
+            1.0043554360166969
+          ]
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-vflip",
+      "source": "64e5a9889:ports/ffmpeg/vflip/linux-x86_64.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            0,
+            "ratios",
+            "cpu",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": 1.0007994125247475
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            0,
+            "ratios",
+            "wall",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": 1.000398202464279
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            1,
+            "ratios",
+            "cpu",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": 1.0028566689397134
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            1,
+            "ratios",
+            "wall",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": 1.003097252639254
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            2,
+            "ratios",
+            "cpu",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": 1.0104891901795663
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            2,
+            "ratios",
+            "wall",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 352,
+            "height": 288,
+            "frames": 2048
+          },
+          "value": 1.010488671413229
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            3,
+            "ratios",
+            "cpu",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": 0.9983306438150195
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            3,
+            "ratios",
+            "wall",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": 0.9983018585812701
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            4,
+            "ratios",
+            "cpu",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": 0.9995483621214182
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            4,
+            "ratios",
+            "wall",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": 0.9997154431556939
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            5,
+            "ratios",
+            "cpu",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": 0.9973891881674639
+        },
+        {
+          "json_path": [
+            "timing",
+            "rows",
+            5,
+            "ratios",
+            "wall",
+            "paired_median"
+          ],
+          "dimensions": {
+            "width": 1920,
+            "height": 1080,
+            "frames": 256
+          },
+          "value": 0.9973661634030366
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-play-clock",
+      "source": "90b5795e4:ports/ffmpeg/play/clock/linux-x86_64.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "compilers",
+            "gcc",
+            "direct",
+            "operations"
+          ],
+          "dimensions": {},
+          "value": {
+            "0": 900,
+            "1": 900,
+            "2": 900,
+            "3": 1044,
+            "4": 48,
+            "5": 3516,
+            "6": 1040
+          }
+        },
+        {
+          "json_path": [
+            "compilers",
+            "gcc",
+            "actual_admissions",
+            "duration"
+          ],
+          "dimensions": {},
+          "value": 809
+        },
+        {
+          "json_path": [
+            "compilers",
+            "gcc",
+            "source_controls",
+            "target",
+            "checked_interval_median_ms"
+          ],
+          "dimensions": {},
+          "value": 99.999
+        },
+        {
+          "json_path": [
+            "compilers",
+            "gcc",
+            "source_controls",
+            "target",
+            "changed_interval_median_ms"
+          ],
+          "dimensions": {},
+          "value": 200.001
+        },
+        {
+          "json_path": [
+            "compilers",
+            "gcc",
+            "source_controls",
+            "frame",
+            "checked_interval_median_ms"
+          ],
+          "dimensions": {},
+          "value": 99.999
+        },
+        {
+          "json_path": [
+            "compilers",
+            "gcc",
+            "source_controls",
+            "frame",
+            "changed_interval_median_ms"
+          ],
+          "dimensions": {},
+          "value": 10.108
+        },
+        {
+          "json_path": [
+            "compilers",
+            "clang",
+            "direct",
+            "operations"
+          ],
+          "dimensions": {},
+          "value": {
+            "0": 900,
+            "1": 900,
+            "2": 900,
+            "3": 1044,
+            "4": 48,
+            "5": 3516,
+            "6": 1040
+          }
+        },
+        {
+          "json_path": [
+            "compilers",
+            "clang",
+            "actual_admissions",
+            "duration"
+          ],
+          "dimensions": {},
+          "value": 808
+        },
+        {
+          "json_path": [
+            "compilers",
+            "clang",
+            "source_controls",
+            "target",
+            "checked_interval_median_ms"
+          ],
+          "dimensions": {},
+          "value": 99.999
+        },
+        {
+          "json_path": [
+            "compilers",
+            "clang",
+            "source_controls",
+            "target",
+            "changed_interval_median_ms"
+          ],
+          "dimensions": {},
+          "value": 200.0
+        },
+        {
+          "json_path": [
+            "compilers",
+            "clang",
+            "source_controls",
+            "frame",
+            "checked_interval_median_ms"
+          ],
+          "dimensions": {},
+          "value": 99.999
+        },
+        {
+          "json_path": [
+            "compilers",
+            "clang",
+            "source_controls",
+            "frame",
+            "changed_interval_median_ms"
+          ],
+          "dimensions": {},
+          "value": 10.1435
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-play-refresh",
+      "source": "64e5a9889:ports/ffmpeg/play/refresh/linux-x86_64.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "source_controls",
+            "double-delay",
+            "media",
+            0,
+            "normal_interval_ms"
+          ],
+          "dimensions": {},
+          "value": 99.999
+        },
+        {
+          "json_path": [
+            "source_controls",
+            "double-delay",
+            "media",
+            0,
+            "changed_interval_ms"
+          ],
+          "dimensions": {},
+          "value": 199.998
+        },
+        {
+          "json_path": [
+            "source_controls",
+            "double-delay",
+            "media",
+            1,
+            "normal_interval_ms"
+          ],
+          "dimensions": {},
+          "value": 99.991
+        },
+        {
+          "json_path": [
+            "source_controls",
+            "double-delay",
+            "media",
+            1,
+            "changed_interval_ms"
+          ],
+          "dimensions": {},
+          "value": 199.999
+        },
+        {
+          "json_path": [
+            "source_controls",
+            "keep-late",
+            "media",
+            0,
+            "normal_interval_ms"
+          ],
+          "dimensions": {},
+          "value": 24.9985
+        },
+        {
+          "json_path": [
+            "source_controls",
+            "keep-late",
+            "media",
+            0,
+            "changed_interval_ms"
+          ],
+          "dimensions": {},
+          "value": 24.999
+        },
+        {
+          "json_path": [
+            "source_controls",
+            "keep-late",
+            "media",
+            1,
+            "normal_interval_ms"
+          ],
+          "dimensions": {},
+          "value": 24.998
+        },
+        {
+          "json_path": [
+            "source_controls",
+            "keep-late",
+            "media",
+            1,
+            "changed_interval_ms"
+          ],
+          "dimensions": {},
+          "value": 24.999
+        },
+        {
+          "json_path": [
+            "timing",
+            "normal",
+            "deadlines",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 216.93696998530982,
+            "prior-clocks": 381.86339810363245,
+            "checked": 379.78589597522705
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "normal",
+            "queues",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 199.01556905110678,
+            "prior-clocks": 321.1058934529623,
+            "checked": 335.08965555826825
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "normal",
+            "video-file",
+            "wall_ms",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 1206.5635,
+            "prior-clocks": 1206.6115,
+            "checked": 1206.788
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "normal",
+            "video-file",
+            "screen_median_ms",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 24.999,
+            "prior-clocks": 24.999,
+            "checked": 25.0
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "normal",
+            "av-pipe",
+            "wall_ms",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 1330.353,
+            "prior-clocks": 1338.7065,
+            "checked": 1341.0355
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "normal",
+            "av-pipe",
+            "screen_median_ms",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 99.9975,
+            "prior-clocks": 99.996,
+            "checked": 99.9965
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "san",
+            "deadlines",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 460.5106576772837,
+            "prior-clocks": 638.4986540965544,
+            "checked": 710.5515543619791
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "san",
+            "queues",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 346.9064038594564,
+            "prior-clocks": 500.2040659586588,
+            "checked": 575.3513768513997
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "san",
+            "video-file",
+            "wall_ms",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 1246.244,
+            "prior-clocks": 1247.229,
+            "checked": 1249.662
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "san",
+            "video-file",
+            "screen_median_ms",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 24.998,
+            "prior-clocks": 24.999499999999998,
+            "checked": 24.997500000000002
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "san",
+            "av-pipe",
+            "wall_ms",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 1383.7415,
+            "prior-clocks": 1382.2730000000001,
+            "checked": 1378.325
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "san",
+            "av-pipe",
+            "screen_median_ms",
+            "medians"
+          ],
+          "dimensions": {},
+          "value": {
+            "stock": 99.9995,
+            "prior-clocks": 99.9985,
+            "checked": 99.995
+          }
+        },
+        {
+          "json_path": [
+            "original_clock_replay",
+            "operations"
+          ],
+          "dimensions": {},
+          "value": {
+            "0": 900,
+            "1": 900,
+            "2": 900,
+            "3": 1044,
+            "4": 48,
+            "5": 3516,
+            "6": 1040
+          }
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-ffprobe-scalar",
+      "source": "c902c0d70:ports/ffmpeg/probe/scalar-linux.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "timing",
+            "cases",
+            0,
+            "median_ms"
+          ],
+          "dimensions": {
+            "pcm_bytes": 65536,
+            "packets": 4,
+            "rounds": 24
+          },
+          "value": {
+            "stock": 1.16806,
+            "before": 0.838105,
+            "after": 0.838623
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "cases",
+            0,
+            "ratio_iqr"
+          ],
+          "dimensions": {
+            "pcm_bytes": 65536,
+            "packets": 4,
+            "rounds": 24
+          },
+          "value": [
+            0.9683166990816767,
+            1.041583366424812
+          ]
+        },
+        {
+          "json_path": [
+            "timing",
+            "cases",
+            1,
+            "median_ms"
+          ],
+          "dimensions": {
+            "pcm_bytes": 16777216,
+            "packets": 1024,
+            "rounds": 24
+          },
+          "value": {
+            "stock": 11.2465025,
+            "before": 9.23077,
+            "after": 9.3738685
+          }
+        },
+        {
+          "json_path": [
+            "timing",
+            "cases",
+            1,
+            "ratio_iqr"
+          ],
+          "dimensions": {
+            "pcm_bytes": 16777216,
+            "packets": 1024,
+            "rounds": 24
+          },
+          "value": [
+            0.9897851879929764,
+            1.0357318500796089
+          ]
+        }
+      ]
+    },
+    {
+      "study": "ffmpeg-command-mp3",
+      "source": "63663d65f:ports/ffmpeg/mpaudio/float/window-benchmark.json",
+      "reported_measurements": [
+        {
+          "json_path": [
+            "cases",
+            0,
+            "summary",
+            "stock",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "compl.bit",
+            "bytes": 7999488
+          },
+          "value": 49.210288
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "summary",
+            "stock",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "compl.bit",
+            "bytes": 7999488
+          },
+          "value": 48.8025
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "summary",
+            "original",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "compl.bit",
+            "bytes": 7999488
+          },
+          "value": 118.1724425
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "summary",
+            "original",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "compl.bit",
+            "bytes": 7999488
+          },
+          "value": 117.69099999999999
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "summary",
+            "grouped",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "compl.bit",
+            "bytes": 7999488
+          },
+          "value": 102.299476
+        },
+        {
+          "json_path": [
+            "cases",
+            0,
+            "summary",
+            "grouped",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "compl.bit",
+            "bytes": 7999488
+          },
+          "value": 101.85
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "summary",
+            "stock",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "he_44khz.bit",
+            "bytes": 15114240
+          },
+          "value": 87.716882
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "summary",
+            "stock",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "he_44khz.bit",
+            "bytes": 15114240
+          },
+          "value": 87.21299999999998
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "summary",
+            "original",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "he_44khz.bit",
+            "bytes": 15114240
+          },
+          "value": 191.7068465
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "summary",
+            "original",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "he_44khz.bit",
+            "bytes": 15114240
+          },
+          "value": 191.146
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "summary",
+            "grouped",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "he_44khz.bit",
+            "bytes": 15114240
+          },
+          "value": 162.2808395
+        },
+        {
+          "json_path": [
+            "cases",
+            1,
+            "summary",
+            "grouped",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "he_44khz.bit",
+            "bytes": 15114240
+          },
+          "value": 161.8005
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "summary",
+            "stock",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "l3-test45.bit",
+            "bytes": 30302208
+          },
+          "value": 224.500583
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "summary",
+            "stock",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "l3-test45.bit",
+            "bytes": 30302208
+          },
+          "value": 224.00599999999997
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "summary",
+            "original",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "l3-test45.bit",
+            "bytes": 30302208
+          },
+          "value": 546.4755865
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "summary",
+            "original",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "l3-test45.bit",
+            "bytes": 30302208
+          },
+          "value": 545.9559999999999
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "summary",
+            "grouped",
+            "wall_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "l3-test45.bit",
+            "bytes": 30302208
+          },
+          "value": 487.736795
+        },
+        {
+          "json_path": [
+            "cases",
+            2,
+            "summary",
+            "grouped",
+            "cpu_median_ms"
+          ],
+          "dimensions": {
+            "rounds": 12,
+            "repeats": 8,
+            "input": "l3-test45.bit",
+            "bytes": 30302208
+          },
+          "value": 487.20699999999994
+        }
+      ]
+    }
+  ]
+}
