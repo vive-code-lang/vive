@@ -1,0 +1,62 @@
+[
+  {
+    "id": "core-return-slot-traversal",
+    "source": "04579d25afb63740fcb26e725a103d16915dd635:core/Vive/Values/Check.lean",
+    "title": "Time checked return-slot traversal through complete Core compiler commands",
+    "metrics": [
+      "whole compiler process wall ns",
+      "paired source and same-source null effects",
+      "95% block intervals",
+      "worker and sibling busy ticks",
+      "generated C and Clang object bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/return_slot_traversal/README.md",
+      "benchmarks/studies/core/return_slot_traversal/study.json",
+      "benchmarks/studies/core/return_slot_traversal/original-samples.json.gz",
+      "benchmarks/studies/core/return_slot_traversal/original-effects.json",
+      "benchmarks/studies/core/return_slot_traversal/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The default runs MP3 and Matroska exports with two cold-built compilers and two balanced orders. The original profile restores four seeded and cold compiler builds, 28 commands, 24 balanced orders and 2,688 children. The historical tape retains all three block-bootstrap contrasts for 42 case and aggregate panels.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_trials/run.py",
+        "--study",
+        "benchmarks/studies/core/return_slot_traversal/study.json"
+      ]
+    },
+    "workloads": [
+      "g711",
+      "pcm",
+      "qoi",
+      "h264",
+      "qtrle",
+      "rational",
+      "chapters",
+      "fixed-frame",
+      "matroska",
+      "owned",
+      "service",
+      "handoff",
+      "low-export",
+      "front-startup",
+      "native-startup",
+      "cavlc",
+      "png",
+      "webp",
+      "flac16",
+      "mp3-float-window",
+      "rational-float",
+      "reference-rational",
+      "reference-flac-time",
+      "reference-set8",
+      "reference-set32",
+      "typed-cavlc-check",
+      "typed-mp3-check",
+      "typed-matroska-check"
+    ]
+  }
+]

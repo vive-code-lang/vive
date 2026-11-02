@@ -1,0 +1,437 @@
+{
+  "id": "core-return-slot-traversal",
+  "stock": "04579d25afb63740fcb26e725a103d16915dd635",
+  "candidate": "f9b97e41eecdf5e6be8f1093cca737841f6dd87a",
+  "seed_base": "1b918b8842ff3707b07d5cf41996da37d97b93d1",
+  "candidate_parent": "133ab6e965ba8b5315d21bc47fb423d4fe564ace",
+  "patch": "return-slots.patch",
+  "cwd": "core",
+  "arms": {
+    "A": "stock-seeded",
+    "N": "stock-clean",
+    "S": "return-traversal-seeded",
+    "T": "return-traversal-clean"
+  },
+  "commands": {
+    "g711": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/g711.vive",
+        "encode_mulaw",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "pcm": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/pcm/linear.vive",
+        "pcm_16_lb",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "qoi": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/qoi.vive",
+        "qoi_decode_frame",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "h264": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/h264_pred.vive",
+        "h264_pred_add_group",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "qtrle": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/qtrle_depth.vive",
+        "qtrle_depth_pass",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "rational": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/avutil/rational/rational.vive",
+        "av_mul_q",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "chapters": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/probe/chapters.vive",
+        "probe_chapter_end",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "fixed-frame": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/mpaudio/fixed_frame.vive",
+        "mp3_pcm_frame",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "matroska": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/matroska/stream.vive",
+        "mkv_stream_time",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "owned": {
+      "tool": "vive",
+      "argv": [
+        "check",
+        "core/examples/owned-records.vive"
+      ],
+      "status": 0
+    },
+    "service": {
+      "tool": "vive",
+      "argv": [
+        "check",
+        "core/examples/service.vive"
+      ],
+      "status": 0
+    },
+    "handoff": {
+      "tool": "vive",
+      "argv": [
+        "check",
+        "core/examples/handoff.vive"
+      ],
+      "status": 0
+    },
+    "low-export": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "core/bench/native/export-buffer.vive",
+        "bump_first",
+        "vive_probe"
+      ],
+      "status": 0
+    },
+    "front-startup": {
+      "tool": "vive",
+      "argv": [],
+      "status": 2
+    },
+    "native-startup": {
+      "tool": "nativeC",
+      "argv": [],
+      "status": 2
+    },
+    "cavlc": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/h264_entropy/cavlc.vive",
+        "h264_cavlc",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "png": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/png_file.vive",
+        "png_file_header",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "webp": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/webp/encode.vive",
+        "webp_encode",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "flac16": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/flac_framing.vive",
+        "flac_crc16",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "mp3-float-window": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/mpaudio/float/window.vive",
+        "mp3_float_window",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "rational-float": {
+      "tool": "nativeC",
+      "argv": [
+        "export",
+        "ports/ffmpeg/avutil/rational/float.vive",
+        "av_q2intfloat",
+        "vive_import_probe"
+      ],
+      "status": 0
+    },
+    "reference-rational": {
+      "tool": "vive",
+      "argv": [
+        "run",
+        "ports/ffmpeg/avutil/rational/float.vive",
+        "av_q2intfloat",
+        "3",
+        "7"
+      ],
+      "status": 0
+    },
+    "reference-flac-time": {
+      "tool": "vive",
+      "argv": [
+        "run",
+        "ports/ffmpeg/ogg/flac.vive",
+        "ogg_flac_earlier",
+        "12345",
+        "48000",
+        "32768",
+        "44100"
+      ],
+      "status": 0
+    },
+    "reference-set8": {
+      "tool": "nativeC",
+      "argv": [
+        "reference",
+        "core/bench/btree-set-ranges/set_ranges.vive",
+        "set_ranges_run",
+        "8",
+        "0"
+      ],
+      "status": 0
+    },
+    "reference-set32": {
+      "tool": "nativeC",
+      "argv": [
+        "reference",
+        "core/bench/btree-set-ranges/set_ranges.vive",
+        "set_ranges_run",
+        "32",
+        "1"
+      ],
+      "status": 0
+    },
+    "typed-cavlc-check": {
+      "tool": "vive",
+      "argv": [
+        "check",
+        "ports/ffmpeg/h264_entropy/cavlc.vive"
+      ],
+      "status": 0
+    },
+    "typed-mp3-check": {
+      "tool": "vive",
+      "argv": [
+        "check",
+        "ports/ffmpeg/mpaudio/fixed_frame.vive"
+      ],
+      "status": 0
+    },
+    "typed-matroska-check": {
+      "tool": "vive",
+      "argv": [
+        "check",
+        "ports/ffmpeg/matroska/stream.vive"
+      ],
+      "status": 0
+    }
+  },
+  "primary": [
+    "fixed-frame",
+    "matroska"
+  ],
+  "groups": {
+    "primary-mp3-matroska": [
+      "fixed-frame",
+      "matroska"
+    ],
+    "other-thirteen-than-primary": [
+      "g711",
+      "pcm",
+      "qoi",
+      "h264",
+      "qtrle",
+      "rational",
+      "chapters",
+      "cavlc",
+      "png",
+      "webp",
+      "flac16",
+      "mp3-float-window",
+      "rational-float"
+    ],
+    "two-btree-references": [
+      "reference-set8",
+      "reference-set32"
+    ],
+    "two-tables": [
+      "g711",
+      "flac16"
+    ],
+    "other-thirteen-exports": [
+      "pcm",
+      "qoi",
+      "h264",
+      "qtrle",
+      "rational",
+      "chapters",
+      "fixed-frame",
+      "matroska",
+      "cavlc",
+      "png",
+      "webp",
+      "mp3-float-window",
+      "rational-float"
+    ],
+    "two-references": [
+      "reference-rational",
+      "reference-flac-time"
+    ],
+    "thirteen-ffmpeg": [
+      "g711",
+      "pcm",
+      "qoi",
+      "h264",
+      "qtrle",
+      "rational",
+      "chapters",
+      "fixed-frame",
+      "matroska",
+      "cavlc",
+      "png",
+      "webp",
+      "flac16"
+    ],
+    "five-profiled": [
+      "cavlc",
+      "fixed-frame",
+      "matroska",
+      "mp3-float-window",
+      "rational-float"
+    ],
+    "fifteen-ffmpeg": [
+      "g711",
+      "pcm",
+      "qoi",
+      "h264",
+      "qtrle",
+      "rational",
+      "chapters",
+      "fixed-frame",
+      "matroska",
+      "cavlc",
+      "png",
+      "webp",
+      "flac16",
+      "mp3-float-window",
+      "rational-float"
+    ],
+    "two-floating-exports": [
+      "mp3-float-window",
+      "rational-float"
+    ],
+    "three-profiled": [
+      "cavlc",
+      "fixed-frame",
+      "matroska"
+    ],
+    "three-typed-checks": [
+      "typed-cavlc-check",
+      "typed-mp3-check",
+      "typed-matroska-check"
+    ],
+    "three-low-level": [
+      "service",
+      "handoff",
+      "low-export"
+    ],
+    "two-startups": [
+      "front-startup",
+      "native-startup"
+    ]
+  },
+  "historical_images": {
+    "A/vive": {
+      "observed_role": "stock-seeded/vive",
+      "bytes": 31489984,
+      "children": 216
+    },
+    "A/nativeC": {
+      "observed_role": "stock-seeded/nativeC",
+      "bytes": 34980680,
+      "children": 456
+    },
+    "N/vive": {
+      "observed_role": "stock-clean/vive",
+      "bytes": 31489984,
+      "children": 216
+    },
+    "N/nativeC": {
+      "observed_role": "stock-clean/nativeC",
+      "bytes": 34980680,
+      "children": 456
+    },
+    "S/vive": {
+      "observed_role": "return-traversal-seeded/vive",
+      "bytes": 31493960,
+      "children": 216
+    },
+    "S/nativeC": {
+      "observed_role": "return-traversal-seeded/nativeC",
+      "bytes": 34984728,
+      "children": 456
+    },
+    "T/vive": {
+      "observed_role": "return-traversal-clean/vive",
+      "bytes": 31493960,
+      "children": 216
+    },
+    "T/nativeC": {
+      "observed_role": "return-traversal-clean/nativeC",
+      "bytes": 34984728,
+      "children": 456
+    }
+  }
+}
