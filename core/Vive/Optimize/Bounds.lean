@@ -7,9 +7,11 @@ namespace Vive.Optimize.Bounds
 open System
 
 
-def InBounds (x : State) (slot : Nat) (idx : Arg) : Prop :=
+/-- The final element lies strictly inside the descriptor. Offset arithmetic
+    is mathematical, including when the machine-word index is near its limit. -/
+def InBounds (x : State) (slot : Nat) (idx : Arg) (last : Nat := 0) : Prop :=
   ∃ row epoch cells v, x[slot]? = some row ∧ row.val = .owner epoch cells ∧
-    idx.eval x = some v ∧ v.toNat < cells.size
+    idx.eval x = some v ∧ v.toNat + last < cells.size
 
 def LengthIs (x : State) (slot length : Nat) : Prop :=
   ∃ row epoch cells, x[slot]? = some row ∧ row.val = .owner epoch cells ∧ cells.size = length
@@ -55,11 +57,13 @@ theorem store_success_bound {s : Nat} {idx value : Arg}
 theorem inBounds_load {dst : Nat} (safe : InBounds x s i) :
     ∃ y, exec (.load dst s i) x env = some (true, y) := by
   obtain ⟨r,e,c,v,atSlot,owner,index,bound⟩ := safe
+  simp only [Nat.add_zero] at bound
   exact ⟨putWord x dst c[v.toNat], by simp [exec, index, atSlot, owner, Val.kind, Row.read?, Array.getElem?_eq_getElem bound]⟩
 
 theorem inBounds_store (safe : InBounds x s i) (operand : a.eval x = some v) :
     ∃ y, exec (.store s i a) x env = some (true, y) := by
   obtain ⟨r,e,c,i',atSlot,owner,index,bound⟩ := safe
+  simp only [Nat.add_zero] at bound
   exact ⟨x.set s {r with val := .owner e (c.setIfInBounds i'.toNat v)}, by simp [exec, index, operand, atSlot, owner, Val.kind, Row.write?, bound]⟩
 
 theorem allocate_success_length (step : exec (.allocate s (.lit n)) x env = some (true, y)) :
@@ -79,7 +83,7 @@ theorem allocate_success_length (step : exec (.allocate s (.lit n)) x env = some
 private theorem set_owner_keeps_facts {dst : Nat} {old out : Row} {before after : Array Word}
     (hit : x[dst]? = some old) (oldOwner : old.val = .owner e before)
     (newOwner : out.val = .owner e after) (len : after.size = before.size) :
-    (∀ {s i}, InBounds x s i → InBounds (x.set dst out) s i) ∧
+    (∀ {s i last}, InBounds x s i last → InBounds (x.set dst out) s i last) ∧
     (∀ {s n}, LengthIs x s n → LengthIs (x.set dst out) s n) ∧
     (∀ a : Arg, a.eval (x.set dst out) = a.eval x) := by
   have atDst := List.getElem?_eq_some_iff.mp hit
@@ -101,7 +105,7 @@ private theorem set_owner_keeps_facts {dst : Nat} {old out : Row} {before after 
       exact ⟨out, e, after, List.getElem?_set_self atDst.choose, newOwner, len.trans size⟩
     · exact ⟨row, epoch, cells, (List.getElem?_set_ne same).trans found, owner, size⟩
   refine ⟨?_, extent, eval⟩
-  rintro s i ⟨row, epoch, cells, v, found, owner, value, bound⟩
+  rintro s i last ⟨row, epoch, cells, v, found, owner, value, bound⟩
   obtain ⟨row', epoch', cells', found', owner', same⟩ :=
     extent (s := s) (n := cells.size) ⟨row, epoch, cells, found, owner, rfl⟩
   exact ⟨row', epoch', cells', v, found', owner', (eval i).trans value, same ▸ bound⟩
@@ -110,7 +114,7 @@ private theorem set_owner_keeps_facts {dst : Nat} {old out : Row} {before after 
 and bounds survive on either return edge. -/
 theorem store_keeps_facts {s : Nat} {idx value : Arg}
     (step : exec (.store s idx value) x env = some (b, y)) :
-    (∀ {slot i}, InBounds x slot i → InBounds y slot i) ∧
+    (∀ {slot i last}, InBounds x slot i last → InBounds y slot i last) ∧
     (∀ {slot n}, LengthIs x slot n → LengthIs y slot n) ∧
     (∀ arg : Arg, arg.eval y = arg.eval x) := by
   cases v : idx.eval x with
@@ -262,11 +266,11 @@ theorem grow_lower (step : exec (.grow s a) x env = some (true, y)) : AtLeast y 
 /-- The previous length can exceed the request. No witness assumes the result
 has exactly the requested size. -/
 theorem grow_keeps_bounds (step : exec (.grow s a) x env = some (true, y)) :
-    (∀ {slot i}, InBounds x slot i → InBounds y slot i) ∧
+    (∀ {slot i last}, InBounds x slot i last → InBounds y slot i last) ∧
     (∀ {slot q}, AtLeast x slot q → AtLeast y slot q) := by
   obtain ⟨_, eval, extent⟩ := grow_effect step
   constructor
-  · rintro slot i ⟨r, e, cells, v, found, owner, value, lt⟩
+  · rintro slot i last ⟨r, e, cells, v, found, owner, value, lt⟩
     obtain ⟨_, ⟨r', e', cells', found', owner', size⟩, more⟩ :=
       extent (slot := slot) (n := cells.size) ⟨r, e, cells, found, owner, rfl⟩
     exact ⟨r', e', cells', v, found', owner', (eval i).trans value, by omega⟩
@@ -323,7 +327,7 @@ theorem inBounds_value (lower : AtLeast x s (.lit cap)) (index : i.eval x = some
   inBounds_lt lower index (limit := .lit cap) rfl lt (by simp [coversLimit])
 
 inductive Fact where
-  | access (owner : Nat) (index : Arg)
+  | access (owner : Nat) (index : Arg) (last : Nat := 0)
   | length (owner : Nat) (size : Word)
   | floor (owner : Nat) (bound : Arg)
   deriving DecidableEq, Repr
@@ -331,7 +335,7 @@ inductive Fact where
 abbrev Facts := List Fact
 
 def Fact.holds (x : State) : Fact → Prop
-  | .access s i => InBounds x s i
+  | .access s i last => InBounds x s i last
   | .length s n => LengthIs x s n.toNat
   | .floor s a => AtLeast x s a
 
@@ -360,45 +364,48 @@ private def exceeds (v : Word) : Arg → Bool
   | .lit cap => decide (v.toNat < cap.toNat)
   | .reg _ => false
 
-private def implies (slot : Nat) (index : Arg) : Fact → Bool
-  | .access s i => decide (s = slot ∧ i = index)
-  | .length s n => match index with
-    | .lit i => decide (s = slot ∧ i.toNat < n.toNat)
+private def implies (slot : Nat) (index : Arg) (last : Nat) : Fact → Bool
+  | .access s i endAt => decide (s = slot ∧ i = index ∧ last ≤ endAt)
+  | .length s n | .floor s (.lit n) => match index with
+    | .lit i => decide (s = slot ∧ i.toNat + last < n.toNat)
     | .reg _ => false
-  | .floor s a => match index with
-    | .lit v => s == slot && exceeds v a
-    | .reg _ => false
+  | .floor _ (.reg _) => false
 
-def proves (facts : Facts) (slot : Nat) (index : Arg) := facts.any (implies slot index)
+def proves (facts : Facts) (slot : Nat) (index : Arg) (last : Nat := 0) :=
+  facts.any (implies slot index last)
 
-theorem proves_inBounds (admitted : proves facts s i = true) (valid : Holds facts x) : InBounds x s i := by
+theorem proves_inBounds (admitted : proves facts s i last = true) (valid : Holds facts x) : InBounds x s i last := by
   obtain ⟨f, hf, hit⟩ := List.any_eq_true.mp admitted
   have holds := valid f hf
   cases f with
-  | access slot idx =>
-    obtain ⟨rfl,rfl⟩ := of_decide_eq_true hit
-    exact holds
+  | access slot idx stop =>
+    obtain ⟨rfl,rfl,le⟩ := of_decide_eq_true hit
+    obtain ⟨row,e,c,v,found,owner,value,bound⟩ := holds
+    exact ⟨row,e,c,v,found,owner,value,Nat.lt_of_le_of_lt (Nat.add_le_add_left le _) bound⟩
   | length slot len =>
     cases i with
     | reg => contradiction
     | lit w =>
       obtain ⟨rfl,bound⟩ := of_decide_eq_true hit
-      exact length_inBounds_lit holds bound
+      obtain ⟨row,e,c,found,owner,size⟩ := holds
+      exact ⟨row,e,c,w,found,owner,rfl,size ▸ bound⟩
   | floor slot cap =>
-    cases i <;> cases cap <;> simp [implies, exceeds] at hit
-    obtain ⟨rfl,bound⟩ := hit
-    exact inBounds_value holds rfl bound
+    cases cap <;> cases i <;> try contradiction
+    obtain ⟨rfl,bound⟩ := of_decide_eq_true hit
+    obtain ⟨v,n,hv,⟨row,e,c,found,owner,size⟩,floor⟩ := holds
+    cases hv
+    exact ⟨row,e,c,_,found,owner,rfl,by omega⟩
 
 private def depends (f : Fact) (dst : Nat) : Bool :=
   match f with
-  | .access s (.reg i) | .floor s (.reg i) => s == dst || i == dst
-  | .access s _ | .length s _ | .floor s _ => s == dst
+  | .access s (.reg i) _ | .floor s (.reg i) => s == dst || i == dst
+  | .access s _ _ | .length s _ | .floor s _ => s == dst
 
 private def forget (dst : Nat) (facts : Facts) := facts.filter (!depends · dst)
 
 private def Fact.retained (writes : List Nat) : Fact → Bool
   | .length s _ => !writes.contains s
-  | .access s i | .floor s i => !writes.contains s && CallEffects.keeps writes i
+  | .access s i _ | .floor s i => !writes.contains s && CallEffects.keeps writes i
 
 private theorem retained_sound (valid : Holds facts x) (frame : CallEffects.Preserves writes x y) :
     Holds (facts.filter (Fact.retained writes)) y := by
@@ -409,7 +416,7 @@ private theorem retained_sound (valid : Holds facts x) (frame : CallEffects.Pres
   | length s n =>
     have same : s ∉ writes := by simpa [Fact.retained, List.contains_iff_mem] using retained
     simpa only [Fact.holds, LengthIs, frame.row s same] using holds
-  | access s i | floor s i =>
+  | access s i last | floor s i =>
     obtain ⟨owner,index⟩ := Bool.and_eq_true_iff.mp retained
     have same : s ∉ writes := by simpa [List.contains_iff_mem] using owner
     simpa only [Fact.holds, InBounds, AtLeast, LengthIs, frame.row s same, frame.arg index] using holds
@@ -424,7 +431,7 @@ private theorem forget_sound (valid : Holds facts x)
     have other : s ≠ dst := by simpa [depends] using keep
     obtain ⟨row,e,cells,hit,owner,size⟩ := holds
     exact ⟨row,e,cells,(unchanged _ other).trans hit,owner,size⟩
-  | access s idx =>
+  | access s idx last =>
     obtain ⟨row,e,cells,v,hit,owner,value,bound⟩ := holds
     have other : s ≠ dst := by
       intro same; subst s; cases idx <;> simp [depends] at keep
@@ -525,7 +532,7 @@ private theorem basicTransfer_sound (valid : Holds facts x) (step : exec op x en
         | floor slot a =>
           obtain ⟨v,n,value,extent,le⟩ := valid (.floor slot a) member
           exact ⟨v,n,(kept.2.2 a).trans value,kept.2.1 extent,le⟩
-        | access slot j => exact kept.1 (valid (.access slot j) member)
+        | access slot j last => exact kept.1 (valid (.access slot j last) member)
       cases b with
       | true => exact record_sound old (store_success_next_bound step)
       | false => exact old
@@ -578,7 +585,7 @@ private theorem grow_sound (valid : Holds facts x)
   have h := valid old mem
   have kept := grow_keeps_bounds step
   cases old with
-  | access s i => exact kept.1 h
+  | access s i last => exact kept.1 h
   | floor s bound => exact kept.2 h
   | length s n =>
     by_cases same : s = dst
@@ -717,7 +724,7 @@ private def accesses (graph : Graph) : _root_.Std.HashSet (Nat × Arg) := Id.run
     for (_, effect) in edges do
       match effect with
       | .system (.load _ s i) true | .system (.store s i _) true
-      | .frame _ (some (.access s i)) => seen := seen.insert (s,i)
+      | .frame _ (some (.access s i _)) => seen := seen.insert (s,i)
       | _ => pure ()
   return seen
 
@@ -729,8 +736,8 @@ def solve (graph : Graph) (entry : Facts) :=
 on every trip around a loop and after every possible call result. -/
 theorem inBounds_on_visit {graph : Graph} (solved : solve graph entry = some a)
     (initialOK : Holds entry startState) (trace : Visit (Step graph) startState pc x)
-    (atBlock : (a[pc]?).join = some facts) (admitted : proves facts s i = true) :
-    InBounds x s i := by
+    (atBlock : (a[pc]?).join = some facts) (admitted : proves facts s i last = true) :
+    InBounds x s i last := by
   obtain ⟨found, atPC, valid⟩ := facts_on_visit solved initialOK
     (fun equal valid => beq_iff_eq.mp equal ▸ join_right valid)
     (fun {pc old x dst y} valid ⟨effect, mem, taken⟩ =>
