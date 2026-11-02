@@ -1,0 +1,957 @@
+diff --git a/core/std/bit_reader.vive b/core/std/bit_reader.vive
+index 5451a5f83..824a3b270 100644
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,70 +1,16 @@
+-# Peek one to eight MSB-first bits. If the view ends inside the field,
+-# the error arm returns its available prefix padded with low zeroes.
+-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+-  locals at:word offset:word window:word need:word shift:word mask:word complete:word
+-  lt 0 width else missing
+-  le width 8 else missing
+-  shr at pos 3
+-  and offset pos 7
+-  eq width 1 -> bit field
+-bit:
+-  bytes.load window src at else missing
+-  sub shift 7 offset
+-  shr value window shift
+-  and value value 1
+-  return ok
+-field:
+-  add need offset width
+-  set complete 1
+-  bytes.read window src at u16be else last
+-  jump extract
+-last:
+-  bytes.load window src at else missing
+-  shl window window 8
+-  select.le complete need 8 1 0
+-extract:
+-  sub shift 16 need
+-  shr value window shift
+-  shl mask 1 width
+-  sub mask mask 1
+-  and value value mask
+-  eq complete 1 -> full partial
+-full:
+-  return ok
+-missing:
+-  set value 0
+-partial:
+-  return err
+-end
++import storage
+ 
+ # Read from the high bit of each byte first. Commit the cursor only after the
+ # whole field fits. A zero-width field is valid at the end of the input.
+ proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
++  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+   le width 64 else failed
+   sub room 0xffffffffffffffff width
+   le pos room else failed
+   set cur pos
+   set acc 0
+   set left width
+-  eq left 0 -> empty window
+-window:
+-  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+-  shr at pos 3
+-  bytes.len n src
+-  le 8 n else fallback
+-  sub room n 8
+-  select.lt at room at room at
+-  shl shift at 3
+-  sub bit pos shift
+-  add room width bit
+-  le room 64 else fallback
+-  bytes.read octet src at u64be else fallback
+-  shl octet octet bit
+-  sub shift 64 width
+-  shr value octet shift
+-  add pos pos width
+-  return ok
++  eq left 0 -> empty next
+ empty:
+   bytes.len n src
+   shr at pos 3
+@@ -73,13 +19,6 @@ boundary:
+   eq at n else failed
+   and bit pos 7
+   eq bit 0 -> done failed
+-fallback:
+-  le width 8 -> small next
+-small:
+-  call bits_peek_u8 src pos width small_value else failed
+-  set value small_value
+-  add pos pos width
+-  return ok
+ next:
+   shr at cur 3
+   bytes.load octet src at else failed
+@@ -119,14 +58,18 @@ proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word o
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+diff --git a/ports/ffmpeg/mov/registered/audio_group.vive b/ports/ffmpeg/mov/registered/audio_group.vive
+new file mode 100644
+index 000000000..33a32b1d9
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/audio_group.vive
+@@ -0,0 +1,43 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# mov_build_index groups unit-duration audio samples within a physical chunk.
++# The upstream counters and byte products are unsigned 32-bit values.
++proc mov_audio_group in remaining:word per_frame:word frame_bytes:word sample_bytes:word count?:word duration?:word size?:word ok = count duration size err =
++  locals cap:word block:word n:word frames:word bytes:word rem:word
++  set cap 1024
++  le 160 per_frame -> framed smaller
++framed:
++  divmod n rem remaining per_frame ?
++  set count n
++  set duration per_frame
++  set size frame_bytes
++  return ok
++smaller:
++  le per_frame 1 -> linear blocks
++linear:
++  set block cap
++  jump grouping
++blocks:
++  divmod block rem cap per_frame ?
++  mul block block per_frame
++grouping:
++  add n remaining block
++  sub n n 1
++  and n n 0xffffffff
++  divmod n rem n block ?
++  select.lt frames remaining block remaining block
++  le per_frame 1 -> samples compressed
++samples:
++  mul bytes frames sample_bytes
++  jump done
++compressed:
++  divmod bytes rem frames per_frame ?
++  mul bytes bytes frame_bytes
++done:
++  and bytes bytes 0xffffffff
++  set count n
++  set duration frames
++  set size bytes
++  return ok
++end
+diff --git a/ports/ffmpeg/mov/registered/audio_group_per_packet.patch b/ports/ffmpeg/mov/registered/audio_group_per_packet.patch
+new file mode 100644
+index 000000000..b140019b0
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/audio_group_per_packet.patch
+@@ -0,0 +1,33 @@
++--- a/libavformat/mov.c
+++++ b/libavformat/mov.c
++@@ -5024,12 +5024,6 @@
++                 stsc_index++;
++             chunk_samples = sc->stsc_data[stsc_index].count;
++ 
++-#if CONFIG_LIBVIVE_MOV
++-            uint64_t groups, packet_samples, packet_size;
++-            if (!vive_mov_audio_group(chunk_samples, sc->samples_per_frame, sc->bytes_per_frame,
++-                                      sc->sample_size, &groups, &packet_samples, &packet_size))
++-                return;
++-#endif
++             while (chunk_samples > 0) {
++                 AVIndexEntry *e;
++                 unsigned size, samples;
++@@ -5042,12 +5036,12 @@
++                 }
++ 
++ #if CONFIG_LIBVIVE_MOV
++-                if (chunk_samples < packet_samples &&
++-                    !vive_mov_audio_group(chunk_samples, sc->samples_per_frame, sc->bytes_per_frame,
++-                                          sc->sample_size, &groups, &packet_samples, &packet_size))
+++                uint64_t groups, duration, packet_bytes;
+++                if (!vive_mov_audio_group(chunk_samples, sc->samples_per_frame, sc->bytes_per_frame,
+++                                          sc->sample_size, &groups, &duration, &packet_bytes))
++                     return;
++-                samples = packet_samples;
++-                size = packet_size;
+++                samples = duration;
+++                size = packet_bytes;
++ #else
++                 if (sc->samples_per_frame >= 160) { // gsm
++                     samples = sc->samples_per_frame;
+diff --git a/ports/ffmpeg/mov/registered/audio_index_bench.c b/ports/ffmpeg/mov/registered/audio_index_bench.c
+new file mode 100644
+index 000000000..936ef2beb
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/audio_index_bench.c
+@@ -0,0 +1,45 @@
++#define _POSIX_C_SOURCE 200809L
++#include <inttypes.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "libavformat/avformat.h"
++#include "libavutil/log.h"
++
++static int64_t now(void)
++{
++    struct timespec ts;
++    if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID,&ts)) { perror("clock_gettime"); exit(4); }
++    return (int64_t)ts.tv_sec*1000000000+ts.tv_nsec;
++}
++
++int main(int argc,char **argv)
++{
++    if (argc!=4) return 1;
++    int repeat=atoi(argv[3]), read_packets=!strcmp(argv[2],"read");
++    av_log_set_level(AV_LOG_ERROR);
++    int64_t start=now(), streams=0, entries=0, packets=0, bytes=0;
++    for (int i=0;i<repeat;++i) {
++        AVFormatContext *f=NULL;
++        if (avformat_open_input(&f,argv[1],NULL,NULL)<0) return 2;
++        streams+=f->nb_streams;
++        entries+=avformat_index_get_entries_count(f->streams[0]);
++        if (read_packets) {
++            AVPacket *p=av_packet_alloc();
++            int err;
++            while ((err=av_read_frame(f,p))>=0) {
++                packets++;
++                bytes+=p->size;
++                av_packet_unref(p);
++            }
++            av_packet_free(&p);
++            if (err!=AVERROR_EOF) return 3;
++        }
++        avformat_close_input(&f);
++    }
++    int64_t elapsed=now()-start;
++    printf("%"PRId64" %"PRId64" %"PRId64" %"PRId64" %"PRId64"\n",elapsed,streams,entries,packets,bytes);
++    return 0;
++}
+diff --git a/ports/ffmpeg/mov/registered/ctts_run.vive b/ports/ffmpeg/mov/registered/ctts_run.vive
+new file mode 100644
+index 000000000..8d4f0b4c2
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/ctts_run.vive
+@@ -0,0 +1,39 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Composition-time run handling follows FFmpeg libavformat/mov.c,
++# Copyright 2001 Fabrice Bellard and 2009 Baptiste Coudurier.
++import storage
++
++proc mov_ctts_run in count:word offset:word index:word entries:word shift:word keep?:word next?:word clamped?:word ok = keep next clamped err =
++  locals accepted:word value:word warn:word tail:word magnitude:word
++  le count 0xffffffff ?
++  le offset 0xffffffff ?
++  le entries 0xffffffff ?
++  lt index entries ?
++  le shift 0x7fffffff ?
++  set accepted 0
++  set value shift
++  set warn 0
++  eq count 0 -> done sign
++sign:
++  lt count 0x80000000 -> include done
++include:
++  set accepted 1
++  # Two terminal composition offsets do not set the decoder's initial shift.
++  add tail index 2
++  lt tail entries -> signed_offset done
++signed_offset:
++  lt offset 0x80000000 -> done negative
++negative:
++  sub magnitude 0x100000000 offset
++  eq offset 0x80000000 -> clamp maximum
++clamp:
++  set magnitude 0x7fffffff
++  set warn 1
++maximum:
++  select.lt value shift magnitude magnitude shift
++done:
++  set keep accepted
++  set next value
++  set clamped warn
++  return ok
++end
+diff --git a/ports/ffmpeg/mov/registered/ffmpeg.patch b/ports/ffmpeg/mov/registered/ffmpeg.patch
+index 0e6cf7abd..0fbee5fa3 100644
+--- a/ports/ffmpeg/mov/registered/ffmpeg.patch
++++ b/ports/ffmpeg/mov/registered/ffmpeg.patch
+@@ -4,7 +4,7 @@
+    --enable-liblensfun      enable lensfun lens correction [no]
+    --enable-libmodplug      enable ModPlug via libmodplug [no]
+    --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+-+  --enable-libvive-mov     use checked Vive MOV sample-size tables [no]
+++  --enable-libvive-mov     use checked Vive MOV sample tables [no]
+    --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
+    --enable-liboapv         enable APV encoding via liboapv [no]
+    --enable-libopencore-amrnb enable AMR-NB de/encoding via libopencore-amrnb [no]
+@@ -20,22 +20,42 @@
+  enabled libopencv         && { check_pkg_config libopencv opencv4 opencv2/core/core_c.h cvCreateImageHeader ||
+                                 require libopencv opencv2/core/core_c.h cvCreateImageHeader -lopencv_core -lopencv_imgproc; }
+  enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config
+-+enabled libvive_mov        && { require libvive_mov mov_sample_sizes.h vive_mov_unpack_sizes -lvive_mov;
+++enabled libvive_mov        && { require libvive_mov mov_sample_sizes.h "vive_mov_unpack_sizes vive_mov_stts_run vive_mov_ctts_run vive_mov_sync_sample vive_mov_packet_flags vive_mov_mp3_parser vive_mov_handbrake_version vive_mov_audio_group" -lvive_mov;
+ +                               avformat_extralibs="$avformat_extralibs libvive_mov_extralibs"; }
+  enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
+  enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+                                 { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
+ --- a/libavformat/mov.c
+ +++ b/libavformat/mov.c
+-@@ -3460,12 +3460,21 @@
+-     return 0;
+- }
+- 
++@@ -70,6 +70,10 @@
++ #include "id3v1.h"
++ #include "mov_chan.h"
++ #include "replaygain.h"
+++
+ +#if CONFIG_LIBVIVE_MOV
+ +#include "mov_sample_sizes.h"
+ +#endif
+-+
+- static int mov_read_stsz(MOVContext *c, AVIOContext *pb, MOVAtom atom)
++ 
++ #if CONFIG_ZLIB
++ #include <zlib.h>
++@@ -585,10 +589,16 @@
++             av_dict_set(metadata, key2, str, 0);
++         }
++         if (!strcmp(key, "encoder")) {
+++#if CONFIG_LIBVIVE_MOV
+++            uint64_t version;
+++            if (vive_mov_handbrake_version((const uint8_t *)str, strlen(str), &version))
+++                c->handbrake_version = (int32_t)version;
+++#else
++             int major, minor, micro;
++             if (sscanf(str, "HandBrake %d.%d.%d", &major, &minor, &micro) == 3) {
++                 c->handbrake_version = 1000000*major + 1000*minor + micro;
++             }
+++#endif
++         }
++     }
++ 
++@@ -3464,8 +3474,13 @@
+  {
+      AVStream *st;
+      MOVStreamContext *sc;
+@@ -50,7 +70,7 @@
+      unsigned char* buf;
+      int ret;
+  
+-@@ -3534,6 +3543,17 @@
++@@ -3534,6 +3549,17 @@
+          return 0;
+      }
+  
+@@ -68,7 +88,7 @@
+      init_get_bits(&gb, buf, 8*num_bytes);
+  
+      for (i = 0; i < entries; i++) {
+-@@ -3547,6 +3567,7 @@
++@@ -3547,6 +3573,7 @@
+      }
+  
+      sc->sample_count = i;
+@@ -76,3 +96,191 @@
+  
+      av_free(buf);
+  
++@@ -3610,6 +3637,21 @@
++         av_log(c->fc, AV_LOG_TRACE, "sample_count=%u, sample_duration=%u\n",
++                 sample_count, sample_duration);
++ 
+++#if CONFIG_LIBVIVE_MOV
+++        {
+++            uint64_t step, next_dts, next_corrected, clipped;
+++            if (!vive_mov_stts_run(sample_count, sample_duration, c->max_stts_delta,
+++                                   current_dts, corrected_dts, &step, &next_dts,
+++                                   &next_corrected, &clipped))
+++                return AVERROR_INVALIDDATA;
+++            sc->stts_data[i].duration = step;
+++            current_dts = next_dts;
+++            corrected_dts = next_corrected;
+++            if (clipped)
+++                av_log(c->fc, AV_LOG_WARNING, "Too large sample offset %u in stts entry %u with count %u in st:%d. Clipping to 1.\n",
+++                       sample_duration, i, sample_count, st->index);
+++        }
+++#else
++         /* STTS sample offsets are uint32 but some files store it as int32
++          * with negative values used to correct DTS delays.
++            There may be abnormally large values as well. */
++@@ -3632,6 +3674,7 @@
++             current_dts -= correction * (uint64_t)sample_count;
++             sc->stts_data[i].duration -= correction;
++         }
+++#endif
++ 
++         duration+=(int64_t)sc->stts_data[i].duration*(uint64_t)sc->stts_data[i].count;
++         total_sample_count+=sc->stts_data[i].count;
++@@ -3762,7 +3805,15 @@
++         int count    = avio_rb32(pb);
++         int duration = avio_rb32(pb);
++ 
+++#if CONFIG_LIBVIVE_MOV
+++        uint64_t keep, shifted, clamped;
+++        if (!vive_mov_ctts_run((uint32_t)count, (uint32_t)duration, i, entries, sc->dts_shift,
+++                               &keep, &shifted, &clamped))
+++            return AVERROR_INVALIDDATA;
+++        if (!keep) {
+++#else
++         if (count <= 0) {
+++#endif
++             av_log(c->fc, AV_LOG_TRACE,
++                    "ignoring CTTS entry with count=%d duration=%d\n",
++                    count, duration);
++@@ -3786,8 +3837,14 @@
++         av_log(c->fc, AV_LOG_TRACE, "count=%d, duration=%d\n",
++                 count, duration);
++ 
+++#if CONFIG_LIBVIVE_MOV
+++        sc->dts_shift = shifted;
+++        if (clamped)
+++            av_log(c->fc, AV_LOG_WARNING, "mov_update_dts_shift(): dts_shift set to %d\n", INT_MAX);
+++#else
++         if (i+2<entries)
++             mov_update_dts_shift(sc, duration, c->fc);
+++#endif
++     }
++ 
++     sc->ctts_count = ctts_count;
++@@ -4821,6 +4878,23 @@
++                     return;
++                 }
++ 
+++#if CONFIG_LIBVIVE_MOV
+++                const MOVSbgp *group = rap_group_index < sc->rap_group_count ? &sc->rap_group[rap_group_index] : NULL;
+++                uint64_t key, hit, used, step;
+++                if (!vive_mov_sync_sample(current_sample + key_off,
+++                                          sc->keyframe_count ? (uint32_t)sc->keyframes[stss_index] : UINT64_MAX,
+++                                          sc->stps_count ? (uint32_t)sc->stps_data[stps_index] : UINT64_MAX,
+++                                          sc->keyframe_absent, rap_group_present,
+++                                          group ? group->count : UINT64_MAX, group ? group->index : 0,
+++                                          rap_group_sample, st->codecpar->codec_type == AVMEDIA_TYPE_AUDIO || (!i && !j),
+++                                          &key, &hit, &used, &step))
+++                    return;
+++                keyframe = key;
+++                if (hit == 1 && stss_index + 1 < sc->keyframe_count) stss_index++;
+++                if (hit == 2 && stps_index + 1 < sc->stps_count) stps_index++;
+++                rap_group_sample = used;
+++                rap_group_index += step;
+++#else
++                 if (!sc->keyframe_absent && (!sc->keyframe_count || current_sample+key_off == sc->keyframes[stss_index])) {
++                     keyframe = 1;
++                     if (stss_index + 1 < sc->keyframe_count)
++@@ -4843,6 +4917,7 @@
++                     && !rap_group_present
++                     && (st->codecpar->codec_type == AVMEDIA_TYPE_AUDIO || (i==0 && j==0)))
++                      keyframe = 1;
+++#endif
++                 if (keyframe)
++                     distance = 0;
++                 sample_size = sc->stsz_sample_size > 0 ? sc->stsz_sample_size : sc->sample_sizes[current_sample];
++@@ -4906,6 +4981,13 @@
++                 return;
++             }
++ 
+++#if CONFIG_LIBVIVE_MOV
+++            uint64_t groups, samples, bytes;
+++            if (!vive_mov_audio_group(chunk_samples, sc->samples_per_frame, sc->bytes_per_frame,
+++                                      sc->sample_size, &groups, &samples, &bytes))
+++                return;
+++            count = groups;
+++#else
++             if (sc->samples_per_frame >= 160) { // gsm
++                 count = chunk_samples / sc->samples_per_frame;
++             } else if (sc->samples_per_frame > 1) {
++@@ -4914,6 +4996,7 @@
++             } else {
++                 count = (chunk_samples+1023) / 1024;
++             }
+++#endif
++ 
++             if (mov_stsc_index_valid(i, sc->stsc_count))
++                 chunk_count = sc->stsc_data[i+1].first - sc->stsc_data[i].first;
++@@ -4941,6 +5024,12 @@
++                 stsc_index++;
++             chunk_samples = sc->stsc_data[stsc_index].count;
++ 
+++#if CONFIG_LIBVIVE_MOV
+++            uint64_t groups, packet_samples, packet_size;
+++            if (!vive_mov_audio_group(chunk_samples, sc->samples_per_frame, sc->bytes_per_frame,
+++                                      sc->sample_size, &groups, &packet_samples, &packet_size))
+++                return;
+++#endif
++             while (chunk_samples > 0) {
++                 AVIndexEntry *e;
++                 unsigned size, samples;
++@@ -4952,6 +5041,14 @@
++                     return;
++                 }
++ 
+++#if CONFIG_LIBVIVE_MOV
+++                if (chunk_samples < packet_samples &&
+++                    !vive_mov_audio_group(chunk_samples, sc->samples_per_frame, sc->bytes_per_frame,
+++                                          sc->sample_size, &groups, &packet_samples, &packet_size))
+++                    return;
+++                samples = packet_samples;
+++                size = packet_size;
+++#else
++                 if (sc->samples_per_frame >= 160) { // gsm
++                     samples = sc->samples_per_frame;
++                     size = sc->bytes_per_frame;
++@@ -4965,6 +5062,7 @@
++                         size = samples * sc->sample_size;
++                     }
++                 }
+++#endif
++ 
++                 if (sti->nb_index_entries >= total) {
++                     av_log(mov->fc, AV_LOG_ERROR, "wrong chunk count %u\n", total);
++@@ -11336,12 +11434,21 @@
++         }
++     }
++ 
+++#if CONFIG_LIBVIVE_MOV
+++    uint64_t flags;
+++    if (!vive_mov_packet_flags(sc->sdtp_data, sc->sdtp_count, sc->current_sample,
+++                               !!(sample->flags & AVINDEX_KEYFRAME), &flags))
+++        return AVERROR_INVALIDDATA;
+++    if (flags & 1) pkt->flags |= AV_PKT_FLAG_KEY;
+++    if (flags & 2) pkt->flags |= AV_PKT_FLAG_DISPOSABLE;
+++#else
++     if (sc->sdtp_data && sc->current_sample <= sc->sdtp_count) {
++         uint8_t sample_flags = sc->sdtp_data[sc->current_sample - 1];
++         uint8_t sample_is_depended_on = (sample_flags >> 2) & 0x3;
++         pkt->flags |= sample_is_depended_on == MOV_SAMPLE_DEPENDENCY_NO ? AV_PKT_FLAG_DISPOSABLE : 0;
++     }
++     pkt->flags |= sample->flags & AVINDEX_KEYFRAME ? AV_PKT_FLAG_KEY : 0;
+++#endif
++     pkt->pos = sample->pos;
++ 
++     /* Multiple stsd handling. */
++@@ -11515,7 +11622,14 @@
++             }
++         }
++         if (st->codecpar->codec_id == AV_CODEC_ID_MP3 && !ffstream(st)->need_parsing && pkt->size > 4) {
+++#if CONFIG_LIBVIVE_MOV
+++            uint64_t full;
+++            if (!vive_mov_mp3_parser(pkt->data, pkt->size, &full))
+++                return AVERROR_INVALIDDATA;
+++            if (full)
+++#else
++             if (ff_mpa_check_header(AV_RB32(pkt->data)) < 0)
+++#endif
++                 ffstream(st)->need_parsing = AVSTREAM_PARSE_FULL;
++         }
++     }
+diff --git a/ports/ffmpeg/mov/registered/handbrake.vive b/ports/ffmpeg/mov/registered/handbrake.vive
+new file mode 100644
+index 000000000..5aeb6374c
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/handbrake.vive
+@@ -0,0 +1,142 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# mov_read_udta_string in libavformat/mov.c recognizes "HandBrake %d.%d.%d".
++# The signed decimal fields use the platform's 64-bit long conversion before
++# entering FFmpeg's 32-bit producer-version field.
++private proc mov_hb_field in src:bytes stop:word pos:word value:word ok = err =
++  locals ch:word digit:word neg:word number:word last:word start:word
++space:
++  lt pos stop ?
++  bytes.load ch src pos ?
++  eq ch 32 -> advance other_space
++other_space:
++  sub digit ch 9
++  le digit 4 -> advance sign
++advance:
++  add pos pos 1
++  jump space
++sign:
++  select.eq neg ch 45 1 0
++  eq ch 43 -> after_sign minus
++minus:
++  eq neg 1 -> after_sign digits
++after_sign:
++  add pos pos 1
++digits:
++  set start pos
++  set number 0
++  add last neg 7
++next:
++  lt pos stop -> read done
++read:
++  bytes.load ch src pos ?
++  sub digit ch 48
++  le digit 9 -> accumulate done
++accumulate:
++  lt 922337203685477580 number -> clamp edge
++edge:
++  eq number 922337203685477580 -> last_digit multiply
++last_digit:
++  lt last digit -> clamp multiply
++clamp:
++  add number 9223372036854775807 neg
++  jump consumed
++multiply:
++  mul number number 10
++  add number number digit
++consumed:
++  add pos pos 1
++  jump next
++done:
++  lt start pos ?
++  sub digit 0 number
++  select.eq value neg 0 number digit
++  and value value 0xffffffff
++  return ok
++end
++
++# Success replaces the previous writer version. An unrelated or incomplete
++# encoder tag leaves the MOV context alone.
++private proc mov_hb_text in src:bytes start:word stop:word version:word ok = err =
++  locals p:word first:word major:word minor:word patch:word ch:word packed:word room:word
++  le start stop ?
++  sub room stop start
++  le 9 room ?
++  bytes.read first src start u64be ?
++  eq first 0x48616e644272616b ?
++  add p start 8
++  bytes.load ch src p ?
++  eq ch 101 ?
++  add p p 1
++  set major 0
++  set minor 0
++  set patch 0
++  call mov_hb_field src stop p major ?
++  lt p stop ?
++  bytes.load ch src p ?
++  eq ch 46 ?
++  add p p 1
++  call mov_hb_field src stop p minor ?
++  lt p stop ?
++  bytes.load ch src p ?
++  eq ch 46 ?
++  add p p 1
++  call mov_hb_field src stop p patch ?
++  mul packed major 1000000
++  mul minor minor 1000
++  add packed packed minor
++  add packed packed patch
++  and version packed 0xffffffff
++  return ok
++end
++
++proc mov_handbrake_version in src:bytes version?:word ok = version err =
++  locals start:word stop:word out:word
++  set start 0
++  bytes.len stop src
++  set out 0
++  call mov_hb_text src start stop out ?
++  set version out
++  return ok
++end
++
++# Classic QuickTime stores a length and language. Under an ISO ilst the
++# first data child carries a type, locale and length-delimited text.
++proc mov_handbrake_atom in src:bytes itunes:word version?:word ok = version err =
++  locals n:word pos:word stop:word tag:word kind:word out:word
++  bytes.len n src
++  set pos 0
++  set stop n
++  set out 0
++  eq itunes 0 -> legacy data
++legacy:
++  le n 4 -> text length
++length:
++  bytes.read stop src 0 u16be ?
++  lt n stop -> raw counted
++raw:
++  set stop n
++  jump text
++counted:
++  set pos 4
++  add stop stop pos
++  le stop n ?
++  jump text
++data:
++  bytes.read stop src 0 u32be ?
++  le 16 stop ?
++  le stop n ?
++  bytes.read tag src 4 u32be ?
++  eq tag 0x64617461 ?
++  bytes.read kind src 8 u32be ?
++  le kind 1 -> payload sort_text
++sort_text:
++  eq kind 4 ?
++payload:
++  set pos 16
++text:
++  call mov_hb_text src pos stop out ?
++  set version out
++  return ok
++end
+diff --git a/ports/ffmpeg/mov/registered/mov_sample_sizes.h b/ports/ffmpeg/mov/registered/mov_sample_sizes.h
+index b9c64a8df..df482ffd7 100644
+--- a/ports/ffmpeg/mov/registered/mov_sample_sizes.h
++++ b/ports/ffmpeg/mov/registered/mov_sample_sizes.h
+@@ -6,4 +6,14 @@
+ #include <stdint.h>
+ bool vive_mov_unpack_sizes(const uint8_t *, size_t, uint8_t *, size_t,
+                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_mov_stts_run(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                       uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_mov_ctts_run(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                       uint64_t *, uint64_t *, uint64_t *);
++bool vive_mov_sync_sample(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                          uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_mov_packet_flags(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool vive_mov_mp3_parser(const uint8_t *, size_t, uint64_t *);
++bool vive_mov_handbrake_version(const uint8_t *,size_t,uint64_t *);
++bool vive_mov_audio_group(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
+ #endif
+diff --git a/ports/ffmpeg/mov/registered/mp3_packet.vive b/ports/ffmpeg/mov/registered/mp3_packet.vive
+new file mode 100644
+index 000000000..ead7b98a4
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/mp3_packet.vive
+@@ -0,0 +1,19 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# MOV switches from direct packets to the full MPEG audio parser when a
++# packet of more than four bytes does not begin with an MPEG audio header.
++import ../../mpaudio/frame.vive
++
++proc mov_mp3_parser in src:bytes full?:word ok = full err =
++  locals n:word raw:word layer?:word rate?:word lsf?:word channels?:word mode?:word crc?:word
++  bytes.len n src
++  le n 4 -> direct header
++header:
++  bytes.read raw src 0 u32be ?
++  call mpa_codes raw layer rate lsf channels mode crc else resync
++direct:
++  set full 0
++  return ok
++resync:
++  set full 1
++  return ok
++end
+diff --git a/ports/ffmpeg/mov/registered/packet_flags.vive b/ports/ffmpeg/mov/registered/packet_flags.vive
+new file mode 100644
+index 000000000..203cfc570
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/packet_flags.vive
+@@ -0,0 +1,22 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# MOV packet flags follow FFmpeg libavformat/mov.c. The sample argument is
++# one-based in the edited packet index. SDTP excludes its full-box header.
++import storage
++
++proc mov_packet_flags in sdtp:bytes sample:word index_key:word flags?:word ok = flags err =
++  locals count:word at:word field:word disposable:word
++  set disposable 0
++  bytes.len count sdtp
++  eq sample 0 -> done range
++range:
++  le sample count -> dependency done
++dependency:
++  sub at sample 1
++  bytes.load field sdtp at ?
++  shr field field 2
++  and field field 3
++  select.eq disposable field 2 2 0
++done:
++  add flags index_key disposable
++  return ok
++end
+diff --git a/ports/ffmpeg/mov/registered/run_clock.vive b/ports/ffmpeg/mov/registered/run_clock.vive
+new file mode 100644
+index 000000000..b8d0588c2
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/run_clock.vive
+@@ -0,0 +1,82 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# From FFmpeg libavformat/mov.c, Copyright 2001 Fabrice Bellard and 2009
++# Baptiste Coudurier. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
++
++private proc mov_clock_sat_add in a:word b:word out?:word ok = out err =
++  locals sum:word signs:word changed:word
++  add sum a b
++  xor signs a b
++  lt signs 0x8000000000000000 -> same normal
++same:
++  xor changed sum a
++  lt changed 0x8000000000000000 -> normal overflow
++overflow:
++  lt a 0x8000000000000000 -> high low
++high:
++  set out 0x7fffffffffffffff
++  return ok
++low:
++  set out 0x8000000000000000
++  return ok
++normal:
++  set out sum
++  return ok
++end
++
++proc mov_stts_run in count:word delta:word limit:word current:word corrected:word duration?:word next_current?:word next_corrected?:word clipped?:word ok = duration next_current next_corrected clipped err =
++  locals step:word change:word target:word dts:word a:word b:word drift:word divisor:word correction:word rem:word was_clipped:word
++  le delta 0xffffffff ?
++  le count 0xffffffff ?
++  lt limit delta -> clip regular
++regular:
++  set was_clipped 0
++  set step delta
++  mul change count delta
++  add target corrected change
++  jump advance
++clip:
++  set was_clipped 1
++  set step 1
++  shl change delta 32
++  sar change change 32 64
++  lt change 0x8000000000000000 -> clamp_positive multiply
++clamp_positive:
++  set change 1
++multiply:
++  mul change change count
++  call mov_clock_sat_add corrected change target ?
++advance:
++  mul change step count
++  add dts current change
++  xor a target 0x8000000000000000
++  xor b dts 0x8000000000000000
++  lt a b -> catchup done
++catchup:
++  sub drift dts target
++  le drift 0x7fffffffffffffff -> ratio saturated
++saturated:
++  set drift 0x7fffffffffffffff
++ratio:
++  set divisor count
++  eq count 0 -> empty divide
++empty:
++  set divisor 1
++divide:
++  divmod correction rem drift divisor ?
++  lt correction step -> shorten floor
++floor:
++  sub correction step 1
++  and correction correction 0xffffffff
++shorten:
++  mul change correction count
++  sub dts dts change
++  sub step step correction
++  and step step 0xffffffff
++done:
++  set duration step
++  set next_current dts
++  set next_corrected target
++  set clipped was_clipped
++  return ok
++end
+diff --git a/ports/ffmpeg/mov/registered/sync_sample.vive b/ports/ffmpeg/mov/registered/sync_sample.vive
+new file mode 100644
+index 000000000..e69a42508
+--- /dev/null
++++ b/ports/ffmpeg/mov/registered/sync_sample.vive
+@@ -0,0 +1,59 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Classic sample-index sync marking follows FFmpeg libavformat/mov.c,
++# Copyright 2001 Fabrice Bellard and 2009 Baptiste Coudurier.
++import storage
++
++# Full and partial are the next STSS/STPS sample numbers. An absent table
++# or inactive RAP run uses -1, outside the on-disk u32 domain. hit is 1
++# for the full table and 2 for partial. A full match takes precedence.
++proc mov_sync_sample in ordinal:word full:word partial:word empty:word rap:word group_count:word group_id:word used:word fallback:word key?:word hit?:word next_used?:word advance?:word ok = key hit next_used advance err =
++  locals mark:word matched:word consumed:word stepped:word
++  set mark 0
++  set matched 0
++  set consumed used
++  set stepped 0
++  eq empty 0 -> primary secondary
++primary:
++  eq full 0xffffffffffffffff -> all_sync full_sample
++full_sample:
++  eq ordinal full -> full_hit secondary
++full_hit:
++  set matched 1
++all_sync:
++  set mark 1
++  jump group
++secondary:
++  eq ordinal partial -> partial_hit group
++partial_hit:
++  set matched 2
++  set mark 1
++group:
++  eq group_count 0xffffffffffffffff -> implicit in_group
++in_group:
++  eq group_id 0 -> increment random_access
++random_access:
++  set mark 1
++increment:
++  add consumed consumed 1
++  and consumed consumed 0xffffffff
++  eq consumed group_count -> next_run implicit
++next_run:
++  set consumed 0
++  set stepped 1
++implicit:
++  eq empty 0 -> done no_full
++no_full:
++  eq partial 0xffffffffffffffff -> no_partial done
++no_partial:
++  eq rap 0 -> default_key done
++default_key:
++  eq fallback 0 -> done mark_first
++mark_first:
++  set mark 1
++done:
++  set key mark
++  set hit matched
++  set next_used consumed
++  set advance stepped
++  return ok
++end
+diff --git a/ports/ffmpeg/mov/size_field.vive b/ports/ffmpeg/mov/size_field.vive
+index 33c45db3d..9f705e056 100644
+--- a/ports/ffmpeg/mov/size_field.vive
++++ b/ports/ffmpeg/mov/size_field.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Sample-size payloads are packed most-significant nibble first.
+ proc mov_size_field in src:bytes start:word i:word bits:word value?:word ok = value err =

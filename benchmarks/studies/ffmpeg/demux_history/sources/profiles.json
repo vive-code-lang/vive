@@ -1,0 +1,102 @@
+{
+  "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "profiles": {
+    "ffprobe-options": {
+      "revision": "12e9a7a56d763eaa099f345346f2d45e2d01f586",
+      "files": [
+        "ports/ffmpeg/fftools/build.py",
+        "ports/ffmpeg/fftools/ffcli.h",
+        "ports/ffmpeg/fftools/ffcli_adapter.h",
+        "ports/ffmpeg/fftools/ffcli_apply.h",
+        "ports/ffmpeg/fftools/ffcli_flat.h",
+        "ports/ffmpeg/fftools/ffcli_named.h",
+        "ports/ffmpeg/fftools/ffcli_value.h",
+        "ports/ffmpeg/fftools/ffmpeg.patch",
+        "ports/ffmpeg/fftools/options.vive",
+        "ports/ffmpeg/fftools/write.vive",
+        "ports/ffmpeg/fftools/write_bench.py"
+      ],
+      "base_files": [
+        "ports/ffmpeg/fftools/build.py",
+        "ports/ffmpeg/fftools/ffcli.h",
+        "ports/ffmpeg/fftools/ffcli_adapter.h",
+        "ports/ffmpeg/fftools/ffcli_apply.h",
+        "ports/ffmpeg/fftools/ffcli_flat.h",
+        "ports/ffmpeg/fftools/ffmpeg.patch",
+        "ports/ffmpeg/fftools/options.vive"
+      ]
+    },
+    "mp3-demux": {
+      "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "files": [
+        "core/std/bit_reader.vive",
+        "ports/ffmpeg/avformat/packet/read.vive",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive",
+        "ports/ffmpeg/mpaudio/adapter_vive.h",
+        "ports/ffmpeg/mpaudio/demux/avio.h",
+        "ports/ffmpeg/mpaudio/demux/content_probe.c",
+        "ports/ffmpeg/mpaudio/demux/crc_benchmark.c",
+        "ports/ffmpeg/mpaudio/demux/packet_benchmark.c",
+        "ports/ffmpeg/mpaudio/demux/probe_benchmark.c",
+        "ports/ffmpeg/mpaudio/demux/seek.h",
+        "ports/ffmpeg/mpaudio/demux/seek_benchmark.c",
+        "ports/ffmpeg/mpaudio/demux/tags.h",
+        "ports/ffmpeg/mpaudio/direct_sync.vive",
+        "ports/ffmpeg/mpaudio/frame.vive",
+        "ports/ffmpeg/mpaudio/metadata.vive",
+        "ports/ffmpeg/mpaudio/packet.vive",
+        "ports/ffmpeg/mpaudio/probe.vive",
+        "ports/ffmpeg/mpaudio/read_packet.vive",
+        "ports/ffmpeg/mpaudio/seek.vive",
+        "ports/ffmpeg/mpaudio/tags.vive"
+      ],
+      "base_files": [
+        "core/std/bit_reader.vive",
+        "ports/ffmpeg/avformat/packet/read.vive",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive",
+        "ports/ffmpeg/mpaudio/adapter_vive.h",
+        "ports/ffmpeg/mpaudio/frame.vive",
+        "ports/ffmpeg/mpaudio/metadata.vive",
+        "ports/ffmpeg/mpaudio/packet.vive"
+      ],
+      "variants": {
+        "seek-prior": "e48a15d37587cd4dec3e285e4d35b29201677d57",
+        "seek-tags": "64e1f894eca62f8d99b6e61e2a74660b1ddf569f",
+        "seek-single": "64e1f894eca62f8d99b6e61e2a74660b1ddf569f",
+        "seek-selected": "1a7babba2f6bd8879c3d3aafa8d30cf14bf7723f",
+        "packet-prior": "cc92b4726d198a3cc9fddfa83aa93191de85e185"
+      },
+      "single_reference_patch": "ports/ffmpeg/mpaudio/demux/seek_single_reference.patch"
+    },
+    "mov-index": {
+      "revision": "d748bb918a3160c889ca48e79a68a44c3e780312",
+      "files": [
+        "core/std/bit_reader.vive",
+        "ports/ffmpeg/mov/registered/audio_group.vive",
+        "ports/ffmpeg/mov/registered/audio_group_per_packet.patch",
+        "ports/ffmpeg/mov/registered/audio_index_bench.c",
+        "ports/ffmpeg/mov/registered/ctts_run.vive",
+        "ports/ffmpeg/mov/registered/ffmpeg.patch",
+        "ports/ffmpeg/mov/registered/handbrake.vive",
+        "ports/ffmpeg/mov/registered/mov_sample_sizes.h",
+        "ports/ffmpeg/mov/registered/mp3_packet.vive",
+        "ports/ffmpeg/mov/registered/packet_flags.vive",
+        "ports/ffmpeg/mov/registered/run_clock.vive",
+        "ports/ffmpeg/mov/registered/sizes.vive",
+        "ports/ffmpeg/mov/registered/sync_sample.vive",
+        "ports/ffmpeg/mov/size_field.vive",
+        "ports/ffmpeg/mpaudio/frame.vive"
+      ],
+      "base_files": [
+        "core/std/bit_reader.vive",
+        "ports/ffmpeg/mov/registered/ffmpeg.patch",
+        "ports/ffmpeg/mov/registered/mov_sample_sizes.h",
+        "ports/ffmpeg/mov/registered/sizes.vive",
+        "ports/ffmpeg/mov/size_field.vive",
+        "ports/ffmpeg/mpaudio/frame.vive"
+      ]
+    }
+  }
+}

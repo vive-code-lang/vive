@@ -1,0 +1,484 @@
+--- a/libavformat/mp3dec.c
++++ b/libavformat/mp3dec.c
+@@ -65,9 +65,7 @@
+     CHECK_SEEK_FAILED  = -2,
+ };
+ 
+-#if !CONFIG_LIBVIVE_MPAUDIO
+ static int check(AVIOContext *pb, int64_t pos, uint32_t *header);
+-#endif
+ 
+ /* mp3 read */
+ 
+@@ -473,19 +471,6 @@
+     return 0;
+ }
+ 
+-#if CONFIG_LIBVIVE_MPAUDIO
+-extern bool vive_mp3_read_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+-
+-static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
+-{
+-    const MP3DecContext *mp3 = s->priv_data;
+-    uint64_t status;
+-    if (!vive_mp3_read_packet((uintptr_t)s->pb, (uintptr_t)pkt, mp3->filesize, avio_tell(s->pb),
+-                              AV_PKT_FLAG_CORRUPT, (uint64_t)(int64_t)AVERROR_EOF, &status))
+-        return AVERROR_BUG;
+-    return (int64_t)status;
+-}
+-#else
+ #define MP3_PACKET_SIZE 1024
+ 
+ static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
+@@ -511,11 +496,7 @@
+ 
+     return ret;
+ }
+-#endif
+-
+-#if CONFIG_LIBVIVE_MPAUDIO
+-#include "vive_mpaudio_seek.h"
+-#else
++
+ #define SEEK_WINDOW 4096
+ 
+ static int check(AVIOContext *pb, int64_t pos, uint32_t *ret_header)
+@@ -646,8 +627,6 @@
+     return 0;
+ }
+ 
+-#endif
+-
+ static const AVOption options[] = {
+     { "usetoc", "use table of contents", offsetof(MP3DecContext, usetoc), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, AV_OPT_FLAG_DECODING_PARAM},
+     { NULL },
+--- a/ports/ffmpeg/mpaudio/demux/avio.h
++++ b/ports/ffmpeg/mpaudio/demux/avio.h
+@@ -10,24 +10,6 @@
+ extern bool vive_mpa_sync_start(const uint8_t *, size_t, uint8_t *, size_t,
+                                 uint64_t, uint64_t, uint64_t *, uint64_t *);
+ 
+-extern bool vive_mpa_sync_step(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
+-                               uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+-
+-static int vive_mp3_start_direct(AVIOContext *pb, int *offset)
+-{
+-    uint8_t bytes[4], info[48];
+-    int64_t base = avio_tell(pb);
+-    uint64_t cursor = 0, first = 0, pos = 0, done;
+-    do {
+-        int size = avio_seek(pb, base + pos, SEEK_SET) < 0 ? 0 : avio_read(pb, bytes, sizeof(bytes));
+-        if (!vive_mpa_sync_step(bytes, FFMAX(size, 0), info, sizeof(info), cursor, first,
+-                                &cursor, &first, &pos, &done))
+-            return AVERROR_INVALIDDATA;
+-    } while (!done);
+-    *offset = pos;
+-    return 0;
+-}
+-
+ /* Read only the prefix requested by the checked search. The common path
+    fits an ordinary MPEG audio frame and its following header on the stack. */
+ static int vive_mp3_start_offset(AVIOContext *pb, int *offset)
+@@ -37,8 +19,6 @@
+     unsigned int capacity = 0;
+     uint64_t cursor = 0, need;
+     int used = 0, eof = 0, ret = 0;
+-    if (pb->direct)
+-        return vive_mp3_start_direct(pb, offset);
+     for (;;) {
+         int got;
+         if (!vive_mpa_sync_start(prefix, used, info, sizeof info, cursor, eof, &cursor, &need)) {
+--- a/ports/ffmpeg/mpaudio/demux/tags.h
++++ b/ports/ffmpeg/mpaudio/demux/tags.h
+@@ -1,84 +1,43 @@
+-/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* SPDX-License-Identifier: LGPL-2.1-or-later
++ * FFmpeg libavformat/mp3dec.c, Copyright (c) 2003 Fabrice Bellard. */
+ #ifndef VIVE_MPAUDIO_TAGS_H
+ #define VIVE_MPAUDIO_TAGS_H
+-#include "libavutil/avassert.h"
+ #include "libavutil/intreadwrite.h"
+ 
+-extern bool vive_mp3_tag_span(const uint8_t *, size_t, uint8_t *, size_t,
+-                              uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+-extern bool vive_mp3_vbri_span(const uint8_t *, size_t, uint64_t *);
+-extern bool vive_mp3_tag_read(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
+-                              uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+-extern bool vive_mp3_tag_toc(const uint8_t *, size_t, uint64_t, uint64_t, uint8_t *, size_t, uint64_t *);
+-extern bool vive_mp3_tag_crc(const uint8_t *, size_t, uint64_t, uint64_t *);
+-
+-/* AVIO owns the checksum cursor across buffered reads and protocol seeks. */
+-static unsigned long vive_mp3_crc_update(unsigned long seed, const uint8_t *bytes, unsigned int size)
+-{
+-    uint64_t crc;
+-    av_assert0(vive_mp3_tag_crc(bytes, size, seed, &crc));
+-    return crc;
+-}
++extern bool vive_mp3_tag_span(const uint8_t *,size_t,uint8_t *,size_t,uint64_t *,uint64_t *);
++extern bool vive_mp3_tag_read(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint8_t *,size_t,
++                              uint8_t *,size_t,uint64_t *);
++extern bool vive_mp3_tag_toc(const uint8_t *,size_t,uint64_t,uint64_t,uint8_t *,size_t,uint64_t *);
+ 
+ static int mp3_parse_vbr_tags(AVFormatContext *s, AVStream *st, int64_t base)
+ {
+     MP3DecContext *mp3 = s->priv_data;
+     FFStream *sti = ffstream(st);
+-    uint8_t prefix[192] = {0}, vbri[18] = {0}, header[48], info[48], extra[96];
+-    uint64_t frame_size, need, marker, checksum_end, toc_at, declared, tagged;
+-    unsigned used = 0, vbr_len = 0;
+-    int measured = 0, checksummed = 0;
+-    int64_t filesize = 0, toc_size = 0;
+-    unsigned long checksum = 0;
+-    ffio_init_checksum(s->pb, vive_mp3_crc_update, 0);
++    uint8_t prefix[192] = {0}, header[48], info[48], extra[96];
++    uint64_t frame_size, need, tagged;
++    unsigned used = 0;
++    int eof = 0, measured = 0;
++    int64_t filesize = 0;
+     for (;;) {
+-        if (!vive_mp3_tag_span(prefix, used, header, sizeof(header), &frame_size, &need,
+-                               &marker, &checksum_end, &toc_at, &declared))
++        if (!vive_mp3_tag_span(prefix, used, header, sizeof(header), &frame_size, &need))
+             return AVERROR_INVALIDDATA;
+         if (used && !measured) {
+             filesize = avio_size(s->pb);
+-            avio_skip(s->pb, marker - used);
+-            used = marker;
+             measured = 1;
+         }
+-        if (toc_at && used == toc_at) {
+-            toc_size = declared;
+-            if (!toc_size && (toc_size = avio_size(s->pb)) <= 0)
+-                av_log(s, AV_LOG_WARNING, "Cannot determine file size, skipping TOC table.\n");
++        if (!need) break;
++        if (need > sizeof(prefix) || need <= used) return AVERROR_BUG;
++        if (!eof) {
++            int bytes = avio_read(s->pb, prefix + used, need - used);
++            if (bytes < 0 && bytes != AVERROR_EOF) return bytes;
++            unsigned got = bytes > 0 ? (unsigned)bytes : 0;
++            eof = got < need - used;
+         }
+-        if (checksum_end && used == checksum_end && !checksummed) {
+-            checksum = ffio_get_checksum(s->pb);
+-            checksummed = 1;
+-        }
+-        if (!need) break;
+-        if (checksum_end && !checksummed)
+-            need = FFMIN(need, checksum_end);
+-        if (need > sizeof(prefix) || need <= used)
+-            return AVERROR_BUG;
+-        if (checksummed) {
+-            AV_WB16(prefix + used, avio_rb16(s->pb));
+-        } else {
+-            /* Stock scalar reads yield zero after EOF. prefix is already zero. */
+-            avio_read(s->pb, prefix + used, need - used);
+-        }
++        /* AVIO unsigned scalar reads supply zero after physical EOF. */
+         used = need;
+     }
+-    /* VBRI is a second physical probe. If a rewind is refused, the scalar
+-       read takes place at the remaining AVIO cursor, just as in mp3dec.c. */
+-    avio_seek(s->pb, base + 36, SEEK_SET);
+-    for (;;) {
+-        if (!vive_mp3_vbri_span(vbri, vbr_len, &need))
+-            return AVERROR_INVALIDDATA;
+-        if (!need) break;
+-        if (vbr_len == 6) {
+-            avio_skip(s->pb, 4);
+-            vbr_len += 4;
+-        }
+-        while (vbr_len < need)
+-            vbri[vbr_len++] = avio_r8(s->pb);
+-    }
+     uint64_t remaining = filesize > base ? (uint64_t)(filesize - base) : 0;
+-    if (!vive_mp3_tag_read(prefix, used, vbri, vbr_len, filesize >= 0, remaining, AV_RL32(header+4), checksum,
++    if (!vive_mp3_tag_read(prefix, used, filesize >= 0, remaining, AV_RL32(header+4),
+                            info, sizeof(info), extra, sizeof(extra), &tagged))
+         return AVERROR_INVALIDDATA;
+ 
+@@ -90,7 +49,11 @@
+     case 1: av_log(s, AV_LOG_WARNING, "invalid concatenated file detected - using bitrate for duration\n"); break;
+     case 2: av_log(s, AV_LOG_WARNING, "filesize and duration do not match (growing file?)\n"); break;
+     }
++    unsigned toc_at = AV_RL32(extra+12);
+     if (toc_at) {
++        int64_t toc_size = AV_RL32(extra+8);
++        if (!toc_size && (toc_size = avio_size(s->pb)) <= 0)
++            av_log(s, AV_LOG_WARNING, "Cannot determine file size, skipping TOC table.\n");
+         uint64_t duration = AV_RL64(extra+72);
+         if (toc_size > 0 && duration && (mp3->usetoc || (s->flags & AVFMT_FLAG_FAST_SEEK))) {
+             uint8_t rows[XING_TOC_COUNT * 16];
+--- a/ports/ffmpeg/mpaudio/metadata.vive
++++ b/ports/ffmpeg/mpaudio/metadata.vive
+@@ -74,7 +74,7 @@
+ 
+ # Both callers use the gapless sample record. Only the registered caller
+ # needs the original Xing state before VBRI can override its frame counts.
+-proc mp3_tag_fields in src:bytes vbri:bytes vbriAt:word sizeKnown:word remaining:word info:mutbytes extra:mutbytes skip?:word ok = skip err =
++proc mp3_tag_fields in src:bytes sizeKnown:word remaining:word info:mutbytes extra:mutbytes skip?:word ok = skip err =
+   locals n:word size:word raw:word layer:word index:word lsf:word channels:word modeExt:word crc:word
+   locals at:word marker:word flags:word end:word frames:word declared:word kind:word tagged:word
+   locals delay:word padding:word ahead:word total:word duration:word discard:word spf:word
+@@ -145,17 +145,14 @@
+   and padding raw 4095
+   set tagged 1
+ vbri:
+-  bytes.read marker vbri vbriAt u32be else totals
++  bytes.read marker src 36 u32be else totals
+   eq marker 0x56425249 -> vbri_version totals
+ vbri_version:
+-  add at vbriAt 4
+-  bytes.read raw vbri at u16be ?
++  bytes.read raw src 40 u16be ?
+   eq raw 1 -> vbri_counts totals
+ vbri_counts:
+-  add at vbriAt 10
+-  bytes.read declared vbri at u32be ?
+-  add at at 4
+-  bytes.read frames vbri at u32be ?
++  bytes.read declared src 46 u32be ?
++  bytes.read frames src 50 u32be ?
+   set kind 3
+ totals:
+   set ahead 0
+@@ -209,9 +206,7 @@
+ 
+ # First physical frame. remaining is measured from the frame's first byte.
+ proc mp3_stream_tag in src:bytes seekable:word remaining:word info:mutbytes skip?:word ok = skip err =
+-  locals vbriAt:word
+-  set vbriAt 36
+-  call mp3_tag_fields src src vbriAt seekable remaining info[0,48] info[48,0] skip ?
++  call mp3_tag_fields src seekable remaining info[0,48] info[48,0] skip ?
+   return ok
+ end
+ 
+--- a/ports/ffmpeg/mpaudio/tags.vive
++++ b/ports/ffmpeg/mpaudio/tags.vive
+@@ -3,147 +3,85 @@
+ import metadata.vive
+ import ../avutil/time/time.vive
+ 
+-# The registered reader visits Xing and VBRI separately. A physical seek to
+-# VBRI can fail on a small AVIO buffer even after Xing read the same offset.
+-proc mp3_tag_span in src:bytes header:mutbytes frameSize?:word need?:word marker?:word checksumEnd?:word tocAt?:word tocSize?:word ok = frameSize need marker checksumEnd tocAt tocSize err =
+-  locals n:word frame:word layer:word lsf:word channels:word at:word raw:word kind:word flags:word pos:word a:word b:word toc:word tail:word next:word crc:word declared:word
++# Ask AVIO for the next physical prefix. An ordinary untagged stream needs
++# 40 bytes, up to the fixed-position VBRI marker. Optional Xing fields bound
++# the largest encoder/CRC prefix at 192 bytes irrespective of the frame size.
++proc mp3_tag_span in src:bytes header:mutbytes frameSize?:word need?:word ok = frameSize need err =
++  locals n:word frame:word layer:word lsf:word channels:word at:word raw:word kind:word flags:word pos:word a:word b:word toc:word tail:word required:word next:word
+   bytes.len n src
+   lt n 4 -> first header_word
+ first:
+   set frameSize 0
+   set need 4
+-  set marker 0
+-  set checksumEnd 0
+-  set tocAt 0
+-  set tocSize 0
+   return ok
+ header_word:
+   call mpa_header src[0,4] header frame ?
+   bytes.read layer header 0 u32le ?
+   eq layer 3 ?
++  lt n 40 -> marker offsets
++marker:
++  set frameSize frame
++  set need 40
++  return ok
++offsets:
+   bytes.read lsf header 24 u32le ?
+   bytes.read channels header 16 u32le ?
+   call mp3_xing_offset lsf channels at ?
+-  set crc 0
+-  set toc 0
+-  set declared 0
+-  add next at 4
+-  lt n next -> publish marker_word
+-marker_word:
+   bytes.read raw src at u32be ?
+   call mp3_xing_kind raw kind ?
+-  eq kind 0 -> done flags_offset
+-flags_offset:
+-  set pos next
++  set required 40
++  eq kind 0 -> vbri xing
++xing:
++  add pos at 4
+   add next pos 4
+-  lt n next -> publish flags_word
++  lt n next -> request flags_word
+ flags_word:
+   bytes.read flags src pos u32be ?
+-  drop toc
+   call mp3_xing_layout at flags a b toc tail ?
+-  eq toc 0 -> crc_field toc_field
+-toc_field:
+-  set next toc
+-  lt n next -> publish declared_size
+-declared_size:
+-  eq b 0 -> crc_field byte_count
+-byte_count:
+-  bytes.read declared src b u32be ?
+-crc_field:
+-  add crc tail 34
+-  add next crc 2
+-  lt n next -> publish done
+-done:
+-  set next 0
+-publish:
++  add required tail 36
++vbri:
++  bytes.read raw src 36 u32be ?
++  eq raw 0x56425249 -> vbri_version finish
++vbri_version:
++  set next 42
++  lt n next -> request version_word
++version_word:
++  bytes.read raw src 40 u16be ?
++  eq raw 1 -> vbri_size finish
++vbri_size:
++  select.lt required required 54 54 required
++finish:
+   set frameSize frame
+-  set marker at
+-  set checksumEnd crc
+-  set tocAt toc
+-  set tocSize declared
++  select.lt need n required required 0
++  return ok
++request:
++  set frameSize frame
+   set need next
+   return ok
+ end
+ 
+-proc mp3_vbri_span in src:bytes need?:word ok = need err =
+-  locals n:word marker:word required:word
+-  bytes.len n src
+-  set required 4
+-  lt n required -> publish tag
+-tag:
+-  bytes.read marker src 0 u32be ?
+-  eq marker 0x56425249 -> version done
+-version:
+-  set required 6
+-  lt n required -> publish fields
+-fields:
+-  bytes.read marker src 4 u16be ?
+-  eq marker 1 -> counts done
+-counts:
+-  set required 18
+-  lt n required -> publish done
+-done:
+-  set required 0
+-publish:
+-  set need required
+-  return ok
+-end
+-
+-# Each row is one nibble's contribution after all bytes of the word
+-# advance through the reflected CRC-16/ANSI polynomial 0xa001.
+-private table mp3_crc_parts u16
+-  0x0000 0xfc01 0xb801 0x4400 0x3001 0xcc00 0x8800 0x7401 0x6002 0x9c03 0xd803 0x2402 0x5003 0xac02 0xe802 0x1403
+-  0x0000 0xc004 0xc00b 0x000f 0xc015 0x0011 0x001e 0xc01a 0xc029 0x002d 0x0022 0xc026 0x003c 0xc038 0xc037 0x0033
+-  0x0000 0xc051 0xc0a1 0x00f0 0xc141 0x0110 0x01e0 0xc1b1 0xc281 0x02d0 0x0220 0xc271 0x03c0 0xc391 0xc361 0x0330
+-  0x0000 0xc501 0xca01 0x0f00 0xd401 0x1100 0x1e00 0xdb01 0xe801 0x2d00 0x2200 0xe701 0x3c00 0xf901 0xf601 0x3300
+-  0x0000 0x9001 0x6001 0xf000 0xc002 0x5003 0xa003 0x3002 0xc007 0x5006 0xa006 0x3007 0x0005 0x9004 0x6004 0xf005
+-  0x0000 0xc00d 0xc019 0x0014 0xc031 0x003c 0x0028 0xc025 0xc061 0x006c 0x0078 0xc075 0x0050 0xc05d 0xc049 0x0044
+-  0x0000 0xc0c1 0xc181 0x0140 0xc301 0x03c0 0x0280 0xc241 0xc601 0x06c0 0x0780 0xc741 0x0500 0xc5c1 0xc481 0x0440
+-  0x0000 0xcc01 0xd801 0x1400 0xf001 0x3c00 0x2800 0xe401 0xa001 0x6c00 0x7800 0xb401 0x5000 0x9c01 0x8801 0x4400
+-end
+-
+-proc mp3_tag_crc in src:bytes seed:word value?:word ok = value err =
+-  locals i:word count:word crc:word limit:word raw:word at:word part:word result:word
+-  bytes.len count src
+-  set crc seed
++private proc mp3_tag_crc in src:bytes count:word value?:word ok = value err =
++  locals i:word bit:word crc:word byte:word low:word
++  set crc 0
+   set i 0
+-  and limit count 0xfffffffffffffffc
+-block:
+-  eq i limit -> tail read
+-read:
+-  bytes.read raw src i u32le ?
+-  xor raw raw crc
+-  set result 0
+-  set at 0
+-nibble:
+-  and part raw 15
+-  add part part at
+-  call mp3_crc_parts part ?
+-  xor result result part
+-  shr raw raw 4
+-  add at at 16
+-  lt at 128 -> nibble word
+-word:
+-  set crc result
+-  add i i 4
+-  jump block
+-tail:
+-  eq i count -> finish octet
+ octet:
+-  bytes.load raw src i ?
+-  xor crc crc raw
+-  and part crc 15
+-  add part part 112
+-  call mp3_crc_parts part ?
+-  shr crc crc 4
+-  xor crc crc part
+-  and part crc 15
+-  add part part 112
+-  call mp3_crc_parts part ?
+-  shr crc crc 4
+-  xor crc crc part
++  eq i count -> finish load
++load:
++  bytes.load byte src i ?
++  xor crc crc byte
++  set bit 0
++step:
++  and low crc 1
++  shr crc crc 1
++  eq low 0 -> advance polynomial
++polynomial:
++  xor crc crc 0xa001
++advance:
++  add bit bit 1
++  lt bit 8 -> step next
++next:
+   add i i 1
+-  jump tail
++  jump octet
+ finish:
+   set value crc
+   return ok
+@@ -171,13 +109,12 @@
+ # info[0..48] has the standalone gapless layout. extra[0..24] records the
+ # Xing interpretation before a VBRI override. The rest is AVStream time,
+ # discard boundaries, bitrate, TOC duration and CRC-gated encoder/gain.
+-proc mp3_tag_read in src:bytes vbri:bytes sizeKnown:word remaining:word rate:word checksum:word info:mutbytes extra:mutbytes tagged?:word ok = tagged err =
+-  locals n:word zero:word skip:word spf:word ahead:word pad:word taggedDelay:word xFrames:word xkind:word total:word first:word last:word duration:word bitrate:word frames:word declared:word factor:word near:word
+-  locals frameTicks:word startTicks:word durationTicks:word tocTicks:word tail:word at:word stored:word valid:word peak:word radio:word album:word raw:word
++proc mp3_tag_read in src:bytes sizeKnown:word remaining:word rate:word info:mutbytes extra:mutbytes tagged?:word ok = tagged err =
++  locals n:word skip:word spf:word ahead:word pad:word taggedDelay:word xFrames:word xkind:word total:word first:word last:word duration:word bitrate:word frames:word declared:word factor:word near:word
++  locals frameTicks:word startTicks:word durationTicks:word tocTicks:word tail:word at:word stored:word crc:word valid:word peak:word radio:word album:word raw:word
+   bytes.len n extra
+   le 96 n ?
+-  set zero 0
+-  call mp3_tag_fields src vbri zero sizeKnown remaining info extra[0,24] skip ?
++  call mp3_tag_fields src sizeKnown remaining info extra[0,24] skip ?
+   bytes.read spf info 28 u32le ?
+   bytes.read ahead info 24 u32le ?
+   bytes.read pad info 20 u32le ?
+@@ -224,7 +161,8 @@
+ crc_check:
+   add at tail 34
+   bytes.read stored src at u16be ?
+-  eq checksum stored -> replay publish
++  call mp3_tag_crc src at crc ?
++  eq crc stored -> replay publish
+ replay:
+   set valid 1
+   add at tail 11

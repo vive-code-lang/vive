@@ -1,0 +1,362 @@
+--- a/libavformat/mp3dec.c
++++ b/libavformat/mp3dec.c
+@@ -65,9 +65,7 @@
+     CHECK_SEEK_FAILED  = -2,
+ };
+ 
+-#if !CONFIG_LIBVIVE_MPAUDIO
+ static int check(AVIOContext *pb, int64_t pos, uint32_t *header);
+-#endif
+ 
+ /* mp3 read */
+ 
+@@ -143,9 +141,6 @@
+ #endif
+ }
+ 
+-#if CONFIG_LIBVIVE_MPAUDIO
+-#include "vive_mpaudio_tags.h"
+-#else
+ static void read_xing_toc(AVFormatContext *s, int64_t filesize, int64_t duration)
+ {
+     int i;
+@@ -385,8 +380,6 @@
+     return 0;
+ }
+ 
+-#endif
+-
+ static int mp3_read_header(AVFormatContext *s)
+ {
+     FFFormatContext *const si = ffformatcontext(s);
+@@ -473,19 +466,6 @@
+     return 0;
+ }
+ 
+-#if CONFIG_LIBVIVE_MPAUDIO
+-extern bool vive_mp3_read_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+-
+-static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
+-{
+-    const MP3DecContext *mp3 = s->priv_data;
+-    uint64_t status;
+-    if (!vive_mp3_read_packet((uintptr_t)s->pb, (uintptr_t)pkt, mp3->filesize, avio_tell(s->pb),
+-                              AV_PKT_FLAG_CORRUPT, (uint64_t)(int64_t)AVERROR_EOF, &status))
+-        return AVERROR_BUG;
+-    return (int64_t)status;
+-}
+-#else
+ #define MP3_PACKET_SIZE 1024
+ 
+ static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
+@@ -511,11 +491,7 @@
+ 
+     return ret;
+ }
+-#endif
+-
+-#if CONFIG_LIBVIVE_MPAUDIO
+-#include "vive_mpaudio_seek.h"
+-#else
++
+ #define SEEK_WINDOW 4096
+ 
+ static int check(AVIOContext *pb, int64_t pos, uint32_t *ret_header)
+@@ -646,8 +622,6 @@
+     return 0;
+ }
+ 
+-#endif
+-
+ static const AVOption options[] = {
+     { "usetoc", "use table of contents", offsetof(MP3DecContext, usetoc), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, AV_OPT_FLAG_DECODING_PARAM},
+     { NULL },
+--- a/ports/ffmpeg/mpaudio/demux/avio.h
++++ b/ports/ffmpeg/mpaudio/demux/avio.h
+@@ -10,24 +10,6 @@
+ extern bool vive_mpa_sync_start(const uint8_t *, size_t, uint8_t *, size_t,
+                                 uint64_t, uint64_t, uint64_t *, uint64_t *);
+ 
+-extern bool vive_mpa_sync_step(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
+-                               uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+-
+-static int vive_mp3_start_direct(AVIOContext *pb, int *offset)
+-{
+-    uint8_t bytes[4], info[48];
+-    int64_t base = avio_tell(pb);
+-    uint64_t cursor = 0, first = 0, pos = 0, done;
+-    do {
+-        int size = avio_seek(pb, base + pos, SEEK_SET) < 0 ? 0 : avio_read(pb, bytes, sizeof(bytes));
+-        if (!vive_mpa_sync_step(bytes, FFMAX(size, 0), info, sizeof(info), cursor, first,
+-                                &cursor, &first, &pos, &done))
+-            return AVERROR_INVALIDDATA;
+-    } while (!done);
+-    *offset = pos;
+-    return 0;
+-}
+-
+ /* Read only the prefix requested by the checked search. The common path
+    fits an ordinary MPEG audio frame and its following header on the stack. */
+ static int vive_mp3_start_offset(AVIOContext *pb, int *offset)
+@@ -37,8 +19,6 @@
+     unsigned int capacity = 0;
+     uint64_t cursor = 0, need;
+     int used = 0, eof = 0, ret = 0;
+-    if (pb->direct)
+-        return vive_mp3_start_direct(pb, offset);
+     for (;;) {
+         int got;
+         if (!vive_mpa_sync_start(prefix, used, info, sizeof info, cursor, eof, &cursor, &need)) {
+--- a/ports/ffmpeg/mpaudio/metadata.vive
++++ b/ports/ffmpeg/mpaudio/metadata.vive
+@@ -1,90 +1,13 @@
+-# MPEG audio Xing, Info and VBRI metadata from FFmpeg 8.1.1 libavformat/mp3dec.c.
+-# Copyright (c) 2003 Fabrice Bellard and the FFmpeg contributors, LGPL 2.1 or later.
+ import frame.vive
+ 
+-# Offset from the MPEG header. Its protection word does not shift the tag.
+-proc mp3_xing_offset in lsf:word channels:word at?:word ok = at err =
+-  select.eq at channels 1 17 32
+-  eq lsf 0 -> finish low
+-low:
+-  select.eq at channels 1 9 17
+-finish:
+-  add at at 4
+-  return ok
+-end
+-
+-proc mp3_xing_kind in marker:word kind?:word ok = kind err =
+-  select.eq kind marker 0x58696e67 1 0
+-  select.eq kind marker 0x496e666f 2 kind
+-  return ok
+-end
+-
+-# An absent optional field has offset zero. The encoder tail follows the
+-# flags, optional frame and byte counts, 100-byte TOC and quality word.
+-proc mp3_xing_layout in at:word flags:word frameAt?:word bytesAt?:word tocAt?:word tail?:word ok = frameAt bytesAt tocAt tail err =
+-  locals pos:word yes:word delta:word
+-  add pos at 8
+-  and yes flags 1
+-  select.eq frameAt yes 0 0 pos
+-  shl delta yes 2
+-  add pos pos delta
+-  and yes flags 2
+-  select.eq bytesAt yes 0 0 pos
+-  shl delta yes 1
+-  add pos pos delta
+-  and yes flags 4
+-  select.eq tocAt yes 0 0 pos
+-  select.eq delta yes 0 0 100
+-  add pos pos delta
+-  and yes flags 8
+-  shr delta yes 1
+-  add tail pos delta
+-  return ok
+-end
+-
+-# sizeKnown includes a nonseekable AVIO that implements AVSEEK_SIZE.
+-# remaining starts at the MPEG header, four bytes before the size query.
+-private proc mp3_xing_size in frames:word declared:word sizeKnown:word remaining:word count?:word warning?:word ok = count warning err =
+-  locals actual:word delta:word threshold:word
+-  set count frames
+-  set warning 0
+-  eq declared 0 -> done measured
+-measured:
+-  eq sizeKnown 0 -> forget positive
+-positive:
+-  le remaining 4 -> done compare
+-compare:
+-  sub actual remaining 4
+-  le actual declared -> smaller larger
+-smaller:
+-  sub delta declared actual
+-  shr threshold actual 4
+-  select.lt warning threshold delta 2 0
+-  return ok
+-larger:
+-  sub delta actual declared
+-  shr threshold declared 4
+-  le delta threshold -> done forget
+-forget:
+-  set count 0
+-  set warning 1
+-done:
+-  return ok
+-end
+-
+-# Both callers use the gapless sample record. Only the registered caller
+-# needs the original Xing state before VBRI can override its frame counts.
+-proc mp3_tag_fields in src:bytes vbri:bytes vbriAt:word sizeKnown:word remaining:word info:mutbytes extra:mutbytes skip?:word ok = skip err =
++# The first physical Layer III frame can describe the following audio frames.
++# remaining is the file length measured from this frame's first byte, when
++# seekable=1. A pipe has no known size. Return 0 bytes to skip for ordinary audio.
++proc mp3_stream_tag in src:bytes seekable:word remaining:word info:mutbytes skip?:word ok = skip err =
+   locals n:word size:word raw:word layer:word index:word lsf:word channels:word modeExt:word crc:word
+-  locals at:word marker:word flags:word end:word frames:word declared:word kind:word tagged:word
+-  locals delay:word padding:word ahead:word total:word duration:word discard:word spf:word
+-  locals xing:word xFrames:word xBytes:word frameAt:word bytesAt:word tocAt:word tail:word warn:word
+-  le sizeKnown 1 ?
+-  bytes.len size extra
+-  eq size 0 -> room detail
+-detail:
+-  le 24 size ?
+-room:
++  locals at:word marker:word flags:word flag:word end:word frames:word declared:word kind:word tagged:word
++  locals delay:word padding:word ahead:word total:word duration:word discard:word spf:word seenSize:word delta:word threshold:word
++  le seekable 1 ?
+   bytes.len size info
+   le 48 size ?
+   bytes.len n src
+@@ -98,39 +21,68 @@
+   set tagged 0
+   set delay 0
+   set padding 0
+-  set xing 0
+-  set xFrames 0
+-  set xBytes 0
+-  set tocAt 0
+-  set tail 0
+-  set warn 0
+-  call mp3_xing_offset lsf channels at ?
++  # The Xing offset used by the raw demuxer depends on version and channels.
++  # It does not add the protection word even in a CRC-protected header.
++  select.eq at channels 1 17 32
++  eq lsf 0 -> marker_pos low_offset
++low_offset:
++  select.eq at channels 1 9 17
++marker_pos:
++  add at at 4
+   bytes.read marker src at u32be else vbri
+-  drop xing
+-  call mp3_xing_kind marker xing ?
+-  eq xing 0 -> vbri xing_flags
+-xing_flags:
+-  set kind xing
+-  add end at 4
+-  bytes.read flags src end u32be ?
+-  drop tocAt
+-  drop tail
+-  call mp3_xing_layout at flags frameAt bytesAt tocAt tail ?
+-  eq frameAt 0 -> sizes frame_count
++  eq marker 0x58696e67 -> xing info_marker
++info_marker:
++  eq marker 0x496e666f -> cbr vbri
++xing:
++  set kind 1
++  jump read_flags
++cbr:
++  set kind 2
++read_flags:
++  add at at 4
++  bytes.read flags src at u32be ?
++  add at at 4
++  and flag flags 1
++  eq flag 0 -> sizes frame_count
+ frame_count:
+-  bytes.read xFrames src frameAt u32be ?
++  bytes.read frames src at u32be ?
++  add at at 4
+ sizes:
+-  eq bytesAt 0 -> policy byte_count
++  and flag flags 2
++  eq flag 0 -> toc byte_count
+ byte_count:
+-  bytes.read xBytes src bytesAt u32be ?
+-policy:
+-  drop frames
+-  drop warn
+-  call mp3_xing_size xFrames xBytes sizeKnown remaining frames warn ?
+-  set xFrames frames
+-  set declared xBytes
+-  le tail n ?
+-  bytes.read marker src tail u32be else vbri
++  bytes.read declared src at u32be ?
++  add at at 4
++  eq declared 0 -> toc size_policy
++size_policy:
++  # FFmpeg loses the declared frame count for a concatenated stream and on a
++  # pipe with a size-bearing Xing tag. It still applies the encoder delay.
++  eq seekable 0 -> forget measured_size
++measured_size:
++  le remaining 4 -> toc count_difference
++count_difference:
++  sub seenSize remaining 4
++  le seenSize declared -> toc excess
++excess:
++  sub delta seenSize declared
++  shr threshold declared 4
++  le delta threshold -> toc forget
++forget:
++  set frames 0
++toc:
++  and flag flags 4
++  eq flag 0 -> quality skip_toc
++skip_toc:
++  add at at 100
++  le at n ?
++quality:
++  and flag flags 8
++  eq flag 0 -> version skip_quality
++skip_quality:
++  add at at 4
++  le at n ?
++version:
++  bytes.read marker src at u32be else vbri
+   eq marker 0x4c414d45 -> lame lavf
+ lavf:
+   eq marker 0x4c617666 -> lame lavc
+@@ -139,23 +91,20 @@
+ lame:
+   # Nine-byte encoder name, revision, lowpass, gain fields, flags and bitrate
+   # precede the two packed 12-bit sample counts at offset 21.
+-  add at tail 21
++  add at at 21
+   bytes.read raw src at u24be ?
+   shr delay raw 12
+   and padding raw 4095
+   set tagged 1
+ vbri:
+-  bytes.read marker vbri vbriAt u32be else totals
++  bytes.read marker src 36 u32be else totals
+   eq marker 0x56425249 -> vbri_version totals
+ vbri_version:
+-  add at vbriAt 4
+-  bytes.read raw vbri at u16be ?
++  bytes.read raw src 40 u16be ?
+   eq raw 1 -> vbri_counts totals
+ vbri_counts:
+-  add at vbriAt 10
+-  bytes.read declared vbri at u32be ?
+-  add at at 4
+-  bytes.read frames vbri at u32be ?
++  bytes.read declared src 46 u32be ?
++  bytes.read frames src 50 u32be ?
+   set kind 3
+ totals:
+   set ahead 0
+@@ -193,25 +142,7 @@
+   bytes.write info 28 u32le spf ?
+   bytes.write info 32 u64le duration ?
+   bytes.write info 40 u64le discard ?
+-  bytes.len size extra
+-  eq size 0 -> finish fields
+-fields:
+-  bytes.write extra 0 u32le xing ?
+-  bytes.write extra 4 u32le xFrames ?
+-  bytes.write extra 8 u32le xBytes ?
+-  bytes.write extra 12 u32le tocAt ?
+-  bytes.write extra 16 u32le tail ?
+-  bytes.write extra 20 u32le warn ?
+-finish:
+   select.eq skip kind 0 0 n
+-  return ok
+-end
+-
+-# First physical frame. remaining is measured from the frame's first byte.
+-proc mp3_stream_tag in src:bytes seekable:word remaining:word info:mutbytes skip?:word ok = skip err =
+-  locals vbriAt:word
+-  set vbriAt 36
+-  call mp3_tag_fields src src vbriAt seekable remaining info[0,48] info[48,0] skip ?
+   return ok
+ end
+ 

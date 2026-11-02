@@ -1,0 +1,106 @@
+--- a/libavformat/mp3dec.c
++++ b/libavformat/mp3dec.c
+@@ -473,19 +473,6 @@
+     return 0;
+ }
+ 
+-#if CONFIG_LIBVIVE_MPAUDIO
+-extern bool vive_mp3_read_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+-
+-static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
+-{
+-    const MP3DecContext *mp3 = s->priv_data;
+-    uint64_t status;
+-    if (!vive_mp3_read_packet((uintptr_t)s->pb, (uintptr_t)pkt, mp3->filesize, avio_tell(s->pb),
+-                              AV_PKT_FLAG_CORRUPT, (uint64_t)(int64_t)AVERROR_EOF, &status))
+-        return AVERROR_BUG;
+-    return (int64_t)status;
+-}
+-#else
+ #define MP3_PACKET_SIZE 1024
+ 
+ static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
+@@ -511,7 +498,6 @@
+ 
+     return ret;
+ }
+-#endif
+ 
+ #if CONFIG_LIBVIVE_MPAUDIO
+ #include "vive_mpaudio_seek.h"
+--- a/ports/ffmpeg/mpaudio/tags.vive
++++ b/ports/ffmpeg/mpaudio/tags.vive
+@@ -89,61 +89,32 @@
+   return ok
+ end
+ 
+-# Each row is one nibble's contribution after all bytes of the word
+-# advance through the reflected CRC-16/ANSI polynomial 0xa001.
+-private table mp3_crc_parts u16
+-  0x0000 0xfc01 0xb801 0x4400 0x3001 0xcc00 0x8800 0x7401 0x6002 0x9c03 0xd803 0x2402 0x5003 0xac02 0xe802 0x1403
+-  0x0000 0xc004 0xc00b 0x000f 0xc015 0x0011 0x001e 0xc01a 0xc029 0x002d 0x0022 0xc026 0x003c 0xc038 0xc037 0x0033
+-  0x0000 0xc051 0xc0a1 0x00f0 0xc141 0x0110 0x01e0 0xc1b1 0xc281 0x02d0 0x0220 0xc271 0x03c0 0xc391 0xc361 0x0330
+-  0x0000 0xc501 0xca01 0x0f00 0xd401 0x1100 0x1e00 0xdb01 0xe801 0x2d00 0x2200 0xe701 0x3c00 0xf901 0xf601 0x3300
+-  0x0000 0x9001 0x6001 0xf000 0xc002 0x5003 0xa003 0x3002 0xc007 0x5006 0xa006 0x3007 0x0005 0x9004 0x6004 0xf005
+-  0x0000 0xc00d 0xc019 0x0014 0xc031 0x003c 0x0028 0xc025 0xc061 0x006c 0x0078 0xc075 0x0050 0xc05d 0xc049 0x0044
+-  0x0000 0xc0c1 0xc181 0x0140 0xc301 0x03c0 0x0280 0xc241 0xc601 0x06c0 0x0780 0xc741 0x0500 0xc5c1 0xc481 0x0440
+-  0x0000 0xcc01 0xd801 0x1400 0xf001 0x3c00 0x2800 0xe401 0xa001 0x6c00 0x7800 0xb401 0x5000 0x9c01 0x8801 0x4400
++# Four reflected CRC-16/ANSI shifts per table entry, polynomial 0xa001.
++private table mp3_crc_nibble u16
++  0x0000 0xcc01 0xd801 0x1400 0xf001 0x3c00 0x2800 0xe401
++  0xa001 0x6c00 0x7800 0xb401 0x5000 0x9c01 0x8801 0x4400
+ end
+ 
+ proc mp3_tag_crc in src:bytes seed:word value?:word ok = value err =
+-  locals i:word count:word crc:word limit:word raw:word at:word part:word result:word
++  locals i:word count:word crc:word octet:word part:word
+   bytes.len count src
+   set crc seed
+   set i 0
+-  and limit count 0xfffffffffffffffc
+-block:
+-  eq i limit -> tail read
+-read:
+-  bytes.read raw src i u32le ?
+-  xor raw raw crc
+-  set result 0
+-  set at 0
+-nibble:
+-  and part raw 15
+-  add part part at
+-  call mp3_crc_parts part ?
+-  xor result result part
+-  shr raw raw 4
+-  add at at 16
+-  lt at 128 -> nibble word
+-word:
+-  set crc result
+-  add i i 4
+-  jump block
+-tail:
+-  eq i count -> finish octet
+ octet:
+-  bytes.load raw src i ?
+-  xor crc crc raw
++  eq i count -> finish next
++next:
++  bytes.load octet src i ?
++  xor crc crc octet
+   and part crc 15
+-  add part part 112
+-  call mp3_crc_parts part ?
++  call mp3_crc_nibble part ?
+   shr crc crc 4
+   xor crc crc part
+   and part crc 15
+-  add part part 112
+-  call mp3_crc_parts part ?
++  call mp3_crc_nibble part ?
+   shr crc crc 4
+   xor crc crc part
+   add i i 1
+-  jump tail
++  jump octet
+ finish:
+   set value crc
+   return ok

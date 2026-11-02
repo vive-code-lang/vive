@@ -1,0 +1,174 @@
+[
+  {
+    "id": "ffmpeg-command-ffprobe-options",
+    "source": "benchmarks/studies/ffmpeg/demux_history/options.py",
+    "title": "Complete FFprobe commands with repeated file-backed output format values",
+    "metrics": [
+      "wall_ns",
+      "option_file_reads",
+      "qualified_stdout_bytes"
+    ],
+    "evidence": [
+      "12e9a7a56d763eaa099f345346f2d45e2d01f586:ports/ffmpeg/fftools/write.vive",
+      "12e9a7a56d763eaa099f345346f2d45e2d01f586:ports/ffmpeg/fftools/write_bench.py",
+      "12e9a7a56d763eaa099f345346f2d45e2d01f586:ports/ffmpeg/fftools/write-results-linux.json",
+      "benchmarks/studies/ffmpeg/demux_history/sources/ffprobe-options.patch",
+      "benchmarks/studies/ffmpeg/demux_history/ffprobe-options-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original 4,096-sample stereo WAV, one or 64 occurrences of -/of format.txt, and complete JSON stdout pass through separately linked stock and checked FFprobe commands. The original balanced process timer covers startup, each file open and read, option replacement, probing and final output.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/demux_history/options.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-mp3-demux-crc",
+    "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/crc-results.json",
+    "title": "Registered MP3 tag CRC callbacks, physical AVIO opens and complete decodes",
+    "metrics": [
+      "callback_ns",
+      "callback_bytes",
+      "registered_open_ns",
+      "physical_crc_residue",
+      "complete_decode_wall_ns",
+      "decoded_bytes"
+    ],
+    "evidence": [
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/crc-results.json",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/crc_benchmark.c",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mp3-demux.patch",
+      "benchmarks/studies/ffmpeg/demux_history/mp3-crc-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original three-arm client checks all 16 alignments and seeds at 16 sizes on two complete files before timing stock, prior and selected callbacks. A separate run applies the same client to a reconstruction of the documented independent two-nibble byte trial. The live AVIO checksum spans, complete metadata, open calls and same-executable whole decodes are reported separately. All macro arms use a common FFmpeg decoder.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/demux_history/mp3.py",
+        "crc"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-mp3-demux-seek",
+    "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/seek-results.json",
+    "title": "Five registered MP3 input formats in one warm seek and open client",
+    "metrics": [
+      "registered_open_ns",
+      "warm_av_seek_frame_ns",
+      "returned_packet_position",
+      "post_seek_decode_wall_ns",
+      "decoded_bytes"
+    ],
+    "evidence": [
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/seek-results.json",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/seek_benchmark.c",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mp3-demux.patch",
+      "benchmarks/studies/ffmpeg/demux_history/mp3-seek-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Five historical FFInputFormat objects share one linked executable. The original open and six-target TOC, fast and generic av_seek_frame clocks retain packet-position checks after the timer. Separately linked stock, tag, single-candidate and selected products also compare complete linear and post-seek PCM. Their common FFmpeg decoder isolates the registered format changes from the original study\u2019s larger checked-decoder product.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/demux_history/mp3.py",
+        "seek"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-mp3-demux-packet",
+    "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/packet-results.json",
+    "title": "Registered MP3 packet callback, raw public reads and parsed drains to EOF",
+    "metrics": [
+      "callback_drain_ns",
+      "public_raw_drain_ns",
+      "public_parsed_drain_ns",
+      "packets",
+      "payload_bytes",
+      "complete_decode_wall_ns"
+    ],
+    "evidence": [
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/packet-results.json",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/packet_benchmark.c",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mp3-demux.patch",
+      "benchmarks/studies/ffmpeg/demux_history/mp3-packet-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original prior and checked FFInputFormat readers drain three complete files to EOF in one executable. Callback, AVFMT_FLAG_NOPARSE/NOFILLIN and parsed av_read_frame clocks remain distinct. Complete ordered FFprobe packet metadata and payload bytes are checked outside the timer. Fixed and floating decode commands select the packet reader inside one FFmpeg image.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/demux_history/mp3.py",
+        "packet"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-mp3-demux-content",
+    "source": "84cc41f3d:ports/ffmpeg/mpaudio/demux/content-results.json",
+    "title": "Registered MP3 content scoring, public format choice and forced-input controls",
+    "metrics": [
+      "raw_read_probe_ns",
+      "raw_score",
+      "public_chooser_score",
+      "selected_format",
+      "complete_decode_wall_ns",
+      "decoded_bytes"
+    ],
+    "evidence": [
+      "84cc41f3d:ports/ffmpeg/mpaudio/demux/content-results.json",
+      "84cc41f3d:ports/ffmpeg/mpaudio/demux/probe_benchmark.c",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mp3-demux.patch",
+      "benchmarks/studies/ffmpeg/demux_history/mp3-content-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original client times actual stock and checked registered read_probe callbacks on six physical FATE and minimp3 prefixes. The public chooser independently qualifies three filename/MIME combinations per prefix. Automatic and forced file/pipe commands use the same linked FFmpeg image, with first-call observations confirming forced-input bypass and complete PCM equality.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/demux_history/mp3.py",
+        "content"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-mov-audio-index",
+    "source": "84cc41f3d:ports/ffmpeg/mov/registered/audio-index-linux.json",
+    "title": "Registered MOV audio index construction and complete packet reads",
+    "metrics": [
+      "process_cpu_ns",
+      "index_entries",
+      "packets",
+      "payload_bytes"
+    ],
+    "evidence": [
+      "84cc41f3d:ports/ffmpeg/mov/registered/audio-index-linux.json",
+      "84cc41f3d:ports/ffmpeg/mov/registered/audio_index_bench.c",
+      "84cc41f3d:ports/ffmpeg/mov/registered/audio_group_per_packet.patch",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mov-index.patch",
+      "benchmarks/studies/ffmpeg/demux_history/mov-index-quick-xeon.json.gz",
+      "benchmarks/studies/ffmpeg/demux_history/mov-index-original-xeon.json.gz"
+    ],
+    "cases": [
+      "mov-pcm-index-cached",
+      "mov-pcm-index-per-packet"
+    ],
+    "scope": "The original public avformat_open_input and av_read_frame-to-EOF client compares stock, checked per-chunk and checked per-packet MOV index builders. The two-second default has 94 packets. --original selects the same five-minute 14,063-packet, 57,600,000-byte MOV and 64 opens/four reads per arm as the recorded experiment. Both modes independently compare all packet metadata and PCM bytes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/demux_history/mov.py"
+      ]
+    }
+  }
+]

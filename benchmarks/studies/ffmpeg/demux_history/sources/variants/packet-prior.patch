@@ -1,0 +1,30 @@
+--- a/libavformat/mp3dec.c
++++ b/libavformat/mp3dec.c
+@@ -473,19 +473,6 @@
+     return 0;
+ }
+ 
+-#if CONFIG_LIBVIVE_MPAUDIO
+-extern bool vive_mp3_read_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+-
+-static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
+-{
+-    const MP3DecContext *mp3 = s->priv_data;
+-    uint64_t status;
+-    if (!vive_mp3_read_packet((uintptr_t)s->pb, (uintptr_t)pkt, mp3->filesize, avio_tell(s->pb),
+-                              AV_PKT_FLAG_CORRUPT, (uint64_t)(int64_t)AVERROR_EOF, &status))
+-        return AVERROR_BUG;
+-    return (int64_t)status;
+-}
+-#else
+ #define MP3_PACKET_SIZE 1024
+ 
+ static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
+@@ -511,7 +498,6 @@
+ 
+     return ret;
+ }
+-#endif
+ 
+ #if CONFIG_LIBVIVE_MPAUDIO
+ #include "vive_mpaudio_seek.h"
