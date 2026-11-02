@@ -200,7 +200,7 @@ if __name__=="__main__":
     p.add_argument("--repo",type=Path,default=ROOT)
     p.add_argument("--cache",type=Path,default=ROOT/".research-cache/benchmarks/c78-projected-search")
     p.add_argument("--capture-dir",type=Path)
-    p.add_argument("--jobs",type=int,default=min(4,len(os.sched_getaffinity(0))))
+    p.add_argument("--jobs",type=int)
     p.add_argument("--cc",default="clang-18")
     p.add_argument("--cxx",default="clang++-18")
     p.add_argument("--rustc",default="rustc")
@@ -209,6 +209,10 @@ if __name__=="__main__":
         p.add_argument("--"+name+"-core",type=Path)
     p.add_argument("--out","--output",type=Path)
     args=p.parse_args()
+    if sys.platform != "linux":
+        p.error("the prepared guest-instruction counters require Linux and Callgrind")
+    if args.jobs is None:
+        args.jobs = min(4, len(os.sched_getaffinity(0)))
     if not subprocess.check_output([args.rustc,"--version"],text=True).startswith("rustc 1.88.0 "):
         args.rustc=subprocess.check_output(["rustup","which","--toolchain","1.88.0","rustc"],text=True).strip()
     start=time.monotonic()

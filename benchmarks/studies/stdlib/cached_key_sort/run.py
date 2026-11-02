@@ -3,6 +3,7 @@ import argparse
 import gzip
 import json
 import os
+import sys
 import shutil
 from pathlib import Path
 import subprocess
@@ -69,7 +70,7 @@ if __name__=="__main__":
     p.add_argument("--cxx",default="clang++-18")
     p.add_argument("--rustc",default="rustc")
     p.add_argument("--lake",default="lake")
-    p.add_argument("--cpu",type=int,default=min(os.sched_getaffinity(0)))
+    p.add_argument("--cpu",type=int)
     p.add_argument("--sibling",type=int)
     p.add_argument("--seed-offset",type=int,default=0,help="rotate the supplemental shipping cohort")
     p.add_argument("--prepare-only",action="store_true",help="build and check all requested complete outputs")
@@ -77,6 +78,10 @@ if __name__=="__main__":
         p.add_argument("--"+issuer+"-core",type=Path)
     p.add_argument("--out","--output",type=Path)
     args=p.parse_args()
+    if sys.platform != "linux":
+        p.error("the original placement clocks require Linux CPU placement")
+    if args.cpu is None:
+        args.cpu = min(os.sched_getaffinity(0))
     os.sched_setaffinity(0,{args.cpu})
     if not args.prepare_only:
         os.nice(19-os.nice(0))

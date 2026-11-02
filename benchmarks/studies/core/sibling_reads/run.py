@@ -221,12 +221,16 @@ if __name__ == "__main__":
         p.add_argument("--"+role+"-core", type=Path)
     p.add_argument("--lake", default="lake")
     p.add_argument("--cc", default="clang-18")
-    p.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
+    p.add_argument("--cpu", type=int)
     p.add_argument("--sibling", type=int)
     p.add_argument("--guest-counts", action="store_true", help="also count the six complete compiler processes with Callgrind")
     p.add_argument("--products", type=Path)
     p.add_argument("--out", "--output", type=Path)
     args = p.parse_args()
+    if sys.platform != "linux":
+        p.error("the whole compiler clock requires Linux CPU placement")
+    if args.cpu is None:
+        args.cpu = min(os.sched_getaffinity(0))
     os.sched_setaffinity(0, {args.cpu})
     start = time.perf_counter()
     with tempfile.TemporaryDirectory() as temp:
