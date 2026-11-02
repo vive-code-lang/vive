@@ -1,0 +1,116 @@
+[
+  {
+    "id": "ffmpeg-bsf-chomp-marked-receive",
+    "source": "benchmarks/studies/ffmpeg/bsf_receivers/run.py",
+    "title": "Registered chomp receipt across historical word scanners",
+    "metrics": [
+      "marked guest instructions per registered receive",
+      "full packet and ownership result"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/bsf_receivers/README.md",
+      "benchmarks/studies/ffmpeg/bsf_receivers/originals.json.gz",
+      "benchmarks/studies/ffmpeg/bsf_receivers/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/bsf-receivers/chomp.json.gz"
+    ],
+    "cases": [],
+    "scope": "Actual AVBSF receive on the original ordinary and D-10 packets under FFmpeg 8.1.1 Git and release builds. Each interval checks 32 output packets. Selected, quick-exit and original word-only implementations each retain separate stock, prior and selected linkage controls.",
+    "requires": [
+      "Linux x86-64 and prepared products as described in benchmarks/studies/ffmpeg/bsf_receivers/README.md"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/bsf_receivers/run.py",
+        "chomp"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-bsf-imx-local-linkage",
+    "source": "benchmarks/studies/ffmpeg/bsf_receivers/run.py",
+    "title": "Target-local and separately linked IMX packet filters",
+    "metrics": [
+      "marked guest instructions per registered receive",
+      "full packet and ownership result"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/bsf_receivers/README.md",
+      "benchmarks/studies/ffmpeg/bsf_receivers/originals.json.gz",
+      "benchmarks/studies/ffmpeg/bsf_receivers/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/bsf-receivers/imx-local.json.gz"
+    ],
+    "cases": [],
+    "scope": "32 registered IMX receives on original ordinary or D-10 packets. Compare separate target members with LLVM IR joined at its default and increased inlining budget on both original FFmpeg source distributions.",
+    "requires": [
+      "Linux x86-64 and prepared products as described in benchmarks/studies/ffmpeg/bsf_receivers/README.md"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/bsf_receivers/run.py",
+        "imx-local"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-bsf-imx-linker-profiles",
+    "source": "benchmarks/studies/ffmpeg/bsf_receivers/run.py",
+    "title": "Ordinary, thin-LTO and full-LTO IMX target members",
+    "metrics": [
+      "marked guest instructions per registered receive",
+      "full packet and ownership result"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/bsf_receivers/README.md",
+      "benchmarks/studies/ffmpeg/bsf_receivers/originals.json.gz",
+      "benchmarks/studies/ffmpeg/bsf_receivers/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/bsf-receivers/imx-linker.json.gz"
+    ],
+    "cases": [],
+    "scope": "Original official FFmpeg 8.1.1 profile. Count its 32 marked receives per interval at each target-member LTO setting for stock and checked providers, preserving complete output and ownership.",
+    "requires": [
+      "Linux x86-64 and prepared products as described in benchmarks/studies/ffmpeg/bsf_receivers/README.md"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/bsf_receivers/run.py",
+        "imx-linker"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-bsf-imx-provider-composition",
+    "source": "benchmarks/studies/ffmpeg/bsf_receivers/run.py",
+    "title": "Direct and composed IMX registered packet framing",
+    "metrics": [
+      "marked guest instructions per registered receive",
+      "full packet and ownership result"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/bsf_receivers/README.md",
+      "benchmarks/studies/ffmpeg/bsf_receivers/originals.json.gz",
+      "benchmarks/studies/ffmpeg/bsf_receivers/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/bsf-receivers/imx-providers.json.gz",
+      "benchmarks/studies/ffmpeg/bsf_receivers/composed.patch",
+      "benchmarks/studies/ffmpeg/reservation_products/issuers/167ae8b2.json"
+    ],
+    "cases": [],
+    "scope": "The original 32-receive interval under the direct public provider and the R36 source-composed predecessor. Both FFmpeg origins, both original packets and complete packet/refcount observations are preserved.",
+    "requires": [
+      "Linux x86-64 and prepared products as described in benchmarks/studies/ffmpeg/bsf_receivers/README.md"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/bsf_receivers/run.py",
+        "imx-providers"
+      ]
+    }
+  }
+]
