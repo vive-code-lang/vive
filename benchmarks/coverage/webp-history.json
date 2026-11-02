@@ -1,0 +1,112 @@
+[
+  {
+    "id": "webp-lossless-transform-throughput",
+    "source": "ports/ffmpeg/webp/transforms.vive",
+    "title": "Registered WebP lossless transforms and frame throughput",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "84cc41f3d:ports/ffmpeg/vp8/webp.md",
+      "84cc41f3d:ports/ffmpeg/vp8/results/webp-lossless-timing-linux.json",
+      "84cc41f3d:ports/ffmpeg/vp8/experiments/webp_bench.c",
+      "84cc41f3d:ports/ffmpeg/vp8/webp_lossless.patch",
+      "ea763d64:ports/ffmpeg/webp/transforms.vive",
+      "ea763d64:ports/ffmpeg/webp/decode.c",
+      "ports/ffmpeg/webp/decode_fixtures.py"
+    ],
+    "cases": [],
+    "scope": "The stock and original checked registered AVCodecs decode 17 complete packets, including the 12×8 and 128×128 throughput inputs, the dual-transform FATE image, six transform orders and packed palette widths. Each process preloads its RIFF packet, warms nine decoded frames, and clocks packet send/receive, ARGB frame allocation, entropy, inverse transforms and row publication. The original linked cohort and the new bounded call counts are reported separately.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_webp_history/replay.py",
+        "transform"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_webp_history/replay.py",
+        "transform"
+      ]
+    }
+  },
+  {
+    "id": "webp-lossless-prefix-throughput",
+    "source": "ports/ffmpeg/webp/huffman.vive",
+    "title": "Registered WebP nine-bit Huffman prefix throughput",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vp8/webp.md",
+      "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-prefix-linux.json",
+      "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-prefix-timing-linux.json",
+      "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-prefix-profile-linux.json",
+      "64e5a9889:ports/ffmpeg/vp8/webp_lossless_fixtures.py",
+      "ea763d64:ports/ffmpeg/webp/huffman.vive",
+      "71cd8db6:ports/ffmpeg/webp/huffman.vive"
+    ],
+    "cases": [],
+    "scope": "Stock, the canonical-walk control and the nine-bit table candidate run four complete packets. The 12×8 image falls below the table threshold. The 32×24 controlled packet has lengths 1–15 and exercises both fast entries and the long-code fallback. The original Lena and Google demo packets retain their full dimensions. Complete ARGB bytes, truncated input and full registered wall/process-CPU time are checked. The historical sampling profile is retained as separate evidence.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_webp_history/replay.py",
+        "prefix"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_webp_history/replay.py",
+        "prefix"
+      ]
+    }
+  },
+  {
+    "id": "webp-lossless-predictor-throughput",
+    "source": "ports/ffmpeg/webp/predict.vive",
+    "title": "Registered WebP predictor reuse and packed gradient throughput",
+    "metrics": [
+      "runtime",
+      "correctness",
+      "mode distribution"
+    ],
+    "evidence": [
+      "53e31974f:ports/ffmpeg/vp8/webp.md",
+      "53e31974f:ports/ffmpeg/vp8/results/webp-lossless-predictor-linux.json",
+      "53e31974f:ports/ffmpeg/vp8/results/webp-lossless-predictor-timing-linux.json",
+      "53e31974f:ports/ffmpeg/vp8/results/webp-lossless-predictor-profile-linux.json",
+      "64e5a9889:ports/ffmpeg/vp8/experiments/webp_predict_arms.py",
+      "64e5a9889:ports/ffmpeg/vp8/experiments/webp_predict_modes.c",
+      "b93c4e5c:ports/ffmpeg/webp/predict.vive",
+      "9cf49c03:ports/ffmpeg/webp/predict.vive"
+    ],
+    "cases": [],
+    "scope": "The stock, predictor control, row/neighbor reuse alone, packed gradient alone and selected decoder run 17 complete packets. These include all 14 predictor modes and the actual 128×128 and 2048×396 inputs. A separate untimed registered client counts each mode and checks the original histograms. Timed clients include complete AVCodec frame work and exclude the histogram observer.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_webp_history/replay.py",
+        "predictor"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_webp_history/replay.py",
+        "predictor"
+      ]
+    }
+  }
+]
