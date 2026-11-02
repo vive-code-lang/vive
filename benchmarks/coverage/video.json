@@ -2272,5 +2272,30 @@
         "vp8"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-prores-staged-artifacts",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/artifacts.py",
+    "title": "Staged ProRes and VP9 source, native exports and compiler substitution",
+    "metrics": [
+      "code-size",
+      "source tokens",
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/artifacts.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/historical-summary.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/prores-staged-artifacts.json.gz"
+    ],
+    "cases": [],
+    "scope": "Reissue both parser exports, check packet histories, count both original token vocabularies, and clock the optional original private and width-substituted objects on one real tape.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/prores-staged-parser/artifacts.py"
+      ]
+    }
   }
 ]
