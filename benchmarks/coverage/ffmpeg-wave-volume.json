@@ -1,0 +1,41 @@
+[
+  {
+    "id": "ffmpeg-wave-volume",
+    "source": "12e9a7a56:ports/ffmpeg/wave/volume-pipeline-linux.json",
+    "title": "Standalone fixed-volume stereo µ-law WAVE command",
+    "metrics": [
+      "process_wall_ns",
+      "physical_input_bytes",
+      "output_bytes",
+      "stereo_frames",
+      "program_bytes",
+      "execve",
+      "fork_or_clone",
+      "tmpfile",
+      "seek_back_to_zero",
+      "input_mapping"
+    ],
+    "evidence": [
+      "2e61fd66f:ports/ffmpeg/build.py",
+      "2e61fd66f:ports/ffmpeg/g711.vive",
+      "2e61fd66f:ports/ffmpeg/volume.vive",
+      "4081eca7f:core/NativeMain.lean",
+      "37758ec30:ports/ffmpeg/wave/volume_pipeline.py",
+      "benchmarks/studies/ffmpeg/wave_pipeline/history.json",
+      "benchmarks/studies/ffmpeg/wave_pipeline/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/wave_pipeline/samples-linux.json.gz"
+    ],
+    "cases": [
+      "mulaw-decode-4096",
+      "mulaw-encode-4096"
+    ],
+    "scope": "The original default standalone vive-ffmpeg and full FFmpeg 8.1.1 command read a real stereo 8 kHz µ-law WAVE file, apply fixed gain 128/256, re-encode µ-law and close a regular WAVE output. The bounded input is 64 KiB. Original geometry adds 16 MiB. Each input gets an untimed stock comparison. After every measured command exits, the receiver checks its status, diagnostics and every WAVE byte. Original file/pipe, gain, metadata and held-open stdin checks are separately selectable.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/wave_pipeline/run.py"
+      ]
+    }
+  }
+]

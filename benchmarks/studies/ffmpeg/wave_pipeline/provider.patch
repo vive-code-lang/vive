@@ -1,0 +1,3742 @@
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index 3b3c97683..4f6354eb2 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -108,26 +108,6 @@ static inline bool vv_byte_range_valid(const void *data, size_t len) {
+     return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
+ }
+ 
+-typedef struct vv_addr_range {
+-    uintptr_t first, last;
+-} vv_addr_range;
+-
+-/* Nonempty live objects start above zero. The reversed empty interval thus
+-   misses even a live object whose last byte is UINTPTR_MAX. */
+-static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, size_t len) {
+-    if (!len) {
+-        *range = (vv_addr_range){ UINTPTR_MAX, 0 };
+-        return true;
+-    }
+-    range->first = (uintptr_t)data;
+-    range->last = range->first + (len - 1);
+-    return range->first && range->first <= range->last;
+-}
+-
+-static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
+-    return a.first <= b.last && b.first <= a.last;
+-}
+-
+ /* Word spans use element counts internally and byte extents for host alias checks. */
+ static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
+     if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
+@@ -159,16 +139,6 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+     return width < n || y + tail - x < width;
+ }
+ 
+-/* The source and destination have disjoint live ranges. Two end copies cover
+-   small lengths without reading or writing beyond either view. */
+-static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
+-    if (n > 16) { (memcpy)(dst, src, n); return; }
+-    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
+-    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
+-    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
+-    if (n == 1) *dst = *src;
+-}
+-
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
+@@ -263,18 +233,6 @@ typedef struct {
+     size_t read;
+ } vv_compact;
+ 
+-static inline size_t vv_compact_unread(const vv_compact *cursor) {
+-    return cursor->storage.len - cursor->read;
+-}
+-
+-/* Slice indices are relative to the contiguous unread interval. */
+-static inline bool vv_compact_slice_open(vv_slice *out, const vv_compact *cursor,
+-                                         uint64_t start, uint64_t count, size_t stride) {
+-    if (start > vv_compact_unread(cursor)) return false;
+-    return vv_slice_open(out, cursor->storage.data, cursor->storage.len,
+-                         cursor->read + (size_t)start, count, stride);
+-}
+-
+ /* The caller has already dropped the initialized prefix. */
+ static inline void vv_buffer_free(vv_buffer *buf) {
+     VV_FREE(buf->data);
+@@ -316,43 +274,6 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+     return i < s->cap && s->used[i];
+ }
+ 
+-/* Return the first occupied index in [start, limit), or the caller's limit.
+-   The occupancy bytes are 0 or 1, separate from the element storage. */
+-static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
+-    uint64_t end = limit < s->cap ? limit : s->cap;
+-    if (start >= end) return limit;
+-    if (s->used[start]) return start;
+-#ifdef VV_LITTLE_WORD
+-    while (end - start >= sizeof(uint64_t)) {
+-        uint64_t word;
+-        memcpy(&word, s->used + start, sizeof(word));
+-        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
+-        start += sizeof(word);
+-    }
+-#endif
+-    while (start < end && !s->used[start]) ++start;
+-    return start < end ? start : limit;
+-}
+-
+-/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
+-static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
+-    if (start >= s->cap) return 0;
+-    uint64_t n = s->cap - start;
+-    if (n > 64) n = 64;
+-    const unsigned char *used = s->used + start;
+-    uint64_t mask = 0, i = 0;
+-#ifdef VV_LITTLE_WORD
+-    for (; i + 8 <= n; i += 8) {
+-        uint64_t word;
+-        memcpy(&word, used + i, sizeof(word));
+-        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
+-        mask |= byte << i;
+-    }
+-#endif
+-    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
+-    return mask;
+-}
+-
+ static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+     return i < s->cap && !s->used[i];
+ }
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index e35ca249d..8b5f97e13 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -32,12 +32,3 @@ proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+ failed:
+   return err
+ end
+-
+-# A zero selector reads little endian, and a nonzero selector reads big endian.
+-proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u32le ?
+-  return ok
+-network: bytes.read value src offset u32be ?
+-  return ok
+-end
+diff --git a/ports/ffmpeg/avutil/rational/reduce.vive b/ports/ffmpeg/avutil/rational/reduce.vive
+index 3113db588..19ea22aeb 100644
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -24,7 +24,7 @@ end
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+ private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -35,16 +35,42 @@ absolute:
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
+   return ok
++one:
++  set g 1
++  return ok
+ take_a:
+   set g a
+   return ok
+@@ -69,8 +95,27 @@ proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok =
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
+   call rat_divmod n p quo residue ?
+   set n quo
+   drop quo
+@@ -170,10 +215,21 @@ end
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+   call rat_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+diff --git a/ports/ffmpeg/build.py b/ports/ffmpeg/build.py
+index 977dc8bc9..ee9d12555 100644
+--- a/ports/ffmpeg/build.py
++++ b/ports/ffmpeg/build.py
+@@ -10,7 +10,6 @@ import sys
+ PORT = Path(__file__).resolve().parent
+ sys.path.insert(0, str(PORT))
+ from mjpeg.jpeg_target import jpeg_decoder_for_cc
+-from native_exports import export_sources
+ 
+ CORE = PORT.parents[1] / "core"
+ DEFAULT_OUT = CORE.parent / ".research-cache/ffmpeg/vive"
+@@ -50,15 +49,18 @@ def main():
+     def export(module, entries, directory=PORT, *trusted_modules, procedures=None):
+         module_path = directory / (module + ".vive")
+         grants = [arg for trusted in trusted_modules for arg in ("--trust-foreign-module", trusted)]
++        names = [(name, (procedures or {}).get(name, name), "vive_" + name) for name in entries]
+         if batch:
+-            export_sources(native, out, [(module_path, entries)], procedures=procedures, grants=grants, cwd=CORE)
++            pairs = [arg for name, procedure, symbol in names for arg in (procedure, symbol)]
++            subprocess.run([native, "export-many", module_path, out, *pairs, *grants], cwd=CORE, check=True)
+         objects = []
+-        for name in entries:
++        for name, procedure, symbol in names:
+             source, obj = out / (name + ".c"), out / (name + ".o")
+-            if not batch:
++            if batch:
++                (out / (symbol + ".c")).replace(source)
++            else:
+                 with source.open("w") as stream:
+-                    procedure = (procedures or {}).get(name, name)
+-                    subprocess.run([native, "export", module_path, procedure, "vive_" + name, *grants],
++                    subprocess.run([native, "export", module_path, procedure, symbol, *grants],
+                                    cwd=CORE, stdout=stream, check=True)
+             subprocess.run([args.cc, *flags, "-c", source, "-o", obj], check=True)
+             objects.append(obj)
+@@ -69,7 +71,8 @@ def main():
+     subprocess.run(["ar", "rcs", library, *codecs], check=True)
+     formats = export("wav", ["wav_demux", "wav_format", "wav_format_layout"])
+     formats += export("volume", ["volume_s16le"])
+-    formats += export("info", ["wav_info_next", "wav_info_header", "wav_info_encode"], PORT / "wave")
++    formats += export("wave", ["probe_wave_tag"], PORT / "probe")
++    formats += export("info", ["wav_info_next", "wav_info_header", "wav_info_list", "wav_info_item"], PORT / "wave")
+     formats += export("wav_mux", ["wav_header", "wav_header_bits", "wav_header_layout"])
+     formats += export("wav_pcm", ["wav_pcm_convert"])
+     formats += export("wav_stream", ["wav_stream_start", "wav_stream_chunk", "wav_stream_extent", "wav_stream_frames"])
+@@ -83,10 +86,10 @@ def main():
+     from ogg.modules import MODULES as OGG_MODULES
+     for module, entries in OGG_MODULES.items():
+         formats += export(module, entries, PORT / "ogg")
+-    from mpaudio.fixed_build import EXPORTS as FIXED_MP3_EXPORTS, emit_c
++    from mpaudio.fixed_build import emit_c, modules as fixed_mp3_modules
+     flags.append("-DVIVE_WITH_FIXED_MPA")
+-    for module, entries in FIXED_MP3_EXPORTS.items():
+-        formats += export(module, entries, PORT / "mpaudio")
++    for directory, module, entries, trusted in fixed_mp3_modules():
++        formats += export(module, entries, directory, *trusted)
+     mp3_tables = out / "mp3_fixed_tables.c"
+     emit_c(mp3_tables)
+     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
+@@ -100,12 +103,16 @@ def main():
+     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c",
+             PORT / "aiff/command.c", PORT / "aiff/stream.c", PORT / "ogg/command.c", PORT / "ogg/stream.c", PORT / "wave/info.c"]
+     host += [PORT / "mpaudio/fixed_command.c", PORT / "mpaudio/command_args.c", PORT / "mpaudio/fixed.c",
+-             PORT / "mpaudio/spectrum.c", PORT / "mpaudio/stream.c", mp3_tables]
+-    libraries = [library]
++             PORT / "mpaudio/spectrum.c", PORT / "mpaudio/stream.c", PORT / "mpaudio/rate.c",
++             PORT / "swresample/bank_math.c", mp3_tables]
++    libraries = [library, "-lm"]
+     if not args.audio_only:
+         from avi.build import EXPORTS as AVI_EXPORTS
++        from mov.build import NAMES as MOV_EXPORTS
+         formats += export("index", AVI_EXPORTS, PORT / "avi")
+         host += [PORT / "avi/command.c", PORT / "avi/reader.c", PORT / "avi/writer.c"]
++        formats += export("fragment", (*MOV_EXPORTS, "av_rescale_rnd"), PORT / "mov", PORT / "mov/seek.vive")
++        host += [PORT / "mov/command.c", PORT / "mov/reader.c", PORT / "mov/movie.c", PORT / "mov/fragments.c"]
+         formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
+                                      "mkv_m4v_copy", "mkv_data_copy", "mkv_head_need", "mkv_open_prefix", "mkv_block",
+                                      "mkv_pick", "mkv_stream_plan", "mkv_stream_time", "mkv_stream_end",
+diff --git a/ports/ffmpeg/flac_encode.vive b/ports/ffmpeg/flac_encode.vive
+index c16460e4e..859b137e4 100644
+--- a/ports/ffmpeg/flac_encode.vive
++++ b/ports/ffmpeg/flac_encode.vive
+@@ -378,3 +378,48 @@ proc flac_encode_frame in pcm:bytes dst:mutbytes channels:word rate:word count:w
+   call flac_encode_frame_bits pcm dst channels rate bps count number pcmBytes frameBytes ?
+   return ok
+ end
++
++# The registered encoder has already negotiated a block code, rate code and
++# channel assignment. Preserve their canonical table and explicit-field forms.
++proc flac_profile_header in dst:mutbytes number:word block:word blockarg:word rate:word ratearg:word assignment:word depth:word out?:word ok = out err =
++  locals at:word size:word byte:word width:word zero:word crc:word
++  bytes.store dst 0 255 ?
++  bytes.store dst 1 248 ?
++  shl byte block 4
++  add byte byte rate
++  bytes.store dst 2 byte ?
++  shl byte assignment 4
++  shl depth depth 1
++  add byte byte depth
++  bytes.store dst 3 byte ?
++  set at 4
++  call enc_number_size number size ?
++  call enc_number dst at number size ?
++  select.eq width block 7 2 0
++  select.eq width block 6 1 width
++  call enc_extra dst at width blockarg ?
++  select.lt width 12 rate 2 0
++  select.eq width rate 12 1 width
++  call enc_extra dst at width ratearg ?
++  set zero 0
++  call flac_crc8 dst zero at crc ?
++  bytes.store dst at crc ?
++  add at at 1
++  shl out at 3
++  return ok
++end
++
++proc flac_profile_footer in dst:mutbytes pos:word out?:word ok = out err =
++  locals width:word zero:word at:word crc:word
++  sub width 0 pos
++  and width width 7
++  set zero 0
++  call bits_write dst pos width zero ?
++  shr at pos 3
++  set width 0
++  call flac_crc16 dst zero at width crc ?
++  set width 2
++  call enc_extra dst at width crc ?
++  set out at
++  return ok
++end
+diff --git a/ports/ffmpeg/main.c b/ports/ffmpeg/main.c
+index 8dad181ab..3989c00f2 100644
+--- a/ports/ffmpeg/main.c
++++ b/ports/ffmpeg/main.c
+@@ -15,6 +15,7 @@
+ #include "apng/command.h"
+ #include "avi/avi.h"
+ #include "matroska/command.h"
++#include "mov/mov.h"
+ #endif
+ #ifdef VIVE_WITH_ENCODE
+ #include "encode/encode.h"
+@@ -431,6 +432,7 @@ int main(int argc, char **argv) {
+     if (vive_aiff_requested(argc, argv)) return vive_aiff_command(argc, argv);
+ #ifdef VIVE_WITH_VIDEO
+     if (vive_avi_requested(argc, argv)) return vive_avi_command(argc, argv);
++    if (vive_mov_requested(argc, argv)) return vive_mov_command(argc, argv);
+     if (apng_command_requested(argc, argv)) return image_command(argc, argv);
+     if (vive_matroska_copy_requested(argc, argv)) return vive_matroska_copy_command(argc, argv);
+ #endif
+diff --git a/ports/ffmpeg/mov/aac_edit.vive b/ports/ffmpeg/mov/aac_edit.vive
+index d196e76fb..6f36f91b5 100644
+--- a/ports/ffmpeg/mov/aac_edit.vive
++++ b/ports/ffmpeg/mov/aac_edit.vive
+@@ -5,6 +5,12 @@ import storage
+ # the one-second preroll point remains in the index for decoding.
+ proc mov_aac_edit_bounds in start:word duration:word scale:word preroll?:word limit?:word ok = preroll limit err =
+   locals room:word
++  eq start 0xffffffffffffffff -> empty bounds
++empty:
++  sub limit duration 1
++  set preroll 0
++  return ok
++bounds:
+   sub room 0x7fffffffffffffff start
+   le duration room ?
+   add limit start duration
+@@ -20,11 +26,15 @@ end
+ # Preserve priming packets, including a packet partially covered by the edit.
+ # After the first packet reaching the end of the interval there is no audio
+ # decoder dependency on a later compressed packet.
+-proc mov_aac_edit_sample in at:word duration:word start:word limit:word preroll:word final:word keep?:word discard?:word leading?:word last?:word ok = keep discard leading last err =
+-  locals end:word room:word skip:word mark:word
++proc mov_aac_edit_sample in at:word duration:word start:word limit:word preroll:word final:word first:word keep?:word discard?:word leading?:word last?:word ok = keep discard leading last err =
++  locals end:word room:word skip:word mark:word lower:word upper:word here:word edge:word
+   sub room 0x7fffffffffffffff at
+   le duration room ?
+   add end at duration
++  xor here at 0x8000000000000000
++  xor lower start 0x8000000000000000
++  xor upper limit 0x8000000000000000
++  xor edge end 0x8000000000000000
+   lt at preroll -> before include
+ before:
+   eq final 1 -> include search
+@@ -39,14 +49,16 @@ omit:
+ include:
+   set skip 0
+   set mark 0
+-  lt at start -> early late
++  lt here lower -> early late
+ early:
+-  le end start -> drop_frame partial
++  eq first 0 -> drop_frame overlap
++overlap:
++  le edge lower -> drop_frame partial
+ partial:
+   sub skip start at
+   jump selected
+ late:
+-  le limit at -> drop_frame selected
++  le upper here -> drop_frame selected
+ drop_frame:
+   set mark 1
+   set skip duration
+@@ -54,7 +66,7 @@ selected:
+   set keep 1
+   set discard mark
+   set leading skip
+-  le limit end -> finish more
++  le upper edge -> finish more
+ finish:
+   set last 1
+   return ok
+diff --git a/ports/ffmpeg/mov/avc_edit.vive b/ports/ffmpeg/mov/avc_edit.vive
+new file mode 100644
+index 000000000..a9882a2d2
+--- /dev/null
++++ b/ports/ffmpeg/mov/avc_edit.vive
+@@ -0,0 +1,72 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# AVC edit index timing follows FFmpeg libavformat/mov.c (mov_fix_index).
++import storage
++
++private proc avc_add in a:word b:word result?:word ok = result err =
++  locals biased:word room:word magnitude:word
++  xor biased a 0x8000000000000000
++  lt b 0x8000000000000000 -> forward backward
++forward:
++  sub room 0xffffffffffffffff biased
++  le b room ?
++  jump done
++backward:
++  sub magnitude 0 b
++  le magnitude biased ?
++done:
++  add result a b
++  return ok
++end
++
++# Frames excluded from presentation can still be needed by the decoder. With
++# composition offsets, B pictures following the first out-of-range key may be
++# presentable. Stop after the next key. Until a picture can be shown the DTS
++# stays at the beginning of the edit and is resolved retrospectively.
++proc mov_avc_edit_picture in at:word span:word offset:word start:word limit:word key:word ctts:word shift:word clock:word started:word trailing:word pts?:word discard?:word next_clock?:word next_started?:word next_trailing?:word last?:word ok = pts discard next_clock next_started next_trailing last err =
++  locals norm:word early:word late:word edge?:word time?:word next?:word composition:word mark:word shown:word wait:word stop:word
++  add composition shift offset
++  call avc_add clock composition time ?
++  xor norm at 0x8000000000000000
++  xor early start 0x8000000000000000
++  xor late limit 0x8000000000000000
++  set shown started
++  set wait trailing
++  set stop 0
++  set mark 1
++  lt norm early -> advance upper
++upper:
++  le late norm -> advance visible
++visible:
++  set shown 1
++  set mark 0
++advance:
++  eq shown 0 -> frozen tick
++frozen:
++  set next clock
++  jump range
++tick:
++  call avc_add clock span next ?
++range:
++  eq key 0 -> done crossed
++crossed:
++  call avc_add at span edge ?
++  xor norm edge 0x8000000000000000
++  lt norm late -> done endpoint
++endpoint:
++  eq ctts 0 -> finish following
++following:
++  eq trailing 0 -> more finish
++more:
++  set wait 1
++  jump done
++finish:
++  set stop 1
++done:
++  set pts time
++  set next_clock next
++  set discard mark
++  set next_started shown
++  set next_trailing wait
++  set last stop
++  return ok
++end
+diff --git a/ports/ffmpeg/mov/build.py b/ports/ffmpeg/mov/build.py
+index 180c5e46c..66244ff33 100644
+--- a/ports/ffmpeg/mov/build.py
++++ b/ports/ffmpeg/mov/build.py
+@@ -8,13 +8,30 @@ import subprocess
+ HERE = Path(__file__).resolve().parent
+ CORE = HERE.parents[2] / "core"
+ NAMES = ("mov_box", "mov_media_header", "mov_track_id", "mov_full_table", "mov_sizes",
+-         "mov_sample_size", "mov_stsc", "mov_runs", "mov_offset", "mov_edit", "mov_video_desc",
++         "mov_sample_size", "mov_stsc", "mov_runs", "mov_offset", "mov_edit", "mov_edit_span", "mov_video_desc",
+          "mov_avcc", "mov_descriptor", "mov_aac_config", "mov_tfhd", "mov_tfdt", "mov_trun",
+          "mov_fragment_sample", "mov_data_offset", "mov_fragment_step", "mov_adts",
+-         "mov_aac_edit_bounds", "mov_aac_edit_sample", "mov_seek_index")
++         "mov_aac_edit_bounds", "mov_aac_edit_sample", "mov_avc_edit_picture", "mov_seek_index")
+ 
+ 
+-def build(out, native, runtime, sanitize=False, mutant=False, mutate_aac=False):
++def mutant_export(native, out, module, procedure, decision, replacement):
++    source = (HERE / module).read_text()
++    if source.count(decision) != 1:
++        raise ValueError(f"cannot identify {procedure} decision")
++    rows = []
++    for line in source.replace(decision, replacement).splitlines():
++        if line.startswith("import ") and line.endswith(".vive"):
++            line = "import " + os.path.relpath(HERE / line[7:], out)
++        rows.append(line)
++    changed = out / ("mutant-" + module)
++    changed.write_text("\n".join(rows)+"\n")
++    symbol = "vive_" + procedure
++    with (out / (symbol + ".c")).open("wb") as c:
++        subprocess.run([native, "export", changed, procedure, symbol,
++                        "--trust-foreign-module", HERE / "seek.vive"], stdout=c, check=True)
++
++
++def build(out, native, runtime, sanitize=False, mutant=False, mutate_aac=False, mutate_avc=False, mutate_intervals=False):
+     out.mkdir(parents=True, exist_ok=True)
+     flags = ["-std=c11", "-O2", "-ffunction-sections", "-fdata-sections", "-I", runtime]
+     if sanitize:
+@@ -34,14 +51,14 @@ def build(out, native, runtime, sanitize=False, mutant=False, mutate_aac=False):
+     pairs = [arg for name in names for arg in (name, "vive_" + name)]
+     subprocess.run([native, "export-many", source, out, *pairs, "--trust-foreign-module", HERE / "seek.vive"], check=True)
+     if mutate_aac:
+-        edit = (HERE / "aac_edit.vive").read_text()
+-        stop = "le limit end -> finish more"
+-        if edit.count(stop) != 1:
+-            raise ValueError("cannot identify AAC edit endpoint")
+-        changed = out / "mutant-edit.vive"
+-        changed.write_text(edit.replace(stop, "le limit end -> more more"))
+-        with (out / "vive_mov_aac_edit_sample.c").open("wb") as c:
+-            subprocess.run([native, "export", changed, "mov_aac_edit_sample", "vive_mov_aac_edit_sample"], stdout=c, check=True)
++        mutant_export(native, out, "aac_edit.vive", "mov_aac_edit_sample",
++                      "le upper edge -> finish more", "le upper edge -> more more")
++    if mutate_avc:
++        mutant_export(native, out, "avc_edit.vive", "mov_avc_edit_picture",
++                      "eq trailing 0 -> more finish", "eq trailing 0 -> finish finish")
++    if mutate_intervals:
++        mutant_export(native, out, "tables.vive", "mov_edit_span",
++                      "eq started 0 -> leading done", "eq started 0 -> leading leading")
+     inputs = [out / ("vive_" + name + ".c") for name in names]
+     exe = out / "vive-mov"
+     cc = os.environ.get("CC", "cc")
+@@ -62,5 +79,7 @@ if __name__ == "__main__":
+     controls = p.add_mutually_exclusive_group()
+     controls.add_argument("--mutate-cts", action="store_true", help="drop composition offsets in the checked fragment clock")
+     controls.add_argument("--mutate-aac-edit", action="store_true", help="continue audio packets after the edit endpoint")
++    controls.add_argument("--mutate-avc-edit", action="store_true", help="stop at the first key beyond the video edit")
++    controls.add_argument("--mutate-intervals", action="store_true", help="treat every empty entry as a leading gap")
+     a = p.parse_args()
+-    print(build(a.out.resolve(), a.native_c.resolve(), a.runtime.resolve(), a.sanitize, a.mutate_cts, a.mutate_aac_edit))
++    print(build(a.out.resolve(), a.native_c.resolve(), a.runtime.resolve(), a.sanitize, a.mutate_cts, a.mutate_aac_edit, a.mutate_avc_edit, a.mutate_intervals))
+diff --git a/ports/ffmpeg/mov/checked.h b/ports/ffmpeg/mov/checked.h
+index 028cac333..b2bb0c336 100644
+--- a/ports/ffmpeg/mov/checked.h
++++ b/ports/ffmpeg/mov/checked.h
+@@ -13,6 +13,7 @@ bool vive_mov_stsc(const uint8_t *,size_t,MOV_U,MOV_U *,MOV_U *);
+ bool vive_mov_runs(const uint8_t *,size_t,MOV_U,MOV_U *,MOV_U *);
+ bool vive_mov_offset(const uint8_t *,size_t,MOV_U,MOV_U,MOV_U *);
+ bool vive_mov_edit(const uint8_t *,size_t,MOV_U,MOV_U *,MOV_U *);
++bool vive_mov_edit_span(const uint8_t *,size_t,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *,MOV_U *,MOV_U *);
+ bool vive_mov_video_desc(const uint8_t *,size_t,MOV_U *,MOV_U *);
+ bool vive_mov_avcc(const uint8_t *,size_t,MOV_U *);
+ bool vive_mov_descriptor(const uint8_t *,size_t,MOV_U,MOV_U,MOV_U *,MOV_U *,MOV_U *);
+@@ -24,7 +25,9 @@ bool vive_mov_fragment_sample(const uint8_t *,size_t,MOV_U,MOV_U,MOV_U,MOV_U,MOV
+ bool vive_mov_data_offset(MOV_U,MOV_U,MOV_U *);
+ bool vive_mov_fragment_step(MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *,MOV_U *,MOV_U *);
+ bool vive_mov_aac_edit_bounds(MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *);
+-bool vive_mov_aac_edit_sample(MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *,MOV_U *,MOV_U *);
++bool vive_mov_aac_edit_sample(MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *,MOV_U *,MOV_U *);
++bool vive_mov_avc_edit_picture(MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,
++                               MOV_U *,MOV_U *,MOV_U *,MOV_U *,MOV_U *,MOV_U *);
+ bool vive_mov_seek_index(MOV_U,MOV_U,MOV_U,MOV_U *);
+ bool vive_av_rescale_rnd(MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *);
+ bool vive_mov_adts(uint8_t *,size_t,MOV_U,MOV_U,MOV_U,MOV_U *);
+diff --git a/ports/ffmpeg/mov/command.c b/ports/ffmpeg/mov/command.c
+index db66e46f2..362c67761 100644
+--- a/ports/ffmpeg/mov/command.c
++++ b/ports/ffmpeg/mov/command.c
+@@ -2,6 +2,7 @@
+ #include "mov.h"
+ #include "checked.h"
+ #include "../media.h"
++#include <inttypes.h>
+ #include <string.h>
+ 
+ static bool extension(const char *name)
+@@ -38,6 +39,7 @@ struct Copy {
+     FILE *input, *output;
+     const char *destination, *map;
+     size_t stream;
++    int64_t start, last_dts;
+     bool overwrite, adts;
+ };
+ 
+@@ -56,6 +58,17 @@ static bool select_track(void *opaque, const struct MovFile *m)
+         snprintf(map, sizeof map, "0:%zu", i);
+         if ((codec && m->track[i].codec == codec) || !strcmp(c->map, map)) {
+             c->stream = i;
++            if (m->repeat_edits) {
++                uint64_t start = UINT64_MAX, tick;
++                for (size_t j = 0; j < m->tracks; ++j) {
++                    const struct MovTrack *t = &m->track[j];
++                    uint64_t us;
++                    if (!vive_av_rescale_rnd(t->empty_ticks, 1000000, t->scale, 5, &us)) return false;
++                    if (us < start) start = us;
++                }
++                if (!vive_av_rescale_rnd(start, m->track[i].scale, 1000000, 5, &tick)) return false;
++                c->start = (int64_t)tick;
++            }
+             return !c->adts || m->track[i].codec == MOV_AAC;
+         }
+     }
+@@ -67,6 +80,14 @@ static bool copy_packet(void *opaque, const struct MovFile *m, const struct MovP
+     struct Copy *c = opaque;
+     if (p->stream != c->stream) return true;
+     if (!dest(c)) return false;
++    if (m->repeat_edits) {
++        int64_t dts;
++        if (__builtin_sub_overflow(p->dts, c->start, &dts)) return false;
++        if (c->last_dts && c->last_dts >= dts)
++            fprintf(stderr, "%s: Application provided invalid, non monotonically increasing dts to muxer in stream 0: %" PRId64 " >= %" PRId64 "\n",
++                    c->adts ? "adts" : "data", c->last_dts, dts);
++        else c->last_dts = dts;
++    }
+     if (c->adts) {
+         const struct MovTrack *t = &m->track[p->stream];
+         uint8_t header[7];
+diff --git a/ports/ffmpeg/mov/mov.h b/ports/ffmpeg/mov/mov.h
+index bb1df2f3c..6472add44 100644
+--- a/ports/ffmpeg/mov/mov.h
++++ b/ports/ffmpeg/mov/mov.h
+@@ -14,8 +14,7 @@ struct MovTrack {
+     struct MovView entry,config,trak,stts,ctts,stsc,sizes,offsets,stss,elst;
+     bool compact,wide;
+     uint64_t duration, default_duration,default_size,default_flags,fragment_clock;
+-    int64_t shift, empty_ticks, media_start, audio_seek_offset;
+-    uint64_t edit_duration;
++    int64_t shift, seek_offset, empty_ticks;
+     unsigned edit_count;
+     size_t *sample_index, sample_count;
+ };
+@@ -35,7 +34,7 @@ struct MovFile {
+     uint8_t *moov;
+     size_t moov_size;
+     unsigned scale;
+-    bool seekable, strict;
++    bool seekable, strict, repeat_edits;
+     const char *media_warning;
+ };
+ typedef bool MovBegin(void *,const struct MovFile *);
+diff --git a/ports/ffmpeg/mov/movie.c b/ports/ffmpeg/mov/movie.c
+index 3aa954959..24e9f65c8 100644
+--- a/ports/ffmpeg/mov/movie.c
++++ b/ports/ffmpeg/mov/movie.c
+@@ -138,62 +138,169 @@ static bool advance(struct Run *r,uint64_t *out)
+     return true;
+ }
+ 
+-static bool edits(struct MovFile *m,struct MovTrack *t)
++struct EditIndex {
++    struct MovFile *movie;
++    struct MovTrack *track;
++    struct MovPacket *source;
++    size_t count, tts;
++    int64_t minimum;
++};
++
++static bool rewind_leading(struct MovFile *m, size_t begin, int64_t clock)
+ {
+-    if (!t->elst.data) return true;
+-    uint32_t count;
+-    if (!mov_field(t->elst,4,&count) || count>2) return false;
+-    t->edit_count=count;
+-    for (uint32_t i=0;i<count;++i) {
+-        uint64_t d,time;
+-        if (!vive_mov_edit(t->elst.data,t->elst.size,i,&d,&time) || d>INT64_MAX) return false;
+-        /* av_rescale_q for nonnegative movie durations, nearest rounding. */
+-        uint64_t ticks;
+-        if (!vive_av_rescale_rnd(d,t->scale,m->scale,5,&ticks) || ticks>INT64_MAX) return false;
+-        if (time==UINT64_MAX) {
+-            if (i!=0 || count!=2) return false;
+-            t->empty_ticks=(int64_t)ticks;
+-        } else {
+-            if (time>INT64_MAX || (i==0 && count!=1)) return false;
+-            t->media_start=(int64_t)time; t->edit_duration=ticks;
+-        }
++    for (size_t n = m->packets; n > begin; --n) {
++        struct MovPacket *p = &m->packet[n-1];
++        int64_t offset = p->pts-p->dts;
++        if (__builtin_sub_overflow(clock, (int64_t)p->duration, &clock) ||
++            __builtin_add_overflow(clock, offset, &p->pts)) return false;
++        p->dts = clock;
+     }
+     return true;
+ }
+ 
+-static bool audio_edit(struct MovFile *m, struct MovTrack *t, size_t begin)
++static bool audio_window(struct EditIndex *e, int64_t time, uint64_t ticks, int64_t clock, bool first)
+ {
++    struct MovFile *m = e->movie;
+     uint64_t preroll, limit, skip = 0;
+-    if (!vive_mov_aac_edit_bounds(t->media_start, t->edit_duration, t->scale, &preroll, &limit)) return false;
+-    size_t used = begin;
+-    bool presented = false;
+-    t->audio_seek_offset = -1-t->empty_ticks;
+-    for (size_t i = begin; i < m->packets; ++i) {
+-        struct MovPacket p = m->packet[i];
+-        bool final = i+1 == m->packets;
+-        uint64_t duration = final ? t->edit_duration : (uint64_t)(m->packet[i+1].dts-p.dts);
++    if (!vive_mov_aac_edit_bounds(time, ticks, e->track->scale, &preroll, &limit)) return false;
++    size_t begin = m->packets;
++    bool started = false;
++    for (size_t i = 0; i < e->count; ++i) {
++        struct MovPacket p = e->source[i];
++        bool final = i+1 == e->count;
++        uint64_t span = final ? ticks : (uint64_t)(e->source[i+1].dts-p.dts);
+         uint64_t keep, discard, leading, last;
+-        if (!vive_mov_aac_edit_sample((uint64_t)p.pts, duration, t->media_start, limit, preroll, final,
++        if (!vive_mov_aac_edit_sample(p.pts, span, time, limit, preroll, final, first,
+                                       &keep, &discard, &leading, &last)) return false;
+         if (!keep) continue;
++        if (!started && first) skip += leading;
++        if (!discard) {
++            if (p.pts < time) {
++                if (__builtin_sub_overflow(clock, (int64_t)leading, &clock)) return false;
++            } else if (e->minimum < 0 || clock < e->minimum) {
++                e->minimum = clock;
++            }
++            if (!started && !rewind_leading(m, begin, clock)) return false;
++            started = true;
++        }
+         p.discard = discard;
+-        if (!discard && p.pts >= t->media_start && t->audio_seek_offset < 0)
+-            t->audio_seek_offset = p.pts-t->media_start;
+-        if (!presented) {
+-            skip += leading;
+-            presented = !discard;
++        p.dts = p.pts = clock;
++        if (!mov_add(m, p)) return false;
++        if (started && __builtin_add_overflow(clock, (int64_t)span, &clock)) return false;
++        if (last) break;
++    }
++    if (first && begin < m->packets) m->packet[begin].skip_start = skip;
++    return true;
++}
++
++static bool video_window(struct EditIndex *e, int64_t time, uint64_t ticks, int64_t clock, bool ctts)
++{
++    struct MovFile *m = e->movie;
++    size_t first = 0, begin = m->packets;
++    int64_t limit = time + (int64_t)ticks;
++    for (size_t i = 0; i < e->count && e->source[i].dts <= time; ++i)
++        if (e->source[i].key && e->source[i].pts <= time) first = i;
++    uint64_t started = 0, trailing = 0;
++    for (size_t i = first; i < e->count; ++i) {
++        struct MovPacket p = e->source[i];
++        uint64_t span = i+1 == e->count ? ticks : (uint64_t)(e->source[i+1].dts-p.dts);
++        uint64_t pts, discard, next, shown, last;
++        if (!vive_mov_avc_edit_picture(p.pts, span, p.pts-p.dts, time, limit, p.key, ctts, e->track->shift,
++                                       clock, started, trailing, &pts, &discard, &next, &shown, &trailing, &last)) return false;
++        p.dts = clock;
++        p.pts = (int64_t)pts;
++        p.discard = discard;
++        if (!discard) {
++            if (e->minimum < 0 || p.pts < e->minimum) e->minimum = p.pts;
++            if (!started && !rewind_leading(m, begin, clock)) return false;
+         }
+-        m->packet[used++] = p;
++        if (!mov_add(m, p)) return false;
++        clock = (int64_t)next;
++        started = shown;
+         if (last) break;
+     }
+-    m->packets = used;
+-    if (used != begin) m->packet[begin].skip_start = skip;
+-    if (!presented)
+-        for (size_t i = begin; i < used; ++i)
+-            m->packet[i].dts = m->packet[i].pts = t->media_start;
+     return true;
+ }
+ 
++static uint64_t frame_duration(const struct EditIndex *e)
++{
++    if (e->track->codec == MOV_AAC) {
++        uint64_t ticks;
++        return vive_av_rescale_rnd(1024,e->track->scale,e->track->rate,2,&ticks) ? ticks : 0;
++    }
++    /* A constant picture cadence may alternate two adjacent integer ticks.
++       The frame duration inferred by libavformat rounds down. */
++    uint64_t lo = e->source[0].duration, hi = lo;
++    for (size_t i = 1; i+1 < e->count; ++i) {
++        uint64_t d = e->source[i].duration;
++        if (d < lo) lo = d;
++        if (d > hi) hi = d;
++    }
++    return hi-lo <= 1 ? lo : 0;
++}
++
++static bool edit_index(struct EditIndex *e, size_t begin, bool ctts)
++{
++    struct MovFile *m = e->movie;
++    struct MovTrack *t = e->track;
++    int64_t clock = -t->shift, empty = 0;
++    bool found = false;
++    for (uint32_t i = 0; i < t->edit_count; ++i) {
++        uint64_t next, time, ticks, gap;
++        if (!vive_mov_edit_span(t->elst.data,t->elst.size,i,clock,found,t->scale,m->scale,&next,&time,&ticks,&gap)) return false;
++        if (gap) {
++            if (__builtin_add_overflow(empty, (int64_t)ticks, &empty)) return false;
++        } else {
++            size_t out = m->packets;
++            if (found) m->repeat_edits = true;
++            if (t->codec == MOV_AAC) {
++                if (!audio_window(e, (int64_t)time, ticks, clock, !found)) return false;
++            } else if (!video_window(e, (int64_t)time, ticks, clock, ctts)) return false;
++            /* In the absence of CTTS, FFmpeg's TTS cursor advances across
++               windows even if the next edit starts at an earlier sample. */
++            if (!ctts) for (size_t k = out; k < m->packets; ++k)
++                m->packet[k].duration = e->tts < e->count ? e->source[e->tts++].duration : 0;
++            found = true;
++        }
++        clock = (int64_t)next;
++    }
++    t->empty_ticks = empty;
++    if (__builtin_sub_overflow(e->minimum, empty, &t->seek_offset)) return false;
++    if (t->codec == MOV_AVC && t->seek_offset > 0) for (size_t i = begin; i < m->packets; ++i) {
++        struct MovPacket *p = &m->packet[i];
++        if (__builtin_sub_overflow(p->dts, t->seek_offset, &p->dts) ||
++            __builtin_sub_overflow(p->pts, t->seek_offset, &p->pts)) return false;
++    }
++    uint64_t length = (uint64_t)clock+(uint64_t)t->shift;
++    uint64_t track_end = length < t->duration ? length : t->duration;
++    uint64_t fallback = UINT64_MAX;
++    if (!ctts) for (size_t i = begin; i < m->packets; ++i) {
++        struct MovPacket *p = &m->packet[i];
++        if (p->duration) continue;
++        int64_t end = i+1 < m->packets ? m->packet[i+1].dts : (int64_t)track_end;
++        if (end > p->dts) p->duration = (uint64_t)end-(uint64_t)p->dts;
++        else {
++            if (fallback == UINT64_MAX) fallback = frame_duration(e);
++            p->duration = fallback;
++        }
++    }
++    return true;
++}
++
++static bool apply_edits(struct MovFile *m, struct MovTrack *t, size_t begin, bool ctts)
++{
++    struct EditIndex e = {.movie=m,.track=t,.count=m->packets-begin,.minimum=-1};
++    if (e.count) {
++        e.source = malloc(e.count*sizeof *e.source);
++        if (!e.source) return false;
++        memcpy(e.source, m->packet+begin, e.count*sizeof *e.source);
++    }
++    m->packets = begin;
++    bool ok = edit_index(&e, begin, ctts);
++    free(e.source);
++    return ok;
++}
++
+ static bool classic(struct MovFile *m,size_t st)
+ {
+     struct MovTrack *t=&m->track[st];
+@@ -204,8 +311,10 @@ static bool classic(struct MovFile *m,size_t st)
+         (t->ctts.data && !vive_mov_full_table(t->ctts.data,t->ctts.size,8,&comp.count)) ||
+         !vive_mov_full_table(t->stsc.data,t->stsc.size,12,&maps) ||
+         !vive_mov_full_table(t->offsets.data,t->offsets.size,t->wide ? 8 : 4,&chunks) ||
+-        (t->stss.data && !vive_mov_full_table(t->stss.data,t->stss.size,4,&syncs)) || !edits(m,t)) return false;
+-    if (!count) return !chunks && !maps && !times.count && !comp.count && !syncs;
++        (t->stss.data && !vive_mov_full_table(t->stss.data,t->stss.size,4,&syncs)) ||
++        (t->elst.data && !mov_field(t->elst,4,&t->edit_count))) return false;
++    if (!count) return !chunks && !maps && !times.count && !comp.count && !syncs &&
++                       (!t->edit_count || apply_edits(m,t,m->packets,false));
+     uint64_t map=0,first=0,next_chunk=0,per=0,next_per=0,sample=0,sync_index=0,dts=0;
+     uint32_t next_sync=0;
+     if (!maps || !chunks || !vive_mov_stsc(t->stsc.data,t->stsc.size,0,&first,&per) || first!=1) return false;
+@@ -225,7 +334,10 @@ static bool classic(struct MovFile *m,size_t st)
+                 !advance(&times,&delta) || (comp.count && !advance(&comp,&off)) ||
+                 size>INT32_MAX || pos>INT64_MAX-size || dts>INT64_MAX-delta) return false;
+             int64_t ctts=t->ctts.data && t->ctts.data[0]==1 ? (int32_t)off : (int64_t)off;
+-            if (ctts<0 && -ctts>t->shift) t->shift=-ctts;
++            if (ctts<0 && comp.i+1<comp.count) {
++                int64_t shift=ctts==INT32_MIN ? INT32_MAX : -ctts;
++                if (shift>t->shift) t->shift=shift;
++            }
+             bool key=!t->stss.data || next_sync==sample+1;
+             if (next_sync==sample+1 && ++sync_index<syncs &&
+                 (!mov_field(t->stss,8+4*sync_index,&next_sync) || next_sync<=sample+1)) return false;
+@@ -236,17 +348,9 @@ static bool classic(struct MovFile *m,size_t st)
+         }
+     }
+     if (sample!=count || map+1!=maps || times.left || times.i!=times.count || comp.left || comp.i!=comp.count || sync_index!=syncs) return false;
+-    if (t->codec == MOV_AAC && t->edit_count && !audio_edit(m, t, begin)) return false;
+-    int64_t start=t->empty_ticks-t->media_start;
+-    for (size_t i=begin;i<m->packets;++i) {
+-        struct MovPacket *p=&m->packet[i];
+-        if ((start>0 && (p->dts>INT64_MAX-start || p->pts>INT64_MAX-start)) ||
+-            (start<0 && p->pts<INT64_MIN-start)) return false;
+-        p->dts+=start;p->pts+=start;
+-        if (p->dts<INT64_MIN+t->shift) return false;
+-        p->dts-=t->shift;
+-    }
+     t->fragment_clock=dts;
++    if (t->edit_count) return apply_edits(m,t,begin,comp.count != 0);
++    for (size_t i=begin;i<m->packets;++i) m->packet[i].dts-=t->shift;
+     return true;
+ }
+ 
+diff --git a/ports/ffmpeg/mov/reader.c b/ports/ffmpeg/mov/reader.c
+index 9b3145373..c663225ea 100644
+--- a/ports/ffmpeg/mov/reader.c
++++ b/ports/ffmpeg/mov/reader.c
+@@ -2,27 +2,100 @@
+ #define _POSIX_C_SOURCE 200809L
+ #include "reader.h"
+ #include "checked.h"
++#include <errno.h>
+ #include <limits.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <unistd.h>
+ 
+-static bool advance(FILE *f, uint64_t amount)
++/* Streamed AVIO uses two 32 KiB blocks. Refill appends while a full block
++   still fits, then replaces the old data. A short read from a live producer
++   is immediately available to the packet sink. */
++struct Pipe {
++    int fd;
++    bool eof, error;
++    size_t pos, size;
++    uint64_t base;
++    uint8_t data[65536];
++};
++
++static bool refill(struct Pipe *p)
+ {
+-    uint8_t scratch[8192];
+-    while (amount) {
+-        size_t chunk = amount < sizeof scratch ? (size_t)amount : sizeof scratch;
+-        if (fread(scratch, 1, chunk, f) != chunk) return false;
+-        amount -= chunk;
++    size_t at = p->size <= sizeof p->data/2 ? p->size : 0;
++    ssize_t n;
++    do n = read(p->fd,p->data+at,sizeof p->data-at); while (n < 0 && errno == EINTR);
++    if (n <= 0) {
++        p->eof = !n;
++        p->error = n < 0;
++        return false;
+     }
++    if (!at) p->base += p->size;
++    p->pos = at;
++    p->size = at+(size_t)n;
++    return true;
++}
++
++static bool pipe_seek(struct Pipe *p, uint64_t offset)
++{
++    if (offset < p->base) return false;
++    while (offset > p->base+p->size)
++        if (!refill(p)) return false;
++    p->pos = (size_t)(offset-p->base);
+     return true;
+ }
+ 
++static size_t input(FILE *f, struct Pipe *p, uint8_t *dst, size_t size)
++{
++    if (!p) return fread(dst, 1, size, f);
++    size_t copied = 0;
++    while (copied < size) {
++        if (p->pos == p->size && !refill(p)) break;
++        size_t n = p->size-p->pos;
++        if (n > size-copied) n = size-copied;
++        memcpy(dst+copied,p->data+p->pos,n);
++        p->pos += n;
++        copied += n;
++    }
++    return copied;
++}
++
+ static int by_position(const void *a, const void *b)
+ {
+     const struct MovPacket *left = a, *right = b;
+     return (left->position > right->position) - (left->position < right->position);
+ }
+ 
++static bool pipe_order(struct MovFile *m, size_t first)
++{
++    size_t count = m->packets-first;
++    struct MovPacket *p = m->packet+first;
++    if (!m->repeat_edits) {
++        qsort(p, count, sizeof *p, by_position);
++        return true;
++    }
++    /* Match mov_find_next_sample. File offsets select between tracks, but
++       never reorder packets inside one track's edit list. */
++    size_t next[MOV_TRACKS] = {0}, end[MOV_TRACKS] = {0};
++    size_t *entries = malloc(count * sizeof *entries);
++    struct MovPacket *ordered = malloc(count * sizeof *ordered);
++    if (!entries || !ordered) { free(ordered); free(entries); return false; }
++    for (size_t i = 0; i < count; ++i) ++end[p[i].stream];
++    for (size_t i = 1; i < m->tracks; ++i) end[i] += end[i-1];
++    for (size_t i = count; i > 0; --i) entries[--end[p[i-1].stream]] = i-1;
++    memcpy(next, end, sizeof next);
++    for (size_t i = 0; i < m->tracks; ++i) end[i] = i+1<m->tracks ? next[i+1] : count;
++    for (size_t i = 0; i < count; ++i) {
++        size_t best = SIZE_MAX;
++        for (size_t st = 0; st < m->tracks; ++st)
++            if (next[st] < end[st] && (best==SIZE_MAX || p[entries[next[st]]].position < p[entries[next[best]]].position)) best = st;
++        ordered[i] = p[entries[next[best]++]];
++    }
++    memcpy(p, ordered, count*sizeof *p);
++    free(ordered);
++    free(entries);
++    return true;
++}
++
+ static bool send_bytes(struct MovFile *m, struct MovPacket p, const uint8_t *bytes,
+                        size_t got, MovSink *sink, void *ctx)
+ {
+@@ -40,12 +113,12 @@ static bool send_bytes(struct MovFile *m, struct MovPacket p, const uint8_t *byt
+     return !sink || sink(ctx, m, &p, bytes);
+ }
+ 
+-static bool deliver(FILE *f, struct MovFile *m, struct MovPacket p, MovSink *sink, void *ctx)
++static bool deliver(FILE *f, struct Pipe *pipe, struct MovFile *m, struct MovPacket p, MovSink *sink, void *ctx)
+ {
+     uint8_t *bytes = malloc(p.size ? (size_t)p.size : 1);
+     if (!bytes) return false;
+-    size_t got = fread(bytes, 1, (size_t)p.size, f);
+-    bool ok = !ferror(f) && send_bytes(m, p, bytes, got, sink, ctx);
++    size_t got = input(f, pipe, bytes, (size_t)p.size);
++    bool ok = !(pipe ? pipe->error : ferror(f)) && send_bytes(m, p, bytes, got, sink, ctx);
+     free(bytes);
+     return ok;
+ }
+@@ -65,7 +138,7 @@ static bool in_media(const struct MovFile *m, const struct MovPacket *p)
+ bool mov_read_indexed(FILE *f, struct MovFile *m, const struct MovPacket *p, MovSink *sink, void *ctx)
+ {
+     return m->seekable && in_media(m, p) && !fseeko(f, (off_t)p->position, SEEK_SET) &&
+-           deliver(f, m, *p, sink, ctx);
++           deliver(f, NULL, m, *p, sink, ctx);
+ }
+ 
+ static bool index_tracks(struct MovFile *m)
+@@ -126,24 +199,27 @@ const char *mov_read(FILE *f, struct MovFile *m, MovBegin *begin, MovSink *sink,
+ {
+     uint64_t position = 0, file_end = INT64_MAX;
+     size_t cap = 0, emitted = 0;
+-    uint8_t *early = NULL;
+-    size_t early_size = 0;
++    struct Pipe *pipe = NULL;
+     const char *err = NULL;
+     m->seekable = !fseeko(f, 0, SEEK_END);
+     if (m->seekable) {
+         off_t end = ftello(f);
+         if (end < 0 || fseeko(f, 0, SEEK_SET)) return "cannot size input";
+         file_end = (uint64_t)end;
++    } else {
++        pipe = calloc(1, sizeof *pipe);
++        if (!pipe) return "cannot allocate pipe buffer";
++        pipe->fd = fileno(f);
+     }
+     while (!err && !m->media_warning && position < file_end) {
+         uint8_t header[16];
+-        size_t got = fread(header, 1, 8, f);
+-        if (!got && feof(f)) break;
++        size_t got = input(f, pipe, header, 8);
++        if (!got && (pipe ? pipe->eof : feof(f))) break;
+         if (got != 8) { err = "truncated box header"; break; }
+         uint32_t short_size;
+         mov_field((struct MovView){header, 8}, 0, &short_size);
+         if (short_size == 1) {
+-            if (fread(header+8, 1, 8, f) != 8) { err = "truncated extended size"; break; }
++            if (input(f, pipe, header+8, 8) != 8) { err = "truncated extended size"; break; }
+             got = 16;
+         }
+         uint64_t tag, head, total;
+@@ -152,7 +228,7 @@ const char *mov_read(FILE *f, struct MovFile *m, MovBegin *begin, MovSink *sink,
+             err = "invalid top-level box length"; break;
+         }
+         uint64_t start = position+head, end = position+total, length = total-head;
+-        if (tag == MOV_TAG('m','d','a','t') && (m->seekable || !m->moov)) {
++        if (tag == MOV_TAG('m','d','a','t') && (m->seekable || !m->moov || m->repeat_edits)) {
+             if (m->spans == cap) {
+                 size_t new_cap = cap ? cap*2 : 8;
+                 struct MovExtent *v = realloc(m->media, new_cap*sizeof *v);
+@@ -164,7 +240,7 @@ const char *mov_read(FILE *f, struct MovFile *m, MovBegin *begin, MovSink *sink,
+         if (tag == MOV_TAG('m','o','o','v') || tag == MOV_TAG('m','o','o','f')) {
+             if (length > 256 * 1024 * 1024) { err = "metadata box exceeds reader limit"; break; }
+             uint8_t *body = malloc(length ? (size_t)length : 1);
+-            if (!body || fread(body, 1, (size_t)length, f) != length) {
++            if (!body || input(f, pipe, body, (size_t)length) != length) {
+                 free(body); err = "unavailable metadata"; break;
+             }
+             if (tag == MOV_TAG('m','o','o','v')) {
+@@ -178,48 +254,38 @@ const char *mov_read(FILE *f, struct MovFile *m, MovBegin *begin, MovSink *sink,
+                 free(body);
+             }
+             if (!m->seekable && !err && m->packets > emitted) {
+-                qsort(m->packet+emitted, m->packets-emitted, sizeof *m->packet, by_position);
++                if (!pipe_order(m, emitted)) { err = "cannot order pipe packets"; break; }
+                 while (emitted < m->packets && m->packet[emitted].position < position) {
+                     struct MovPacket *p = &m->packet[emitted];
+                     if (!in_media(m, p)) { err = "sample outside media data"; break; }
+-                    if (end > 32768 || p->position+p->size > early_size) {
++                    if (!pipe_seek(pipe, p->position)) {
+                         m->media_warning = "partial file: media precedes movie on pipe";
+                         break;
+                     }
+-                    if (!send_bytes(m, *p, early+p->position, (size_t)p->size, sink, ctx)) {
++                    if (!deliver(f, pipe, m, *p, sink, ctx)) {
+                         err = "output refused cached packet"; break;
+                     }
+                     ++emitted;
+                 }
+                 if (emitted == m->packets) emitted = m->packets = 0;
++                if (!err && !m->media_warning && !pipe_seek(pipe, end)) err = "unavailable movie header";
+             }
+         } else if (m->seekable) {
+             if (tag != MOV_TAG('m','d','a','t') && end > file_end) { err = "truncated top-level box"; break; }
+             if (fseeko(f, (off_t)end, SEEK_SET)) { err = "cannot skip atom"; break; }
+         } else {
+-            uint64_t cursor = start;
+             if (tag == MOV_TAG('m','d','a','t')) {
+-                if (!m->moov && end <= 32768) {
+-                    uint8_t *v = realloc(early, (size_t)end);
+-                    if (!v) { err = "cannot allocate pipe lookback"; break; }
+-                    early = v;
+-                    if (fread(early+start, 1, (size_t)length, f) != length) {
+-                        err = "truncated leading media"; break;
+-                    }
+-                    early_size = end;
+-                    cursor = end;
+-                }
+                 for (; emitted < m->packets; ++emitted) {
+                     struct MovPacket *p = &m->packet[emitted];
+                     if (p->position >= end) break;
+-                    if (p->position < cursor || p->size > end-p->position) {
++                    if ((p->position < start && (!m->repeat_edits || !in_media(m, p))) || p->size > end-p->position) {
+                         err = "sample outside media data"; break;
+                     }
+-                    if (!advance(f, p->position-cursor) || !deliver(f, m, *p, sink, ctx)) {
++                    if (!pipe_seek(pipe, p->position)) { m->media_warning = "partial file: unavailable media offset"; break; }
++                    if (!deliver(f, pipe, m, *p, sink, ctx)) {
+                         err = "unavailable media packet"; break;
+                     }
+                     if (m->media_warning) break;
+-                    cursor = p->position+p->size;
+                 }
+                 if (emitted == m->packets) emitted = m->packets = 0;
+             }
+@@ -228,7 +294,7 @@ const char *mov_read(FILE *f, struct MovFile *m, MovBegin *begin, MovSink *sink,
+                 if (emitted != m->packets) err = "packet beyond final media box";
+                 break;
+             }
+-            if (!advance(f, end-cursor)) { err = "truncated top-level box"; break; }
++            if (!pipe_seek(pipe, end)) { err = "truncated top-level box"; break; }
+         }
+         position = end;
+     }
+@@ -238,7 +304,7 @@ const char *mov_read(FILE *f, struct MovFile *m, MovBegin *begin, MovSink *sink,
+         if (!index_tracks(m)) err = "cannot allocate sample index";
+         else if (sink) err = indexed(f, m, sink, ctx);
+     }
+-    free(early);
++    free(pipe);
+     return err;
+ }
+ 
+@@ -271,7 +337,7 @@ const struct MovPacket *mov_seek(const struct MovFile *m, size_t stream, int64_t
+     if (!m->seekable || stream >= m->tracks) return NULL;
+     const struct MovTrack *t = &m->track[stream];
+     tick = tick < INT64_MIN + t->shift ? INT64_MIN : tick - t->shift;
+-    int64_t adj = t->codec == MOV_AVC ? t->media_start : t->audio_seek_offset;
++    int64_t adj = t->seek_offset;
+     if (adj > 0 && tick < INT64_MIN+adj) tick = INT64_MIN;
+     else if (adj < 0 && tick > INT64_MAX+adj) tick = INT64_MAX;
+     else tick -= adj;
+diff --git a/ports/ffmpeg/mov/tables.vive b/ports/ffmpeg/mov/tables.vive
+index b18097918..64f99756f 100644
+--- a/ports/ffmpeg/mov/tables.vive
++++ b/ports/ffmpeg/mov/tables.vive
+@@ -1,5 +1,6 @@
+ import size_field.vive
+ import aac_edit.vive
++import avc_edit.vive
+ import seek.vive
+ import ../matroska/codecs.vive
+ import ../matroska/aac_ffv1.vive
+@@ -214,6 +215,37 @@ check:
+   return ok
+ end
+ 
++# Empty entries advance the movie clock without searching the media until
++# the first media edit. Later entries, including time -1, use the media index.
++proc mov_edit_span in src:bytes index:word clock:word started:word track_scale:word movie_scale:word next?:word media?:word duration?:word gap?:word ok = next media duration gap err =
++  locals raw?:word time?:word ticks?:word biased:word room:word empty:word rounding:word
++  call mov_edit src index raw time ?
++  le raw 0x7fffffffffffffff ?
++  set rounding 5
++  call av_rescale_rnd raw track_scale movie_scale rounding ticks ?
++  le ticks 0x7fffffffffffffff ?
++  xor biased clock 0x8000000000000000
++  sub room 0xffffffffffffffff biased
++  le ticks room ?
++  set empty 0
++  eq time 0xffffffffffffffff -> marker range
++marker:
++  eq started 0 -> leading done
++leading:
++  set empty 1
++  jump done
++range:
++  le time 0x7fffffffffffffff ?
++  sub room 0x7fffffffffffffff time
++  le ticks room ?
++done:
++  add next clock ticks
++  set media time
++  set duration ticks
++  set gap empty
++  return ok
++end
++
+ proc mov_video_desc in src:bytes width?:word height?:word ok = width height err =
+   locals w:word h:word reference:word
+   bytes.read reference src 6 u16be ?
+diff --git a/ports/ffmpeg/mpaudio/fixed.c b/ports/ffmpeg/mpaudio/fixed.c
+index 4e73931e6..287a4f117 100644
+--- a/ports/ffmpeg/mpaudio/fixed.c
++++ b/ports/ffmpeg/mpaudio/fixed.c
+@@ -1,5 +1,6 @@
+ /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+-#include "fixed.h"
++#include "rate.h"
++#include <stdlib.h>
+ #include <string.h>
+ 
+ /* Immutable, portable numerical data emitted by fixed_tablegen.py. */
+@@ -9,7 +10,8 @@ extern const uint8_t mpa_small[32768],mpa_shifts[32828],mpa_mantissas[131312],mp
+ extern bool vive_mp3_hybrid_frame(RO,RO,RO,RO,RO,RO,RO,RO,RO,RW,RW,RW,RW,RW,RW,RW,RW,RW,uint64_t,uint64_t *);
+ extern bool vive_mp3_pcm_frame(RO,RO,RW,RW,RW,RW,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
+ extern bool vive_mp3_clock(uint64_t,uint64_t,uint64_t *);
+-extern bool vive_mp3_pcm_channels(RO,RW,uint64_t,uint64_t,uint64_t,uint64_t *);
++extern bool vive_mp3_parser_clock(RO,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,
++                                  uint64_t *,uint64_t *,uint64_t *,uint64_t *);
+ #undef RO
+ #undef RW
+ 
+@@ -22,13 +24,48 @@ void mp3_fixed_init(struct Mp3FixedReader *r, FILE *input, bool size_known, uint
+     r->spectra.file_size=size;
+ }
+ 
++/* Stream discovery reads up to fifty packets through 1024-byte MP3 demux
++   reads. The parser may recognize more headers in the last such read. */
++static bool probe_packet(struct Mp3FixedReader *r, const uint8_t *packet, size_t bytes, uint64_t pos)
++{
++    if (r->probe.complete) return true;
++    const uint8_t *info=r->spectra.raw.info;
++    uint64_t rate=info[4]+256u*info[5], samples=info[12]+256u*info[13];
++    uint64_t shape, wait, duration, tick;
++    if (!vive_mp3_parser_clock(packet,bytes,samples,rate,r->probe.shape,r->probe.waiting,r->probe.duration,0,
++                               &shape,&wait,&duration,&tick)) return false;
++    if (!r->probe.packets) r->probe.origin=pos;
++    if (++r->probe.packets==50) {
++        uint64_t span=pos+bytes-r->probe.origin;
++        r->probe.end=r->probe.origin+((span+1023)/1024)*1024;
++    }
++    if ((!r->probe.end || pos+4<=r->probe.end) &&
++        (!r->probe.shape || (r->probe.shape==shape && !r->probe.waiting))) r->probe.rate=rate;
++    r->probe.shape=shape;
++    r->probe.waiting=wait;
++    r->probe.duration=duration;
++    r->probe.complete=r->probe.end && pos+bytes+3>=r->probe.end;
++    return true;
++}
++
++static void finish_failed_probe(struct Mp3FixedReader *r)
++{
++    const uint8_t *packet;
++    size_t bytes;
++    uint64_t pos;
++    while (!r->probe.complete && mpa_reader_next(&r->spectra.raw,&packet,&bytes,&pos) && packet)
++        if (!probe_packet(r,packet,bytes,pos)) break;
++}
++
+ #define VIEW(a) a,sizeof(a)
+ bool mp3_fixed_next(struct Mp3FixedReader *r, struct Mp3Pcm *frame)
+ {
+     if (r->failed) return false;
+     for (;;) {
+         struct Mp3Spectrum s;
+-        if (!mp3_spectrum_next(&r->spectra,&s)) break;
++        bool decoded=mp3_spectrum_next(&r->spectra,&s);
++        if (r->spectra.packet_bytes && !probe_packet(r,r->spectra.raw.packet,r->spectra.packet_bytes,r->spectra.packet_offset)) break;
++        if (!decoded) break;
+         if (!s.coefficients) { *frame=(struct Mp3Pcm){0}; return true; }
+         uint64_t groups;
+         if (!vive_mp3_hybrid_frame(r->spectra.raw.packet,(size_t)s.bytes,s.coefficients,(size_t)s.rows*1152,
+@@ -42,6 +79,9 @@ bool mp3_fixed_next(struct Mp3FixedReader *r, struct Mp3Pcm *frame)
+                 VIEW(r->synth),VIEW(r->pcm[next]),groups,s.channels,r->synth_offset[0],r->synth_offset[1],r->dither,
+                 &left,&right,&dither)) break;
+         r->synth_offset[0]=left;r->synth_offset[1]=right;r->dither=dither;
++        /* MPEG decoders allocate PCM before publishing the new header rate. */
++        r->frame_rate=r->decoder_rate?r->decoder_rate:s.rate;
++        r->decoder_rate=s.rate;
+         if (!s.samples) {
+             ++r->trimmed_packets;
+             continue;
+@@ -60,21 +100,49 @@ bool mp3_fixed_next(struct Mp3FixedReader *r, struct Mp3Pcm *frame)
+     return false;
+ }
+ 
++/* The MP3 demuxer seeds its decoder with the rate at the end of its probe.
++   The first audio frame can always be emitted immediately: it both selects
++   the output geometry and is presented at that geometry. Keep subsequent
++   PCM until the parser settles the seed, including on nonseekable input. */
++struct PendingPcm {
++    struct PendingPcm *next;
++    struct Mp3Pcm frame;
++    uint8_t pcm[];
++};
+ 
+ bool mp3_fixed_write(struct Mp3FixedReader *r, const struct Mp3Pcm *first, FILE *output)
+ {
++    if (!first->data) return true;
++    struct Mp3Rate *state=NULL;
++    uint64_t target=r->frame_rate;
+     struct Mp3Pcm f=*first;
+-    const uint64_t channels=f.channels, rate=f.rate;
+-    uint8_t mixed[4608];
+-    while (f.data) {
+-        const uint8_t *data=f.data;
+-        uint64_t bytes=f.bytes;
+-        if (f.rate!=rate) return false;
+-        if (f.channels!=channels) {
+-            if (!vive_mp3_pcm_channels(data,(size_t)bytes,VIEW(mixed),f.samples,f.channels,channels,&bytes)) return false;
+-            data=mixed;
++    f.rate=target;
++    bool written=mp3_rate_frame(&state,&f,target,first->channels,output);
++    if (written && r->probe.packets==1) {
++        struct PendingPcm *head=NULL, **tail=&head;
++        while (!r->probe.complete && mp3_fixed_next(r,&f) && f.data) {
++            struct PendingPcm *p=malloc(sizeof *p+f.bytes);
++            if (!p) { written=false; break; }
++            p->next=NULL;
++            p->frame=f;
++            p->frame.rate=r->frame_rate;
++            memcpy(p->pcm,f.data,f.bytes);
++            p->frame.data=p->pcm;
++            *tail=p;
++            tail=&p->next;
++        }
++        if (r->failed) finish_failed_probe(r);
++        target=r->probe.rate;
++        while (head) {
++            struct PendingPcm *p=head;
++            head=p->next;
++            if (written) written=mp3_rate_frame(&state,&p->frame,target,first->channels,output);
++            free(p);
+         }
+-        if (fwrite(data,1,(size_t)bytes,output)!=bytes || fflush(output) || !mp3_fixed_next(r,&f)) return false;
+     }
+-    return true;
++    while (written && mp3_fixed_next(r,&f) && f.data) {
++        f.rate=r->frame_rate;
++        written=mp3_rate_frame(&state,&f,target,first->channels,output);
++    }
++    return mp3_rate_finish(state,output,written && !r->failed);
+ }
+diff --git a/ports/ffmpeg/mpaudio/fixed.h b/ports/ffmpeg/mpaudio/fixed.h
+index d2436b3e0..e8944d395 100644
+--- a/ports/ffmpeg/mpaudio/fixed.h
++++ b/ports/ffmpeg/mpaudio/fixed.h
+@@ -5,7 +5,8 @@
+ 
+ struct Mp3FixedReader {
+     struct Mp3SpectrumReader spectra;
+-    uint64_t synth_offset[2], dither, trimmed_packets;
++    uint64_t synth_offset[2], dither, trimmed_packets, decoder_rate, frame_rate;
++    struct { uint64_t packets, origin, end, rate, shape, waiting, duration; bool complete; } probe;
+     unsigned pcm_bank;
+     bool failed;
+     uint8_t exponents[1152], dequant[2304], hybrid[2][2304], transform[792];
+@@ -23,6 +24,6 @@ void mp3_fixed_init(struct Mp3FixedReader *r, FILE *input, bool size_known, uint
+    returns true with data=NULL; terminal error leaves frame unchanged. */
+ bool mp3_fixed_next(struct Mp3FixedReader *r, struct Mp3Pcm *frame);
+ /* Write the admitted first frame and the following frames, fixing the raw
+-   channel layout at first output just like FFmpeg. */
++   sample rate and channel layout at first output just like FFmpeg. */
+ bool mp3_fixed_write(struct Mp3FixedReader *r, const struct Mp3Pcm *first, FILE *output);
+ #endif
+diff --git a/ports/ffmpeg/mpaudio/fixed_build.py b/ports/ffmpeg/mpaudio/fixed_build.py
+index 0b645f39c..7a673e020 100644
+--- a/ports/ffmpeg/mpaudio/fixed_build.py
++++ b/ports/ffmpeg/mpaudio/fixed_build.py
+@@ -11,16 +11,29 @@ from fixed_tablegen import emit_c
+ EXPORTS={'packet':('mpa_prefix','mpa_footer'),'metadata':('mp3_stream_tag','mp3_present','mp3_clock','mp3_parser_clock'),
+          'granule':('mp3_prepare','mp3_entropy_rows'),'fixed_frame':('mp3_hybrid_frame','mp3_pcm_frame'),'raw_output':('mp3_pcm_channels',)}
+ 
++RATE_EXPORTS={'bank':('swr_rate_plan','swr_default_bank','swr_fir_count'), 'pcm':('swr_unpack_s16','swr_pack_s16','swr_reflect_f32'),
++              'floating':('swr_fir_float',)}
++SWR=HERE.parent/'swresample'
++
++
++def modules():
++    for module,names in EXPORTS.items():
++        yield HERE,module,names,()
++    for module,names in RATE_EXPORTS.items():
++        yield SWR,module,names,(SWR/'bank.vive',) if module=='bank' else ()
++
+ 
+ def build(native,out,cc='cc',sanitize=False):
+     out=out.resolve();out.mkdir(parents=True,exist_ok=True);cs=[]
+-    for mod,names in EXPORTS.items():
++    for directory,mod,names,trusted in modules():
++        grants=[arg for module in trusted for arg in ('--trust-foreign-module',module)]
+         for name in names:
+             c=out/(name+'.c');cs.append(c)
+-            with c.open('wb') as f:sp.run([native,'export',HERE/(mod+'.vive'),name,'vive_'+name],stdout=f,check=True)
++            with c.open('wb') as f:sp.run([native,'export',directory/(mod+'.vive'),name,'vive_'+name,*grants],stdout=f,check=True)
+     tables=out/'fixed_tables.c';emit_c(tables)
+     exe=out/'vive-mp3-fixed';flags=['-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else ['-O2']
+-    sp.run([cc,*flags,'-I',ROOT/'core/runtime',HERE/'fixed_probe.c',HERE/'fixed.c',HERE/'spectrum.c',HERE/'stream.c',tables,*cs,'-o',exe],check=True)
++    sp.run([cc,*flags,'-I',ROOT/'core/runtime',HERE/'fixed_probe.c',HERE/'fixed.c',HERE/'spectrum.c',HERE/'stream.c',
++            HERE/'rate.c',SWR/'bank_math.c',tables,*cs,'-lm','-o',exe],check=True)
+     return exe
+ 
+ if __name__=='__main__':
+diff --git a/ports/ffmpeg/mpaudio/rate.c b/ports/ffmpeg/mpaudio/rate.c
+new file mode 100644
+index 000000000..8ab45bdcd
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/rate.c
+@@ -0,0 +1,125 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "rate.h"
++#include "../swresample/vive_swr_native.h"
++#include "../swresample/vive_swr_default.h"
++#include <stdlib.h>
++#include <string.h>
++
++extern bool vive_mp3_pcm_channels(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
++
++/* One Layer III frame supplies at most 1152 samples. The longest default
++   filter at the nine MPEG rates is 198 taps. Keep its history, initial
++   reflection and the vector kernel's readable padding in one buffer. */
++enum { FRAME = 1152, WINDOW = FRAME + 2 * 200, BLOCK = 1024, PAD = 7 };
++struct Mp3Rate {
++    uint64_t input, channels, outputs, phases, denominator, step, remainder, taps, stride;
++    uint64_t phase, fraction;
++    size_t count, bank_bytes;
++    int profile;
++    bool started, pre_gain, post_gain;
++    uint32_t source[2][WINDOW + PAD], filtered[2][BLOCK];
++    uint8_t packed[BLOCK * 4], bank[];
++};
++
++static struct Mp3Rate *rate_open(const struct Mp3Pcm *f, uint64_t rate, uint64_t outputs)
++{
++    uint64_t phases, denominator, step, remainder, taps, stride, written;
++    if (!vive_swr_rate_plan(f->rate,rate,&phases,&denominator,&step,&remainder,&taps,&stride)) return NULL;
++    size_t bytes=(size_t)(phases+1)*stride*4;
++    struct Mp3Rate *s=calloc(1,sizeof *s+bytes);
++    if (!s) return NULL;
++    if (!vive_swr_default_bank(s->bank,bytes,f->rate,rate,phases,taps,stride,&written)) {
++        free(s);
++        return NULL;
++    }
++    s->input=f->rate; s->channels=f->channels; s->outputs=outputs;
++    s->phases=phases; s->denominator=denominator; s->step=step; s->remainder=remainder;
++    s->taps=taps; s->stride=stride; s->bank_bytes=bytes; s->profile=vive_swr_native_profile(4);
++    /* Match FFmpeg's choice to expand mono before filtering up to a twofold
++       upsample. Applying the same gain afterwards may round differently. */
++    if (f->channels==1 && outputs==2) {
++        s->pre_gain=rate<=2*f->rate;
++        s->post_gain=!s->pre_gain;
++    }
++    return s;
++}
++
++static bool reflect(struct Mp3Rate *s, bool flushing)
++{
++    uint64_t extent;
++    for (size_t c=0;c<s->channels;c++)
++        if (!vive_swr_reflect_f32((uint8_t *)s->source[c],WINDOW*4,s->count,s->taps,flushing,&extent)) return false;
++    s->count=(size_t)extent;
++    return true;
++}
++
++static bool rate_output(struct Mp3Rate *s, FILE *output)
++{
++    if (!s->started) {
++        if (s->count<s->taps+1) return true;
++        if (!reflect(s,false)) return false;
++        s->started=true;
++    }
++    for (;;) {
++        uint64_t n;
++        if (!vive_swr_fir_count(s->count,s->taps,s->phases,s->phase,s->fraction,s->denominator,
++                                s->step,s->remainder,BLOCK,&n)) return false;
++        if (!n) break;
++        uint64_t used, phase, fraction, bytes;
++        for (size_t c=0;c<s->channels;c++) {
++            if (!vive_swr_fir_float((const uint8_t *)s->source[c],(s->count+PAD)*4,s->bank,s->bank_bytes,
++                    (uint8_t *)s->filtered[c],n*4,n,s->taps,s->stride,s->phases,s->phase,s->fraction,
++                    s->denominator,s->step,s->remainder,!!(s->fraction||s->remainder),0,4,s->profile,
++                    &used,&phase,&fraction)) return false;
++        }
++        if (!vive_swr_pack_s16((const uint8_t *)s->filtered[0],n*4,(const uint8_t *)s->filtered[1],n*4,
++                s->packed,sizeof s->packed,n,s->channels,s->outputs,s->post_gain,&bytes)
++            || fwrite(s->packed,1,(size_t)bytes,output)!=bytes) return false;
++        s->count-=(size_t)used;
++        for (size_t c=0;c<s->channels;c++) memmove(s->source[c],s->source[c]+used,s->count*4);
++        s->phase=phase; s->fraction=fraction;
++    }
++    return fflush(output)==0;
++}
++
++bool mp3_rate_frame(struct Mp3Rate **state, const struct Mp3Pcm *f,
++                    uint64_t rate, uint64_t channels, FILE *output)
++{
++    struct Mp3Rate *s=*state;
++    if (s && (s->input!=f->rate || s->channels!=f->channels)) {
++        free(s);
++        s=NULL;
++        *state=NULL;
++    }
++    if (f->rate==rate) {
++        const uint8_t *data=f->data;
++        uint64_t bytes=f->bytes;
++        uint8_t mixed[FRAME*4];
++        if (f->channels!=channels) {
++            if (!vive_mp3_pcm_channels(data,(size_t)bytes,mixed,sizeof mixed,f->samples,f->channels,channels,&bytes)) return false;
++            data=mixed;
++        }
++        return fwrite(data,1,(size_t)bytes,output)==bytes && !fflush(output);
++    }
++    if (!s) {
++        s=rate_open(f,rate,channels);
++        if (!s) return false;
++        *state=s;
++    }
++    for (size_t c=0;c<f->channels;c++) {
++        uint64_t bytes;
++        if (!vive_swr_unpack_s16(f->data,f->bytes,(uint8_t *)(s->source[c]+s->count),(WINDOW-s->count)*4,
++                                 f->samples,f->channels,c,s->pre_gain,&bytes)) return false;
++    }
++    s->count+=f->samples;
++    return rate_output(s,output);
++}
++
++bool mp3_rate_finish(struct Mp3Rate *s, FILE *output, bool clean_eof)
++{
++    if (!s) return clean_eof;
++    bool ok=clean_eof;
++    if (clean_eof) ok=reflect(s,true) && rate_output(s,output);
++    free(s);
++    return ok;
++}
+diff --git a/ports/ffmpeg/mpaudio/rate.h b/ports/ffmpeg/mpaudio/rate.h
+new file mode 100644
+index 000000000..e2e859a1d
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/rate.h
+@@ -0,0 +1,10 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_MP3_RATE_H
++#define VIVE_MP3_RATE_H
++#include "fixed.h"
++
++struct Mp3Rate;
++bool mp3_rate_frame(struct Mp3Rate **state, const struct Mp3Pcm *frame,
++                    uint64_t rate, uint64_t channels, FILE *output);
++bool mp3_rate_finish(struct Mp3Rate *state, FILE *output, bool clean_eof);
++#endif
+diff --git a/ports/ffmpeg/mpaudio/spectrum.c b/ports/ffmpeg/mpaudio/spectrum.c
+index 645ad9750..19356b496 100644
+--- a/ports/ffmpeg/mpaudio/spectrum.c
++++ b/ports/ffmpeg/mpaudio/spectrum.c
+@@ -26,6 +26,7 @@ bool mp3_spectrum_next(struct Mp3SpectrumReader *r, struct Mp3Spectrum *frame)
+         const uint8_t *packet;
+         size_t bytes;
+         uint64_t pos;
++        r->packet_bytes=0;
+         if (!mpa_reader_next(&r->raw,&packet,&bytes,&pos)) break;
+         if (!packet) { *frame = (struct Mp3Spectrum){0}; return true; }
+         if (!r->identified) {
+@@ -39,6 +40,8 @@ bool mp3_spectrum_next(struct Mp3SpectrumReader *r, struct Mp3Spectrum *frame)
+             r->identified=true;
+             if (skip) continue;
+         }
++        r->packet_offset=pos;
++        r->packet_bytes=bytes;
+         unsigned next=r->history_bank^1;
+         uint64_t length, kept, missing;
+         if (!vive_mp3_prepare(packet,bytes,r->history[r->history_bank],(size_t)r->history_size,
+diff --git a/ports/ffmpeg/mpaudio/spectrum.h b/ports/ffmpeg/mpaudio/spectrum.h
+index c465fad8f..fed9e1b5a 100644
+--- a/ports/ffmpeg/mpaudio/spectrum.h
++++ b/ports/ffmpeg/mpaudio/spectrum.h
+@@ -6,7 +6,8 @@
+ /* Caller-owned state for the freestanding Layer III entropy decoder. */
+ struct Mp3SpectrumReader {
+     struct MpaReader raw;
+-    uint64_t shape, waiting, duration;
++    uint64_t shape, waiting, duration, packet_offset;
++    size_t packet_bytes; /* Current admitted packet, including a refused payload. */
+     uint64_t file_size, sample, clock, leading, first_discard, last_discard, history_size;
+     unsigned history_bank;
+     bool seekable, identified, failed;
+diff --git a/ports/ffmpeg/mpaudio/stereo.vive b/ports/ffmpeg/mpaudio/stereo.vive
+index 55457fbb4..8707fd8ee 100644
+--- a/ports/ffmpeg/mpaudio/stereo.vive
++++ b/ports/ffmpeg/mpaudio/stereo.vive
+@@ -4,7 +4,7 @@
+ # Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+ # GNU LGPL 2.1 or (at your option) any later version, without warranty.
+ # See ../upstream/licenses/COPYING.LGPLv2.1.
+-import bands.vive
++import stereo_bands.vive
+ 
+ # MPEG-1's right factors are the left factors in reverse order. For
+ # LSF, one channel has unit gain and the other has 2^(-n/4), Q23
+@@ -142,9 +142,8 @@ end
+ # scale factors. Both 576-word native S32 spectra are mutable and distinct.
+ # The result counts the lines whose right-hand value was intensity-derived.
+ proc mp3_stereo_fixed in left:mutbytes right:mutbytes factors:bytes rate:word block:word mixed:word lsf:word compress:word mode:word big:word intensityLines?:word ok = intensityLines err =
+-  locals n:word max:word count:word stops:word pos:word longEnd:word shortStart:word
+-  locals band:word window:word idx:word shortRow:word longRow:word width:word sfBase:word
+-  locals begin:word sf:word bit:word flag:word normalized:word
++  locals n:word max:word count:word stops:word pos:word shortStart:word longEnd:word short:word
++  locals band:word window:word idx:word width:word sf:word bit:word flag:word normalized:word
+   le rate 8 ?
+   le block 3 ?
+   le mixed 1 ?
+@@ -171,58 +170,15 @@ plain_ms:
+ intensity:
+   set stops 0
+   set pos 2304
+-  set longEnd 22
+-  set shortStart 13
+-  eq block 2 -> short_kind long_row
+-short_kind:
+-  set longEnd 0
+-  set shortStart 0
+-  eq mixed 0 -> short_row mixed_prefix
+-mixed_prefix:
+-  select.le longEnd rate 2 8 6
+-  set shortStart 3
+-short_row:
+-  mul shortRow rate 13
+-  set band 13
+-short_band:
+-  eq band shortStart -> long_row short_width
+-short_width:
+-  sub band band 1
+-  add width shortRow band
+-  call mp3_short_band width ?
+-  shl width width 2
+-  select.eq sfBase band 12 11 band
+-  sub sfBase sfBase shortStart
+-  mul sfBase sfBase 3
+-  add sfBase sfBase longEnd
+-  set window 3
+-short_window:
+-  sub window window 1
+-  sub pos pos width
+-  shl bit 1 window
+-  add idx sfBase window
++  call mp3_stereo_shape rate block mixed shortStart longEnd short band window ?
++next_band:
++  call mp3_stereo_next rate shortStart longEnd short band window pos width idx bit ?
+   bytes.load sf factors idx ?
+   call stereo_band left[pos,width] right[pos,width] sf lsf compress mode big bit stops count ?
+-  eq window 0 -> short_band short_window
+-long_row:
+-  eq longEnd 0 -> done prepare_long
+-prepare_long:
+-  # A barred short window closes the entire remaining long prefix.
+-  select.eq stops stops 0 0 1
+-  set bit 1
+-  mul longRow rate 23
+-  set band longEnd
+-long_band:
+-  sub band band 1
+-  add begin longRow band
+-  call mp3_long_bands begin ?
+-  shl begin begin 3
+-  sub width pos begin
+-  select.eq idx band 21 20 band
+-  bytes.load sf factors idx ?
+-  call stereo_band left[begin,width] right[begin,width] sf lsf compress mode big bit stops count ?
+-  set pos begin
+-  eq band 0 -> done long_band
++  drop width
++  drop idx
++  drop bit
++  eq pos 0 -> done next_band
+ done:
+   set intensityLines count
+   return ok
+diff --git a/ports/ffmpeg/mpaudio/stereo_bands.vive b/ports/ffmpeg/mpaudio/stereo_bands.vive
+new file mode 100644
+index 000000000..de1bab8ce
+--- /dev/null
++++ b/ports/ffmpeg/mpaudio/stereo_bands.vive
+@@ -0,0 +1,66 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Joint-stereo band walking from FFmpeg's libavcodec/mpegaudiodec_template.c.
++# The right granule supplies the geometry for both channels.
++import bands.vive
++
++proc mp3_stereo_shape in rate:word block:word mixed:word shortStart?:word longEnd?:word short?:word band?:word window?:word ok = shortStart longEnd short band window err =
++  set window 2
++  eq block 2 -> short_blocks long_blocks
++long_blocks:
++  set short 0
++  set shortStart 13
++  set longEnd 22
++  set band longEnd
++  return ok
++short_blocks:
++  set short 1
++  set band 12
++  select.eq shortStart mixed 0 0 3
++  select.le longEnd rate 2 8 6
++  select.eq longEnd mixed 0 0 longEnd
++  return ok
++end
++
++# Walk one window or long band down from pos, in bytes. A bit marks the
++# individual short window, or all three windows when entering the long prefix.
++proc mp3_stereo_next in rate:word shortStart:word longEnd:word short:word band:word window:word pos:word width?:word index?:word mask?:word ok = width index mask err =
++  locals table:word base:word
++  eq short 0 -> long_band short_band
++short_band:
++  mul table rate 13
++  add table table band
++  call mp3_short_band table ?
++  shl width table 2
++  sub pos pos width
++  select.eq base band 12 11 band
++  sub base base shortStart
++  mul base base 3
++  add index base longEnd
++  add index index window
++  shl mask 1 window
++  eq window 0 -> previous_band previous_window
++previous_window:
++  sub window window 1
++  return ok
++previous_band:
++  set window 2
++  eq band shortStart -> to_long previous_short
++previous_short:
++  sub band band 1
++  return ok
++to_long:
++  set short 0
++  set band longEnd
++  return ok
++long_band:
++  sub band band 1
++  mul table rate 23
++  add table table band
++  call mp3_long_bands table ?
++  shl table table 3
++  sub width pos table
++  set pos table
++  select.eq index band 21 20 band
++  set mask 7
++  return ok
++end
+diff --git a/ports/ffmpeg/swresample/bank.vive b/ports/ffmpeg/swresample/bank.vive
+new file mode 100644
+index 000000000..034392a66
+--- /dev/null
++++ b/ports/ffmpeg/swresample/bank.vive
+@@ -0,0 +1,281 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Default exact-rational Kaiser bank of FFmpeg libswresample/resample.c.
++# Copyright (c) 2004-2012 Michael Niedermayer and the FFmpeg contributors.
++import ../avutil/rational/reduce.vive
++
++private foreign trusted nounwind proc sine c vive_swr_sine in bits:word value?:word ok = value err =
++private foreign trusted nounwind proc root c vive_swr_root in bits:word value?:word ok = value err =
++
++# Use the exact rational phase count when it fits the default 1,024-phase
++# bank. Otherwise interpolate between neighboring rows with a residual clock.
++proc swr_rate_plan in input:word output:word phases?:word denom?:word step?:word remainder?:word taps?:word stride?:word ok = phases denom step remainder taps stride err =
++  locals max:word exact?:word reduced?:word increment?:word phase:word length:word prod:word bound:word rem:word scale:word delta:word quotient:word
++  le 8000 input ?
++  le input 48000 ?
++  le 8000 output ?
++  le output 48000 ?
++  set max 1073741823
++  call av_reduce output input max reduced increment exact ?
++  eq exact 1 ?
++  select.lt phase reduced 1024 reduced 1024
++  drop reduced
++  drop increment
++  drop exact
++  mul prod input phase
++  call av_reduce output prod max reduced increment exact ?
++  eq exact 1 ?
++  set scale reduced
++  set delta increment
++scale_clock:
++  lt scale 1048576 -> check_delta divide
++check_delta:
++  lt delta 1048576 -> double divide
++double:
++  shl scale scale 1
++  shl delta delta 1
++  jump scale_clock
++divide:
++  divmod quotient rem delta scale ?
++  mul prod input 3200
++  mul bound output 97
++  divmod length delta prod bound ?
++  eq delta 0 -> minimum round
++round: add length length 1
++minimum: select.lt length length 32 32 length
++  add length length 1
++  and taps length 0xfffffffffffffffe
++  add stride taps 7
++  and stride stride 0xfffffffffffffff8
++  set phases phase
++  set denom scale
++  set step quotient
++  set remainder rem
++  return ok
++end
++
++# I0(x) = sum (x²/4)^k/(k!)². The Kaiser argument here is between 0 and 9.
++# Thirty-two terms are enough to round the normalized f32 filter coefficients.
++private proc bank_weight in i:word ph:word taps:word phases:word factorbits:word phase_sin:word result?:word ok = result err =
++  locals center:word xbits:word sign:word magnitude:word sinebits?:word rootbits?:word k:word
++  locals pi:f64 a:f64 b:f64 c:f64 x:f64 y:f64 factor:f64 one:f64 two:f64 width:f64 t:f64 term:f64 sum:f64 kf:f64
++  set center taps
++  sub center center 1
++  shr center center 1
++  fp.from_bits pi 0x400921fb54442d18
++  fp.from_bits factor factorbits
++  fp.of_word one 1
++  fp.of_word two 2
++  fp.of_word a i
++  fp.of_word b center
++  fp.sub a a b
++  fp.of_word b ph
++  fp.of_word c phases
++  fp.div b b c
++  fp.sub a a b
++  fp.mul x pi a
++  fp.mul x x factor
++  fp.bits xbits x
++  and magnitude xbits 0x7fffffffffffffff
++  eq magnitude 0 -> central sinc
++central: fp.of_word y 1
++  jump window
++sinc: eq factorbits 0x3ff0000000000000 -> exact from_libm
++exact:
++  xor sign i center
++  and sign sign 1
++  fp.from_bits y phase_sin
++  eq sign 0 -> negative divide
++negative: fp.neg y y
++  jump divide
++from_libm:
++  call sine xbits sinebits ?
++  fp.from_bits y sinebits
++  drop sinebits
++divide: fp.div y y x
++window:
++  fp.of_word width taps
++  fp.mul b factor width
++  fp.mul b b pi
++  fp.mul a two x
++  fp.div a a b
++  fp.mul a a a
++  fp.sub a one a
++  fp.bits xbits a
++  shr sign xbits 63
++  select.eq xbits sign 1 0 xbits
++  call root xbits rootbits ?
++  fp.from_bits a rootbits
++  drop rootbits
++  fp.of_word b 9
++  fp.mul a a b
++  fp.mul t a a
++  fp.of_word b 4
++  fp.div t t b
++  fp.of_word term 1
++  fp.of_word sum 1
++  set k 1
++bessel:
++  lt k 32 else done
++  fp.of_word kf k
++  fp.mul kf kf kf
++  fp.mul term term t
++  fp.div term term kf
++  fp.add sum sum term
++  add k k 1
++  jump bessel
++done: fp.mul y y sum
++  fp.bits result y
++  return ok
++end
++
++proc swr_default_bank in bank:mutbytes input:word output:word phases:word taps:word stride:word written?:word ok = written err =
++  locals n:word total:word i:word offset:word ph:word stop:word row:word other:word mirror:word sinbits:word sinebits?:word val?:word value:word factorbits:word product:word limit:word
++  locals a:f64 b:f64 pi:f64 factor:f64 norm:f64 coeff:f64 narrow:f32
++  le 8000 input ?
++  le input 48000 ?
++  le 8000 output ?
++  le output 48000 ?
++  lt 0 phases ?
++  le phases 1024 ?
++  lt 0 taps ?
++  le taps stride ?
++  le stride 256 ?
++  add total phases 1
++  mul total total stride
++  shl total total 2
++  bytes.len n bank
++  le total n ?
++  set offset 0
++zero: lt offset total else cutoff
++  bytes.write bank offset u32le 0 ?
++  add offset offset 4
++  jump zero
++cutoff:
++  mul product output 97
++  mul limit input 100
++  lt product limit -> reduced whole
++whole: set factorbits 0x3ff0000000000000
++  jump sum_phase
++reduced:
++  fp.from_bits factor 0x3fef0a3d70a3d70a
++  fp.of_word a output
++  fp.mul factor a factor
++  fp.of_word b input
++  fp.div factor factor b
++  fp.bits factorbits factor
++sum_phase:
++  set ph 0
++  set i 0
++  set sinbits 0
++  fp.of_word norm 0
++sum_tap:
++  lt i taps else setup
++  call bank_weight i ph taps phases factorbits sinbits val ?
++  fp.from_bits coeff val
++  drop val
++  fp.add norm norm coeff
++  add i i 1
++  jump sum_tap
++setup:
++  and mirror phases 1
++  shr stop phases 1
++  add stop stop 1
++  select.eq stop mirror 1 phases stop
++phase:
++  lt ph stop else wrap
++  set i 0
++  mul row ph stride
++  eq factorbits 0x3ff0000000000000 -> phase_sine taps_loop
++phase_sine:
++  fp.from_bits pi 0x400921fb54442d18
++  fp.of_word a ph
++  fp.mul a pi a
++  fp.of_word b phases
++  fp.div a a b
++  fp.bits value a
++  call sine value sinebits ?
++  set sinbits sinebits
++  drop sinebits
++taps_loop:
++  lt i taps else reverse_check
++  call bank_weight i ph taps phases factorbits sinbits val ?
++  fp.from_bits coeff val
++  drop val
++  fp.div coeff coeff norm
++  fp.convert narrow coeff
++  fp.bits value narrow
++  add offset row i
++  shl offset offset 2
++  bytes.write bank offset u32le value ?
++  add i i 1
++  jump taps_loop
++reverse_check:
++  eq mirror 0 -> reflect next
++reflect:
++  sub other phases ph
++  mul other other stride
++  set i 0
++reflect_tap:
++  lt i taps else next
++  add offset row i
++  shl offset offset 2
++  bytes.read value bank offset u32le ?
++  add offset other taps
++  sub offset offset i
++  sub offset offset 1
++  shl offset offset 2
++  bytes.write bank offset u32le value ?
++  add i i 1
++  jump reflect_tap
++next: add ph ph 1
++  jump phase
++wrap:
++  mul row phases stride
++  set i 0
++wrap_tap:
++  lt i stride else done
++  add offset i stride
++  sub offset offset 1
++  divmod other offset offset stride ?
++  shl offset offset 2
++  bytes.read value bank offset u32le ?
++  add offset row i
++  shl offset offset 2
++  bytes.write bank offset u32le value ?
++  add i i 1
++  jump wrap_tap
++done: set written total
++  return ok
++end
++
++# Number of complete output windows available in a bounded input block.
++proc swr_fir_count in count:word taps:word phases:word phase:word fraction:word denom:word step:word remainder:word limit:word produced?:word ok = produced err =
++  locals end:word delta:word increment:word quotient:word residual:word
++  le count 65535 ?
++  lt 0 taps ?
++  lt phase phases ?
++  le phases 1024 ?
++  lt fraction denom ?
++  lt remainder denom ?
++  le denom 0x7fffffff ?
++  le step 0x7fffffff ?
++  lt count taps -> empty available
++available:
++  sub end count taps
++  add end end 1
++  mul end end phases
++  le end phase -> empty clock
++clock:
++  sub delta end phase
++  mul delta delta denom
++  sub delta delta fraction
++  mul increment step denom
++  add increment increment remainder
++  add delta delta increment
++  sub delta delta 1
++  divmod quotient residual delta increment ?
++  select.lt produced quotient limit quotient limit
++  return ok
++empty: set produced 0
++  return ok
++end
+diff --git a/ports/ffmpeg/swresample/bank_math.c b/ports/ffmpeg/swresample/bank_math.c
+new file mode 100644
+index 000000000..d12c26538
+--- /dev/null
++++ b/ports/ffmpeg/swresample/bank_math.c
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#include <math.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <string.h>
++
++/* Core carries binary64 scalars across a foreign boundary as their raw bits. */
++bool vive_swr_sine(uint64_t bits, uint64_t *result)
++{
++    double x;
++    memcpy(&x, &bits, sizeof x);
++    x = sin(x);
++    memcpy(result, &x, sizeof x);
++    return true;
++}
++
++bool vive_swr_root(uint64_t bits, uint64_t *result)
++{
++    double x;
++    memcpy(&x, &bits, sizeof x);
++    x = sqrt(x);
++    memcpy(result, &x, sizeof x);
++    return true;
++}
+diff --git a/ports/ffmpeg/swresample/floating.vive b/ports/ffmpeg/swresample/floating.vive
+new file mode 100644
+index 000000000..16839a3cb
+--- /dev/null
++++ b/ports/ffmpeg/swresample/floating.vive
+@@ -0,0 +1,360 @@
++import clock.vive
++import gcc_scalar.vive
++
++# FFmpeg 8.1.1 libswresample/resample_template.c and aarch64/resample.S.
++# x86 physical reductions follow libswresample/x86/resample.asm.
++# Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
++private proc swr_sample_read in bytes:bytes offset:word unit:word big:word sample:word ok = err =
++  eq unit 4 -> single double_width
++single: eq big 0 -> s_le s_be
++s_le: bytes.read sample bytes offset u32le ?
++  return ok
++s_be: bytes.read sample bytes offset u32be ?
++  return ok
++double_width: eq big 0 -> d_le d_be
++d_le: bytes.read sample bytes offset u64le ?
++  return ok
++d_be: bytes.read sample bytes offset u64be ?
++  return ok
++end
++
++# Accumulate one strided lane. Split is the first index using a fused product.
++# Policy 1 initializes from the first product; 2 preserves x86 SIMD NaN
++# operand priority. The scalar tail can reuse the horizontal vector sum.
++private proc swr_fp_lane in src:bytes bank:bytes start:word row:word unit:word big:word lane:word limit:word pitch:word split:word policy:word acc:word ok = err =
++  locals i:word at:word src_at:word dst_at:word x:word y:word mode:word before:word zero:word
++  set i lane
++  set x 0
++  set y 0
++loop:
++  lt i limit else done
++  mul at i unit
++  add src_at start at
++  add dst_at row at
++  call swr_sample_read src src_at unit big x ?
++  call swr_sample_read bank dst_at unit big y ?
++  select.lt mode i split 0 1
++  eq i 0 -> initial apply
++initial: select.eq mode policy 1 2 mode
++apply:
++  le policy 2 -> ordinary gcc_scalar
++gcc_scalar:
++  call swr_gcc_scalar_tap unit i limit policy x y acc ?
++  jump step
++ordinary:
++  set before acc
++  call swr_fp_accum unit mode x y acc ?
++  eq policy 2 -> priority step
++priority: call swr_x86_nan unit x y acc ?
++  eq mode 0 -> addition step
++addition: set zero 0
++  call swr_x86_nan unit before zero acc ?
++step:
++  add i i pitch
++  jump loop
++done:
++  return ok
++end
++
++# The marked portable scalar profile keeps separate products for all taps.
++# The qualified arm64 compiler uses separate prefix products for f32 (8 taps)
++# and f64 (16 taps), then fused scalar tails, and adds odd plus even. The
++# portable C source adds even plus odd, including their NaN payload order.
++private proc swr_scalar_common in src:bytes bank:bytes start:word row:word unit:word big:word taps:word arm:word out?:word ok = out err =
++  locals lane:word pitch:word split:word first:word a:word b:word
++  set lane 0
++  set pitch 2
++  set first 0
++  set a 0
++  set b 0
++  eq arm 0 -> portable width
++portable: set split taps
++  jump reduce
++width: eq unit 4 -> single double_width
++single: and split taps 0xfffffffffffffff8
++  jump reduce
++double_width: and split taps 0xfffffffffffffff0
++reduce:
++  call swr_fp_lane src bank start row unit big lane taps pitch split first a ?
++  set lane 1
++  call swr_fp_lane src bank start row unit big lane taps pitch split first b ?
++  eq arm 0 -> even_first odd_first
++even_first:
++  call swr_fp_add unit a b ?
++  set out a
++  return ok
++odd_first:
++  call swr_fp_add unit b a ?
++  set out b
++  return ok
++end
++
++# FFmpeg's arm64 F32 common routine accumulates four fused lanes, performs two
++# pairwise reductions, and feeds that result into a scalar tail.
++private proc swr_neon_common in src:bytes bank:bytes start:word row:word unit:word big:word taps:word out?:word ok = out err =
++  locals lane:word pitch:word split:word first:word bound:word a:word b:word c:word d:word
++  set lane 0
++  set pitch 4
++  set split 0
++  set first 0
++  set a 0
++  set b 0
++  set c 0
++  set d 0
++  lt taps 8 -> short long
++short: and bound taps 0xfffffffffffffffc
++  jump vector
++long: and bound taps 0xfffffffffffffff8
++vector:
++  eq bound 0 -> tail reduce
++reduce:
++  call swr_fp_lane src bank start row unit big lane bound pitch split first a ?
++  set lane 1
++  call swr_fp_lane src bank start row unit big lane bound pitch split first b ?
++  set lane 2
++  call swr_fp_lane src bank start row unit big lane bound pitch split first c ?
++  set lane 3
++  call swr_fp_lane src bank start row unit big lane bound pitch split first d ?
++  call swr_fp_add unit a b ?
++  call swr_fp_add unit c d ?
++  call swr_fp_add unit a c ?
++tail:
++  set pitch 1
++  call swr_fp_lane src bank start row unit big bound taps pitch split first a ?
++  set out a
++  return ok
++end
++
++# On arm64 the scalar interpolator accumulates consecutive products for each
++# row. The float32 prefix is grouped by four; the final phase blend is binary64.
++private proc swr_scalar_linear in src:bytes bank:bytes start:word row:word unit:word big:word taps:word stride:word arm:word frac:word den:word out?:word ok = out err =
++  locals lane:word pitch:word split:word first:word a:word b:word at:word
++  set lane 0
++  set pitch 1
++  set a 0
++  set b 0
++  set first 0
++  set split 0
++  eq arm 0 -> portable width
++portable: set split taps
++  jump rows
++width: eq unit 4 -> single double_width
++double_width: set first 1
++  jump rows
++single:
++  and split taps 0xfffffffffffffffc
++  select.eq first split 0 1 0
++rows:
++  call swr_fp_lane src bank start row unit big lane taps pitch split first a ?
++  mul at stride unit
++  add at row at
++  call swr_fp_lane src bank start at unit big lane taps pitch split first b ?
++  call swr_fp_mix unit a b frac den arm ?
++  set out a
++  return ok
++end
++
++# A SIMD row first reduces the upper/lower halves of a 256-bit accumulator.
++private proc swr_x86_row in src:bytes bank:bytes start:word row:word unit:word big:word lane:word lanes:word half:word padded:word fuse:word scratch:word out?:word ok = out err =
++  locals first:word split:word upper:word a:word b:word src_at:word coeff_at:word
++  set first 2
++  select.eq split fuse 1 0 padded
++  set a 0
++  call swr_fp_lane src bank start row unit big lane padded lanes split first a ?
++  eq half lanes -> narrow folded
++narrow:
++  eq scratch 0 -> done retained_narrow
++retained_narrow: eq lane 0 -> done last_vector
++last_vector:
++  # Without a 256-bit fold, the phase conversion retains upper lanes from
++  # the last source vector (FMA4) or its product with the base row (SSE).
++  sub upper padded lanes
++  add upper upper lane
++  mul upper upper unit
++  add src_at start upper
++  set b 0
++  call swr_sample_read src src_at unit big b ?
++  eq fuse 1 -> narrow_zero last_product
++last_product:
++  add coeff_at row upper
++  set first 0
++  call swr_sample_read bank coeff_at unit big first ?
++  set split 2
++  set upper 0
++  call swr_fp_accum unit split b first upper ?
++  set b upper
++narrow_zero: call swr_fp_times_zero unit b ?
++  jump done
++folded:
++  add upper lane half
++  set b 0
++  call swr_fp_lane src bank start row unit big upper padded lanes split first b ?
++  eq scratch 0 -> add_halves retained
++retained: eq lane 0 -> add_halves discarded
++discarded:
++  # The packed phase multiply retains the base row's upper accumulator lanes
++  # after cvtsi2ss/cvtsi2sd replaces its low lane. Its reciprocal is zero there.
++  call swr_fp_times_zero unit b ?
++add_halves:
++  call swr_x86_add unit a b ?
++done: set out a
++  return ok
++end
++
++private proc swr_x86_lane in src:bytes bank:bytes start:word row:word unit:word big:word lane:word lanes:word half:word padded:word fuse:word linear:word stride:word frac:word den:word out?:word ok = out err =
++  locals a:word b:word other:word scratch:word before:word
++  set scratch 0
++  call swr_x86_row src bank start row unit big lane lanes half padded fuse linear a ?
++  eq linear 0 -> done mix
++mix:
++  mul other stride unit
++  add other row other
++  call swr_x86_row src bank start other unit big lane lanes half padded fuse scratch b ?
++  set before a
++  call swr_fp_mix_lane unit a b frac den fuse ?
++  eq fuse 1 -> delta base
++delta: call swr_x86_nan unit b before a ?
++  jump done
++base: call swr_x86_nan unit before b a ?
++done: set out a
++  return ok
++end
++
++private proc swr_x86_filter in src:bytes bank:bytes start:word row:word unit:word big:word lanes:word half:word padded:word fuse:word linear:word stride:word frac:word den:word out?:word ok = out err =
++  locals n:word a:word b:word c:word d:word
++  set n 0
++  call swr_x86_lane src bank start row unit big n lanes half padded fuse linear stride frac den a ?
++  set n 1
++  call swr_x86_lane src bank start row unit big n lanes half padded fuse linear stride frac den b ?
++  eq unit 8 -> sum four
++four:
++  set n 2
++  call swr_x86_lane src bank start row unit big n lanes half padded fuse linear stride frac den c ?
++  set n 3
++  call swr_x86_lane src bank start row unit big n lanes half padded fuse linear stride frac den d ?
++  call swr_x86_add unit a c ?
++  call swr_x86_add unit b d ?
++sum:
++  call swr_x86_add unit a b ?
++  set out a
++  return ok
++end
++
++# Replay the scalar source-register order only for a NaN result. Ordinary
++# audio retains the shared two-lane or interpolated scalar dot product.
++private proc swr_gcc_payload in src:bytes bank:bytes start:word row:word unit:word big:word taps:word stride:word linear:word value:word ok = err =
++  locals mask:word infinity:word bits:word lane:word pitch:word policy:word a:word b:word other:word split:word
++  select.eq mask unit 4 0x7fffffff 0x7fffffffffffffff
++  select.eq infinity unit 4 0x7f800000 0x7ff0000000000000
++  and bits value mask
++  le bits infinity -> done special
++special:
++  set lane 0
++  set split 0
++  set a 0
++  set b 0
++  eq linear 1 -> interpolate common
++common:
++  set pitch 2
++  set policy 3
++  call swr_fp_lane src bank start row unit big lane taps pitch split policy a ?
++  set lane 1
++  call swr_fp_lane src bank start row unit big lane taps pitch split policy b ?
++  call swr_x86_nan unit a b value ?
++  return ok
++interpolate:
++  set pitch 1
++  set policy 4
++  call swr_fp_lane src bank start row unit big lane taps pitch split policy a ?
++  mul other stride unit
++  add other other row
++  set policy 5
++  call swr_fp_lane src bank start other unit big lane taps pitch split policy b ?
++  # The final blend adds its weighted (next - base) contribution first.
++  call swr_x86_nan unit b a value ?
++done: return ok
++end
++
++# 0 is portable scalar, 1 arm64 scalar and 2 arm64 NEON. x86 profiles are
++# 3 SSE128, 4 AVX256, 5 FMA3/256 and 6 FMA4/128. 7 is GCC 13.3 scalar.
++proc swr_fir_float in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word profile:word used?:word next?:word tail?:word ok = used next tail err =
++  locals source:word index:word logical:word f:word i:word row:word start:word value:word off:word arm:word padded:word lanes:word half:word fuse:word mask:word
++  eq unit 4 -> validate dbl
++ dbl: eq unit 8 ?
++validate:
++  le profile 7 ?
++  set padded taps
++  set lanes 0
++  set half 0
++  set fuse 0
++  eq profile 7 -> bounds generic_width
++generic_width: lt profile 3 -> bounds x86_shape
++x86_shape:
++  select.eq half unit 4 4 2
++  set lanes half
++  eq profile 4 -> doubled fma_width
++fma_width: eq profile 5 -> doubled vector_mask
++doubled: shl lanes lanes 1
++vector_mask:
++  select.lt fuse profile 5 0 1
++  sub mask lanes 1
++  add padded taps mask
++  xor mask mask 0xffffffffffffffff
++  and padded padded mask
++bounds:
++  select.eq logical taps 1 1 0
++  call swr_fir_window src bank dst count padded stride phases phase fraction denom step remainder linear big unit logical source index ?
++  set f fraction
++  set i 0
++  select.eq arm profile 7 0 1
++  select.eq arm profile 0 0 arm
++sample:
++  lt i count else finish
++  mul start source unit
++  mul row index stride
++  mul row row unit
++  eq profile 7 -> scalar_path ordinary_width
++ordinary_width: le profile 2 -> scalar_path x86
++x86:
++  call swr_x86_filter src bank start row unit big lanes half padded fuse linear stride f denom value ?
++  jump store
++scalar_path:
++  eq linear 1 -> interpolate common
++interpolate:
++  call swr_scalar_linear src bank start row unit big taps stride arm f denom value ?
++  jump store
++common:
++  eq profile 2 -> neon_width scalar
++neon_width: eq unit 4 -> neon scalar
++neon:
++  call swr_neon_common src bank start row unit big taps value ?
++  jump store
++scalar:
++  call swr_scalar_common src bank start row unit big taps arm value ?
++store:
++  eq profile 7 -> gcc_payload output
++gcc_payload:
++  call swr_gcc_payload src bank start row unit big taps stride linear value ?
++output:
++  mul off i unit
++  eq unit 4 -> s32 s64
++s32: eq big 0 -> short_le short_be
++short_le: bytes.write dst off u32le value ?
++  jump advance
++short_be: bytes.write dst off u32be value ?
++  jump advance
++s64: eq big 0 -> wide_le wide_be
++wide_le: bytes.write dst off u64le value ?
++  jump advance
++wide_be: bytes.write dst off u64be value ?
++advance:
++  drop value
++  call swr_fir_step source index f denom step remainder phases ?
++  add i i 1
++  jump sample
++finish:
++  set used source
++  set next index
++  set tail f
++  return ok
++end
+diff --git a/ports/ffmpeg/swresample/fp_ops.vive b/ports/ffmpeg/swresample/fp_ops.vive
+new file mode 100644
+index 000000000..4ae24a5e1
+--- /dev/null
++++ b/ports/ffmpeg/swresample/fp_ops.vive
+@@ -0,0 +1,122 @@
++import scalar.vive
++
++# The stock x86 SIMD instruction also executes this unused lane. Its result
++# is discarded but infinity times zero still raises the hardware invalid flag.
++proc swr_fp_times_zero in unit:word sample:word ok = err =
++  locals zero:word product:word mask:word infinity:word
++  set zero 0
++  eq unit 4 -> single double_width
++single: call swr_prod_f32 sample zero product ?
++  set mask 0x7fffffff
++  set infinity 0x7f800000
++  jump observed
++double_width: call swr_prod_f64 sample zero product ?
++  set mask 0x7fffffffffffffff
++  set infinity 0x7ff0000000000000
++observed:
++  # Consume the result, including a quiet NaN from infinity times zero.
++  # This discarded SIMD lane still contributes an exception flag.
++  and product product mask
++  eq product 0 -> done nan
++nan: lt infinity product ?
++done: return ok
++end
++
++# x86 SSE arithmetic selects its first NaN source and sets the quiet bit.
++# The typed operation already raised any exceptions; Core permits more than
++# one result payload when several NaN operands are present.
++proc swr_x86_nan in unit:word first:word second:word value:word ok = err =
++  locals mask:word infinity:word quiet:word bits:word
++  select.eq mask unit 4 0x7fffffff 0x7fffffffffffffff
++  select.eq infinity unit 4 0x7f800000 0x7ff0000000000000
++  select.eq quiet unit 4 0x400000 0x8000000000000
++  and bits value mask
++  le bits infinity -> done sources
++sources: and bits first mask
++  lt infinity bits -> prefer_first other
++other: and bits second mask
++  le bits infinity -> done prefer_second
++prefer_second: set value second
++  jump quiet_bit
++prefer_first: set value first
++quiet_bit: xor mask quiet 0xffffffffffffffff
++  and value value mask
++  xor value value quiet
++done: return ok
++end
++
++proc swr_fp_accum in unit:word mode:word a:word b:word acc:word ok = err =
++  locals value:word
++  eq unit 4 -> width32 width64
++width32: eq mode 1 -> fuse32 other32
++fuse32: call swr_fma_f32 a b acc value ?
++  jump done
++other32: eq mode 2 -> first32 split32
++first32: call swr_prod_f32 a b value ?
++  jump done
++split32: call swr_muladd_f32 a b acc value ?
++  jump done
++width64: eq mode 1 -> fuse64 other64
++fuse64: call swr_fma_f64 a b acc value ?
++  jump done
++other64: eq mode 2 -> first64 split64
++first64: call swr_prod_f64 a b value ?
++  jump done
++split64: call swr_muladd_f64 a b acc value ?
++  jump done
++done: set acc value
++  return ok
++end
++
++proc swr_fp_add in unit:word a:word b:word ok = err =
++  locals value:word
++  eq unit 4 -> add32 add64
++add32: call swr_add_f32 a b value ?
++  jump done
++add64: call swr_add_f64 a b value ?
++  jump done
++done: set a value
++  return ok
++end
++
++proc swr_fp_mix in unit:word a:word b:word frac:word denom:word fused:word ok = err =
++  locals value:word
++  eq unit 4 -> width32 width64
++width32: eq fused 1 -> fused32 split32
++fused32: call swr_wide_f32_fused a b frac denom value ?
++  jump done
++split32: call swr_wide_f32_split a b frac denom value ?
++  jump done
++width64: eq fused 1 -> fused64 split64
++fused64: call swr_wide_f64_fused a b frac denom value ?
++  jump done
++split64: call swr_wide_f64_split a b frac denom value ?
++  jump done
++done: set a value
++  return ok
++end
++
++proc swr_fp_mix_lane in unit:word a:word b:word frac:word denom:word fused:word ok = err =
++  locals value:word
++  eq unit 4 -> width32 width64
++width32: eq fused 1 -> fused32 split32
++fused32: call swr_lane_f32_fused a b frac denom value ?
++  jump done
++split32: call swr_lane_f32_split a b frac denom value ?
++  jump done
++width64: eq fused 1 -> fused64 split64
++fused64: call swr_lane_f64_fused a b frac denom value ?
++  jump done
++split64: call swr_lane_f64_split a b frac denom value ?
++  jump done
++done: set a value
++  return ok
++end
++
++proc swr_x86_add in unit:word a:word b:word ok = err =
++  locals first:word
++  set first a
++  call swr_fp_add unit a b ?
++  call swr_x86_nan unit first b a ?
++  return ok
++end
+diff --git a/ports/ffmpeg/swresample/gcc_scalar.vive b/ports/ffmpeg/swresample/gcc_scalar.vive
+new file mode 100644
+index 000000000..ecf8fdf15
+--- /dev/null
++++ b/ports/ffmpeg/swresample/gcc_scalar.vive
+@@ -0,0 +1,57 @@
++import fp_ops.vive
++
++# In FFmpeg 8.1.1, GCC 13.3's x86-64 scalar C callbacks lower the same
++# arithmetic to different source-register orders in vector prefixes and
++# scalar tails. Multiple quiet NaNs expose those choices in output PCM.
++# This path is entered only after the ordinary finite filter produces a NaN.
++# Policy 3 is the common filter. 4 and 5 are the interpolated base and next row.
++proc swr_gcc_scalar_tap in unit:word i:word taps:word policy:word sample:word coeff:word acc:word ok = err =
++  locals paired:word prefix:word pos:word source_first:word product_first:word mode:word prod:word
++  set source_first 0
++  set product_first 0
++  and paired taps 0xfffffffffffffffe
++  lt i paired -> pairs tail
++tail: select.eq source_first policy 4 0 1
++  jump product
++pairs:
++  eq unit 8 -> product single
++single:
++  eq policy 3 -> common linear
++common:
++  and prefix taps 0xfffffffffffffff8
++  lt i prefix -> common_group common_tail
++common_group:
++  and pos i 7
++  eq pos 2 -> product_left four
++four: eq pos 4 -> product_left product
++common_tail:
++  sub pos i prefix
++  lt pos 2 -> product_left last_pair
++last_pair: select.lt source_first pos 4 0 1
++  jump product
++linear:
++  and prefix taps 0xfffffffffffffffc
++  lt i prefix -> linear_group product
++linear_group:
++  and pos i 3
++  eq pos 1 -> product_left two
++two: eq pos 2 -> product_left product
++product_left: set product_first 1
++product:
++  set mode 2
++  set prod 0
++  call swr_fp_accum unit mode sample coeff prod ?
++  eq source_first 1 -> sample_left coeff_left
++sample_left: call swr_x86_nan unit sample coeff prod ?
++  jump combine
++coeff_left: call swr_x86_nan unit coeff sample prod ?
++combine:
++  eq product_first 1 -> new_left old_left
++new_left:
++  call swr_x86_add unit prod acc ?
++  set acc prod
++  return ok
++old_left:
++  call swr_x86_add unit acc prod ?
++  return ok
++end
+diff --git a/ports/ffmpeg/swresample/pcm.vive b/ports/ffmpeg/swresample/pcm.vive
+new file mode 100644
+index 000000000..5810f65d2
+--- /dev/null
++++ b/ports/ffmpeg/swresample/pcm.vive
+@@ -0,0 +1,216 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Normalized float PCM and ordinary mono/stereo rematrixing for S16 output.
++import storage
++
++proc swr_unpack_s16 in src:bytes plane:mutbytes count:word channels:word channel:word scale_center:word written?:word ok = written err =
++  locals bytes:word needed:word pos:word at:word sample:word sign:word mag:word bits:word
++  locals value:f32 scale:f32 center:f32
++  le 1 channels ?
++  le channels 2 ?
++  lt channel channels ?
++  le scale_center 1 ?
++  le count 0x7fffffff ?
++  mul needed count channels
++  shl needed needed 1
++  bytes.len bytes src
++  le needed bytes ?
++  shl needed count 2
++  bytes.len bytes plane
++  le needed bytes ?
++  fp.from_bits scale 0x38000000 ?
++  fp.from_bits center 0x3f3504f3 ?
++  set pos 0
++loop:
++  lt pos count else done
++  mul at pos channels
++  add at at channel
++  shl at at 1
++  bytes.read sample src at u16le ?
++  shr sign sample 15
++  eq sign 0 -> positive negative
++negative:
++  sub mag 65536 sample
++  fp.of_word value mag
++  fp.neg value value
++  jump normalize
++positive: fp.of_word value sample
++normalize:
++  fp.mul value value scale
++  eq scale_center 1 -> gain store
++gain: fp.mul value value center
++store:
++  fp.bits bits value
++  shl at pos 2
++  bytes.write plane at u32le bits ?
++  add pos pos 1
++  jump loop
++done: set written needed
++  return ok
++end
++
++# Saturation and round-to-nearest-even of a normalized binary32 sample
++# times 32768, using its exponent and significand.
++private proc quantize_s16 in bits:word sample?:word ok = sample err =
++  locals sign:word exponent:word fraction:word mantissa:word shift:word half:word mask:word residual:word value:word odd:word
++  shr sign bits 31
++  shr exponent bits 23
++  and exponent exponent 255
++  lt exponent 111 -> silence magnitude
++silence: set sample 0
++  return ok
++magnitude:
++  lt exponent 127 -> round clip
++round:
++  and fraction bits 0x7fffff
++  add mantissa fraction 0x800000
++  sub shift 135 exponent
++  shr value mantissa shift
++  sub shift shift 1
++  shl half 1 shift
++  shl mask half 1
++  sub mask mask 1
++  and residual mantissa mask
++  lt half residual -> increment tie
++tie: eq half residual -> parity signed
++parity:
++  and odd value 1
++  eq odd 1 -> increment signed
++increment: add value value 1
++  jump signed
++clip: set value 32768
++signed:
++  eq sign 0 -> positive negative
++positive: select.lt sample value 32768 value 32767
++  return ok
++negative:
++  sub value 0 value
++  and sample value 65535
++  return ok
++end
++
++proc swr_pack_s16 in left:bytes right:bytes dst:mutbytes count:word channels:word outputs:word scale_center:word written?:word ok = written err =
++  locals i:word at:word pos:word extent:word n:word bits:word rb:word v?:word w?:word
++  locals a:f32 b:f32 half:f32 center:f32
++  le 1 channels ?
++  le channels 2 ?
++  le 1 outputs ?
++  le outputs 2 ?
++  le scale_center 1 ?
++  le count 0x7fffffff ?
++  shl extent count 2
++  bytes.len n left
++  le extent n ?
++  eq channels 1 -> size right_size
++right_size: bytes.len n right
++  le extent n ?
++size:
++  mul extent count outputs
++  shl extent extent 1
++  bytes.len n dst
++  le extent n ?
++  fp.from_bits half 0x3f000000 ?
++  fp.from_bits center 0x3f3504f3 ?
++  set i 0
++  set pos 0
++loop:
++  lt i count else done
++  shl at i 2
++  bytes.read bits left at u32le ?
++  eq channels 1 -> mono stereo
++mono:
++  eq scale_center 1 -> gain duplicate
++gain: fp.from_bits a bits ?
++  fp.mul a a center
++  fp.bits bits a
++duplicate:
++  set rb bits
++  jump emit
++stereo:
++  bytes.read rb right at u32le ?
++  eq outputs 1 -> downmix emit
++downmix:
++  fp.from_bits a bits ?
++  fp.from_bits b rb ?
++  fp.mul a a half
++  fp.mul b b half
++  fp.add a a b
++  fp.bits bits a
++emit:
++  call quantize_s16 bits v ?
++  bytes.write dst pos u16le v ?
++  drop v
++  add pos pos 2
++  eq outputs 2 -> second advance
++second:
++  call quantize_s16 rb w ?
++  bytes.write dst pos u16le w ?
++  drop w
++  add pos pos 2
++advance:
++  add i i 1
++  jump loop
++done:
++  set written extent
++  return ok
++end
++
++# Reflect the head about sample zero before filtering and duplicate the last
++# sample when extending the tail. The plane contains little-endian F32 values.
++proc swr_reflect_f32 in plane:mutbytes count:word taps:word flushing:word extent?:word ok = extent err =
++  locals edge:word i:word src:word dest:word at:word bytes:word value:word total:word
++  le count 0x7fffffff ?
++  lt 0 taps ?
++  le taps 0x7fffffff ?
++  eq flushing 0 -> head tail
++head:
++  lt taps count ?
++  sub edge taps 1
++  shr edge edge 1
++  jump capacity
++tail:
++  eq flushing 1 ?
++  select.lt edge count taps count taps
++  add edge edge 1
++  shr edge edge 1
++capacity:
++  add total count edge
++  shl at total 2
++  bytes.len bytes plane
++  le at bytes ?
++  eq flushing 1 -> reflect shift
++shift:
++  set i count
++shift_one:
++  eq i 0 -> reflect displaced
++displaced:
++  sub i i 1
++  shl src i 2
++  add dest i edge
++  shl dest dest 2
++  bytes.read value plane src u32le ?
++  bytes.write plane dest u32le value ?
++  jump shift_one
++reflect:
++  set i 0
++mirror:
++  lt i edge else done
++  eq flushing 1 -> end_indices start_indices
++start_indices:
++  shl src edge 1
++  sub src src i
++  set dest i
++  jump copy
++end_indices:
++  sub src count 1
++  sub src src i
++  add dest count i
++copy:
++  shl src src 2
++  shl dest dest 2
++  bytes.read value plane src u32le ?
++  bytes.write plane dest u32le value ?
++  add i i 1
++  jump mirror
++done: set extent total
++  return ok
++end
+diff --git a/ports/ffmpeg/swresample/scalar.vive b/ports/ffmpeg/swresample/scalar.vive
+new file mode 100644
+index 000000000..fcaedb238
+--- /dev/null
++++ b/ports/ffmpeg/swresample/scalar.vive
+@@ -0,0 +1,220 @@
++import storage
++
++# Arithmetic order follows FFmpeg 8.1.1 libswresample/resample_template.c,
++# aarch64/resample.S and x86/resample.asm. SPDX-License-Identifier: LGPL-2.1-or-later.
++# Each typed region returns raw bits for the checked plane's word transport.
++proc swr_prod_f32 in a:word b:word result?:word ok = result err =
++  locals x:f32 y:f32 value:f32
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.mul value x y
++  fp.bits result value
++  return ok
++end
++
++proc swr_fma_f32 in a:word b:word acc:word result?:word ok = result err =
++  locals x:f32 y:f32 z:f32 value:f32
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.from_bits z acc ?
++  fp.fma value x y z
++  fp.bits result value
++  return ok
++end
++
++proc swr_muladd_f32 in a:word b:word acc:word result?:word ok = result err =
++  locals x:f32 y:f32 z:f32 product:f32 value:f32
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.from_bits z acc ?
++  fp.mul product x y
++  fp.add value z product
++  fp.bits result value
++  return ok
++end
++
++proc swr_add_f32 in a:word b:word result?:word ok = result err =
++  locals x:f32 y:f32 value:f32
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.add value x y
++  fp.bits result value
++  return ok
++end
++
++proc swr_wide_f32_split in a:word b:word frac:word denom:word result?:word ok = result err =
++  locals x:f32 y:f32 delta:f32 wdelta:f64 base:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 contribution:f64 narrow:f32
++  lt frac denom ?
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.sub delta y x
++  fp.convert wdelta delta
++  fp.convert base x
++  fp.of_word one 1
++  fp.of_word scale denom
++  fp.div reciprocal one scale
++  fp.of_word phase frac
++  fp.mul weighted wdelta reciprocal
++  fp.mul contribution weighted phase
++  fp.add mix base contribution
++  fp.convert narrow mix
++  fp.bits result narrow
++  return ok
++end
++
++proc swr_wide_f32_fused in a:word b:word frac:word denom:word result?:word ok = result err =
++  locals x:f32 y:f32 delta:f32 wdelta:f64 base:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 narrow:f32
++  lt frac denom ?
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.sub delta y x
++  fp.convert wdelta delta
++  fp.convert base x
++  fp.of_word one 1
++  fp.of_word scale denom
++  fp.div reciprocal one scale
++  fp.of_word phase frac
++  fp.mul weighted wdelta reciprocal
++  fp.fma mix weighted phase base
++  fp.convert narrow mix
++  fp.bits result narrow
++  return ok
++end
++
++proc swr_lane_f32_split in a:word b:word frac:word denom:word result?:word ok = result err =
++  locals x:f32 y:f32 delta:f32 one:f32 scale:f32 reciprocal:f32 phase:f32 weighted:f32 mix:f32 contribution:f32
++  lt frac denom ?
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.sub delta y x
++  fp.of_word one 1
++  fp.of_word scale denom
++  fp.div reciprocal one scale
++  fp.of_word phase frac
++  fp.mul weighted phase reciprocal
++  fp.mul contribution delta weighted
++  fp.add mix x contribution
++  fp.bits result mix
++  return ok
++end
++
++proc swr_lane_f32_fused in a:word b:word frac:word denom:word result?:word ok = result err =
++  locals x:f32 y:f32 delta:f32 one:f32 scale:f32 reciprocal:f32 phase:f32 weighted:f32 mix:f32
++  lt frac denom ?
++  fp.from_bits x a ?
++  fp.from_bits y b ?
++  fp.sub delta y x
++  fp.of_word one 1
++  fp.of_word scale denom
++  fp.div reciprocal one scale
++  fp.of_word phase frac
++  fp.mul weighted phase reciprocal
++  fp.fma mix delta weighted x
++  fp.bits result mix
++  return ok
++end
++
++proc swr_prod_f64 in a:word b:word result?:word ok = result err =
++  locals x:f64 y:f64 value:f64
++  fp.from_bits x a
++  fp.from_bits y b
++  fp.mul value x y
++  fp.bits result value
++  return ok
++end
++
++proc swr_fma_f64 in a:word b:word acc:word result?:word ok = result err =
++  locals x:f64 y:f64 z:f64 value:f64
++  fp.from_bits x a
++  fp.from_bits y b
++  fp.from_bits z acc
++  fp.fma value x y z
++  fp.bits result value
++  return ok
++end
++
++proc swr_muladd_f64 in a:word b:word acc:word result?:word ok = result err =
++  locals x:f64 y:f64 z:f64 product:f64 value:f64
++  fp.from_bits x a
++  fp.from_bits y b
++  fp.from_bits z acc
++  fp.mul product x y
++  fp.add value z product
++  fp.bits result value
++  return ok
++end
++
++proc swr_add_f64 in a:word b:word result?:word ok = result err =
++  locals x:f64 y:f64 value:f64
++  fp.from_bits x a
++  fp.from_bits y b
++  fp.add value x y
++  fp.bits result value
++  return ok
++end
++
++proc swr_wide_f64_split in a:word b:word frac:word denom:word result?:word ok = result err =
++  locals x:f64 y:f64 delta:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 contribution:f64
++  lt frac denom ?
++  fp.from_bits x a
++  fp.from_bits y b
++  fp.sub delta y x
++  fp.of_word one 1
++  fp.of_word scale denom
++  fp.div reciprocal one scale
++  fp.of_word phase frac
++  fp.mul weighted delta reciprocal
++  fp.mul contribution weighted phase
++  fp.add mix x contribution
++  fp.bits result mix
++  return ok
++end
++
++proc swr_wide_f64_fused in a:word b:word frac:word denom:word result?:word ok = result err =
++  locals x:f64 y:f64 delta:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64
++  lt frac denom ?
++  fp.from_bits x a
++  fp.from_bits y b
++  fp.sub delta y x
++  fp.of_word one 1
++  fp.of_word scale denom
++  fp.div reciprocal one scale
++  fp.of_word phase frac
++  fp.mul weighted delta reciprocal
++  fp.fma mix weighted phase x
++  fp.bits result mix
++  return ok
++end
++
++proc swr_lane_f64_split in a:word b:word frac:word denom:word result?:word ok = result err =
++  locals x:f64 y:f64 delta:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 contribution:f64
++  lt frac denom ?
++  fp.from_bits x a
++  fp.from_bits y b
++  fp.sub delta y x
++  fp.of_word one 1
++  fp.of_word scale denom
++  fp.div reciprocal one scale
++  fp.of_word phase frac
++  fp.mul weighted phase reciprocal
++  fp.mul contribution delta weighted
++  fp.add mix x contribution
++  fp.bits result mix
++  return ok
++end
++
++proc swr_lane_f64_fused in a:word b:word frac:word denom:word result?:word ok = result err =
++  locals x:f64 y:f64 delta:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64
++  lt frac denom ?
++  fp.from_bits x a
++  fp.from_bits y b
++  fp.sub delta y x
++  fp.of_word one 1
++  fp.of_word scale denom
++  fp.div reciprocal one scale
++  fp.of_word phase frac
++  fp.mul weighted phase reciprocal
++  fp.fma mix delta weighted x
++  fp.bits result mix
++  return ok
++end
+diff --git a/ports/ffmpeg/swresample/vive_swr.h b/ports/ffmpeg/swresample/vive_swr.h
+index 9a3080116..59214ac7a 100644
+--- a/ports/ffmpeg/swresample/vive_swr.h
++++ b/ports/ffmpeg/swresample/vive_swr.h
+@@ -4,6 +4,11 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++enum ViveSwrFloatProfile {
++    VIVE_SWR_NONE = -1, VIVE_SWR_SCALAR, VIVE_SWR_ARM_SCALAR, VIVE_SWR_NEON,
++    VIVE_SWR_SSE, VIVE_SWR_AVX, VIVE_SWR_FMA3, VIVE_SWR_FMA4, VIVE_SWR_GCC13_SCALAR
++};
++
+ bool vive_swr_fir_s16(const uint8_t *source, size_t source_bytes,
+                       const uint8_t *bank, size_t bank_bytes,
+                       uint8_t *output, size_t output_bytes,
+@@ -15,6 +20,13 @@ bool vive_swr_fir_integer(const uint8_t *, size_t, const uint8_t *, size_t, uint
+                           uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                           uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                           uint64_t *, uint64_t *, uint64_t *);
++bool vive_swr_fir_float(const uint8_t *source, size_t source_bytes,
++                        const uint8_t *bank, size_t bank_bytes, uint8_t *output, size_t output_bytes,
++                        uint64_t count, uint64_t taps, uint64_t stride, uint64_t phases,
++                        uint64_t phase, uint64_t fraction, uint64_t denominator,
++                        uint64_t advance, uint64_t remainder, uint64_t interpolate,
++                        uint64_t big_endian, uint64_t unit, uint64_t profile,
++                        uint64_t *consumed, uint64_t *next_phase, uint64_t *next_fraction);
+ bool vive_swr_point(const uint8_t *, size_t, uint8_t *, size_t,
+                     uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                     uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+diff --git a/ports/ffmpeg/swresample/vive_swr_default.h b/ports/ffmpeg/swresample/vive_swr_default.h
+new file mode 100644
+index 000000000..b3c99bf4a
+--- /dev/null
++++ b/ports/ffmpeg/swresample/vive_swr_default.h
+@@ -0,0 +1,21 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SWR_DEFAULT_H
++#define VIVE_SWR_DEFAULT_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_swr_rate_plan(uint64_t input, uint64_t output, uint64_t *phases, uint64_t *denominator,
++                        uint64_t *advance, uint64_t *remainder, uint64_t *taps, uint64_t *stride);
++bool vive_swr_default_bank(uint8_t *bank, size_t capacity, uint64_t input, uint64_t output,
++                           uint64_t phases, uint64_t taps, uint64_t stride, uint64_t *written);
++bool vive_swr_fir_count(uint64_t count, uint64_t taps, uint64_t phases, uint64_t phase, uint64_t fraction,
++                        uint64_t denominator, uint64_t step, uint64_t remainder, uint64_t limit, uint64_t *produced);
++bool vive_swr_unpack_s16(const uint8_t *src, size_t src_bytes, uint8_t *plane, size_t plane_bytes,
++                         uint64_t count, uint64_t channels, uint64_t channel, uint64_t center_gain, uint64_t *written);
++bool vive_swr_pack_s16(const uint8_t *left, size_t left_bytes, const uint8_t *right, size_t right_bytes,
++                       uint8_t *dst, size_t capacity, uint64_t count, uint64_t channels, uint64_t outputs,
++                       uint64_t center_gain, uint64_t *written);
++bool vive_swr_reflect_f32(uint8_t *plane, size_t capacity, uint64_t count, uint64_t taps,
++                          uint64_t flushing, uint64_t *extent);
++#endif
+diff --git a/ports/ffmpeg/swresample/vive_swr_native.h b/ports/ffmpeg/swresample/vive_swr_native.h
+new file mode 100644
+index 000000000..d69d9bc12
+--- /dev/null
++++ b/ports/ffmpeg/swresample/vive_swr_native.h
+@@ -0,0 +1,34 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SWR_NATIVE_H
++#define VIVE_SWR_NATIVE_H
++#include "vive_swr.h"
++#if defined(__x86_64__)
++#include <cpuid.h>
++#endif
++
++/* Match the default native FFmpeg build when standalone code has no
++ * ResampleContext. Registered callers use the profile selected by FFmpeg. */
++static inline enum ViveSwrFloatProfile vive_swr_native_profile(unsigned unit)
++{
++#if defined(__x86_64__)
++    unsigned a, b, c, d;
++    __get_cpuid(1, &a, &b, &c, &d);
++    unsigned family = (a >> 8) & 15;
++    if (family == 15)
++        family += (a >> 20) & 255;
++    int slow_avx = __builtin_cpu_is("amd") && (family == 0x15 || family == 0x16);
++    if (unit == 4 && __builtin_cpu_supports("fma4"))
++        return VIVE_SWR_FMA4;
++    if (!slow_avx && __builtin_cpu_supports("fma"))
++        return VIVE_SWR_FMA3;
++    if (!slow_avx && __builtin_cpu_supports("avx"))
++        return VIVE_SWR_AVX;
++    return VIVE_SWR_SSE;
++#elif defined(__aarch64__) && defined(__APPLE__) && defined(__clang__)
++    return unit == 4 ? VIVE_SWR_NEON : VIVE_SWR_ARM_SCALAR;
++#else
++    (void)unit;
++    return VIVE_SWR_SCALAR;
++#endif
++}
++#endif
+diff --git a/ports/ffmpeg/wave/info.c b/ports/ffmpeg/wave/info.c
+index ac7943acf..47b60556c 100644
+--- a/ports/ffmpeg/wave/info.c
++++ b/ports/ffmpeg/wave/info.c
+@@ -4,30 +4,39 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++extern bool vive_probe_wave_tag(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
+ extern bool vive_wav_info_next(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
+-extern bool vive_wav_info_encode(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+ extern bool vive_wav_info_header(uint8_t *,size_t,uint64_t,uint64_t *);
++extern bool vive_wav_info_list(uint8_t *,size_t,uint64_t *);
++extern bool vive_wav_info_item(uint8_t *,size_t,uint64_t,const uint8_t *,size_t,const uint8_t *,size_t,uint64_t *);
+ 
+-/* Capture physical input chunks until the muxer asks for the first header.
+-   An eight-byte length keeps each payload's own parse boundary. */
+-bool wave_tags_collect(struct WaveTags *tags, const uint8_t *src, size_t size, uint64_t begin, uint64_t end)
++/* FFmpeg writes this RIFF vocabulary in order. Bit-exact output drops ISFT
++   (the muxer identification). The two accepted track tags share IPRT. */
++static const char keys[]="IARLIARTIAS1IAS2IAS3IAS4IAS5IAS6IAS7IAS8IAS9ICMSICMTICOPICRDICRPIDIMIDPIIENGIGNRIKEYILGTILNGIMEDINAMIPLTIPRDIPRTISBJISFTISHPISMPISRCISRFITCH";
++enum { COUNT=(sizeof keys-1)/4 };
++
++bool wave_tags_collect(struct WaveTags *tags, const uint8_t *src, size_t size, uint64_t pos, uint64_t end)
+ {
+-    if (end > size || begin > end) return false;
+-    size_t n = (size_t)(end - begin);
+-    if (tags->size > SIZE_MAX - 8 || n > SIZE_MAX - tags->size - 8) return false;
+-    size_t total = tags->size + 8 + n;
+-    if (total > tags->capacity) {
+-        size_t cap = tags->capacity <= SIZE_MAX / 2 ? tags->capacity * 2 : total;
+-        if (cap < total) cap = total;
+-        uint8_t *data = realloc(tags->wire, cap);
+-        if (!data) return false;
+-        tags->wire = data;
+-        tags->capacity = cap;
++    while (pos<end) {
++        const uint8_t *key=src+pos;
++        uint64_t at, length;
++        if (!vive_probe_wave_tag(src,size,pos,end,&pos,&at,&length)) return false;
++        if (!memcmp(key,"ISFT",4)) continue;
++        if (!memcmp(key,"ITRK",4)) key=(const uint8_t *)"IPRT";
++        for (unsigned i=0;i<COUNT;i++) if (!memcmp(key,keys+4*i,4)) {
++            if (!tags->values) {
++                tags->values=calloc(COUNT,sizeof *tags->values);
++                if (!tags->values) return false;
++            }
++            char *value=malloc((size_t)length+1);
++            if (!value) return false;
++            memcpy(value,src+at,(size_t)length);
++            value[length]=0;
++            free(tags->values[i]);
++            tags->values[i]=value;
++            break;
++        }
+     }
+-    uint8_t *p = tags->wire + tags->size;
+-    for (unsigned i = 0; i < 8; i++) p[i] = (uint8_t)((uint64_t)n >> (8 * i));
+-    memcpy(p + 8, src + begin, n);
+-    tags->size = total;
+     return true;
+ }
+ 
+@@ -41,41 +50,42 @@ bool wave_tags_file(struct WaveTags *tags, const uint8_t *src, size_t size, uint
+     }
+ }
+ 
+-/* The output is bounded by the captured bytes, up to two bytes of terminator
+-   and padding per written tag, the LIST header and the muxer identification. */
+-static bool prepare(struct WaveTags *tags, FILE *out, size_t prefix)
++static const char *tag_value(const struct WaveTags *tags, unsigned i)
+ {
+-    if (tags->encoded) return true;
+-    if (tags->size || !tags->bitexact) {
+-        if (tags->size > SIZE_MAX - 128) return false;
+-        size_t capacity = tags->size + 128;
+-        uint8_t *list = malloc(capacity);
+-        uint64_t n;
+-        if (!list) return false;
+-        if (!vive_wav_info_encode(tags->wire, tags->size, list, capacity, tags->bitexact, out == stdout || ftell(out) < 0, prefix, &n)) {
+-            free(list);
+-            return false;
+-        }
+-        free(tags->wire);
+-        tags->wire = list;
+-        tags->size = n;
+-    }
+-    tags->encoded = true;
+-    return true;
++    /* libavformat 62.12.101 is the pinned FFmpeg 8.1.1 muxer. */
++    if (!tags->bitexact && !memcmp(keys+4*i,"ISFT",4)) return "Lavf62.12.101";
++    return tags->values ? tags->values[i] : NULL;
+ }
+ 
+-bool wave_tags_write(FILE *out, uint8_t *header, size_t header_size, struct WaveTags *tags)
++bool wave_tags_write(FILE *out, uint8_t *header, size_t header_size, const struct WaveTags *tags)
+ {
+-    if (!tags) return write_bytes(out, header, header_size);
+-    if (!prepare(tags, out, header_size - 8)) return false;
+-    if (!tags->size) return write_bytes(out, header, header_size);
+-    uint64_t written;
+-    return vive_wav_info_header(header, header_size, tags->size, &written) &&
+-           write_bytes(out, header, header_size - 8) && write_bytes(out, tags->wire, tags->size) &&
+-           write_bytes(out, header + header_size - 8, 8);
++    if (!tags || (tags->bitexact && !tags->values)) return write_bytes(out,header,header_size);
++    size_t length=12;
++    for (unsigned i=0;i<COUNT;i++) {
++        const char *value=tag_value(tags,i);
++        if (!value || !*value) continue;
++        size_t n=strlen(value)+1;
++        length+=8+n+(n&1);
++    }
++    if (length-8>UINT32_MAX) return false;
++    uint8_t *list=malloc(length);
++    if (!list) return false;
++    uint64_t pos,written;
++    bool ok=vive_wav_info_list(list,length,&pos);
++    for (unsigned i=0;ok && i<COUNT;i++) {
++        const char *value=tag_value(tags,i);
++        if (!value || !*value) continue;
++        ok=vive_wav_info_item(list,length,pos,(const uint8_t *)keys+4*i,4,(const uint8_t *)value,strlen(value),&pos);
++    }
++    ok=ok && vive_wav_info_header(header,header_size,length,&written) &&
++       write_bytes(out,header,header_size-8) && write_bytes(out,list,length) && write_bytes(out,header+header_size-8,8);
++    free(list);
++    return ok;
+ }
+ 
+ void wave_tags_free(struct WaveTags *tags)
+ {
+-    free(tags->wire);
++    if (!tags->values) return;
++    for (unsigned i=0;i<COUNT;i++) free(tags->values[i]);
++    free(tags->values);
+ }
+diff --git a/ports/ffmpeg/wave/info.h b/ports/ffmpeg/wave/info.h
+index 4782bcd13..e54ce1a92 100644
+--- a/ports/ffmpeg/wave/info.h
++++ b/ports/ffmpeg/wave/info.h
+@@ -6,9 +6,9 @@
+ #include <stdint.h>
+ #include <stdio.h>
+ 
+-struct WaveTags { uint8_t *wire; size_t size, capacity; bool bitexact, encoded; };
++struct WaveTags { char **values; bool bitexact; };
+ bool wave_tags_collect(struct WaveTags *tags, const uint8_t *list, size_t size, uint64_t begin, uint64_t end);
+ bool wave_tags_file(struct WaveTags *tags, const uint8_t *file, size_t size, uint64_t data_at, uint64_t bytes);
+-bool wave_tags_write(FILE *out, uint8_t *header, size_t header_size, struct WaveTags *tags);
++bool wave_tags_write(FILE *out, uint8_t *header, size_t header_size, const struct WaveTags *tags);
+ void wave_tags_free(struct WaveTags *tags);
+ #endif
+diff --git a/ports/ffmpeg/wave/info.vive b/ports/ffmpeg/wave/info.vive
+index fee6aade8..08ee89aa8 100644
+--- a/ports/ffmpeg/wave/info.vive
++++ b/ports/ffmpeg/wave/info.vive
+@@ -1,7 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+-import ../../../core/std/owned_vector.vive
+-import ../../../core/std/packed_bytes.vive
+-import ../probe/wave.vive
++import storage
+ 
+ # Find successive RIFF INFO lists. Data length comes from the admitted WAVE
+ # reader and also resolves RF64's sentinel. An incomplete trailing ancillary
+@@ -79,7 +77,7 @@ done: set written extra
+   return ok
+ end
+ 
+-private proc wav_info_list in dst:mutbytes start?:word ok = start err =
++proc wav_info_list in dst:mutbytes start?:word ok = start err =
+   locals n:word length:word
+   bytes.len n dst
+   le 12 n ?
+@@ -92,298 +90,38 @@ private proc wav_info_list in dst:mutbytes start?:word ok = start err =
+   return ok
+ end
+ 
+-# Values are owned by the demux dictionary until the final LIST is written.
+-# Replacing a key moves the last entry into its slot and appends the new one.
+-# This order matters when both RIFF spellings of the track tag are present.
+-private record WaveInfoEntry raw:word mux:word text:PackedBytes
+-
+-private table wav_info_keys u32
+-  0x4941524c 0x49415254 0x49415331 0x49415332 0x49415333 0x49415334 # IARL IART IAS1 IAS2 IAS3 IAS4
+-  0x49415335 0x49415336 0x49415337 0x49415338 0x49415339 0x49434d53 # IAS5 IAS6 IAS7 IAS8 IAS9 ICMS
+-  0x49434d54 0x49434f50 0x49435244 0x49435250 0x4944494d 0x49445049 # ICMT ICOP ICRD ICRP IDIM IDPI
+-  0x49454e47 0x49474e52 0x494b4559 0x494c4754 0x494c4e47 0x494d4544 # IENG IGNR IKEY ILGT ILNG IMED
+-  0x494e414d 0x49504c54 0x49505244 0x49505254 0x4953424a 0x49534654 # INAM IPLT IPRD IPRT ISBJ ISFT
+-  0x49534850 0x49534d50 0x49535243 0x49535246 0x49544348 # ISHP ISMP ISRC ISRF ITCH
+-end
+-
+-private table wav_info_converted u32
+-  0x49415254 0x49434d54 0x49434f50 0x49435244 0x49474e52 0x494c4e47 # IART ICMT ICOP ICRD IGNR ILNG
+-  0x494e414d 0x49505244 0x49505254 0x49534654 0x49534d50 0x49544348 # INAM IPRD IPRT ISFT ISMP ITCH
+-end
+-
+-# FFmpeg looks up input dictionary keys case-insensitively. Only its generic
+-# metadata conversion table canonicalizes spelling for the case-sensitive muxer.
+-private proc wav_info_codes in id:word raw?:word mux?:word ok = raw mux err =
+-  locals n:word byte:word original:word i:word key:word
+-  set original id
+-  set raw 0
+-  set n 4
+-fold:
+-  shr byte id 24
+-  and byte byte 255
+-  shl id id 8
+-  lt byte 97 -> keep lower
+-lower:
+-  lt 122 byte -> keep uppercase
+-uppercase:
+-  sub byte byte 32
+-keep:
+-  shl raw raw 8
+-  add raw raw byte
+-  sub n n 1
+-  eq n 0 -> mapped fold
+-mapped:
+-  # A generic date and both native track spellings are four bytes long.
+-  eq raw 0x44415445 -> date track
+-date:
+-  set mux 0x49435244
+-  return ok
+-track:
+-  eq raw 0x4954524b -> canonical ordinary
+-canonical:
+-  set mux 0x49505254
+-  return ok
+-ordinary:
+-  set i 0
+-scan:
+-  set key i
+-  call wav_info_converted key else unchanged
+-  eq key raw -> standard next
+-next:
+-  add i i 1
+-  jump scan
+-standard:
+-  set mux raw
+-  return ok
+-unchanged:
+-  set mux original
+-  return ok
+-end
+-
+-# Return the first matching physical entry. Missing is an ordinary lookup exit.
+-private proc wav_info_find in entries:ref<Vector<WaveInfoEntry>> key:word byMux:word index?:word ok = index err =
+-  locals item:ref<WaveInfoEntry> field:ref<word> code:word
+-  set index 0
+-scan:
+-  call vector_get<WaveInfoEntry> entries index item else absent
+-  eq byMux 0 -> raw mux
+-raw:
+-  ref.field field item raw
+-  jump test
+-mux:
+-  ref.field field item mux
+-test:
+-  ref.word code field
+-  drop field
+-  drop item
+-  eq code key -> found next
+-next:
+-  add index index 1
+-  jump scan
+-found:
+-  return ok
+-absent:
+-  drop index
+-  return err
+-end
+-
+-private proc wav_info_put in entries:Vector<WaveInfoEntry> src:bytes id:word at:word len:word ok = err =
+-  locals raw:word mux:word zero:word index:word view:ref<Vector<WaveInfoEntry>> item:WaveInfoEntry text:PackedBytes
+-  call wav_info_codes id raw mux ?
+-  set zero 0
+-  ref.local view entries
+-  call wav_info_find view raw zero index -> present missing
+-present:
+-  drop view
+-  call vector_swap_remove<WaveInfoEntry> entries index item ?
+-  drop item
+-  jump append
+-missing:
+-  drop view
+-append:
+-  call packed_from src at len text ?
+-  pack item raw mux text
+-  call vector_push<WaveInfoEntry> entries item else refused
+-  return ok
+-refused:
+-  drop item
+-  return err
+-end
+-
+-# Input consists of physical INFO payloads, each preceded by its captured
+-# length. Each subchunk is admitted against the end of its own LIST.
+-private proc wav_info_read in entries:Vector<WaveInfoEntry> src:bytes ok = err =
+-  locals n:word pos:word end:word size:word at:word len:word next:word id:word declared:word byte:word physical:word
+-  bytes.len n src
+-  set pos 0
+-list:
+-  eq pos n -> finish length
+-length:
+-  bytes.read size src pos u64le ?
+-  add pos pos 8
+-  sub end n pos
+-  le size end ?
+-  add end pos size
+-item:
+-  eq pos end -> list field
+-field:
+-  call probe_wave_tag src pos end next at len ?
+-  bytes.read id src pos u32be ?
+-  add pos pos 4
+-  bytes.read declared src pos u32le ?
+-  set pos next
+-  drop next
+-  eq id 0 -> advance padding
+-padding:
+-  # riffdec reads the physical pad into its NUL-terminated dictionary value.
+-  eq len declared else store
+-  and byte len 1
+-  eq byte 0 -> store pad
+-pad:
+-  sub physical pos 1
+-  bytes.load byte src physical ?
+-  eq byte 0 -> store include
+-include:
+-  add len len 1
+-store:
+-  call wav_info_put entries src id at len ?
+-advance:
+-  drop at
+-  drop len
+-  jump item
+-finish:
+-  return ok
+-end
+-
+-# Write the common subchunk header and terminator. The caller fills the value
+-# before the NUL. Empty recognized entries retain the LIST but emit no subchunk.
+-private proc wav_info_field in dst:mutbytes pos:word key:word n:word at?:word next?:word ok = at next err =
+-  locals start:word after:word length:word pad:word tail:word end:word cap:word
++proc wav_info_item in dst:mutbytes pos:word key:bytes value:bytes next?:word ok = next err =
++  locals n:word length:word pad:word at:word end:word id:word i:word byte:word
++  bytes.len n value
+   le n 0xfffffffe ?
+   add length n 1
+   and pad length 1
+-  add start pos 8
+-  le pos start ?
+-  add tail start n
+-  le start tail ?
+-  add end tail 1
+-  add after end pad
+-  le tail after ?
+-  bytes.len cap dst
+-  le after cap ?
+-  bytes.write dst pos u32be key ?
++  add at pos 8
++  le pos at ?
++  add end at length
++  add end end pad
++  le at end ?
++  bytes.len byte dst
++  le end byte ?
++  bytes.read id key 0 u32be ?
++  bytes.write dst pos u32be id ?
+   add pos pos 4
+   bytes.write dst pos u32le length ?
+-  bytes.store dst tail 0 ?
+-  eq pad 0 -> done padded
+-padded:
+-  bytes.store dst end 0 ?
+-done:
+-  set at start
+-  set next after
+-  return ok
+-end
+-
+-private proc wav_info_write_value in dst:mutbytes pos:word key:word item:ref<WaveInfoEntry> ok = err =
+-  locals value:ref<PackedBytes> n:word at:word next:word i:word byte:word
+-  ref.field value item text
+-  call packed_len value n else release
+-  eq n 0 -> done field
+-field:
+-  call wav_info_field dst pos key n at next else release
+   set i 0
+ copy:
+-  eq i n -> appended one
+-one:
+-  call packed_get value i byte else release
+-  bytes.store dst at byte else release
+-  drop byte
++  lt i n else terminator
++  bytes.read byte value i u8 ?
++  bytes.write dst at u8 byte ?
+   add at at 1
+   add i i 1
+   jump copy
+-appended:
+-  set pos next
++terminator:
++  bytes.write dst at u8 0 ?
++  eq pad 0 -> done padded
++padded:
++  add at at 1
++  bytes.write dst at u8 0 ?
+ done:
+-  drop value
+-  return ok
+-release:
+-  drop value
+-  return err
+-end
+-
+-private proc wav_info_identity in dst:mutbytes pos:word key:word ok = err =
+-  locals n:word at:word next:word
+-  set n 13
+-  call wav_info_field dst pos key n at next ?
+-  # The pinned muxer ID is "Lavf62.12.101".
+-  bytes.write dst at u64be 0x4c61766636322e31 ?
+-  add at at 8
+-  bytes.write dst at u32be 0x322e3130 ?
+-  add at at 4
+-  bytes.store dst at 0x31 ?
+-  set pos next
+-  return ok
+-end
+-
+-private proc wav_info_render in entries:ref<Vector<WaveInfoEntry>> dst:mutbytes exact:word pipe:word prefix:word written?:word ok = written err =
+-  locals pos:word i:word key:word mux:word index:word found:word start:word item:ref<WaveInfoEntry>
+-  set pos 12
+-  set i 0
+-  set mux 1
+-  set found 0
+-keys:
+-  set key i
+-  call wav_info_keys key else finish
+-  add i i 1
+-  eq key 0x49534654 -> identity lookup
+-identity:
+-  eq exact 0 else keys
+-  call wav_info_identity dst pos key ?
+-  set found 1
+-  jump keys
+-lookup:
+-  call wav_info_find entries key mux index else keys
+-  call vector_get<WaveInfoEntry> entries index item ?
+-  drop index
+-  call wav_info_write_value dst pos key item else release
+-  drop item
+-  set found 1
+-  jump keys
+-finish:
+-  eq found 0 -> empty list
+-list:
+-  call wav_info_list dst[0,pos] start ?
+-  eq pipe 0 -> sized buffered
+-buffered:
+-  # ff_end_tag can backpatch a pipe until its first 32 KiB AVIO buffer flushes.
+-  add start prefix pos
+-  lt start 32768 -> sized flushed
+-flushed:
+-  bytes.write dst 4 u32le 0xffffffff ?
+-sized:
+-  set written pos
+-  return ok
+-empty:
+-  set written 0
+-  return ok
+-release:
+-  drop item
+-  return err
+-end
+-
+-proc wav_info_encode in src:bytes dst:mutbytes exact:word pipe:word prefix:word written?:word ok = written err =
+-  locals entries:Vector<WaveInfoEntry> view:ref<Vector<WaveInfoEntry>> reserve:word
+-  set reserve 4
+-  call vector_init<WaveInfoEntry> entries reserve ?
+-  call wav_info_read entries src else failed
+-  ref.local view entries
+-  call wav_info_render view dst exact pipe prefix written else release
+-  drop view
+-  drop entries
++  set next end
+   return ok
+-release:
+-  drop view
+-failed:
+-  drop entries
+-  return err
+ end
