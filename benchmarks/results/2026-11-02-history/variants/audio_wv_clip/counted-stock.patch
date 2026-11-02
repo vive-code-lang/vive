@@ -1,0 +1,32 @@
+--- after.c
++++ counted-stock.c
+@@ -34,9 +34,9 @@
+ L4: if (s9 == UINT64_C(0)) goto L5; goto L14;
+ L5: if (vv_p_1(&(*a3), &(*a4), a5)) goto L6; goto L14;
+ L6: s10 = UINT64_C(0); goto L7;
+-L7: if (s10 < s7) goto L8; goto L13;
++L7: if (s10 < (s7 >> 2)) goto L8; goto L13;
+ L8: {
+-  const uint64_t offset = s10;
++  const uint64_t offset = s10 << 2;
+   if (a0.len < 4 || offset > a0.len - 4) goto L14;
+ #ifdef VV_LITTLE_WORD
+     uint32_t in_element;
+@@ -49,7 +49,7 @@
+ }
+ L9: if (vv_p_2(&s11, a2, (*a3), (*a4), a6)) goto L10; goto L14;
+ L10: {
+-  const uint64_t offset = s10;
++  const uint64_t offset = s10 << 2;
+   const uint64_t value = s11;
+   if (a1.len < 4 || offset > a1.len - 4 || value > UINT64_C(4294967295)) goto L14;
+ #ifdef VV_LITTLE_WORD
+@@ -63,7 +63,7 @@
+ #endif
+   goto L11;
+ }
+-L11: s10 = s10 + UINT64_C(4); goto L12;
++L11: s10 = s10 + UINT64_C(1); goto L12;
+ L12: goto L7;
+ L13: return true;
+ L14: return false;

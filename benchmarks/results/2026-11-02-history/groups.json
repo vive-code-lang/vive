@@ -60,6 +60,21 @@
     }
   },
   {
+    "key": "audio_wv_clip",
+    "name": "wavpack-clip-count",
+    "cases": [
+      "wavpack-hybrid-clip"
+    ],
+    "variants": {
+      "hoisted-signed": "after.c",
+      "counted-stock": "after.c",
+      "counted-hoisted": "after.c",
+      "counted-signed": "after.c",
+      "equal-signed": "after.c",
+      "noalias-signed": "after.c"
+    }
+  },
+  {
     "key": "format_jfif",
     "name": "jfif-cached",
     "cases": [

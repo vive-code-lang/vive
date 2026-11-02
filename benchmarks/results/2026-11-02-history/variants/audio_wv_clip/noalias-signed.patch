@@ -1,0 +1,73 @@
+--- after.c
++++ noalias-signed.c
+@@ -34,10 +34,9 @@
+ L4: if (s9 == UINT64_C(0)) goto L5; goto L14;
+ L5: if (vv_p_1(&(*a3), &(*a4), a5)) goto L6; goto L14;
+ L6: s10 = UINT64_C(0); goto L7;
+-L7: if (s10 < s7) goto L8; goto L13;
++L7: if (s10 < (s7 >> 2)) goto L8; goto L13;
+ L8: {
+-  const uint64_t offset = s10;
+-  if (a0.len < 4 || offset > a0.len - 4) goto L14;
++  const uint64_t offset = s10 << 2;
+ #ifdef VV_LITTLE_WORD
+     uint32_t in_element;
+     (memcpy)(&in_element, a0.data + offset, sizeof in_element);
+@@ -49,9 +48,8 @@
+ }
+ L9: if (vv_p_2(&s11, a2, (*a3), (*a4), a6)) goto L10; goto L14;
+ L10: {
+-  const uint64_t offset = s10;
++  const uint64_t offset = s10 << 2;
+   const uint64_t value = s11;
+-  if (a1.len < 4 || offset > a1.len - 4 || value > UINT64_C(4294967295)) goto L14;
+ #ifdef VV_LITTLE_WORD
+     uint32_t out_element = VV_LITTLE_WORD(32, (uint32_t)value);
+     (memcpy)(a1.data + offset, &out_element, sizeof out_element);
+@@ -63,7 +61,7 @@
+ #endif
+   goto L11;
+ }
+-L11: s10 = s10 + UINT64_C(4); goto L12;
++L11: s10 = s10 + UINT64_C(1); goto L12;
+ L12: goto L7;
+ L13: return true;
+ L14: return false;
+@@ -79,24 +77,21 @@
+ }
+ 
+ static inline bool vv_p_2(uint64_t *restrict a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4) {
+-  uint64_t s5;
+-  uint64_t s6;
+-  goto L0;
+-L0: if (a1 == UINT64_C(0)) goto L9; goto L1;
+-L1: s5 = (*a0) & UINT64_C(4294967295); goto L2;
+-L2: s5 = s5 ^ UINT64_C(2147483648); goto L3;
+-L3: s6 = a2 ^ UINT64_C(2147483648); goto L4;
+-L4: if (s5 < s6) goto L5; goto L7;
+-L5: (*a0) = a2; goto L6;
+-L6: goto L9;
+-L7: s6 = a3 ^ UINT64_C(2147483648); goto L8;
+-L8: (*a0) = vv_select(s6 < s5, a3, (*a0)); goto L9;
+-L9: (*a0) = (*a0) << (a4 & 63); goto L10;
+-L10: (*a0) = (*a0) & UINT64_C(4294967295); goto L11;
+-L11: return true;
++  uint32_t bits = (uint32_t)*a0;
++  if (a1) {
++    int32_t sample, minimum, maximum;
++    const uint32_t lo = (uint32_t)a2, hi = (uint32_t)a3;
++    (memcpy)(&sample, &bits, sizeof sample);
++    (memcpy)(&minimum, &lo, sizeof minimum);
++    (memcpy)(&maximum, &hi, sizeof maximum);
++    bits = sample < minimum ? lo : (sample > maximum ? hi : bits);
++  }
++  const unsigned shift = (unsigned)(a4 & 63);
++  *a0 = shift >= 32 ? 0 : (uint32_t)(bits << shift);
++  return true;
+ }
+ 
+-bool vive_bench_audio_wv_clip(const uint8_t *p0, size_t n0, uint8_t *p1, size_t n1, uint64_t x2, uint64_t x3, uint64_t x4, uint64_t x5, uint64_t x6) {
++bool vive_bench_audio_wv_clip(const uint8_t *restrict p0, size_t n0, uint8_t *restrict p1, size_t n1, uint64_t x2, uint64_t x3, uint64_t x4, uint64_t x5, uint64_t x6) {
+   if (!vv_byte_range_valid(p0, n0)) return false;
+   if (vv_byte_ranges_overlap(p0, n0, p1, n1)) return false;
+   if (!vv_byte_range_valid(p1, n1)) return false;
