@@ -2,7 +2,9 @@
 from contextlib import contextmanager
 import fcntl
 import io
+import os
 from pathlib import Path
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -20,6 +22,25 @@ def archive(repo: Path, revision: str, paths: list[str], destination: Path):
     data = subprocess.check_output(['git', '-C', repo, 'archive', revision, '--', *paths])
     with tarfile.open(fileobj=io.BytesIO(data)) as files:
         files.extractall(destination, filter='data')
+
+
+def restore_program(repo: Path, revision: str, source: str, destination: Path, *, unified=False):
+    """Restore a Vive input and its relative imports at the same Git revision."""
+    seen = set()
+
+    def materialize(name):
+        if name in seen:
+            return
+        seen.add(name)
+        body = subprocess.check_output(['git', '-C', repo, 'show', f'{revision}:{name}'], text=True)
+        for child in re.findall(r'^import\s+(\S+\.vive)(?=\s|$)', body, flags=re.MULTILINE):
+            materialize(os.path.normpath(str(Path(name).parent / child)))
+        path = destination / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body.replace('import storage\n', '') if unified else body)
+
+    materialize(source)
+    return destination / source
 
 
 def prepare_core(repo: Path, cache: Path, revision: str, *, base: str | None = None,

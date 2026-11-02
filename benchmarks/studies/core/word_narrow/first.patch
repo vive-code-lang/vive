@@ -1,0 +1,171 @@
+--- a/WordSolver.lean
++++ b/WordSolver.lean
+@@ -108,24 +108,8 @@
+ private def elsewhere (i : Nat) (op : Op) :=
+   [true,false].all fun ok => (Range.writtenSlots ok op).any fun changed => !changed.contains i
+ 
+-private def smallScalar : ScalarInstr → Bool
+-  | .bits .binary32 _ => true
+-  | _ => false
+-
+-private theorem scalar_fits (small : smallScalar op = true)
+-    (produced : scalarResult s op = .ok (some v)) : ∃ w, v = .word w ∧ Fits w := by
+-  cases op <;> try contradiction
+-  case bits precision src =>
+-    cases precision <;> try contradiction
+-    obtain ⟨bits,_,done⟩ := bind_ok produced
+-    cases done
+-    refine ⟨_,rfl,?_⟩
+-    change bits.toNat % 2^64 < 2^32
+-    exact Nat.lt_of_le_of_lt (Nat.mod_le ..) bits.isLt
+-
+ private def keeps (narrow : List Nat) (callee : String → Bool) (i : Nat) (op : Op) : Bool :=
+   match op with
+-  | .scalar d op => i != d || smallScalar op
+   | .set d a => i != d || arg narrow a
+   | .bin f d a b => i != d || bin narrow f a b
+   | .select _ d _ _ a b => i != d || (arg narrow a && arg narrow b)
+@@ -192,19 +176,6 @@
+     (known : keeps narrow f i op = true) (raw : runOp policy s m op = .ok out) : At out.slots i := by
+   have old := h i mark
+   cases op <;> try exact unchanged raw known old
+-  case scalar d op =>
+-    obtain ⟨value,produced,done⟩ := bind_ok raw
+-    cases value with
+-    | none => cases done; exact old
+-    | some v =>
+-      cases done
+-      by_cases same : i = d
+-      · subst i
+-        obtain ⟨w,rfl,fit⟩ := scalar_fits (by simpa [keeps] using known) produced
+-        exact set_preserves old fun _ => fit
+-      · intro w read
+-        rw [Range.set_other d _ i (by simpa using same)] at read
+-        exact old w read
+   case set d a =>
+     obtain ⟨v,read,done⟩ := bind_ok raw
+     cases done
+@@ -342,103 +313,27 @@
+ private def empty (p : Checked) (proc : CheckedProc) : Plan p proc :=
+   ⟨[],by simp,by simp⟩
+ 
+-private def writes : Op → Option (List Nat)
+-  | .scalar d _ | .byteLoad d .. => some [d]
+-  | .byteStore .. => some []
+-  | op => Range.writtenSlots true op
+-
+-private theorem not_written (known : writes op = some dsts) (away : i ∉ dsts) :
+-    keeps narrow f i op = true := by
+-  cases op <;> simp_all [writes,keeps,elsewhere,Range.writtenSlots,List.contains_iff_mem] <;>
+-    subst dsts <;> simp_all
+-
+-private def inputs : Op → List Nat
+-  | .set _ a => regs [a]
+-  | .bin _ _ a b | .select _ _ _ _ a b => regs [a,b]
+-  | _ => []
+-where
+-  regs (args : List Arg) := args.filterMap fun | .reg i => some i | .lit _ => none
+-
+-private structure Uses where
+-  definitions : Array (List Op)
+-  users : Array (List Nat)
+-  edges : Nat := 0
+-
+-private def index (proc : CheckedProc) : Option Uses := do
+-  let n := proc.decl.slots.length
+-  let mut uses := { definitions := Array.replicate n [], users := Array.replicate n [] : Uses }
+-  for ins in proc.code do
+-    if let .step op .. := ins then
+-      let dsts ← writes op
+-      for d in dsts do
+-        uses := { uses with definitions := uses.definitions.modify d (op :: ·) }
+-        for src in inputs op do
+-          uses := { uses with users := uses.users.modify src (d :: ·), edges := uses.edges + 1 }
+-  return uses
+-
+-/-- Each removed slot can enqueue its users once. The initial queue plus the
+-    number of use edges bounds the complete traversal. -/
+-private def removeWide (g : Uses) (callee : String → Bool) : Nat → List Nat → List Nat → List Nat
+-  | _, [], live => live
+-  | 0, _ :: _, _ => []
+-  | fuel+1, i :: todo, live =>
+-    if !live.contains i || (g.definitions[i]?.getD []).all (keeps live callee i) then
+-      removeWide g callee fuel todo live
+-    else removeWide g callee fuel (g.users[i]?.getD [] ++ todo) (live.erase i)
+-
+-private theorem remaining (g : Uses) (f : String → Bool) (fuel : Nat) (todo live : List Nat) :
+-    removeWide g f fuel todo live ⊆ live := by
+-  induction fuel generalizing todo live with
+-  | zero => cases todo <;> simp [removeWide]
+-  | succ fuel ih =>
+-    cases todo with
+-    | nil => simp [removeWide]
+-    | cons i rest =>
+-      simp only [removeWide]
+-      split
+-      · exact ih _ _
+-      · exact List.Subset.trans (ih _ _) List.erase_subset
+-
+-private def validates (slots : List Nat) (f : String → Bool) (op : Op) :=
+-  (writes op).any fun dsts => dsts.all fun i => !slots.contains i || keeps slots f i op
+-
+-private theorem validated (valid : validates slots f op = true) (mark : i ∈ slots) :
+-    keeps slots f i op = true := by
+-  cases known : writes op with
+-  | none => simp [validates,known] at valid
+-  | some dsts =>
+-    by_cases mem : i ∈ dsts
+-    · have all : dsts.all (fun j => !slots.contains j || keeps slots f j op) = true := by
+-        simpa [validates,known] using valid
+-      simpa [List.contains_iff_mem,mark] using List.all_eq_true.mp all i mem
+-    · exact not_written known mem
+-
+-private def verify (p : Checked) (proc : CheckedProc) (slots : List Nat)
+-    (locals : ∀ i ∈ slots, proc.decl.args.length ≤ i) : Plan p proc :=
+-  if proof : proc.code.all (fun | .step op .. => validates slots (leaf p) op | _ => true) then
+-    ⟨slots,locals,by
+-      intro i mark
+-      apply Array.all_eq_true.mpr
+-      intro pc bound
+-      have valid := Array.all_eq_true.mp proof pc bound
+-      cases ins : proc.code[pc] <;> simp [ins] at valid ⊢
+-      exact validated valid mark⟩
++private def prune (p : Checked) (proc : CheckedProc) : (fuel : Nat) → (slots : List Nat) →
++    (∀ i ∈ slots, proc.decl.args.length ≤ i) → Plan p proc
++  | 0, _, _ => empty p proc
++  | n+1, slots, locals =>
++    let kept := slots.filter (allowed proc slots (leaf p))
++    if eq : kept = slots then
++      ⟨slots,locals,fun i hi => (List.mem_filter.mp (eq.symm ▸ hi : i ∈ kept)).2⟩
++    else prune p proc n kept (fun i hi => locals i (List.mem_filter.mp hi).1)
++
++private def plan (p : Checked) (proc : CheckedProc) : Plan p proc :=
++  if proc.code.any (fun
++    | .step (.bin .shr _ (.reg _) (.lit _)) .. => true
++    | _ => false) then
++    let slots := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
++      if s.ty == .word then some (proc.decl.args.length + j) else none
++    prune p proc (slots.length + 1) slots (by
++      intro i hi
++      obtain ⟨⟨s,j⟩,_,picked⟩ := List.mem_filterMap.mp hi
++      change (if s.ty == .word then some (proc.decl.args.length + j) else none) = some i at picked
++      split at picked <;> simp_all <;> omega)
+   else empty p proc
+-
+-private def plan (p : Checked) (proc : CheckedProc) : Plan p proc := Id.run do
+-  unless proc.code.any (fun
+-    | .step (.bin .shr _ (.reg _) (.lit _)) .. => true
+-    | _ => false) do return empty p proc
+-  let some g := index proc | return empty p proc
+-  let locals := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
+-    if s.ty == .word then some (proc.decl.args.length + j) else none
+-  let slots := removeWide g (leaf p) (locals.length + g.edges) locals locals
+-  if slots.isEmpty then return empty p proc
+-  return verify p proc slots (by
+-    intro i hi
+-    obtain ⟨⟨s,j⟩,_,picked⟩ := List.mem_filterMap.mp (remaining _ _ _ _ _ hi)
+-    change (if s.ty == .word then some (proc.decl.args.length + j) else none) = some i at picked
+-    split at picked <;> simp_all <;> omega)
+ 
+ def select (p : Checked) (proc : CheckedProc) := (plan p proc).slots
+ 

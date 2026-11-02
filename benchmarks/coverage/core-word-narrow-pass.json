@@ -1,0 +1,38 @@
+[
+  {
+    "id": "core-word-narrow-worklist",
+    "source": "Core word narrowing integer solver, October 26 original pass-only study",
+    "title": "Word narrowing over eight original checked procedures",
+    "metrics": [
+      "native Lean monotonic ns per WordNarrow.select",
+      "selected local slots",
+      "checked instructions",
+      "procedure locals",
+      "Callgrind Ir in native WordNarrow.plan"
+    ],
+    "evidence": [
+      "074e509326:core/bench/optimizer/word-narrow/pass-cells.tsv",
+      "674f45952:ports/ffmpeg/png_file.vive",
+      "674f45952:core/std/bit_reader.vive",
+      "benchmarks/studies/core/word_narrow/NarrowPass.lean",
+      "benchmarks/studies/core/word_narrow/first.patch",
+      "benchmarks/studies/core/word_narrow/worklist.patch",
+      "benchmarks/studies/core/word_narrow/reference-history.patch",
+      "benchmarks/studies/core/word_narrow/small-rescan.patch",
+      "benchmarks/results/2026-11-02-history/evidence/optimizer/word-narrow-worklist.json.gz"
+    ],
+    "cases": [],
+    "scope": "The native Lean actor checks the source once and measures only repeated WordNarrow.select. Six dependency shapes, PNG CRC and bit-reader unary retain the original first/worklist proof sources and before/after checked-IR controls. The fast default takes two inputs; --full restores 128 historical pairs and 16 warm-up children.",
+    "requires": [
+      "Git history",
+      "Lean/Lake 4.19.0"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/word_narrow/run.py"
+      ]
+    }
+  }
+]

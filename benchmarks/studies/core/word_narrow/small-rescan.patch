@@ -1,0 +1,33 @@
+--- a/core/Vive/Core/WordNarrow.lean
++++ b/core/Vive/Core/WordNarrow.lean
+@@ -420,7 +420,30 @@
+       exact validated valid mark⟩
+   else empty p proc
+ 
++private def rescan (p : Checked) (proc : CheckedProc) : (fuel : Nat) → (slots : List Nat) →
++    (∀ i ∈ slots, proc.decl.args.length ≤ i) → Plan p proc
++  | 0, _, _ => empty p proc
++  | n+1, slots, locals =>
++    let kept := slots.filter (allowed proc slots (leaf p))
++    if eq : kept = slots then
++      ⟨slots,locals,fun i hi => (List.mem_filter.mp (eq.symm ▸ hi : i ∈ kept)).2⟩
++    else rescan p proc n kept (fun i hi => locals i (List.mem_filter.mp hi).1)
++
++private def shortPlan (p : Checked) (proc : CheckedProc) : Plan p proc :=
++  if proc.code.any (fun
++    | .step (.bin .shr _ (.reg _) (.lit _)) .. => true
++    | _ => false) then
++    let slots := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
++      if s.ty == .word then some (proc.decl.args.length + j) else none
++    rescan p proc (slots.length + 1) slots (by
++      intro i hi
++      obtain ⟨⟨s,j⟩,_,picked⟩ := List.mem_filterMap.mp hi
++      change (if s.ty == .word then some (proc.decl.args.length + j) else none) = some i at picked
++      split at picked <;> simp_all <;> omega)
++  else empty p proc
++
+ private def plan (p : Checked) (proc : CheckedProc) : Plan p proc := Id.run do
++  if proc.code.size ≤ 16 then return shortPlan p proc
+   unless proc.code.any (fun
+     | .step (.bin .shr _ (.reg _) (.lit _)) .. => true
+     | _ => false) do return empty p proc
