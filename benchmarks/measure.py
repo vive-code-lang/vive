@@ -140,21 +140,30 @@ def check(cases, products, seed, jobs):
 def calibrate(case, arms, run, sample_ms, seed):
     probe = min(case.probe_calls, case.max_calls or case.probe_calls)
     wall_budget_ms = max(25.0, 8 * sample_ms)
+    wall_budget_ns = wall_budget_ms * 1_000_000
+    zero_deadline_ns = time.perf_counter_ns() + len(arms) * wall_budget_ns
     while True:
         pilot, wall = {}, {}
         for arm in arms:
             start = time.perf_counter_ns()
             pilot[arm], _ = run(arm, probe, seed)
             wall[arm] = time.perf_counter_ns() - start
-        if min(pilot.values()) <= 0:
-            raise ValueError(f"{case.name}: increase probe_calls to measure a positive interval: {pilot}")
-        target = max(1, round(probe * sample_ms * 1_000_000 / min(pilot.values())))
+        shortest = min(pilot.values())
+        slowest_wall = max(wall.values())
+        if shortest <= 0:
+            larger = min(probe * 8, case.max_calls or probe * 8)
+            out_of_time = slowest_wall >= wall_budget_ns or time.perf_counter_ns() >= zero_deadline_ns
+            if shortest < 0 or larger == probe or out_of_time:
+                raise ValueError(f"{case.name}: no positive interval after {probe} calls: {pilot}")
+            probe = larger
+            continue
+        target = max(1, round(probe * sample_ms * 1_000_000 / shortest))
         if case.max_calls is not None:
             target = min(target, case.max_calls)
         # Grow in steps so fixed preflight cost amortizes without multiplying an expensive
         # per-call fixture by the ratio of setup time to a short marked interval.
-        if max(wall.values()) >= wall_budget_ms * 1_000_000:
-            target = min(target, max(1, int(probe * wall_budget_ms * 1_000_000 / max(wall.values()))))
+        if slowest_wall >= wall_budget_ns:
+            target = min(target, max(1, int(probe * wall_budget_ns / slowest_wall)))
             break
         if target <= probe:
             break

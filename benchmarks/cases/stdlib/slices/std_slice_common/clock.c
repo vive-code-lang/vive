@@ -1,19 +1,18 @@
 // All three implementations use this clock around the selected operation.
-#define _POSIX_C_SOURCE 200809L
+#include "bench_clock.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <time.h>
 static struct timespec begin;
 static uint64_t elapsed;
 
 bool slice_clock_begin(uint64_t mark) {
     (void)mark;
-    return clock_gettime(CLOCK_MONOTONIC, &begin) == 0;
+    return bench_clock_read(&begin) == 0;
 }
 bool slice_clock_end(uint64_t mark) {
     (void)mark;
     struct timespec end;
-    if (clock_gettime(CLOCK_MONOTONIC, &end)) return false;
+    if (bench_clock_read(&end)) return false;
     elapsed += UINT64_C(1000000000) * (end.tv_sec - begin.tv_sec) + end.tv_nsec - begin.tv_nsec;
     return true;
 }

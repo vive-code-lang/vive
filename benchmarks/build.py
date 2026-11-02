@@ -144,6 +144,7 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
     libflag, suffix = ("-dynamiclib", ".dylib") if darwin else ("-shared", ".so")
     arch = "-mcpu=native" if platform.machine().lower() in {"arm64", "aarch64"} else "-march=native"
     flags = ["-O3", arch, "-fPIC", "-pthread"]
+    provider_flags = [*flags, "-std=c11", "-I", prepared / "driver"]
     rust_flags = ["--edition=2021", "--crate-type=cdylib", "-Copt-level=3", "-Ctarget-cpu=native", "-Cpanic=abort"]
     versions = {tool: command([exe, "--version"]).splitlines()[0] for tool, exe in
                 [("clang", cc), ("clang++", cxx), ("rustc", rustc)]}
@@ -172,7 +173,7 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
             if Path(filename).suffix != ".c":
                 continue
             obj = folder / (Path(filename).stem + ".o")
-            command([cc, *flags, "-std=c11", "-I", prepared / "runtime/after", "-c", inputs / filename, "-o", obj], log=log)
+            command([cc, *provider_flags, "-I", prepared / "runtime/after", "-c", inputs / filename, "-o", obj], log=log)
             support.append(obj)
         if support:
             support.append(runtime_objects["after"])
@@ -194,7 +195,7 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
                 providers = []
                 for source in sources:
                     provider = folder / (arm + "-" + source.stem + ".o")
-                    command([cc, *flags, "-std=c11", "-I", runtime, "-I", inputs, "-c", source, "-o", provider], log=log)
+                    command([cc, *provider_flags, "-I", runtime, "-I", inputs, "-c", source, "-o", provider], log=log)
                     providers.append(provider)
                 command([cc, *flags, "-std=c11", "-I", runtime,
                          "-c", inputs / (arm + ".c"), "-o", obj], log=log)

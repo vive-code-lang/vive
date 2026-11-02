@@ -21,6 +21,25 @@ class PairedSamples(unittest.TestCase):
         self.assertEqual(calls, 6)
         self.assertEqual(pilot["wall_ns"]["after"], 32_000_000)
 
+    def test_zero_pilot_grows_until_a_quantized_clock_advances(self):
+        case = Case("scan", "slice", "tail", "item", 1, 2, 7)
+
+        def run(arm, calls, seed):
+            elapsed = calls * 200_000
+            if arm == "after":
+                elapsed = (elapsed // 1_000_000) * 1_000_000
+            return elapsed, seed
+
+        with patch("benchmarks.measure.time.perf_counter_ns", return_value=0):
+            calls, pilot = calibrate(case, ["after", "cpp"], run, 1, 19)
+        self.assertEqual(calls, 7)
+        self.assertEqual(pilot["ns"], {"after": 1_000_000, "cpp": 1_400_000})
+
+    def test_unmeasurable_pilot_stops_at_the_case_limit(self):
+        case = Case("empty", "slice", "empty", "query", 1, 2, 4)
+        with patch("benchmarks.measure.time.perf_counter_ns", return_value=0), self.assertRaisesRegex(ValueError, "after 4 calls"):
+            calibrate(case, ["after"], lambda arm, calls, seed: (0, seed), 1, 19)
+
     def test_ratios_pair_observations_from_the_same_block(self):
         rows = [{"ns": {"after": a, "cpp": b}} for a, b in [(10, 10), (100, 20), (110, 110)]]
         report = summarize(rows, ["after", "cpp"], calls=10, units=2)

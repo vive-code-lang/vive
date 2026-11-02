@@ -1,12 +1,11 @@
-#define _POSIX_C_SOURCE 200809L
+#include "bench_clock.h"
 #include <stdbool.h>
 #include <stdint.h>
-#include <time.h>
 
 static uint64_t start_ns, elapsed_ns;
 static uint64_t now(void) {
     struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
+    bench_clock_read(&t);
     return (uint64_t)t.tv_sec * 1000000000u + t.tv_nsec;
 }
 bool queue_mark(uint64_t active) {
