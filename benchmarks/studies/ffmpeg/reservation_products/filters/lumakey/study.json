@@ -1,0 +1,117 @@
+{
+  "id": "lumakey",
+  "title": "Luma key callback instructions and warmed graph pulls",
+  "scope": "Two complete 160\u00d791 registered filter frames are counted in the named callback. The separately warmed 640\u00d7360 graph clocks the final twelve of fourteen real output pulls. Each hard/soft, held/writable, 8-/16-bit configuration has its complete visible image witness.",
+  "default_jobs": [
+    "git-yuva444p-hard-held1-Ir"
+  ],
+  "arms": {
+    "git-stock": "git/stock/cost",
+    "git-native": "git/native/cost",
+    "git-selected": "git/selected/cost",
+    "official-stock": "official/stock/cost",
+    "official-native": "official/native/cost",
+    "official-selected": "official/selected/cost"
+  },
+  "sources": {
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "0223d270e596b6cec5038ccc116a52979de8baee",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/lumakey/build.py",
+        "ports/ffmpeg/avfilter/lumakey/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/lumakey/lumakey_adapter.h",
+        "ports/ffmpeg/avfilter/lumakey/lumakey_vive.h",
+        "ports/ffmpeg/avfilter/lumakey/native.patch",
+        "ports/ffmpeg/avfilter/lumakey/pixels.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/adelay-shared-01.patch",
+        "../sources/aggregate/adelay-shared-02.patch",
+        "../sources/aggregate/adelay-shared-03.patch",
+        "../sources/aggregate/adelay-shared-04.patch",
+        "../sources/aggregate/adelay-shared-05.patch",
+        "../sources/aggregate/adelay-shared-06.patch",
+        "../sources/aggregate/adelay-shared-07.patch",
+        "../sources/aggregate/lumakey-shared-14.patch",
+        "../sources/aggregate/lumakey.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "217c82c0"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/lumakey",
+    "module": "avfilter.lumakey.build",
+    "members": [
+      "libavfilter/vf_lumakey"
+    ],
+    "actors": {
+      "stock": {
+        "source": "selected",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_LUMAKEY": 0
+        }
+      },
+      "native": {
+        "source": "selected",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_LUMAKEY": 0
+        }
+      },
+      "selected": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_LUMAKEY": 1
+        }
+      }
+    },
+    "clients": {
+      "cost": {
+        "file": "cost.c"
+      }
+    }
+  }
+}

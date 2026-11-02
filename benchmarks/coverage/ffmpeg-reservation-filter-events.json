@@ -106,5 +106,32 @@
         "port-negate"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-lumakey",
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/r45/lumakey",
+    "title": "Luma key callback instructions and warmed graph pulls",
+    "metrics": [
+      "two_filter_frame_Ir",
+      "warm_buffersink_ns_per_frame",
+      "complete_YUVA_outputs"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/lumakey/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/lumakey/driver.py",
+      "0223d270e596b6cec5038ccc116a52979de8baee:ports/ffmpeg/avfilter/lumakey/pixels.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/events.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-events-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two complete 160×91 registered filter frames are counted in the named callback. The separately warmed 640×360 graph clocks the final twelve of fourteen real output pulls. Each hard/soft, held/writable, 8-/16-bit configuration has its complete visible image witness.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-lumakey"
+      ]
+    }
   }
 ]
