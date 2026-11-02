@@ -1,0 +1,66 @@
+{
+  "cases": {
+    "real": [
+      "av1-1-b10-23-film_grain-50-11-alone.obu",
+      "av1-1-b8-02-allintra-11-alone.obu",
+      "av1-1-b8-03-sizedown-11-alone.obu",
+      "decode_model-29-alone.obu",
+      "r210-source-11-alone.obu",
+      "seq_hdr_op_param_info-30-alone.obu"
+    ],
+    "mixed": [
+      "mix-meta-seq.obu",
+      "mix-pad-seq-meta.obu",
+      "mix-delim-pad-seq.obu",
+      "mix-seq-meta.obu",
+      "mix-meta-pad-seq.obu"
+    ],
+    "fixed": [
+      "fixed-05.obu",
+      "fixed-06.obu",
+      "fixed-mix-meta-seq.obu",
+      "fixed-mix-delim-seq.obu"
+    ],
+    "malformed": [
+      "mix-emptyseq.obu",
+      "mix-short.obu",
+      "mix-emptymeta-short.obu",
+      "mix-pad-delim.obu"
+    ]
+  },
+  "fields": {
+    "av1-1-b10-23-film_grain-50-11-alone.obu": "0a0b00000004457e3e7dfce060",
+    "av1-1-b8-02-allintra-11-alone.obu": "0a0b00000004457e3efffcc020",
+    "av1-1-b8-03-sizedown-11-alone.obu": "0a0b0000002d4cffb3dfff9804",
+    "decode_model-29-alone.obu": "0a1d040000000400000061780000000a530000035f915f90bbb77e33efe601",
+    "r210-source-11-alone.obu": "0a0b00000003bd7c79b5f30080",
+    "seq_hdr_op_param_info-30-alone.obu": "0a1e0400000fa4000177017800001f4a530000035f900000bc3cfebcfbf98040",
+    "mix-meta-seq.obu": "2a060100c80064800a0b00000003bd7c79b5f30080",
+    "mix-pad-seq-meta.obu": "7a04000000000a0b00000003bd7c79b5f300802a060100c8006480",
+    "mix-delim-pad-seq.obu": "12007a04000000000a0b00000003bd7c79b5f30080",
+    "mix-seq-meta.obu": "0a0b00000003bd7c79b5f300802a060100c8006480",
+    "mix-meta-pad-seq.obu": "2a060100c80064807a04000000000a0b00000003bd7c79b5f30080",
+    "fixed-05.obu": "8109ab00",
+    "fixed-06.obu": "81d25513",
+    "fixed-mix-meta-seq.obu": "81000c002a060100c80064800a0b00000003bd7c79b5f30080",
+    "fixed-mix-delim-seq.obu": "81000c0012000a0b00000003bd7c79b5f30080",
+    "mix-emptyseq.obu": "0a00",
+    "mix-short.obu": "0a0880",
+    "mix-emptymeta-short.obu": "2a000a0880",
+    "mix-pad-delim.obu": "7a04000000001200"
+  },
+  "original_mp4_outputs": {
+    "av1-1-b10-23-film_grain-50.ivf": {
+      "bytes": 29567,
+      "sha256": "85897c1c6cb95ae4d28c1687dfefc0099bd407c60398fa1b1dbbeb0b32b60115"
+    },
+    "decode_model.ivf": {
+      "bytes": 22899,
+      "sha256": "0314476f2d0a2798a3bd61885aab3cb2cc34d221e1381e60a094732071c469b6"
+    },
+    "r210-source.ivf": {
+      "bytes": 1903,
+      "sha256": "fb9b5f33edf62bfe91639bb7d77eeb599299d732ba087a2a9f4b991035843352"
+    }
+  }
+}

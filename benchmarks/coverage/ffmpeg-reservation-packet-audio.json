@@ -1,0 +1,88 @@
+[
+  {
+    "id": "ffmpeg-port-av1-s9-sequence",
+    "source": "e75a8f20bc341e3634d3ceeb65c268d618aff8eb:ports/ffmpeg/av1_obu/select.vive",
+    "title": "R47 registered AV1 S9 sequence selector",
+    "metrics": [
+      "registered sequence-header ns",
+      "calls",
+      "field checksum",
+      "returned fields"
+    ],
+    "evidence": [
+      "e75a8f20bc341e3634d3ceeb65c268d618aff8eb:ports/ffmpeg/av1_obu/select.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1-selection/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1-selection/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1-selection/original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1-selection/av1-s9-sequence-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Six real, five mixed, four fixed and four malformed OBU records enter the real FFmpeg AV1 sequence-header reader. The original and reconstructed calls compare stock, external and local S9 products over 32,768 traversals per shape. The complete status and thirteen output fields are observed for every record.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-av1-selection",
+        "--job",
+        "official-sequence-real",
+        "--job",
+        "official-sequence-mixed",
+        "--job",
+        "official-sequence-fixed",
+        "--job",
+        "official-sequence-malformed",
+        "--job",
+        "git-sequence-real",
+        "--job",
+        "git-sequence-mixed",
+        "--job",
+        "git-sequence-fixed",
+        "--job",
+        "git-sequence-malformed",
+        "--rounds",
+        "2",
+        "--warmups",
+        "0"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-av1-s8-s9-remux",
+    "source": "e75a8f20bc341e3634d3ceeb65c268d618aff8eb:ports/ffmpeg/av1_obu/write.vive",
+    "title": "R47 full S8/S9 AV1 MP4 remux",
+    "metrics": [
+      "complete MP4 process wall ns",
+      "child CPU ns",
+      "peak child RSS bytes",
+      "complete MP4 bytes"
+    ],
+    "evidence": [
+      "e75a8f20bc341e3634d3ceeb65c268d618aff8eb:ports/ffmpeg/av1_obu/write.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1-selection/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1-selection/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1-selection/original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1-selection/av1-s8-s9-remux-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Each FFmpeg invocation includes process startup, opening one of three original IVF inputs and writing its complete MP4 file. S8 external/local and S9 external/local run from both original upstream source distributions. Each of the 30 source/arm qualification outputs matched the original stock MP4 bytes. The archived study has 216 separately timed full processes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-av1-selection",
+        "--job",
+        "official-remux-av1-1-b10-23-film_grain-50",
+        "--job",
+        "official-remux-decode_model",
+        "--job",
+        "official-remux-r210-source",
+        "--rounds",
+        "2",
+        "--warmups",
+        "0"
+      ]
+    }
+  }
+]

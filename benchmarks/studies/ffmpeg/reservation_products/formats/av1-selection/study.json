@@ -1,0 +1,68 @@
+{
+  "id": "av1-selection",
+  "title": "Registered AV1 sequence reader and MP4 remux",
+  "scope": "Original registered callbacks and complete programs, each timed at its original boundary.",
+  "sources": {
+    "prior": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "9f7cc9fc721469a6d31c8a0b16993dfa08c66d5d",
+      "files": [
+        "core/std/bit_reader.vive",
+        "core/std/byte_search.vive",
+        "ports/ffmpeg/av1_obu/av1_obu_adapter.h",
+        "ports/ffmpeg/av1_obu/av1_obu_vive.h",
+        "ports/ffmpeg/av1_obu/bits.vive",
+        "ports/ffmpeg/av1_obu/build.py",
+        "ports/ffmpeg/av1_obu/ffmpeg.patch",
+        "ports/ffmpeg/av1_obu/filter.vive",
+        "ports/ffmpeg/av1_obu/header.vive",
+        "ports/ffmpeg/av1_obu/payload.vive",
+        "ports/ffmpeg/av1_obu/select.vive",
+        "ports/ffmpeg/av1_obu/sequence.vive",
+        "ports/ffmpeg/av1_obu/write.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "prior.patch"
+      ]
+    },
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "e75a8f20bc341e3634d3ceeb65c268d618aff8eb",
+      "files": [
+        "core/std/bit_reader.vive",
+        "core/std/byte_search.vive",
+        "ports/ffmpeg/av1_obu/av1_obu_adapter.h",
+        "ports/ffmpeg/av1_obu/av1_obu_vive.h",
+        "ports/ffmpeg/av1_obu/bits.vive",
+        "ports/ffmpeg/av1_obu/build.py",
+        "ports/ffmpeg/av1_obu/ffmpeg.patch",
+        "ports/ffmpeg/av1_obu/filter.vive",
+        "ports/ffmpeg/av1_obu/header.vive",
+        "ports/ffmpeg/av1_obu/payload.vive",
+        "ports/ffmpeg/av1_obu/select.vive",
+        "ports/ffmpeg/av1_obu/sequence.vive",
+        "ports/ffmpeg/av1_obu/write.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "prior.patch",
+        "selected.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "8ea18a74"
+    }
+  },
+  "compiler": "issuer",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "arms": {
+    "stock": "git/stock/ffmpeg",
+    "checked": "git/s9-local/ffmpeg"
+  },
+  "inputs": {}
+}
