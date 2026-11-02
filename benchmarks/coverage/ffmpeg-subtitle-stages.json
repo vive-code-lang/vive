@@ -362,5 +362,31 @@
         "subtitle-subrip-reader"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-subtitle-webvtt",
+    "source": "FFmpeg registered WebVTT encoder dialog ownership",
+    "title": "WebVTT encoder dialog ownership",
+    "metrics": [
+      "guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/webvtt/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/webvtt/cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/webvtt/original-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/webvtt/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered webVTT encoder dialog ownership. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls. The archived release and Git-origin programs were independently rerun.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "subtitle-webvtt"
+      ]
+    }
   }
 ]
