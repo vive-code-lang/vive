@@ -1,0 +1,358 @@
+{
+  "study": "ffmpeg-authoring-release-source",
+  "tiktoken": "0.13.0",
+  "tokenizers": [
+    "o200k_base",
+    "cl100k_base"
+  ],
+  "indexed_values": 644,
+  "indexed_recounted": 591,
+  "indexed_remaining_by_kind": {
+    "archived source variant": 28,
+    "compiled object": 22,
+    "media extent": 3
+  },
+  "additional_original_fields": 55,
+  "recounted_fields": 646,
+  "records_with_recount": 39,
+  "frozen_receipts": 40,
+  "original_git_source_host": "Scoped original source objects from the original Linux repository, with exact public blob matches or retained inputs in the source inventory.",
+  "registered_command": "./benchmarks/bench study ffmpeg-authoring-release-source",
+  "srt": {
+    "issuer": "e216a76f8f15e6d92c15d1946a3ca28f174631e1",
+    "port": "42975b20cfb55a0166f429222bed5bc6a9db6eaf",
+    "linux_architecture": "x86_64",
+    "original_compiler_files_verified_against_public_stage": 139,
+    "original_port_files_verified_against_public_stage": 2,
+    "header_c": {
+      "original_bytes": 1001,
+      "observed_lines": 29
+    },
+    "packet_c": {
+      "original_bytes": 12323,
+      "observed_lines": 296
+    }
+  },
+  "records": [
+    {
+      "path": "ports/ffmpeg/avutil/channel_layout/linux-lifetime.json",
+      "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "indexed": 1,
+      "recounted_indexed": 1,
+      "additional_recounted": 3,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/avutil/channel_layout/linux-names.json",
+      "revision": "53e31974ff94a0d70587791628168a13c647efad",
+      "indexed": 1,
+      "recounted_indexed": 1,
+      "additional_recounted": 3,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/avutil/rational/linux-bitcount.json",
+      "revision": "9cdaf113613fc0ff08d9d20d3b694c44134bcfca",
+      "indexed": 18,
+      "recounted_indexed": 18,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/avutil/rational/linux-public.json",
+      "revision": "93a5d2af68df5c093bc835a7f2e19300c7069b50",
+      "indexed": 12,
+      "recounted_indexed": 12,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/avutil/rational/linux.json",
+      "revision": "babc3a51a4e6151085c54ae27523cb03b9d30867",
+      "indexed": 15,
+      "recounted_indexed": 15,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/avutil/token/linux-ee3143c3.json",
+      "revision": "84cc41f3dbff15e0968c1f307773b104136d5516",
+      "indexed": 6,
+      "recounted_indexed": 6,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/bsf/h264_annexb/optimized.json",
+      "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "indexed": 20,
+      "recounted_indexed": 20,
+      "additional_recounted": 6,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/bsf/hevc_annexb/results.json",
+      "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+      "indexed": 28,
+      "recounted_indexed": 28,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/bsf/mjpeg2jpeg/linux.json",
+      "revision": "966f48cdb46f58fb5462ca0b790b433a9e3ab2d2",
+      "indexed": 15,
+      "recounted_indexed": 15,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/bsf/mjpegadump/linux.json",
+      "revision": "966f48cdb46f58fb5462ca0b790b433a9e3ab2d2",
+      "indexed": 15,
+      "recounted_indexed": 15,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/bsf/mpeg4_unpack/caller-local-linux.json",
+      "revision": "966f48cdb46f58fb5462ca0b790b433a9e3ab2d2",
+      "indexed": 15,
+      "recounted_indexed": 15,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/bsf/mpeg4_unpack/linux.json",
+      "revision": "966f48cdb46f58fb5462ca0b790b433a9e3ab2d2",
+      "indexed": 28,
+      "recounted_indexed": 28,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/bsf/vvc_annexb/results.json",
+      "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+      "indexed": 28,
+      "recounted_indexed": 28,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/daud/forwarding-linux.json",
+      "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "indexed": 4,
+      "recounted_indexed": 4,
+      "additional_recounted": 4,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/file_protocol/results/directory-linux.json",
+      "revision": "0cd9cc70fd608dae43f670dca13911111e6e2505",
+      "indexed": 6,
+      "recounted_indexed": 6,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/file_protocol/results/file-protocol-linux.json",
+      "revision": "4756f796abbe321450298ee69317993814044aa2",
+      "indexed": 6,
+      "recounted_indexed": 6,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/h264_mc_chroma/provenance.json",
+      "revision": "29203fb2a41c28d49b8166a80324b22363a9a0ba",
+      "indexed": 2,
+      "recounted_indexed": 2,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/latm/results-linux.json",
+      "revision": "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31",
+      "indexed": 1,
+      "recounted_indexed": 1,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/mpaudio/float/dct32-benchmark.json",
+      "revision": "08e1d552054ad17d9876ffd505aa8433709f454a",
+      "indexed": 3,
+      "recounted_indexed": 0,
+      "additional_recounted": 0,
+      "remaining": 3
+    },
+    {
+      "path": "ports/ffmpeg/pcm/bit-reverse-results.json",
+      "revision": "d2f372ae0f37c47597fa5d120326ef7d5fbe95a2",
+      "indexed": 10,
+      "recounted_indexed": 10,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/pcm/disc/owned/linux-452ca12e.json",
+      "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "indexed": 12,
+      "recounted_indexed": 8,
+      "additional_recounted": 0,
+      "remaining": 4
+    },
+    {
+      "path": "ports/ffmpeg/pcm/disc/owned/linux-5bf37c13.json",
+      "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "indexed": 12,
+      "recounted_indexed": 2,
+      "additional_recounted": 2,
+      "remaining": 10
+    },
+    {
+      "path": "ports/ffmpeg/pcm/disc/owned/linux-9c37e3b8.json",
+      "revision": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "indexed": 12,
+      "recounted_indexed": 6,
+      "additional_recounted": 4,
+      "remaining": 6
+    },
+    {
+      "path": "ports/ffmpeg/pcm/layout-results.json",
+      "revision": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9",
+      "indexed": 6,
+      "recounted_indexed": 6,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/probe/scalar-linux.json",
+      "revision": "99965a595a6314276ab6f36feb25e65d23e443c3",
+      "indexed": 20,
+      "recounted_indexed": 20,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/rawformat/demux/results/mjpeg-probe-linux.json",
+      "revision": "99965a595a6314276ab6f36feb25e65d23e443c3",
+      "indexed": 12,
+      "recounted_indexed": 12,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/results/recode/hflip/plane-views/results.json",
+      "revision": "d82423b0e4ca01781cc841cbef3bd00a36876470",
+      "indexed": 18,
+      "recounted_indexed": 18,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/results/recode/parallel/source.json",
+      "revision": "20bed964a22e4a7bc1f84328e64a8a01d709b4d4",
+      "indexed": 24,
+      "recounted_indexed": 24,
+      "additional_recounted": 24,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/results/source-refusal.tsv",
+      "revision": "da9517f2cb44dada2e7a8b5f5eff23ca009bcf2f",
+      "indexed": 28,
+      "recounted_indexed": 20,
+      "additional_recounted": 0,
+      "remaining": 8
+    },
+    {
+      "path": "ports/ffmpeg/results/transcode/ergonomics/replay-receipt.json",
+      "revision": "92adcb674d2d3e2ded49af897c6c1d0cfd3dc5c3",
+      "indexed": 18,
+      "recounted_indexed": 18,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/results/transcode/ergonomics/research/proposed-replay.json",
+      "revision": "92adcb674d2d3e2ded49af897c6c1d0cfd3dc5c3",
+      "indexed": 18,
+      "recounted_indexed": 18,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/results/transcode/ergonomics/summary.json",
+      "revision": "92adcb674d2d3e2ded49af897c6c1d0cfd3dc5c3",
+      "indexed": 124,
+      "recounted_indexed": 102,
+      "additional_recounted": 0,
+      "remaining": 22
+    },
+    {
+      "path": "ports/ffmpeg/srt/results-linux.json",
+      "revision": "045298cec1605fa59c459490b7c27801b19c71d9",
+      "indexed": 3,
+      "recounted_indexed": 3,
+      "additional_recounted": 1,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/surface/runtime-candidate.json",
+      "revision": "3e702e580be6276bbf4c9f949e09d383402c90a4",
+      "indexed": 6,
+      "recounted_indexed": 6,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/surface/runtime-published.json",
+      "revision": "3e702e580be6276bbf4c9f949e09d383402c90a4",
+      "indexed": 6,
+      "recounted_indexed": 6,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/swresample/results/float-source.json",
+      "revision": "93a5d2af68df5c093bc835a7f2e19300c7069b50",
+      "indexed": 8,
+      "recounted_indexed": 8,
+      "additional_recounted": 8,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/swresample/results/public-swr-cost-profile-linux.json",
+      "revision": "045298cec1605fa59c459490b7c27801b19c71d9",
+      "indexed": 56,
+      "recounted_indexed": 56,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/transpose/experiments/tiles/macos-arm64/qualification.json",
+      "revision": "d2f372ae0f37c47597fa5d120326ef7d5fbe95a2",
+      "indexed": 21,
+      "recounted_indexed": 21,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/transpose/results/linux-x86_64/clean-build.json",
+      "revision": "babc3a51a4e6151085c54ae27523cb03b9d30867",
+      "indexed": 2,
+      "recounted_indexed": 2,
+      "additional_recounted": 0,
+      "remaining": 0
+    },
+    {
+      "path": "ports/ffmpeg/wave/info-ownership-linux.json",
+      "revision": "045298cec1605fa59c459490b7c27801b19c71d9",
+      "indexed": 4,
+      "recounted_indexed": 4,
+      "additional_recounted": 0,
+      "remaining": 0
+    }
+  ]
+}

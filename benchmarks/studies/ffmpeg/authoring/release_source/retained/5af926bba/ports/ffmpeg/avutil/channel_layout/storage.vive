@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+
+# av_calloc already zeroes the names, opaque pointers and padding. Only the
+# channel ID changes. The last full record must exist before the first store.
+proc channel_map_init_records in records:mutbytes stride:word count:word big:word initialized?:word ok = initialized err =
+  locals size:word capacity:word rem:word at:word i:word value:word
+  le 4 stride ?
+  bytes.len size records
+  divmod capacity rem size stride ?
+  le count capacity ?
+  set value 768
+  set at 0
+  set i 0
+  eq big 0 -> little big_end
+little: lt i count -> little_store done
+little_store: bytes.write records at u32le value ?
+  add at at stride
+  add i i 1
+  jump little
+big_end: lt i count -> big_store done
+big_store: bytes.write records at u32be value ?
+  add at at stride
+  add i i 1
+  jump big_end
+done: set initialized count
+  return ok
+end
+
+proc channel_map_copy_records in src:bytes dst:mutbytes written?:word ok = written err =
+  call byte_copy src dst written ?
+  return ok
+end

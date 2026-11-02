@@ -1,0 +1,73 @@
+import fp_ops.vive
+
+# One checked 32-byte window supplies the eight lanes of one FMA3 tap group.
+private proc swr_f32_tap in src:bytes bank:bytes off:word acc:f32 ok = err =
+  locals source:word coeff:word x:f32 y:f32
+  bytes.read source src off u32le ?
+  bytes.read coeff bank off u32le ?
+  fp.from_bits x source ?
+  fp.from_bits y coeff ?
+  fp.fma acc x y acc
+  return ok
+end
+
+private proc swr_f32_group in src:bytes bank:bytes a:f32 b:f32 c:f32 d:f32 e:f32 f:f32 g:f32 h:f32 ok = err =
+  locals off:word
+  set off 0
+  call swr_f32_tap src bank off a ?
+  set off 4
+  call swr_f32_tap src bank off b ?
+  set off 8
+  call swr_f32_tap src bank off c ?
+  set off 12
+  call swr_f32_tap src bank off d ?
+  set off 16
+  call swr_f32_tap src bank off e ?
+  set off 20
+  call swr_f32_tap src bank off f ?
+  set off 24
+  call swr_f32_tap src bank off g ?
+  set off 28
+  call swr_f32_tap src bank off h ?
+  return ok
+end
+
+proc swr_f32x8_common in src:bytes bank:bytes start:word row:word groups:word out?:word ok = out err =
+  locals sp:word bp:word left:word a:f32 b:f32 c:f32 d:f32 e:f32 f:f32 g:f32 h:f32 part:word low:word unit:word
+  set sp start
+  set bp row
+  set left groups
+  fp.of_word a 0
+  fp.of_word b 0
+  fp.of_word c 0
+  fp.of_word d 0
+  fp.of_word e 0
+  fp.of_word f 0
+  fp.of_word g 0
+  fp.of_word h 0
+loop: eq left 0 -> reduce group
+group:
+  call swr_f32_group src[sp,32] bank[bp,32] a b c d e f g h ?
+  add sp sp 32
+  add bp bp 32
+  sub left left 1
+  jump loop
+reduce:
+  fp.add a a e
+  fp.add b b f
+  fp.add c c g
+  fp.add d d h
+  fp.add a a c
+  fp.add b b d
+  fp.add c c g
+  fp.add d d h
+  fp.bits low a
+  set unit 4
+  fp.bits part c
+  call swr_discard_add unit part low ?
+  fp.bits part d
+  call swr_discard_add unit part low ?
+  fp.add a a b
+  fp.bits out a
+  return ok
+end

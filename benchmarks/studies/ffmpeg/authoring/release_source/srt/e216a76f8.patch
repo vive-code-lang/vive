@@ -1,0 +1,623 @@
+diff --git a/core/Vive/Values/ByteMap.lean b/core/Vive/Values/ByteMap.lean
+index 345d39bfd..f6a82491c 100644
+--- a/core/Vive/Values/ByteMap.lean
++++ b/core/Vive/Values/ByteMap.lean
+@@ -45,16 +45,16 @@ theorem reverseElementBounds {i count width len : Nat} (inside : i < count)
+     _ ≤ count * width := Nat.mul_le_mul_right width h
+     _ ≤ len := fits
+ 
+-private def layoutName (layout : ByteLayout) : String :=
+-  if layout == .u8 then "u8" else s!"u{8 * layout.bytes}{if layout.bigEndian then "be" else "le"}"
+-
+ private def loadElement (layout : ByteLayout) (view : String) : List String :=
+-  [s!"bytes.read sample {view} read {layoutName layout} else refused",
+-   s!"add read read {layout.bytes}"]
++  "set sample 0" :: (List.range layout.bytes).flatMap fun i =>
++    [s!"bytes.load byte {view} read else refused", s!"shl byte byte {layout.shiftAt i}",
++     "xor sample sample byte", "add read read 1"]
+ 
+ private def storeElement (layout : ByteLayout) (view : String) : List String :=
+-  [s!"bytes.write {view} written {layoutName layout} sample else refused",
+-   s!"add written written {layout.bytes}"]
++  let fits := if layout.bytes == 8 then [] else [s!"le sample {2 ^ (8 * layout.bytes) - 1} else refused"]
++  fits ++ (List.range layout.bytes).flatMap fun i =>
++    [s!"shr byte sample {layout.shiftAt i}", "and byte byte 255",
++     s!"bytes.store {view} written byte else refused", "add written written 1"]
+ 
+ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+   let slot := fun (name : String) (ty : Ty) (live : Bool) =>
+@@ -89,7 +89,7 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
+       body := body.push { location, words := line.splitOn " " }
+   let inputs := views ++ (if spec.capturesWord then [slot "context" .word true] else [])
+   let names := inputs.map (·.name)
+-  let locals := ["length", "count", "residue", "read", "written", "sample"] ++
++  let locals := ["length", "count", "residue", "read", "written", "sample", "byte"] ++
+     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capturesWord then ["arg"] else [])
+   return {
+     name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index 5c93d51b3..2e893f750 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -1,5 +1,4 @@
+ import Vive.Values.Syntax
+-import Vive.Values.ScalarInputs
+ import Vive.Values.Disposal
+ import Vive.Values.TableCheck
+ import Vive.Values.Loans
+@@ -212,9 +211,9 @@ def Ty.acceptsCallArg (formal actual : Ty) : Bool := match formal with
+   | .mutbytes => (actual matches .mutbytes)
+   | _ => actual == formal
+ 
+-/-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
++/-- Only read-only byte formals may repeat a slot within one call. -/
+ def Ty.requiresUniqueActual : Ty → Bool
+-  | .bytes | .word | .fp _ => false
++  | .bytes => false
+   | _ => true
+ 
+ private def checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=
+@@ -226,7 +225,7 @@ def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Resul
+   else checkCallType d i formal
+ 
+ /-- The concrete invocation checker grants only the formal's permission, and
+-    an owning or exclusive whole-view formal cannot share a repeated actual. -/
++    only a read-only byte formal may share a repeated actual. -/
+ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
+     (ok : checkCallArg d indices i formal = .ok ()) :
+     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
+@@ -271,54 +270,24 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
+   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
+   exact ⟨eq_of_beq matchesTy, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
+ 
+-/-- A prefix ends exactly at its count, even when the caller supplies that count. -/
+-def windowBefore (start count next : Arg) : Bool :=
+-  decide (start = .lit 0 ∧ count = next) || match start, count, next with
+-  | .lit a, .lit n, .lit b => decide (a.toNat + n.toNat ≤ b.toNat)
+-  | _, _, _ => false
+-
+-def windowsApart : Option CallWindow → Option CallWindow → Bool
+-  | some a, some b => decide (a.count = .lit 0 ∨ b.count = .lit 0) ||
+-    windowBefore a.start a.count b.start || windowBefore b.start b.count a.start
++def literalWindowsApart : Option CallWindow → Option CallWindow → Bool
++  | some ⟨_, .lit a, .lit n⟩, some ⟨_, .lit b, .lit m⟩ =>
++    decide (n = 0 ∨ m = 0 ∨ a.toNat + n.toNat ≤ b.toNat ∨ b.toNat + m.toNat ≤ a.toNat)
+   | _, _ => false
+ 
+-/-- The second window's start check already validates the whole prefix.
+-    Only a non-prefix can supply this check, so two windows never rely on each other. -/
+-def CallWindow.needsBounds (w : CallWindow) (args : List Nat) (windows : List CallWindow) : Bool :=
+-  if w.start != .lit 0 then true else
+-    match args[w.position]? with
+-    | none => true
+-    | some parent => !windows.any fun v =>
+-      args[v.position]? == some parent && v.start == w.count && v.start != .lit 0
+-
+ structure WindowActual where
+   slot : Nat
+   formal : Ty
+   window : Option CallWindow
+ 
+ /-- Distinct arguments of the same slot may coexist only as shared reads or
+-    as byte views whose half-open intervals cannot overlap. -/
++    as byte views whose literal half-open intervals cannot overlap. -/
+ def WindowActual.compatible (a b : WindowActual) : Bool :=
+-  a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isByteView && b.formal.isByteView &&
+-    ((a.formal == .bytes && b.formal == .bytes) || windowsApart a.window b.window))
+-
+-private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
+-  let name := d.slots[a.slot]!.name
+-  let word : Arg → String := fun | .lit v => toString v | .reg i => d.slots[i]!.name
+-  match a.window with
+-  | none => name
+-  | some w => s!"{name}[{word w.start},{word w.count}]"
+-
+-private def duplicateMessage (d : Proc) : List WindowActual → String
+-  | [] => "duplicate slot in call"
+-  | a :: rest => match rest.find? (fun b => !a.compatible b) with
+-    | some b => if a.formal.isByteView && b.formal.isByteView then
+-        s!"duplicate slot in call: cannot prove {a.spelling d} and {b.spelling d} disjoint"
+-      else "duplicate slot in call"
+-    | none => duplicateMessage d rest
++  a.slot != b.slot || (a.formal.isByteView && b.formal.isByteView &&
++    ((a.formal == .bytes && b.formal == .bytes) || literalWindowsApart a.window b.window))
+ 
+ def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
+-  unless args.Pairwise (fun a b => a.compatible b = true) do throw (duplicateMessage d args)
++  unless args.Pairwise (fun a b => a.compatible b = true) do throw "duplicate slot in call"
+   args.forM fun a => checkCallType d a.slot a.formal
+ 
+ theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
+@@ -327,15 +296,13 @@ theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
+   · exact h
+   · simp [checkWindowArgs, h, bind, Except.bind] at ok
+ 
+-/-- An owning or reference actual stays unique even in a windowed call. -/
++/-- Narrowing byte arguments never permits a repeated scalar, owner or nominal slot. -/
+ theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}
+     (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args)
+-    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false)
+-    (nonScalar : a.formal.isScalar = false ∨ b.formal.isScalar = false) : a.slot ≠ b.slot := by
++    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false) : a.slot ≠ b.slot := by
+   intro same
+   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
+-  rcases other with h | h <;> rcases nonScalar with n | n <;>
+-    simp [WindowActual.compatible, same, h, n] at allowed
++  rcases other with h | h <;> simp [WindowActual.compatible, same, h] at allowed
+ 
+ /-- A projected actual still occupies its original slot for call compatibility;
+     its scalar bounds are read before any actual is transferred. -/
+@@ -816,7 +783,6 @@ def check (p : Program) : Result Checked := do
+   let procs ← p.procs.mapM fun d => do
+     if d.foreignSymbol.isSome then
+       return { decl := d, code := #[], unwind := #[] : CheckedProc }
+-    let d ← ScalarInputs.expandLiterals d
+     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
+     let d := expandRefusals d
+     let mut code := #[]
+@@ -825,8 +791,6 @@ def check (p : Program) : Result Checked := do
+     let unwind ← checkFlow p d code
+     pure { decl := d, code := code, unwind : CheckedProc }
+   let checked : Checked := { records, procs }
+-  for (caller, source) in procs.zip p.procs do
+-    ScalarInputs.checkCalls checked caller source.slots.length
+   finiteNativeInstantiations checked
+   checkDisposal checked
+   checkTables checked
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index fe87a3165..c355d91a2 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -1,14 +1,11 @@
+ import Vive.Values.CLayout
+ import Vive.Values.Foreign
+-import Vive.Values.CopyRuns
+-import Vive.Values.IdentityMap
+ import Vive.Values.CByteIO
+ import Vive.Values.BytePrefix
+ import Vive.Values.ByteRanges
+ import Vive.Values.WindowReference
+ import Vive.Values.RangeBounds
+ import Vive.Values.WordInputs
+-import Vive.Values.RemainingBounds
+ import Vive.Values.WordNarrow
+ import Vive.Values.ShiftRuns
+ import Vive.Values.LoadRuns
+@@ -35,9 +32,6 @@ private structure Emitter where
+   proc : CheckedProc
+   valueWords : List Nat := []
+   narrowWords : List Nat := []
+-  remaining : Remaining.Plan proc := []
+-  byteCopy : Option CopyRuns.Copy := none
+-  copyInline : Bool := false
+   direct : List Nat := []
+   ranges : Range.Plan proc
+   stores : Option (Conserved.Plan proc) := none
+@@ -215,26 +209,26 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
+     let bounded : Bool := match op with
+       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
+-      | _ => ranges.admits hot pc i idx || e.remaining.admits pc i idx 1
++      | _ => ranges.admits hot pc i idx
+     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
+   | .byteLoad dst i idx layout =>
+     let src := r i
+     let some short := shortByteRange src layout idx | return go no
+-    let guard := if e.remaining.admits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
+-    return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";"] ++ guard ++
++    let guard := "if (" ++ short ++ ") " ++ go no
++    return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";", "  " ++ guard] ++
+       readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
+   | .byteStore i idx val .u8 =>
+     let valueFits := a val ++ " <= UINT8_MAX"
+-    let test := if ranges.admits hot pc i idx || e.remaining.admits pc i idx 1 then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
++    let test := if ranges.admits hot pc i idx then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
+     return guarded test
+       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
+   | .byteStore i idx val layout =>
+     let dst := r i
+     let some short := shortByteRange dst layout idx | return go no
+-    let tests := (if e.remaining.admits pc i idx layout.bytes then [] else [short]) ++ (oversizedElement layout).toList
+-    let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
++    let tests := short :: (oversizedElement layout).toList
++    let guard := "  if (" ++ String.intercalate " || " tests ++ ") " ++ go no
+     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";",
+-      "  const uint64_t value = " ++ a val ++ ";"] ++ guards ++
++      "  const uint64_t value = " ++ a val ++ ";", guard] ++
+       writeElement layout (dst ++ ".data + offset") ++ ["  " ++ go yes, "}"]
+   | .openSpan dst i start count =>
+     let src ← e.contents i
+@@ -344,19 +338,13 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+       if let some w := windows.find? (·.position == pos) then
+         let start := a w.start
+         let count := a w.count
+-        if w.needsBounds args windows then
+-          let test := if w.start == .lit 0 then s!"{count} > {parent}.len" else
+-            s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
+-          guards := guards.push test
++        guards := guards.push s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
+         -- Empty windows keep the parent's pointer, including null or an extent
+         -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
+         let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
+         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
+       else if (← e.typeAt i).reborrowsAs formal.ty then
+         actuals := actuals.push ("&(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
+-      else if formal.ty.isScalar && args.count i > 1 then
+-        -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
+-        actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
+       else actuals := actuals.push ("&" ++ parent)
+     let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+     let target := procName e.names name ++ (if e.direct.contains pc then "_full" else "")
+@@ -370,8 +358,7 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined :
+     if e.valueWords.contains i then "uint64_t a" ++ toString i else
+     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
+       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
+-  let qualifier := if outlined then "static __attribute__((noinline)) "
+-    else if e.copyInline && suffix.isEmpty then "VV_COPY_INLINE " else "static inline "
++  let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
+   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ suffix ++ "(" ++
+     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+ 
+@@ -463,70 +450,11 @@ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Gr
+   let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
+   return "if (" ++ test ++ ") { " ++ String.intercalate " " (assignments ++ [go group.finish]) ++ " } " ++ fallback
+ 
+-/-- Emit full-vector blocks and a scalar tail from the checked field permutation.
+-    Both vectors for an output reside in the same complete input block. -/
+-private def reverseFields (width : Nat) (src dst length : String) : List String := Id.run do
+-  let bytes := (List.range width).map fun lane => s!"d[j+{lane}] = s[j+{width-1-lane}];"
+-  let scalar := "for (; j<" ++ length ++ s!"; j+={width}) " ++ "{ " ++ String.intercalate " " bytes ++ " }"
+-  let pointers := s!"const uint8_t *restrict s = {src}.data; uint8_t *restrict d = {dst}.data; size_t j = 0;"
+-  if width != 3 then
+-    let bits := width*8
+-    let words := s!"\n#ifdef VV_SWAP_WORD\nfor (; j<{length}; j+={width}) " ++ "{ " ++
+-      s!"uint{bits}_t v; memcpy(&v, s+j, {width}); v = VV_SWAP_WORD({bits}, v); memcpy(d+j, &v, {width});" ++
+-      " }\n#else\n" ++ scalar ++ "\n#endif\n"
+-    return [pointers,words]
+-  let block := IdentityMap.blockSize width
+-  let mut chunks := []
+-  for b in [:block/16] do
+-    let offset := b*16
+-    let left := IdentityMap.firstLoad width offset
+-    let right := IdentityMap.secondLoad width offset
+-    let mask := (List.range 16).map fun lane => toString (IdentityMap.shuffleIndex width offset lane)
+-    chunks := chunks ++ ["{ " ++ s!"vv_vec16 x, y; memcpy(&x, s+j+{left}, 16); memcpy(&y, s+j+{right}, 16); " ++
+-      s!"x = VV_SHUFFLE16(x, y, {String.intercalate ", " mask}); memcpy(d+j+{offset}, &x, 16);" ++ " }"]
+-  return [pointers, s!"\n#ifdef VV_SHUFFLE16\nfor (; {length}-j>={block}; j+={block}) " ++
+-    "{ " ++ String.intercalate " " chunks ++ " }\n#endif\n",scalar]
+-
+-/-- The checked prefix precedes all writes. When two live views overlap, each
+-    field is captured before its stores, and the next field reads that new memory. -/
+-private def Emitter.identityBody (e : Emitter) (q : IdentityMap.Plan p e.proc) : String := Id.run do
+-  let width := q.spec.input.bytes
+-  let src := e.place q.body.source
+-  let dst := e.place q.body.dest
+-  let mut body := [s!"const size_t n = {src}.len;"]
+-  let mut bounds := if width == 1 then [] else [s!"n % {width} != 0"]
+-  if !q.spec.inPlace then bounds := bounds ++ [s!"n > {dst}.len"]
+-  if !bounds.isEmpty then body := body ++ ["if (" ++ String.intercalate " || " bounds ++ ") return false;"]
+-  if !q.spec.inPlace then
+-    let swab := q.spec.input.bigEndian != q.spec.output.bigEndian
+-    let direct := if swab then reverseFields width src dst "n" else [s!"vv_copy_disjoint({dst}.data, {src}.data, n);"]
+-    let lanes := (List.range width).map fun lane =>
+-      s!"{dst}.data[j+{lane}] = sample[{if swab then width-1-lane else lane}];"
+-    let ordered := s!"for (size_t j=0; j<n; j+={width}) " ++ "{ " ++
+-      s!"uint8_t sample[{width}]; memcpy(sample, {src}.data+j, {width}); " ++ String.intercalate " " lanes ++ " }"
+-    body := body ++ [s!"if (!vv_byte_ranges_overlap({src}.data, n, {dst}.data, {dst}.len)) " ++ "{"] ++
+-      direct ++ ["} else {",ordered,"}"]
+-  let result := e.place (e.proc.decl.args.length-1)
+-  return e.prototype ++ " {\n  " ++ String.intercalate "\n  " (body ++ [result ++ " = n;", "return true;"]) ++ "\n}"
+-
+ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
+-    (byteLoop : Option (Nat × IdentityMap.Body))
+     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
+     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
+   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
+     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
+-  let entry := match e.byteCopy with
+-    | none => entry
+-    | some copy =>
+-      let src := e.place copy.source
+-      let dst := e.place copy.dest
+-      let width := toString copy.width
+-      entry ++ [
+-        s!"  if (!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)) " ++ "{",
+-        s!"    const size_t n = {src}.len, m = {dst}.len;",
+-        s!"    const size_t copied = m < n / {width} * {width} ? m / {width} * {width} : (m < n ? m : n);",
+-        s!"    vv_copy_disjoint({dst}.data, {src}.data, copied);",
+-        "    return n <= m;", "  }"]
+   let entry := match BytePrefix.entry? e.proc with
+     | none => entry
+     | some fields =>
+@@ -542,23 +470,6 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+       | .fault => e.faultJump plans i []
+       | .jump pc => pure (go pc)
+       | .step op yes no => emitOp p e plans i op yes no window ranges hot
+-    let stmt := match byteLoop with
+-      | some (head,b) => Id.run do
+-        if head != i then return stmt
+-        let src := e.place b.source
+-        let dst := e.place b.dest
+-        let index := e.place b.read
+-        let written := e.place b.written
+-        let length := e.place b.length
+-        let mut guards := [index ++ " == 0", written ++ " == 0", length ++ " == " ++ src ++ ".len"]
+-        let mut work := []
+-        if b.dest != b.source then
+-          guards := guards ++ [length ++ " <= " ++ dst ++ ".len",
+-            s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"]
+-          work := [s!"vv_copy_disjoint({dst}.data, {src}.data, {length});"]
+-        work := work ++ [index ++ " = " ++ length ++ ";", written ++ " = " ++ length ++ ";", go b.finish]
+-        return "if (" ++ String.intercalate " && " guards ++ ") { " ++ String.intercalate " " work ++ " } " ++ stmt
+-      | none => stmt
+     let (text, after) ← match ins with
+       | .step (.cmp .eq (.reg _) (.lit 0)) .. =>
+         match ShiftRuns.find? e.proc i with
+@@ -590,17 +501,13 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+ 
+ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
+-  let identity := IdentityMap.analyze p e.proc
+-  if let some map := identity then
+-    if map.spec.input.bytes > 1 then return e.identityBody map
+-  let byteLoop := identity.map fun map => (map.head,map.body)
+   let code ← e.proc.reachable
+   let plans ← e.cleanups code
+   let window := Window.select e.proc
+   let plan := e.ranges
+   let ordinary := {e with stores := none}
+-  if plan.guarded.isEmpty then return ← ordinary.emitBody p code byteLoop plans window plan false e.prototype
+-  let fast ← ordinary.emitBody p code byteLoop plans window plan true (e.prototype "_range")
++  if plan.guarded.isEmpty then return ← ordinary.emitBody p code plans window plan false e.prototype
++  let fast ← ordinary.emitBody p code plans window plan true (e.prototype "_range")
+   let guards := plan.guards
+   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
+     e.place n ++ " <= " ++ e.place owner ++ ".len"
+@@ -610,14 +517,14 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+     procName e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
+   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
+   if !Range.outlinesFallback guards then
+-    let body ← ordinary.emitBody p code byteLoop plans window plan false e.prototype [dispatch]
++    let body ← ordinary.emitBody p code plans window plan false e.prototype [dispatch]
+     return String.intercalate "\n\n" [fast,body]
+   let fallback := {ordinary with valueWords := WordInputs.select e.proc}
+-  let checked ← fallback.emitBody p code byteLoop plans window plan false (fallback.prototype "_checked" true)
++  let checked ← fallback.emitBody p code plans window plan false (fallback.prototype "_checked" true)
+   let wrapper := e.prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" fallback.valueWords ++ ";\n}"
+   let mut bodies := [fast,checked,wrapper]
+   if e.stores.isSome then
+-    bodies := bodies ++ [← e.emitBody p code byteLoop plans window plan true (e.prototype "_full")]
++    bodies := bodies ++ [← e.emitBody p code plans window plan true (e.prototype "_full")]
+   return String.intercalate "\n\n" bodies
+ 
+ private def isSymbol (s : String) : Bool :=
+@@ -723,15 +630,9 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
+   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+   let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads fpEnvironment
+   let direct := CallBounds.directCalls workers
+-  let copies := workers.foldl (init := ({} : Std.HashMap String CopyRuns.Copy)) fun known w =>
+-    match CopyRuns.analyze w.proc with
+-    | some plan => known.insert w.proc.decl.name plan.copy
+-    | none => known
+   let emitters := workers.map fun w =>
+     let arity := Reference.incomingArity p w.proc
+-    let copy := copies[w.proc.decl.name]?
+-    ({ layout, names, faulty, fpEnvironment, proc := w.proc, byteCopy := copy,
+-       copyInline := copy.isSome || CopyRuns.forwards w.proc copies.contains, remaining := Remaining.analyze w.proc, ranges := w.ranges, stores := w.stores,
++    ({ layout, names, faulty, fpEnvironment, proc := w.proc, ranges := w.ranges, stores := w.stores,
+        direct := direct.getD w.proc.decl.name [],
+        narrowWords := if arity then WordNarrow.select p w.proc else [],
+        cursors := if arity then CursorBounds.select w.proc else [],
+diff --git a/core/Vive/Values/RangeFacts.lean b/core/Vive/Values/RangeFacts.lean
+index 225320415..99305fbb6 100644
+--- a/core/Vive/Values/RangeFacts.lean
++++ b/core/Vive/Values/RangeFacts.lean
+@@ -80,7 +80,7 @@ def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
+     observation. A call can replace each of its arguments on either return. -/
+ def writtenSlots (ok : Bool) : Op → Option (List Nat)
+   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
+-  | .scalar d _ | .load d .. | .store d .. | .lookup d _ => some (if ok then [d] else [])
++  | .load d .. | .store d .. | .lookup d _ => some (if ok then [d] else [])
+   | .move src dst => some [src,dst]
+   | .divmod q r .. => some (if ok then [q,r] else [])
+   | .cmp .. => some []
+diff --git a/core/Vive/Values/RangeReference.lean b/core/Vive/Values/RangeReference.lean
+index 17aaa6216..e76998620 100644
+--- a/core/Vive/Values/RangeReference.lean
++++ b/core/Vive/Values/RangeReference.lean
+@@ -12,13 +12,13 @@ def extent (s : Slots) (i : Nat) := ((OwnerHeaders.header s i).map Prod.snd).get
+ 
+ def project (r : Rule) (s : Slots) : State := ⟨extent s r.storage,word s r.index,word s r.limit⟩
+ 
+-theorem word_eq {s t : Slots} (same : s[i]? = t[i]?) : word s i = word t i := by
++private theorem word_eq {s t : Slots} (same : s[i]? = t[i]?) : word s i = word t i := by
+   simp [word,readArg,liveAt,same]
+ 
+ theorem extent_eq {s t : Slots} (same : s[i]? = t[i]?) : extent s i = extent t i := by
+   simp [extent,OwnerHeaders.header,OwnerHeaders.tag,liveAt,same]
+ 
+-theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args → t[j]? = s[j]?) :
++private theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args → t[j]? = s[j]?) :
+     (r.writes args).permits (project r s) (project r t) := by
+   refine ⟨fun h => extent_eq (same _ ?_),fun h => word_eq (same _ ?_),fun h => word_eq (same _ ?_),?_,?_⟩
+   all_goals simp_all [Rule.writes,List.contains_iff_mem]
+@@ -63,7 +63,7 @@ theorem call_other (slots returned : Slots) (args : List Nat) (j : Nat) (outside
+   exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp h)
+ 
+ 
+-theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
++private theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
+   simp [word,h,Except.toOption]
+ 
+ private theorem compare_permits (r : Rule) (fn : Cmp) (a b : Arg)
+@@ -157,11 +157,6 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
+   case set d a =>
+     obtain ⟨v,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
+-  case scalar d form =>
+-    obtain ⟨result,_,done⟩ := bind_ok raw
+-    cases result <;> cases done <;> cases known
+-    · exact fun _ _ => rfl
+-    · exact set_other d _
+   case countZeros side d a =>
+     obtain ⟨v,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
+@@ -213,7 +208,7 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
+     obtain ⟨n,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
+ 
+-theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
++private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
+     (r.effect out.ok op).permits (project r s) (project r out.slots) := by
+   have ordinary : (((writtenSlots out.ok op).map r.writes).getD ({} : Effect)).permits
+       (project r s) (project r out.slots) := by
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index 34524cf36..74e95a813 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -29,7 +29,7 @@ private def tokens (s : String) : List String := Id.run do
+ def usesStorage (source : String) : Bool :=
+   (source.splitOn "\n").any (fun line => tokens line == ["import", "storage"])
+ 
+-def problemAt (loc : String) (r : Result α) : Result α :=
++private def problemAt (loc : String) (r : Result α) : Result α :=
+   r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
+ 
+ private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
+diff --git a/core/Vive/Values/WordInputs.lean b/core/Vive/Values/WordInputs.lean
+index 6707a5858..185995ff5 100644
+--- a/core/Vive/Values/WordInputs.lean
++++ b/core/Vive/Values/WordInputs.lean
+@@ -1,27 +1,32 @@
+ import Vive.Values.RangeReference
+ 
+ namespace Vive.Values.WordInputs
+-open Reference ScalarInputs
++open Reference
++
++/-- The success footprint covers writes on both edges. Unknown operations
++    keep the parameter by reference. -/
++private def untouched (i : Nat) (op : Op) :=
++  (Range.writtenSlots true op).any fun changed => !changed.contains i
++
++private def keeps (i : Nat) : Instr → Bool
++  | .step op .. => untouched i op
++  | _ => true
+ 
+ def select (proc : CheckedProc) : List Nat :=
+   proc.decl.args.zipIdx.filterMap fun (s,i) =>
+     if s.live && s.ty == .word && proc.code.all (keeps i) then some i else none
+ 
+-private theorem selected_keeps {proc : CheckedProc} {i : Nat} (selected : i ∈ select proc) :
+-    proc.code.all (keeps i) = true := by
++private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
++    (selected : i ∈ select proc) (atPC : proc.code[pc]? = some (.step op yes no)) : untouched i op = true := by
+   obtain ⟨⟨slot,j⟩,_,picked⟩ := List.mem_filterMap.mp selected
+   change (if slot.live && slot.ty == .word && proc.code.all (keeps j) then some j else none) = some i at picked
+   split at picked <;> rename_i eligible
+   · cases Option.some.inj picked
+-    exact (Bool.and_eq_true_iff.mp eligible).2
++    obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
++    have kept := (Array.all_eq_true.mp (Bool.and_eq_true_iff.mp eligible).2) pc bound
++    simpa [same,keeps] using kept
+   · contradiction
+ 
+-private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
+-    (all : proc.code.all (keeps i) = true) (atPC : proc.code[pc]? = some (.step op yes no)) :
+-    untouched i op = true := by
+-  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
+-  simpa [same,keeps] using (Array.all_eq_true.mp all) pc bound
+-
+ private theorem on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok : Bool) :
+     ∃ changed, Range.writtenSlots ok op = some changed ∧ i ∉ changed := by
+   cases op <;> cases ok <;> simp_all [untouched,Range.writtenSlots,List.contains_iff_mem]
+@@ -29,7 +34,7 @@ private theorem on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok :
+ /-- A selected input retains its actual slot value and occupancy on every
+     reachable reference-machine visit. A returning call may replace all
+     passed slots on either edge. A selected input is outside that list. -/
+-private theorem reference_kept (all : proc.code.all (keeps i) = true)
++theorem reference_slot (selected : i ∈ select proc)
+     (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? := by
+   induction trace with
+   | entry => rfl
+@@ -38,34 +43,10 @@ private theorem reference_kept (all : proc.code.all (keeps i) = true)
+     cases edge with
+     | jump | windowRefused => rfl
+     | op atPC raw =>
+-      obtain ⟨changed,known,outside⟩ := on_edge (kept_at all atPC) _
++      obtain ⟨changed,known,outside⟩ := on_edge (kept_at selected atPC) _
+       exact Range.reference_writes raw known i outside
+     | call atPC _ returned =>
+       apply Range.call_other
+-      simpa [untouched,Range.writtenSlots,List.contains_iff_mem] using kept_at all atPC
+-
+-theorem reference_slot (selected : i ∈ select proc)
+-    (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
+-  reference_kept (selected_keeps selected) trace
+-
+-/-- The predicate used to admit a literal or repeated call input preserves the
+-    complete caller-supplied scalar at every visit in the callee, on either edge. -/
+-theorem readOnly_reference_slot (certified : readOnly proc i = true)
+-    (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
+-  reference_kept (Bool.and_eq_true_iff.mp certified).2 trace
+-
+-/-- Two certified parameters that begin with the same input still agree at
+-    every reference-machine visit, including the ordinary return site. -/
+-theorem readOnly_pair (left : readOnly proc i = true) (right : readOnly proc j = true)
+-    (inputs : start[i]? = start[j]?) (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) :
+-    s[i]? = s[j]? := by
+-  rw [readOnly_reference_slot left trace, readOnly_reference_slot right trace, inputs]
+-
+-/-- On an ordinary return the machine writes the actuals back in order.
+-    Writing an unchanged duplicate has exactly the effect of writing it once. -/
+-theorem restore_pair (caller returned : Slots) (slot : Nat) (same : returned[0]! = returned[1]!) :
+-    restoreArgs (moveArgs caller [slot,slot]) [slot,slot] returned =
+-      restoreArgs (moveArgs caller [slot]) [slot] returned := by
+-  simp [restoreArgs, moveArgs, List.zipIdx, Array.set!_eq_setIfInBounds, same]
++      simpa [untouched,Range.writtenSlots,List.contains_iff_mem] using kept_at selected atPC
+ 
+ end Vive.Values.WordInputs
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index 83baabc45..4f6354eb2 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,14 +9,6 @@
+ #include <string.h>
+ #include "allocation.h"
+ 
+-/* Enable fixed byte permutations only when the target has a native shuffle. */
+-#if defined(__has_builtin) && (defined(__SSSE3__) || defined(__ARM_NEON))
+-#if __has_builtin(__builtin_shufflevector)
+-typedef uint8_t vv_vec16 __attribute__((vector_size(16)));
+-#define VV_SHUFFLE16(x, y, ...) __builtin_shufflevector(x, y, __VA_ARGS__)
+-#endif
+-#endif
+-
+ /* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+ #if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+@@ -147,24 +139,6 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+     return width < n || y + tail - x < width;
+ }
+ 
+-/* Clang can leave thin copy wrappers out of line even when their checked
+-   lengths and disjoint ranges are already known in the caller. */
+-#if defined(__clang__) && defined(__x86_64__)
+-#define VV_COPY_INLINE static inline __attribute__((always_inline))
+-#else
+-#define VV_COPY_INLINE static inline
+-#endif
+-
+-/* The source and destination have disjoint live ranges. Two end copies cover
+-   small lengths without reading or writing beyond either view. */
+-static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
+-    if (n > 16) { (memcpy)(dst, src, n); return; }
+-    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
+-    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
+-    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
+-    if (n == 1) *dst = *src;
+-}
+-
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;

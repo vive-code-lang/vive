@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/dauddec.c and daudenc.c, Copyright (c) 2005 Reimar Döffinger.
+import ../pcm/format/read.vive
+
+private foreign trusted nounwind proc read_be16 c ff_vive_daud_read_be16 in io:word value?:word ok = value err =
+
+# D-Cinema carries six 24-bit samples in each 96 kHz sample frame.
+proc daud_stream in rate?:word layout?:word tag?:word bits?:word align?:word bitrate?:word ok rate layout tag bits align bitrate err -
+  set rate 96000
+  set layout 0x60f
+  set tag 0x64756164
+  set bits 24
+  set align 18
+  mul bitrate align rate
+  mul bitrate bitrate 8
+  return ok
+end
+
+# The marker occupies two bytes on every packet. The original reader ignores
+# its value and keeps the packet's corruption flag on a short final payload.
+proc daud_read in io:word packet:word eof:word eof_status:word result?:word ok = result err =
+  locals size?:word marker?:word preserve:word
+  eq eof 0 -> header finished
+header: call read_be16 io size ?
+  call read_be16 io marker ?
+  set preserve 0
+  call ff_packet_read io packet size preserve result ?
+  return ok
+finished: set result eof_status
+  return ok
+end
+
+# Upstream reports the channel error first when both parameters are invalid.
+proc daud_setup in channels:word rate:word error?:word samples?:word pad?:word ok = error samples pad err =
+  set pad 0
+  set samples 0
+  eq channels 6 -> frequency bad_channels
+frequency: eq rate 96000 -> ready bad_rate
+ready: set error 0
+  set samples 2000
+  return ok
+bad_channels: set error 1
+  return ok
+bad_rate: set error 2
+  return ok
+end
+
+proc daud_write in header:mutbytes size:word written?:word ok = written err =
+  locals length:word
+  and length size 0xffff
+  bytes.write header 0 u16be length ?
+  bytes.write header 2 u16be 0x8010 ?
+  set written 4
+  return ok
+end

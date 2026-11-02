@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/rawdec.c, Fabrice Bellard and Alex Beregszaszi.
+import ../../jpeg_probe_markers.vive
+
+# Upstream searches starts below min(size - sizeof(C literal), 100). The
+# terminating NUL affects that limit but is not part of the bytes compared.
+private proc mjpeg_multipart in src:bytes pattern:bytes found:word ok = err =
+  locals size:word count:word bound:word at:word i:word pos:word left:word right:word
+  bytes.len size src
+  bytes.len count pattern
+  le size count -> miss limit
+limit: sub bound size count
+  sub bound bound 1
+  select.le bound bound 100 bound 100
+  set at 0
+start: lt at bound -> reset miss
+reset: set i 0
+next: lt i count -> compare hit
+compare: add pos at i
+  bytes.load left src pos ?
+  bytes.load right pattern i ?
+  eq left right -> matched advance
+matched: add i i 1
+  jump next
+advance: add at at 1
+  jump start
+hit: set found 1
+  return ok
+miss: set found 0
+  return ok
+end
+
+# Unlike jpeg_pipe, the stream probe resynchronizes at each SOI and scans
+# marker segment payloads. Each completed frame contributes to confidence.
+proc raw_mjpeg_probe in src:bytes multipart:bytes extension:word score?:word ok = score err =
+  locals size:word at:word next:word value:word marker:word state:word event:word repeated:word bad:word frames:word threshold:word found:word
+  bytes.len size src
+  set at 0
+  set state 0
+  set repeated 0
+  set event 0
+  set bad 0
+  set frames 0
+scan: add next at 1
+  lt next size -> read classify
+read: bytes.load value src at ?
+  eq value 255 -> marker_byte advance
+marker_byte: bytes.load marker src next ?
+  eq marker 0xd8 -> start lossless
+start: set state 0xd8
+  jump advance
+lossless: select.eq marker marker 0xf7 0xc0 marker
+  call jpeg_probe_step marker state repeated event ?
+  eq event 256 -> invalid end_marker
+invalid: add bad bad 1
+  jump advance
+end_marker: eq event 0xd9 -> complete advance
+complete: add frames frames 1
+advance: set at next
+  jump scan
+classify: mul threshold bad 4
+  add threshold threshold 1
+  lt threshold frames -> multipart_test isolated
+multipart_test: set found 0
+  call mjpeg_multipart src multipart found ?
+  eq found 1 -> multipart_score clean
+multipart_score: set score extension
+  return ok
+clean: eq bad 0 -> several weak
+several: lt 2 frames -> strong weak
+strong: shr score extension 1
+  return ok
+isolated: eq bad 0 -> any no
+any: eq frames 0 -> no weak
+weak: shr score extension 2
+  return ok
+no: set score 0
+  return ok
+end

@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# libavutil/avstring.c uses exactly SP, HT, LF and CR. Vertical tab and
+# form feed remain ordinary token bytes.
+private proc av_token_space in byte:word space:word ok = err =
+  eq byte 32 -> yes tab
+tab: eq byte 9 -> yes newline
+newline: eq byte 10 -> yes cr
+cr: eq byte 13 -> yes no
+yes: set space 1
+  return ok
+no: set space 0
+  return ok
+end
+
+private proc av_token_terminator in terms:bytes byte:word found:word ok = err =
+  locals pos:word n:word c:word
+  set pos 0
+  bytes.len n terms
+loop: eq pos n -> no read
+read: bytes.load c terms pos ?
+  eq c 0 -> no match
+match: eq c byte -> yes advance
+advance: add pos pos 1
+  jump loop
+yes: set found 1
+  return ok
+no: set found 0
+  return ok
+end
+
+# Return an FFmpeg token and the offset of the first unconsumed delimiter.
+# The destination can hold the whole source and a terminator. A closed quote
+# or backslash protects preceding trailing whitespace from the final trim.
+proc av_get_token in src:bytes terms:bytes dst:mutbytes consumed?:word length?:word ok = consumed length err =
+  locals pos:word n:word cap:word out:word floor:word c:word space:word stop:word i:word
+  bytes.len n src
+  bytes.len cap dst
+  lt n cap ?
+  set pos 0
+  set out 0
+  set floor 0
+  set space 0
+  set stop 0
+leading:
+  eq pos n -> finish leading_byte
+leading_byte:
+  bytes.load c src pos ?
+  call av_token_space c space ?
+  eq space 0 -> token leading_next
+leading_next:
+  add pos pos 1
+  jump leading
+token:
+  eq pos n -> finish read
+read:
+  bytes.load c src pos ?
+  eq c 0 -> finish delim
+delim:
+  call av_token_terminator terms c stop ?
+  eq stop 0 -> consume finish
+consume:
+  add pos pos 1
+  eq c 92 -> escape quote_test
+quote_test:
+  eq c 39 -> quote plain
+plain:
+  bytes.store dst out c ?
+  add out out 1
+  jump token
+escape:
+  eq pos n -> plain escaped_byte
+escaped_byte:
+  bytes.load i src pos ?
+  eq i 0 -> plain escaped
+escaped:
+  add pos pos 1
+  bytes.store dst out i ?
+  add out out 1
+  set floor out
+  jump token
+quote:
+  eq pos n -> finish quoted_byte
+quoted_byte:
+  bytes.load c src pos ?
+  eq c 0 -> finish quote_end
+quote_end:
+  add pos pos 1
+  eq c 39 -> protected quoted
+quoted:
+  bytes.store dst out c ?
+  add out out 1
+  jump quote
+protected:
+  set floor out
+  jump token
+finish:
+  eq out floor -> done trailing
+trailing:
+  sub i out 1
+  bytes.load c dst i ?
+  call av_token_space c space ?
+  eq space 0 -> done remove
+remove:
+  set out i
+  jump finish
+done:
+  bytes.store dst out 0 ?
+  set consumed pos
+  set length out
+  return ok
+end

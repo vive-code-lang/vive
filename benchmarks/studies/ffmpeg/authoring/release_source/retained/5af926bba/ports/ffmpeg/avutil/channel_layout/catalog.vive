@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# FFmpeg selects the first standard layout with the requested channel count.
+# The table retains its native pointers and padding. Only the count field is read.
+proc channel_default_index in table:bytes stride:word countOffset:word big:word wanted:word found?:word ok = found err =
+  locals size:word count:word rem:word offset:word i:word n:word last:word
+  le 4 stride ?
+  sub last stride 4
+  le countOffset last ?
+  bytes.len size table
+  divmod count rem size stride ?
+  set offset countOffset
+  set i 0
+scan: lt i count -> read finish
+read: eq big 0 -> little network
+little: bytes.read n table offset u32le ?
+  jump match
+network: bytes.read n table offset u32be ?
+match: eq n wanted -> finish next
+next: add offset offset stride
+  add i i 1
+  jump scan
+finish: set found i
+  return ok
+end
+
+proc channel_standard_next in cursor:word entries:word next?:word ok = next err =
+  lt cursor entries -> advance exhausted
+advance: add next cursor 1
+  return ok
+exhausted: set next cursor
+  return ok
+end

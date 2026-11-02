@@ -1,0 +1,244 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+# See ../../upstream/licenses/COPYING.LGPLv2.1.
+import storage
+
+# C's signed quotient rounds towards zero. A word retains the magnitude of
+# INT64_MIN without invoking a signed negation in the native adapter.
+private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
+  locals am:word bm:word n:word d:word sign:word
+  sar am a 63 64
+  sar bm b 63 64
+  xor n a am
+  sub n n am
+  xor d b bm
+  sub d d bm
+  divmod q r n d ?
+  xor sign am bm
+  xor q q sign
+  sub q q sign
+  xor r r am
+  sub r r am
+  return ok
+end
+
+# FFmpeg's zero-operand cases return the other signed operand unchanged.
+private proc rat_gcd in a:word b:word g?:word ok = g err =
+  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+  eq a 0 -> take_b has_a
+has_a:
+  eq b 0 -> take_a absolute
+absolute:
+  sar sign a 63 64
+  xor x a sign
+  sub x x sign
+  sar sign b 63 64
+  xor y b sign
+  sub y y sign
+  eq x y -> equal small_x
+small_x:
+  eq x 1 -> one small_y
+small_y:
+  eq y 1 -> one reduce
+reduce:
+  ctz xZeros x
+  ctz yZeros y
+  shr x x xZeros
+  shr y y yZeros
+  set common xZeros
+  le xZeros yZeros -> compare from_y
+from_y:
+  set common yZeros
+compare:
+  eq x y -> done order
+order:
+  le x y -> subtract swap
+swap:
+  set temp x
+  set x y
+  set y temp
+subtract:
+  sub y y x
+  ctz yZeros y
+  shr y y yZeros
+  jump compare
+done:
+  shl g x common
+  return ok
+equal:
+  set g x
+  return ok
+one:
+  set g 1
+  return ok
+take_a:
+  set g a
+  return ok
+take_b:
+  set g b
+  return ok
+end
+
+# Build continued-fraction convergents until either term reaches the limit.
+# The previous convergent wins an exact tie with the bounded final candidate.
+proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok = rn rd exact err =
+  locals n:word d:word s:word p:word q:word rem:word oldN:word oldD:word curN:word curD:word newN:word newD:word cap:word scratch:word bound:word left:word right:word limitKey:word gcdValue?:word quo?:word residue?:word
+  xor limitKey max 9223372036854775808
+  xor s num den
+  shr s s 63
+  sar p num 63 64
+  xor n num p
+  sub n n p
+  sar p den 63 64
+  xor d den p
+  sub d d p
+  call rat_gcd n d gcdValue ?
+  set p gcdValue
+  drop gcdValue
+  le p 1 -> bound_check checked_magnitude
+checked_magnitude:
+  lt n 0x8000000000000000 -> check_den signed_divide
+check_den:
+  lt d 0x8000000000000000 -> divide signed_divide
+divide:
+  eq n p -> unit_n quotient_n
+unit_n:
+  set n 1
+  jump denominator
+quotient_n:
+  divmod n rem n p ?
+denominator:
+  eq d p -> unit_d quotient_d
+unit_d:
+  set d 1
+  jump bound_check
+quotient_d:
+  divmod d rem d p ?
+  jump bound_check
+signed_divide:
+  call rat_divmod n p quo residue ?
+  set n quo
+  drop quo
+  drop residue
+  call rat_divmod d p quo residue ?
+  set d quo
+  drop quo
+  drop residue
+bound_check:
+  xor scratch n 9223372036854775808
+  le scratch limitKey else approximate
+  xor scratch d 9223372036854775808
+  le scratch limitKey else approximate
+  set rn n
+  set rd d
+  set exact 1
+  jump sign
+approximate:
+  set oldN 0
+  set oldD 1
+  set curN 1
+  set curD 0
+convergent:
+  eq d 0 -> best step
+step:
+  call rat_divmod n d quo residue ?
+  set q quo
+  drop quo
+  set rem residue
+  drop residue
+  mul newN q curN
+  add newN newN oldN
+  mul newD q curD
+  add newD newD oldD
+  xor scratch newN 9223372036854775808
+  le scratch limitKey else limit
+  xor scratch newD 9223372036854775808
+  le scratch limitKey else limit
+  set oldN curN
+  set oldD curD
+  shl curN newN 32
+  sar curN curN 32 64
+  shl curD newD 32
+  sar curD curD 32 64
+  set n d
+  set d rem
+  jump convergent
+limit:
+  set cap q
+  eq curN 0 -> limit_den limit_num
+limit_num:
+  sub scratch max oldN
+  call rat_divmod scratch curN quo residue ?
+  set cap quo
+  drop quo
+  drop residue
+limit_den:
+  eq curD 0 -> choose den_cap
+den_cap:
+  sub scratch max oldD
+  call rat_divmod scratch curD quo residue ?
+  set bound quo
+  drop quo
+  drop residue
+  lt bound cap -> take_cap choose
+take_cap:
+  set cap bound
+choose:
+  mul left cap curD
+  shl left left 1
+  add left left oldD
+  mul left left d
+  mul right n curD
+  le left right -> best truncated
+truncated:
+  mul curN curN cap
+  add curN curN oldN
+  mul curD curD cap
+  add curD curD oldD
+best:
+  set rn curN
+  set rd curD
+  eq d 0 -> complete approximate_result
+complete:
+  set exact 1
+  jump sign
+approximate_result:
+  set exact 0
+sign:
+  eq s 0 -> done negate
+negate:
+  sub rn 0 rn
+done:
+  return ok
+end
+
+proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+  locals g?:word q?:word rem?:word lcm:word key:word limit:word
+  call rat_gcd ad bd g ?
+  eq g 0 -> fallback common
+common:
+  eq g 1 -> coprime same
+same:
+  eq g ad -> divides quotient
+coprime:
+  mul lcm ad bd
+  jump limited
+divides:
+  set lcm bd
+  jump limited
+quotient:
+  call rat_divmod ad g q rem ?
+  mul lcm q bd
+limited:
+  xor key lcm 9223372036854775808
+  xor limit max 9223372036854775808
+  lt key limit -> reduced fallback
+reduced:
+  call rat_gcd an bn n ?
+  set d lcm
+  return ok
+fallback:
+  set n defN
+  set d defD
+  return ok
+end

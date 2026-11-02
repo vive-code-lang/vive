@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -223,2 +223,3 @@
+   --enable-libbs2b         enable bs2b DSP library [no]
++  --enable-libvive-token    enable checked Vive token parsing in libavutil [no]
+   --enable-libcaca         enable textual display using libcaca [no]
+@@ -2041,2 +2042,3 @@
+     libbs2b
++    libvive_token
+     libcaca
+@@ -7245,2 +7247,4 @@
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
++enabled libvive_token && { require libvive_token vive_token.h vive_av_get_token -lvive_token;
++                           avutil_extralibs="$avutil_extralibs libvive_token_extralibs"; }
+ enabled libcelt           && require libcelt celt/celt.h celt_decode -lcelt0 &&
+--- a/libavutil/avstring.c
++++ b/libavutil/avstring.c
+@@ -28,2 +28,5 @@
+ #include "config.h"
++#if CONFIG_LIBVIVE_TOKEN
++#include "vive_token.h"
++#endif
+ #include "mem.h"
+@@ -144,2 +147,17 @@
+ {
++#if CONFIG_LIBVIVE_TOKEN
++    size_t n = strlen(*buf);
++    char *out = av_realloc(NULL, n + 1), *small;
++    uint64_t used, length;
++    if (!out)
++        return NULL;
++    if (!vive_av_get_token((const uint8_t *)*buf, n, (const uint8_t *)term, strlen(term),
++                           (uint8_t *)out, n + 1, &used, &length)) {
++        av_free(out);
++        return NULL;
++    }
++    *buf += used;
++    small = av_realloc(out, length + 1);
++    return small ? small : out;
++#else
+     char *out     = av_realloc(NULL, strlen(*buf) + 1);
+@@ -176,2 +194,3 @@
+     return small_ret ? small_ret : ret;
++#endif
+ }

@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Find successive RIFF INFO lists. Data length comes from the admitted WAVE
+# reader and also resolves RF64's sentinel. An incomplete trailing ancillary
+# chunk cannot invalidate audio already admitted by the demuxer.
+proc wav_info_next in src:bytes pos:word dataAt:word dataBytes:word start?:word end?:word next?:word ok = start end next err =
+  locals n:word magic:word id:word p:word at:word size:word room:word tail:word pad:word
+  bytes.len n src
+  bytes.read magic src 0 u32be ?
+scan:
+  le pos n ?
+  sub room n pos
+  lt room 8 -> done header
+header:
+  bytes.read id src pos u32be ?
+  add at pos 4
+  add p pos 8
+  eq p dataAt -> audio order
+audio: set size dataBytes
+  jump extent
+order: eq magic 0x52494658 -> be le_size
+be: bytes.read size src at u32be ?
+  jump extent
+le_size: bytes.read size src at u32le ?
+extent:
+  sub room n p
+  lt room size -> done body
+body:
+  add tail p size
+  and pad size 1
+  add pos tail pad
+  lt n pos -> done check
+check:
+  eq id 0x4c495354 -> list scan
+list:
+  lt size 4 -> scan kind
+kind:
+  bytes.read id src p u32be ?
+  eq id 0x494e464f -> found scan
+found:
+  add start p 4
+  set end tail
+  set next pos
+  return ok
+done:
+  set start 0
+  set end 0
+  set next n
+  return ok
+end
+
+# Add the serialized LIST to the RIFF or ds64 file size. Data and fact
+# describe PCM only; their sizes are unchanged by ancillary metadata.
+proc wav_info_header in header:mutbytes extra:word written?:word ok = written err =
+  locals id:word size:word sum:word
+  le extra 0xffffffff ?
+  bytes.read id header 0 u32be ?
+  eq id 0x52463634 -> rf64 riff
+riff:
+  eq id 0x52494646 ?
+  bytes.read size header 4 u32le ?
+  eq size 0xffffffff -> done sized
+sized:
+  add sum size extra
+  select.lt sum sum 0xffffffff sum 0xffffffff
+  bytes.write header 4 u32le sum ?
+  jump done
+rf64:
+  bytes.read size header 20 u64le ?
+  eq size 0 -> done wide
+wide:
+  add sum size extra
+  le size sum ?
+  bytes.write header 20 u64le sum ?
+done: set written extra
+  return ok
+end
+
+proc wav_info_list in dst:mutbytes start?:word ok = start err =
+  locals n:word length:word
+  bytes.len n dst
+  le 12 n ?
+  sub length n 8
+  le length 0xffffffff ?
+  bytes.write dst 0 u32be 0x4c495354 ?
+  bytes.write dst 4 u32le length ?
+  bytes.write dst 8 u32be 0x494e464f ?
+  set start 12
+  return ok
+end
+
+proc wav_info_item in dst:mutbytes pos:word key:bytes value:bytes next?:word ok = next err =
+  locals n:word length:word pad:word at:word end:word id:word i:word byte:word
+  bytes.len n value
+  le n 0xfffffffe ?
+  add length n 1
+  and pad length 1
+  add at pos 8
+  le pos at ?
+  add end at length
+  add end end pad
+  le at end ?
+  bytes.len byte dst
+  le end byte ?
+  bytes.read id key 0 u32be ?
+  bytes.write dst pos u32be id ?
+  add pos pos 4
+  bytes.write dst pos u32le length ?
+  set i 0
+copy:
+  lt i n else terminator
+  bytes.read byte value i u8 ?
+  bytes.write dst at u8 byte ?
+  add at at 1
+  add i i 1
+  jump copy
+terminator:
+  bytes.write dst at u8 0 ?
+  eq pad 0 -> done padded
+padded:
+  add at at 1
+  bytes.write dst at u8 0 ?
+done:
+  set next end
+  return ok
+end

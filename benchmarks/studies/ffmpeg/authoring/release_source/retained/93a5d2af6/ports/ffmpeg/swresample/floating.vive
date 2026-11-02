@@ -1,0 +1,313 @@
+import clock.vive
+import fp_ops.vive
+
+# FFmpeg 8.1.1 libswresample/resample_template.c and aarch64/resample.S.
+# x86 physical reductions follow libswresample/x86/resample.asm.
+# Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
+private proc swr_sample_read in bytes:bytes offset:word unit:word big:word sample:word ok = err =
+  eq unit 4 -> single double_width
+single: eq big 0 -> s_le s_be
+s_le: bytes.read sample bytes offset u32le ?
+  return ok
+s_be: bytes.read sample bytes offset u32be ?
+  return ok
+double_width: eq big 0 -> d_le d_be
+d_le: bytes.read sample bytes offset u64le ?
+  return ok
+d_be: bytes.read sample bytes offset u64be ?
+  return ok
+end
+
+# Accumulate one strided lane. Split is the first index using a fused product.
+# Policy 1 initializes from the first product; 2 preserves x86 SIMD NaN
+# operand priority. The scalar tail can reuse the horizontal vector sum.
+private proc swr_fp_lane in src:bytes bank:bytes start:word row:word unit:word big:word lane:word limit:word pitch:word split:word policy:word acc:word ok = err =
+  locals i:word at:word src_at:word dst_at:word x:word y:word mode:word before:word zero:word
+  set i lane
+  set x 0
+  set y 0
+loop:
+  lt i limit else done
+  mul at i unit
+  add src_at start at
+  add dst_at row at
+  call swr_sample_read src src_at unit big x ?
+  call swr_sample_read bank dst_at unit big y ?
+  select.lt mode i split 0 1
+  eq i 0 -> initial apply
+initial: select.eq mode policy 1 2 mode
+apply:
+  set before acc
+  call swr_fp_accum unit mode x y acc ?
+  eq policy 2 -> priority step
+priority: call swr_x86_nan unit x y acc ?
+  eq mode 0 -> addition step
+addition: set zero 0
+  call swr_x86_nan unit before zero acc ?
+step:
+  add i i pitch
+  jump loop
+done:
+  return ok
+end
+
+# The marked portable scalar profile keeps separate products for all taps.
+# The qualified arm64 compiler uses separate prefix products for f32 (8 taps)
+# and f64 (16 taps), then fused scalar tails, and adds odd plus even. The
+# portable C source adds even plus odd, including their NaN payload order.
+private proc swr_scalar_common in src:bytes bank:bytes start:word row:word unit:word big:word taps:word arm:word out?:word ok = out err =
+  locals lane:word pitch:word split:word first:word a:word b:word
+  set lane 0
+  set pitch 2
+  set first 0
+  set a 0
+  set b 0
+  eq arm 0 -> portable width
+portable: set split taps
+  jump reduce
+width: eq unit 4 -> single double_width
+single: and split taps 0xfffffffffffffff8
+  jump reduce
+double_width: and split taps 0xfffffffffffffff0
+reduce:
+  call swr_fp_lane src bank start row unit big lane taps pitch split first a ?
+  set lane 1
+  call swr_fp_lane src bank start row unit big lane taps pitch split first b ?
+  eq arm 0 -> even_first odd_first
+even_first:
+  call swr_fp_add unit a b ?
+  set out a
+  return ok
+odd_first:
+  call swr_fp_add unit b a ?
+  set out b
+  return ok
+end
+
+# FFmpeg's arm64 F32 common routine accumulates four fused lanes, performs two
+# pairwise reductions, and feeds that result into a scalar tail.
+private proc swr_neon_common in src:bytes bank:bytes start:word row:word unit:word big:word taps:word out?:word ok = out err =
+  locals lane:word pitch:word split:word first:word bound:word a:word b:word c:word d:word
+  set lane 0
+  set pitch 4
+  set split 0
+  set first 0
+  set a 0
+  set b 0
+  set c 0
+  set d 0
+  lt taps 8 -> short long
+short: and bound taps 0xfffffffffffffffc
+  jump vector
+long: and bound taps 0xfffffffffffffff8
+vector:
+  eq bound 0 -> tail reduce
+reduce:
+  call swr_fp_lane src bank start row unit big lane bound pitch split first a ?
+  set lane 1
+  call swr_fp_lane src bank start row unit big lane bound pitch split first b ?
+  set lane 2
+  call swr_fp_lane src bank start row unit big lane bound pitch split first c ?
+  set lane 3
+  call swr_fp_lane src bank start row unit big lane bound pitch split first d ?
+  call swr_fp_add unit a b ?
+  call swr_fp_add unit c d ?
+  call swr_fp_add unit a c ?
+tail:
+  set pitch 1
+  call swr_fp_lane src bank start row unit big bound taps pitch split first a ?
+  set out a
+  return ok
+end
+
+# On arm64 the scalar interpolator accumulates consecutive products for each
+# row. The float32 prefix is grouped by four; the final phase blend is binary64.
+private proc swr_scalar_linear in src:bytes bank:bytes start:word row:word unit:word big:word taps:word stride:word arm:word frac:word den:word out?:word ok = out err =
+  locals lane:word pitch:word split:word first:word a:word b:word at:word
+  set lane 0
+  set pitch 1
+  set a 0
+  set b 0
+  set first 0
+  set split 0
+  eq arm 0 -> portable width
+portable: set split taps
+  jump rows
+width: eq unit 4 -> single double_width
+double_width: set first 1
+  jump rows
+single:
+  and split taps 0xfffffffffffffffc
+  select.eq first split 0 1 0
+rows:
+  call swr_fp_lane src bank start row unit big lane taps pitch split first a ?
+  mul at stride unit
+  add at row at
+  call swr_fp_lane src bank start at unit big lane taps pitch split first b ?
+  call swr_fp_mix unit a b frac den arm ?
+  set out a
+  return ok
+end
+
+# A SIMD row first reduces the upper/lower halves of a 256-bit accumulator.
+private proc swr_x86_row in src:bytes bank:bytes start:word row:word unit:word big:word lane:word lanes:word half:word padded:word fuse:word scratch:word out?:word ok = out err =
+  locals first:word split:word upper:word a:word b:word src_at:word coeff_at:word
+  set first 2
+  select.eq split fuse 1 0 padded
+  set a 0
+  call swr_fp_lane src bank start row unit big lane padded lanes split first a ?
+  eq half lanes -> narrow folded
+narrow:
+  eq scratch 0 -> done retained_narrow
+retained_narrow: eq lane 0 -> done last_vector
+last_vector:
+  # Without a 256-bit fold, the phase conversion retains upper lanes from
+  # the last source vector (FMA4) or its product with the base row (SSE).
+  sub upper padded lanes
+  add upper upper lane
+  mul upper upper unit
+  add src_at start upper
+  set b 0
+  call swr_sample_read src src_at unit big b ?
+  eq fuse 1 -> narrow_zero last_product
+last_product:
+  add coeff_at row upper
+  set first 0
+  call swr_sample_read bank coeff_at unit big first ?
+  set split 2
+  set upper 0
+  call swr_fp_accum unit split b first upper ?
+  set b upper
+narrow_zero: call swr_fp_times_zero unit b ?
+  jump done
+folded:
+  add upper lane half
+  set b 0
+  call swr_fp_lane src bank start row unit big upper padded lanes split first b ?
+  eq scratch 0 -> add_halves retained
+retained: eq lane 0 -> add_halves discarded
+discarded:
+  # The packed phase multiply retains the base row's upper accumulator lanes
+  # after cvtsi2ss/cvtsi2sd replaces its low lane. Its reciprocal is zero there.
+  call swr_fp_times_zero unit b ?
+add_halves:
+  call swr_x86_add unit a b ?
+done: set out a
+  return ok
+end
+
+private proc swr_x86_lane in src:bytes bank:bytes start:word row:word unit:word big:word lane:word lanes:word half:word padded:word fuse:word linear:word stride:word frac:word den:word out?:word ok = out err =
+  locals a:word b:word other:word scratch:word before:word
+  set scratch 0
+  call swr_x86_row src bank start row unit big lane lanes half padded fuse linear a ?
+  eq linear 0 -> done mix
+mix:
+  mul other stride unit
+  add other row other
+  call swr_x86_row src bank start other unit big lane lanes half padded fuse scratch b ?
+  set before a
+  call swr_fp_mix_lane unit a b frac den fuse ?
+  eq fuse 1 -> delta base
+delta: call swr_x86_nan unit b before a ?
+  jump done
+base: call swr_x86_nan unit before b a ?
+done: set out a
+  return ok
+end
+
+private proc swr_x86_filter in src:bytes bank:bytes start:word row:word unit:word big:word lanes:word half:word padded:word fuse:word linear:word stride:word frac:word den:word out?:word ok = out err =
+  locals n:word a:word b:word c:word d:word
+  set n 0
+  call swr_x86_lane src bank start row unit big n lanes half padded fuse linear stride frac den a ?
+  set n 1
+  call swr_x86_lane src bank start row unit big n lanes half padded fuse linear stride frac den b ?
+  eq unit 8 -> sum four
+four:
+  set n 2
+  call swr_x86_lane src bank start row unit big n lanes half padded fuse linear stride frac den c ?
+  set n 3
+  call swr_x86_lane src bank start row unit big n lanes half padded fuse linear stride frac den d ?
+  call swr_x86_add unit a c ?
+  call swr_x86_add unit b d ?
+sum:
+  call swr_x86_add unit a b ?
+  set out a
+  return ok
+end
+
+# 0 is portable scalar, 1 arm64 scalar and 2 arm64 NEON. x86 profiles are
+# 3 SSE128, 4 AVX256, 5 FMA3/256 and 6 FMA4/128.
+proc swr_fir_float in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word profile:word used?:word next?:word tail?:word ok = used next tail err =
+  locals source:word index:word logical:word f:word i:word row:word start:word value:word off:word arm:word padded:word lanes:word half:word fuse:word mask:word
+  eq unit 4 -> validate dbl
+ dbl: eq unit 8 ?
+validate:
+  le profile 6 ?
+  set padded taps
+  set lanes 0
+  set half 0
+  set fuse 0
+  lt profile 3 -> bounds x86_shape
+x86_shape:
+  select.eq half unit 4 4 2
+  set lanes half
+  eq profile 4 -> doubled fma_width
+fma_width: eq profile 5 -> doubled vector_mask
+doubled: shl lanes lanes 1
+vector_mask:
+  select.lt fuse profile 5 0 1
+  sub mask lanes 1
+  add padded taps mask
+  xor mask mask 0xffffffffffffffff
+  and padded padded mask
+bounds:
+  select.eq logical taps 1 1 0
+  call swr_fir_window src bank dst count padded stride phases phase fraction denom step remainder linear big unit logical source index ?
+  set f fraction
+  set i 0
+  select.eq arm profile 0 0 1
+sample:
+  lt i count else finish
+  mul start source unit
+  mul row index stride
+  mul row row unit
+  le profile 2 -> scalar_path x86
+x86:
+  call swr_x86_filter src bank start row unit big lanes half padded fuse linear stride f denom value ?
+  jump store
+scalar_path:
+  eq linear 1 -> interpolate common
+interpolate:
+  call swr_scalar_linear src bank start row unit big taps stride arm f denom value ?
+  jump store
+common:
+  eq profile 2 -> neon_width scalar
+neon_width: eq unit 4 -> neon scalar
+neon:
+  call swr_neon_common src bank start row unit big taps value ?
+  jump store
+scalar:
+  call swr_scalar_common src bank start row unit big taps arm value ?
+store:
+  mul off i unit
+  eq unit 4 -> s32 s64
+s32: eq big 0 -> short_le short_be
+short_le: bytes.write dst off u32le value ?
+  jump advance
+short_be: bytes.write dst off u32be value ?
+  jump advance
+s64: eq big 0 -> wide_le wide_be
+wide_le: bytes.write dst off u64le value ?
+  jump advance
+wide_be: bytes.write dst off u64be value ?
+advance:
+  drop value
+  call swr_fir_step source index f denom step remainder phases ?
+  add i i 1
+  jump sample
+finish:
+  set used source
+  set next index
+  set tail f
+  return ok
+end

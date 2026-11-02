@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/file.c, Fabrice Bellard. A URL owns only the descriptor
+# it opened or duplicated. A caller-supplied descriptor is borrowed.
+import url.vive
+
+resource OwnedFileDescriptor fd:word
+private foreign trusted nounwind proc os_open c ff_vive_proto_open in host:word offset:word mode:word truncate:word result?:word ok = result err =
+private foreign trusted nounwind proc os_dup c ff_vive_proto_dup in host:word original:word result?:word ok = result err =
+private foreign trusted nounwind proc os_stat c ff_vive_proto_stat in fd:word kind?:word size?:word status?:word ok = kind size status err =
+private foreign trusted nounwind proc os_close c ff_vive_proto_close in fd:word status?:word ok = status err =
+private foreign trusted nounwind proc os_seek c ff_vive_proto_seek in fd:word pos:word whence:word status?:word ok = status err =
+private foreign trusted nounwind proc os_access c ff_vive_proto_access in host:word offset:word which:word status?:word ok = status err =
+
+private proc dispose_fd in item:OwnedFileDescriptor result?:word ok result err -
+  locals fd:word
+  unpack item fd
+  call os_close fd result ?
+  return ok
+end
+
+# Zero means vacant. fd+1 represents every nonnegative descriptor, including
+# standard input when an open/dup returns descriptor zero.
+private proc publish_fd in slot:mutbytes item:OwnedFileDescriptor ok slot err slot
+  locals fd:word encoded:word discarded?:word
+  unpack item fd
+  add encoded fd 1
+  bytes.write slot 0 u64le encoded else discard
+  return ok
+discard: pack item fd
+  call dispose_fd item discarded -> refused refused
+refused: return err
+end
+
+proc protocol_handle in slot:bytes fd?:word ok = fd err =
+  locals encoded:word
+  bytes.read encoded slot 0 u64le ?
+  lt 0 encoded ?
+  sub fd encoded 1
+  return ok
+end
+
+proc protocol_close in slot:mutbytes result?:word ok = result err =
+  locals fd?:word zero:word item:OwnedFileDescriptor
+  call protocol_handle slot fd ?
+  set zero 0
+  bytes.write slot 0 u64le zero ?
+  pack item fd
+  call dispose_fd item result ?
+  return ok
+end
+
+# Protocol 0 is a named file, 1 is pipe:, 2 is fd:. Native file type 1 is a
+# regular file, 2 a block device, and 3 a FIFO.
+proc protocol_open in slot:mutbytes url:bytes host:word protocol:word flags:word configured:word truncate:word packet:word seekable:word oldmin:word oldmax:word longmax:word invalid:word fd?:word streamed?:word minimum?:word maximum?:word result?:word ok = fd streamed minimum maximum result err =
+  locals vacant:word writing:word reading:word offset:word mode:word original?:word opened?:word kind?:word extent?:word stat?:word item:OwnedFileDescriptor fdval:word stream:word minval:word maxval:word outcome:word discarded?:word
+  bytes.read vacant slot 0 u64le ?
+  eq vacant 0 ?
+  and writing flags 2
+  and reading flags 1
+  set fdval 0
+  set stream 0
+  set minval oldmin
+  set maxval oldmax
+  eq protocol 0 -> named inherited
+named: set offset 0
+  call file_prefix url offset ?
+  eq writing 0 -> readonly write_mode
+readonly: set mode 0
+  set truncate 0
+  jump open_file
+write_mode: select.eq mode reading 0 1 2
+open_file: call os_open host offset mode truncate opened ?
+  lt opened 0x8000000000000000 -> owned_file failed_open
+owned_file: set fdval opened
+  pack item opened
+  call os_stat fdval kind extent stat -> file_stat failed_owned
+file_stat: eq stat 0 -> file_kind file_packet
+file_kind: select.eq stream kind 3 1 0
+file_packet: eq packet 0 -> buffering explicit
+explicit: set maxval packet
+buffering: eq stream 0 -> file_write override
+file_write: eq writing 0 -> override writable
+writable: eq packet 0 -> large min_write
+large: set maxval 262144
+min_write: set minval maxval
+override: lt seekable 0x8000000000000000 -> force_stream install
+force_stream: select.eq stream seekable 0 1 0
+  jump install
+inherited: call file_inherited_fd url protocol configured writing longmax original else bad_url
+  eq protocol 1 -> streaming fd_stat
+fd_stat: call os_stat original kind extent stat ?
+  eq stat 0 -> fd_kind failed_stat
+fd_kind: eq kind 1 -> duplicate block
+block: eq kind 2 -> duplicate streaming
+streaming: set stream 1
+duplicate: call os_dup host original opened ?
+  lt opened 0x8000000000000000 -> owned_dup failed_open
+owned_dup: set fdval opened
+  pack item opened
+install: call publish_fd slot item ?
+  set outcome 0
+  jump done
+failed_owned: call dispose_fd item discarded -> refused refused
+refused: return err
+failed_stat: set outcome stat
+  jump done
+failed_open: set outcome opened
+  jump done
+bad_url: set outcome invalid
+done: set fd fdval
+  set streamed stream
+  set minimum minval
+  set maximum maxval
+  set result outcome
+  return ok
+end
+
+# FFmpeg's physical read/write receives only a count bounded by the exact
+# caller buffer. POSIX errno and the FFmpeg EOF/EAGAIN codes are host values.
+proc protocol_window in slot:bytes buffer:bytes block:word fd?:word count?:word ok = fd count err =
+  locals size:word
+  call protocol_handle slot fd ?
+  bytes.len size buffer
+  select.le count size block size block
+  return ok
+end
+
+proc protocol_io_result in actual:word error:word reading:word follow:word eof:word again:word result?:word ok = result err =
+  eq actual 0xffffffffffffffff -> failed zero
+failed: set result error
+  return ok
+zero: eq actual 0 -> read result_count
+read: eq reading 0 -> result_count eof_result
+eof_result: select.eq result follow 0 eof again
+  return ok
+result_count: set result actual
+  return ok
+end
+
+proc protocol_seek in slot:bytes pos:word whence:word size_query:word result?:word ok = result err =
+  locals fd?:word kind?:word size?:word status?:word
+  call protocol_handle slot fd ?
+  eq whence size_query -> stat ordinary
+ordinary: call os_seek fd pos whence result ?
+  return ok
+stat: call os_stat fd kind size status ?
+  eq status 0 -> length failed
+length: select.eq result kind 3 0 size
+  return ok
+failed: set result status
+  return ok
+end
+
+proc protocol_check in host:word url:bytes mask:word result?:word ok = result err =
+  locals offset:word which:word status?:word read_status?:word write_status?:word reading:word writing:word allowed_mask:word
+  set offset 0
+  call file_prefix url offset ?
+  set which 0
+  call os_access host offset which status ?
+  eq status 0 -> flags absent
+flags: set allowed_mask 0
+  and reading mask 1
+  and writing mask 2
+  eq reading 0 -> write read
+read: set which 1
+  call os_access host offset which read_status ?
+  select.eq allowed_mask read_status 0 1 0
+write: eq writing 0 -> done probe_write
+probe_write: set which 2
+  call os_access host offset which write_status ?
+  eq write_status 0 -> allowed done
+allowed: add allowed_mask allowed_mask 2
+done: set result allowed_mask
+  return ok
+absent: set result status
+  return ok
+end

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "ffmpeg-authoring-release-source",
+    "source": "99965a595a:ports/ffmpeg/probe/scalar-linux.json",
+    "title": "Release-specific FFmpeg source, token and generated C counts",
+    "metrics": [
+      "source_bytes",
+      "source_lines",
+      "source_words",
+      "o200k_base",
+      "cl100k_base",
+      "generated_c_bytes",
+      "generated_c_lines"
+    ],
+    "evidence": [
+      "99965a595a:ports/ffmpeg/probe/scalar-linux.json",
+      "99965a595a:ports/ffmpeg/rawformat/demux/results/mjpeg-probe-linux.json",
+      "64e5a98896:ports/ffmpeg/bsf/h264_annexb/optimized.json",
+      "53e31974ff:ports/ffmpeg/avutil/channel_layout/linux-names.json",
+      "64e5a98896:ports/ffmpeg/avutil/channel_layout/linux-lifetime.json",
+      "045298cec1:ports/ffmpeg/wave/info-ownership-linux.json",
+      "045298cec1:ports/ffmpeg/srt/results-linux.json",
+      "benchmarks/studies/ffmpeg/authoring/release_source/inventory.json",
+      "benchmarks/studies/ffmpeg/authoring/release_source/README.md",
+      "benchmarks/studies/ffmpeg/authoring/release_source/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Recount complete release files, named C functions and Vive procedures, original diff or patch variants and the exact regenerated SubRip C artifacts. Classify each indexed source-accounting field in 40 archived receipts. Keep unavailable inputs and measured object or media sizes separate from fresh source counts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring/release_source/recount.py"
+      ]
+    }
+  }
+]

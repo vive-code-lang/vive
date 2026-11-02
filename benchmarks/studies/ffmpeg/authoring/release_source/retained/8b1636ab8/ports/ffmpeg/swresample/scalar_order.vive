@@ -1,0 +1,77 @@
+import fp_ops.vive
+
+# FFmpeg 8.1.1's GCC 13.3 and Clang 18.1 x86-64 scalar C callbacks lower the same
+# arithmetic to different source-register orders in vector prefixes and
+# scalar tails. Multiple quiet NaNs expose those choices in output PCM.
+# This path is entered only after the ordinary finite filter produces a NaN.
+# GCC policies 3/4/5 and Clang policies 6/7/8 denote common, base and next rows.
+proc swr_ordered_scalar_tap in unit:word i:word taps:word policy:word sample:word coeff:word acc:word ok = err =
+  locals paired:word prefix:word pos:word source_first:word product_first:word mode:word prod:word
+  set source_first 0
+  set product_first 0
+  and paired taps 0xfffffffffffffffe
+  lt policy 6 -> gcc clang
+clang:
+  eq policy 6 -> clang_common clang_linear
+clang_common:
+  select.lt source_first i paired 0 1
+  and prefix taps 0xfffffffffffffff8
+  lt i prefix -> product_left clang_last
+clang_last:
+  lt i paired -> product product_left
+clang_linear:
+  select.lt product_first i paired 1 0
+  eq unit 8 -> product clang_f32
+clang_f32:
+  and source_first i 1
+  eq policy 7 -> discarded product
+discarded:
+  # Clang SLP broadcasts the source into unused lanes with zero coefficients.
+  call swr_fp_times_zero unit sample ?
+  jump product
+gcc:
+  lt i paired -> pairs tail
+tail: select.eq source_first policy 4 0 1
+  jump product
+pairs:
+  eq unit 8 -> product single
+single:
+  eq policy 3 -> common linear
+common:
+  and prefix taps 0xfffffffffffffff8
+  lt i prefix -> common_group common_tail
+common_group:
+  and pos i 7
+  eq pos 2 -> product_left four
+four: eq pos 4 -> product_left product
+common_tail:
+  sub pos i prefix
+  lt pos 2 -> product_left last_pair
+last_pair: select.lt source_first pos 4 0 1
+  jump product
+linear:
+  and prefix taps 0xfffffffffffffffc
+  lt i prefix -> linear_group product
+linear_group:
+  and pos i 3
+  eq pos 1 -> product_left two
+two: eq pos 2 -> product_left product
+product_left: set product_first 1
+product:
+  set mode 2
+  set prod 0
+  call swr_fp_accum unit mode sample coeff prod ?
+  eq source_first 1 -> sample_left coeff_left
+sample_left: call swr_x86_nan unit sample coeff prod ?
+  jump combine
+coeff_left: call swr_x86_nan unit coeff sample prod ?
+combine:
+  eq product_first 1 -> new_left old_left
+new_left:
+  call swr_x86_add unit prod acc ?
+  set acc prod
+  return ok
+old_left:
+  call swr_x86_add unit acc prod ?
+  return ok
+end

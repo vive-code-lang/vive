@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/file.c directory, move and delete callbacks.
+import url.vive
+
+resource OpenDirectory handle:word
+resource PendingEntry handle:word
+
+private foreign trusted nounwind proc open_dir c ff_vive_dir_open in host:word handle?:word status?:word ok = handle status err =
+private foreign trusted nounwind proc close_dir c ff_vive_dir_close in handle:word ok - err -
+private foreign trusted nounwind proc alloc_entry c ff_vive_dir_alloc in handle?:word ok handle err -
+private foreign trusted nounwind proc free_entry c ff_vive_dir_free in handle:word ok - err -
+private foreign trusted nounwind proc read_name c ff_vive_dir_name in host:word dir:word present?:word length?:word prefix?:word status?:word ok = present length prefix status err =
+private foreign trusted nounwind proc stat_name c ff_vive_dir_stat in host:word present?:word kind?:word mode?:word modified?:word accessed?:word changed?:word ok = present kind mode modified accessed changed err =
+private foreign trusted nounwind proc set_meta c ff_vive_dir_meta in host:word entry:word kind:word mode:word modified:word accessed:word changed:word ok = err =
+private foreign trusted nounwind proc give_entry c ff_vive_dir_give in host:word entry:word ok host err host entry
+private foreign trusted nounwind proc remove_path c ff_vive_dir_remove in host:word offset:word unlink:word status?:word ok = status err =
+private foreign trusted nounwind proc rename_path c ff_vive_dir_rename in source:word from:word dest:word to:word status?:word ok = status err =
+
+private proc release_directory in dir:OpenDirectory ok - err -
+  locals raw:word
+  unpack dir raw
+  call close_dir raw ?
+  return ok
+end
+
+private proc save_directory in slot:mutbytes dir:OpenDirectory ok slot err slot
+  locals raw:word
+  unpack dir raw
+  bytes.write slot 0 u64le raw else release
+  return ok
+release: pack dir raw
+  call release_directory dir -> refused refused
+refused: return err
+end
+
+proc protocol_dir_open in slot:mutbytes host:word status?:word ok = status err =
+  locals old:word handle?:word result?:word dir:OpenDirectory
+  bytes.read old slot 0 u64le ?
+  eq old 0 ?
+  call open_dir host handle result ?
+  eq result 0 -> opened done
+opened: pack dir handle
+  call save_directory slot dir ?
+done: set status result
+  return ok
+end
+
+proc protocol_dir_close in slot:mutbytes status?:word ok = status err =
+  locals raw:word zero:word dir:OpenDirectory
+  bytes.read raw slot 0 u64le ?
+  lt 0 raw ?
+  set zero 0
+  bytes.write slot 0 u64le zero ?
+  pack dir raw
+  call release_directory dir ?
+  set status 0
+  return ok
+end
+
+private proc discard_entry in item:PendingEntry ok - err -
+  locals raw:word
+  unpack item raw
+  call free_entry raw ?
+  return ok
+end
+
+# The host reports the filesystem kind. The public AVIO entry type, permissions
+# and microsecond conversion belong to the directory protocol.
+table directory_entry_type u8
+  0 3 4 2 1 5 6 7
+end
+
+private proc entry_meta in host:word entry:word ok = err =
+  locals present?:word kind?:word mode?:word modified?:word accessed?:word changed?:word
+  call stat_name host present kind mode modified accessed changed ?
+  eq present 0 -> done fields
+fields: call directory_entry_type kind ?
+  and mode mode 511
+  mul modified modified 1000000
+  mul accessed accessed 1000000
+  mul changed changed 1000000
+  call set_meta host entry kind mode modified accessed changed ?
+done: return ok
+end
+
+private proc publish_entry in host:word item:PendingEntry ok host err host
+  locals raw:word
+  unpack item raw
+  call entry_meta host raw else discard
+  call give_entry host raw -> done discard
+discard: call free_entry raw -> failed failed
+failed: return err
+done: return ok
+end
+
+proc protocol_dir_read in slot:bytes host:word nomem:word status?:word ok = status err =
+  locals dir:word raw?:word pending:PendingEntry present?:word length?:word prefix?:word result?:word
+  bytes.read dir slot 0 u64le ?
+  lt 0 dir ?
+  call alloc_entry raw ?
+  eq raw 0 -> out_of_memory acquired
+out_of_memory: set status nomem
+  return ok
+acquired: pack pending raw
+next: call read_name host dir present length prefix result -> found unwind
+found: eq present 0 -> exhausted dot
+dot: eq length 1 -> one parent
+one: eq prefix 46 -> skip publish
+parent: eq length 2 -> two publish
+two: eq prefix 0x2e2e -> skip publish
+skip: drop present
+  drop length
+  drop prefix
+  drop result
+  jump next
+publish: call publish_entry host pending ?
+  set status 0
+  return ok
+exhausted: call discard_entry pending ?
+  set status result
+  return ok
+unwind: call discard_entry pending -> invalid invalid
+invalid: return err
+end
+
+proc protocol_file_delete in host:word path:bytes notdir:word alternate:word status?:word ok = status err =
+  locals offset:word unlink:word result?:word
+  set offset 0
+  set unlink 0
+  call file_prefix path offset ?
+  call remove_path host offset unlink result ?
+  eq result notdir -> file extra
+extra: eq result alternate -> file done
+file: set unlink 1
+  call remove_path host offset unlink status ?
+  return ok
+done: set status result
+  return ok
+end
+
+proc protocol_file_move in src:word srcname:bytes dst:word dstname:bytes status?:word ok = status err =
+  locals from:word to:word
+  set from 0
+  set to 0
+  call file_prefix srcname from ?
+  call file_prefix dstname to ?
+  call rename_path src from dst to status ?
+  return ok
+end

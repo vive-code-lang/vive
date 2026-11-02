@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg owns public AVChannelLayout storage. A detached custom map and each
+# fresh array stay linear until they are installed in a layout or freed.
+import ../../../../core/std/bit_count.vive
+
+resource PendingChannelMap ptr:word
+
+private foreign trusted nounwind proc allocate c vive_channel_alloc_map in count:word clear:word ptr?:word ok = ptr err =
+private foreign trusted nounwind proc release c vive_channel_free_map in ptr:word ok - err -
+private foreign trusted nounwind proc defaults c vive_channel_fill_map in ptr:word count:word ok = err =
+private foreign trusted nounwind proc copy_records c vive_channel_copy_map in src:word dst:word count:word ok = err =
+private foreign trusted nounwind proc order_of c vive_channel_order_of in layout:word order?:word ok = order err =
+private foreign trusted nounwind proc take_map c vive_channel_take_map in layout:word ptr?:word ok = ptr err =
+private foreign trusted nounwind proc zero_layout c vive_channel_zero_layout in layout:word ok = err =
+private foreign trusted nounwind proc copy_fields c vive_channel_copy_fields in dst:word src:word order?:word count?:word ok = order count err =
+private foreign trusted nounwind proc store_map c vive_channel_store_map in dst:word count:word ptr:word ok = err =
+private foreign trusted nounwind proc store_mask c vive_channel_store_mask in dst:word count:word mask:word ok = err =
+
+private proc channel_map_new in count:word clear:word map?:PendingChannelMap ok = map err =
+  locals raw?:word
+  call allocate count clear raw ?
+  pack map raw
+  return ok
+end
+
+private proc channel_map_address in map:PendingChannelMap address?:word ok map address err map
+  locals ptr:word
+  unpack map ptr
+  set address ptr
+  pack map ptr
+  return ok
+end
+
+private proc channel_map_drop in map:PendingChannelMap ok - err -
+  locals ptr:word
+  unpack map ptr
+  call release ptr -> done done
+done: return ok
+end
+
+private proc channel_map_install in dst:word count:word map:PendingChannelMap ok dst count err dst count
+  locals ptr:word
+  unpack map ptr
+  call store_map dst count ptr else discard
+  return ok
+discard: call release ptr -> failed failed
+failed: return err
+end
+
+proc channel_layout_clear in dst:word released?:word ok = released err =
+  locals order?:word ptr?:word map:PendingChannelMap was:word
+  set was 0
+  call order_of dst order ?
+  eq order 2 -> custom reset
+custom: call take_map dst ptr ?
+  pack map ptr
+  call channel_map_drop map ?
+  set was 1
+reset: call zero_layout dst ?
+  set released was
+  return ok
+end
+
+proc channel_layout_custom in dst:word count:word status?:word ok = status err =
+  locals map:PendingChannelMap raw?:word clear:word
+  eq count 0 -> invalid positive
+positive: lt count 0x80000000 -> acquire invalid
+acquire: set clear 1
+  call channel_map_new count clear map else no_mem
+  call channel_map_address map raw else discard
+  call defaults raw count else discard
+  call channel_map_install dst count map else invalid
+  set status 0
+  return ok
+discard: call channel_map_drop map -> invalid invalid
+invalid: set status 0xffffffea
+  return ok
+no_mem: set status 0xfffffff4
+  return ok
+end
+
+proc channel_layout_copy in dst:word src:word status?:word ok = status err =
+  locals order?:word count?:word original?:word map:PendingChannelMap ptr?:word clear:word released?:word
+  call channel_layout_clear dst released ?
+  call copy_fields dst src order count ?
+  eq order 2 -> custom done
+# Detach the borrowed source pointer from the new header before allocation.
+# On ENOMEM the destination retains the copied order, count and opaque field.
+custom: call take_map dst original ?
+  set clear 0
+  call channel_map_new count clear map else no_mem
+  call channel_map_address map ptr else discard
+  call copy_records original ptr count else discard
+  call channel_map_install dst count map else invalid
+done: set status 0
+  return ok
+discard: call channel_map_drop map -> invalid invalid
+invalid: set status 0xffffffea
+  return ok
+no_mem: set status 0xfffffff4
+  return ok
+end
+
+proc channel_layout_mask in dst:word mask:word status?:word ok = status err =
+  locals count?:word
+  eq mask 0 -> invalid native
+native: call bits_count_ones mask count ?
+  call store_mask dst count mask ?
+  set status 0
+  return ok
+invalid: set status 0xffffffea
+  return ok
+end

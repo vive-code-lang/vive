@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Raw PCM packet scheduling and estimated stream duration from FFmpeg pcm.c and demux.c.
+import probe.vive
+
+proc probe_raw_stream in align:word bits:word rate:word channels:word extent:word pipe:word batch?:word ticks?:word micros?:word ok = batch ticks micros err =
+  locals frames?:word us?:word request?:word unit:word
+  call pcm_packet_size align bits rate channels 0 request ?
+  eq pipe 0 -> file unknown
+file:
+  eq extent 0 -> unknown duration
+duration:
+  set unit 1
+  call probe_rescale extent unit align frames ?
+  set unit 1000000
+  call probe_rescale frames unit rate us ?
+  set batch request
+  set ticks frames
+  eq us 0 -> zero_us timed_us
+zero_us:
+  set micros 0x8000000000000000
+  return ok
+timed_us:
+  set micros us
+  return ok
+unknown:
+  set batch request
+  set ticks 0x8000000000000000
+  set micros 0x8000000000000000
+  return ok
+end
+
+proc probe_raw_packet in src:bytes used:word batch:word align:word length?:word pts?:word duration?:word ok = length pts duration err =
+  locals size:word pos?:word n?:word stamp?:word dt?:word
+  bytes.len size src
+  call probe_wave_packet src 0 size used batch align pos n stamp dt ?
+  set length n
+  set duration dt
+  eq dt 0 -> untimed timed
+untimed:
+  set pts 0x8000000000000000
+  return ok
+timed:
+  set pts stamp
+  return ok
+end

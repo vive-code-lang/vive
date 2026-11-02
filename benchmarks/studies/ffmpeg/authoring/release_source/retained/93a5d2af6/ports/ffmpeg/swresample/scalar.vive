@@ -1,0 +1,220 @@
+import storage
+
+# Arithmetic order follows FFmpeg 8.1.1 libswresample/resample_template.c,
+# aarch64/resample.S and x86/resample.asm. SPDX-License-Identifier: LGPL-2.1-or-later.
+# Each typed region returns raw bits for the checked plane's word transport.
+proc swr_prod_f32 in a:word b:word result?:word ok = result err =
+  locals x:f32 y:f32 value:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.mul value x y
+  fp.bits result value
+  return ok
+end
+
+proc swr_fma_f32 in a:word b:word acc:word result?:word ok = result err =
+  locals x:f32 y:f32 z:f32 value:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.from_bits z acc ?
+  fp.fma value x y z
+  fp.bits result value
+  return ok
+end
+
+proc swr_muladd_f32 in a:word b:word acc:word result?:word ok = result err =
+  locals x:f32 y:f32 z:f32 product:f32 value:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.from_bits z acc ?
+  fp.mul product x y
+  fp.add value z product
+  fp.bits result value
+  return ok
+end
+
+proc swr_add_f32 in a:word b:word result?:word ok = result err =
+  locals x:f32 y:f32 value:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.add value x y
+  fp.bits result value
+  return ok
+end
+
+proc swr_wide_f32_split in a:word b:word frac:word denom:word result?:word ok = result err =
+  locals x:f32 y:f32 delta:f32 wdelta:f64 base:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 contribution:f64 narrow:f32
+  lt frac denom ?
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.sub delta y x
+  fp.convert wdelta delta
+  fp.convert base x
+  fp.of_word one 1
+  fp.of_word scale denom
+  fp.div reciprocal one scale
+  fp.of_word phase frac
+  fp.mul weighted wdelta reciprocal
+  fp.mul contribution weighted phase
+  fp.add mix base contribution
+  fp.convert narrow mix
+  fp.bits result narrow
+  return ok
+end
+
+proc swr_wide_f32_fused in a:word b:word frac:word denom:word result?:word ok = result err =
+  locals x:f32 y:f32 delta:f32 wdelta:f64 base:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 narrow:f32
+  lt frac denom ?
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.sub delta y x
+  fp.convert wdelta delta
+  fp.convert base x
+  fp.of_word one 1
+  fp.of_word scale denom
+  fp.div reciprocal one scale
+  fp.of_word phase frac
+  fp.mul weighted wdelta reciprocal
+  fp.fma mix weighted phase base
+  fp.convert narrow mix
+  fp.bits result narrow
+  return ok
+end
+
+proc swr_lane_f32_split in a:word b:word frac:word denom:word result?:word ok = result err =
+  locals x:f32 y:f32 delta:f32 one:f32 scale:f32 reciprocal:f32 phase:f32 weighted:f32 mix:f32 contribution:f32
+  lt frac denom ?
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.sub delta y x
+  fp.of_word one 1
+  fp.of_word scale denom
+  fp.div reciprocal one scale
+  fp.of_word phase frac
+  fp.mul weighted phase reciprocal
+  fp.mul contribution delta weighted
+  fp.add mix x contribution
+  fp.bits result mix
+  return ok
+end
+
+proc swr_lane_f32_fused in a:word b:word frac:word denom:word result?:word ok = result err =
+  locals x:f32 y:f32 delta:f32 one:f32 scale:f32 reciprocal:f32 phase:f32 weighted:f32 mix:f32
+  lt frac denom ?
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.sub delta y x
+  fp.of_word one 1
+  fp.of_word scale denom
+  fp.div reciprocal one scale
+  fp.of_word phase frac
+  fp.mul weighted phase reciprocal
+  fp.fma mix delta weighted x
+  fp.bits result mix
+  return ok
+end
+
+proc swr_prod_f64 in a:word b:word result?:word ok = result err =
+  locals x:f64 y:f64 value:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.mul value x y
+  fp.bits result value
+  return ok
+end
+
+proc swr_fma_f64 in a:word b:word acc:word result?:word ok = result err =
+  locals x:f64 y:f64 z:f64 value:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.from_bits z acc
+  fp.fma value x y z
+  fp.bits result value
+  return ok
+end
+
+proc swr_muladd_f64 in a:word b:word acc:word result?:word ok = result err =
+  locals x:f64 y:f64 z:f64 product:f64 value:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.from_bits z acc
+  fp.mul product x y
+  fp.add value z product
+  fp.bits result value
+  return ok
+end
+
+proc swr_add_f64 in a:word b:word result?:word ok = result err =
+  locals x:f64 y:f64 value:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.add value x y
+  fp.bits result value
+  return ok
+end
+
+proc swr_wide_f64_split in a:word b:word frac:word denom:word result?:word ok = result err =
+  locals x:f64 y:f64 delta:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 contribution:f64
+  lt frac denom ?
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.sub delta y x
+  fp.of_word one 1
+  fp.of_word scale denom
+  fp.div reciprocal one scale
+  fp.of_word phase frac
+  fp.mul weighted delta reciprocal
+  fp.mul contribution weighted phase
+  fp.add mix x contribution
+  fp.bits result mix
+  return ok
+end
+
+proc swr_wide_f64_fused in a:word b:word frac:word denom:word result?:word ok = result err =
+  locals x:f64 y:f64 delta:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64
+  lt frac denom ?
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.sub delta y x
+  fp.of_word one 1
+  fp.of_word scale denom
+  fp.div reciprocal one scale
+  fp.of_word phase frac
+  fp.mul weighted delta reciprocal
+  fp.fma mix weighted phase x
+  fp.bits result mix
+  return ok
+end
+
+proc swr_lane_f64_split in a:word b:word frac:word denom:word result?:word ok = result err =
+  locals x:f64 y:f64 delta:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 contribution:f64
+  lt frac denom ?
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.sub delta y x
+  fp.of_word one 1
+  fp.of_word scale denom
+  fp.div reciprocal one scale
+  fp.of_word phase frac
+  fp.mul weighted phase reciprocal
+  fp.mul contribution delta weighted
+  fp.add mix x contribution
+  fp.bits result mix
+  return ok
+end
+
+proc swr_lane_f64_fused in a:word b:word frac:word denom:word result?:word ok = result err =
+  locals x:f64 y:f64 delta:f64 one:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64
+  lt frac denom ?
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.sub delta y x
+  fp.of_word one 1
+  fp.of_word scale denom
+  fp.div reciprocal one scale
+  fp.of_word phase frac
+  fp.mul weighted phase reciprocal
+  fp.fma mix delta weighted x
+  fp.bits result mix
+  return ok
+end

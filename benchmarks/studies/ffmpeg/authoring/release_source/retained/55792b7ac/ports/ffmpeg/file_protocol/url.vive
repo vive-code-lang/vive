@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's file and pipe prefixes are optional in their native callbacks.
+import storage
+
+proc file_prefix in url:bytes offset:word ok = err =
+  locals prefix:word colon:word
+  set offset 0
+  bytes.read prefix url 0 u32be else done
+  eq prefix 0x66696c65 -> separator done
+separator: bytes.read colon url 4 u8 else done
+  select.eq offset colon 58 5 0
+done: return ok
+end
+
+# strtol(s, &end, 10), including saturation to the platform long before its
+# conversion to the 32-bit descriptor. Pipe URLs require the entire suffix.
+private proc pipe_number in url:bytes from:word size:word longmax:word fd?:word ok = fd err =
+  locals at:word x:word negative:word value:word limit:word cutoff:word last:word digit:word
+  set at from
+  set negative 0
+space: lt at size -> byte invalid
+byte: bytes.load x url at ?
+  eq x 32 -> skip control
+control: lt x 9 -> sign high
+high: le x 13 -> skip sign
+skip: add at at 1
+  jump space
+sign: eq x 45 -> minus plus
+minus: set negative 1
+  jump past_sign
+plus: eq x 43 -> past_sign init
+past_sign: add at at 1
+init: add limit longmax negative
+  divmod cutoff last limit 10 ?
+  set value 0
+  lt at size -> digits invalid
+digits: bytes.load x url at ?
+  lt x 48 -> invalid upper
+upper: le x 57 -> decimal invalid
+decimal: sub digit x 48
+  lt value cutoff -> append boundary
+boundary: eq value cutoff -> final_digit saturated
+final_digit: le digit last -> append saturated
+saturated: set value limit
+  jump advance
+append: mul value value 10
+  add value value digit
+advance: add at at 1
+  lt at size -> digits finish
+finish: eq negative 0 -> convert negate
+negate: sub value 0 value
+convert: and fd value 0xffffffff
+  return ok
+invalid: return err
+end
+
+proc file_inherited_fd in url:bytes protocol:word configured:word writing:word longmax:word fd?:word ok = fd err =
+  locals size:word at:word first:word colon:word
+  bytes.len size url
+  eq protocol 2 -> fd_url pipe
+fd_url: eq size 3 else invalid
+  bytes.read first url 0 u16be else invalid
+  eq first 0x6664 else invalid
+  bytes.read colon url 2 u8 else invalid
+  eq colon 58 else invalid
+  jump configured_fd
+pipe: lt configured 0x8000000000000000 -> option suffix
+suffix: set at 0
+  bytes.read first url 0 u32be else tail
+  eq first 0x70697065 -> separator tail
+separator: bytes.read colon url 4 u8 else tail
+  select.eq at colon 58 5 0
+tail: eq at size -> standard number
+number: call pipe_number url at size longmax fd ?
+  return ok
+configured_fd: lt configured 0x8000000000000000 -> option standard
+option: set fd configured
+  return ok
+standard: select.eq fd writing 0 0 1
+  return ok
+invalid: return err
+end

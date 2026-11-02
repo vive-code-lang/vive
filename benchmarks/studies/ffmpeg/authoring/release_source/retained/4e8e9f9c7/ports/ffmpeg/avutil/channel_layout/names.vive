@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavutil/channel_layout.c
+import number.vive
+
+# Pack the first four bytes of a name in little-endian order.
+private proc channel_key in src:bytes key:word ok = err =
+  locals n:word pos:word c:word shift:word
+  bytes.len n src
+  set key 0
+  set pos 0
+loop: lt pos 4 -> present done
+present: lt pos n -> read done
+read: bytes.read c src pos u8 ?
+  shl shift pos 3
+  shl c c shift
+  add key key c
+  add pos pos 1
+  jump loop
+done: return ok
+end
+
+proc channel_parse in src:bytes names:bytes stride:word limit:word id?:word range?:word ok = id range err =
+  locals key:word n:word size:word at:word index:word stored:word start:word next?:word num?:word large?:word
+  le 4 stride ?
+  bytes.len n src
+  bytes.len size names
+  set key 0
+  call channel_key src key ?
+  eq key 0x49424d41 -> ambi user
+user: and stored key 0xffffff
+  eq stored 0x525355 -> usr standard
+standard: eq n 0 -> unknown short
+short: le n 4 -> aliases unknown
+aliases: eq key 0x4b4e55 -> unk unused
+unused: eq key 0x44534e55 -> unsd scan
+scan: set at 0
+  set index 0
+loop: lt at size -> row unknown
+row: bytes.read stored names at u32le ?
+  eq key stored -> found step
+step: add at at stride
+  add index index 1
+  jump loop
+found: set id index
+  jump clear
+unk: set id 0x300
+  jump clear
+unsd: set id 0x200
+  jump clear
+unknown: set id 0xffffffff
+clear: set range 0
+  return ok
+ambi: set start 4
+  call channel_number src start limit next num large ?
+  lt num 1024 -> ambi_id bad_number
+ambi_id: add id num 1024
+  jump range_out
+usr: set start 3
+  call channel_number src start limit next num large ?
+  eq next n -> nonnegative bad_number
+nonnegative: lt num 0x80000000 -> user_id bad_number
+user_id: set id num
+  jump range_out
+bad_number: set id 0xffffffff
+range_out: set range large
+  return ok
+end
+
+private proc channel_copy_text in table:bytes start:word dst:mutbytes length:word ok = err =
+  locals pos:word c:word
+  set pos start
+  set length 0
+loop: bytes.read c table pos u8 ?
+  eq c 0 -> done copy
+copy: bytes.write dst length u8 c ?
+  add length length 1
+  add pos pos 1
+  jump loop
+done: return ok
+end
+
+# String data stays with the FFmpeg vocabulary. The checked path chooses a
+# row, emits the name or description, and formats unknown and ambisonic IDs.
+proc channel_text in names:bytes special:bytes stride:word detail:word id:word dst:mutbytes length?:word ok = length err =
+  locals size:word at:word c:word off:word index:word numeric:word n:word end?:word
+  le 4 stride ?
+  lt detail stride ?
+  bytes.len size names
+  and id id 0xffffffff
+  set off detail
+  mul at id stride
+  lt at size -> known fallback
+known: bytes.read c names at u8 ?
+  eq c 0 -> fallback standard
+standard: add at at off
+  set n 0
+  call channel_copy_text names at dst n ?
+  set length n
+  return ok
+fallback: set numeric 0
+  eq id 0xffffffff -> none unk
+none: set index 0
+  jump extra
+unk: eq id 0x300 -> unknown unsd
+unknown: set index 1
+  jump extra
+unsd: eq id 0x200 -> unused ambi
+unused: set index 2
+  jump extra
+ambi: sub c id 1024
+  lt c 1024 -> component user
+component: set index 4
+  set id c
+  jump suffix
+user: set index 3
+suffix: set numeric 1
+extra: mul at index stride
+  add at at off
+  set n 0
+  call channel_copy_text special at dst n ?
+  eq numeric 0 -> done decimal
+decimal: call channel_decimal dst n id end ?
+  set length end
+  return ok
+done: set length n
+  return ok
+end

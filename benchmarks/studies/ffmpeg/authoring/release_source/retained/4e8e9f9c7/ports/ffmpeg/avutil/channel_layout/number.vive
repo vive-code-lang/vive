@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/ascii.vive
+
+private proc channel_digit in c:word digit:word ok = err =
+  sub digit c 48
+  lt digit 10 -> done letter
+letter: and digit c 223
+  sub digit digit 65
+  lt digit 6 -> hex bad
+hex: add digit digit 10
+  return ok
+bad: set digit 16
+done: return ok
+end
+
+# strtol's base-zero grammar. Preserve its original cursor when no digit was
+# consumed. The C caller supplies LONG_MAX and raises ERANGE on saturation.
+proc channel_number in src:bytes at:word limit:word next?:word number?:word overflow?:word ok = next number overflow err =
+  locals pos:word begin:word n:word c:word sign:word base:word end:word digit:word start:word value:word threshold:word last:word large:word
+  set pos at
+  set sign 0
+  set base 10
+  set digit 0
+  set value 0
+  set large 0
+  bytes.len n src
+  set begin pos
+  call ascii_skip_space src begin pos ?
+  lt pos n -> sign_byte empty
+sign_byte: bytes.read c src pos u8 ?
+  eq c 45 -> negative plus
+negative: set sign 1
+  jump after_sign
+plus: eq c 43 -> after_sign radix
+after_sign: add pos pos 1
+radix: lt pos n -> first empty
+first: bytes.read c src pos u8 ?
+  eq c 48 -> octal prepare
+octal: set base 8
+  add end pos 2
+  lt end n -> prefix prepare
+prefix: add end pos 1
+  bytes.read c src end u8 ?
+  and c c 223
+  eq c 88 -> hex_digit prepare
+hex_digit: add end end 1
+  bytes.read c src end u8 ?
+  call channel_digit c digit ?
+  lt digit 16 -> hex prepare
+hex: set pos end
+  set base 16
+prepare: set start pos
+  add limit limit sign
+  divmod threshold last limit base ?
+loop: lt pos n -> read finish
+read: bytes.read c src pos u8 ?
+  call channel_digit c digit ?
+  lt digit base -> append finish
+append: lt value threshold -> join equal
+equal: eq value threshold -> edge clamp
+edge: le digit last -> join clamp
+join: mul value value base
+  add value value digit
+  jump advance
+clamp: set value limit
+  set large 1
+advance: add pos pos 1
+  jump loop
+finish: eq start pos -> empty signed
+signed: eq sign 0 -> publish negate
+negate: sub value 0 value
+publish: set next pos
+  and number value 0xffffffff
+  set overflow large
+  return ok
+empty: set next at
+  set number 0
+  set overflow 0
+  return ok
+end
+
+# Append a signed 32-bit enum value in decimal.
+proc channel_decimal in dst:mutbytes at:word value:word end?:word ok = end err =
+  locals pos:word original:word walk:word tens:word digit:word
+  set pos at
+  lt value 0x80000000 -> count negative
+negative: bytes.write dst pos u8 45 ?
+  add pos pos 1
+  sub value 0 value
+  and value value 0xffffffff
+count: set original value
+width: add pos pos 1
+  divmod tens digit value 10 ?
+  set value tens
+  eq value 0 -> fill width
+fill: set walk pos
+  set value original
+loop: divmod tens digit value 10 ?
+  sub walk walk 1
+  add digit digit 48
+  bytes.write dst walk u8 digit ?
+  set value tens
+  eq value 0 -> done loop
+done: set end pos
+  return ok
+end

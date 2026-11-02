@@ -1,0 +1,139 @@
+import scalar.vive
+
+# The stock x86 SIMD instruction also executes this unused lane. Its result
+# is discarded but infinity times zero still raises the hardware invalid flag.
+proc swr_fp_times_zero in unit:word sample:word ok = err =
+  locals zero:word product:word mask:word infinity:word
+  set zero 0
+  eq unit 4 -> single double_width
+single: call swr_prod_f32 sample zero product ?
+  set mask 0x7fffffff
+  set infinity 0x7f800000
+  jump observed
+double_width: call swr_prod_f64 sample zero product ?
+  set mask 0x7fffffffffffffff
+  set infinity 0x7ff0000000000000
+observed:
+  # Consume the result, including a quiet NaN from infinity times zero.
+  # This discarded SIMD lane still contributes an exception flag.
+  and product product mask
+  eq product 0 -> done nan
+nan: lt infinity product ?
+done: return ok
+end
+
+# x86 SSE arithmetic selects its first NaN source and sets the quiet bit.
+# The typed operation already raised any exceptions; Core permits more than
+# one result payload when several NaN operands are present.
+proc swr_x86_nan in unit:word first:word second:word value:word ok = err =
+  locals mask:word infinity:word quiet:word bits:word
+  select.eq mask unit 4 0x7fffffff 0x7fffffffffffffff
+  select.eq infinity unit 4 0x7f800000 0x7ff0000000000000
+  select.eq quiet unit 4 0x400000 0x8000000000000
+  and bits value mask
+  le bits infinity -> done sources
+sources: and bits first mask
+  lt infinity bits -> prefer_first other
+other: and bits second mask
+  le bits infinity -> done prefer_second
+prefer_second: set value second
+  jump quiet_bit
+prefer_first: set value first
+quiet_bit: xor mask quiet 0xffffffffffffffff
+  and value value mask
+  xor value value quiet
+done: return ok
+end
+
+proc swr_fp_accum in unit:word mode:word a:word b:word acc:word ok = err =
+  locals value:word
+  eq unit 4 -> width32 width64
+width32: eq mode 1 -> fuse32 other32
+fuse32: call swr_fma_f32 a b acc value ?
+  jump done
+other32: eq mode 2 -> first32 split32
+first32: call swr_prod_f32 a b value ?
+  jump done
+split32: call swr_muladd_f32 a b acc value ?
+  jump done
+width64: eq mode 1 -> fuse64 other64
+fuse64: call swr_fma_f64 a b acc value ?
+  jump done
+other64: eq mode 2 -> first64 split64
+first64: call swr_prod_f64 a b value ?
+  jump done
+split64: call swr_muladd_f64 a b acc value ?
+  jump done
+done: set acc value
+  return ok
+end
+
+proc swr_fp_add in unit:word a:word b:word ok = err =
+  locals value:word
+  eq unit 4 -> add32 add64
+add32: call swr_add_f32 a b value ?
+  jump done
+add64: call swr_add_f64 a b value ?
+  jump done
+done: set a value
+  return ok
+end
+
+proc swr_fp_mix in unit:word a:word b:word frac:word denom:word fused:word ok = err =
+  locals value:word
+  eq unit 4 -> width32 width64
+width32: eq fused 1 -> fused32 split32
+fused32: call swr_wide_f32_fused a b frac denom value ?
+  jump done
+split32: call swr_wide_f32_split a b frac denom value ?
+  jump done
+width64: eq fused 1 -> fused64 split64
+fused64: call swr_wide_f64_fused a b frac denom value ?
+  jump done
+split64: call swr_wide_f64_split a b frac denom value ?
+  jump done
+done: set a value
+  return ok
+end
+
+proc swr_fp_mix_lane in unit:word a:word b:word frac:word denom:word fused:word weight?:word ok = weight err =
+  locals value:word
+  eq unit 4 -> width32 width64
+width32: eq fused 1 -> fused32 split32
+fused32: call swr_lane_f32_fused a b frac denom value weight ?
+  jump done
+split32: call swr_lane_f32_split a b frac denom value weight ?
+  jump done
+width64: eq fused 1 -> fused64 split64
+fused64: call swr_lane_f64_fused a b frac denom value weight ?
+  jump done
+split64: call swr_lane_f64_split a b frac denom value weight ?
+  jump done
+done: set a value
+  return ok
+end
+
+proc swr_x86_add in unit:word a:word b:word ok = err =
+  locals first:word
+  set first a
+  call swr_fp_add unit a b ?
+  call swr_x86_nan unit first b a ?
+  return ok
+end
+
+
+# Unused horizontal SIMD lanes still update IEEE exception status. Observe
+# their result through the invariant that arithmetic never returns an sNaN.
+proc swr_discard_add in unit:word a:word b:word ok = err =
+  locals mask:word infinity:word quiet:word observed:word
+  set observed a
+  call swr_fp_add unit observed b ?
+  select.eq mask unit 4 0x7fffffff 0x7fffffffffffffff
+  select.eq infinity unit 4 0x7f800000 0x7ff0000000000000
+  and observed observed mask
+  le observed infinity -> done nan
+nan: select.eq quiet unit 4 0x400000 0x8000000000000
+  and observed observed quiet
+  lt 0 observed ?
+done: return ok
+end
