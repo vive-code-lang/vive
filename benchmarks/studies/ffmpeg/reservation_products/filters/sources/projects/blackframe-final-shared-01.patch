@@ -1,0 +1,187 @@
+diff --git a/core/runtime/runtime.c b/core/runtime/runtime.c
+index d9400f966..39aaf50b6 100644
+--- a/core/runtime/runtime.c
++++ b/core/runtime/runtime.c
+@@ -1,6 +1,5 @@
+ #include "runtime.h"
+ #include "allocation.h"
+-#include <stdatomic.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <pthread.h>
+@@ -65,42 +64,6 @@ static void push(struct vive_node **head, uint64_t value) {
+     *head = node;
+ }
+ 
+-#if VIVE_OBSERVE
+-/* The closed service owns the journal until all its workers have joined. */
+-struct receipt {
+-    uint64_t bank, epoch;
+-    struct receipt *next;
+-};
+-static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+-static struct receipt *receipts;
+-static struct receipt **next_receipt = &receipts;
+-
+-void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+-    struct receipt *entry = malloc(sizeof *entry);
+-    if (!entry) _Exit(70);
+-    *entry = (struct receipt){bank, epoch, NULL};
+-    pthread_mutex_lock(&receipt_lock);
+-    *next_receipt = entry;
+-    next_receipt = &entry->next;
+-    pthread_mutex_unlock(&receipt_lock);
+-}
+-
+-void vive_collect_receipts(struct vive_row *rows, size_t count) {
+-    while (receipts) {
+-        struct receipt *entry = receipts;
+-        receipts = entry->next;
+-        for (size_t i = 0; i < count; ++i) {
+-            if (rows[i].bank == entry->bank) {
+-                push(&rows[i].receipts, entry->epoch);
+-                break;
+-            }
+-        }
+-        free(entry);
+-    }
+-    next_receipt = &receipts;
+-}
+-#endif
+-
+ static void discard(struct vive_node **head) {
+     while (*head) {
+         struct vive_node *node = *head;
+@@ -109,48 +72,26 @@ static void discard(struct vive_node **head) {
+     }
+ }
+ 
+-bool vive_heap_enabled(void) { return !fail_allocations; }
+-
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
++static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+         && count <= SIZE_MAX / sizeof(uint64_t);
+ }
+ 
+-void vive_issue(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    row->v.owner.epoch = row->next;
+-#endif
+-    row->next++;
+-}
+-
+-void vive_retire(struct vive_row *row) {
+-#if VIVE_OBSERVE
+-    push(&row->receipts, row->v.owner.epoch);
+-#endif
+-#if !VIVE_OBSERVE
+-    (void)row;
+-#endif
+-}
+-
+-void vive_init_private(struct vive_row *rows, size_t count) {
+-    static _Atomic uint64_t next = UINT64_C(1) << 63;
+-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+-    for (size_t i = 0; i < count; ++i)
+-        rows[i].bank = first + i;
+-}
+-
+ bool vive_allocate(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
++    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+     uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+     if (count && !cells) return false;
+     row->v.owner.cells = cells;
+     row->v.owner.length = count;
+-    vive_issue(row);
++#if VIVE_OBSERVE
++    row->v.owner.epoch = row->next;
++#endif
++    row->next++;
+     return true;
+ }
+ 
+ bool vive_grow(struct vive_row *row, uint64_t count) {
+-    if (!vive_allocation_allowed(row, count)) return false;
++    if (!allocation_allowed(row, count)) return false;
+     uint64_t old = row->v.owner.length;
+     if (count <= old) return true;
+     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
+@@ -163,7 +104,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
+ 
+ void vive_release(struct vive_row *row) {
+     free(row->v.owner.cells);
+-    vive_retire(row);
++#if VIVE_OBSERVE
++    push(&row->receipts, row->v.owner.epoch);
++#endif
+     row->v.word = 0;
+ }
+ 
+diff --git a/core/runtime/runtime.h b/core/runtime/runtime.h
+index 69250bd3e..8ceb7ad14 100644
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,41 +39,21 @@ static inline uint64_t vive_ctz(uint64_t word) {
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+ 
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+-
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+ bool vive_allocate(struct vive_row *row, uint64_t count);
+diff --git a/ports/ffmpeg/avutil/local_exports.h b/ports/ffmpeg/avutil/local_exports.h
+index 34190304f..641c176e2 100644
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)

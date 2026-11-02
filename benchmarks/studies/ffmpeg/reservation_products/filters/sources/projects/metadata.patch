@@ -1,0 +1,396 @@
+diff --git a/core/std/ascii_prefix.vive b/core/std/ascii_prefix.vive
+index e4d58d2da..9115c4918 100644
+--- a/core/std/ascii_prefix.vive
++++ b/core/std/ascii_prefix.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ private proc prefix_view in src:bytes pattern:bytes fold:word yes:word ok = err =
+   locals n:word i:word a:word b:word delta:word letter:word left:word
+diff --git a/ports/ffmpeg/avfilter/frame_metadata/build.py b/ports/ffmpeg/avfilter/frame_metadata/build.py
+new file mode 100644
+index 000000000..401f664ff
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/frame_metadata/build.py
+@@ -0,0 +1,9 @@
++"""Build the checked audio/video frame metadata callbacks."""
++from pathlib import Path
++from avfilter.flow.provider import link_library
++
++SOURCE = Path(__file__).with_name('frame_metadata.vive')
++
++def library(out, native, cc, runtime):
++    return link_library(out, native, cc, runtime, SOURCE, ('frame_metadata_frame',),
++                        ('frame_metadata_text', 'frame_metadata_frame'), frames=True)
+diff --git a/ports/ffmpeg/avfilter/frame_metadata/ffmpeg.patch b/ports/ffmpeg/avfilter/frame_metadata/ffmpeg.patch
+new file mode 100644
+index 000000000..93ba168ad
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/frame_metadata/ffmpeg.patch
+@@ -0,0 +1,88 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-frame-metadata    use checked audio/video frame metadata [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_frame_metadata"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_frame_metadata && { require libvive_frame_metadata vive_frame_metadata.h vive_frame_metadata_text -lvive_frame_metadata;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_frame_metadata_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/f_metadata.c
+++++ b/libavfilter/f_metadata.c
++@@ -122,6 +122,17 @@
++     { NULL } \
++ }
++ 
+++#if CONFIG_LIBVIVE_FRAME_METADATA
+++static int print_metadata(AVFilterLink *inlink, AVFrame *frame, const AVDictionaryEntry *e);
+++#include <frame_metadata_adapter.h>
+++
+++static int compare_text(MetadataContext *s, const char *actual, const char *wanted)
+++{
+++    uint64_t match;
+++    return vive_frame_metadata_text((const uint8_t *)actual, strlen(actual),
+++                                    (const uint8_t *)wanted, strlen(wanted), s->function, &match) && match;
+++}
+++#else
++ static int same_str(MetadataContext *s, const char *value1, const char *value2)
++ {
++     return !strcmp(value1, value2);
++@@ -139,6 +150,8 @@
++ 
++     return !strncmp(value1 + FFMAX(len1 - len2, 0), value2, len2);
++ }
+++
+++#endif
++ 
++ static int equal(MetadataContext *s, const char *value1, const char *value2)
++ {
++@@ -221,6 +234,13 @@
++     }
++ 
++     switch (s->function) {
+++#if CONFIG_LIBVIVE_FRAME_METADATA
+++    case METADATAF_SAME_STR:
+++    case METADATAF_STARTS_WITH:
+++    case METADATAF_ENDS_WITH:
+++        s->compare = compare_text;
+++        break;
+++#else
++     case METADATAF_SAME_STR:
++         s->compare = same_str;
++         break;
++@@ -230,6 +250,7 @@
++     case METADATAF_ENDS_WITH:
++         s->compare = ends_with;
++         break;
+++#endif
++     case METADATAF_LESS:
++         s->compare = less;
++         break;
++@@ -322,6 +343,12 @@
++     MetadataContext *s = ctx->priv;
++     const AVDictionaryEntry *e = av_dict_get(frame->metadata, s->key ? s->key : "", NULL,
++                                              s->key ? 0 : AV_DICT_IGNORE_SUFFIX);
+++#if CONFIG_LIBVIVE_FRAME_METADATA
+++    uint64_t code;
+++    return vive_frame_metadata_frame((uintptr_t)inlink, (uintptr_t)frame, (uintptr_t)ctx->outputs[0],
+++                                     s->mode, (uintptr_t)e, s->key != NULL, s->value != NULL, &code)
+++           ? (int)(int64_t)code : AVERROR_BUG;
+++#else
++     int ret = 0;
++     switch (s->mode) {
++     case METADATA_SELECT:
++@@ -356,6 +383,7 @@
++         return ret;
++     }
++     return ff_filter_frame(ctx->outputs[0], frame);
+++#endif
++ }
++ 
++ #if CONFIG_AMETADATA_FILTER
+diff --git a/ports/ffmpeg/avfilter/frame_metadata/frame_metadata.vive b/ports/ffmpeg/avfilter/frame_metadata/frame_metadata.vive
+new file mode 100644
+index 000000000..42cac08da
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/frame_metadata/frame_metadata.vive
+@@ -0,0 +1,68 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++import ../../../../core/std/ascii_prefix.vive
++
++# FFmpeg supplies byte strings without their terminating NUL. Exact, prefix
++# and suffix comparisons share the standard library's bounded byte reader.
++proc frame_metadata_text in actual:bytes wanted:bytes method:word matched?:word ok = matched err =
++  locals length:word pattern:word at:word same:word
++  bytes.len length actual
++  bytes.len pattern wanted
++  lt length pattern -> miss operation
++operation: eq method 0 -> exact prefix
++exact: eq length pattern -> first miss
++prefix: eq method 1 -> first suffix
++suffix: eq method 6 else invalid
++  sub at length pattern
++  jump compare
++first: set at 0
++compare: set same 0
++  call ascii_prefix actual at wanted 0 same ?
++  set matched same
++  return ok
++miss: set matched 0
++  return ok
++invalid: return err
++end
++
++private foreign trusted nounwind proc match_entry c ff_vive_metadata_match in link:word entry:word ok = err =
++private foreign trusted nounwind proc edit c ff_vive_metadata_edit in link:word address:word remove:word code?:word ok = err = code
++private foreign trusted nounwind proc print c ff_vive_metadata_print in link:word address:word entry:word code?:word ok = err = code
++
++# AVFilter passes one owned frame. A successful selection sends that same
++# frame, while a rejected selection or failed dictionary/output operation
++# consumes the frame locally. The entry is borrowed until the dictionary edit.
++proc frame_metadata_frame in link:word input:word output:word mode:word entry:word key:word value:word code?:word ok link output mode entry key value code err link output mode entry key value
++  locals frame:LinkFrame held:ref<LinkFrame> address?:word
++  call link_adopt_frame input frame ?
++  ref.local held frame
++  call link_frame_address held address -> dispatch dispatch
++dispatch: eq mode 0 -> select add
++select: eq entry 0 -> discard test
++add: eq mode 1 -> insert modify
++insert: eq entry 0 -> write send
++modify: eq mode 2 -> update delete
++update: eq entry 0 -> send write
++write: call edit link address 0 code else release
++  jump send
++delete: eq mode 3 -> removal printing
++removal: eq key 0 -> erase present
++printing: eq entry 0 -> send print_key
++print_key: eq key 0 -> display test
++present: eq entry 0 -> send test
++test: eq value 0 -> accepted compare
++compare: call match_entry link entry -> accepted rejected
++rejected: eq mode 0 -> discard send
++accepted: eq mode 0 -> send pick
++pick: eq mode 3 -> erase display
++erase: call edit link address 1 code else release
++  jump send
++display: call print link address entry code else release
++send: drop held
++  call link_send_frame output frame code ?
++  return ok
++discard: set code 0
++release: drop held
++  call link_drop_frame frame -> done done
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/frame_metadata/frame_metadata_adapter.h b/ports/ffmpeg/avfilter/frame_metadata/frame_metadata_adapter.h
+new file mode 100644
+index 000000000..b0d87832c
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/frame_metadata/frame_metadata_adapter.h
+@@ -0,0 +1,35 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FRAME_METADATA_BODY
++#define VIVE_FRAME_METADATA_BODY <vive_frame_metadata.h>
++#endif
++#include VIVE_FRAME_METADATA_BODY
++
++static inline bool ff_vive_metadata_match(uint64_t link, uint64_t entry)
++{
++    MetadataContext *s = ((AVFilterLink *)(uintptr_t)link)->dst->priv;
++    const AVDictionaryEntry *e = (const AVDictionaryEntry *)(uintptr_t)entry;
++    return s->compare(s, e->value, s->value) != 0;
++}
++
++static inline bool ff_vive_metadata_edit(uint64_t link, uint64_t address, uint64_t remove, uint64_t *code)
++{
++    MetadataContext *s = ((AVFilterLink *)(uintptr_t)link)->dst->priv;
++    AVFrame *frame = (AVFrame *)(uintptr_t)address;
++    if (remove && !s->key) {
++        av_dict_free(&frame->metadata);
++        return true;
++    }
++    int ret = av_dict_set(&frame->metadata, s->key, remove ? NULL : s->value, 0);
++    if (ret < 0)
++        *code = (uint64_t)(int64_t)ret;
++    return ret >= 0;
++}
++
++static inline bool ff_vive_metadata_print(uint64_t link, uint64_t address, uint64_t entry, uint64_t *code)
++{
++    int ret = print_metadata((AVFilterLink *)(uintptr_t)link, (AVFrame *)(uintptr_t)address,
++                             (const AVDictionaryEntry *)(uintptr_t)entry);
++    if (ret < 0)
++        *code = (uint64_t)(int64_t)ret;
++    return ret >= 0;
++}
+diff --git a/ports/ffmpeg/avfilter/frame_metadata/native.patch b/ports/ffmpeg/avfilter/frame_metadata/native.patch
+new file mode 100644
+index 000000000..d6c152ce4
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/frame_metadata/native.patch
+@@ -0,0 +1,130 @@
++--- a/libavfilter/f_metadata.c
+++++ b/libavfilter/f_metadata.c
++@@ -199,11 +199,8 @@
++     va_list argument_list;
++ 
++     va_start(argument_list, msg);
++-    if (msg) {
++-        char buf[128];
++-        int ret = vsnprintf(buf, sizeof(buf), msg, argument_list);
++-        avio_write(s->avio_context, buf, ret);
++-    }
+++    if (msg)
+++        avio_vprintf(s->avio_context, msg, argument_list);
++     va_end(argument_list);
++ }
++ 
++@@ -299,67 +296,66 @@
++     }
++ }
++ 
+++static int print_metadata(AVFilterLink *inlink, AVFrame *frame, const AVDictionaryEntry *entry)
+++{
+++    AVFilterContext *ctx = inlink->dst;
+++    MetadataContext *s = ctx->priv;
+++    s->print(ctx, "frame:%-4"PRId64" pts:%-7s pts_time:%s\n", ff_filter_link(inlink)->frame_count_out,
+++             av_ts2str(frame->pts), av_ts2timestr(frame->pts, &inlink->time_base));
+++    if (s->key) {
+++        s->print(ctx, "%s=%s\n", s->key, entry->value);
+++    } else {
+++        do {
+++            s->print(ctx, "%s=%s\n", entry->key, entry->value);
+++        } while ((entry = av_dict_iterate(frame->metadata, entry)));
+++    }
+++    if (s->avio_context) {
+++        avio_flush(s->avio_context);
+++        return s->avio_context->error;
+++    }
+++    return 0;
+++}
+++
++ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
++-    FilterLink *inl = ff_filter_link(inlink);
++     AVFilterContext *ctx = inlink->dst;
++-    AVFilterLink *outlink = ctx->outputs[0];
++     MetadataContext *s = ctx->priv;
++-    AVDictionary **metadata = &frame->metadata;
++-    const AVDictionaryEntry *e;
++-
++-    e = av_dict_get(*metadata, !s->key ? "" : s->key, NULL,
++-                    !s->key ? AV_DICT_IGNORE_SUFFIX: 0);
++-
+++    const AVDictionaryEntry *e = av_dict_get(frame->metadata, s->key ? s->key : "", NULL,
+++                                             s->key ? 0 : AV_DICT_IGNORE_SUFFIX);
+++    int ret = 0;
++     switch (s->mode) {
++     case METADATA_SELECT:
++-        if (!s->value && e && e->value) {
++-            return ff_filter_frame(outlink, frame);
++-        } else if (s->value && e && e->value &&
++-                   s->compare(s, e->value, s->value)) {
++-            return ff_filter_frame(outlink, frame);
+++        if (!e || !e->value || (s->value && !s->compare(s, e->value, s->value))) {
+++            av_frame_free(&frame);
+++            return 0;
++         }
++         break;
++     case METADATA_ADD:
++-        if (e && e->value) {
++-            ;
++-        } else {
++-            av_dict_set(metadata, s->key, s->value, 0);
++-        }
++-        return ff_filter_frame(outlink, frame);
+++        if (!e || !e->value)
+++            ret = av_dict_set(&frame->metadata, s->key, s->value, 0);
+++        break;
++     case METADATA_MODIFY:
++-        if (e && e->value) {
++-            av_dict_set(metadata, s->key, s->value, 0);
++-        }
++-        return ff_filter_frame(outlink, frame);
+++        if (e && e->value)
+++            ret = av_dict_set(&frame->metadata, s->key, s->value, 0);
+++        break;
++     case METADATA_PRINT:
++-        if (!s->key && e) {
++-            s->print(ctx, "frame:%-4"PRId64" pts:%-7s pts_time:%s\n",
++-                     inl->frame_count_out, av_ts2str(frame->pts), av_ts2timestr(frame->pts, &inlink->time_base));
++-            s->print(ctx, "%s=%s\n", e->key, e->value);
++-            while ((e = av_dict_iterate(*metadata, e)) != NULL) {
++-                s->print(ctx, "%s=%s\n", e->key, e->value);
++-            }
++-        } else if (e && e->value && (!s->value || (e->value && s->compare(s, e->value, s->value)))) {
++-            s->print(ctx, "frame:%-4"PRId64" pts:%-7s pts_time:%s\n",
++-                     inl->frame_count_out, av_ts2str(frame->pts), av_ts2timestr(frame->pts, &inlink->time_base));
++-            s->print(ctx, "%s=%s\n", s->key, e->value);
++-        }
++-        return ff_filter_frame(outlink, frame);
+++        if (e && (!s->key || (e->value && (!s->value || s->compare(s, e->value, s->value)))))
+++            ret = print_metadata(inlink, frame, e);
+++        break;
++     case METADATA_DELETE:
++-        if (!s->key) {
++-            av_dict_free(metadata);
++-        } else if (e && e->value && (!s->value || s->compare(s, e->value, s->value))) {
++-            av_dict_set(metadata, s->key, NULL, 0);
++-        }
++-        return ff_filter_frame(outlink, frame);
+++        if (!s->key)
+++            av_dict_free(&frame->metadata);
+++        else if (e && e->value && (!s->value || s->compare(s, e->value, s->value)))
+++            ret = av_dict_set(&frame->metadata, s->key, NULL, 0);
+++        break;
++     default:
++         av_assert0(0);
++-    };
++-
++-    av_frame_free(&frame);
++-
++-    return 0;
+++    }
+++    if (ret < 0) {
+++        av_frame_free(&frame);
+++        return ret;
+++    }
+++    return ff_filter_frame(ctx->outputs[0], frame);
++ }
++ 
++ #if CONFIG_AMETADATA_FILTER
+diff --git a/ports/ffmpeg/avfilter/frame_metadata/vive_frame_metadata.h b/ports/ffmpeg/avfilter/frame_metadata/vive_frame_metadata.h
+new file mode 100644
+index 000000000..2a04a8c3c
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/frame_metadata/vive_frame_metadata.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FRAME_METADATA_H
++#define VIVE_FRAME_METADATA_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_frame_metadata_text(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t *);
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++static inline bool ff_vive_metadata_match(uint64_t, uint64_t);
++static inline bool ff_vive_metadata_edit(uint64_t, uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_metadata_print(uint64_t, uint64_t, uint64_t, uint64_t *);
++#else
++bool ff_vive_metadata_match(uint64_t, uint64_t);
++bool ff_vive_metadata_edit(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_metadata_print(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_frame_metadata_frame(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif

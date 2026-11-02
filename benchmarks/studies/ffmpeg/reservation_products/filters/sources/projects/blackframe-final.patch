@@ -1,0 +1,99 @@
+diff --git a/core/std/byte_search.vive b/core/std/byte_search.vive
+index b6a79e90b..df3efc2e9 100644
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -1,16 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
++import storage
+ 
+ # Find the first byte equal to value at or after start, or return the length.
+ proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+@@ -47,6 +36,31 @@ absent: set at n
+   return ok
+ end
+ 
++# Find three big-endian bytes. Like byte_find, return the length if absent.
++proc byte_find_u24be in src:bytes start:word value:word at?:word ok = at err =
++  locals n:word room:word tail:word prefix:word seek:word hit?:word first:word pair:word
++  bytes.len n src
++  lt start n else absent
++  sub room n start
++  lt room 3 -> absent width
++width: lt value 0x1000000 else absent
++  and tail value 255
++  shr prefix value 8
++  add seek start 2
++find: call byte_find src seek tail hit ?
++  lt hit n else absent
++  sub first hit 2
++  bytes.read pair src first u16be ?
++  eq pair prefix -> found advance
++advance: add seek hit 1
++  drop hit
++  jump find
++found: set at first
++  return ok
++absent: set at n
++  return ok
++end
++
+ # Return the length after removing trailing copies of value.
+ proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+   locals n:word pos:word repeated:word lanes:word count:word
+@@ -74,3 +88,44 @@ last: sub pos n 1
+ done: set used n
+   return ok
+ end
++
++# Count strict unsigned byte comparisons eight at a time. Setting each lane's
++# high bit before subtraction keeps a borrow from reaching the next byte.
++proc byte_count_below in src:bytes threshold:word count?:word ok = count err =
++  locals n:word at:word room:word lanes:word low:word pattern:word group:word sum:word byte:word inc:word total:word
++  bytes.len n src
++  lt threshold 256 else every
++  and low threshold 127
++  mul pattern low 0x0101010101010101
++  set total 0
++  set at 0
++block: sub room n at
++  le 8 room else tail
++  bytes.read lanes src at u64le ?
++  or low lanes 0x8080808080808080
++  sub low low pattern
++  # A low threshold accepts only low input lanes whose difference lost its
++  # high bit. A high threshold also accepts every low input lane.
++  lt threshold 128 -> lower upper
++lower: or group low lanes
++  jump bits
++upper: and group low lanes
++bits: xor group group 0x8080808080808080
++  and group group 0x8080808080808080
++  shr group group 7
++  mul sum group 0x0101010101010101
++  shr sum sum 56
++  add total total sum
++  add at at 8
++  jump block
++tail: lt at n else done
++  bytes.load byte src at ?
++  select.lt inc byte threshold 1 0
++  add total total inc
++  add at at 1
++  jump tail
++done: set count total
++  return ok
++every: set count n
++  return ok
++end

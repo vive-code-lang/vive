@@ -1,0 +1,829 @@
+diff --git a/ports/ffmpeg/avfilter/color_keys/build.py b/ports/ffmpeg/avfilter/color_keys/build.py
+new file mode 100644
+index 000000000..1504699ff
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/build.py
+@@ -0,0 +1,24 @@
++"""Build packed RGB and planar YUV key/hold workers with FFmpeg's frame owner."""
++from pathlib import Path
++from shutil import copyfile
++
++from avfilter.flow.video import video_rows_library
++
++HERE = Path(__file__).resolve().parent
++STD = HERE.parents[3] / 'core/std'
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for header in ('ambient_f64.h', 'ieee.h'):
++        copyfile(runtime / header, include / header)
++    for header in ('rgb_adapter.h', 'chroma_adapter.h'):
++        copyfile(HERE / header, include / header)
++    trusted = (STD / 'ambient_f64.vive',)
++    return video_rows_library(out, native, cc, runtime, HERE / 'pixels.vive',
++                              'color_keys_plane_rows', ('color_keys_slice', 'color_keys_chroma_color'), modules=[
++                                  (HERE / 'rgb.vive', ('key_rgb_row',), trusted),
++                                  (HERE / 'hold.vive', ('key_hold_row', 'key_hold_shared_row'), trusted),
++                                  (HERE / 'key.vive', ('key_chroma_pixel', 'key_chroma_row'), trusted),
++                              ])
+diff --git a/ports/ffmpeg/avfilter/color_keys/chroma_adapter.h b/ports/ffmpeg/avfilter/color_keys/chroma_adapter.h
+new file mode 100644
+index 000000000..134da8e20
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/chroma_adapter.h
+@@ -0,0 +1,121 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <color_keys_adapter.h>
++#include "libavutil/intfloat.h"
++
++typedef struct KeyChromaRows {
++    VivePlaneView u, v, alpha;
++    const ChromakeyContext *s;
++    bool hold;
++    uint64_t shape[10], norm;
++    atomic_int error;
++} KeyChromaRows;
++
++static bool checked_hold_row(const KeyChromaRows *work, uint64_t y)
++{
++    const ChromakeyContext *s = work->s;
++    uint8_t *u = ff_vive_row_address(&work->u, y), *v = ff_vive_row_address(&work->v, y);
++    const int step = work->shape[4];
++    const size_t bytes = work->u.width;
++    const uint64_t similarity = av_double2int(s->similarity), blend = av_double2int(s->blend);
++    if (vv_byte_ranges_overlap(u, bytes, v, bytes)) {
++        const uintptr_t lo = FFMIN((uintptr_t)u, (uintptr_t)v);
++        const size_t ui = (uintptr_t)u - lo, vi = (uintptr_t)v - lo;
++        return vive_key_hold_shared_row((uint8_t *)lo, FFMAX(ui, vi) + bytes, ui, vi, bytes / step,
++                step, HAVE_BIGENDIAN, s->chromakey_uv[0], s->chromakey_uv[1], work->norm,
++                similarity, blend, s->blend > 0.0001, s->mid);
++    }
++    return vive_key_hold_row(u, bytes, v, bytes, step, HAVE_BIGENDIAN, s->chromakey_uv[0],
++                             s->chromakey_uv[1], work->norm, similarity, blend, s->blend > 0.0001, s->mid);
++}
++
++static bool checked_key_row(const KeyChromaRows *work, uint64_t y, uint8_t *state)
++{
++    const ChromakeyContext *s = work->s;
++    uint8_t *dst = ff_vive_row_address(&work->alpha, y);
++    const uint8_t *u = (const uint8_t *)work->u.low, *v = (const uint8_t *)work->v.low;
++    const size_t un = key_plane_bytes(&work->u), vn = key_plane_bytes(&work->v);
++    const uint64_t similarity = av_double2int(s->similarity), blend = av_double2int(s->blend);
++    const int step = work->shape[4];
++    if (!vv_byte_ranges_overlap(u, un, dst, work->alpha.width) &&
++        !vv_byte_ranges_overlap(v, vn, dst, work->alpha.width))
++        return vive_key_chroma_row(u, un, v, vn, state, 72, dst, work->alpha.width, work->shape, 10,
++                y, s->chromakey_uv[0], s->chromakey_uv[1], work->norm, similarity, blend,
++                s->blend > 0.0001, s->max);
++    /* Each immutable read finishes before the possibly overlapping alpha store. */
++    for (uint64_t x = 0; x < work->shape[0]; x++) {
++        uint64_t alpha;
++        if (!vive_key_chroma_pixel(u, un, v, vn, state, 72, work->shape, 10, x, y, s->chromakey_uv[0],
++                  s->chromakey_uv[1], work->norm, similarity, blend, s->blend > 0.0001, s->max, &alpha))
++            return false;
++        if (step == 1)
++            dst[x] = alpha;
++        else
++            AV_WN16(dst + 2*x, alpha);
++    }
++    return true;
++}
++
++static int checked_chroma_slice(AVFilterContext *ctx, void *opaque, int job, int jobs)
++{
++    KeyChromaRows *work = opaque;
++    uint8_t state[72] = { 0 };
++    uint64_t first, stop;
++    if (!vive_color_keys_slice(work->hold ? work->u.rows : work->alpha.rows, job, jobs, &first, &stop))
++        goto invalid;
++    for (uint64_t y = first; y < stop; y++)
++        if (!(work->hold ? checked_hold_row(work, y) : checked_key_row(work, y, state)))
++            goto invalid;
++    return 0;
++invalid:
++    atomic_store_explicit(&work->error, AVERROR_INVALIDDATA, memory_order_relaxed);
++    return AVERROR_INVALIDDATA;
++}
++
++static bool key_planes_overlap(const VivePlaneView *a, const VivePlaneView *b)
++{
++    return vv_byte_ranges_overlap((void *)a->low, key_plane_bytes(a), (void *)b->low, key_plane_bytes(b));
++}
++
++static inline bool ff_vive_video_pixels(uint64_t link, uint64_t src, uint64_t dst, uint64_t *code)
++{
++    AVFilterLink *in = (AVFilterLink *)(uintptr_t)link;
++    AVFilterContext *ctx = in->dst;
++    AVFrame *frame = (AVFrame *)(uintptr_t)dst;
++    const ChromakeyContext *s = ctx->priv;
++    const int step = s->depth > 8 ? 2 : 1;
++    const bool hold = !strcmp(ctx->filter->name, "chromahold");
++    const int cols = hold ? frame->width >> s->hsub_log2 : AV_CEIL_RSHIFT(frame->width, s->hsub_log2);
++    const int rows = hold ? frame->height >> s->vsub_log2 : AV_CEIL_RSHIFT(frame->height, s->vsub_log2);
++    const enum VivePlaneAccess access = hold ? VIVE_PLANE_SERIAL_WRITE : VIVE_PLANE_READ;
++    KeyChromaRows work = { .s = s, .hold = hold, .norm = av_double2int((double)s->max * s->max * 2.) };
++    int ret = AVERROR_INVALIDDATA;
++    bool serial;
++    if (hold && (!cols || !rows))
++        return true;
++    if (!ff_vive_project_plane(&work.u, frame, 1, (size_t)cols*step, rows, access) ||
++        !ff_vive_project_plane(&work.v, frame, 2, (size_t)cols*step, rows, access))
++        goto failed;
++    if (hold) {
++        serial = key_repeats_rows(&work.u) || key_repeats_rows(&work.v) || key_planes_overlap(&work.u,&work.v);
++    } else {
++        if (!ff_vive_project_plane(&work.alpha, frame, 3, (size_t)frame->width * step, frame->height,
++                                   VIVE_PLANE_SERIAL_WRITE))
++            goto failed;
++        serial = key_repeats_rows(&work.alpha) || key_planes_overlap(&work.alpha, &work.u) ||
++                 key_planes_overlap(&work.alpha, &work.v);
++    }
++    const uint64_t shape[] = { frame->width, frame->height, s->hsub_log2, s->vsub_log2, step, HAVE_BIGENDIAN,
++        (uintptr_t)work.u.top - work.u.low, (uintptr_t)work.v.top - work.v.low,
++        (int64_t)work.u.stride, (int64_t)work.v.stride };
++    memcpy(work.shape, shape, sizeof(shape));
++    ret = key_execute(ctx, checked_chroma_slice, &work, FFMIN(frame->height, ff_filter_get_nb_threads(ctx)),
++                      serial, &work.error);
++    if (ret >= 0) {
++        if (!hold)
++            frame->alpha_mode = ctx->outputs[0]->alpha_mode;
++        return true;
++    }
++failed:
++    *code = (int64_t)ret;
++    return false;
++}
+diff --git a/ports/ffmpeg/avfilter/color_keys/color_keys_adapter.h b/ports/ffmpeg/avfilter/color_keys/color_keys_adapter.h
+new file mode 100644
+index 000000000..37d31fe6d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/color_keys_adapter.h
+@@ -0,0 +1,39 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include VIVE_COLOR_KEYS_BODY
++#define VIVE_PLANE_ROWS vive_color_keys_plane_rows
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_video_rows.h>
++
++static size_t key_plane_bytes(const VivePlaneView *view)
++{
++    const size_t pitch = view->stride < 0 ? -(int64_t)view->stride : view->stride;
++    return view->width + (view->rows - 1) * pitch;
++}
++
++static bool key_repeats_rows(const VivePlaneView *view)
++{
++    return view->rows > 1 && (uint64_t)llabs(view->stride) < view->width;
++}
++
++/* Keep the original slice partition (including chromakey's per-slice state)
++ * when overlapping output grants require the jobs to run in display order. */
++static int key_execute(AVFilterContext *ctx, avfilter_action_func *slice, void *work,
++                       int jobs, bool serial, atomic_int *error)
++{
++    int ret = 0;
++    atomic_init(error, 0);
++    if (serial) {
++        for (int j = 0; j < jobs && ret >= 0; j++)
++            ret = slice(ctx, work, j, jobs);
++    } else {
++        ret = ff_filter_execute(ctx, slice, work, NULL, jobs);
++    }
++    return ret < 0 ? ret : atomic_load_explicit(error, memory_order_relaxed);
++}
++
++static int filter_frame(AVFilterLink *link, AVFrame *frame)
++{
++    uint64_t code;
++    return vive_video_frame((uintptr_t)link, (uintptr_t)link->dst->outputs[0],
++                            (uintptr_t)frame, 1, &code) ? (int)(int64_t)code : AVERROR_BUG;
++}
+diff --git a/ports/ffmpeg/avfilter/color_keys/color_keys_vive.h b/ports/ffmpeg/avfilter/color_keys/color_keys_vive.h
+new file mode 100644
+index 000000000..8d199afaf
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/color_keys_vive.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_COLOR_KEYS_H
++#define VIVE_COLOR_KEYS_H
++#include <stdbool.h>
++#include <stdint.h>
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "ambient_f64.h"
++#include "vive_link_frames.h"
++static inline bool ff_vive_video_pixels(uint64_t, uint64_t, uint64_t, uint64_t *);
++#else
++bool vive_color_keys_plane_rows(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/color_keys/distance.vive b/ports/ffmpeg/avfilter/color_keys/distance.vive
+new file mode 100644
+index 000000000..d362a0533
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/distance.vive
+@@ -0,0 +1,77 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/ambient_f64.vive
++
++# Both filters use FFMIN(FFMAX(x, 0.), 1.). This also maps a NaN to zero.
++proc key_unit in bits:word value?:word ok = value err =
++  # All negative encodings and positive NaNs are above positive infinity as words.
++  select.lt value bits 0x3ff0000000000000 bits 0x3ff0000000000000
++  select.lt value 0x7ff0000000000000 bits 0 value
++  return ok
++end
++
++# Strict comparison for the nonnegative normalized distances and thresholds.
++proc key_above in bits:word threshold:word yes?:word ok = yes err =
++  locals nan:word
++  select.lt nan 0x7ff0000000000000 bits 1 0
++  select.lt yes threshold bits 1 0
++  select.eq yes nan 1 0 yes
++  return ok
++end
++
++proc key_level in diff:word similarity:word blend:word soft:word inverse:word maximum:word level?:word ok = level err =
++  locals yes?:word delta?:word ratio?:word unit?:word gain?:word scaled?:word
++  eq soft 0 -> hard feather
++hard: call key_above diff similarity yes ?
++  select.eq level yes 1 maximum 0
++  return ok
++feather: call ambient_f64_subtract diff similarity delta ?
++  eq inverse 0 -> divide multiply
++divide: call ambient_f64_divide delta blend ratio ?
++  jump clip
++multiply: call ambient_f64_multiply delta blend ratio ?
++clip: call key_unit ratio unit ?
++  call ambient_f64_from_i32 maximum gain ?
++  call ambient_f64_multiply unit gain scaled ?
++  call ambient_f64_trunc_i32 scaled level ?
++  return ok
++end
++
++proc key_chroma_distance in u:word v:word key_u:word key_v:word normalization:word diff?:word ok = diff err =
++  locals du:word dv:word total:word integer?:word squared?:word
++  sub du u key_u
++  sub dv v key_v
++  mul du du du
++  mul dv dv dv
++  add total du dv
++  # FFmpeg's signed int expression is evaluated at 32 bits in n8.1.1.
++  call ambient_f64_from_i32 total integer ?
++  call ambient_f64_divide integer normalization squared ?
++  call ambient_f64_sqrt squared diff ?
++  return ok
++end
++
++private proc channel_square in sample:word key:word scale:word square?:word ok = square err =
++  locals x?:word ref?:word normalized?:word delta?:word
++  call ambient_f64_from_i32 sample x ?
++  call ambient_f64_multiply x scale normalized ?
++  call ambient_f64_from_i32 key ref ?
++  call ambient_f64_subtract normalized ref delta ?
++  call ambient_f64_multiply delta delta square ?
++  return ok
++end
++
++proc key_rgb_distance in r:word g:word b:word key:word scale:word diff?:word ok = diff err =
++  locals kr:word kg:word kb:word rr?:word gg?:word bb?:word partial?:word sum?:word squared?:word
++  shr kr key 16
++  shr kg key 8
++  and kg kg 255
++  and kb key 255
++  call channel_square r kr scale rr ?
++  call channel_square g kg scale gg ?
++  call channel_square b kb scale bb ?
++  call ambient_f64_add rr gg partial ?
++  call ambient_f64_add partial bb sum ?
++  call ambient_f64_divide sum 0x4107d01800000000 squared ?
++  call ambient_f64_sqrt squared diff ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/color_keys/ffmpeg.patch b/ports/ffmpeg/avfilter/color_keys/ffmpeg.patch
+new file mode 100644
+index 000000000..a53509ba0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/ffmpeg.patch
+@@ -0,0 +1,155 @@
++--- a/configure
+++++ b/configure
++@@ -178,6 +178,7 @@
++   --disable-devices        disable all devices
++   --enable-filter=NAME     enable filter NAME
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-color-keys use checked RGB and YUV key/hold filters [no]
++   --disable-filters        disable all filters
++ 
++ External library support:
++@@ -2122,6 +2123,8 @@
++     vulkan_static
++     whisper
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_color_keys"
++ 
++ HWACCEL_AUTODETECT_LIBRARY_LIST="
++     amf
++@@ -7020,6 +7023,8 @@
++ check_lib camera2ndk "stdbool.h stdint.h camera/NdkCameraManager.h" ACameraManager_create -lcamera2ndk
++ 
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_color_keys && { require libvive_color_keys color_keys_vive.h vive_color_keys_plane_rows -lvive_color_keys;
+++                               avfilter_extralibs="$avfilter_extralibs libvive_color_keys_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++ enabled avfoundation && check_apple_framework AVFoundation
++ enabled coreimage    && check_apple_framework CoreImage
++--- a/libavfilter/Makefile
+++++ b/libavfilter/Makefile
++@@ -227,6 +227,9 @@
++ OBJS-$(CONFIG_CAS_FILTER)                    += vf_cas.o
++ OBJS-$(CONFIG_CCREPACK_FILTER)               += vf_ccrepack.o
++ OBJS-$(CONFIG_CHROMABER_VULKAN_FILTER)       += vf_chromaber_vulkan.o vulkan.o vulkan_filter.o
+++ifeq ($(CONFIG_LIBVIVE_COLOR_KEYS),yes)
+++$(SUBDIR)vf_chromakey.o $(SUBDIR)vf_colorkey.o: CFLAGS += -fno-fast-math -frounding-math -ffp-contract=off
+++endif
++ OBJS-$(CONFIG_CHROMAHOLD_FILTER)             += vf_chromakey.o
++ OBJS-$(CONFIG_CHROMAKEY_FILTER)              += vf_chromakey.o
++ OBJS-$(CONFIG_CHROMAKEY_CUDA_FILTER)         += vf_chromakey_cuda.o vf_chromakey_cuda.ptx.o
++--- a/libavfilter/vf_colorkey.c
+++++ b/libavfilter/vf_colorkey.c
++@@ -20,6 +20,7 @@
++ 
++ #include "config_components.h"
++ 
+++#include "config.h"
++ #include "libavutil/opt.h"
++ #include "libavutil/pixdesc.h"
++ #include "avfilter.h"
++@@ -43,6 +44,9 @@
++                     int jobnr, int nb_jobs);
++ } ColorkeyContext;
++ 
+++#if CONFIG_LIBVIVE_COLOR_KEYS
+++#include <rgb_adapter.h>
+++#else
++ static int do_colorkey_pixel(const uint8_t *colorkey_rgba, int r, int g, int b,
++                              float similarity, float iblend, int max, double scale)
++ {
++@@ -158,6 +162,8 @@
++     return ff_filter_frame(avctx->outputs[0], frame);
++ }
++ 
+++#endif
+++
++ static av_cold int config_output(AVFilterLink *outlink)
++ {
++     AVFilterContext *avctx = outlink->src;
++@@ -172,11 +178,14 @@
++     outlink->time_base = avctx->inputs[0]->time_base;
++     ff_fill_rgba_map(ctx->co, outlink->format);
++ 
+++#if !CONFIG_LIBVIVE_COLOR_KEYS
++     if (!strcmp(avctx->filter->name, "colorkey")) {
++         ctx->do_slice = ctx->max == 255 ? do_colorkey_slice8  : do_colorkey_slice16;
++     } else {
++         ctx->do_slice = ctx->max == 255 ? do_colorhold_slice8 : do_colorhold_slice16;
++     }
+++
+++#endif
++ 
++     return 0;
++ }
++--- a/libavfilter/vf_chromakey.c
+++++ b/libavfilter/vf_chromakey.c
++@@ -18,6 +18,7 @@
++  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++  */
++ 
+++#include "config.h"
++ #include "libavutil/opt.h"
++ #include "libavutil/intreadwrite.h"
++ #include "libavutil/pixdesc.h"
++@@ -45,6 +46,9 @@
++                     int jobnr, int nb_jobs);
++ } ChromakeyContext;
++ 
+++#if CONFIG_LIBVIVE_COLOR_KEYS
+++#include <chroma_adapter.h>
+++#else
++ static uint8_t do_chromakey_pixel(ChromakeyContext *ctx, uint8_t u[9], uint8_t v[9])
++ {
++     double diff = 0.0;
++@@ -267,6 +271,8 @@
++     return ff_filter_frame(avctx->outputs[0], frame);
++ }
++ 
+++#endif
+++
++ #define FIXNUM(x) lrint((x) * (1 << 10))
++ #define RGB_TO_U(rgb) (((- FIXNUM(0.16874) * rgb[0] - FIXNUM(0.33126) * rgb[1] + FIXNUM(0.50000) * rgb[2] + (1 << 9) - 1) >> 10) + 128)
++ #define RGB_TO_V(rgb) (((  FIXNUM(0.50000) * rgb[0] - FIXNUM(0.41869) * rgb[1] - FIXNUM(0.08131) * rgb[2] + (1 << 9) - 1) >> 10) + 128)
++@@ -284,6 +290,21 @@
++ 
++     factor = 1 << (ctx->depth - 8);
++ 
+++#if CONFIG_LIBVIVE_COLOR_KEYS
+++    uint64_t u, v, ur = 0, ug = 0, vg = 0, vb = 0;
+++    if (!ctx->is_yuv) {
+++        ur = FIXNUM(0.16874);
+++        ug = FIXNUM(0.33126);
+++        vg = FIXNUM(0.41869);
+++        vb = FIXNUM(0.08131);
+++    }
+++    if (!vive_color_keys_chroma_color(ctx->chromakey_rgba, sizeof(ctx->chromakey_rgba),
+++                                      ctx->is_yuv, factor, ur, ug, vg, vb, &u, &v))
+++        return AVERROR_INVALIDDATA;
+++    ctx->chromakey_uv[0] = u;
+++    ctx->chromakey_uv[1] = v;
+++
+++#else
++     if (ctx->is_yuv) {
++         ctx->chromakey_uv[0] = ctx->chromakey_rgba[1] * factor;
++         ctx->chromakey_uv[1] = ctx->chromakey_rgba[2] * factor;
++@@ -292,12 +313,19 @@
++         ctx->chromakey_uv[1] = RGB_TO_V(ctx->chromakey_rgba) * factor;
++     }
++ 
+++#endif
+++#if CONFIG_LIBVIVE_COLOR_KEYS
+++    if (!strcmp(avctx->filter->name, "chromakey"))
+++        outlink->alpha_mode = AVALPHA_MODE_STRAIGHT;
+++#else
++     if (!strcmp(avctx->filter->name, "chromakey")) {
++         outlink->alpha_mode = AVALPHA_MODE_STRAIGHT;
++         ctx->do_slice = ctx->depth <= 8 ? do_chromakey_slice : do_chromakey16_slice;
++     } else {
++         ctx->do_slice = ctx->depth <= 8 ? do_chromahold_slice: do_chromahold16_slice;
++     }
+++
+++#endif
++ 
++     return 0;
++ }
+diff --git a/ports/ffmpeg/avfilter/color_keys/hold.vive b/ports/ffmpeg/avfilter/color_keys/hold.vive
+new file mode 100644
+index 000000000..12ffb6b34
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/hold.vive
+@@ -0,0 +1,75 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/plane_samples.vive
++import distance.vive
++
++private proc chroma_mix in sample:word mid:word factor:word output?:word ok = output err =
++  locals delta:word signed?:word scaled?:word center?:word moved?:word
++  sub delta sample mid
++  call ambient_f64_from_i32 delta signed ?
++  call ambient_f64_multiply signed factor scaled ?
++  call ambient_f64_from_i32 mid center ?
++  call ambient_f64_add center scaled moved ?
++  call ambient_f64_trunc_i32 moved output ?
++  return ok
++end
++
++private proc chroma_hold_values in u:word v:word key_u:word key_v:word norm:word similarity:word blend:word soft:word mid:word out_u?:word out_v?:word ok = out_u out_v err =
++  locals d?:word above?:word delta?:word ratio?:word unit?:word factor?:word first?:word
++  call key_chroma_distance u v key_u key_v norm d ?
++  eq soft 0 -> hard fade
++hard: call key_above d similarity above ?
++  select.eq out_u above 1 mid u
++  select.eq out_v above 1 mid v
++  return ok
++fade: call ambient_f64_subtract d similarity delta ?
++  call ambient_f64_divide delta blend ratio ?
++  call key_unit ratio unit ?
++  call ambient_f64_subtract 0x3ff0000000000000 unit factor ?
++  call chroma_mix u mid factor first ?
++  call chroma_mix v mid factor out_v ?
++  set out_u first
++  return ok
++end
++
++proc key_hold_row in u:mutbytes v:mutbytes step:word big:word key_u:word key_v:word norm:word similarity:word blend:word soft:word mid:word ok = err =
++  locals at:word end:word cu?:word cv?:word result_u?:word result_v?:word
++  bytes.len end u
++  set at 0
++pixel: lt at end else done
++  call plane_read_component u at step big cu ?
++  call plane_read_component v at step big cv ?
++  call chroma_hold_values cu cv key_u key_v norm similarity blend soft mid result_u result_v ?
++  call plane_write_component u at step big result_u ?
++  call plane_write_component v at step big result_v ?
++  drop cu
++  drop cv
++  drop result_u
++  drop result_v
++  add at at step
++  jump pixel
++done: return ok
++end
++
++# Overlapping U and V rows are a single mutable grant. Read both components
++# before either store, and preserve the original U-then-V order.
++proc key_hold_shared_row in row:mutbytes ui:word vi:word width:word step:word big:word key_u:word key_v:word norm:word similarity:word blend:word soft:word mid:word ok = err =
++  locals left:word cu?:word cv?:word result_u?:word result_v?:word
++  set left width
++pixel: eq left 0 -> done read
++read: call plane_read_component row ui step big cu ?
++  call plane_read_component row vi step big cv ?
++  call chroma_hold_values cu cv key_u key_v norm similarity blend soft mid result_u result_v ?
++  eq result_u cu else write
++  eq result_v cv -> next write
++write: call plane_write_component row ui step big result_u ?
++  call plane_write_component row vi step big result_v ?
++next: drop cu
++  drop cv
++  drop result_u
++  drop result_v
++  add ui ui step
++  add vi vi step
++  sub left left 1
++  jump pixel
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/color_keys/key.vive b/ports/ffmpeg/avfilter/color_keys/key.vive
+new file mode 100644
+index 000000000..e246a8ce6
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/key.vive
+@@ -0,0 +1,97 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/plane_samples.vive
++import distance.vive
++
++# FFmpeg initializes nine U/V pairs to the key once per slice. When a
++# neighbor falls outside the image, it retains that slot from the preceding
++# output pixel. Its normalized distance is sufficient state.
++private proc chroma_pixel_at in u:bytes v:bytes state:mutbytes shape:span x:word y:word sliding:word key_u:word key_v:word norm:word similarity:word blend:word soft:word maximum:word alpha?:word ok = alpha err =
++  locals w:word h:word hs:word vs:word step:word big:word u0:word v0:word us:word vsz:word
++  locals next_slot:word col:word line:word dx:word dy:word xx:word yy:word ix:word iy:word ui:word vi:word slot:word sum:word
++  locals cu?:word cv?:word fresh?:word distance:word next_sum?:word avg?:word
++  span.load w shape 0 ?
++  span.load h shape 1 ?
++  span.load hs shape 2 ?
++  span.load vs shape 3 ?
++  span.load step shape 4 ?
++  span.load big shape 5 ?
++  span.load u0 shape 6 ?
++  span.load v0 shape 7 ?
++  span.load us shape 8 ?
++  span.load vsz shape 9 ?
++  set slot 0
++  set sum 0
++  set dy 0
++vertical: lt dy 3 else finish
++  add yy y dy
++  sub yy yy 1
++  shr iy yy vs
++  set dx 0
++horizontal: lt dx 3 else advance
++  add xx x dx
++  sub xx xx 1
++  lt yy h else previous
++  lt xx w else previous
++  eq sliding 0 -> sample slide
++slide: eq x 0 -> sample peek
++peek: lt dx 2 else sample
++  # In disjoint read planes, the next slot of the preceding pixel holds
++  # exactly this in-bounds neighbor from the same row.
++  add next_slot slot 8
++  bytes.read distance state next_slot u64le ?
++  bytes.write state slot u64le distance ?
++  jump accumulate
++sample: shr ix xx hs
++  mul col ix step
++  mul line iy us
++  add ui u0 line
++  add ui ui col
++  mul line iy vsz
++  add vi v0 line
++  add vi vi col
++  call plane_read_component u ui step big cu ?
++  call plane_read_component v vi step big cv ?
++  call key_chroma_distance cu cv key_u key_v norm fresh ?
++  set distance fresh
++  bytes.write state slot u64le distance ?
++  drop cu
++  drop cv
++  drop fresh
++  jump accumulate
++previous: bytes.read distance state slot u64le ?
++accumulate: call ambient_f64_add sum distance next_sum ?
++  set sum next_sum
++  drop next_sum
++  add slot slot 8
++  add dx dx 1
++  jump horizontal
++advance: add dy dy 1
++  jump vertical
++finish: call ambient_f64_divide sum 0x4022000000000000 avg ?
++  call key_level avg similarity blend soft 0 maximum alpha ?
++  return ok
++end
++
++# When alpha aliases an input plane a preceding output byte can change the
++# next neighbor. Each pixel must read the active source values again.
++proc key_chroma_pixel in u:bytes v:bytes state:mutbytes shape:span x:word y:word key_u:word key_v:word norm:word similarity:word blend:word soft:word maximum:word alpha?:word ok = alpha err =
++  call chroma_pixel_at u v state shape x y 0 key_u key_v norm similarity blend soft maximum alpha ?
++  return ok
++end
++
++proc key_chroma_row in u:bytes v:bytes state:mutbytes dst:mutbytes shape:span y:word key_u:word key_v:word norm:word similarity:word blend:word soft:word maximum:word ok = err =
++  locals width:word step:word big:word x:word at:word alpha?:word
++  span.load width shape 0 ?
++  span.load step shape 4 ?
++  span.load big shape 5 ?
++  set x 0
++  set at 0
++pixel: lt x width else done
++  call chroma_pixel_at u v state shape x y 1 key_u key_v norm similarity blend soft maximum alpha ?
++  call plane_write_component dst at step big alpha ?
++  drop alpha
++  add at at step
++  add x x 1
++  jump pixel
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/color_keys/pixels.vive b/ports/ffmpeg/avfilter/color_keys/pixels.vive
+new file mode 100644
+index 000000000..ddf316408
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/pixels.vive
+@@ -0,0 +1,45 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/strided_range.vive
++import ../../../../core/std/work_partition.vive
++
++proc color_keys_plane_rows in offset:word capacity:word width:word rows:word stride:word valid?:word ok = valid err =
++  call byte_rows_within offset capacity width rows stride valid ?
++  return ok
++end
++
++proc color_keys_slice in total:word job:word jobs:word first?:word stop?:word ok = first stop err =
++  call u32_work_partition total job jobs first stop ?
++  return ok
++end
++
++# FFmpeg supplies the fixed coefficients rounded by lrint under the active
++# floating environment. YUV color arguments already contain the U/V bytes.
++proc color_keys_chroma_color in rgba:bytes yuv:word factor:word ur:word ug:word vg:word vb:word key_u?:word key_v?:word ok = key_u key_v err =
++  locals r:word g:word b:word u:word v:word a:word d:word
++  bytes.read g rgba 1 u8 ?
++  bytes.read b rgba 2 u8 ?
++  eq yuv 0 -> convert direct
++direct: mul key_u g factor
++  mul key_v b factor
++  return ok
++convert: bytes.read r rgba 0 u8 ?
++  mul a ur r
++  mul d ug g
++  mul u 512 b
++  sub u u a
++  sub u u d
++  mul a vg g
++  mul d vb b
++  mul v 512 r
++  sub v v a
++  sub v v d
++  add u u 511
++  add v v 511
++  sar u u 10 64
++  sar v v 10 64
++  add u u 128
++  add v v 128
++  mul key_u u factor
++  mul key_v v factor
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/color_keys/rgb.vive b/ports/ffmpeg/avfilter/color_keys/rgb.vive
+new file mode 100644
+index 000000000..4f97e6534
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/rgb.vive
+@@ -0,0 +1,67 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/plane_samples.vive
++import distance.vive
++
++private proc hold_channel in mean:word sample:word t:word reverse:word half:word depth:word value?:word ok = value err =
++  locals a:word c:word
++  mul a mean t
++  mul c sample reverse
++  add c c a
++  add c c half
++  shr value c depth
++  return ok
++end
++
++proc key_rgb_row in row:mutbytes step:word big:word mapping:word key:word scale:word similarity:word blend:word soft:word depth:word maximum:word hold:word ok = err =
++  locals r_at:word g_at:word b_at:word a_at:word at:word end:word pitch:word half:word reverse:word total:word mean:word rem:word
++  locals r?:word g?:word b?:word d?:word t?:word rr?:word gg?:word bb?:word
++  and r_at mapping 3
++  shr g_at mapping 2
++  and g_at g_at 3
++  shr b_at mapping 4
++  and b_at b_at 3
++  shr a_at mapping 6
++  mul r_at r_at step
++  mul g_at g_at step
++  mul b_at b_at step
++  mul a_at a_at step
++  shl pitch step 2
++  shr half maximum 1
++  bytes.len end row
++  set at 0
++pixel: lt at end else done
++  call plane_read_component row r_at step big r ?
++  call plane_read_component row g_at step big g ?
++  call plane_read_component row b_at step big b ?
++  call key_rgb_distance r g b key scale d ?
++  call key_level d similarity blend soft 1 maximum t ?
++  eq hold 0 -> alpha colors
++alpha: call plane_write_component row a_at step big t ?
++  jump next
++colors: eq t 0 -> next desaturate
++desaturate: add total r g
++  add total total b
++  divmod mean rem total 3 ?
++  sub reverse maximum t
++  call hold_channel mean r t reverse half depth rr ?
++  call hold_channel mean g t reverse half depth gg ?
++  call hold_channel mean b t reverse half depth bb ?
++  call plane_write_component row r_at step big rr ?
++  call plane_write_component row g_at step big gg ?
++  call plane_write_component row b_at step big bb ?
++  drop rr
++  drop gg
++  drop bb
++next: drop r
++  drop g
++  drop b
++  drop d
++  drop t
++  add at at pitch
++  add r_at r_at pitch
++  add g_at g_at pitch
++  add b_at b_at pitch
++  add a_at a_at pitch
++  jump pixel
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/color_keys/rgb_adapter.h b/ports/ffmpeg/avfilter/color_keys/rgb_adapter.h
+new file mode 100644
+index 000000000..3c1c97349
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/color_keys/rgb_adapter.h
+@@ -0,0 +1,50 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <color_keys_adapter.h>
++#include "libavutil/intfloat.h"
++
++typedef struct KeyRGBRows {
++    VivePlaneView plane;
++    const ColorkeyContext *s;
++    unsigned map, key;
++    bool hold;
++    atomic_int error;
++} KeyRGBRows;
++
++static int checked_rgb_slice(AVFilterContext *ctx, void *opaque, int job, int jobs)
++{
++    KeyRGBRows *work = opaque;
++    const ColorkeyContext *s = work->s;
++    const float inverse = 1.f / s->blend;
++    uint64_t first, stop;
++    if (!vive_color_keys_slice(work->plane.rows, job, jobs, &first, &stop))
++        goto invalid;
++    for (uint64_t y = first; y < stop; y++) {
++        if (!vive_key_rgb_row(ff_vive_row_address(&work->plane, y), work->plane.width,
++                s->depth > 8 ? 2 : 1, HAVE_BIGENDIAN, work->map, work->key,
++                av_double2int(s->scale), av_double2int(s->similarity), av_double2int(inverse),
++                inverse < 10000., s->depth, s->max, work->hold))
++            goto invalid;
++    }
++    return 0;
++invalid:
++    atomic_store_explicit(&work->error, AVERROR_INVALIDDATA, memory_order_relaxed);
++    return AVERROR_INVALIDDATA;
++}
++
++static inline bool ff_vive_video_pixels(uint64_t link, uint64_t src, uint64_t dst, uint64_t *code)
++{
++    AVFilterContext *ctx = ((AVFilterLink *)(uintptr_t)link)->dst;
++    const ColorkeyContext *s = ctx->priv;
++    AVFrame *frame = (AVFrame *)(uintptr_t)dst;
++    KeyRGBRows work = { .s = s, .hold = !strcmp(ctx->filter->name, "colorhold"),
++                        .map = s->co[0] | s->co[1]<<2 | s->co[2]<<4 | s->co[3]<<6,
++                        .key = s->colorkey_rgba[0]<<16 | s->colorkey_rgba[1]<<8 | s->colorkey_rgba[2] };
++    const size_t width = (size_t)frame->width * (s->depth > 8 ? 8 : 4);
++    int ret = AVERROR_INVALIDDATA;
++    if (ff_vive_project_plane(&work.plane, frame, 0, width, frame->height, VIVE_PLANE_SERIAL_WRITE))
++        ret = key_execute(ctx, checked_rgb_slice, &work, FFMIN(frame->height, ff_filter_get_nb_threads(ctx)),
++                          key_repeats_rows(&work.plane), &work.error);
++    if (ret < 0)
++        *code = (int64_t)ret;
++    return ret >= 0;
++}

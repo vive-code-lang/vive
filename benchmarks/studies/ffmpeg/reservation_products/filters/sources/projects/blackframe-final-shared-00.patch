@@ -1,0 +1,423 @@
+diff --git a/ports/ffmpeg/avfilter/blackframe/blackframe.vive b/ports/ffmpeg/avfilter/blackframe/blackframe.vive
+new file mode 100644
+index 000000000..48a2dbcd2
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/blackframe/blackframe.vive
+@@ -0,0 +1,47 @@
++# SPDX-License-Identifier: GPL-2.0-or-later
++import ../flow/link_frames.vive
++import ../../../../core/std/byte_search.vive
++import ../../../../core/std/strided_range.vive
++
++proc blackframe_row in data:bytes threshold:word count?:word ok = count err =
++  call byte_count_below data threshold count ?
++  return ok
++end
++
++proc blackframe_rows in offset:word capacity:word width:word height:word stride:word fits?:word ok = fits err =
++  call byte_rows_within offset capacity width height stride fits ?
++  return ok
++end
++
++# FFmpeg supplies a 32-bit pixel count and positive int dimensions.
++proc blackframe_percent in count:word width:word height:word percent?:word ok = percent err =
++  locals pixels:word scaled:word remainder:word
++  le count 0xffffffff ?
++  le width 0x7fffffff ?
++  le height 0x7fffffff ?
++  mul pixels width height
++  mul scaled count 100
++  divmod percent remainder scaled pixels ?
++  return ok
++end
++
++private foreign trusted nounwind proc measure c ff_vive_blackframe_measure in link:word frame:word count?:word width?:word height?:word code?:word ok = count width height err = code
++private foreign trusted nounwind proc record c ff_vive_blackframe_record in link:word frame:word percent:word report:word code?:word ok = err = code
++
++proc blackframe_frame in link:word input:word output:word amount:word code?:word ok link output amount code err link output amount
++  locals frame:LinkFrame held:ref<LinkFrame> raw?:word count?:word width?:word height?:word percent?:word report:word
++  call link_adopt_frame input frame ?
++  ref.local held frame
++  call link_frame_address held raw -> inspect inspect
++inspect: call measure link raw count width height code else refuse
++  call blackframe_percent count width height percent else invalid
++  select.le report amount percent 1 0
++  call record link raw percent report code else refuse
++  drop held
++  call link_send_frame output frame code ?
++  return ok
++invalid: set code 0xffffffffffffffea
++refuse: drop held
++  call link_drop_frame frame -> done done
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/blackframe/blackframe_adapter.h b/ports/ffmpeg/avfilter/blackframe/blackframe_adapter.h
+new file mode 100644
+index 000000000..3adc8c61a
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/blackframe/blackframe_adapter.h
+@@ -0,0 +1,30 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef VIVE_BLACKFRAME_BODY
++#define VIVE_BLACKFRAME_BODY <vive_blackframe.h>
++#endif
++#include VIVE_BLACKFRAME_BODY
++
++static inline bool ff_vive_blackframe_measure(uint64_t link, uint64_t frame, uint64_t *count,
++                                               uint64_t *width, uint64_t *height, uint64_t *code)
++{
++    AVFilterLink *in = (AVFilterLink *)(uintptr_t)link;
++    unsigned int pixels;
++    int ret = measure_frame(in, (AVFrame *)(uintptr_t)frame, &pixels);
++    if (ret < 0) {
++        *code = (uint64_t)(int64_t)ret;
++        return false;
++    }
++    *count = pixels;
++    *width = in->w;
++    *height = in->h;
++    return true;
++}
++
++static inline bool ff_vive_blackframe_record(uint64_t link, uint64_t frame, uint64_t percent,
++                                              uint64_t report, uint64_t *code)
++{
++    int ret = record_frame((AVFilterLink *)(uintptr_t)link, (AVFrame *)(uintptr_t)frame, percent, report);
++    if (ret < 0)
++        *code = (uint64_t)(int64_t)ret;
++    return ret >= 0;
++}
+diff --git a/ports/ffmpeg/avfilter/blackframe/build.py b/ports/ffmpeg/avfilter/blackframe/build.py
+new file mode 100644
+index 000000000..67dd0584d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/blackframe/build.py
+@@ -0,0 +1,9 @@
++"""Build FFmpeg's GPL black-frame measurement and owned frame callback."""
++from pathlib import Path
++from avfilter.flow.provider import link_library
++
++SOURCE = Path(__file__).with_name('blackframe.vive')
++
++def library(out, native, cc, runtime):
++    return link_library(out, native, cc, runtime, SOURCE, ('blackframe_frame', 'blackframe_rows'),
++                        ('blackframe_row', 'blackframe_frame', 'blackframe_rows', 'blackframe_percent'), frames=True)
+diff --git a/ports/ffmpeg/avfilter/blackframe/ffmpeg.patch b/ports/ffmpeg/avfilter/blackframe/ffmpeg.patch
+new file mode 100644
+index 000000000..62837ccc8
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/blackframe/ffmpeg.patch
+@@ -0,0 +1,129 @@
++--- a/configure
+++++ b/configure
++@@ -178,6 +178,7 @@
++   --disable-devices        disable all devices
++   --enable-filter=NAME     enable filter NAME
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-blackframe use checked GPL black-frame detection [no]
++   --disable-filters        disable all filters
++ 
++ External library support:
++@@ -1986,6 +1987,7 @@
++ "
++ 
++ EXTERNAL_LIBRARY_GPL_LIST="
+++    libvive_blackframe
++     avisynth
++     frei0r
++     libcdio
++@@ -7020,6 +7022,8 @@
++ check_lib camera2ndk "stdbool.h stdint.h camera/NdkCameraManager.h" ACameraManager_create -lcamera2ndk
++ 
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_blackframe && { require libvive_blackframe vive_blackframe.h vive_blackframe_row -lvive_blackframe;
+++                               avfilter_extralibs="$avfilter_extralibs libvive_blackframe_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++ enabled avfoundation && check_apple_framework AVFoundation
++ enabled coreimage    && check_apple_framework CoreImage
++--- a/libavfilter/vf_blackframe.c
+++++ b/libavfilter/vf_blackframe.c
++@@ -27,6 +27,7 @@
++  * Ported from MPlayer libmpcodecs/vf_blackframe.c.
++  */
++ 
+++#include "config.h"
++ #include <stdio.h>
++ #include <inttypes.h>
++ #include <stdatomic.h>
++@@ -53,6 +54,9 @@
++     int width;
++     int height;
++     BlackFrameContext *s;
+++#if CONFIG_LIBVIVE_BLACKFRAME
+++    atomic_int error;
+++#endif
++ } ThreadData;
++ 
++ static const enum AVPixelFormat pix_fmts[] = {
++@@ -61,13 +65,24 @@
++     AV_PIX_FMT_NONE
++ };
++ 
+++#if CONFIG_LIBVIVE_BLACKFRAME
+++static int measure_frame(AVFilterLink *inlink, const AVFrame *frame, unsigned int *black);
+++static int record_frame(AVFilterLink *inlink, AVFrame *frame, unsigned int pblack, int report);
+++#include <blackframe_adapter.h>
+++#endif
+++
++ /* Check all display rows against one actual AVBufferRef, including negative
++  * and zero strides and multiple references to overlapping frame storage. */
++ static int rows_fit(uint64_t offset, uint64_t capacity, int width, int height, int stride)
++ {
+++#if CONFIG_LIBVIVE_BLACKFRAME
+++    uint64_t fits;
+++    return vive_blackframe_rows(offset, capacity, width, height, (int64_t)stride, &fits) && fits;
+++#else
++     uint64_t distance = (uint64_t)(height - 1) * (stride < 0 ? -(int64_t)stride : stride);
++     return offset <= capacity && (uint64_t)width <= capacity - offset &&
++            distance <= (stride < 0 ? offset : capacity - offset - width);
+++#endif
++ }
++ 
++ static int luma_fits(const AVFrame *frame, int width, int height)
++@@ -95,8 +110,17 @@
++ 
++     for (int y = first; y < stop; y++) {
++         const uint8_t *row = td->data + (int64_t)y * td->linesize;
+++#if CONFIG_LIBVIVE_BLACKFRAME
+++        uint64_t below;
+++        if (!vive_blackframe_row(row, td->width, td->bthresh, &below)) {
+++            atomic_store_explicit(&td->error, AVERROR(EINVAL), memory_order_relaxed);
+++            return AVERROR(EINVAL);
+++        }
+++        count += below;
+++#else
++         for (int x = 0; x < td->width; x++)
++             count += row[x] < td->bthresh;
+++#endif
++     }
++     atomic_fetch_add_explicit(&td->s->nblack, count, memory_order_relaxed);
++     return 0;
++@@ -112,10 +136,18 @@
++ 
++     if (!luma_fits(frame, inlink->w, inlink->h))
++         return AVERROR(EINVAL);
+++#if CONFIG_LIBVIVE_BLACKFRAME
+++    atomic_init(&td.error, 0);
+++#endif
++     atomic_init(&s->nblack, 0);
++     ret = ff_filter_execute(ctx, blackframe_slice, &td, NULL, FFMIN(inlink->h, ff_filter_get_nb_threads(ctx)));
++     if (ret < 0)
++         return ret;
+++#if CONFIG_LIBVIVE_BLACKFRAME
+++    ret = atomic_load_explicit(&td.error, memory_order_relaxed);
+++    if (ret < 0)
+++        return ret;
+++#endif
++     *black = atomic_load_explicit(&s->nblack, memory_order_relaxed);
++     return 0;
++ }
++@@ -144,6 +176,11 @@
++ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
++     BlackFrameContext *s = inlink->dst->priv;
+++#if CONFIG_LIBVIVE_BLACKFRAME
+++    uint64_t code;
+++    return vive_blackframe_frame((uintptr_t)inlink, (uintptr_t)frame, (uintptr_t)inlink->dst->outputs[0],
+++                                 s->bamount, &code) ? (int)(int64_t)code : AVERROR_BUG;
+++#else
++     unsigned int black, pblack;
++     int ret = measure_frame(inlink, frame, &black);
++     if (ret >= 0) {
++@@ -155,6 +192,7 @@
++         return ret;
++     }
++     return ff_filter_frame(inlink->dst->outputs[0], frame);
+++#endif
++ }
++ 
++ #define OFFSET(x) offsetof(BlackFrameContext, x)
+diff --git a/ports/ffmpeg/avfilter/blackframe/native.patch b/ports/ffmpeg/avfilter/blackframe/native.patch
+new file mode 100644
+index 000000000..c855d83c0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/blackframe/native.patch
+@@ -0,0 +1,152 @@
++--- a/libavfilter/vf_blackframe.c
+++++ b/libavfilter/vf_blackframe.c
++@@ -61,69 +61,99 @@
++     AV_PIX_FMT_NONE
++ };
++ 
++-#define SET_META(key, format, value) \
++-    snprintf(buf, sizeof(buf), format, value);  \
++-    av_dict_set(metadata, key, buf, 0)
+++/* Check all display rows against one actual AVBufferRef, including negative
+++ * and zero strides and multiple references to overlapping frame storage. */
+++static int rows_fit(uint64_t offset, uint64_t capacity, int width, int height, int stride)
+++{
+++    uint64_t distance = (uint64_t)(height - 1) * (stride < 0 ? -(int64_t)stride : stride);
+++    return offset <= capacity && (uint64_t)width <= capacity - offset &&
+++           distance <= (stride < 0 ? offset : capacity - offset - width);
+++}
+++
+++static int luma_fits(const AVFrame *frame, int width, int height)
+++{
+++    const uintptr_t top = (uintptr_t)frame->data[0];
+++    if (!top || width <= 0 || height <= 0)
+++        return 0;
+++    if (!frame->buf[0])
+++        return rows_fit(top, UINTPTR_MAX, width, height, frame->linesize[0]);
+++    for (int i = 0; i < AV_NUM_DATA_POINTERS + frame->nb_extended_buf; i++) {
+++        const AVBufferRef *buf = i < AV_NUM_DATA_POINTERS ? frame->buf[i] : frame->extended_buf[i-AV_NUM_DATA_POINTERS];
+++        if (buf && top >= (uintptr_t)buf->data &&
+++            rows_fit(top - (uintptr_t)buf->data, buf->size, width, height, frame->linesize[0]))
+++            return 1;
+++    }
+++    return 0;
+++}
++ 
++ static int blackframe_slice(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     ThreadData *td = arg;
++-    int slice_start = (td->height * jobnr) / nb_jobs;
++-    int slice_end   = (td->height * (jobnr+1)) / nb_jobs;
++-    const uint8_t *p;
++-    unsigned int black_pixels_count = 0;
+++    int first = (int64_t)td->height * jobnr / nb_jobs;
+++    int stop  = (int64_t)td->height * (jobnr+1) / nb_jobs;
+++    unsigned int count = 0;
++ 
++-    p = td->data + slice_start * td->linesize;
+++    for (int y = first; y < stop; y++) {
+++        const uint8_t *row = td->data + (int64_t)y * td->linesize;
+++        for (int x = 0; x < td->width; x++)
+++            count += row[x] < td->bthresh;
+++    }
+++    atomic_fetch_add_explicit(&td->s->nblack, count, memory_order_relaxed);
+++    return 0;
+++}
++ 
++-    for (int y = slice_start; y < slice_end; y++) {
++-        for (int x = 0; x < td->width; x++)
++-            black_pixels_count += p[x] < td->bthresh;
++-        p += td->linesize;
+++static int measure_frame(AVFilterLink *inlink, const AVFrame *frame, unsigned int *black)
+++{
+++    AVFilterContext *ctx = inlink->dst;
+++    BlackFrameContext *s = ctx->priv;
+++    ThreadData td = { .data = frame->data[0], .linesize = frame->linesize[0], .bthresh = s->bthresh,
+++                      .width = inlink->w, .height = inlink->h, .s = s };
+++    int ret;
+++
+++    if (!luma_fits(frame, inlink->w, inlink->h))
+++        return AVERROR(EINVAL);
+++    atomic_init(&s->nblack, 0);
+++    ret = ff_filter_execute(ctx, blackframe_slice, &td, NULL, FFMIN(inlink->h, ff_filter_get_nb_threads(ctx)));
+++    if (ret < 0)
+++        return ret;
+++    *black = atomic_load_explicit(&s->nblack, memory_order_relaxed);
+++    return 0;
+++}
+++
+++static int record_frame(AVFilterLink *inlink, AVFrame *frame, unsigned int pblack, int report)
+++{
+++    AVFilterContext *ctx = inlink->dst;
+++    BlackFrameContext *s = ctx->priv;
+++    unsigned int last = frame->flags & AV_FRAME_FLAG_KEY ? s->frame : s->last_keyframe;
+++
+++    if (report) {
+++        int ret = av_dict_set_int(&frame->metadata, "lavfi.blackframe.pblack", pblack, 0);
+++        if (ret < 0)
+++            return ret;
+++        av_log(ctx, AV_LOG_INFO, "frame:%u pblack:%u pts:%"PRId64" t:%f "
+++               "type:%c last_keyframe:%d\n",
+++               s->frame, pblack, frame->pts,
+++               frame->pts == AV_NOPTS_VALUE ? -1 : frame->pts * av_q2d(inlink->time_base),
+++               av_get_picture_type_char(frame->pict_type), last);
++     }
++-
++-    atomic_fetch_add_explicit(&td->s->nblack, black_pixels_count, memory_order_relaxed);
+++    s->last_keyframe = last;
+++    s->frame++;
++     return 0;
++ }
++ 
++ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
++-    AVFilterContext *ctx = inlink->dst;
++-    BlackFrameContext *s = ctx->priv;
++-    ThreadData td;
++-    int pblack = 0;
++-    int nb_threads = ff_filter_get_nb_threads(ctx);
++-    int nb_jobs = FFMIN(inlink->h, nb_threads);
++-    AVDictionary **metadata;
++-    char buf[32];
++-
++-    atomic_init(&s->nblack, 0);
++-
++-    td.data     = frame->data[0];
++-    td.linesize = frame->linesize[0];
++-    td.width    = inlink->w;
++-    td.height   = inlink->h;
++-    td.bthresh  = s->bthresh;
++-    td.s        = s;
++-
++-    ff_filter_execute(ctx, blackframe_slice, &td, NULL, nb_jobs);
++-
++-    if (frame->flags & AV_FRAME_FLAG_KEY)
++-        s->last_keyframe = s->frame;
++-
++-    pblack = atomic_load_explicit(&s->nblack, memory_order_relaxed) * 100 / (inlink->w * inlink->h);
++-    if (pblack >= s->bamount) {
++-        metadata = &frame->metadata;
++-
++-        av_log(ctx, AV_LOG_INFO, "frame:%u pblack:%u pts:%"PRId64" t:%f "
++-               "type:%c last_keyframe:%d\n",
++-               s->frame, pblack, frame->pts,
++-               frame->pts == AV_NOPTS_VALUE ? -1 : frame->pts * av_q2d(inlink->time_base),
++-               av_get_picture_type_char(frame->pict_type), s->last_keyframe);
++-
++-        SET_META("lavfi.blackframe.pblack", "%u", pblack);
+++    BlackFrameContext *s = inlink->dst->priv;
+++    unsigned int black, pblack;
+++    int ret = measure_frame(inlink, frame, &black);
+++    if (ret >= 0) {
+++        pblack = (uint64_t)black * 100 / ((uint64_t)inlink->w * inlink->h);
+++        ret = record_frame(inlink, frame, pblack, pblack >= s->bamount);
++     }
++-
++-    s->frame++;
+++    if (ret < 0) {
+++        av_frame_free(&frame);
+++        return ret;
+++    }
++     return ff_filter_frame(inlink->dst->outputs[0], frame);
++ }
++ 
+diff --git a/ports/ffmpeg/avfilter/blackframe/vive_blackframe.h b/ports/ffmpeg/avfilter/blackframe/vive_blackframe.h
+new file mode 100644
+index 000000000..1938aef43
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/blackframe/vive_blackframe.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef VIVE_BLACKFRAME_H
++#define VIVE_BLACKFRAME_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_blackframe_row(const uint8_t *, size_t, uint64_t, uint64_t *);
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++static inline bool ff_vive_blackframe_measure(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++static inline bool ff_vive_blackframe_record(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#else
++bool ff_vive_blackframe_measure(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_blackframe_record(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_blackframe_rows(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_blackframe_percent(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_blackframe_frame(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif

@@ -1,0 +1,628 @@
+diff --git a/ports/ffmpeg/avfilter/silencedetect/build.py b/ports/ffmpeg/avfilter/silencedetect/build.py
+new file mode 100644
+index 000000000..7e3d58cbf
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/silencedetect/build.py
+@@ -0,0 +1,9 @@
++"""Compile the checked silence intervals and transfers for FFmpeg's metadata filter."""
++from pathlib import Path
++from avfilter.flow.provider import link_library
++
++SOURCE = Path(__file__).with_name('silencedetect.vive')
++
++def library(out, native, cc, runtime):
++    local = ('silence_integer_quiet', 'silence_transition', 'silence_frame')
++    return link_library(out, native, cc, runtime, SOURCE, local, ('silence_extent', *local), frames=True)
+diff --git a/ports/ffmpeg/avfilter/silencedetect/ffmpeg.patch b/ports/ffmpeg/avfilter/silencedetect/ffmpeg.patch
+new file mode 100644
+index 000000000..4a17858ae
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/silencedetect/ffmpeg.patch
+@@ -0,0 +1,156 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-silencedetect    use checked silence intervals [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_silencedetect"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_silencedetect && { require libvive_silencedetect vive_silencedetect.h vive_silence_extent -lvive_silencedetect;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_silencedetect_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/af_silencedetect.c
+++++ b/libavfilter/af_silencedetect.c
++@@ -83,10 +83,20 @@
++         snprintf(key2, sizeof(key2), "lavfi.%s", key);
++     av_dict_set(&insamples->metadata, key2, value, 0);
++ }
+++#if CONFIG_LIBVIVE_SILENCEDETECT
+++#include <silencedetect_adapter.h>
+++#endif
+++
++ enum SilenceEvent { NO_EVENT, START_EVENT, END_EVENT };
++ 
++ static av_always_inline int silence_event(int quiet, int64_t notify, int64_t *pending)
++ {
+++#if CONFIG_LIBVIVE_SILENCEDETECT
+++    uint64_t next, event;
+++    vive_silence_transition(quiet, notify, *pending, &next, &event);
+++    *pending = (int64_t)next;
+++    return event;
+++#else
++     if (!quiet) {
++         int event = *pending < 0 ? END_EVENT : NO_EVENT;
++         *pending = 0;
++@@ -100,6 +110,7 @@
++     }
++     (*pending)++;
++     return NO_EVENT;
+++#endif
++ }
++ 
++ static int64_t sample_pts(int64_t pts, int64_t offset, int rate, AVRational time_base)
++@@ -139,7 +150,19 @@
++     }
++ }
++ 
++-#define SILENCE_DETECT(name, type, limit_type)                                               \
+++#define silence_float_quiet(v, limit) ((v) < (limit) && (v) > -(limit))
+++#if CONFIG_LIBVIVE_SILENCEDETECT
+++static av_always_inline int silence_integer_quiet(int64_t value, int64_t limit)
+++{
+++    uint64_t quiet;
+++    vive_silence_integer_quiet((uint64_t)value, limit, &quiet);
+++    return quiet;
+++}
+++#else
+++#define silence_integer_quiet silence_float_quiet
+++#endif
+++
+++#define SILENCE_DETECT(name, type, limit_type, below)                                               \
++ static void silencedetect_##name(AVFilterContext *ctx, AVFrame *insamples,       \
++                                  int nb_samples, int64_t nb_samples_notify,      \
++                                  AVRational time_base)                           \
++@@ -150,11 +173,11 @@
++     int i;                                                                       \
++                                                                                  \
++     for (i = 0; i < nb_samples; i++, p++)                                        \
++-        update(ctx, insamples, *p < noise && *p > -noise, i,                     \
+++        update(ctx, insamples, below(*p, noise), i,                     \
++                nb_samples_notify, time_base);                                    \
++ }
++ 
++-#define SILENCE_DETECT_PLANAR(name, type, limit_type)                                        \
+++#define SILENCE_DETECT_PLANAR(name, type, limit_type, below)                                        \
++ static void silencedetect_##name(AVFilterContext *ctx, AVFrame *insamples,       \
++                                  int nb_samples, int64_t nb_samples_notify,      \
++                                  AVRational time_base)                           \
++@@ -167,22 +190,22 @@
++     for (int i = 0; i < nb_samples; i++) {                                       \
++         for (int ch = 0; ch < insamples->ch_layout.nb_channels; ch++) {          \
++             const type *p = (const type *)insamples->extended_data[ch];          \
++-            update(ctx, insamples, p[i] < noise && p[i] > -noise,                \
+++            update(ctx, insamples, below(p[i], noise),                \
++                    channels * i + ch,                                            \
++                    nb_samples_notify, time_base);                                \
++         }                                                                        \
++     }                                                                            \
++ }
++ 
++-SILENCE_DETECT(dbl, double, double)
++-SILENCE_DETECT(flt, float, float)
++-SILENCE_DETECT(s32, int32_t, int64_t)
++-SILENCE_DETECT(s16, int16_t, int64_t)
++-
++-SILENCE_DETECT_PLANAR(dblp, double, double)
++-SILENCE_DETECT_PLANAR(fltp, float, float)
++-SILENCE_DETECT_PLANAR(s32p, int32_t, int64_t)
++-SILENCE_DETECT_PLANAR(s16p, int16_t, int64_t)
+++SILENCE_DETECT(dbl, double, double, silence_float_quiet)
+++SILENCE_DETECT(flt, float, float, silence_float_quiet)
+++SILENCE_DETECT(s32, int32_t, int64_t, silence_integer_quiet)
+++SILENCE_DETECT(s16, int16_t, int64_t, silence_integer_quiet)
+++
+++SILENCE_DETECT_PLANAR(dblp, double, double, silence_float_quiet)
+++SILENCE_DETECT_PLANAR(fltp, float, float, silence_float_quiet)
+++SILENCE_DETECT_PLANAR(s32p, int32_t, int64_t, silence_integer_quiet)
+++SILENCE_DETECT_PLANAR(s16p, int16_t, int64_t, silence_integer_quiet)
++ 
++ static int config_input(AVFilterLink *inlink)
++ {
++@@ -240,10 +263,18 @@
++ 
++     if (frame->ch_layout.nb_channels != channels || frame->format != inlink->format ||
++         frame->nb_samples < 0 || frame->nb_samples > INT_MAX / channels ||
++-        !width || frame->nb_samples > INT_MAX / width / stride || !frame->extended_data ||
+++        !frame->extended_data ||
++         (planes > AV_NUM_DATA_POINTERS && frame->extended_data == frame->data))
++         return AVERROR(EINVAL);
++-    size_t bytes = (size_t)frame->nb_samples * width * stride;
+++    uint64_t bytes;
+++#if CONFIG_LIBVIVE_SILENCEDETECT
+++    if (!vive_silence_extent(frame->nb_samples, width, stride, &bytes))
+++        return AVERROR(EINVAL);
+++#else
+++    if (!width || frame->nb_samples > INT_MAX / width / stride)
+++        return AVERROR(EINVAL);
+++    bytes = (uint64_t)frame->nb_samples * width * stride;
+++#endif
++     for (int ch = 0; ch < planes; ch++)
++         if (!ff_audio_plane_covers(frame, ch, bytes))
++             return AVERROR(EINVAL);
++@@ -265,12 +296,19 @@
++ 
++ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
+++#if CONFIG_LIBVIVE_SILENCEDETECT
+++    uint64_t code;
+++    return vive_silence_frame((uintptr_t)inlink, (uintptr_t)frame,
+++                              (uintptr_t)inlink->dst->outputs[0], &code)
+++           ? (int)(int64_t)code : AVERROR_BUG;
+++#else
++     int ret = measure_frame(inlink, frame);
++     if (ret < 0) {
++         av_frame_free(&frame);
++         return ret;
++     }
++     return ff_filter_frame(inlink->dst->outputs[0], frame);
+++#endif
++ }
++ 
++ static av_cold void uninit(AVFilterContext *ctx)
+diff --git a/ports/ffmpeg/avfilter/silencedetect/native.patch b/ports/ffmpeg/avfilter/silencedetect/native.patch
+new file mode 100644
+index 000000000..cc1d4b67f
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/silencedetect/native.patch
+@@ -0,0 +1,332 @@
++--- a/libavfilter/af_silencedetect.c
+++++ b/libavfilter/af_silencedetect.c
++@@ -23,8 +23,10 @@
++  * Audio silence detector
++  */
++ 
+++#include <math.h>
++ #include <float.h> /* DBL_MAX */
++ 
+++#include "libavutil/audio_frame_range.h"
++ #include "libavutil/mem.h"
++ #include "libavutil/opt.h"
++ #include "libavutil/timestamp.h"
++@@ -32,15 +34,21 @@
++ #include "avfilter.h"
++ #include "filters.h"
++ 
+++typedef struct SilenceChannel {
+++    int64_t pending;  /* -1 while a detected interval is open */
+++    int64_t start;
+++} SilenceChannel;
+++
++ typedef struct SilenceDetectContext {
++     const AVClass *class;
++     double noise;               ///< noise amplitude ratio
++     int64_t duration;           ///< minimum duration of silence until notification
++     int mono;                   ///< mono mode : check each channel separately (default = check when ALL channels are silent)
++     int channels;               ///< number of channels
++-    int independent_channels;   ///< number of entries in following arrays (always 1 in mono mode)
++-    int64_t *nb_null_samples;   ///< (array) current number of continuous zero samples
++-    int64_t *start;             ///< (array) if silence is detected, this value contains the time of the first zero sample (default/unset = INT64_MIN)
+++    int independent_channels;
+++    SilenceChannel *state;
+++    double threshold;           ///< ratio converted to the input sample units
+++    int64_t notify_samples;     ///< duration in samples at the current rate
++     int64_t frame_end;          ///< pts of the end of the current frame (used to compute duration of silence at EOS)
++     int last_sample_rate;       ///< last sample rate to check for sample rate changes
++     AVRational time_base;       ///< time_base
++@@ -75,57 +83,70 @@
++         snprintf(key2, sizeof(key2), "lavfi.%s", key);
++     av_dict_set(&insamples->metadata, key2, value, 0);
++ }
++-static av_always_inline void update(AVFilterContext *ctx, AVFrame *insamples,
++-                                    int is_silence, int current_sample, int64_t nb_samples_notify,
++-                                    AVRational time_base)
+++enum SilenceEvent { NO_EVENT, START_EVENT, END_EVENT };
+++
+++static av_always_inline int silence_event(int quiet, int64_t notify, int64_t *pending)
+++{
+++    if (!quiet) {
+++        int event = *pending < 0 ? END_EVENT : NO_EVENT;
+++        *pending = 0;
+++        return event;
+++    }
+++    if (*pending < 0)
+++        return NO_EVENT;
+++    if (*pending >= notify - 1) {
+++        *pending = -1;
+++        return START_EVENT;
+++    }
+++    (*pending)++;
+++    return NO_EVENT;
+++}
+++
+++static int64_t sample_pts(int64_t pts, int64_t offset, int rate, AVRational time_base)
+++{
+++    if (pts == AV_NOPTS_VALUE)
+++        return AV_NOPTS_VALUE;
+++    return FFMAX(INT64_MIN + 1, av_sat_add64(pts, av_rescale_q(offset, (AVRational){ 1, rate }, time_base)));
+++}
+++
+++static av_always_inline void update(AVFilterContext *ctx, AVFrame *frame,
+++                                    int quiet, int index, int64_t notify, AVRational tb)
++ {
++     SilenceDetectContext *s = ctx->priv;
++-    int channel = current_sample % s->independent_channels;
++-    if (is_silence) {
++-        if (s->start[channel] == INT64_MIN) {
++-            s->nb_null_samples[channel]++;
++-            if (s->nb_null_samples[channel] >= nb_samples_notify) {
++-                s->start[channel] = insamples->pts + av_rescale_q(current_sample / s->channels + 1 - nb_samples_notify * s->independent_channels / s->channels,
++-                        (AVRational){ 1, s->last_sample_rate }, time_base);
++-                set_meta(insamples, s->mono ? channel + 1 : 0, "silence_start",
++-                        av_ts2timestr(s->start[channel], &time_base));
++-                if (s->mono)
++-                    av_log(ctx, AV_LOG_INFO, "channel: %d | ", channel);
++-                av_log(ctx, AV_LOG_INFO, "silence_start: %s\n",
++-                        av_ts2timestr(s->start[channel], &time_base));
++-            }
+++    const int channel = index % s->independent_channels;
+++    SilenceChannel *state = &s->state[channel];
+++    int event = silence_event(quiet, notify, &state->pending);
+++
+++    if (event == START_EVENT) {
+++        int64_t first = index / s->channels - FFMAX(s->notify_samples - 1, 0);
+++        state->start = sample_pts(frame->pts, first, s->last_sample_rate, tb);
+++        set_meta(frame, s->mono ? channel + 1 : 0, "silence_start", av_ts2timestr(state->start, &tb));
+++        if (s->mono)
+++            av_log(ctx, AV_LOG_INFO, "channel: %d | ", channel);
+++        av_log(ctx, AV_LOG_INFO, "silence_start: %s\n", av_ts2timestr(state->start, &tb));
+++    } else if (event == END_EVENT) {
+++        int64_t end = frame ? sample_pts(frame->pts, index / s->channels, s->last_sample_rate, tb) : s->frame_end;
+++        int64_t duration = end == AV_NOPTS_VALUE || state->start == AV_NOPTS_VALUE
+++                         ? AV_NOPTS_VALUE : av_sat_sub64(end, state->start);
+++        if (frame) {
+++            set_meta(frame, s->mono ? channel + 1 : 0, "silence_end", av_ts2timestr(end, &tb));
+++            set_meta(frame, s->mono ? channel + 1 : 0, "silence_duration", av_ts2timestr(duration, &tb));
++         }
++-    } else {
++-        if (s->start[channel] > INT64_MIN) {
++-            int64_t end_pts = insamples ? insamples->pts + av_rescale_q(current_sample / s->channels,
++-                    (AVRational){ 1, s->last_sample_rate }, time_base)
++-                    : s->frame_end;
++-            int64_t duration_ts = end_pts - s->start[channel];
++-            if (insamples) {
++-                set_meta(insamples, s->mono ? channel + 1 : 0, "silence_end",
++-                        av_ts2timestr(end_pts, &time_base));
++-                set_meta(insamples, s->mono ? channel + 1 : 0, "silence_duration",
++-                        av_ts2timestr(duration_ts, &time_base));
++-            }
++-            if (s->mono)
++-                av_log(ctx, AV_LOG_INFO, "channel: %d | ", channel);
++-            av_log(ctx, AV_LOG_INFO, "silence_end: %s | silence_duration: %s\n",
++-                    av_ts2timestr(end_pts, &time_base),
++-                    av_ts2timestr(duration_ts, &time_base));
++-        }
++-        s->nb_null_samples[channel] = 0;
++-        s->start[channel] = INT64_MIN;
++-    }
++-}
++-
++-#define SILENCE_DETECT(name, type)                                               \
+++        if (s->mono)
+++            av_log(ctx, AV_LOG_INFO, "channel: %d | ", channel);
+++        av_log(ctx, AV_LOG_INFO, "silence_end: %s | silence_duration: %s\n",
+++               av_ts2timestr(end, &tb), av_ts2timestr(duration, &tb));
+++    }
+++}
+++
+++#define SILENCE_DETECT(name, type, limit_type)                                               \
++ static void silencedetect_##name(AVFilterContext *ctx, AVFrame *insamples,       \
++                                  int nb_samples, int64_t nb_samples_notify,      \
++                                  AVRational time_base)                           \
++ {                                                                                \
++     SilenceDetectContext *s         = ctx->priv;                                 \
++     const type *p = (const type *)insamples->data[0];                            \
++-    const type noise = s->noise;                                                 \
+++    const limit_type noise = s->threshold;                                                 \
++     int i;                                                                       \
++                                                                                  \
++     for (i = 0; i < nb_samples; i++, p++)                                        \
++@@ -133,14 +154,14 @@
++                nb_samples_notify, time_base);                                    \
++ }
++ 
++-#define SILENCE_DETECT_PLANAR(name, type)                                        \
+++#define SILENCE_DETECT_PLANAR(name, type, limit_type)                                        \
++ static void silencedetect_##name(AVFilterContext *ctx, AVFrame *insamples,       \
++                                  int nb_samples, int64_t nb_samples_notify,      \
++                                  AVRational time_base)                           \
++ {                                                                                \
++     SilenceDetectContext *s         = ctx->priv;                                 \
++     const int channels = insamples->ch_layout.nb_channels;                       \
++-    const type noise = s->noise;                                                 \
+++    const limit_type noise = s->threshold;                                                 \
++                                                                                  \
++     nb_samples /= channels;                                                      \
++     for (int i = 0; i < nb_samples; i++) {                                       \
++@@ -153,54 +174,50 @@
++     }                                                                            \
++ }
++ 
++-SILENCE_DETECT(dbl, double)
++-SILENCE_DETECT(flt, float)
++-SILENCE_DETECT(s32, int32_t)
++-SILENCE_DETECT(s16, int16_t)
++-
++-SILENCE_DETECT_PLANAR(dblp, double)
++-SILENCE_DETECT_PLANAR(fltp, float)
++-SILENCE_DETECT_PLANAR(s32p, int32_t)
++-SILENCE_DETECT_PLANAR(s16p, int16_t)
+++SILENCE_DETECT(dbl, double, double)
+++SILENCE_DETECT(flt, float, float)
+++SILENCE_DETECT(s32, int32_t, int64_t)
+++SILENCE_DETECT(s16, int16_t, int64_t)
+++
+++SILENCE_DETECT_PLANAR(dblp, double, double)
+++SILENCE_DETECT_PLANAR(fltp, float, float)
+++SILENCE_DETECT_PLANAR(s32p, int32_t, int64_t)
+++SILENCE_DETECT_PLANAR(s16p, int16_t, int64_t)
++ 
++ static int config_input(AVFilterLink *inlink)
++ {
++     AVFilterContext *ctx = inlink->dst;
++     SilenceDetectContext *s = ctx->priv;
++-    int c;
++-
++-    s->channels = inlink->ch_layout.nb_channels;
++-    s->duration = av_rescale(s->duration, inlink->sample_rate, AV_TIME_BASE);
++-    s->independent_channels = s->mono ? s->channels : 1;
++-    s->nb_null_samples = av_calloc(s->independent_channels,
++-                                   sizeof(*s->nb_null_samples));
++-    if (!s->nb_null_samples)
+++    int channels = inlink->ch_layout.nb_channels;
+++    int independent = s->mono ? channels : 1;
+++    SilenceChannel *states = av_calloc(independent, sizeof(*states));
+++    if (!states)
++         return AVERROR(ENOMEM);
++-    s->start = av_malloc_array(s->independent_channels, sizeof(*s->start));
++-    if (!s->start)
++-        return AVERROR(ENOMEM);
++-    for (c = 0; c < s->independent_channels; c++)
++-        s->start[c] = INT64_MIN;
+++    av_free(s->state);
+++    s->state = states;
+++    s->channels = channels;
+++    s->independent_channels = independent;
+++    s->threshold = s->noise;
++ 
++     switch (inlink->format) {
++     case AV_SAMPLE_FMT_DBL: s->silencedetect = silencedetect_dbl; break;
++     case AV_SAMPLE_FMT_FLT: s->silencedetect = silencedetect_flt; break;
++     case AV_SAMPLE_FMT_S32:
++-        s->noise *= INT32_MAX;
+++        s->threshold = ceil(FFMIN(s->noise, 2.0) * INT32_MAX);
++         s->silencedetect = silencedetect_s32;
++         break;
++     case AV_SAMPLE_FMT_S16:
++-        s->noise *= INT16_MAX;
+++        s->threshold = ceil(FFMIN(s->noise, 2.0) * INT16_MAX);
++         s->silencedetect = silencedetect_s16;
++         break;
++     case AV_SAMPLE_FMT_DBLP: s->silencedetect = silencedetect_dblp; break;
++     case AV_SAMPLE_FMT_FLTP: s->silencedetect = silencedetect_fltp; break;
++     case AV_SAMPLE_FMT_S32P:
++-        s->noise *= INT32_MAX;
+++        s->threshold = ceil(FFMIN(s->noise, 2.0) * INT32_MAX);
++         s->silencedetect = silencedetect_s32p;
++         break;
++     case AV_SAMPLE_FMT_S16P:
++-        s->noise *= INT16_MAX;
+++        s->threshold = ceil(FFMIN(s->noise, 2.0) * INT16_MAX);
++         s->silencedetect = silencedetect_s16p;
++         break;
++     default:
++@@ -210,30 +227,50 @@
++     return 0;
++ }
++ 
++-static int filter_frame(AVFilterLink *inlink, AVFrame *insamples)
++-{
++-    AVFilterContext *ctx            = inlink->dst;
++-    SilenceDetectContext *s         = ctx->priv;
++-    const int nb_channels           = inlink->ch_layout.nb_channels;
++-    const int srate                 = inlink->sample_rate;
++-    const int nb_samples            = insamples->nb_samples     * nb_channels;
++-    const int64_t nb_samples_notify = s->duration * (s->mono ? 1 : nb_channels);
++-    int c;
++-
++-    // scale number of null samples to the new sample rate
++-    if (s->last_sample_rate && s->last_sample_rate != srate)
++-        for (c = 0; c < s->independent_channels; c++) {
++-            s->nb_null_samples[c] = srate * s->nb_null_samples[c] / s->last_sample_rate;
++-        }
++-    s->last_sample_rate = srate;
+++static int measure_frame(AVFilterLink *inlink, AVFrame *frame)
+++{
+++    AVFilterContext *ctx = inlink->dst;
+++    SilenceDetectContext *s = ctx->priv;
+++    int channels = s->channels, rate = inlink->sample_rate;
+++    int planar = av_sample_fmt_is_planar(frame->format);
+++    int planes = planar ? channels : 1;
+++    int width = av_get_bytes_per_sample(frame->format);
+++    int stride = planar ? 1 : channels;
+++    int64_t notify;
+++
+++    if (frame->ch_layout.nb_channels != channels || frame->format != inlink->format ||
+++        frame->nb_samples < 0 || frame->nb_samples > INT_MAX / channels ||
+++        !width || frame->nb_samples > INT_MAX / width / stride || !frame->extended_data ||
+++        (planes > AV_NUM_DATA_POINTERS && frame->extended_data == frame->data))
+++        return AVERROR(EINVAL);
+++    size_t bytes = (size_t)frame->nb_samples * width * stride;
+++    for (int ch = 0; ch < planes; ch++)
+++        if (!ff_audio_plane_covers(frame, ch, bytes))
+++            return AVERROR(EINVAL);
+++    if (rate != s->last_sample_rate) {
+++        if (s->last_sample_rate)
+++            for (int ch = 0; ch < s->independent_channels; ch++)
+++                if (s->state[ch].pending > 0)
+++                    s->state[ch].pending = av_rescale_rnd(s->state[ch].pending, rate, s->last_sample_rate, AV_ROUND_ZERO);
+++        s->notify_samples = av_rescale(s->duration, rate, AV_TIME_BASE);
+++        s->last_sample_rate = rate;
+++    }
+++    int factor = s->mono ? 1 : channels;
+++    notify = s->notify_samples > INT64_MAX / factor ? INT64_MAX : s->notify_samples * factor;
++     s->time_base = inlink->time_base;
++-    s->frame_end = insamples->pts + av_rescale_q(insamples->nb_samples,
++-            (AVRational){ 1, s->last_sample_rate }, inlink->time_base);
++-
++-    s->silencedetect(ctx, insamples, nb_samples, nb_samples_notify,
++-                     inlink->time_base);
++-
++-    return ff_filter_frame(inlink->dst->outputs[0], insamples);
+++    s->frame_end = sample_pts(frame->pts, frame->nb_samples, rate, s->time_base);
+++    s->silencedetect(ctx, frame, frame->nb_samples * channels, notify, s->time_base);
+++    return 0;
+++}
+++
+++static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
+++{
+++    int ret = measure_frame(inlink, frame);
+++    if (ret < 0) {
+++        av_frame_free(&frame);
+++        return ret;
+++    }
+++    return ff_filter_frame(inlink->dst->outputs[0], frame);
++ }
++ 
++ static av_cold void uninit(AVFilterContext *ctx)
++@@ -242,10 +279,9 @@
++     int c;
++ 
++     for (c = 0; c < s->independent_channels; c++)
++-        if (s->start[c] > INT64_MIN)
+++        if (s->state[c].pending < 0)
++             update(ctx, NULL, 0, c, 0, s->time_base);
++-    av_freep(&s->nb_null_samples);
++-    av_freep(&s->start);
+++    av_freep(&s->state);
++ }
++ 
++ static const AVFilterPad silencedetect_inputs[] = {
+diff --git a/ports/ffmpeg/avfilter/silencedetect/silencedetect.vive b/ports/ffmpeg/avfilter/silencedetect/silencedetect.vive
+new file mode 100644
+index 000000000..060a3348d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/silencedetect/silencedetect.vive
+@@ -0,0 +1,60 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++import ../../../../core/std/byte_ranges.vive
++import ../../../../core/std/signed_arithmetic.vive
++
++# The input is a sign-extended PCM sample. The upper bound is exclusive.
++proc silence_integer_quiet in value:word limit:word quiet?:word ok = quiet err =
++  locals magnitude?:word
++  call i64_magnitude value magnitude ?
++  select.lt quiet magnitude limit 1 0
++  return ok
++end
++
++# Each pending run stores its sample count until it opens. An open run
++# keeps the timestamp, including AV_NOPTS_VALUE, independently of its state.
++proc silence_transition in quiet:word required:word pending:word next?:word event?:word ok = next event err =
++  locals last:word
++  eq quiet 0 -> sound quiet_run
++sound: set next 0
++  select.eq event pending 0xffffffffffffffff 2 0
++  return ok
++quiet_run: eq pending 0xffffffffffffffff -> open threshold
++open: set next pending
++  set event 0
++  return ok
++threshold: eq required 0 -> begin test
++test: sub last required 1
++  lt pending last -> advance begin
++advance: add next pending 1
++  set event 0
++  return ok
++begin: set next 0xffffffffffffffff
++  set event 1
++  return ok
++end
++
++proc silence_extent in samples:word width:word lanes:word size?:word ok = size err =
++  locals stride?:word
++  call byte_extent lanes width 0x7fffffff stride ?
++  call byte_extent samples stride 0x7fffffff size ?
++  return ok
++end
++
++private foreign trusted nounwind proc inspect c ff_vive_silence_inspect in link:word input:word code?:word ok = err = code
++
++# The detector may add metadata in place. Transfer the same frame to the
++# output after inspection, and release the frame if its planes are refused.
++proc silence_frame in link:word input:word output:word code?:word ok link output code err link output
++  locals frame:LinkFrame held:ref<LinkFrame> address?:word
++  call link_adopt_frame input frame ?
++  ref.local held frame
++  call link_frame_address held address -> measure measure
++measure: call inspect link address code else refused
++  drop held
++  call link_send_frame output frame code ?
++  return ok
++refused: drop held
++  call link_drop_frame frame -> done done
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/silencedetect/silencedetect_adapter.h b/ports/ffmpeg/avfilter/silencedetect/silencedetect_adapter.h
+new file mode 100644
+index 000000000..4e8c6f359
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/silencedetect/silencedetect_adapter.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SILENCEDETECT_BODY
++#define VIVE_SILENCEDETECT_BODY <vive_silencedetect.h>
++#endif
++#include VIVE_SILENCEDETECT_BODY
++
++static int measure_frame(AVFilterLink *link, AVFrame *frame);
++
++static inline bool ff_vive_silence_inspect(uint64_t link, uint64_t input, uint64_t *code)
++{
++    int ret = measure_frame((AVFilterLink *)(uintptr_t)link, (AVFrame *)(uintptr_t)input);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
+diff --git a/ports/ffmpeg/avfilter/silencedetect/vive_silencedetect.h b/ports/ffmpeg/avfilter/silencedetect/vive_silencedetect.h
+new file mode 100644
+index 000000000..4f40aaba0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/silencedetect/vive_silencedetect.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SILENCEDETECT_H
++#define VIVE_SILENCEDETECT_H
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_silence_extent(uint64_t, uint64_t, uint64_t, uint64_t *);
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++static inline bool ff_vive_silence_inspect(uint64_t, uint64_t, uint64_t *);
++#else
++bool ff_vive_silence_inspect(uint64_t, uint64_t, uint64_t *);
++bool vive_silence_integer_quiet(uint64_t, uint64_t, uint64_t *);
++bool vive_silence_transition(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_silence_frame(uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif

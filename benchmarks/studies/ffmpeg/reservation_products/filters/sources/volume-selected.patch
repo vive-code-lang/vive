@@ -1,0 +1,74 @@
+diff --git a/ports/ffmpeg/avfilter/volumedetect/volumedetect.vive b/ports/ffmpeg/avfilter/volumedetect/volumedetect.vive
+new file mode 100644
+index 000000000..dd294315d
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/volumedetect/volumedetect.vive
+@@ -0,0 +1,68 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/rounded_division.vive
++
++private proc volume_add in bins:mutbytes big:word bits:word ok = err =
++  locals sample:word index:word slot:word count:word
++  sext sample bits 16
++  add index sample 32768
++  shl slot index 3
++  eq big 0 -> little network
++little: bytes.read count bins slot u64le ?
++  add count count 1
++  bytes.write bins slot u64le count ?
++  return ok
++network: bytes.read count bins slot u64be ?
++  add count count 1
++  bytes.write bins slot u64be count ?
++  return ok
++end
++
++# Each signed PCM sample selects one of 65536 bins, in native byte order.
++# A word contains two PCM samples. Either update order gives the same histogram.
++proc volume_count in samples:bytes bins:mutbytes big:word ok = err =
++  locals length:word capacity:word odd:word pairs:word i:word at:word data?:word high:word
++  bytes.len length samples
++  bytes.len capacity bins
++  le 524288 capacity ?
++  and odd length 1
++  eq odd 0 ?
++  shr pairs length 2
++  set i 0
++loop: lt i pairs else tail
++  shl at i 2
++  call read_u32_order samples at big data ?
++  call volume_add bins big data ?
++  shr high data 16
++  call volume_add bins big high ?
++  drop data
++  add i i 1
++  jump loop
++tail: shl at pairs 2
++  eq at length -> done last
++last: call read_u16_order samples at big data ?
++  call volume_add bins big data ?
++done: return ok
++end
++
++proc volume_mean in power:word samples:word mean?:word ok = mean err =
++  call u64_div_round power samples mean ?
++  return ok
++end
++
++private foreign trusted nounwind proc count c ff_vive_volume_count_frame in link:word input:word code?:word ok = err = code
++
++proc volume_frame in link:word input:word output:word code?:word ok link output code err link output
++  locals frame:LinkFrame held:ref<LinkFrame> address?:word
++  call link_adopt_frame input frame ?
++  ref.local held frame
++  call link_frame_address held address -> measure measure
++measure: call count link address code else refused
++  drop held
++  call link_send_frame output frame code ?
++  return ok
++refused: drop held
++  call link_drop_frame frame -> done done
++done: return ok
++end

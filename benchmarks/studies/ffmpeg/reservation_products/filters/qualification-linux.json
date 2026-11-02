@@ -1,0 +1,292 @@
+{
+  "worker": "vive-products-history-nov02-0",
+  "machine": "x86_64",
+  "system": "Linux",
+  "cpu": 80,
+  "sibling_cpu": 81,
+  "suite_checkout_context": "7cfc5a6b5de5925941700a5becb7a57c0c3cb7c3",
+  "scope": "Unpublished receiver overlay on the named public checkout context. Within each source origin, all actors use the same static upstream FFmpeg 8.1.1 SDK and Clang 18. Git uses the full Git-tag stock build and official uses the full GPL-enabled release build. Guest counts are Valgrind Ir in the named or marked region.",
+  "rounds": 3,
+  "warmups": 1,
+  "cohorts": {
+    "blackframe-official": {
+      "jobs": 6,
+      "timed_processes": 54
+    },
+    "color-filters-git": {
+      "jobs": 12,
+      "timed_processes": 108
+    },
+    "color-filters-official": {
+      "jobs": 12,
+      "timed_processes": 108
+    },
+    "frame-metadata-git": {
+      "jobs": 12,
+      "timed_processes": 129
+    },
+    "silencedetect-git": {
+      "jobs": 13,
+      "timed_processes": 189
+    },
+    "silencedetect-official": {
+      "jobs": 13,
+      "timed_processes": 189
+    },
+    "volumedetect-git": {
+      "jobs": 27,
+      "timed_processes": 396
+    },
+    "volumedetect-official": {
+      "jobs": 27,
+      "timed_processes": 396
+    }
+  },
+  "source_host_artifact": "/tmp/vive-reservation-filters-1033/ffmpeg-reservation-filters-first-five-linux.tar.gz",
+  "archive_members": 107,
+  "distinct_complete_qualification_witnesses": 89,
+  "representatives": [
+    {
+      "job": "git-colorkey-rgba-slice",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 3,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 1518500.0,
+        "prior": 2683205.3333333335,
+        "selected": 1776833.3333333333
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.7580057073866755,
+        "selected": 1.166708594007244
+      }
+    },
+    {
+      "job": "official-colorkey-rgba-slice",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 3,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 1516386.0,
+        "prior": 2672408.0,
+        "selected": 1782291.0
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.7623533849560733,
+        "selected": 1.1758866477285848
+      }
+    },
+    {
+      "job": "git-colorkey-rgba64le-slice",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 3,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 1526309.3333333333,
+        "prior": 2770248.0,
+        "selected": 2168246.6666666665
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.8041454046412841,
+        "selected": 1.4062140745606833
+      }
+    },
+    {
+      "job": "official-colorkey-rgba64le-slice",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 3,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 1518076.6666666667,
+        "prior": 2684332.0,
+        "selected": 2108685.0
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.7682453455359084,
+        "selected": 1.3890358787179833
+      }
+    },
+    {
+      "job": "git-colorkey-rgba-cli",
+      "metric": "wall_ns",
+      "units_per_operation_sample": 1,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 51253106.0,
+        "prior": 66291057.0,
+        "selected": 53030228.0
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.3066070132394632,
+        "selected": 1.0230438131886095
+      }
+    },
+    {
+      "job": "official-colorkey-rgba-cli",
+      "metric": "wall_ns",
+      "units_per_operation_sample": 1,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 50405238.0,
+        "prior": 65848053.0,
+        "selected": 53332819.0
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.3063732185928771,
+        "selected": 1.0580808883394222
+      }
+    },
+    {
+      "job": "git-fltp-10-1-2048",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 64,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 55037.5234375,
+        "prior": 61589.4609375,
+        "adjacent": 54632.8125,
+        "increment": 61895.2734375,
+        "selected": 54486.140625
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.123700123339148,
+        "adjacent": 0.992646636108916,
+        "increment": 1.1159742862930304,
+        "selected": 0.9899816928876507
+      }
+    },
+    {
+      "job": "official-fltp-10-1-2048",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 64,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 54303.578125,
+        "prior": 61730.6328125,
+        "adjacent": 54447.3046875,
+        "increment": 61673.0859375,
+        "selected": 54682.984375
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.1388434348680407,
+        "adjacent": 1.0027509025812698,
+        "increment": 1.1357094332814741,
+        "selected": 1.0103225966626577
+      }
+    },
+    {
+      "job": "git-ir-fltp-10-1-2048",
+      "metric": "guest_instructions",
+      "units_per_operation_sample": 1,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 7796771.0,
+        "prior": 11139091.0,
+        "adjacent": 8145771.0,
+        "increment": 11136241.0,
+        "selected": 8135821.0
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.4286800266417983,
+        "adjacent": 1.0447621201135702,
+        "increment": 1.428314490703908,
+        "selected": 1.04348595078655
+      }
+    },
+    {
+      "job": "git-confirm-s16-2-0-2048",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 64,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 2268.328125,
+        "prior": 2686.5625,
+        "selected": 2314.8125
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 1.1843800155676332,
+        "selected": 1.0447997398514985
+      }
+    },
+    {
+      "job": "git-ir-s16-2-0-2048",
+      "metric": "guest_instructions",
+      "units_per_operation_sample": 1,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 180048.0,
+        "prior": 405476.0,
+        "signed-index": 323596.0,
+        "selected": 262316.0
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "prior": 2.2520438994046033,
+        "signed-index": 1.7972762818803873,
+        "selected": 1.4569225984181995
+      }
+    },
+    {
+      "job": "official-319x181-0-32",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 50,
+      "reference": "stock",
+      "median_per_unit": {
+        "stock": 6584.41,
+        "native": 6319.93,
+        "selected": 6335.99
+      },
+      "paired_median_ratio": {
+        "stock": 1.0,
+        "native": 0.9724175626703405,
+        "selected": 0.9622714867391308
+      }
+    },
+    {
+      "job": "git-prefix-3-of-65539",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 256,
+      "reference": "native",
+      "median_per_unit": {
+        "native": 2781.0859375,
+        "selected": 3258.625,
+        "bounded": 2787.8203125,
+        "wide": 2789.93359375
+      },
+      "paired_median_ratio": {
+        "native": 1.0,
+        "selected": 1.1720832730343347,
+        "bounded": 1.0021869267569155,
+        "wide": 1.0031813674402141
+      }
+    },
+    {
+      "job": "git-prefix-4096",
+      "metric": "operation_ns",
+      "units_per_operation_sample": 256,
+      "reference": "native",
+      "median_per_unit": {
+        "native": 585.83203125,
+        "selected": 798.15234375,
+        "bounded": 875.09375,
+        "wide": 798.06640625
+      },
+      "paired_median_ratio": {
+        "native": 1.0,
+        "selected": 1.358657891753849,
+        "bounded": 1.480647722496147,
+        "wide": 1.3600114687310383
+      }
+    }
+  ]
+}

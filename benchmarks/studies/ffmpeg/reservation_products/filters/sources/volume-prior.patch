@@ -1,0 +1,376 @@
+diff --git a/ports/ffmpeg/avfilter/volumedetect/build.py b/ports/ffmpeg/avfilter/volumedetect/build.py
+new file mode 100644
+index 000000000..a27f9e15f
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/volumedetect/build.py
+@@ -0,0 +1,9 @@
++"""Build the checked FFmpeg volume histogram and frame transfer."""
++from pathlib import Path
++from avfilter.flow.provider import link_library
++
++SOURCE = Path(__file__).with_name('volumedetect.vive')
++
++def library(out, native, cc, runtime):
++    local = ('volume_count', 'volume_frame')
++    return link_library(out, native, cc, runtime, SOURCE, local, ('volume_mean', *local), frames=True)
+diff --git a/ports/ffmpeg/avfilter/volumedetect/ffmpeg.patch b/ports/ffmpeg/avfilter/volumedetect/ffmpeg.patch
+new file mode 100644
+index 000000000..8ea010d26
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/volumedetect/ffmpeg.patch
+@@ -0,0 +1,75 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-volumedetect    use checked PCM volume histogram [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_volumedetect"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_volumedetect && { require libvive_volumedetect vive_volumedetect.h vive_volume_mean -lvive_volumedetect;
+++                          avfilter_extralibs="$avfilter_extralibs libvive_volumedetect_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/af_volumedetect.c
+++++ b/libavfilter/af_volumedetect.c
++@@ -34,6 +34,10 @@
++     uint64_t histogram[0x10001];
++ } VolDetectContext;
++ 
+++#if CONFIG_LIBVIVE_VOLUMEDETECT
+++#include <volumedetect_adapter.h>
+++#endif
+++
++ static int count_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
++     VolDetectContext *vd = inlink->dst->priv;
++@@ -51,27 +55,45 @@
++         if (!ff_audio_plane_covers(frame, plane, bytes))
++             return AVERROR(EINVAL);
++     for (int plane = 0; plane < planes; plane++) {
+++#if CONFIG_LIBVIVE_VOLUMEDETECT
+++        if (!vive_volume_count(frame->extended_data[plane], bytes, (uint8_t *)vd->histogram,
+++                               sizeof(vd->histogram), HAVE_BIGENDIAN))
+++            return AVERROR(EINVAL);
+++#else
++         const int16_t *pcm = (const int16_t *)frame->extended_data[plane];
++         for (int i = 0; i < count; i++)
++             vd->histogram[pcm[i] + 0x8000]++;
+++#endif
++     }
++     return 0;
++ }
++ 
++ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
+++#if CONFIG_LIBVIVE_VOLUMEDETECT
+++    uint64_t code;
+++    return vive_volume_frame((uintptr_t)inlink, (uintptr_t)frame, (uintptr_t)inlink->dst->outputs[0], &code)
+++           ? (int)(int64_t)code : AVERROR_BUG;
+++#else
++     int ret = count_frame(inlink, frame);
++     if (ret < 0) {
++         av_frame_free(&frame);
++         return ret;
++     }
++     return ff_filter_frame(inlink->dst->outputs[0], frame);
+++#endif
++ }
++ 
++ static uint64_t rounded_mean(uint64_t power, uint64_t samples)
++ {
+++#if CONFIG_LIBVIVE_VOLUMEDETECT
+++    uint64_t mean;
+++    vive_volume_mean(power, samples, &mean);
+++    return mean;
+++#else
++     uint64_t remainder = power % samples;
++     return power / samples + (remainder >= samples - remainder);
+++#endif
++ }
++ 
++ #define MAX_DB 91
+diff --git a/ports/ffmpeg/avfilter/volumedetect/native.patch b/ports/ffmpeg/avfilter/volumedetect/native.patch
+new file mode 100644
+index 000000000..969de8d87
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/volumedetect/native.patch
+@@ -0,0 +1,99 @@
++--- a/libavfilter/af_volumedetect.c
+++++ b/libavfilter/af_volumedetect.c
++@@ -20,6 +20,7 @@
++ 
++ #include "libavutil/channel_layout.h"
++ #include "libavutil/avassert.h"
+++#include "libavutil/audio_frame_range.h"
++ #include "audio.h"
++ #include "avfilter.h"
++ #include "filters.h"
++@@ -33,27 +34,44 @@
++     uint64_t histogram[0x10001];
++ } VolDetectContext;
++ 
++-static int filter_frame(AVFilterLink *inlink, AVFrame *samples)
+++static int count_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
++-    AVFilterContext *ctx = inlink->dst;
++-    VolDetectContext *vd = ctx->priv;
++-    int nb_samples  = samples->nb_samples;
++-    int nb_channels = samples->ch_layout.nb_channels;
++-    int nb_planes   = nb_channels;
++-    int plane, i;
++-    int16_t *pcm;
++-
++-    if (!av_sample_fmt_is_planar(samples->format)) {
++-        nb_samples *= nb_channels;
++-        nb_planes = 1;
++-    }
++-    for (plane = 0; plane < nb_planes; plane++) {
++-        pcm = (int16_t *)samples->extended_data[plane];
++-        for (i = 0; i < nb_samples; i++)
+++    VolDetectContext *vd = inlink->dst->priv;
+++    int channels = inlink->ch_layout.nb_channels;
+++    int planar = av_sample_fmt_is_planar(inlink->format);
+++    int planes = planar ? channels : 1;
+++    int stride = planar ? 1 : channels;
+++    if (frame->format != inlink->format || frame->ch_layout.nb_channels != channels ||
+++        frame->nb_samples < 0 || frame->nb_samples > INT_MAX / 2 / stride ||
+++        !frame->extended_data || (planes > AV_NUM_DATA_POINTERS && frame->extended_data == frame->data))
+++        return AVERROR(EINVAL);
+++    int count = frame->nb_samples * stride;
+++    size_t bytes = (size_t)count * sizeof(int16_t);
+++    for (int plane = 0; plane < planes; plane++)
+++        if (!ff_audio_plane_covers(frame, plane, bytes))
+++            return AVERROR(EINVAL);
+++    for (int plane = 0; plane < planes; plane++) {
+++        const int16_t *pcm = (const int16_t *)frame->extended_data[plane];
+++        for (int i = 0; i < count; i++)
++             vd->histogram[pcm[i] + 0x8000]++;
++     }
+++    return 0;
+++}
++ 
++-    return ff_filter_frame(inlink->dst->outputs[0], samples);
+++static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
+++{
+++    int ret = count_frame(inlink, frame);
+++    if (ret < 0) {
+++        av_frame_free(&frame);
+++        return ret;
+++    }
+++    return ff_filter_frame(inlink->dst->outputs[0], frame);
+++}
+++
+++static uint64_t rounded_mean(uint64_t power, uint64_t samples)
+++{
+++    uint64_t remainder = power % samples;
+++    return power / samples + (remainder >= samples - remainder);
++ }
++ 
++ #define MAX_DB 91
++@@ -75,7 +93,7 @@
++ 
++     for (i = 0; i < 0x10000; i++)
++         nb_samples += vd->histogram[i];
++-    av_log(ctx, AV_LOG_INFO, "n_samples: %"PRId64"\n", nb_samples);
+++    av_log(ctx, AV_LOG_INFO, "n_samples: %"PRIu64"\n", nb_samples);
++     if (!nb_samples)
++         return;
++ 
++@@ -90,7 +108,7 @@
++     }
++     if (!nb_samples_shift)
++         return;
++-    power = (power + nb_samples_shift / 2) / nb_samples_shift;
+++    power = rounded_mean(power, nb_samples_shift);
++     av_assert0(power <= 0x8000 * 0x8000);
++     av_log(ctx, AV_LOG_INFO, "mean_volume: %.1f dB\n", -logdb(power));
++ 
++@@ -104,7 +122,7 @@
++         histdb[(int)logdb((i - 0x8000) * (i - 0x8000))] += vd->histogram[i];
++     for (i = 0; i <= MAX_DB && !histdb[i]; i++);
++     for (; i <= MAX_DB && sum < nb_samples / 1000; i++) {
++-        av_log(ctx, AV_LOG_INFO, "histogram_%ddb: %"PRId64"\n", i, histdb[i]);
+++        av_log(ctx, AV_LOG_INFO, "histogram_%ddb: %"PRIu64"\n", i, histdb[i]);
++         sum += histdb[i];
++     }
++ }
+diff --git a/ports/ffmpeg/avfilter/volumedetect/vive_volumedetect.h b/ports/ffmpeg/avfilter/volumedetect/vive_volumedetect.h
+new file mode 100644
+index 000000000..825875a3b
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/volumedetect/vive_volumedetect.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_VOLUMEDETECT_H
++#define VIVE_VOLUMEDETECT_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_volume_mean(uint64_t, uint64_t, uint64_t *);
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_link_frames.h>
++static inline bool ff_vive_volume_count_frame(uint64_t, uint64_t, uint64_t *);
++#else
++bool ff_vive_volume_count_frame(uint64_t, uint64_t, uint64_t *);
++bool vive_volume_count(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
++bool vive_volume_frame(uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/volumedetect/volumedetect.vive b/ports/ffmpeg/avfilter/volumedetect/volumedetect.vive
+new file mode 100644
+index 000000000..4e74c357e
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/volumedetect/volumedetect.vive
+@@ -0,0 +1,52 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../flow/link_frames.vive
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/rounded_division.vive
++
++# Each signed PCM sample selects one of 65536 bins, in native byte order.
++proc volume_count in samples:bytes bins:mutbytes big:word ok = err =
++  locals length:word capacity:word odd:word at:word bits?:word index:word slot:word count:word
++  bytes.len length samples
++  bytes.len capacity bins
++  le 524288 capacity ?
++  and odd length 1
++  eq odd 0 ?
++  set at 0
++loop: lt at length else done
++  call read_u16_order samples at big bits ?
++  xor index bits 32768
++  shl slot index 3
++  eq big 0 -> little network
++little: bytes.read count bins slot u64le ?
++  add count count 1
++  bytes.write bins slot u64le count ?
++  jump next
++network: bytes.read count bins slot u64be ?
++  add count count 1
++  bytes.write bins slot u64be count ?
++next: drop bits
++  add at at 2
++  jump loop
++done: return ok
++end
++
++proc volume_mean in power:word samples:word mean?:word ok = mean err =
++  call u64_div_round power samples mean ?
++  return ok
++end
++
++private foreign trusted nounwind proc count c ff_vive_volume_count_frame in link:word input:word code?:word ok = err = code
++
++proc volume_frame in link:word input:word output:word code?:word ok link output code err link output
++  locals frame:LinkFrame held:ref<LinkFrame> address?:word
++  call link_adopt_frame input frame ?
++  ref.local held frame
++  call link_frame_address held address -> measure measure
++measure: call count link address code else refused
++  drop held
++  call link_send_frame output frame code ?
++  return ok
++refused: drop held
++  call link_drop_frame frame -> done done
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/volumedetect/volumedetect_adapter.h b/ports/ffmpeg/avfilter/volumedetect/volumedetect_adapter.h
+new file mode 100644
+index 000000000..b0ff055da
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/volumedetect/volumedetect_adapter.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_VOLUMEDETECT_BODY
++#define VIVE_VOLUMEDETECT_BODY <vive_volumedetect.h>
++#endif
++#include VIVE_VOLUMEDETECT_BODY
++
++static int count_frame(AVFilterLink *link, AVFrame *frame);
++
++static inline bool ff_vive_volume_count_frame(uint64_t link, uint64_t input, uint64_t *code)
++{
++    int ret = count_frame((AVFilterLink *)(uintptr_t)link, (AVFrame *)(uintptr_t)input);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..ed9bee7d1 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -40,6 +42,14 @@ network: bytes.read value src offset u16be ?
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -72,9 +82,23 @@ proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
++  call write_u16_order dst offset big bits ?
++  return ok
++end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
+   eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
++little: bytes.write dst offset u64le value ?
+   return ok
+-network: bytes.write dst offset u16be bits ?
++network: bytes.write dst offset u64be value ?
+   return ok
+ end
+diff --git a/core/std/rounded_division.vive b/core/std/rounded_division.vive
+new file mode 100644
+index 000000000..86cd2c6cf
+--- /dev/null
++++ b/core/std/rounded_division.vive
+@@ -0,0 +1,13 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Divide unsigned words and round to nearest, with halves going upward.
++# Comparing the two distances avoids overflowing even at the top of a word.
++proc u64_div_round in numerator:word denominator:word result?:word ok = result err =
++  locals quotient:word remainder:word distance:word up:word
++  divmod quotient remainder numerator denominator ?
++  sub distance denominator remainder
++  select.lt up remainder distance 0 1
++  add result quotient up
++  return ok
++end
