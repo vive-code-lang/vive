@@ -1,0 +1,73 @@
+{
+  "id": "sunrast",
+  "title": "Sun Raster registered codec and complete FFmpeg transcodes",
+  "port": "sunrast",
+  "original_core": "29176212064cd86d664c2aeecfbbbe8a110623db",
+  "upstream": "FFmpeg 8.1.1",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "8d27408d4d1f744c4c1203b53a5742f09b6d061d",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/values.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/byte_search.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avutil/overlap_view.h",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/sunrast/README.md",
+        "ports/ffmpeg/sunrast/build.py",
+        "ports/ffmpeg/sunrast/decode.h",
+        "ports/ffmpeg/sunrast/decode.vive",
+        "ports/ffmpeg/sunrast/encode.h",
+        "ports/ffmpeg/sunrast/encode.vive",
+        "ports/ffmpeg/sunrast/ffmpeg.patch",
+        "ports/ffmpeg/sunrast/header.vive",
+        "ports/ffmpeg/sunrast/native-fixes.patch",
+        "ports/ffmpeg/sunrast/pixels.vive",
+        "ports/ffmpeg/sunrast/sunrast_vive.h",
+        "ports/ffmpeg/sunrast/view.h"
+      ],
+      "directory": "source"
+    }
+  },
+  "arms": {
+    "repaired": "repaired/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "scope": "Encode or decode resident frames 24 times, then transcode seven original Sun Raster images from a file or pipe.",
+  "fixtures": {
+    "lena-1bit-raw.sun": "https://fate-suite.ffmpeg.org/sunraster/lena-1bit-raw.sun",
+    "lena-1bit-rle.sun": "https://fate-suite.ffmpeg.org/sunraster/lena-1bit-rle.sun",
+    "lena-8bit-raw.sun": "https://fate-suite.ffmpeg.org/sunraster/lena-8bit-raw.sun",
+    "lena-8bit-rle.sun": "https://fate-suite.ffmpeg.org/sunraster/lena-8bit-rle.sun",
+    "lena-24bit-raw.sun": "https://fate-suite.ffmpeg.org/sunraster/lena-24bit-raw.sun",
+    "lena-24bit-rle.sun": "https://fate-suite.ffmpeg.org/sunraster/lena-24bit-rle.sun",
+    "gray.ras": "https://fate-suite.ffmpeg.org/sunraster/gray.ras"
+  },
+  "configure": [
+    "--disable-autodetect",
+    "--disable-everything",
+    "--disable-debug",
+    "--disable-doc",
+    "--disable-ffplay",
+    "--enable-pic",
+    "--enable-protocol=file,pipe",
+    "--enable-demuxer=image2,image2pipe,rawvideo,mov,avi",
+    "--enable-muxer=image2,image2pipe,rawvideo,framecrc,framemd5,null,crc",
+    "--enable-decoder=sunrast,rawvideo,pgmyuv",
+    "--enable-encoder=sunrast,rawvideo,pgmyuv",
+    "--enable-filter=scale,format,setpts"
+  ],
+  "feature": "--enable-libvive-sunrast",
+  "header": "sunrast_vive.h"
+}

@@ -74,5 +74,81 @@
         "port-sgi-repeat"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-sunrast",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/sunrast/study.json",
+    "title": "Sun Raster registered codec and complete FFmpeg transcodes",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered frames",
+      "complete active pixel or packet equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/sunrast/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/build.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/archive.py",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/sunrast.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/issuers/sources.json"
+    ],
+    "cases": [],
+    "scope": "Encode or decode resident frames 24 times, then transcode seven original Sun Raster images from a file or pipe.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0, Clang 18, GNU binutils and pkg-config",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build sunrast --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-sunrast"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-sunrast-literals",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/sunrast-literals/study.json",
+    "title": "Sun Raster literal and repeat encoder controls",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered frames",
+      "complete active pixel or packet equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/sunrast-literals/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/variant_receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/variant_build.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/archive.py",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/sunrast-literals.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/issuers/sources.json"
+    ],
+    "cases": [],
+    "scope": "64 encoded frames per selected arm in one executable, including escape and repeat boundaries. Normal selected Sun Raster registers and seven-image file/pipe transcodes. Pristine, repaired and checked products separately decode each FATE input 32 times.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0, Clang 18, GNU binutils and pkg-config",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build sunrast-literals --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-sunrast-literals"
+      ]
+    }
   }
 ]

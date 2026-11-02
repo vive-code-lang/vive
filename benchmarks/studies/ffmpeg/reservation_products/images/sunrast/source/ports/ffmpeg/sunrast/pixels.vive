@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+import ../../../core/std/byte_search.vive
+
+# A palettized 1/4-bit row expands only to its declared pixel width.
+proc sun_index_byte in dst:mutbytes index:word value:word depth:word ok = err =
+  locals bits:word pixel:word stop:word mask:word shift:word v:word w:word
+  select.eq bits depth 1 8 2
+  select.eq mask depth 1 1 15
+  mul pixel index bits
+  bytes.len w dst
+  add stop pixel bits
+  select.lt stop stop w stop w
+  set shift 8
+next: eq pixel stop -> done put
+put: sub shift shift depth
+  shr v value shift
+  and v v mask
+  bytes.store dst pixel v ?
+  add pixel pixel 1
+  jump next
+done: return ok
+end
+
+proc sun_literals in src:bytes dst:mutbytes col:word len:word expand:word ok = err =
+  locals n:word room:word i:word index:word value:word copied?:word
+  lt col len else done
+  bytes.len n src
+  sub room len col
+  select.lt n n room n room
+  eq expand 0 -> copy init
+copy: call byte_copy_bulk src[0,n] dst[col,n] copied ?
+  return ok
+init: set i 0
+next: eq i n -> done extract
+extract: bytes.load value src i ?
+  add index col i
+  call sun_index_byte dst index value expand ?
+  add i i 1
+  jump next
+done: return ok
+end
+
+proc sun_repeats in dst:mutbytes col:word len:word expand:word n:word value:word ok = err =
+  locals room:word stop:word count:word at:word
+  lt col len else done
+  sub room len col
+  select.lt count n room n room
+  eq expand 0 -> fill indexed
+fill: call byte_fill dst col count value ?
+  return ok
+indexed: add stop col count
+  set at col
+next: eq at stop -> done one
+one: call sun_index_byte dst at value expand ?
+  add at at 1
+  jump next
+done: return ok
+end
+
+# Counts include the odd-byte file pad; that byte never becomes an image pixel.
+proc sun_decode_row in src:bytes dst:mutbytes at:word held:word seed:word len:word pitch:word expand:word rle:word next?:word left?:word value?:word ok = next left value err =
+  locals size:word col:word limit:word other:word n?:word take:word tag:word
+  stage results
+  bytes.len size src
+  set next at
+  set left held
+  set value seed
+  eq rle 0 -> raw init
+raw: call sun_literals src[at,pitch] dst 0 len expand ?
+  add next at pitch
+  return ok
+init: set col 0
+loop: eq col pitch -> done check
+check: sub limit pitch col
+  eq left 0 -> literals repeat
+literals: lt next size ?
+  sub other size next
+  select.lt limit limit other limit other
+  call byte_find src[next,limit] 0 128 n ?
+  eq n 0 -> trigger copy
+copy: call sun_literals src[next,n] dst col len expand ?
+  add col col n
+  add next next n
+  drop n
+  jump loop
+trigger: drop n
+  add next next 1
+  bytes.load tag src next ?
+  add next next 1
+  set value 128
+  add left tag 1
+  eq tag 0 -> loop seed_byte
+seed_byte: bytes.load value src next ?
+  add next next 1
+  jump loop
+repeat: select.lt take left limit left limit
+  call sun_repeats dst col len expand take value ?
+  sub left left take
+  add col col take
+  jump loop
+done: return ok
+end
+
+proc sun_token in dst:mutbytes at:word value:word run:word next?:word ok = next err =
+  locals tag:word
+  stage results
+  set next at
+  lt 2 run -> encoded check
+check: eq value 128 -> encoded duplicate
+duplicate: bytes.store dst next value ?
+  add next next 1
+  eq run 1 -> done twice
+twice: bytes.store dst next value ?
+  add next next 1
+  return ok
+encoded: bytes.store dst next 128 ?
+  add next next 1
+  sub tag run 1
+  bytes.store dst next tag ?
+  add next next 1
+  eq tag 0 -> done payload
+payload: bytes.store dst next value ?
+  add next next 1
+done: return ok
+end
+
+# Keep the pending run between rows. The RLE writer repeats the last byte
+# into the file pad, whereas the raw writer emits a zero.
+proc sun_encode_row in src:bytes dst:mutbytes at:word value:word run:word rle:word next?:word saved?:word held?:word ok = next saved held err =
+  locals len:word pad:word pitch:word i:word byte:word k?:word last:word copied?:word
+  stage results
+  bytes.len len src
+  and pad len 1
+  add pitch len pad
+  set next at
+  set held run
+  set saved value
+  eq rle 0 -> raw init
+raw: call byte_copy_bulk src dst[next,len] copied ?
+  add next next len
+  eq pad 0 -> done zero
+zero: bytes.store dst next 0 ?
+  add next next 1
+  return ok
+init: set i 0
+  sub last len 1
+loop: eq i pitch -> done read
+read: select.lt byte i len i last
+  bytes.load byte src byte ?
+  eq held 0 -> begin compare
+compare: eq saved byte -> length emit
+length: lt held 256 -> count emit
+emit: call sun_token dst next saved held k ?
+  set next k
+  drop k
+begin: set saved byte
+  set held 0
+count: add held held 1
+  add i i 1
+  jump loop
+done: return ok
+end
