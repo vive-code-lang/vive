@@ -13,7 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from benchmarks.studies.research import arithmetic, bend, forms, layout, paired, private_names, reference, schedule
+from benchmarks.studies.research import arithmetic, backptr_export, bend, forms, layout, paired, pcm_exports, private_names, reference, schedule
 from benchmarks.measure import host
 
 STUDIES = {
@@ -30,6 +30,8 @@ STUDIES = {
     "word-or-form": forms.word_or,
     "fork-protocol-size": forms.fork_protocol,
     "private-proc-compile": private_names.run,
+    "backptr-export": backptr_export.run,
+    "pcm-layout-exports": pcm_exports.run,
     "bend-erasure": bend.run,
 }
 
@@ -54,7 +56,8 @@ def main():
         args.samples, args.rows, args.layouts = 1, 32, 2
     if min(args.samples, args.rows, args.layouts) < 1:
         parser.error("samples, rows and layouts must be positive")
-    if args.before_core and args.study not in {"reference-calls", "reference-dispose", "scalar-input-compile", "private-proc-compile"}:
+    paired_studies = {"reference-calls", "reference-dispose", "scalar-input-compile", "private-proc-compile"}
+    if args.before_core and args.study not in paired_studies | {"backptr-export", "pcm-layout-exports"}:
         parser.error("--before-core applies to the compiled Core reference and emission studies")
     if (args.emit_only or args.fork_units) and args.study != "fork-protocol-size":
         parser.error("--emit-only and --fork-units apply to the fork protocol study")
@@ -78,7 +81,7 @@ def main():
                       host=host(None),
                       python=platform.python_version(), tool_versions=versions, check_only=args.check_only,
                       suite_revision=subprocess.check_output(["git", "-C", ROOT, "rev-parse", "HEAD"], text=True).strip(),
-                      result=(paired.run if args.before_core else STUDIES[args.study])(out, args))
+                      result=(paired.run if args.before_core and args.study in paired_studies else STUDIES[args.study])(out, args))
         text = json.dumps(report, indent=2)
         if args.artifacts:
             (out / "report.json").write_text(text + "\n")

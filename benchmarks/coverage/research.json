@@ -433,5 +433,84 @@
       "Node with TypeScript stripping",
       "clang"
     ]
+  },
+  {
+    "id": "core-backptr-export",
+    "source": "ports/ffmpeg/avutil/backptr/measure.py",
+    "title": "Fresh backpointer and adjacent-swap exports, one-line edit and disjointness diagnostics",
+    "metrics": [
+      "wall_ms",
+      "cpu_ms",
+      "peak_rss_bytes",
+      "emitted_c_bytes",
+      "source_lines",
+      "source_bytes",
+      "source_tokens",
+      "diagnostic_bytes",
+      "diagnostic_tokens"
+    ],
+    "evidence": [
+      "ports/ffmpeg/avutil/backptr/controls.vive",
+      "ports/ffmpeg/avutil/backptr/backptr.vive",
+      "core/bench/byte-windows/split-at.vive",
+      "ports/ffmpeg/avutil/backptr/results/first-summary.json",
+      "ports/ffmpeg/avutil/backptr/results/summary.json",
+      "ports/ffmpeg/avutil/backptr/results/edit.jsonl.gz",
+      "ports/ffmpeg/avutil/backptr/results/authoring.json"
+    ],
+    "cases": [],
+    "scope": "Runs both original controls in fresh nativeC processes and repeats the historical edit command with a documented one-line cursor edit. Checks accepted adjacent windows and the overlapping-window refusal with the selected vive checker, and recounts six retained source forms and all six archived diagnostic strings with o200k_base and cl100k_base. The original edit payload and the two short draft source forms were not retained.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "backptr-export"
+      ]
+    },
+    "requires": [
+      "compiled Core nativeC and vive",
+      "tiktoken with o200k_base and cl100k_base"
+    ]
+  },
+  {
+    "id": "core-pcm-layout-exports",
+    "source": "ports/ffmpeg/pcm/layouts.py",
+    "title": "PCM fixed and named-layout compiler exports and shared bit-reversal sizes",
+    "metrics": [
+      "wall_ns_21_fresh_exports",
+      "generated_c_bytes",
+      "object_file_bytes",
+      "identical_c_exports",
+      "identical_objects",
+      "o200k_base_tokens",
+      "cl100k_base_tokens"
+    ],
+    "evidence": [
+      "ports/ffmpeg/pcm/layout-results.json",
+      "ports/ffmpeg/pcm/bit_reverse.py",
+      "ports/ffmpeg/pcm/bit-reverse-results.json",
+      "78e39b8c:ports/ffmpeg/pcm/linear.vive",
+      "f623f4497:ports/ffmpeg/pcm/linear.vive",
+      "f623f4497:core/std/byte_layouts.vive",
+      "758fb299:ports/ffmpeg/pcm/special/samples.vive",
+      "089c77bda:core/std/bit_reverse.vive"
+    ],
+    "cases": [],
+    "scope": "Executes the original 21 fresh compiler exports for explicit maps and the four named layout sets. A second issuer adds the historical fixed versus new-fixed comparison. Measures output bytes and tokens outside the timed process group, exercises accepted, empty and refused map calls, and compares the two original producer forms for all 18 bit-reversal exports.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "pcm-layout-exports"
+      ]
+    },
+    "requires": [
+      "compiled Core nativeC and matching runtime headers",
+      "Clang",
+      "Git history containing the four public source revisions",
+      "tiktoken with o200k_base and cl100k_base"
+    ]
   }
 ]
