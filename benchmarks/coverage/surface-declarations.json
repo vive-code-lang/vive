@@ -5,7 +5,8 @@
     "title": "Public declarations, Surface provider snapshots and exact source queries",
     "metrics": [
       "fresh process wall time",
-      "child peak RSS",
+      "Python-launched child peak RSS",
+      "native-launched child peak RSS control",
       "stdout bytes",
       "declaration executable file bytes"
     ],
@@ -17,10 +18,11 @@
       "08fdd9a27:surface/tools/provider_sources.lean",
       "08fdd9a27:surface/bench/provider_queries.py",
       "benchmarks/studies/surface/declarations/README.md",
-      "benchmarks/studies/surface/declarations/qualification.json.gz"
+      "benchmarks/studies/surface/declarations/qualification.json.gz",
+      "benchmarks/studies/surface/declarations/rss-control.json.gz"
     ],
     "cases": [],
-    "scope": "Two genuine providers compare the parent and candidate ordinary Core declaration query, then compare Surface's interpreted Lean snapshot and source adapters with the candidate's compiled CLI modes. The fast replay runs 12 processes. The original 12-block schedule runs 144, checks complete output within each operation and observes each child's peak RSS.",
+    "scope": "Two genuine providers compare the parent and candidate ordinary Core declaration query, then compare Surface's interpreted Lean snapshot and source adapters with the candidate's compiled CLI modes. The fast replay runs 12 processes. The original 12-block schedule runs 144, checks complete output within each operation and observes each child's peak RSS. The optional RSS control grades all twelve clients from a small native launcher and varies the Python launcher memory for the same two compiled cursor queries.",
     "replay": {
       "cwd": ".",
       "argv": [

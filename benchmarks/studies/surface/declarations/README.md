@@ -20,6 +20,12 @@ The original and fresh runs each contain 144 observations. Entries below are med
 | Snapshot, Surface adapter → compiled CLI | 257.59 → 5.67 | 224.25 → 5.01 | 266.57 → 6.22 | 214.25 → 4.91 |
 | Sources, Surface adapter → compiled CLI | 230.69 → 5.31 | 195.12 → 4.24 | 231.58 → 5.23 | 184.80 → 4.19 |
 
-On the fresh Xeon Platinum 8573C run, the interpreted clients used 418–450 MiB peak RSS. The compiled clients used 18 MiB. Both Core modes and both Surface adapters returned the exact public interface or loaded file bytes requested.
+On the fresh Xeon Platinum 8573C run, the historical Python `wait4` observer reported 418–450 MiB peak RSS for the interpreted clients and 18 MiB for the compiled clients. Both Core modes and both Surface adapters returned the exact public interface or loaded file bytes requested.
 
 The original Linux executable grew from 30,338,424 to 30,373,792 bytes. The fresh source build grew from 30,603,472 to 30,637,512 bytes. The original ELF files were unavailable for a byte-level comparison. [Individual observations and source qualification](qualification.json.gz)
+
+## Resident memory control
+
+Run `./benchmarks/bench study surface-declaration-snapshot -- --rss-control --output rss.json` to repeat every query from a small native launcher after the timed samples. The control checks the complete output bytes again. It also runs an empty child and two compiled cursor queries while Python holds 0, 32 and 64 MiB of additional resident memory. The native launcher uses the same `posix_spawnp` and `wait4` calls.
+
+On Xeon, the unchanged cursor query's Python-launched peak rose from 18.00 to 49.50 and 82.13 MiB. The native-launched peaks were 14.25, 14.25 and 15.00 MiB. An empty native-launched child reported 0.75 MiB. Across the original twelve clients, the independent native observations were 13.50–15.00 MiB for the compiled programs and 418.46–449.57 MiB for the interpreted programs. This control identifies the launcher contribution to small Linux process RSS measurements. [All native peaks and held-memory trials](rss-control.json.gz)

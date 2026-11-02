@@ -33,7 +33,7 @@ def commands(candidate, parent_cli, lean, fixture):
     ]
 
 
-def observe(sources, lake, blocks):
+def observe(sources, lake, blocks, rss_control=False, cc="cc"):
     parent_cli = sources / DECLARATION_PARENT[:9] / "core/.lake/build/bin/declarations"
     candidate = sources / DECLARATION_CANDIDATE[:9]
     core = candidate / "core"
@@ -45,12 +45,14 @@ def observe(sources, lake, blocks):
     measure = runpy.run_path(str(candidate / "surface/bench/provider_queries.py"))["measured_process"]
     fixtures = {"cursor": core / "examples/resource/cursor.vive",
                 "file-policy": candidate / "surface/tests/resources/cleanup-policy.vive"}
+    all_commands = {}
     rows = []
     summary = {}
     qualified = {}
     rss_unit_bytes = 1 if platform.system() == "Darwin" else 1024
     for name, fixture in fixtures.items():
         arms = commands(candidate, parent_cli, lean, fixture)
+        all_commands[name] = dict(arms)
         expected = {}
         for block in range(blocks):
             order = arms if block % 12 < 6 else list(reversed(arms))
@@ -81,12 +83,16 @@ def observe(sources, lake, blocks):
             summary[name][arm] = {"median_ms": statistics.median(r["elapsed_ns"] for r in selected) / 1e6,
                                   "median_peak_rss_bytes": statistics.median(r["peak_rss_bytes"] for r in selected),
                                   "stdout_bytes": selected[0]["stdout_bytes"]}
-    return {"study": STUDY, "source_revisions": {"parent": DECLARATION_PARENT, "candidate": DECLARATION_CANDIDATE},
+    report = {"study": STUDY, "source_revisions": {"parent": DECLARATION_PARENT, "candidate": DECLARATION_CANDIDATE},
             "lean": subprocess.check_output([lean, "--version"], text=True).strip(), "platform": platform.platform(),
             "blocks": blocks, "rows": rows, "per_fixture": summary, "exact_outputs_equal": True,
             "qualified_stdout": qualified,
             "executable_bytes": {"parent": parent_cli.stat().st_size,
                                  "candidate": (core / ".lake/build/bin/declarations").stat().st_size}}
+    if rss_control:
+        from benchmarks.studies.surface.declarations.rss_control import measure_footprints
+        report["rss_control"] = measure_footprints(measure, all_commands, qualified, cc)
+    return report
 
 
 def main():
@@ -98,6 +104,8 @@ def main():
     p.add_argument("--cpu", type=int, help="pin the measured children to one Linux CPU")
     p.add_argument("--stage-only", action="store_true")
     p.add_argument("--prepare-only", action="store_true")
+    p.add_argument("--rss-control", action="store_true", help="compare the historical RSS observation with a small native launcher")
+    p.add_argument("--cc", default=os.environ.get("CC", "cc"), help="C compiler for the optional RSS control")
     p.add_argument("--output", type=Path, help="save all individual observations")
     args = p.parse_args()
     if args.blocks < 1:
@@ -113,7 +121,7 @@ def main():
         print(sources)
         return
     machine = host(args.cpu)
-    report = observe(sources, args.lake, args.blocks)
+    report = observe(sources, args.lake, args.blocks, args.rss_control, args.cc)
     report["host"] = machine
     if destination:
         destination.parent.mkdir(parents=True, exist_ok=True)
