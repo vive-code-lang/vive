@@ -24,3 +24,5 @@ The full run retains 16 paired blocks and one warm-up per input for each compile
 `--compare-small` builds a post-unification source control that uses the original proof-producing rescan for procedures of at most 16 instructions. It runs both post-unification issuers on the same checked inputs. For emitted rolling-word throughput, run the separate native `opt-narrow-rolling` case with the Clang++ and Rust baselines.
 
 [Original pass cells](../../../../core/bench/optimizer/word-narrow/pass-cells.tsv) · [Two-seed Xeon results and control](../../../results/2026-11-02-history/evidence/optimizer/word-narrow-worklist.md)
+
+[Short-procedure setup cost](https://github.com/vive-code-lang/vive/issues/253)

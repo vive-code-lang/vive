@@ -26,3 +26,5 @@ The second group builds `b5df8260c`, `c6014b6e7`, Clang++ and Rust. The independ
 `--instructions` measures one complete `call_merge` invocation with Callgrind. `--compare-early` adds a measured C control that returns immediately when both halves need a comparison and the right cursor already lies outside the source. The cache keeps the emitted C, objects, linked executables and profiles for inspection. The captured Linux builds used Clang 18.1.3, Rust 1.88.0 and x86-64-v3.
 
 [Original 960 observations](../../../../core/bench/optimizer/value-ranges/results/merge-refusal.tsv) · [Two-seed Xeon results and control](../../../results/2026-11-02-history/evidence/optimizer/merge-refusal.md)
+
+[First failed source read](https://github.com/vive-code-lang/vive/issues/254)
