@@ -17,3 +17,4 @@ class Job:
     inner_timer: Callable[[Path], dict[str, object]] | None = None
     qualification: Mapping[str, Sequence[str | Path | int]] | None = None
     output_files: Mapping[str, Path] | None = None
+    discard_timed_stdout: bool = False

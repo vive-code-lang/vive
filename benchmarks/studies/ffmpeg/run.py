@@ -18,10 +18,11 @@ sys.path[:0] = [str(PORT),str(ROOT)]
 
 
 class Products:
-    def __init__(self, cache, overrides, inputs, sources):
+    def __init__(self, cache, overrides, inputs, sources, requested_jobs=()):
         self.cache = cache
         self.overrides = overrides
         self.used = {}
+        self.requested_jobs = set(requested_jobs)
         self.inputs = inputs
         self.sources = sources or cache/'historical/sources'
 
@@ -34,7 +35,7 @@ class Products:
             receipt = directory/'registered.json'
             if receipt.is_file():
                 build = json.loads(receipt.read_text())
-                for field in ('ffmpeg_revision','vive_revision','profile'):
+                for field in ('ffmpeg_revision','vive_revision','profile','port_base','core_revision','source_overrides','float_core_revision','checked_fixed_synthesis_import','checked_float_window_import'):
                     if field in build:
                         metadata[field] = build[field]
                 metadata['build_receipt'] = str(receipt)
@@ -47,6 +48,9 @@ class Products:
                 build=json.loads(receipt.read_text())
                 metadata.update(port_revision=build['revision'],core_revision=build.get('core_revision'),
                                 build_receipt=str(receipt))
+                for field in ('ffmpeg_revision','runtime_revision'):
+                    if field in build:
+                        metadata[field] = build[field]
                 break
         for part in path.parts:
             if len(part)==40 and all(ch in '0123456789abcdef' for ch in part):
@@ -87,7 +91,8 @@ def execute(command, output):
     system_ns=round(usage.ru_stime*1e9)
     rss=usage.ru_maxrss*(1 if sys.platform=='darwin' else 1024)
     return dict(wall_ns=elapsed,child_cpu_ns=user_ns+system_ns,user_ns=user_ns,system_ns=system_ns,
-                max_rss_bytes=rss,stdout_bytes=output.stat().st_size)
+                max_rss_bytes=rss,stdout_bytes=output.stat().st_size,
+                voluntary_switches=usage.ru_nvcsw,involuntary_switches=usage.ru_nivcsw)
 
 
 def summarize(samples, reference, units):
@@ -103,6 +108,7 @@ def summarize(samples, reference, units):
         }
         if 'operation_ns' in group[0]:
             result[arm]['operation_ns_per_unit']=median(sample['operation_ns']/units for sample in group)
+            result[arm]['paired_operation_ratio']=median(sample['operation_ns']/paired[sample['round']]['operation_ns'] for sample in group)
     return result
 
 
@@ -114,8 +120,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('case', choices=RECIPES)
     parser.add_argument('--rounds', type=int, default=2)
+    parser.add_argument('--warmups', type=int, default=0, help='untimed command repetitions before the paired rounds')
     parser.add_argument('--cache', type=Path, default=os.environ.get('VIVE_FFMPEG_CACHE'))
     parser.add_argument('--sources', type=Path, help='source snapshots created by prepare.py stage')
+    parser.add_argument('--job', action='append', default=[], metavar='NAME',
+                        help='run only the named workload within this profile (repeatable)')
     parser.add_argument('--arm', action='append', default=[], metavar='NAME=PATH',
                         help='use an explicitly prepared stock, checked or control executable')
     parser.add_argument('--input', action='append', default=[], metavar='NAME=PATH',
@@ -131,31 +140,50 @@ def main():
         common=Path(subprocess.check_output(['git','-C',ROOT,'rev-parse','--path-format=absolute','--git-common-dir'],text=True).strip())
         args.cache=common.parent/'.research-cache/ffmpeg'
     products = Products(args.cache, dict(arg.split('=',1) for arg in args.arm),
-        {name:Path(path).resolve() for name,path in (value.split('=',1) for value in args.input)},args.sources)
+        {name:Path(path).resolve() for name,path in (value.split('=',1) for value in args.input)},args.sources,args.job)
     with tempfile.TemporaryDirectory(prefix='vive-ffmpeg-product-') as temp:
         folder = args.artifacts.resolve() if args.artifacts else Path(temp).resolve()
         if args.artifacts:
             folder.mkdir(parents=True)
         jobs,scope = RECIPES[args.case](products,folder)
+        if args.job:
+            missing = set(args.job) - {job.name for job in jobs}
+            if missing:
+                parser.error('unknown workload: ' + ', '.join(sorted(missing)))
+            jobs = [job for job in jobs if job.name in args.job]
         records=[]
         for job in jobs:
             output = {}
+            qualified = {}
+            first_qualification = {}
             commands = {}
             for arm, command in job.commands.items():
                 output[arm] = folder/f'{job.name}-{arm}.out'
+                qualified[arm] = (folder/f'{job.name}-{arm}.qualified'
+                                  if job.qualification or job.discard_timed_stdout else output[arm])
                 commands[arm] = command
-                execute((job.qualification or commands)[arm],output[arm])
-            observed = job.output_files or output
+                first_qualification[arm] = execute((job.qualification or commands)[arm],qualified[arm])
+            observed = job.output_files or qualified
+            qualified_bytes = {arm: path.stat().st_size for arm, path in observed.items()}
             reference = job.observe(observed['stock'] if 'stock' in observed else next(iter(observed.values())))
             for arm in commands:
                 if job.observe(observed[arm]) != reference:
                     raise RuntimeError(f'{job.name}: {arm} output differs from the stock observation')
+            for _ in range(args.warmups):
+                for arm, command in commands.items():
+                    execute(command, Path(os.devnull) if job.discard_timed_stdout else output[arm])
             samples=[]
             for round_id in range(args.rounds):
                 order = list(commands)
-                if round_id%2: order.reverse()
+                if len(order) > 2:
+                    shift = round_id % len(order)
+                    order = order[shift:] + order[:shift]
+                    if round_id//len(order)%2:
+                        order.reverse()
+                elif round_id%2:
+                    order.reverse()
                 for arm in order:
-                    sample = execute(commands[arm],output[arm])
+                    sample = execute(commands[arm], Path(os.devnull) if job.discard_timed_stdout else output[arm])
                     if job.output_files:
                         sample['output_file_bytes'] = job.output_files[arm].stat().st_size
                     if job.inner_timer:
@@ -163,12 +191,12 @@ def main():
                     samples.append(dict(arm=arm,round=round_id,**sample))
             baseline='stock' if 'stock' in commands else next(iter(commands))
             records.append(dict(name=job.name, units=job.units,unit=job.unit, samples=samples,
-                reference=baseline, medians=summarize(samples,baseline,job.units),
+                reference=baseline, qualification_bytes=qualified_bytes, first_qualification=first_qualification, medians=summarize(samples,baseline,job.units),
                 commands={arm:[str(a).replace(str(folder),'$RUN') for a in cmd] for arm,cmd in commands.items()}))
         report = dict(case=args.case, scope=scope, machine=platform.machine(), system=platform.system(),
             suite_revision=((ROOT/'revision').read_text().strip() if (ROOT/'revision').is_file() else
                             subprocess.check_output(['git','-C',ROOT,'rev-parse','HEAD'],text=True).strip()),
-            products=products.used, cpu=args.cpu, jobs=records)
+            products=products.used, cpu=args.cpu, warmups=args.warmups, jobs=records)
         if args.artifacts:
             (folder/'report.json').write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report,indent=2))
