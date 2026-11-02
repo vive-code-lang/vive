@@ -1,0 +1,437 @@
+[
+  {
+    "id": "prototype-native-arithmetic",
+    "source": "experiments/size_optimization.py",
+    "title": "Checked arithmetic, native linker policy and public roots",
+    "metrics": [
+      "file_bytes",
+      "gzip_bytes",
+      "text_bytes",
+      "padding_bytes",
+      "build_seconds",
+      "ns_per_call"
+    ],
+    "evidence": [
+      "examples/prototype/kernel.vive",
+      "experiments/compiler.py",
+      "experiments/size.py",
+      "experiments/retune_arithmetic.py",
+      "docs/vive/results/size-round1.json",
+      "docs/vive/results/size.json",
+      "docs/vive/results/size-verification.json",
+      "docs/vive/results/size-optimization.json",
+      "docs/vive/results/arithmetic-rust-1.98.json"
+    ],
+    "cases": [],
+    "scope": "Build the original checked sum of squares with dev, speed and release size search. Exercise portable versus builtin multiply, system versus tuned linking, unwind and stripping policy, export selection, and independent checked C++ and Rust direct-trap/unwrap controls. File and transfer sizes describe one shared library. Warm call batches include the common ctypes boundary.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "native-arithmetic"
+      ]
+    },
+    "requires": [
+      "x86_64 Linux",
+      "clang",
+      "clang++",
+      "rustc",
+      "LLD"
+    ]
+  },
+  {
+    "id": "prototype-wasm-arithmetic",
+    "source": "experiments/size.py",
+    "title": "Bare Wasm arithmetic profiles",
+    "metrics": [
+      "file_bytes",
+      "gzip_bytes",
+      "build_seconds"
+    ],
+    "evidence": [
+      "examples/prototype/kernel.vive",
+      "experiments/compiler.py",
+      "docs/vive/results/size-round1.json",
+      "docs/vive/results/size.json",
+      "docs/vive/results/size-verification.json"
+    ],
+    "cases": [],
+    "scope": "Execute dev, speed and size Wasm artifacts and check 64-bit boundary and trap results in Node. Clang C++ uses the same ABI and link flags. A Rust direct-trap size control runs when the Wasm target is installed. File sizes exclude the host runtime.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "wasm-arithmetic"
+      ]
+    },
+    "requires": [
+      "clang with Wasm",
+      "clang++",
+      "wasm-ld or Rust LLD",
+      "rustc",
+      "node"
+    ]
+  },
+  {
+    "id": "numeric-domain-artifacts",
+    "source": "scripts/verify_domains.py",
+    "title": "Numeric-domain ABI guards and compiled footprints",
+    "metrics": [
+      "file_bytes",
+      "gzip_bytes",
+      "build_seconds"
+    ],
+    "evidence": [
+      "examples/domains/kernel.vive",
+      "examples/domains/channel.vive",
+      "examples/domains/counter.vive",
+      "experiments/domain_frontend.py",
+      "docs/vive/results/domain-frontend.json"
+    ],
+    "cases": [],
+    "scope": "Build and execute the bounded loop with inferred helper, saturating channel step, and full-range wrapping counter in Linux ELF and bare Wasm at size and speed. Compare artifact bytes across these distinct source shapes with checked results and ABI-boundary traps. Numeric transport stays signed 64-bit.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "domain-artifacts"
+      ]
+    },
+    "requires": [
+      "Linux",
+      "clang with ELF and Wasm",
+      "rustc or wasm-ld",
+      "node"
+    ]
+  },
+  {
+    "id": "numeric-domain-widths",
+    "source": "experiments/numeric_domains.py",
+    "title": "Interval representation width",
+    "metrics": [
+      "storage_bits"
+    ],
+    "evidence": [
+      "docs/vive/results/numeric-domains.json",
+      "docs/vive/17-first-principles.md"
+    ],
+    "cases": [],
+    "scope": "Recompute bounded unsigned channels, signed differences, products, full-width counters and a wider-than-128-bit domain with the original interval evaluator. Report its proposed representation widths separately from the implemented 64-bit numeric transport.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "domain-widths"
+      ]
+    }
+  },
+  {
+    "id": "layout-sharing-fold",
+    "source": "experiments/sharing.py",
+    "title": "Descriptor sharing and selective layout specialization",
+    "metrics": [
+      "ns_per_call",
+      "file_bytes",
+      "text_bytes",
+      "build_seconds"
+    ],
+    "evidence": [
+      "docs/vive/results/generic-sharing.json",
+      "docs/vive/14-size-optimization.md",
+      "experiments/layout_proofs.py"
+    ],
+    "cases": [],
+    "scope": "Replay a checked little-endian field fold over 2,048 records from 1 and 8 layouts, including both specialized hot IDs and a shared fallback. Compare original candidate and Rust generators with independently written shared and templated C++ bodies. Prefix overflow and invalid input preserve the original status/output behavior. Set --layouts 64 to reproduce the large specialization family.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "layout-fold"
+      ]
+    },
+    "requires": [
+      "x86_64 Linux",
+      "clang",
+      "clang++",
+      "rustc",
+      "LLD"
+    ]
+  },
+  {
+    "id": "layout-index-proofs",
+    "source": "experiments/layout_proofs.py",
+    "title": "Index safety solver cost for layout descriptors",
+    "metrics": [
+      "solver_wall_seconds",
+      "proved_obligations"
+    ],
+    "evidence": [
+      "experiments/sharing.py",
+      "docs/vive/results/generic-sharing.json"
+    ],
+    "cases": [],
+    "scope": "Submit the original three independent SMT queries for each of eight layout descriptors and demonstrate the missing-alignment and signed-overflow counterexamples. Set --layouts 64 to submit the full 192 obligations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "layout-proof"
+      ]
+    },
+    "requires": [
+      "Python z3-solver"
+    ]
+  },
+  {
+    "id": "prototype-query-cache",
+    "source": "experiments/parallel.py",
+    "title": "Synthetic clean, warm and edited query scheduling",
+    "metrics": [
+      "wall_seconds",
+      "child_cpu_seconds",
+      "maximum_child_rss_kib",
+      "checked_queries",
+      "cache_hits"
+    ],
+    "evidence": [
+      "docs/vive/results/parallel.json",
+      "docs/vive/12-results.md"
+    ],
+    "cases": [],
+    "scope": "Use 24 queries in eight chains with the original 9,000 digest rounds per body and compare one and two workers. Replay a clean cache, a warm cache, a private body edit and a public interface edit. Child RSS is a process maximum. This synthetic workload measures scheduling and invalidation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "query-cache"
+      ]
+    }
+  },
+  {
+    "id": "core-reference-calls",
+    "source": "core/Vive/Core/Reference/Host.lean",
+    "title": "Reference host entry reuse and nested call transfer",
+    "metrics": [
+      "ns_per_call"
+    ],
+    "evidence": [
+      "core/bench/scalar-inputs/inputs.vive",
+      "db90836fa:core/Vive/Values/Reference/Host.lean",
+      "9e70fdf06:core/Vive/Values/Reference/Operations.lean",
+      "8bfc975fb:core/Vive/Values/Run.lean"
+    ],
+    "cases": [],
+    "scope": "Run the compiled Lean reference machine on the historical repeated-argument caller. It forwards the same live word through two nested calls and refuses division by zero. Alternate reusable and fresh host entries, time execution after source loading, and check result sums and accepted counts. The same procedure and timed body work with both unification snapshots.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "reference-calls"
+      ]
+    },
+    "requires": [
+      "built Core nativeC",
+      "matching Lean",
+      "clang"
+    ]
+  },
+  {
+    "id": "core-reference-disposer",
+    "source": "core/bench/resource/fault-stack/timing/ReleaseBench.lean",
+    "title": "Reference resource disposer cost",
+    "metrics": [
+      "ns_per_release",
+      "compiler_text_bytes"
+    ],
+    "evidence": [
+      "core/bench/resource/fault-stack/timing/README.md",
+      "core/bench/resource/fault-stack/timing/explicit.tsv",
+      "core/bench/resource/fault-stack/timing/direct.tsv",
+      "core/bench/resource/fault-stack/timing/replay.tsv"
+    ],
+    "cases": [],
+    "scope": "Compile the original Lean disposer workload against ordinary Core modules. Time small records and 256-element buffers, compact values and indexed values with the original owner and opaque-handle effects. The full historical runner measures balanced process pairs on isolated Linux CPUs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "reference-dispose"
+      ]
+    },
+    "requires": [
+      "built Core nativeC",
+      "matching Lean",
+      "clang"
+    ]
+  },
+  {
+    "id": "core-scalar-input-compile",
+    "source": "core/bench/scalar-inputs/README.md",
+    "title": "Native compiler cost of literal and repeated scalar call arguments",
+    "metrics": [
+      "emission wall milliseconds",
+      "emission child CPU milliseconds",
+      "peak RSS bytes",
+      "emitted C bytes",
+      "target object text bytes"
+    ],
+    "evidence": [
+      "core/bench/scalar-inputs/inputs.vive",
+      "core/bench/scalar-inputs/results/compile.csv",
+      "core/bench/scalar-inputs/results/initial-compile.csv",
+      "core/bench/scalar-inputs/results/public-main.json"
+    ],
+    "cases": [],
+    "scope": "Use the maintained compiler-cost probe for three focused exports from the original scalar-input fixture. They check an i64 literal, pass the same f32 input twice and use a literal inside a private counted-loop call. The retained FFmpeg command measurements cover four larger callers. Emission timings include the nativeC process and exclude later Clang object generation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "scalar-input-compile"
+      ]
+    },
+    "requires": [
+      "built Core nativeC",
+      "clang"
+    ]
+  },
+  {
+    "id": "core-word-or-form",
+    "source": "core/tests/integration/source_forms/word_or.vive",
+    "title": "FFmpeg channelmap word OR syntax and object size",
+    "metrics": [
+      "o200k_base tokens",
+      "cl100k_base tokens",
+      "object_text_bytes"
+    ],
+    "evidence": [
+      "53e31974f:core/bench/value-syntax/word-or-linux.json",
+      "a38c8b4477bb:ports/ffmpeg/avfilter/channelmap/channelmap.vive",
+      "470f8d27:ports/ffmpeg/avfilter/channelmap/channelmap.vive",
+      "core/tests/integration/source_forms/word_or.py"
+    ],
+    "cases": [],
+    "scope": "Build the original complete channelmap_mask procedure in its expanded AND/XOR and direct OR forms. Count both historical tokenizations and measure object text for the checked forms and independent Clang C++ and Rust controls. Execute overlapping, disjoint, and unknown channel IDs against FFmpeg's output rule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "word-or-form"
+      ]
+    },
+    "requires": [
+      "built Core nativeC",
+      "clang",
+      "clang++",
+      "rustc",
+      "tiktoken with cl100k_base and o200k_base"
+    ]
+  },
+  {
+    "id": "core-fork-protocol-size",
+    "source": "core/design/protocol-obligations/fork/check_plan.py",
+    "title": "Worker protocol evidence and dispatch-unit footprint",
+    "metrics": [
+      "entry_text_bytes",
+      "entry_rodata_bytes",
+      "unit_text_rodata_bytes"
+    ],
+    "evidence": [
+      "core/design/protocol-obligations/fork/JoinPlan.lean",
+      "core/design/protocol-obligations/fork/owners.vive",
+      "core/design/protocol-obligations/fork/sizes.tsv",
+      "core/design/protocol-obligations/fork/README.md"
+    ],
+    "cases": [],
+    "scope": "Generate specialized and full-table lowerings for two checked worker plans. Build ELF objects at -O3 and -Os with the historical x86-64-v3 target and count the public entry code, its read-only table, and whole-unit code plus read-only data. Run four outcomes per plan and compare statuses, retained words and complete traces. The fork plan is an internal lowering experiment.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "fork-protocol-size"
+      ]
+    },
+    "requires": [
+      "x86_64 Linux",
+      "built Core nativeC",
+      "matching Lean",
+      "clang"
+    ]
+  },
+  {
+    "id": "core-private-proc-compile",
+    "source": "ports/ffmpeg/results/compiler/private-procs/bench.py",
+    "title": "Private procedure resolution on balanced call trees and FFmpeg",
+    "metrics": [
+      "check and export wall_ms",
+      "child cpu_ms",
+      "peak_rss_bytes",
+      "emitted_c_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/compiler/private-procs/README.md",
+      "ports/ffmpeg/results/compiler/private-procs/v1.tsv",
+      "ports/ffmpeg/results/compiler/private-procs/v2.tsv",
+      "ports/ffmpeg/transcode/driver.vive",
+      "ports/ffmpeg/transcode/media.vive"
+    ],
+    "cases": [],
+    "scope": "Generate the original balanced private-name trees at 32 and 128 total procedures, including the public root. Time checker and nativeC exports separately and execute the emitted trees to validate leaf resolution. Run the same commands on the maintained FFmpeg transcode driver with its real foreign-module grant. Paired mode compares exports and includes standalone checks when both compiler checkouts have built the vive executable.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "private-proc-compile"
+      ]
+    },
+    "requires": [
+      "built Core vive and nativeC",
+      "clang"
+    ]
+  },
+  {
+    "id": "bend-proof-erasure",
+    "source": "experiments/bend-study/probe.mjs",
+    "title": "Pinned Bend proof erasure and linked executable size",
+    "metrics": [
+      "c_bytes",
+      "js_bytes",
+      "file_bytes"
+    ],
+    "evidence": [
+      "experiments/bend-study/cases.json",
+      "experiments/bend-study/check.py",
+      "docs/research/bend-2-source-study.md",
+      "docs/research/results/bend-2-probes.json"
+    ],
+    "cases": [],
+    "scope": "Third-party research control. Compile and execute scalar, erased-proof and affine-discard probes through the pinned Bend APIs and its generated Linux C. Measure generated source and linked file sizes and compare erased C with scalar C. The original phase durations were diagnostics. Neither these sizes nor those durations compare Vive runtime speed.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "bend-erasure"
+      ]
+    },
+    "requires": [
+      "Linux",
+      "Bend 9d514f3bb0d77524fcaa652645c902e4524eb838",
+      "Node with TypeScript stripping",
+      "clang"
+    ]
+  }
+]

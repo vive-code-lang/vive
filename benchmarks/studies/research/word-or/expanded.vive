@@ -1,0 +1,11 @@
+proc channelmap_mask in previous:word id:word result?:word ok = result err =
+  locals bit:word overlap:word
+  lt id 63 -> append unknown
+append: shl bit 1 id
+  and overlap previous bit
+  xor result previous bit
+  xor result result overlap
+  return ok
+unknown: set result 0xffffffffffffffff
+  return ok
+end

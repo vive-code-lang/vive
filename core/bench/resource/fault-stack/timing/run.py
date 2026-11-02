@@ -8,20 +8,21 @@ import random
 import shlex
 import statistics
 import subprocess
+import sys
 
 SOURCE = Path(__file__).with_name('ReleaseBench.lean').resolve()
 SHAPES = [('record', 8, 8192), ('buffer', 256, 256), ('compact', 256, 256),
           ('indexed', 256, 256), ('buffer', 4096, 24)]
 
 
-def build(core, label, out, lean, cc):
+def build(core, label, out, lean, cc, source=SOURCE):
     products = core.resolve() / '.lake/build'
     generated = out / f'{label}.c'
     obj = out / f'{label}.o'
     exe = out / label
     prefix = Path(subprocess.check_output([lean, '--print-prefix'], text=True).strip())
     env = {**os.environ, 'LEAN_PATH': str(products / 'lib/lean')}
-    subprocess.run([lean, '-c', generated, SOURCE], cwd=SOURCE.parent, env=env, check=True)
+    subprocess.run([lean, '-c', generated, source], cwd=source.parent, env=env, check=True)
     subprocess.run([cc, '-O3', '-DNDEBUG', '-I', prefix / 'include', '-c', generated, '-o', obj], check=True)
     # Link the same compiled Vive modules and Lean runtime as this checkout's nativeC.
     recipe = json.loads((products / 'bin/nativeC.trace').read_text())['log'][0]['message']
@@ -29,6 +30,10 @@ def build(core, label, out, lean, cc):
     if cmd[1] != '-o' or not cmd[3].endswith('NativeMain.c.o.export'):
         raise ValueError('unrecognized nativeC link command')
     cmd[2:4] = [str(exe), str(obj)]
+    if sys.platform == 'darwin' and '-fuse-ld=lld' in cmd:
+        # Use the host linker for Mach-O segment flags required by current dyld.
+        cmd[0] = cc
+        cmd.remove('-fuse-ld=lld')
     subprocess.run(cmd, cwd=core, check=True)
     return exe
 
