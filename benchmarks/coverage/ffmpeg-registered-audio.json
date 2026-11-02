@@ -56,5 +56,43 @@
         "port-vima"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-aptx",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/study.json",
+    "title": "Standard and HD aptX registered encoding and decoding",
+    "metrics": [
+      "registered_whole_process_ns",
+      "encoded_packets",
+      "wire_bytes",
+      "decoded_pcm_bytes",
+      "matched_pre_post_ratio",
+      "historical_clang_o3_ratio",
+      "private_inline_hint_paired_ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/results/samples.jsonl.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/ISSUER_COMPARISON.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/issuer_pair.py",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/results/issuer-pair.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/results/issuer-pair-samples.jsonl.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/inline_probe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/results/inline-hint.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/aptx/results/inline-hint-samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "The original Luckynight WAV runs through complete FFmpeg encoding and decoding with independently repaired C and five historical Vive providers. Timed file commands use the original null sink. Separate stdin jobs verify the same 410 packets and complete decoded PCM.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-aptx"
+      ]
+    }
   }
 ]

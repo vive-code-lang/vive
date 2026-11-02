@@ -1,0 +1,146 @@
+--- a/ports/ffmpeg/aptx/codec/ffmpeg.patch
++++ b/ports/ffmpeg/aptx/codec/ffmpeg.patch
+@@ -4,7 +4,7 @@
+    --enable-libplacebo      enable libplacebo library [no]
+    --enable-libpulse        enable Pulseaudio input via libpulse [no]
+    --enable-libqrencode     enable QR encode generation via libqrencode [no]
+-+  --enable-libvive-aptx-codec use checked aptX and aptX HD codewords [no]
+++  --enable-libvive-aptx-codec use checked aptX and aptX HD codec processing [no]
+    --enable-libquirc        enable QR decoding via libquirc [no]
+    --enable-librabbitmq     enable RabbitMQ library [no]
+    --enable-librav1e        enable AV1 encoding via rav1e [no]
+@@ -328,14 +328,14 @@
+ +#endif
+ +
+ +#if CONFIG_LIBVIVE_APTX_CODEC
+-+static void aptx_quantize_difference(Quantize *quantize, int32_t difference,
+-+                                     int32_t dither, int32_t factor, ConstTables *tables)
+++static void aptx_quantize_subband(Quantize *quantize, int32_t sample, int32_t prediction,
+++                                 int32_t dither, int32_t factor, ConstTables *tables)
+ +{
+ +    const size_t n = tables->tables_size;
+ +    struct vive_aptx_quantize_result r =
+ +        vive_aptx_quantize((const uint8_t *)tables->quantize_intervals, n * sizeof(int32_t),
+ +                           (const uint8_t *)tables->quantize_dither_factors, (n - 1) * sizeof(int32_t),
+-+                           difference, dither, factor, HAVE_BIGENDIAN);
+++                           sample, prediction, dither, factor, HAVE_BIGENDIAN);
+ +    quantize->quantized_sample = r.out_quantized;
+ +    quantize->quantized_sample_parity_change = r.out_alternate;
+ +    quantize->error = r.out_error;
+@@ -344,16 +344,37 @@
+  av_always_inline
+  static int32_t aptx_bin_search(int32_t value, int32_t factor,
+                                 const int32_t *intervals, int32_t nb_intervals)
+-@@ -143,6 +165,8 @@
+-     quantize->quantized_sample               = quantized_sample ^ inv;
++@@ -144,6 +166,14 @@
+      quantize->quantized_sample_parity_change = parity_change    ^ inv;
+  }
+-+
+-+#endif
+- 
++ 
+++static void aptx_quantize_subband(Quantize *quantize, int32_t sample, int32_t prediction,
+++                                 int32_t dither, int32_t factor, ConstTables *tables)
+++{
+++    aptx_quantize_difference(quantize, av_clip_intp2(sample - prediction, 23), dither, factor, tables);
+++}
+++
+++#endif
+++
+  static void aptx_encode_channel(Channel *channel, int32_t samples[4], int hd)
+  {
+-@@ -162,6 +186,13 @@
++     int32_t subband_samples[4];
++@@ -151,17 +181,23 @@
++     aptx_qmf_tree_analysis(&channel->qmf, samples, subband_samples);
++     ff_aptx_generate_dither(channel);
++     for (subband = 0; subband < NB_SUBBANDS; subband++) {
++-        int32_t diff = av_clip_intp2(subband_samples[subband] - channel->prediction[subband].predicted_sample, 23);
++-        aptx_quantize_difference(&channel->quantize[subband], diff,
++-                                 channel->dither[subband],
++-                                 channel->invert_quantize[subband].quantization_factor,
++-                                 &ff_aptx_quant_tables[hd][subband]);
+++        aptx_quantize_subband(&channel->quantize[subband], subband_samples[subband],
+++                             channel->prediction[subband].predicted_sample, channel->dither[subband],
+++                             channel->invert_quantize[subband].quantization_factor,
+++                             &ff_aptx_quant_tables[hd][subband]);
++     }
++ }
++ 
+  static void aptx_insert_sync(Channel channels[NB_CHANNELS], int32_t *idx)
+  {
+      if (aptx_check_parity(channels, idx)) {
+@@ -367,7 +388,7 @@
+          int i;
+          Channel *c;
+          static const int map[] = { 1, 2, 0, 3 };
+-@@ -170,6 +201,7 @@
++@@ -170,6 +206,7 @@
+              for (i = 0; i < NB_SUBBANDS; i++)
+                  if (c->quantize[map[i]].error < min->error)
+                      min = &c->quantize[map[i]];
+@@ -375,7 +396,7 @@
+  
+          /* Forcing the desired parity is done by offsetting by 1 the quantized
+           * sample from the subband featuring the smallest quantization error. */
+-@@ -177,6 +209,7 @@
++@@ -177,6 +214,7 @@
+      }
+  }
+  
+@@ -383,7 +404,7 @@
+  static uint16_t aptx_pack_codeword(Channel *channel)
+  {
+      int32_t parity = aptx_quantized_parity(channel);
+-@@ -195,6 +228,8 @@
++@@ -195,6 +233,8 @@
+           | (((channel->quantize[0].quantized_sample & 0x1FF)         ) <<  0);
+  }
+  
+@@ -392,7 +413,7 @@
+  static void aptx_encode_samples(AptXContext *ctx,
+                                  int32_t samples[NB_CHANNELS][4],
+                                  uint8_t *output)
+-@@ -207,12 +242,17 @@
++@@ -207,12 +247,17 @@
+  
+      for (channel = 0; channel < NB_CHANNELS; channel++) {
+          ff_aptx_invert_quantize_and_prediction(&ctx->channels[channel], ctx->hd);
+@@ -410,7 +431,7 @@
+      }
+  }
+  
+-@@ -221,8 +261,16 @@
++@@ -221,8 +266,16 @@
+  {
+      AptXEncContext *const s0 = avctx->priv_data;
+      AptXContext *const s = &s0->common;
+@@ -429,7 +450,7 @@
+  
+      if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
+          return ret;
+-@@ -232,9 +280,23 @@
++@@ -232,9 +285,23 @@
+      for (pos = 0, ipos = 0; pos < output_size; pos += s->block_size, ipos += 4) {
+          int32_t samples[NB_CHANNELS][4];
+  
+--- a/ports/ffmpeg/aptx/codec/quantize.vive
++++ b/ports/ffmpeg/aptx/codec/quantize.vive
+@@ -29,10 +29,12 @@
+   return ok
+ end
+ 
+-# Quantize a predicted subband difference and report both neighboring parity
+-# choices with the absolute reconstruction error used by stereo sync.
+-proc aptx_quantize in intervals:bytes dithers:bytes difference:word dither:word factor:word big:word quantized?:word alternate?:word error?:word ok = quantized alternate error err =
+-  locals mag?:word level:word idx?:word at:word lo?:word hi?:word gain?:word sum:word half:word span:word sign:word product:word rnd?:word clipped?:word noise?:word mean?:word val?:word signed_error:word err_round?:word absolute?:word q:word other:word
++# Clip the signed sample minus its prediction to 24 bits. Quantize this
++# residual and report both parity choices and their reconstruction error.
++proc aptx_quantize in intervals:bytes dithers:bytes sample:word prediction:word dither:word factor:word big:word quantized?:word alternate?:word error?:word ok = quantized alternate error err =
++  locals residual:word difference?:word mag?:word level:word idx?:word at:word lo?:word hi?:word gain?:word sum:word half:word span:word sign:word product:word rnd?:word clipped?:word noise?:word mean?:word val?:word signed_error:word err_round?:word absolute?:word q:word other:word
++  sub residual sample prediction
++  call i64_clamp residual 0xffffffffff800000 0x7fffff difference ?
+   call i64_magnitude difference mag ?
+   select.lt mag 0x7fffff mag 0x7fffff mag
+   shr level mag 4

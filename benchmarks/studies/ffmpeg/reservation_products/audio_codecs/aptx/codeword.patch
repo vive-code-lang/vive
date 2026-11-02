@@ -1,0 +1,1397 @@
+--- a/core/runtime/ieee.h
++++ b/core/runtime/ieee.h
+@@ -5,6 +5,7 @@
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include <string.h>
++#include <fenv.h>
+ #include <float.h>
+ #include <math.h>
+ #if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
+@@ -32,6 +33,21 @@
+ static inline uint64_t vv_ieee_bits64(double value) {
+     uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
+ }
++
++/* Clang honors FENV_ACCESS for a plain comparison, including when its
++   result is discarded. GCC needs an observable unordered arm. */
++#if defined(__clang__)
++#define VV_IEEE_LT(a, b) ((a) < (b))
++#else
++static inline bool vv_ieee_unordered(void) {
++    feraiseexcept(FE_INVALID);
++    return false;
++}
++#define VV_IEEE_LT(a, b) (isunordered((a), (b)) ? vv_ieee_unordered() : (a) < (b))
++#endif
++static inline bool vv_ieee_lt32(float a, float b) { return VV_IEEE_LT(a, b); }
++static inline bool vv_ieee_lt64(double a, double b) { return VV_IEEE_LT(a, b); }
++#undef VV_IEEE_LT
+ 
+ /* An admitted synchronous export owns the thread's FP controls. Foreign calls
+    can change them. Restore the controls on both exits, before continuing. */
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,40 +39,20 @@
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+-
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+ 
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,416 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++#if defined(__GNUC__) || defined(__clang__)
++#define VV_ALWAYS_INLINE static inline __attribute__((always_inline))
++#else
++#define VV_ALWAYS_INLINE static inline
++#endif
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
++static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
++    if (start >= s->cap) return 0;
++    uint64_t n = s->cap - start;
++    if (n > 64) n = 64;
++    const unsigned char *used = s->used + start;
++    uint64_t mask = 0, i = 0;
++#ifdef VV_LITTLE_WORD
++    for (; i + 8 <= n; i += 8) {
++        uint64_t word;
++        memcpy(&word, used + i, sizeof(word));
++        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
++        mask |= byte << i;
++    }
++#endif
++    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
++    return mask;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+--- /dev/null
++++ b/core/runtime/zip.h
+@@ -0,0 +1,107 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_ZIP_H
++#define VIVE_ZIP_H
++#include <stdint.h>
++#include <string.h>
++
++#if (defined(__clang__) || defined(__GNUC__)) && (defined(__x86_64__) || defined(__aarch64__)) && \
++    defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
++#define VV_ZIP_VECTOR 1
++#if defined(__x86_64__) && defined(__ELF__)
++#define VV_ZIP_AVX2 __attribute__((target("avx2")))
++#endif
++typedef uint8_t vv_v8 __attribute__((vector_size(16)));
++typedef uint16_t vv_v16 __attribute__((vector_size(16)));
++typedef uint32_t vv_v32 __attribute__((vector_size(16)));
++#define vv_zip_select(mask, yes, no) (((mask) & (yes)) | (~(mask) & (no)))
++static inline vv_v8 vv_zip_splat8(uint64_t n) { return (vv_v8){0} + (uint8_t)n; }
++static inline vv_v16 vv_zip_splat16(uint64_t n) { return (vv_v16){0} + (uint16_t)n; }
++static inline vv_v32 vv_zip_splat32(uint64_t n) { return (vv_v32){0} + (uint32_t)n; }
++
++#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_ZIP_SWAP(big) (!(big))
++#else
++#define VV_ZIP_SWAP(big) (big)
++#endif
++static inline vv_v16 vv_zip_order16(vv_v16 v, int big) {
++    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
++}
++static inline vv_v32 vv_zip_order32(vv_v32 v, int big) {
++    if (!VV_ZIP_SWAP(big)) return v;
++    return (v << 24) | ((v & UINT32_C(0xff00)) << 8) |
++           ((v >> 8) & UINT32_C(0xff00)) | (v >> 24);
++}
++static inline vv_v8 vv_zip_load8(const uint8_t *p, int big) {
++    vv_v8 x; (void)big; memcpy(&x,p,sizeof x); return x;
++}
++static inline vv_v16 vv_zip_load16(const uint8_t *p, int big) {
++    vv_v16 x; memcpy(&x,p,sizeof x); return vv_zip_order16(x,big);
++}
++static inline vv_v32 vv_zip_load32(const uint8_t *p, int big) {
++    vv_v32 x; memcpy(&x,p,sizeof x); return vv_zip_order32(x,big);
++}
++static inline void vv_zip_store8(uint8_t *p, vv_v8 v, int big) {
++    (void)big; memcpy(p,&v,sizeof v);
++}
++static inline void vv_zip_store16(uint8_t *p, vv_v16 v, int big) {
++    v=vv_zip_order16(v,big); memcpy(p,&v,sizeof v);
++}
++static inline void vv_zip_store32(uint8_t *p, vv_v32 v, int big) {
++    v=vv_zip_order32(v,big); memcpy(p,&v,sizeof v);
++}
++
++/* The load and store touch exactly as many storage elements as there are
++   arithmetic lanes. A byte view may begin at any address. */
++typedef uint8_t vv_zip_u8x8 __attribute__((vector_size(8)));
++typedef uint8_t vv_zip_u8x4 __attribute__((vector_size(4)));
++typedef uint16_t vv_zip_u16x4 __attribute__((vector_size(8)));
++static inline vv_zip_u16x4 vv_zip_order16x4(vv_zip_u16x4 v, int big) {
++    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
++}
++#define VV_ZIP_WIDEN(storage, bits, narrow, order)                            \
++static inline vv_v##bits vv_zip_load##storage##as##bits(const uint8_t *p, int big) { \
++    narrow v; (void)big; memcpy(&v,p,sizeof v);                                \
++    return __builtin_convertvector(order,vv_v##bits);                         \
++}                                                                             \
++static inline void vv_zip_store##storage##as##bits(uint8_t *p, vv_v##bits x, int big) { \
++    narrow v=__builtin_convertvector(x,narrow); (void)big;                     \
++    narrow stored=order; memcpy(p,&stored,sizeof stored);                     \
++}
++VV_ZIP_WIDEN(8,16,vv_zip_u8x8,v)
++VV_ZIP_WIDEN(8,32,vv_zip_u8x4,v)
++VV_ZIP_WIDEN(16,32,vv_zip_u16x4,vv_zip_order16x4(v,big))
++#undef VV_ZIP_WIDEN
++
++#define VV_ZIP_FIT(bits)                                                       \
++static inline int vv_zip_fit##bits(vv_v##bits v, uint64_t mask) {             \
++    uint64_t halves[2]; v &= ~vv_zip_splat##bits(mask);                         \
++    memcpy(halves,&v,sizeof halves);                                           \
++    return (halves[0] | halves[1]) == 0;                                      \
++}
++VV_ZIP_FIT(16)
++VV_ZIP_FIT(32)
++#undef VV_ZIP_FIT
++typedef float vv_f4 __attribute__((vector_size(16)));
++static inline vv_f4 vv_zip_f32(vv_v32 bits) {
++    vv_f4 f; memcpy(&f,&bits,sizeof f); return f;
++}
++static inline vv_v32 vv_zip_bits32(vv_f4 f) {
++    vv_v32 bits; memcpy(&bits,&f,sizeof bits); return bits;
++}
++#endif
++#endif
++
++#if defined(VV_ZIP_VECTOR) && defined(VIVE_IEEE_H) && !defined(VIVE_ZIP_IEEE_H)
++#define VIVE_ZIP_IEEE_H
++static inline vv_v32 vv_zip_lt32(vv_f4 a, vv_f4 b) {
++#if !defined(__clang__)
++    /* GCC can remove an unused comparison. Preserve invalid independently of
++       whether its result is live, as in the scalar signaling operation. */
++    const vv_v32 u=vv_zip_bits32(a), v=vv_zip_bits32(b);
++    const vv_v32 nan=((u & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000)) |
++                     ((v & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000));
++    if (nan[0] | nan[1] | nan[2] | nan[3]) feraiseexcept(FE_INVALID);
++#endif
++    return ((vv_v32)(a < b)) & 1;
++}
++#endif
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -40,6 +42,14 @@
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -72,9 +82,23 @@
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
++  call write_u16_order dst offset big bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -1,4 +1,14 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Unsigned magnitude, including 2^63 for the smallest signed 64-bit word.
++proc i64_magnitude in value:word magnitude?:word ok = magnitude err =
++  locals mask:word
++  sar mask value 63 64
++  xor magnitude value mask
++  sub magnitude magnitude mask
++  return ok
++end
+ 
+ # A sum of different signs always fits. With equal signs, the sum must keep
+ # that sign. Leave the output vacant when the mathematical sum overflows i64.
+@@ -26,6 +36,22 @@
+   return ok
+ end
+ 
++# Clamp subtraction to the signed word range. Only opposite signs can overflow.
++proc i64_saturating_sub in a:word b:word out?:word ok = out err =
++  locals value:word opposite:word changed:word sign:word
++  sub value a b
++  xor opposite a b
++  xor changed a value
++  and changed changed opposite
++  shr changed changed 63
++  eq changed 0 -> exact clamp
++clamp: shr sign a 63
++  add out 0x7fffffffffffffff sign
++  return ok
++exact: set out value
++  return ok
++end
++
+ # Sign-extend the low width bits of any word. A zero-width field is zero.
+ proc word_sign_extend in value:word width:word out?:word ok = out err =
+   locals shift:word shifted:word
+@@ -41,6 +67,52 @@
+   return ok
+ end
+ 
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
++  return ok
++end
++
++# Compare elapsed time with an unsigned duration across the entire signed clock range.
++proc i64_elapsed_lt in current:word start:word duration:word ok = err =
++  locals elapsed:word
++  call i64_lt current start -> before forward
++forward: sub elapsed current start
++  lt elapsed duration ?
++before: return ok
++end
++
++# Time left until start + duration, clipped to [0, INT64_MAX]. The endpoints
++# can span more than a signed word and the duration itself can be negative.
++proc i64_duration_remaining in current:word start:word duration:word left?:word ok = left err =
++  locals distance:word magnitude:word room:word
++  call i64_lt current start -> earlier later
++later: call i64_lt duration 0 -> zero elapsed
++elapsed: sub distance current start
++  le duration distance -> zero subtract
++subtract: sub left duration distance
++  return ok
++earlier: sub distance start current
++  call i64_lt duration 0 -> negative positive
++positive: sub room 0x7fffffffffffffff duration
++  le distance room -> sum high
++sum: add left distance duration
++  return ok
++negative: sub magnitude 0 duration
++  le distance magnitude -> zero difference
++difference: sub distance distance magnitude
++  le distance 0x7fffffffffffffff -> exact high
++exact: set left distance
++  return ok
++high: set left 0x7fffffffffffffff
++  return ok
++zero: set left 0
++  return ok
++end
++
+ # Clamp a signed word to inclusive bounds. Reversed bounds return err.
+ proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+   locals low:word high:word key:word
+@@ -53,19 +125,3 @@
+   select.lt out key low lower out
+   return ok
+ end
+-
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
+-  return ok
+-exact: set out value
+-  return ok
+-end
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/aptx_codec_adapter.h
+@@ -0,0 +1,25 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include VIVE_APTX_CODEC_BODY
++
++static inline int aptx_vive_parity(const Channel *ch)
++{
++    return vive_aptx_channel_parity(ch->dither_parity,
++                                    ch->quantize[0].quantized_sample, ch->quantize[1].quantized_sample,
++                                    ch->quantize[2].quantized_sample, ch->quantize[3].quantized_sample).out_bit;
++}
++
++static inline void aptx_vive_read(Channel *ch, const uint8_t *src, unsigned size, int hd)
++{
++    struct vive_aptx_read_word_result r = vive_aptx_read_word(src, size, hd, ch->dither_parity);
++    ch->quantize[0].quantized_sample = (int32_t)r.out_low;
++    ch->quantize[1].quantized_sample = (int32_t)r.out_middle;
++    ch->quantize[2].quantized_sample = (int32_t)r.out_upper;
++    ch->quantize[3].quantized_sample = (int32_t)r.out_high;
++}
++
++static inline void aptx_vive_write(const Channel *ch, uint8_t *dst, unsigned size, int hd)
++{
++    vive_aptx_write_word(dst, size, hd, ch->dither_parity,
++                         ch->quantize[0].quantized_sample, ch->quantize[1].quantized_sample,
++                         ch->quantize[2].quantized_sample, ch->quantize[3].quantized_sample);
++}
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/blocks.vive
+@@ -0,0 +1,36 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/aptx.c, aptxenc.c and aptxdec.c, Aurelien Jacobs, 2017.
++import storage
++
++# Four stereo PCM samples occupy four bytes in aptX and six bytes in aptX HD.
++proc aptx_codec_layout in channels:word hd:word block?:word ok = block err =
++  eq channels 2 ?
++  select.eq block hd 0 4 6
++  return ok
++end
++
++proc aptx_encoded_size in samples:word hd:word size?:word ok = size err =
++  locals tail:word groups:word block:word total:word
++  le samples 0x7fffffff ?
++  and tail samples 3
++  eq tail 0 ?
++  shr groups samples 2
++  select.eq block hd 0 4 6
++  mul total groups block
++  le total 0x7fffffff ?
++  set size total
++  return ok
++end
++
++# A trailing partial codeword is left to the packet reader. A packet with
++# no complete block cannot produce a frame.
++proc aptx_decoded_size in size:word hd:word samples?:word used?:word ok = samples used err =
++  locals block:word groups:word tail:word
++  le size 0x7fffffff ?
++  select.eq block hd 0 4 6
++  le block size ?
++  divmod groups tail size block ?
++  shl samples groups 2
++  sub used size tail
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/build.py
+@@ -0,0 +1,24 @@
++"""Build the checked aptX and aptX HD codec operations."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++GEOMETRY = ('aptx_codec_layout', 'aptx_encoded_size', 'aptx_decoded_size')
++VALUES = ('aptx_dither', 'aptx_channel_parity', 'aptx_sync', 'aptx_sync_pick', 'aptx_read_word')
++WORDS = (*VALUES, 'aptx_write_word')
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    header = 'vive_aptx_codec.h'
++    adapter = include / 'aptx_codec_adapter.h'
++    copyfile(HERE / header, include / header)
++    copyfile(HERE / adapter.name, adapter)
++    words = (HERE / 'words.vive', WORDS, ())
++    embed_exports(adapter, native, runtime, 'VIVE_APTX_CODEC_BODY', header,
++                  [words], value_roots=VALUES, inline_private=(words[0],))
++    return archive_exports(out, native, runtime, cc, 'include/' + header, 'libvive_aptx_codec.a',
++                           [(HERE / 'blocks.vive', GEOMETRY, ()), words], value_roots=VALUES)
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/ffmpeg.patch
+@@ -0,0 +1,266 @@
++--- a/configure
+++++ b/configure
++@@ -266,6 +266,7 @@
++   --enable-libplacebo      enable libplacebo library [no]
++   --enable-libpulse        enable Pulseaudio input via libpulse [no]
++   --enable-libqrencode     enable QR encode generation via libqrencode [no]
+++  --enable-libvive-aptx-codec use checked aptX and aptX HD codewords [no]
++   --enable-libquirc        enable QR decoding via libquirc [no]
++   --enable-librabbitmq     enable RabbitMQ library [no]
++   --enable-librav1e        enable AV1 encoding via rav1e [no]
++@@ -2023,6 +2024,7 @@
++ "
++ 
++ EXTERNAL_LIBRARY_LIST="
+++    libvive_aptx_codec
++     $EXTERNAL_LIBRARY_GPL_LIST
++     $EXTERNAL_LIBRARY_NONFREE_LIST
++     $EXTERNAL_LIBRARY_VERSION3_LIST
++@@ -7358,6 +7360,8 @@
++ enabled libplacebo        && require_pkg_config libplacebo "libplacebo >= 5.229.0" libplacebo/vulkan.h pl_vulkan_create
++ enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
++ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+++enabled libvive_aptx_codec && { require libvive_aptx_codec vive_aptx_codec.h vive_aptx_codec_layout -lvive_aptx_codec;
+++                              avcodec_extralibs="$avcodec_extralibs libvive_aptx_codec_extralibs"; }
++ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
++ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
++ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
++--- a/libavcodec/aptx.h
+++++ b/libavcodec/aptx.h
++@@ -23,6 +23,7 @@
++ #ifndef AVCODEC_APTX_H
++ #define AVCODEC_APTX_H
++ 
+++#include "config.h"
++ #include "libavutil/intreadwrite.h"
++ #include "avcodec.h"
++ #include "mathops.h"
++@@ -185,6 +186,17 @@
++     return rshift64_clip24(e, shift);
++ }
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++#include <aptx_codec_adapter.h>
+++
+++static inline int aptx_check_parity(Channel channels[NB_CHANNELS], int32_t *idx)
+++{
+++    struct vive_aptx_sync_result r = vive_aptx_sync(*idx, aptx_vive_parity(&channels[LEFT]),
+++                                                     aptx_vive_parity(&channels[RIGHT]));
+++    *idx = r.out_next;
+++    return r.out_mismatch;
+++}
+++#else
++ static inline int32_t aptx_quantized_parity(Channel *channel)
++ {
++     int32_t parity = channel->dither_parity;
++@@ -209,6 +221,8 @@
++     return parity ^ eighth;
++ }
++ 
+++#endif
+++
++ void ff_aptx_invert_quantize_and_prediction(Channel *channel, int hd);
++ void ff_aptx_generate_dither(Channel *channel);
++ 
++--- a/libavcodec/aptx.c
+++++ b/libavcodec/aptx.c
++@@ -373,6 +373,20 @@
++ };
++ 
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++void ff_aptx_generate_dither(Channel *channel)
+++{
+++    struct vive_aptx_dither_result d = vive_aptx_dither(channel->codeword_history,
+++        channel->quantize[0].quantized_sample, channel->quantize[1].quantized_sample,
+++        channel->quantize[2].quantized_sample);
+++    channel->codeword_history = (int32_t)d.out_history;
+++    channel->dither[0] = (int32_t)d.out_d0;
+++    channel->dither[1] = (int32_t)d.out_d1;
+++    channel->dither[2] = (int32_t)d.out_d2;
+++    channel->dither[3] = (int32_t)d.out_d3;
+++    channel->dither_parity = d.out_parity;
+++}
+++#else
++ av_always_inline
++ static void aptx_update_codeword_history(Channel *channel)
++ {
++@@ -396,6 +410,8 @@
++         channel->dither[subband] = (unsigned)d << (23 - 5*subband);
++     channel->dither_parity = (d >> 25) & 1;
++ }
+++
+++#endif
++ 
++ static void aptx_invert_quantization(InvertQuantize *invert_quantize,
++                                      int32_t quantized_sample, int32_t dither,
++@@ -510,11 +526,19 @@
++     AptXContext *s = avctx->priv_data;
++     int chan, subband;
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++    uint64_t block;
+++    s->hd = avctx->codec->id == AV_CODEC_ID_APTX_HD;
+++    if (!vive_aptx_codec_layout(avctx->ch_layout.nb_channels, s->hd, &block))
+++        return AVERROR_INVALIDDATA;
+++    s->block_size = block;
+++#else
++     if (avctx->ch_layout.nb_channels != 2)
++         return AVERROR_INVALIDDATA;
++ 
++     s->hd = avctx->codec->id == AV_CODEC_ID_APTX_HD;
++     s->block_size = s->hd ? 6 : 4;
+++#endif
++ 
++     for (chan = 0; chan < NB_CHANNELS; chan++) {
++         Channel *channel = &s->channels[chan];
++--- a/libavcodec/aptxdec.c
+++++ b/libavcodec/aptxdec.c
++@@ -91,6 +91,7 @@
++     aptx_qmf_tree_synthesis(&channel->qmf, subband_samples, samples);
++ }
++ 
+++#if !CONFIG_LIBVIVE_APTX_CODEC
++ static void aptx_unpack_codeword(Channel *channel, uint16_t codeword)
++ {
++     channel->quantize[0].quantized_sample = sign_extend(codeword >>  0, 7);
++@@ -111,6 +112,8 @@
++                                           | aptx_quantized_parity(channel);
++ }
++ 
+++#endif
+++
++ static int aptx_decode_samples(AptXContext *ctx,
++                                 const uint8_t *input,
++                                 int32_t samples[NB_CHANNELS][4])
++@@ -120,12 +123,17 @@
++     for (channel = 0; channel < NB_CHANNELS; channel++) {
++         ff_aptx_generate_dither(&ctx->channels[channel]);
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++        const unsigned width = ctx->block_size / NB_CHANNELS;
+++        aptx_vive_read(&ctx->channels[channel], input + channel * width, width, ctx->hd);
+++#else
++         if (ctx->hd)
++             aptxhd_unpack_codeword(&ctx->channels[channel],
++                                    AV_RB24(input + 3*channel));
++         else
++             aptx_unpack_codeword(&ctx->channels[channel],
++                                  AV_RB16(input + 2*channel));
+++#endif
++         ff_aptx_invert_quantize_and_prediction(&ctx->channels[channel], ctx->hd);
++     }
++ 
++@@ -143,7 +151,12 @@
++     AptXContext *s = avctx->priv_data;
++     int pos, opos, channel, sample, ret;
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++    uint64_t nb_samples, consumed;
+++    if (!vive_aptx_decoded_size(avpkt->size, s->hd, &nb_samples, &consumed)) {
+++#else
++     if (avpkt->size < s->block_size) {
+++#endif
++         av_log(avctx, AV_LOG_ERROR, "Packet is too small\n");
++         return AVERROR_INVALIDDATA;
++     }
++@@ -151,7 +164,11 @@
++     /* get output buffer */
++     frame->ch_layout.nb_channels = NB_CHANNELS;
++     frame->format = AV_SAMPLE_FMT_S32P;
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++    frame->nb_samples = nb_samples;
+++#else
++     frame->nb_samples = 4 * (avpkt->size / s->block_size);
+++#endif
++     if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
++         return ret;
++ 
++@@ -170,7 +187,11 @@
++     }
++ 
++     *got_frame_ptr = 1;
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++    return consumed;
+++#else
++     return s->block_size * frame->nb_samples / 4;
+++#endif
++ }
++ 
++ #if CONFIG_APTX_DECODER
++--- a/libavcodec/aptxenc.c
+++++ b/libavcodec/aptxenc.c
++@@ -162,6 +162,13 @@
++ static void aptx_insert_sync(Channel channels[NB_CHANNELS], int32_t *idx)
++ {
++     if (aptx_check_parity(channels, idx)) {
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++        Quantize *right = channels[RIGHT].quantize;
+++        Quantize *left  = channels[LEFT].quantize;
+++        uint64_t index = vive_aptx_sync_pick(right[1].error, right[2].error, right[0].error, right[3].error,
+++                                            left[1].error,  left[2].error,  left[0].error,  left[3].error).out_index;
+++        Quantize *min = &channels[index / NB_SUBBANDS].quantize[index % NB_SUBBANDS];
+++#else
++         int i;
++         Channel *c;
++         static const int map[] = { 1, 2, 0, 3 };
++@@ -170,6 +177,7 @@
++             for (i = 0; i < NB_SUBBANDS; i++)
++                 if (c->quantize[map[i]].error < min->error)
++                     min = &c->quantize[map[i]];
+++#endif
++ 
++         /* Forcing the desired parity is done by offsetting by 1 the quantized
++          * sample from the subband featuring the smallest quantization error. */
++@@ -177,6 +185,7 @@
++     }
++ }
++ 
+++#if !CONFIG_LIBVIVE_APTX_CODEC
++ static uint16_t aptx_pack_codeword(Channel *channel)
++ {
++     int32_t parity = aptx_quantized_parity(channel);
++@@ -195,6 +204,8 @@
++          | (((channel->quantize[0].quantized_sample & 0x1FF)         ) <<  0);
++ }
++ 
+++#endif
+++
++ static void aptx_encode_samples(AptXContext *ctx,
++                                 int32_t samples[NB_CHANNELS][4],
++                                 uint8_t *output)
++@@ -207,12 +218,17 @@
++ 
++     for (channel = 0; channel < NB_CHANNELS; channel++) {
++         ff_aptx_invert_quantize_and_prediction(&ctx->channels[channel], ctx->hd);
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++        const unsigned width = ctx->block_size / NB_CHANNELS;
+++        aptx_vive_write(&ctx->channels[channel], output + channel * width, width, ctx->hd);
+++#else
++         if (ctx->hd)
++             AV_WB24(output + 3*channel,
++                     aptxhd_pack_codeword(&ctx->channels[channel]));
++         else
++             AV_WB16(output + 2*channel,
++                     aptx_pack_codeword(&ctx->channels[channel]));
+++#endif
++     }
++ }
++ 
++@@ -222,7 +238,15 @@
++     AptXEncContext *const s0 = avctx->priv_data;
++     AptXContext *const s = &s0->common;
++     int pos, ipos, channel, sample, ret;
++-    int64_t output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+++    int64_t output_size;
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++    uint64_t bytes;
+++    if (!vive_aptx_encoded_size(frame->nb_samples, s->hd, &bytes))
+++        return AVERROR(EINVAL);
+++    output_size = bytes;
+++#else
+++    output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+++#endif
++ 
++     if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
++         return ret;
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/native.patch
+@@ -0,0 +1,21 @@
++--- a/libavcodec/aptxenc.c
+++++ b/libavcodec/aptxenc.c
++@@ -221,13 +221,12 @@
++ {
++     AptXEncContext *const s0 = avctx->priv_data;
++     AptXContext *const s = &s0->common;
++-    int pos, ipos, channel, sample, output_size, ret;
++-
+++    int pos, ipos, channel, sample, ret;
+++    int64_t output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+++
+++    if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
+++        return ret;
++     if ((ret = ff_af_queue_add(&s0->afq, frame)) < 0)
++-        return ret;
++-
++-    output_size = s->block_size * frame->nb_samples/4;
++-    if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
++         return ret;
++ 
++     for (pos = 0, ipos = 0; pos < output_size; pos += s->block_size, ipos += 4) {
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/vive_aptx_codec.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_APTX_CODEC_H
++#define VIVE_APTX_CODEC_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_aptx_codec_layout(uint64_t, uint64_t, uint64_t *);
++bool vive_aptx_encoded_size(uint64_t, uint64_t, uint64_t *);
++bool vive_aptx_decoded_size(uint64_t, uint64_t, uint64_t *, uint64_t *);
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_aptx_write_word(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/words.vive
+@@ -0,0 +1,148 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/aptx.h, aptx.c, aptxenc.c and aptxdec.c, Aurelien Jacobs, 2017.
++import ../../../../core/std/signed_arithmetic.vive
++import ../../../../core/std/byte_io.vive
++
++proc aptx_channel_parity in dither:word low:word middle:word upper:word high:word bit?:word ok = bit err =
++  xor bit dither low
++  xor bit bit middle
++  xor bit bit upper
++  xor bit bit high
++  and bit bit 1
++  return ok
++end
++
++# The stereo parity is inverted on every eighth four-sample group.
++proc aptx_sync in index:word left:word right:word next?:word mismatch?:word ok = next mismatch err =
++  locals eighth:word
++  select.eq eighth index 7 1 0
++  xor mismatch left right
++  xor mismatch mismatch eighth
++  add next index 1
++  and next next 7
++  return ok
++end
++
++private proc consider in error:word slot:word best:word picked:word ok = err =
++  call i64_lt error best -> lower done
++lower:
++  set best error
++  set picked slot
++done:
++  return ok
++end
++
++# Ties keep the first subband in FFmpeg's priority order, right channel first.
++proc aptx_sync_pick in r1:word r2:word r0:word r3:word l1:word l2:word l0:word l3:word index?:word ok = index err =
++  locals best:word picked:word
++  set best r1
++  set picked 5
++  call consider r2 6 best picked ?
++  call consider r0 4 best picked ?
++  call consider r3 7 best picked ?
++  call consider l1 1 best picked ?
++  call consider l2 2 best picked ?
++  call consider l0 0 best picked ?
++  call consider l3 3 best picked ?
++  set index picked
++  return ok
++end
++
++# The history and dither accumulator wrap at 32 bits. The multiplication uses
++# a signed, widened history. Each band takes another five bits of the seed.
++proc aptx_dither in previous:word low:word middle:word upper:word history?:word d0?:word d1?:word d2?:word d3?:word parity?:word ok = history d0 d1 d2 d3 parity err =
++  locals field:word part:word signed_history:word product:word carry:word seed:word
++  and field low 3
++  and part middle 2
++  shl part part 1
++  or field field part
++  and part upper 1
++  shl part part 3
++  or field field part
++  shl field field 8
++  shl history previous 4
++  add history history field
++  and history history 0xffffffff
++  sext signed_history history 32
++  sar signed_history signed_history 7 64
++  mul product signed_history 5184443
++  sar carry product 22 64
++  shl seed product 2
++  add seed seed carry
++  shl d0 seed 23
++  shl d1 seed 18
++  shl d2 seed 13
++  shl d3 seed 8
++  and d0 d0 0xffffffff
++  and d1 d1 0xffffffff
++  and d2 d2 0xffffffff
++  and d3 d3 0xffffffff
++  shr parity seed 25
++  and parity parity 1
++  return ok
++end
++
++private proc unpack in code:word a:word b:word c:word d:word dither:word low?:word middle?:word upper?:word high?:word ok = low middle upper high err =
++  locals field:word bit?:word lf?:word mlf?:word mhf?:word hf?:word
++  call word_sign_extend code a lf ?
++  shr field code a
++  call word_sign_extend field b mlf ?
++  shr field field b
++  call word_sign_extend field c mhf ?
++  shr field field c
++  call word_sign_extend field d hf ?
++  call aptx_channel_parity dither lf mlf mhf hf bit ?
++  set low lf
++  set middle mlf
++  set upper mhf
++  and high hf 0xfffffffffffffffe
++  or high high bit
++  return ok
++end
++
++proc aptx_read_word in data:bytes hd:word dither:word low?:word middle?:word upper?:word high?:word ok = low middle upper high err =
++  locals code?:word
++  eq hd 0 -> standard wide
++standard:
++  call read_u16_order data 0 1 code ?
++  call unpack code 7 4 2 3 dither low middle upper high ?
++  return ok
++wide:
++  bytes.read code data 0 u24be ?
++  call unpack code 9 6 4 5 dither low middle upper high ?
++  return ok
++end
++
++private proc append_field in acc:word item:word width:word value?:word ok = value err =
++  locals mask:word field:word
++  shl mask 1 width
++  sub mask mask 1
++  and field item mask
++  shl value acc width
++  or value value field
++  return ok
++end
++
++private proc pack in dither:word low:word middle:word upper:word high:word a:word b:word c:word high_mask:word code?:word ok = code err =
++  locals bit?:word body:word first?:word second?:word
++  call aptx_channel_parity dither low middle upper high bit ?
++  and body high high_mask
++  or body body bit
++  call append_field body upper c first ?
++  call append_field first middle b second ?
++  call append_field second low a code ?
++  return ok
++end
++
++proc aptx_write_word in data:mutbytes hd:word dither:word low:word middle:word upper:word high:word ok = err =
++  locals code?:word
++  eq hd 0 -> standard wide
++standard:
++  call pack dither low middle upper high 7 4 2 6 code ?
++  call write_u16_order data 0 1 code ?
++  return ok
++wide:
++  call pack dither low middle upper high 9 6 4 30 code ?
++  bytes.write data 0 u24be code ?
++  return ok
++end
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -28,11 +29,9 @@
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +42,18 @@
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated

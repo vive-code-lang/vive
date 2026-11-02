@@ -1,0 +1,286 @@
+{
+  "id": "aptx",
+  "title": "Standard and HD aptX registered encoding and decoding",
+  "scope": "The original Luckynight WAV runs through complete FFmpeg encoding and decoding with independently repaired C and five historical Vive providers. Timed file commands use the original null sink. Separate stdin jobs verify the same 410 packets and complete decoded PCM.",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "compiler": "compiler",
+  "providers": [
+    "codeword",
+    "first-dsp",
+    "repaired-dsp",
+    "full",
+    "residual"
+  ],
+  "sources": {
+    "codeword": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "258903a307098c8598cfc2fd6243005599b0f743",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_io.vive",
+        "core/std/rounded_division.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/aptx/codec/aptx_codec_adapter.h",
+        "ports/ffmpeg/aptx/codec/blocks.vive",
+        "ports/ffmpeg/aptx/codec/build.py",
+        "ports/ffmpeg/aptx/codec/ffmpeg.patch",
+        "ports/ffmpeg/aptx/codec/inverse.vive",
+        "ports/ffmpeg/aptx/codec/native.patch",
+        "ports/ffmpeg/aptx/codec/pcm.vive",
+        "ports/ffmpeg/aptx/codec/predict.vive",
+        "ports/ffmpeg/aptx/codec/qmf.vive",
+        "ports/ffmpeg/aptx/codec/quantize.vive",
+        "ports/ffmpeg/aptx/codec/vive_aptx_codec.h",
+        "ports/ffmpeg/aptx/codec/words.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "codeword.patch"
+      ]
+    },
+    "first-dsp": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "e1b2b7182eeb19f2a7a991c0b9cdd3625b5d7ff8",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_io.vive",
+        "core/std/rounded_division.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/aptx/codec/aptx_codec_adapter.h",
+        "ports/ffmpeg/aptx/codec/blocks.vive",
+        "ports/ffmpeg/aptx/codec/build.py",
+        "ports/ffmpeg/aptx/codec/ffmpeg.patch",
+        "ports/ffmpeg/aptx/codec/inverse.vive",
+        "ports/ffmpeg/aptx/codec/native.patch",
+        "ports/ffmpeg/aptx/codec/pcm.vive",
+        "ports/ffmpeg/aptx/codec/predict.vive",
+        "ports/ffmpeg/aptx/codec/qmf.vive",
+        "ports/ffmpeg/aptx/codec/quantize.vive",
+        "ports/ffmpeg/aptx/codec/vive_aptx_codec.h",
+        "ports/ffmpeg/aptx/codec/words.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "codeword.patch",
+        "first-dsp.patch"
+      ]
+    },
+    "repaired-dsp": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "f1019b9cc76df3b2661694773268d0fdc7c9dfc4",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_io.vive",
+        "core/std/rounded_division.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/aptx/codec/aptx_codec_adapter.h",
+        "ports/ffmpeg/aptx/codec/blocks.vive",
+        "ports/ffmpeg/aptx/codec/build.py",
+        "ports/ffmpeg/aptx/codec/ffmpeg.patch",
+        "ports/ffmpeg/aptx/codec/inverse.vive",
+        "ports/ffmpeg/aptx/codec/native.patch",
+        "ports/ffmpeg/aptx/codec/pcm.vive",
+        "ports/ffmpeg/aptx/codec/predict.vive",
+        "ports/ffmpeg/aptx/codec/qmf.vive",
+        "ports/ffmpeg/aptx/codec/quantize.vive",
+        "ports/ffmpeg/aptx/codec/vive_aptx_codec.h",
+        "ports/ffmpeg/aptx/codec/words.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "codeword.patch",
+        "first-dsp.patch",
+        "repaired-dsp.patch"
+      ]
+    },
+    "full": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "7629bbfd644e9ee41bc1afd384351ba339860baa",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_io.vive",
+        "core/std/rounded_division.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/aptx/codec/aptx_codec_adapter.h",
+        "ports/ffmpeg/aptx/codec/blocks.vive",
+        "ports/ffmpeg/aptx/codec/build.py",
+        "ports/ffmpeg/aptx/codec/ffmpeg.patch",
+        "ports/ffmpeg/aptx/codec/inverse.vive",
+        "ports/ffmpeg/aptx/codec/native.patch",
+        "ports/ffmpeg/aptx/codec/pcm.vive",
+        "ports/ffmpeg/aptx/codec/predict.vive",
+        "ports/ffmpeg/aptx/codec/qmf.vive",
+        "ports/ffmpeg/aptx/codec/quantize.vive",
+        "ports/ffmpeg/aptx/codec/vive_aptx_codec.h",
+        "ports/ffmpeg/aptx/codec/words.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "codeword.patch",
+        "first-dsp.patch",
+        "repaired-dsp.patch",
+        "full.patch"
+      ]
+    },
+    "residual": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "d8405791bcdd2aafbec2fad952fa4b6afaa44dbd",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_io.vive",
+        "core/std/rounded_division.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/aptx/codec/aptx_codec_adapter.h",
+        "ports/ffmpeg/aptx/codec/blocks.vive",
+        "ports/ffmpeg/aptx/codec/build.py",
+        "ports/ffmpeg/aptx/codec/ffmpeg.patch",
+        "ports/ffmpeg/aptx/codec/inverse.vive",
+        "ports/ffmpeg/aptx/codec/native.patch",
+        "ports/ffmpeg/aptx/codec/pcm.vive",
+        "ports/ffmpeg/aptx/codec/predict.vive",
+        "ports/ffmpeg/aptx/codec/qmf.vive",
+        "ports/ffmpeg/aptx/codec/quantize.vive",
+        "ports/ffmpeg/aptx/codec/vive_aptx_codec.h",
+        "ports/ffmpeg/aptx/codec/words.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "codeword.patch",
+        "first-dsp.patch",
+        "repaired-dsp.patch",
+        "full.patch",
+        "residual.patch"
+      ]
+    },
+    "compiler": {
+      "issuer": "ff407853"
+    },
+    "before-unification": {
+      "issuer": "b5df8260"
+    },
+    "after-unification": {
+      "issuer": "c6014b6e"
+    }
+  },
+  "arms": {
+    "official-native": "official/native/ffmpeg",
+    "official-codeword": "official/codeword/ffmpeg",
+    "official-first-dsp": "official/first-dsp/ffmpeg",
+    "official-repaired-dsp": "official/repaired-dsp/ffmpeg",
+    "official-full": "official/full/ffmpeg",
+    "official-residual": "official/residual/ffmpeg",
+    "git-native": "git/native/ffmpeg",
+    "git-codeword": "git/codeword/ffmpeg",
+    "git-first-dsp": "git/first-dsp/ffmpeg",
+    "git-repaired-dsp": "git/repaired-dsp/ffmpeg",
+    "git-full": "git/full/ffmpeg",
+    "git-residual": "git/residual/ffmpeg"
+  },
+  "default_jobs": [
+    "official-aptx-decode-file"
+  ],
+  "registration": {
+    "port": "aptx/codec",
+    "module": "aptx.codec",
+    "patches": [
+      "native.patch",
+      "ffmpeg.patch"
+    ],
+    "define": "CONFIG_LIBVIVE_APTX_CODEC",
+    "units": [
+      "libavcodec/aptx",
+      "libavcodec/aptxdec",
+      "libavcodec/aptxenc"
+    ],
+    "archive": "libvive_aptx_codec.a",
+    "required_imports": [
+      "vive_aptx_codec_layout",
+      "vive_aptx_encoded_size",
+      "vive_aptx_decoded_size"
+    ],
+    "native": {
+      "source": "full",
+      "patch": "native.patch",
+      "units": [
+        "libavcodec/aptxenc"
+      ]
+    },
+    "patches_by_role": {
+      "first-dsp": [
+        "ffmpeg.patch"
+      ]
+    }
+  },
+  "clients": {},
+  "recording": {
+    "url": "https://fate-suite.ffmpeg.org/audio-reference/luckynight_2ch_44kHz_s16.wav",
+    "sha256": "88c1ccc7d381ad0ee3b4f395c7efab8ed4da9f6cf6b07b076dc53e6cc0effcd4"
+  },
+  "modes": {
+    "aptx": {
+      "pcm": "s16le",
+      "encode_sha256": "5d7bdd30530b523a1d37e50847d9e5fcd4f1954ee9e9a5ff51ea3122cdbd1f49",
+      "decode_sha256": "98b267585e7ce7dc60c923544d594c3a42bbaf09aef7d632e6a98c68bf01408e"
+    },
+    "aptx_hd": {
+      "pcm": "s32le",
+      "encode_sha256": "dc6458d8872ffc3a1acf8989b0fafc8ded6a47f7cccbbc17f43f56463c2cc379",
+      "decode_sha256": "6738e7856e16a1dc953526be26cff91300d3d2737693ceca662b61b32a59e2a1"
+    }
+  },
+  "issuer_comparison": {
+    "provider": "residual",
+    "reference": "native"
+  }
+}

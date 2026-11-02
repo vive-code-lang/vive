@@ -1,0 +1,423 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "source_provider": "residual",
+  "historical_provider_revision": "d8405791bcdd2aafbec2fad952fa4b6afaa44dbd",
+  "historical_issuer": "ff407853",
+  "before_revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "after_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "source_edits": {
+    "before-unification": {
+      "unsupported_private_inline_hint": 1
+    },
+    "after-unification": {
+      "obsolete_storage_imports": 4,
+      "unsupported_private_inline_hint": 1
+    }
+  },
+  "cohort_cpu_affinity": {
+    "a": 90,
+    "b": 92
+  },
+  "cohort_seconds": {
+    "a": 16.158,
+    "b": 16.184
+  },
+  "prepared_source_issuance_and_link_seconds": 27.013,
+  "qualified_jobs": 6,
+  "qualified_arm_outputs_across_cohorts": 60,
+  "timed_observations": 420,
+  "jobs": {
+    "official-aptx-decode-file-issuers": {
+      "metric": "wall_ns",
+      "reference": "native",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 1675808,
+        "residual": 1675808,
+        "before-unification": 1675808,
+        "after-unification": 1675808,
+        "historical-o3": 1675808
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 45594756,
+            "residual": 49394036,
+            "before-unification": 52711675,
+            "after-unification": 52643129,
+            "historical-o3": 49433976
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 1.083327,
+            "before-unification": 1.156091,
+            "after-unification": 1.154587,
+            "historical-o3": 1.084203
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 1.083879,
+            "before-unification": 1.155015,
+            "after-unification": 1.154415,
+            "historical-o3": 1.084304
+          },
+          "paired_post_over_pre": 1.000535
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 45645366,
+            "residual": 49355487,
+            "before-unification": 52669038,
+            "after-unification": 52649076,
+            "historical-o3": 49376082
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 1.081281,
+            "before-unification": 1.153875,
+            "after-unification": 1.153437,
+            "historical-o3": 1.081733
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 1.083094,
+            "before-unification": 1.154131,
+            "after-unification": 1.154162,
+            "historical-o3": 1.081617
+          },
+          "paired_post_over_pre": 1.000431
+        }
+      }
+    },
+    "official-aptx-hd-encode-file-issuers": {
+      "metric": "wall_ns",
+      "reference": "native",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 628428,
+        "residual": 628428,
+        "before-unification": 628428,
+        "after-unification": 628428,
+        "historical-o3": 628428
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 98319003,
+            "residual": 92659793,
+            "before-unification": 95572782,
+            "after-unification": 95522274,
+            "historical-o3": 93196820
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 0.94244,
+            "before-unification": 0.972068,
+            "after-unification": 0.971555,
+            "historical-o3": 0.947902
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 0.942151,
+            "before-unification": 0.972847,
+            "after-unification": 0.971563,
+            "historical-o3": 0.948108
+          },
+          "paired_post_over_pre": 0.999606
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 98431511,
+            "residual": 92743627,
+            "before-unification": 95559359,
+            "after-unification": 95480087,
+            "historical-o3": 93253256
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 0.942215,
+            "before-unification": 0.970821,
+            "after-unification": 0.970015,
+            "historical-o3": 0.947392
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 0.942071,
+            "before-unification": 0.970821,
+            "after-unification": 0.97046,
+            "historical-o3": 0.947059
+          },
+          "paired_post_over_pre": 0.999186
+        }
+      }
+    },
+    "official-aptx-hd-decode-file-issuers": {
+      "metric": "wall_ns",
+      "reference": "native",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 3351616,
+        "residual": 3351616,
+        "before-unification": 3351616,
+        "after-unification": 3351616,
+        "historical-o3": 3351616
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 45746002,
+            "residual": 49573627,
+            "before-unification": 52879728,
+            "after-unification": 53013898,
+            "historical-o3": 49560775
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 1.083671,
+            "before-unification": 1.155942,
+            "after-unification": 1.158875,
+            "historical-o3": 1.08339
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 1.08531,
+            "before-unification": 1.157831,
+            "after-unification": 1.15861,
+            "historical-o3": 1.084139
+          },
+          "paired_post_over_pre": 1.000523
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 45711347,
+            "residual": 49564616,
+            "before-unification": 52898901,
+            "after-unification": 52809695,
+            "historical-o3": 49568860
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 1.084296,
+            "before-unification": 1.157238,
+            "after-unification": 1.155286,
+            "historical-o3": 1.084389
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 1.082366,
+            "before-unification": 1.155471,
+            "after-unification": 1.155286,
+            "historical-o3": 1.083206
+          },
+          "paired_post_over_pre": 0.998314
+        }
+      }
+    },
+    "git-aptx-decode-file-issuers": {
+      "metric": "wall_ns",
+      "reference": "native",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 1675808,
+        "residual": 1675808,
+        "before-unification": 1675808,
+        "after-unification": 1675808,
+        "historical-o3": 1675808
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 45877208,
+            "residual": 49512744,
+            "before-unification": 55015495,
+            "after-unification": 54080414,
+            "historical-o3": 51434412
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 1.079245,
+            "before-unification": 1.19919,
+            "after-unification": 1.178808,
+            "historical-o3": 1.121132
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 1.087393,
+            "before-unification": 1.15955,
+            "after-unification": 1.158564,
+            "historical-o3": 1.086098
+          },
+          "paired_post_over_pre": 1.001141
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 47045853,
+            "residual": 49556484,
+            "before-unification": 52890864,
+            "after-unification": 55113507,
+            "historical-o3": 49422614
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 1.053366,
+            "before-unification": 1.124241,
+            "after-unification": 1.171485,
+            "historical-o3": 1.05052
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 1.082445,
+            "before-unification": 1.152353,
+            "after-unification": 1.147082,
+            "historical-o3": 1.078283
+          },
+          "paired_post_over_pre": 1.001733
+        }
+      }
+    },
+    "git-aptx-hd-encode-file-issuers": {
+      "metric": "wall_ns",
+      "reference": "native",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 628428,
+        "residual": 628428,
+        "before-unification": 628428,
+        "after-unification": 628428,
+        "historical-o3": 628428
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 98189319,
+            "residual": 92545584,
+            "before-unification": 95472685,
+            "after-unification": 95475198,
+            "historical-o3": 93187427
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 0.942522,
+            "before-unification": 0.972333,
+            "after-unification": 0.972358,
+            "historical-o3": 0.949059
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 0.942881,
+            "before-unification": 0.973225,
+            "after-unification": 0.972416,
+            "historical-o3": 0.948995
+          },
+          "paired_post_over_pre": 1.000139
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 98339244,
+            "residual": 92651176,
+            "before-unification": 95496963,
+            "after-unification": 95458872,
+            "historical-o3": 93297341
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 0.942159,
+            "before-unification": 0.971097,
+            "after-unification": 0.97071,
+            "historical-o3": 0.948729
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 0.943062,
+            "before-unification": 0.971456,
+            "after-unification": 0.971056,
+            "historical-o3": 0.949244
+          },
+          "paired_post_over_pre": 0.999516
+        }
+      }
+    },
+    "git-aptx-hd-decode-file-issuers": {
+      "metric": "wall_ns",
+      "reference": "native",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 3351616,
+        "residual": 3351616,
+        "before-unification": 3351616,
+        "after-unification": 3351616,
+        "historical-o3": 3351616
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 46260951,
+            "residual": 50343281,
+            "before-unification": 53571527,
+            "after-unification": 53310594,
+            "historical-o3": 49709131
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 1.088246,
+            "before-unification": 1.158029,
+            "after-unification": 1.152389,
+            "historical-o3": 1.074538
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 1.082604,
+            "before-unification": 1.161992,
+            "after-unification": 1.151035,
+            "historical-o3": 1.081425
+          },
+          "paired_post_over_pre": 1.001411
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 46080133,
+            "residual": 50007346,
+            "before-unification": 53079448,
+            "after-unification": 54052161,
+            "historical-o3": 50360588
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "residual": 1.085226,
+            "before-unification": 1.151894,
+            "after-unification": 1.173004,
+            "historical-o3": 1.092892
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "residual": 1.088115,
+            "before-unification": 1.151892,
+            "after-unification": 1.157608,
+            "historical-o3": 1.083998
+          },
+          "paired_post_over_pre": 1.018328
+        }
+      }
+    }
+  }
+}

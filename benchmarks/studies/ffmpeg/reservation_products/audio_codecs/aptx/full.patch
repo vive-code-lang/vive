@@ -1,0 +1,168 @@
+--- /dev/null
++++ b/core/std/rounded_division.vive
+@@ -0,0 +1,38 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Divide unsigned words and round to nearest, with halves going upward.
++# Comparing the two distances avoids overflowing even at the top of a word.
++proc u64_div_round in numerator:word denominator:word result?:word ok = result err =
++  locals quotient:word remainder:word distance:word up:word
++  divmod quotient remainder numerator denominator ?
++  sub distance denominator remainder
++  select.lt up remainder distance 0 1
++  add result quotient up
++  return ok
++end
++
++# Round a signed word divided by 2^bits to the nearest integer, ties to even.
++# Work from the floor quotient and its discarded bits so INT64_MAX cannot
++# overflow when the result rounds upward. A zero shift is the identity.
++proc i64_round_shift_even in input:word bits:word result?:word ok = result err =
++  locals quotient:word half:word mask:word rest:word odd:word inc:word
++  le bits 63 ?
++  eq bits 0 -> exact scaled
++scaled:
++  sub mask bits 1
++  shl half 1 mask
++  shl mask 1 bits
++  sub mask mask 1
++  and rest input mask
++  sar quotient input bits 64
++  and odd quotient 1
++  select.eq odd rest half odd 0
++  select.lt inc half rest 1 0
++  or inc inc odd
++  add result quotient inc
++  return ok
++exact:
++  set result input
++  return ok
++end
+--- a/ports/ffmpeg/aptx/codec/predict.vive
++++ b/ports/ffmpeg/aptx/codec/predict.vive
+@@ -43,7 +43,7 @@
+ # Advance the mirrored difference history, adapt every zero weight, and compute
+ # the next prediction. The band's actual order is 6, 12 or 24.
+ proc aptx_predict in history:mutbytes weights:mutbytes order:word pos:word difference:word predicted:word previous:word w0:word w1:word big:word next?:word sample?:word predicted_diff?:word predicted_sample?:word ok = next sample predicted_diff predicted_sample err =
+-  locals size:word needed:word at:word mirror:word slot:word from:word cursor:word prior:word tap:word word_at:word previous_bits:word bits:word w:word s:word srd0:word update:word rounded?:word term:word sum:word reconstructed?:word pole?:word diff?:word output?:word
++  locals size:word needed:word at:word mirror:word slot:word from:word cursor:word current:word word_at:word previous_bits:word bits:word w:word s:word srd0:word update:word tie:word term:word sum:word reconstructed?:word pole?:word diff?:word output?:word
+   lt 0 order ?
+   le order 24 ?
+   lt pos order ?
+@@ -77,18 +77,16 @@
+   select.eq bits difference 0 0 1
+   or srd0 s bits
+   shl srd0 srd0 23
+-  set tap 0
++  set cursor from
++  set current difference
++  set word_at 0
+   set sum 0
+-loop: shl word_at tap 2
+-  sub cursor from word_at
+-  sub prior cursor 4
++loop: sub cursor cursor 4
+   eq big 0 -> load_le load_be
+-load_le: bytes.read previous_bits history prior u32le ?
+-  bytes.read bits history cursor u32le ?
++load_le: bytes.read previous_bits history cursor u32le ?
+   bytes.read w weights word_at u32le ?
+   jump adapt
+-load_be: bytes.read previous_bits history prior u32be ?
+-  bytes.read bits history cursor u32be ?
++load_be: bytes.read previous_bits history cursor u32be ?
+   bytes.read w weights word_at u32be ?
+ adapt: sext previous_bits previous_bits 32
+   sar s previous_bits 31 64
+@@ -96,16 +94,20 @@
+   sext w w 32
+   mul update s srd0
+   sub update w update
+-  call aptx_round_shift update 8 rounded ?
+-  sub w w rounded
+-  drop rounded
++  # Both operands are 24-bit filter weights, so the rounding bias fits.
++  add term update 128
++  sar term term 8 64
++  and tie update 511
++  select.eq tie tie 128 1 0
++  sub term term tie
++  sub w w term
+   and update w 0xffffffff
+   call write_u32_order weights word_at big update ?
+-  sext bits bits 32
+-  mul term bits w
++  mul term current w
+   add sum sum term
+-  add tap tap 1
+-  lt tap order -> loop done
++  set current previous_bits
++  add word_at word_at 4
++  lt word_at needed -> loop done
+ done: sar sum sum 22 64
+   call i64_clamp sum 0xffffffffff800000 0x7fffff diff ?
+   add term pole diff
+--- a/ports/ffmpeg/aptx/codec/qmf.vive
++++ b/ports/ffmpeg/aptx/codec/qmf.vive
+@@ -1,28 +1,14 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 libavcodec/aptx.h, Copyright (C) 2017 Aurelien Jacobs.
+ import ../../../../core/std/byte_io.vive
++import ../../../../core/std/rounded_division.vive
+ import ../../../../core/std/signed_arithmetic.vive
+ 
+ # Round a two's-complement sum to nearest, choosing the even integer on ties.
+ # The quotient/remainder form avoids overflowing when adding a rounding bias.
+ proc aptx_round_shift in sum:word shift:word value?:word ok = value err =
+-  locals quotient:word half:word mask:word rest:word odd:word
+   le 1 shift ?
+-  le shift 63 ?
+-  sub mask shift 1
+-  shl half 1 mask
+-  shl mask 1 shift
+-  sub mask mask 1
+-  and rest sum mask
+-  sar quotient sum shift 64
+-  lt rest half -> down tie_or_up
+-tie_or_up: lt half rest -> up tie
+-tie: and odd quotient 1
+-  add value quotient odd
+-  return ok
+-up: add value quotient 1
+-  return ok
+-down: set value quotient
++  call i64_round_shift_even sum shift value ?
+   return ok
+ end
+ 
+--- a/ports/ffmpeg/aptx/codec/quantize.vive
++++ b/ports/ffmpeg/aptx/codec/quantize.vive
+@@ -7,22 +7,23 @@
+ # Search the actual band's coefficient table. The last interval is the upper
+ # bound of the last quantizer cell, so it is not itself a cell.
+ private proc find_cell in intervals:bytes level:word factor:word big:word cell?:word ok = cell err =
+-  locals n:word idx:word step:word k:word at:word bound?:word product:word
++  locals n:word idx:word step:word k:word at:word bound?:word product:word key:word
+   bytes.len n intervals
+   shr n n 2
+   le 2 n ?
+   le n 257 ?
+   shr step n 1
+   set idx 0
++  xor key level 0x8000000000000000
+ loop: add k idx step
+   shl at k 2
+   call read_u32_order intervals at big bound ?
+   sext bound bound 32
+   mul product factor bound
+   drop bound
+-  call i64_lt level product -> advance choose
+-choose: set idx k
+-advance: shr step step 1
++  xor product product 0x8000000000000000
++  select.lt idx key product idx k
++  shr step step 1
+   eq step 0 -> done loop
+ done: set cell idx
+   return ok

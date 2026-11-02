@@ -1,0 +1,885 @@
+--- a/ports/ffmpeg/aptx/codec/build.py
++++ b/ports/ffmpeg/aptx/codec/build.py
+@@ -18,7 +18,14 @@
+     copyfile(HERE / header, include / header)
+     copyfile(HERE / adapter.name, adapter)
+     words = (HERE / 'words.vive', WORDS, ())
++    qmf = (HERE / 'qmf.vive', ('aptx_qmf_step', 'aptx_qmf_tree', 'aptx_round_shift'), ())
++    inverse = (HERE / 'inverse.vive', ('aptx_inverse',), ())
++    prediction = (HERE / 'predict.vive', ('aptx_predict', 'aptx_weights'), ())
++    quantizer = (HERE / 'quantize.vive', ('aptx_quantize',), ())
++    pcm = (HERE / 'pcm.vive', ('aptx_pcm_read', 'aptx_pcm_write'), ())
++    hot = (words, qmf, inverse, prediction, quantizer, pcm)
++    values = (*VALUES, *qmf[1], *inverse[1], *prediction[1], *quantizer[1], pcm[1][0])
+     embed_exports(adapter, native, runtime, 'VIVE_APTX_CODEC_BODY', header,
+-                  [words], value_roots=VALUES, inline_private=(words[0],))
++                  hot, value_roots=values, inline_private=tuple(g[0] for g in hot))
+     return archive_exports(out, native, runtime, cc, 'include/' + header, 'libvive_aptx_codec.a',
+-                           [(HERE / 'blocks.vive', GEOMETRY, ()), words], value_roots=VALUES)
++                           [(HERE / 'blocks.vive', GEOMETRY, ()), *hot], value_roots=values)
+--- a/ports/ffmpeg/aptx/codec/ffmpeg.patch
++++ b/ports/ffmpeg/aptx/codec/ffmpeg.patch
+@@ -35,12 +35,27 @@
+  #include "libavutil/intreadwrite.h"
+  #include "avcodec.h"
+  #include "mathops.h"
+-@@ -185,6 +186,17 @@
++@@ -185,6 +186,32 @@
+      return rshift64_clip24(e, shift);
+  }
+  
+ +#if CONFIG_LIBVIVE_APTX_CODEC
+ +#include <aptx_codec_adapter.h>
+++static av_always_inline void aptx_vive_qmf_tree(QMFAnalysis *state, const int32_t input[4],
+++                                                int32_t output[4], int synthesis)
+++{
+++    struct vive_aptx_qmf_tree_result r =
+++        vive_aptx_qmf_tree((uint8_t *)state, sizeof(*state),
+++                           (const uint8_t *)aptx_qmf_outer_coeffs, sizeof(aptx_qmf_outer_coeffs),
+++                           (const uint8_t *)aptx_qmf_inner_coeffs, sizeof(aptx_qmf_inner_coeffs),
+++                           sizeof(FilterSignal), offsetof(FilterSignal, buffer),
+++                           input[0], input[1], input[2], input[3], synthesis, HAVE_BIGENDIAN);
+++    output[0] = r.out_a;
+++    output[1] = r.out_b;
+++    output[2] = r.out_c;
+++    output[3] = r.out_d;
+++}
+++
+ +
+ +static inline int aptx_check_parity(Channel channels[NB_CHANNELS], int32_t *idx)
+ +{
+@@ -53,7 +68,7 @@
+  static inline int32_t aptx_quantized_parity(Channel *channel)
+  {
+      int32_t parity = channel->dither_parity;
+-@@ -209,6 +221,8 @@
++@@ -209,6 +236,8 @@
+      return parity ^ eighth;
+  }
+  
+@@ -85,16 +100,76 @@
+  av_always_inline
+  static void aptx_update_codeword_history(Channel *channel)
+  {
+-@@ -396,6 +410,8 @@
+-         channel->dither[subband] = (unsigned)d << (23 - 5*subband);
++@@ -397,6 +411,25 @@
+      channel->dither_parity = (d >> 25) & 1;
+  }
+-+
+-+#endif
+- 
++ 
+++#endif
+++
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++static void aptx_invert_quantization(InvertQuantize *invert, int32_t sample,
+++                                     int32_t dither, ConstTables *tables)
+++{
+++    const size_t n = tables->tables_size;
+++    struct vive_aptx_inverse_result r =
+++        vive_aptx_inverse((const uint8_t *)tables->quantize_intervals, n * sizeof(int32_t),
+++                          (const uint8_t *)tables->invert_quantize_dither_factors, n * sizeof(int32_t),
+++                          (const uint8_t *)tables->quantize_factor_select_offset, n * sizeof(int16_t),
+++                          (const uint8_t *)quantization_factors, sizeof(quantization_factors),
+++                          sample, dither, invert->quantization_factor, invert->factor_select,
+++                          tables->factor_max, HAVE_BIGENDIAN);
+++    invert->reconstructed_difference = r.out_difference;
+++    invert->quantization_factor = r.out_factor;
+++    invert->factor_select = r.out_select;
+++}
+++#else
+  static void aptx_invert_quantization(InvertQuantize *invert_quantize,
+                                       int32_t quantized_sample, int32_t dither,
+-@@ -510,11 +526,19 @@
++                                      ConstTables *tables)
++@@ -422,6 +455,33 @@
++     invert_quantize->quantization_factor = (quantization_factors[idx] << 11) >> shift;
++ }
++ 
+++#endif
+++
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++static void aptx_process_subband(InvertQuantize *inverse, Prediction *predict,
+++                                 int32_t sample, int32_t dither, ConstTables *tables)
+++{
+++    aptx_invert_quantization(inverse, sample, dither, tables);
+++    struct vive_aptx_weights_result weights =
+++        vive_aptx_weights(inverse->reconstructed_difference, predict->predicted_difference,
+++                          predict->prev_sign[0], predict->prev_sign[1],
+++                          predict->s_weight[0], predict->s_weight[1]);
+++    predict->prev_sign[0] = predict->prev_sign[1];
+++    predict->prev_sign[1] = weights.out_next_sign;
+++    predict->s_weight[0] = weights.out_next_w0;
+++    predict->s_weight[1] = weights.out_next_w1;
+++    struct vive_aptx_predict_result next =
+++        vive_aptx_predict((uint8_t *)predict->reconstructed_differences, sizeof(predict->reconstructed_differences),
+++                          (uint8_t *)predict->d_weight, sizeof(predict->d_weight), tables->prediction_order,
+++                          predict->pos, inverse->reconstructed_difference, predict->predicted_sample,
+++                          predict->previous_reconstructed_sample, predict->s_weight[0], predict->s_weight[1],
+++                          HAVE_BIGENDIAN);
+++    predict->pos = next.out_next;
+++    predict->previous_reconstructed_sample = next.out_sample;
+++    predict->predicted_difference = next.out_predicted_diff;
+++    predict->predicted_sample = next.out_predicted_sample;
+++}
+++#else
++ static int32_t *aptx_reconstructed_differences_update(Prediction *prediction,
++                                                       int32_t reconstructed_difference,
++                                                       int order)
++@@ -494,6 +554,8 @@
++                               tables->prediction_order);
++ }
++ 
+++#endif
+++
++ void ff_aptx_invert_quantize_and_prediction(Channel *channel, int hd)
++ {
++     int subband;
++@@ -510,11 +572,19 @@
+      AptXContext *s = avctx->priv_data;
+      int chan, subband;
+  
+@@ -116,7 +191,29 @@
+          Channel *channel = &s->channels[chan];
+ --- a/libavcodec/aptxdec.c
+ +++ b/libavcodec/aptxdec.c
+-@@ -91,6 +91,7 @@
++@@ -27,6 +27,12 @@
++ #include "codec_internal.h"
++ #include "decode.h"
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++static void aptx_qmf_tree_synthesis(QMFAnalysis *qmf, int32_t bands[4], int32_t samples[4])
+++{
+++    aptx_vive_qmf_tree(qmf, bands, samples, 1);
+++}
+++#else
++ /*
++  * Half-band QMF synthesis filter realized with a polyphase FIR filter.
++  * Join 2 subbands and upsample by 2.
++@@ -82,6 +88,8 @@
++ }
++ 
++ 
+++#endif
+++
++ static void aptx_decode_channel(Channel *channel, int32_t samples[4])
++ {
++     int32_t subband_samples[4];
++@@ -91,6 +99,7 @@
+      aptx_qmf_tree_synthesis(&channel->qmf, subband_samples, samples);
+  }
+  
+@@ -124,7 +221,7 @@
+  static void aptx_unpack_codeword(Channel *channel, uint16_t codeword)
+  {
+      channel->quantize[0].quantized_sample = sign_extend(codeword >>  0, 7);
+-@@ -111,6 +112,8 @@
++@@ -111,6 +120,8 @@
+                                            | aptx_quantized_parity(channel);
+  }
+  
+@@ -133,7 +230,7 @@
+  static int aptx_decode_samples(AptXContext *ctx,
+                                  const uint8_t *input,
+                                  int32_t samples[NB_CHANNELS][4])
+-@@ -120,12 +123,17 @@
++@@ -120,12 +131,17 @@
+      for (channel = 0; channel < NB_CHANNELS; channel++) {
+          ff_aptx_generate_dither(&ctx->channels[channel]);
+  
+@@ -151,7 +248,7 @@
+          ff_aptx_invert_quantize_and_prediction(&ctx->channels[channel], ctx->hd);
+      }
+  
+-@@ -143,7 +151,12 @@
++@@ -143,7 +159,12 @@
+      AptXContext *s = avctx->priv_data;
+      int pos, opos, channel, sample, ret;
+  
+@@ -164,7 +261,7 @@
+          av_log(avctx, AV_LOG_ERROR, "Packet is too small\n");
+          return AVERROR_INVALIDDATA;
+      }
+-@@ -151,7 +164,11 @@
++@@ -151,7 +172,11 @@
+      /* get output buffer */
+      frame->ch_layout.nb_channels = NB_CHANNELS;
+      frame->format = AV_SAMPLE_FMT_S32P;
+@@ -176,7 +273,23 @@
+      if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
+          return ret;
+  
+-@@ -170,7 +187,11 @@
++@@ -163,14 +188,27 @@
++             return AVERROR_INVALIDDATA;
++         }
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++        for (channel = 0; channel < NB_CHANNELS; channel++) {
+++            if (!vive_aptx_pcm_write(frame->data[channel], (size_t)frame->nb_samples * 4,
+++                                     (size_t)opos * 4, HAVE_BIGENDIAN, samples[channel][0],
+++                                     samples[channel][1], samples[channel][2], samples[channel][3]))
+++                return AVERROR_INVALIDDATA;
+++        }
+++#else
++         for (channel = 0; channel < NB_CHANNELS; channel++)
++             for (sample = 0; sample < 4; sample++)
++                 AV_WN32A(&frame->data[channel][4*(opos+sample)],
++                          samples[channel][sample] * 256);
+++#endif
+      }
+  
+      *got_frame_ptr = 1;
+@@ -190,7 +303,52 @@
+  #if CONFIG_APTX_DECODER
+ --- a/libavcodec/aptxenc.c
+ +++ b/libavcodec/aptxenc.c
+-@@ -162,6 +162,13 @@
++@@ -34,6 +34,12 @@
++     AudioFrameQueue afq;
++ } AptXEncContext;
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++static void aptx_qmf_tree_analysis(QMFAnalysis *qmf, int32_t samples[4], int32_t bands[4])
+++{
+++    aptx_vive_qmf_tree(qmf, samples, bands, 0);
+++}
+++#else
++ /*
++  * Half-band QMF analysis filter realized with a polyphase FIR filter.
++  * Split into 2 subbands and downsample by 2.
++@@ -90,6 +96,22 @@
++                                     &subband_samples[2*i+1]);
++ }
++ 
+++#endif
+++
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++static void aptx_quantize_difference(Quantize *quantize, int32_t difference,
+++                                     int32_t dither, int32_t factor, ConstTables *tables)
+++{
+++    const size_t n = tables->tables_size;
+++    struct vive_aptx_quantize_result r =
+++        vive_aptx_quantize((const uint8_t *)tables->quantize_intervals, n * sizeof(int32_t),
+++                           (const uint8_t *)tables->quantize_dither_factors, (n - 1) * sizeof(int32_t),
+++                           difference, dither, factor, HAVE_BIGENDIAN);
+++    quantize->quantized_sample = r.out_quantized;
+++    quantize->quantized_sample_parity_change = r.out_alternate;
+++    quantize->error = r.out_error;
+++}
+++#else
++ av_always_inline
++ static int32_t aptx_bin_search(int32_t value, int32_t factor,
++                                const int32_t *intervals, int32_t nb_intervals)
++@@ -143,6 +165,8 @@
++     quantize->quantized_sample               = quantized_sample ^ inv;
++     quantize->quantized_sample_parity_change = parity_change    ^ inv;
++ }
+++
+++#endif
++ 
++ static void aptx_encode_channel(Channel *channel, int32_t samples[4], int hd)
++ {
++@@ -162,6 +186,13 @@
+  static void aptx_insert_sync(Channel channels[NB_CHANNELS], int32_t *idx)
+  {
+      if (aptx_check_parity(channels, idx)) {
+@@ -204,7 +362,7 @@
+          int i;
+          Channel *c;
+          static const int map[] = { 1, 2, 0, 3 };
+-@@ -170,6 +177,7 @@
++@@ -170,6 +201,7 @@
+              for (i = 0; i < NB_SUBBANDS; i++)
+                  if (c->quantize[map[i]].error < min->error)
+                      min = &c->quantize[map[i]];
+@@ -212,7 +370,7 @@
+  
+          /* Forcing the desired parity is done by offsetting by 1 the quantized
+           * sample from the subband featuring the smallest quantization error. */
+-@@ -177,6 +185,7 @@
++@@ -177,6 +209,7 @@
+      }
+  }
+  
+@@ -220,7 +378,7 @@
+  static uint16_t aptx_pack_codeword(Channel *channel)
+  {
+      int32_t parity = aptx_quantized_parity(channel);
+-@@ -195,6 +204,8 @@
++@@ -195,6 +228,8 @@
+           | (((channel->quantize[0].quantized_sample & 0x1FF)         ) <<  0);
+  }
+  
+@@ -229,7 +387,7 @@
+  static void aptx_encode_samples(AptXContext *ctx,
+                                  int32_t samples[NB_CHANNELS][4],
+                                  uint8_t *output)
+-@@ -207,12 +218,17 @@
++@@ -207,12 +242,17 @@
+  
+      for (channel = 0; channel < NB_CHANNELS; channel++) {
+          ff_aptx_invert_quantize_and_prediction(&ctx->channels[channel], ctx->hd);
+@@ -247,20 +405,46 @@
+      }
+  }
+  
+-@@ -222,7 +238,15 @@
+-     AptXEncContext *const s0 = avctx->priv_data;
++@@ -223,19 +263,42 @@
+      AptXContext *const s = &s0->common;
+-     int pos, ipos, channel, sample, ret;
+--    int64_t output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+-+    int64_t output_size;
++     int pos, ipos, channel, sample, output_size, ret;
++ 
+ +#if CONFIG_LIBVIVE_APTX_CODEC
+ +    uint64_t bytes;
+ +    if (!vive_aptx_encoded_size(frame->nb_samples, s->hd, &bytes))
+ +        return AVERROR(EINVAL);
+ +    output_size = bytes;
+-+#else
+-+    output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+-+#endif
+- 
+++#endif
+++
++     if ((ret = ff_af_queue_add(&s0->afq, frame)) < 0)
++         return ret;
++ 
+++#if !CONFIG_LIBVIVE_APTX_CODEC
++     output_size = s->block_size * frame->nb_samples/4;
+++#endif
+      if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
+          return ret;
++ 
++     for (pos = 0, ipos = 0; pos < output_size; pos += s->block_size, ipos += 4) {
++         int32_t samples[NB_CHANNELS][4];
++ 
+++#if CONFIG_LIBVIVE_APTX_CODEC
+++        for (channel = 0; channel < NB_CHANNELS; channel++) {
+++            struct vive_aptx_pcm_read_result r =
+++                vive_aptx_pcm_read(frame->data[channel], (size_t)frame->nb_samples * 4,
+++                                   (size_t)ipos * 4, HAVE_BIGENDIAN);
+++            if (!r.ok)
+++                return AVERROR_INVALIDDATA;
+++            samples[channel][0] = r.out_a;
+++            samples[channel][1] = r.out_b;
+++            samples[channel][2] = r.out_c;
+++            samples[channel][3] = r.out_d;
+++        }
+++#else
++         for (channel = 0; channel < NB_CHANNELS; channel++)
++             for (sample = 0; sample < 4; sample++)
++                 samples[channel][sample] = (int32_t)AV_RN32A(&frame->data[channel][4*(ipos+sample)]) >> 8;
+++#endif
++ 
++         aptx_encode_samples(s, samples, avpkt->data + pos);
++     }
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/inverse.vive
+@@ -0,0 +1,53 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/aptx.c, Copyright (C) 2017 Aurelien Jacobs.
++import qmf.vive
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/signed_arithmetic.vive
++
++# Read one interval from each band's original FFmpeg coefficient tables.
++# Publish the new state together after every indexed read succeeds.
++proc aptx_inverse in intervals:bytes dithers:bytes offsets:bytes gains:bytes q:word dither:word old_factor:word old_select:word maximum:word big:word difference?:word factor?:word select?:word ok = difference factor select err =
++  locals sign:word index:word at:word interval?:word delta?:word offset?:word gain?:word qr:word product:word rounded?:word clipped?:word reconstructed:word adapt:word adjusted?:word next?:word shift:word
++  sar sign q 63 64
++  xor index q sign
++  add index index 1
++  le index 256 ?
++  shl at index 2
++  call read_u32_order intervals at big interval ?
++  call read_u32_order dithers at big delta ?
++  shl at index 1
++  call read_i16_order offsets at big offset ?
++  sext interval interval 32
++  sext delta delta 32
++  # Division by two in C truncates toward zero.
++  shr qr interval 63
++  add qr qr interval
++  sar qr qr 1 64
++  xor qr qr sign
++  sub qr qr sign
++  shl qr qr 32
++  mul product dither delta
++  add qr qr product
++  call aptx_round_shift qr 32 rounded ?
++  call i64_clamp rounded 0xffffffffff800000 0x7fffff clipped ?
++  mul reconstructed old_factor clipped
++  sar reconstructed reconstructed 19 64
++  mul adapt old_select 32620
++  shl offset offset 15
++  add adapt adapt offset
++  sext adapt adapt 32
++  call aptx_round_shift adapt 15 adjusted ?
++  call i64_clamp adjusted 0 maximum next ?
++  and index next 255
++  shr index index 3
++  shl at index 1
++  call read_i16_order gains at big gain ?
++  sub shift maximum next
++  shr shift shift 8
++  lt shift 32 ?
++  shl gain gain 11
++  sar factor gain shift 64
++  set difference reconstructed
++  set select next
++  return ok
++end
+--- a/ports/ffmpeg/aptx/codec/native.patch
++++ /dev/null
+@@ -1,21 +0,0 @@
+---- a/libavcodec/aptxenc.c
+-+++ b/libavcodec/aptxenc.c
+-@@ -221,13 +221,12 @@
+- {
+-     AptXEncContext *const s0 = avctx->priv_data;
+-     AptXContext *const s = &s0->common;
+--    int pos, ipos, channel, sample, output_size, ret;
+--
+-+    int pos, ipos, channel, sample, ret;
+-+    int64_t output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+-+
+-+    if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
+-+        return ret;
+-     if ((ret = ff_af_queue_add(&s0->afq, frame)) < 0)
+--        return ret;
+--
+--    output_size = s->block_size * frame->nb_samples/4;
+--    if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
+-         return ret;
+- 
+-     for (pos = 0, ipos = 0; pos < output_size; pos += s->block_size, ipos += 4) {
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/pcm.vive
+@@ -0,0 +1,57 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/aptxenc.c and aptxdec.c, Copyright (C) 2017 Aurelien Jacobs.
++import ../../../../core/std/byte_io.vive
++
++private proc read_lane in data:bytes at:word big:word value?:word ok = value err =
++  locals bits?:word
++  call read_u32_order data at big bits ?
++  sext bits bits 32
++  sar value bits 8 64
++  return ok
++end
++
++# Convert one complete four-sample group of an S32P plane into signed 24-bit
++# codec samples. The low eight bits of FFmpeg's input are discarded.
++proc aptx_pcm_read in plane:bytes offset:word big:word a?:word b?:word c?:word d?:word ok = a b c d err =
++  locals size:word at:word x?:word y?:word z?:word t?:word
++  bytes.len size plane
++  le offset size ?
++  sub size size offset
++  le 16 size ?
++  call read_lane plane offset big x ?
++  add at offset 4
++  call read_lane plane at big y ?
++  add at at 4
++  call read_lane plane at big z ?
++  add at at 4
++  call read_lane plane at big t ?
++  set a x
++  set b y
++  set c z
++  set d t
++  return ok
++end
++
++private proc write_lane in data:mutbytes at:word big:word sample:word ok = err =
++  locals bits:word
++  shl bits sample 8
++  and bits bits 0xffffffff
++  call write_u32_order data at big bits ?
++  return ok
++end
++
++proc aptx_pcm_write in plane:mutbytes offset:word big:word a:word b:word c:word d:word ok = err =
++  locals size:word at:word
++  bytes.len size plane
++  le offset size ?
++  sub size size offset
++  le 16 size ?
++  call write_lane plane offset big a ?
++  add at offset 4
++  call write_lane plane at big b ?
++  add at at 4
++  call write_lane plane at big c ?
++  add at at 4
++  call write_lane plane at big d ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/predict.vive
+@@ -0,0 +1,118 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/aptx.c, Copyright (C) 2017 Aurelien Jacobs.
++import qmf.vive
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/signed_arithmetic.vive
++
++# Adjust the two pole weights before applying the finite impulse response.
++proc aptx_weights in difference:word predicted:word sign0:word sign1:word w0:word w1:word next_sign?:word next_w0?:word next_w1?:word ok = next_sign next_w0 next_w1 err =
++  locals sign:word negative:word one:word same0:word same1:word term:word cross?:word bound?:word sum:word rounded0?:word rounded1?:word weight0?:word weight1?:word limit:word low:word
++  add sign difference predicted
++  sar negative sign 63 64
++  select.eq one sign 0 0 1
++  or sign negative one
++  mul same0 sign sign0
++  mul same1 sign sign1
++  mul term same1 w1
++  sub term 0 term
++  call aptx_round_shift term 1 cross ?
++  call i64_clamp cross 0xfffffffffff00000 0x100000 bound ?
++  and bound bound 0xfffffffffffffff0
++  shl bound bound 4
++  mul sum w0 254
++  shl term same0 23
++  add sum sum term
++  add sum sum bound
++  sext sum sum 32
++  call aptx_round_shift sum 8 rounded0 ?
++  call i64_clamp rounded0 0xffffffffffd00000 0x300000 weight0 ?
++  sub limit 0x3c0000 weight0
++  sub low 0 limit
++  mul sum w1 255
++  mul term same1 0xc00000
++  add sum sum term
++  sext sum sum 32
++  call aptx_round_shift sum 8 rounded1 ?
++  call i64_clamp rounded1 low limit weight1 ?
++  or next_sign sign 1
++  set next_w0 weight0
++  set next_w1 weight1
++  return ok
++end
++
++# Advance the mirrored difference history, adapt every zero weight, and compute
++# the next prediction. The band's actual order is 6, 12 or 24.
++proc aptx_predict in history:mutbytes weights:mutbytes order:word pos:word difference:word predicted:word previous:word w0:word w1:word big:word next?:word sample?:word predicted_diff?:word predicted_sample?:word ok = next sample predicted_diff predicted_sample err =
++  locals size:word needed:word at:word mirror:word slot:word from:word cursor:word prior:word tap:word word_at:word previous_bits:word bits:word w:word s:word srd0:word update:word rounded?:word term:word sum:word reconstructed?:word pole?:word diff?:word output?:word
++  lt 0 order ?
++  le order 24 ?
++  lt pos order ?
++  shl needed order 3
++  bytes.len size history
++  le needed size ?
++  shl needed order 2
++  bytes.len size weights
++  le needed size ?
++  add term difference predicted
++  call i64_clamp term 0xffffffffff800000 0x7fffff reconstructed ?
++  mul term w0 previous
++  mul sum w1 reconstructed
++  add sum sum term
++  sar sum sum 22 64
++  call i64_clamp sum 0xffffffffff800000 0x7fffff pole ?
++  shl at pos 2
++  add mirror at needed
++  eq big 0 -> previous_le previous_be
++previous_le: bytes.read previous_bits history mirror u32le ?
++  jump install
++previous_be: bytes.read previous_bits history mirror u32be ?
++install: call write_u32_order history at big previous_bits ?
++  add slot pos 1
++  select.eq slot slot order 0 slot
++  shl from slot 2
++  add from from needed
++  and bits difference 0xffffffff
++  call write_u32_order history from big bits ?
++  sar s difference 63 64
++  select.eq bits difference 0 0 1
++  or srd0 s bits
++  shl srd0 srd0 23
++  set tap 0
++  set sum 0
++loop: shl word_at tap 2
++  sub cursor from word_at
++  sub prior cursor 4
++  eq big 0 -> load_le load_be
++load_le: bytes.read previous_bits history prior u32le ?
++  bytes.read bits history cursor u32le ?
++  bytes.read w weights word_at u32le ?
++  jump adapt
++load_be: bytes.read previous_bits history prior u32be ?
++  bytes.read bits history cursor u32be ?
++  bytes.read w weights word_at u32be ?
++adapt: sext previous_bits previous_bits 32
++  sar s previous_bits 31 64
++  or s s 1
++  sext w w 32
++  mul update s srd0
++  sub update w update
++  call aptx_round_shift update 8 rounded ?
++  sub w w rounded
++  drop rounded
++  and update w 0xffffffff
++  call write_u32_order weights word_at big update ?
++  sext bits bits 32
++  mul term bits w
++  add sum sum term
++  add tap tap 1
++  lt tap order -> loop done
++done: sar sum sum 22 64
++  call i64_clamp sum 0xffffffffff800000 0x7fffff diff ?
++  add term pole diff
++  call i64_clamp term 0xffffffffff800000 0x7fffff output ?
++  set next slot
++  set sample reconstructed
++  set predicted_diff diff
++  set predicted_sample output
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/qmf.vive
+@@ -0,0 +1,144 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/aptx.h, Copyright (C) 2017 Aurelien Jacobs.
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/signed_arithmetic.vive
++
++# Round a two's-complement sum to nearest, choosing the even integer on ties.
++# The quotient/remainder form avoids overflowing when adding a rounding bias.
++proc aptx_round_shift in sum:word shift:word value?:word ok = value err =
++  locals quotient:word half:word mask:word rest:word odd:word
++  le 1 shift ?
++  le shift 63 ?
++  sub mask shift 1
++  shl half 1 mask
++  shl mask 1 shift
++  sub mask mask 1
++  and rest sum mask
++  sar quotient sum shift 64
++  lt rest half -> down tie_or_up
++tie_or_up: lt half rest -> up tie
++tie: and odd quotient 1
++  add value quotient odd
++  return ok
++up: add value quotient 1
++  return ok
++down: set value quotient
++  return ok
++end
++
++# FFmpeg mirrors its 16-element QMF ring so each convolution reads a contiguous
++# window in time order. The coefficient bank remains in the original AVCodec.
++proc aptx_qmf_step in history:mutbytes coefficients:bytes pos:word sample:word shift:word big:word next?:word value?:word ok = next value err =
++  locals len:word pos1:word first:word at:word tap:word bits:word elem:word c?:word product:word total:word rounded?:word clipped?:word
++  bytes.len len history
++  le 128 len ?
++  bytes.len len coefficients
++  le 64 len ?
++  lt pos 16 ?
++  le 1 shift ?
++  le shift 63 ?
++  shl at pos 2
++  and bits sample 0xffffffff
++  call write_u32_order history at big bits ?
++  add at at 64
++  call write_u32_order history at big bits ?
++  add pos1 pos 1
++  and pos1 pos1 15
++  shl first pos1 2
++  set tap 0
++  set total 0
++loop: add at first tap
++  eq big 0 -> little large
++little: bytes.read elem history at u32le ?
++  jump coefficient
++large: bytes.read elem history at u32be ?
++coefficient: call read_u32_order coefficients tap big c ?
++  sext elem elem 32
++  sext c c 32
++  mul product elem c
++  drop c
++  add total total product
++  add tap tap 4
++  lt tap 64 -> loop done
++done: call aptx_round_shift total shift rounded ?
++  call i64_clamp rounded 0xffffffffff800000 0x7fffff clipped ?
++  set next pos1
++  set value clipped
++  return ok
++end
++
++# QMFAnalysis holds two outer and four inner FilterSignals in that order.
++# The adapter passes the C layout of one signal and the actual coefficient banks.
++private proc qmf_lane in state:mutbytes bank:bytes lane:word pitch:word buffer_offset:word which:word sample:word shift:word big:word out?:word ok = out err =
++  locals base:word history:word at:word pos:word next?:word value?:word
++  mul base lane pitch
++  eq big 0 -> little large
++little: bytes.read pos state base u32le ?
++  jump advance
++large: bytes.read pos state base u32be ?
++advance: add history base buffer_offset
++  shl at which 6
++  call aptx_qmf_step state[history,128] bank[at,64] pos sample shift big next value ?
++  call write_u32_order state base big next ?
++  set out value
++  return ok
++end
++
++# An analysis pair splits left/right into low/high. A synthesis pair combines
++# low/high before applying the two filters. Both consume input in reversed order.
++private proc qmf_pair in state:mutbytes bank:bytes start:word pitch:word buffer_offset:word x:word y:word shift:word synthesis:word big:word a?:word b?:word ok = a b err =
++  locals s0:word s1:word lane:word left?:word right?:word sum:word diff:word low?:word high?:word
++  eq synthesis 0 -> split combine
++split: set s0 y
++  set s1 x
++  jump filter
++combine: sub s0 x y
++  add s1 x y
++filter: call qmf_lane state bank start pitch buffer_offset 0 s0 shift big left ?
++  add lane start 1
++  call qmf_lane state bank lane pitch buffer_offset 1 s1 shift big right ?
++  eq synthesis 0 -> subbands samples
++subbands: add sum left right
++  sub diff left right
++  call i64_clamp sum 0xffffffffff800000 0x7fffff low ?
++  call i64_clamp diff 0xffffffffff800000 0x7fffff high ?
++  set a low
++  set b high
++  return ok
++samples: set a left
++  set b right
++  return ok
++end
++
++proc aptx_qmf_tree in state:mutbytes outer:bytes inner:bytes pitch:word buffer_offset:word x0:word x1:word x2:word x3:word synthesis:word big:word a?:word b?:word c?:word d?:word ok = a b c d err =
++  locals sz:word footprint:word p0?:word p1?:word p2?:word p3?:word o0?:word o1?:word o2?:word o3?:word
++  # The signed pos is the first member. Sample storage must fit in each signal.
++  le 4 buffer_offset ?
++  le buffer_offset pitch ?
++  sub footprint pitch buffer_offset
++  le 128 footprint ?
++  bytes.len sz state
++  divmod footprint sz sz 6 ?
++  le pitch footprint ?
++  bytes.len sz outer
++  le 128 sz ?
++  bytes.len sz inner
++  le 128 sz ?
++  eq synthesis 0 -> analysis reconstruct
++analysis:
++  call qmf_pair state outer 0 pitch buffer_offset x0 x1 23 0 big p0 p2 ?
++  call qmf_pair state outer 0 pitch buffer_offset x2 x3 23 0 big p1 p3 ?
++  call qmf_pair state inner 2 pitch buffer_offset p0 p1 23 0 big o0 o1 ?
++  call qmf_pair state inner 4 pitch buffer_offset p2 p3 23 0 big o2 o3 ?
++  jump publish
++reconstruct:
++  call qmf_pair state inner 2 pitch buffer_offset x0 x1 22 1 big p0 p1 ?
++  call qmf_pair state inner 4 pitch buffer_offset x2 x3 22 1 big p2 p3 ?
++  call qmf_pair state outer 0 pitch buffer_offset p0 p2 21 1 big o0 o1 ?
++  call qmf_pair state outer 0 pitch buffer_offset p1 p3 21 1 big o2 o3 ?
++publish: set a o0
++  set b o1
++  set c o2
++  set d o3
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/quantize.vive
+@@ -0,0 +1,84 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/aptxenc.c, Copyright (C) 2017 Aurelien Jacobs.
++import qmf.vive
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/signed_arithmetic.vive
++
++# Search the actual band's coefficient table. The last interval is the upper
++# bound of the last quantizer cell, so it is not itself a cell.
++private proc find_cell in intervals:bytes level:word factor:word big:word cell?:word ok = cell err =
++  locals n:word idx:word step:word k:word at:word bound?:word product:word
++  bytes.len n intervals
++  shr n n 2
++  le 2 n ?
++  le n 257 ?
++  shr step n 1
++  set idx 0
++loop: add k idx step
++  shl at k 2
++  call read_u32_order intervals at big bound ?
++  sext bound bound 32
++  mul product factor bound
++  drop bound
++  call i64_lt level product -> advance choose
++choose: set idx k
++advance: shr step step 1
++  eq step 0 -> done loop
++done: set cell idx
++  return ok
++end
++
++# Quantize a predicted subband difference and report both neighboring parity
++# choices with the absolute reconstruction error used by stereo sync.
++proc aptx_quantize in intervals:bytes dithers:bytes difference:word dither:word factor:word big:word quantized?:word alternate?:word error?:word ok = quantized alternate error err =
++  locals mag?:word level:word idx?:word at:word lo?:word hi?:word gain?:word sum:word half:word span:word sign:word product:word rnd?:word clipped?:word noise?:word mean?:word val?:word signed_error:word err_round?:word absolute?:word q:word other:word
++  call i64_magnitude difference mag ?
++  select.lt mag 0x7fffff mag 0x7fffff mag
++  shr level mag 4
++  shl level level 24
++  call find_cell intervals level factor big idx ?
++  shl at idx 2
++  call read_u32_order dithers at big gain ?
++  call read_u32_order intervals at big lo ?
++  add at at 4
++  call read_u32_order intervals at big hi ?
++  sext lo lo 32
++  sext hi hi 32
++  sext gain gain 32
++  mul product dither dither
++  sar product product 32 64
++  call aptx_round_shift product 7 rnd ?
++  call i64_clamp rnd 0xffffffffff800000 0x7fffff clipped ?
++  sub clipped clipped 0x800000
++  mul product clipped gain
++  call aptx_round_shift product 23 noise ?
++  add sum hi lo
++  shr half sum 63
++  add half half sum
++  sar half half 1 64
++  sub span hi lo
++  sar sign difference 63 64
++  xor span span sign
++  sub span span sign
++  add half half noise
++  call i64_clamp half 0xffffffffff800000 0x7fffff mean ?
++  shl sum mean 32
++  mul product dither span
++  add sum sum product
++  drop rnd
++  call aptx_round_shift sum 32 rnd ?
++  call i64_clamp rnd 0xffffffffff800000 0x7fffff val ?
++  shl signed_error mag 20
++  mul product val factor
++  sub signed_error signed_error product
++  call aptx_round_shift signed_error 23 err_round ?
++  call i64_magnitude err_round absolute ?
++  sub other idx 1
++  sar sum signed_error 63 64
++  select.eq q sum 0 idx other
++  select.eq other sum 0 other idx
++  xor quantized q sign
++  xor alternate other sign
++  set error absolute
++  return ok
++end
+--- a/ports/ffmpeg/aptx/codec/vive_aptx_codec.h
++++ b/ports/ffmpeg/aptx/codec/vive_aptx_codec.h
+@@ -9,6 +9,7 @@
+ bool vive_aptx_encoded_size(uint64_t, uint64_t, uint64_t *);
+ bool vive_aptx_decoded_size(uint64_t, uint64_t, uint64_t *, uint64_t *);
+ #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_aptx_pcm_write(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ bool vive_aptx_write_word(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ #endif
+ #endif

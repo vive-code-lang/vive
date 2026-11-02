@@ -1,0 +1,172 @@
+{
+  "scope": "The historical residual provider with and without its private inline hint, at fixed high-level source, compiler, C flags and registered FFmpeg objects. Both comparisons recompile the actual SDK adapter. Complete PCM is verified before command wall and child CPU timing.",
+  "cohorts": {
+    "a": {
+      "cpu": 76,
+      "jobs": {
+        "official-aptx-decode-file": {
+          "pcm_bytes": 1675808,
+          "rounds": 7,
+          "median_wall_ns": {
+            "native": 46458130,
+            "residual": 50270927,
+            "historical-default-inlining": 56089260,
+            "before-unification": 53568950,
+            "after-unification": 53532582
+          },
+          "paired_ratio_to_native": {
+            "native": 1.0,
+            "residual": 1.08172,
+            "historical-default-inlining": 1.207491,
+            "before-unification": 1.152549,
+            "after-unification": 1.151917
+          },
+          "historical_default_over_private_inline": 1.115756
+        },
+        "official-aptx-hd-decode-file": {
+          "pcm_bytes": 3351616,
+          "rounds": 7,
+          "median_wall_ns": {
+            "native": 47127557,
+            "residual": 50863725,
+            "historical-default-inlining": 56869072,
+            "before-unification": 54354284,
+            "after-unification": 54312762
+          },
+          "paired_ratio_to_native": {
+            "native": 1.0,
+            "residual": 1.079101,
+            "historical-default-inlining": 1.20659,
+            "before-unification": 1.15189,
+            "after-unification": 1.152353
+          },
+          "historical_default_over_private_inline": 1.118067
+        },
+        "git-aptx-decode-file": {
+          "pcm_bytes": 1675808,
+          "rounds": 7,
+          "median_wall_ns": {
+            "native": 46593469,
+            "residual": 50332025,
+            "historical-default-inlining": 56041115,
+            "before-unification": 53685925,
+            "after-unification": 53777026
+          },
+          "paired_ratio_to_native": {
+            "native": 1.0,
+            "residual": 1.081506,
+            "historical-default-inlining": 1.205458,
+            "before-unification": 1.154145,
+            "after-unification": 1.153613
+          },
+          "historical_default_over_private_inline": 1.113705
+        },
+        "git-aptx-hd-decode-file": {
+          "pcm_bytes": 3351616,
+          "rounds": 7,
+          "median_wall_ns": {
+            "native": 47257526,
+            "residual": 51113789,
+            "historical-default-inlining": 56990292,
+            "before-unification": 54478648,
+            "after-unification": 54446144
+          },
+          "paired_ratio_to_native": {
+            "native": 1.0,
+            "residual": 1.081337,
+            "historical-default-inlining": 1.205952,
+            "before-unification": 1.153998,
+            "after-unification": 1.151928
+          },
+          "historical_default_over_private_inline": 1.115477
+        }
+      }
+    },
+    "b": {
+      "cpu": 78,
+      "jobs": {
+        "official-aptx-decode-file": {
+          "pcm_bytes": 1675808,
+          "rounds": 7,
+          "median_wall_ns": {
+            "native": 46445865,
+            "residual": 50360681,
+            "historical-default-inlining": 56074780,
+            "before-unification": 53624857,
+            "after-unification": 53590995
+          },
+          "paired_ratio_to_native": {
+            "native": 1.0,
+            "residual": 1.083226,
+            "historical-default-inlining": 1.207315,
+            "before-unification": 1.15334,
+            "after-unification": 1.153838
+          },
+          "historical_default_over_private_inline": 1.112943
+        },
+        "official-aptx-hd-decode-file": {
+          "pcm_bytes": 3351616,
+          "rounds": 7,
+          "median_wall_ns": {
+            "native": 47212259,
+            "residual": 51028734,
+            "historical-default-inlining": 56940218,
+            "before-unification": 54372331,
+            "after-unification": 54381932
+          },
+          "paired_ratio_to_native": {
+            "native": 1.0,
+            "residual": 1.080156,
+            "historical-default-inlining": 1.206714,
+            "before-unification": 1.151525,
+            "after-unification": 1.151064
+          },
+          "historical_default_over_private_inline": 1.115846
+        },
+        "git-aptx-decode-file": {
+          "pcm_bytes": 1675808,
+          "rounds": 7,
+          "median_wall_ns": {
+            "native": 46602574,
+            "residual": 50402009,
+            "historical-default-inlining": 56215630,
+            "before-unification": 53664981,
+            "after-unification": 53623043
+          },
+          "paired_ratio_to_native": {
+            "native": 1.0,
+            "residual": 1.081528,
+            "historical-default-inlining": 1.206328,
+            "before-unification": 1.151726,
+            "after-unification": 1.150897
+          },
+          "historical_default_over_private_inline": 1.114448
+        },
+        "git-aptx-hd-decode-file": {
+          "pcm_bytes": 3351616,
+          "rounds": 7,
+          "median_wall_ns": {
+            "native": 48090751,
+            "residual": 51325386,
+            "historical-default-inlining": 57196220,
+            "before-unification": 56020380,
+            "after-unification": 54398037
+          },
+          "paired_ratio_to_native": {
+            "native": 1.0,
+            "residual": 1.069376,
+            "historical-default-inlining": 1.194073,
+            "before-unification": 1.135742,
+            "after-unification": 1.134117
+          },
+          "historical_default_over_private_inline": 1.117233
+        }
+      }
+    }
+  },
+  "observations": 280,
+  "historical_default_over_private_inline_range": [
+    1.1129429263957156,
+    1.1180673849585339
+  ]
+}

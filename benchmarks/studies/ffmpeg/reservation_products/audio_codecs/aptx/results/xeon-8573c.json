@@ -1,0 +1,822 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "default_seconds": 1.487,
+  "shared_sdk_preparation_seconds": 14.771,
+  "qualified_jobs": 16,
+  "qualified_arm_outputs": 96,
+  "timed_observations": 432,
+  "batches": [
+    {
+      "name": "aptx-clock-file",
+      "seconds": 42.861,
+      "cpu": 92,
+      "warmups": 1,
+      "jobs": 8
+    },
+    {
+      "name": "aptx-clock-stdin",
+      "seconds": 18.87,
+      "cpu": 92,
+      "warmups": 1,
+      "jobs": 8
+    }
+  ],
+  "jobs": {
+    "official-aptx-encode-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 418952,
+        "codeword": 418952,
+        "first-dsp": 418952,
+        "repaired-dsp": 418952,
+        "full": 418952,
+        "residual": 418952
+      },
+      "rounds": 7,
+      "median": {
+        "native": {
+          "wall_ns": 90705197,
+          "child_cpu_ns": 90460000
+        },
+        "codeword": {
+          "wall_ns": 90852188,
+          "child_cpu_ns": 90621000
+        },
+        "first-dsp": {
+          "wall_ns": 174871918,
+          "child_cpu_ns": 174573000
+        },
+        "repaired-dsp": {
+          "wall_ns": 173374135,
+          "child_cpu_ns": 173142000
+        },
+        "full": {
+          "wall_ns": 91806117,
+          "child_cpu_ns": 91565000
+        },
+        "residual": {
+          "wall_ns": 91347351,
+          "child_cpu_ns": 91111000
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.001621,
+        "first-dsp": 1.927915,
+        "repaired-dsp": 1.911402,
+        "full": 1.012137,
+        "residual": 1.00708
+      }
+    },
+    "official-aptx-decode-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 1675808,
+        "codeword": 1675808,
+        "first-dsp": 1675808,
+        "repaired-dsp": 1675808,
+        "full": 1675808,
+        "residual": 1675808
+      },
+      "rounds": 7,
+      "median": {
+        "native": {
+          "wall_ns": 46003773,
+          "child_cpu_ns": 45835000
+        },
+        "codeword": {
+          "wall_ns": 46368569,
+          "child_cpu_ns": 46197000
+        },
+        "first-dsp": {
+          "wall_ns": 115689556,
+          "child_cpu_ns": 115523000
+        },
+        "repaired-dsp": {
+          "wall_ns": 115490993,
+          "child_cpu_ns": 115334000
+        },
+        "full": {
+          "wall_ns": 49819007,
+          "child_cpu_ns": 49644000
+        },
+        "residual": {
+          "wall_ns": 49828013,
+          "child_cpu_ns": 49661000
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.00793,
+        "first-dsp": 2.514784,
+        "repaired-dsp": 2.510468,
+        "full": 1.082933,
+        "residual": 1.083129
+      }
+    },
+    "official-aptx-hd-encode-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 628428,
+        "codeword": 628428,
+        "first-dsp": 628428,
+        "repaired-dsp": 628428,
+        "full": 628428,
+        "residual": 628428
+      },
+      "rounds": 7,
+      "median": {
+        "native": {
+          "wall_ns": 100702672,
+          "child_cpu_ns": 100502000
+        },
+        "codeword": {
+          "wall_ns": 100587632,
+          "child_cpu_ns": 100393000
+        },
+        "first-dsp": {
+          "wall_ns": 184333217,
+          "child_cpu_ns": 184058000
+        },
+        "repaired-dsp": {
+          "wall_ns": 183561807,
+          "child_cpu_ns": 183288000
+        },
+        "full": {
+          "wall_ns": 95570574,
+          "child_cpu_ns": 95310000
+        },
+        "residual": {
+          "wall_ns": 94090694,
+          "child_cpu_ns": 93844000
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 0.998858,
+        "first-dsp": 1.83047,
+        "repaired-dsp": 1.82281,
+        "full": 0.949037,
+        "residual": 0.934342
+      }
+    },
+    "official-aptx-hd-decode-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 3351616,
+        "codeword": 3351616,
+        "first-dsp": 3351616,
+        "repaired-dsp": 3351616,
+        "full": 3351616,
+        "residual": 3351616
+      },
+      "rounds": 7,
+      "median": {
+        "native": {
+          "wall_ns": 47387618,
+          "child_cpu_ns": 47082000
+        },
+        "codeword": {
+          "wall_ns": 47701344,
+          "child_cpu_ns": 47472000
+        },
+        "first-dsp": {
+          "wall_ns": 117522327,
+          "child_cpu_ns": 117157000
+        },
+        "repaired-dsp": {
+          "wall_ns": 117344802,
+          "child_cpu_ns": 117018000
+        },
+        "full": {
+          "wall_ns": 51045653,
+          "child_cpu_ns": 50834000
+        },
+        "residual": {
+          "wall_ns": 51524216,
+          "child_cpu_ns": 51215000
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.00662,
+        "first-dsp": 2.480022,
+        "repaired-dsp": 2.476276,
+        "full": 1.077194,
+        "residual": 1.087293
+      }
+    },
+    "git-aptx-encode-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 418952,
+        "codeword": 418952,
+        "first-dsp": 418952,
+        "repaired-dsp": 418952,
+        "full": 418952,
+        "residual": 418952
+      },
+      "rounds": 7,
+      "median": {
+        "native": {
+          "wall_ns": 91138726,
+          "child_cpu_ns": 90862000
+        },
+        "codeword": {
+          "wall_ns": 91749068,
+          "child_cpu_ns": 91443000
+        },
+        "first-dsp": {
+          "wall_ns": 175821852,
+          "child_cpu_ns": 175536000
+        },
+        "repaired-dsp": {
+          "wall_ns": 174053574,
+          "child_cpu_ns": 173751000
+        },
+        "full": {
+          "wall_ns": 92730999,
+          "child_cpu_ns": 92448000
+        },
+        "residual": {
+          "wall_ns": 91828628,
+          "child_cpu_ns": 91572000
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.006697,
+        "first-dsp": 1.929167,
+        "repaired-dsp": 1.909765,
+        "full": 1.017471,
+        "residual": 1.00757
+      }
+    },
+    "git-aptx-decode-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 1675808,
+        "codeword": 1675808,
+        "first-dsp": 1675808,
+        "repaired-dsp": 1675808,
+        "full": 1675808,
+        "residual": 1675808
+      },
+      "rounds": 7,
+      "median": {
+        "native": {
+          "wall_ns": 46770485,
+          "child_cpu_ns": 46528000
+        },
+        "codeword": {
+          "wall_ns": 47282273,
+          "child_cpu_ns": 47066000
+        },
+        "first-dsp": {
+          "wall_ns": 116603072,
+          "child_cpu_ns": 116279000
+        },
+        "repaired-dsp": {
+          "wall_ns": 116400902,
+          "child_cpu_ns": 116117000
+        },
+        "full": {
+          "wall_ns": 50414358,
+          "child_cpu_ns": 50162000
+        },
+        "residual": {
+          "wall_ns": 51251475,
+          "child_cpu_ns": 51026000
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.010943,
+        "first-dsp": 2.493091,
+        "repaired-dsp": 2.488768,
+        "full": 1.07791,
+        "residual": 1.095808
+      }
+    },
+    "git-aptx-hd-encode-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 628428,
+        "codeword": 628428,
+        "first-dsp": 628428,
+        "repaired-dsp": 628428,
+        "full": 628428,
+        "residual": 628428
+      },
+      "rounds": 7,
+      "median": {
+        "native": {
+          "wall_ns": 100323787,
+          "child_cpu_ns": 100074000
+        },
+        "codeword": {
+          "wall_ns": 100762144,
+          "child_cpu_ns": 100493000
+        },
+        "first-dsp": {
+          "wall_ns": 182621065,
+          "child_cpu_ns": 182315000
+        },
+        "repaired-dsp": {
+          "wall_ns": 183400324,
+          "child_cpu_ns": 183120000
+        },
+        "full": {
+          "wall_ns": 96222219,
+          "child_cpu_ns": 95947000
+        },
+        "residual": {
+          "wall_ns": 94879381,
+          "child_cpu_ns": 94623000
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.004369,
+        "first-dsp": 1.820317,
+        "repaired-dsp": 1.828084,
+        "full": 0.959117,
+        "residual": 0.945732
+      }
+    },
+    "git-aptx-hd-decode-file": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 3351616,
+        "codeword": 3351616,
+        "first-dsp": 3351616,
+        "repaired-dsp": 3351616,
+        "full": 3351616,
+        "residual": 3351616
+      },
+      "rounds": 7,
+      "median": {
+        "native": {
+          "wall_ns": 46048526,
+          "child_cpu_ns": 45886000
+        },
+        "codeword": {
+          "wall_ns": 46570410,
+          "child_cpu_ns": 46402000
+        },
+        "first-dsp": {
+          "wall_ns": 115557144,
+          "child_cpu_ns": 115319000
+        },
+        "repaired-dsp": {
+          "wall_ns": 115363412,
+          "child_cpu_ns": 115202000
+        },
+        "full": {
+          "wall_ns": 49813635,
+          "child_cpu_ns": 49628000
+        },
+        "residual": {
+          "wall_ns": 49900283,
+          "child_cpu_ns": 49734000
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.011333,
+        "first-dsp": 2.509465,
+        "repaired-dsp": 2.505257,
+        "full": 1.081764,
+        "residual": 1.083646
+      }
+    },
+    "official-aptx-encode-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 418952,
+        "codeword": 418952,
+        "first-dsp": 418952,
+        "repaired-dsp": 418952,
+        "full": 418952,
+        "residual": 418952
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 89779346.0,
+          "child_cpu_ns": 89284000.0
+        },
+        "codeword": {
+          "wall_ns": 89991643.0,
+          "child_cpu_ns": 89489000.0
+        },
+        "first-dsp": {
+          "wall_ns": 173792293.5,
+          "child_cpu_ns": 173309500.0
+        },
+        "repaired-dsp": {
+          "wall_ns": 172980930.5,
+          "child_cpu_ns": 172516500.0
+        },
+        "full": {
+          "wall_ns": 90928193.5,
+          "child_cpu_ns": 90446500.0
+        },
+        "residual": {
+          "wall_ns": 90151479.5,
+          "child_cpu_ns": 89669000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.002365,
+        "first-dsp": 1.935771,
+        "repaired-dsp": 1.926734,
+        "full": 1.012796,
+        "residual": 1.004145
+      }
+    },
+    "official-aptx-decode-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 1675808,
+        "codeword": 1675808,
+        "first-dsp": 1675808,
+        "repaired-dsp": 1675808,
+        "full": 1675808,
+        "residual": 1675808
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 46159828.5,
+          "child_cpu_ns": 45799000.0
+        },
+        "codeword": {
+          "wall_ns": 46785909.5,
+          "child_cpu_ns": 46417500.0
+        },
+        "first-dsp": {
+          "wall_ns": 115861938.5,
+          "child_cpu_ns": 115468500.0
+        },
+        "repaired-dsp": {
+          "wall_ns": 115661740.0,
+          "child_cpu_ns": 115239000.0
+        },
+        "full": {
+          "wall_ns": 50208412.5,
+          "child_cpu_ns": 49817000.0
+        },
+        "residual": {
+          "wall_ns": 50125406.0,
+          "child_cpu_ns": 49745000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.013563,
+        "first-dsp": 2.510017,
+        "repaired-dsp": 2.50568,
+        "full": 1.087708,
+        "residual": 1.08591
+      }
+    },
+    "official-aptx-hd-encode-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 628428,
+        "codeword": 628428,
+        "first-dsp": 628428,
+        "repaired-dsp": 628428,
+        "full": 628428,
+        "residual": 628428
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 99522287.0,
+          "child_cpu_ns": 99026500.0
+        },
+        "codeword": {
+          "wall_ns": 99851569.0,
+          "child_cpu_ns": 99350500.0
+        },
+        "first-dsp": {
+          "wall_ns": 181237637.0,
+          "child_cpu_ns": 180727000.0
+        },
+        "repaired-dsp": {
+          "wall_ns": 181975990.5,
+          "child_cpu_ns": 181479500.0
+        },
+        "full": {
+          "wall_ns": 94242852.5,
+          "child_cpu_ns": 93747500.0
+        },
+        "residual": {
+          "wall_ns": 93542347.0,
+          "child_cpu_ns": 93048000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.003309,
+        "first-dsp": 1.821076,
+        "repaired-dsp": 1.828495,
+        "full": 0.946952,
+        "residual": 0.939914
+      }
+    },
+    "official-aptx-hd-decode-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 3351616,
+        "codeword": 3351616,
+        "first-dsp": 3351616,
+        "repaired-dsp": 3351616,
+        "full": 3351616,
+        "residual": 3351616
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 46297593.5,
+          "child_cpu_ns": 45936500.0
+        },
+        "codeword": {
+          "wall_ns": 46781717.0,
+          "child_cpu_ns": 46389500.0
+        },
+        "first-dsp": {
+          "wall_ns": 116575220.0,
+          "child_cpu_ns": 116195000.0
+        },
+        "repaired-dsp": {
+          "wall_ns": 115477991.5,
+          "child_cpu_ns": 115087500.0
+        },
+        "full": {
+          "wall_ns": 50101888.0,
+          "child_cpu_ns": 49720000.0
+        },
+        "residual": {
+          "wall_ns": 50306218.0,
+          "child_cpu_ns": 49929000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.010457,
+        "first-dsp": 2.517954,
+        "repaired-dsp": 2.494255,
+        "full": 1.08217,
+        "residual": 1.086584
+      }
+    },
+    "git-aptx-encode-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 418952,
+        "codeword": 418952,
+        "first-dsp": 418952,
+        "repaired-dsp": 418952,
+        "full": 418952,
+        "residual": 418952
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 90089979.5,
+          "child_cpu_ns": 89569500.0
+        },
+        "codeword": {
+          "wall_ns": 89939749.5,
+          "child_cpu_ns": 89433500.0
+        },
+        "first-dsp": {
+          "wall_ns": 173641623.5,
+          "child_cpu_ns": 173108500.0
+        },
+        "repaired-dsp": {
+          "wall_ns": 172641256.5,
+          "child_cpu_ns": 172118000.0
+        },
+        "full": {
+          "wall_ns": 91009526.0,
+          "child_cpu_ns": 90489000.0
+        },
+        "residual": {
+          "wall_ns": 90209135.0,
+          "child_cpu_ns": 89701000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 0.998332,
+        "first-dsp": 1.927424,
+        "repaired-dsp": 1.91632,
+        "full": 1.010207,
+        "residual": 1.001323
+      }
+    },
+    "git-aptx-decode-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 1675808,
+        "codeword": 1675808,
+        "first-dsp": 1675808,
+        "repaired-dsp": 1675808,
+        "full": 1675808,
+        "residual": 1675808
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 46061990.5,
+          "child_cpu_ns": 45711000.0
+        },
+        "codeword": {
+          "wall_ns": 46493343.0,
+          "child_cpu_ns": 46143500.0
+        },
+        "first-dsp": {
+          "wall_ns": 115494492.0,
+          "child_cpu_ns": 115147500.0
+        },
+        "repaired-dsp": {
+          "wall_ns": 115347163.5,
+          "child_cpu_ns": 114993500.0
+        },
+        "full": {
+          "wall_ns": 49915392.0,
+          "child_cpu_ns": 49567000.0
+        },
+        "residual": {
+          "wall_ns": 49977603.0,
+          "child_cpu_ns": 49624000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.009365,
+        "first-dsp": 2.507371,
+        "repaired-dsp": 2.504172,
+        "full": 1.083657,
+        "residual": 1.085007
+      }
+    },
+    "git-aptx-hd-encode-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 628428,
+        "codeword": 628428,
+        "first-dsp": 628428,
+        "repaired-dsp": 628428,
+        "full": 628428,
+        "residual": 628428
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 99065635.0,
+          "child_cpu_ns": 98583000.0
+        },
+        "codeword": {
+          "wall_ns": 99790867.5,
+          "child_cpu_ns": 99333500.0
+        },
+        "first-dsp": {
+          "wall_ns": 181066134.5,
+          "child_cpu_ns": 180609500.0
+        },
+        "repaired-dsp": {
+          "wall_ns": 181818469.0,
+          "child_cpu_ns": 181356500.0
+        },
+        "full": {
+          "wall_ns": 94040429.0,
+          "child_cpu_ns": 93602500.0
+        },
+        "residual": {
+          "wall_ns": 92983694.0,
+          "child_cpu_ns": 92539000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.007321,
+        "first-dsp": 1.827739,
+        "repaired-dsp": 1.835333,
+        "full": 0.949274,
+        "residual": 0.938607
+      }
+    },
+    "git-aptx-hd-decode-stdin": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 410,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 3351616,
+        "codeword": 3351616,
+        "first-dsp": 3351616,
+        "repaired-dsp": 3351616,
+        "full": 3351616,
+        "residual": 3351616
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 46090086.0,
+          "child_cpu_ns": 45711000.0
+        },
+        "codeword": {
+          "wall_ns": 46466166.0,
+          "child_cpu_ns": 46111500.0
+        },
+        "first-dsp": {
+          "wall_ns": 115334887.0,
+          "child_cpu_ns": 114969500.0
+        },
+        "repaired-dsp": {
+          "wall_ns": 115314347.5,
+          "child_cpu_ns": 114956500.0
+        },
+        "full": {
+          "wall_ns": 49795586.5,
+          "child_cpu_ns": 49437500.0
+        },
+        "residual": {
+          "wall_ns": 49711354.5,
+          "child_cpu_ns": 49350500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "codeword": 1.00816,
+        "first-dsp": 2.50238,
+        "repaired-dsp": 2.501934,
+        "full": 1.080397,
+        "residual": 1.078569
+      }
+    }
+  },
+  "empty_shared_cache_cohort": {
+    "family": "aptx",
+    "fresh_build_status": 0,
+    "fresh_build_seconds": 427.87649302277714,
+    "cpu_affinity": "20-25",
+    "default_status": 0,
+    "default_seconds": 1.6558186700567603,
+    "initial_default_status": 0,
+    "prepared_default_seconds": 1.4876980995759368
+  }
+}

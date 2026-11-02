@@ -1,0 +1,103 @@
+--- a/ports/ffmpeg/aptx/codec/ffmpeg.patch
++++ b/ports/ffmpeg/aptx/codec/ffmpeg.patch
+@@ -248,10 +248,14 @@
+          ff_aptx_invert_quantize_and_prediction(&ctx->channels[channel], ctx->hd);
+      }
+  
+-@@ -143,7 +159,12 @@
++@@ -141,9 +157,14 @@
++                              int *got_frame_ptr, AVPacket *avpkt)
++ {
+      AptXContext *s = avctx->priv_data;
+-     int pos, opos, channel, sample, ret;
+- 
++-    int pos, opos, channel, sample, ret;
++-
+++    int pos, opos, channel, ret;
+++
+ +#if CONFIG_LIBVIVE_APTX_CODEC
+ +    uint64_t nb_samples, consumed;
+ +    if (!vive_aptx_decoded_size(avpkt->size, s->hd, &nb_samples, &consumed)) {
+@@ -286,7 +290,8 @@
+ +        }
+ +#else
+          for (channel = 0; channel < NB_CHANNELS; channel++)
+-             for (sample = 0; sample < 4; sample++)
++-            for (sample = 0; sample < 4; sample++)
+++            for (int sample = 0; sample < 4; sample++)
+                  AV_WN32A(&frame->data[channel][4*(opos+sample)],
+                           samples[channel][sample] * 256);
+ +#endif
+@@ -405,26 +410,26 @@
+      }
+  }
+  
+-@@ -223,19 +263,42 @@
++@@ -221,8 +261,16 @@
++ {
++     AptXEncContext *const s0 = avctx->priv_data;
+      AptXContext *const s = &s0->common;
+-     int pos, ipos, channel, sample, output_size, ret;
+- 
++-    int pos, ipos, channel, sample, ret;
++-    int64_t output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+++    int pos, ipos, channel, ret;
+++    int64_t output_size;
+ +#if CONFIG_LIBVIVE_APTX_CODEC
+ +    uint64_t bytes;
+ +    if (!vive_aptx_encoded_size(frame->nb_samples, s->hd, &bytes))
+ +        return AVERROR(EINVAL);
+ +    output_size = bytes;
+-+#endif
+-+
+-     if ((ret = ff_af_queue_add(&s0->afq, frame)) < 0)
+-         return ret;
+- 
+-+#if !CONFIG_LIBVIVE_APTX_CODEC
+-     output_size = s->block_size * frame->nb_samples/4;
+-+#endif
+++#else
+++    output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+++#endif
++ 
+      if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
+          return ret;
+- 
++@@ -232,9 +280,23 @@
+      for (pos = 0, ipos = 0; pos < output_size; pos += s->block_size, ipos += 4) {
+          int32_t samples[NB_CHANNELS][4];
+  
+@@ -442,7 +447,8 @@
+ +        }
+ +#else
+          for (channel = 0; channel < NB_CHANNELS; channel++)
+-             for (sample = 0; sample < 4; sample++)
++-            for (sample = 0; sample < 4; sample++)
+++            for (int sample = 0; sample < 4; sample++)
+                  samples[channel][sample] = (int32_t)AV_RN32A(&frame->data[channel][4*(ipos+sample)]) >> 8;
+ +#endif
+  
+--- /dev/null
++++ b/ports/ffmpeg/aptx/codec/native.patch
+@@ -0,0 +1,21 @@
++--- a/libavcodec/aptxenc.c
+++++ b/libavcodec/aptxenc.c
++@@ -221,13 +221,12 @@
++ {
++     AptXEncContext *const s0 = avctx->priv_data;
++     AptXContext *const s = &s0->common;
++-    int pos, ipos, channel, sample, output_size, ret;
++-
+++    int pos, ipos, channel, sample, ret;
+++    int64_t output_size = (int64_t)(frame->nb_samples / 4) * s->block_size;
+++
+++    if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
+++        return ret;
++     if ((ret = ff_af_queue_add(&s0->afq, frame)) < 0)
++-        return ret;
++-
++-    output_size = s->block_size * frame->nb_samples/4;
++-    if ((ret = ff_get_encode_buffer(avctx, avpkt, output_size, 0)) < 0)
++         return ret;
++ 
++     for (pos = 0, ipos = 0; pos < output_size; pos += s->block_size, ipos += 4) {

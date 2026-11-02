@@ -1,0 +1,325 @@
+{
+  "scope": "Original developer measurements and qualification records. Fresh measurements are in xeon-8573c.json. Historical timing groups are summarized at the original receiver boundary.",
+  "records": {
+    "aptx-codecs-7629bbfd-x86/raw/timing/basic-timings.json": {
+      "official": [
+        {
+          "mode": "aptx",
+          "operation": "encode",
+          "native_ms": 109.131457,
+          "codewords_ms": 109.053453,
+          "ratio": 0.9992852290059685
+        },
+        {
+          "mode": "aptx",
+          "operation": "decode",
+          "native_ms": 56.080825,
+          "codewords_ms": 56.579473,
+          "ratio": 1.0088915953001762
+        },
+        {
+          "mode": "aptx_hd",
+          "operation": "encode",
+          "native_ms": 119.246797,
+          "codewords_ms": 119.438542,
+          "ratio": 1.001607967717573
+        },
+        {
+          "mode": "aptx_hd",
+          "operation": "decode",
+          "native_ms": 56.926476,
+          "codewords_ms": 57.000722,
+          "ratio": 1.0013042437406454
+        }
+      ],
+      "git": [
+        {
+          "mode": "aptx",
+          "operation": "encode",
+          "native_ms": 108.975856,
+          "codewords_ms": 108.716948,
+          "ratio": 0.9976241709906827
+        },
+        {
+          "mode": "aptx",
+          "operation": "decode",
+          "native_ms": 56.720368,
+          "codewords_ms": 57.157916,
+          "ratio": 1.0077141248448882
+        },
+        {
+          "mode": "aptx_hd",
+          "operation": "encode",
+          "native_ms": 120.298796,
+          "codewords_ms": 120.805268,
+          "ratio": 1.004210116949134
+        },
+        {
+          "mode": "aptx_hd",
+          "operation": "decode",
+          "native_ms": 56.686147,
+          "codewords_ms": 56.94182,
+          "ratio": 1.0045103259531822
+        }
+      ]
+    },
+    "aptx-codecs-7629bbfd-x86/raw/timing/fast.json": [
+      {
+        "origin": "official",
+        "mode": "aptx",
+        "operation": "encode",
+        "median_ms": {
+          "native-fixed": 107.885775,
+          "checked-fixed": 208.093986,
+          "checked-roundfast": 120.069656,
+          "checked-predfast": 119.350484,
+          "checked-predbias": 116.590856,
+          "checked-pairfast": 122.761726,
+          "checked-quantfast": 116.351779
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx",
+        "operation": "decode",
+        "median_ms": {
+          "native-fixed": 56.218246,
+          "checked-fixed": 139.629103,
+          "checked-roundfast": 63.983427,
+          "checked-predfast": 62.686762,
+          "checked-predbias": 60.70787,
+          "checked-pairfast": 69.046944,
+          "checked-quantfast": 69.169979
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx_hd",
+        "operation": "encode",
+        "median_ms": {
+          "native-fixed": 119.530377,
+          "checked-fixed": 219.787239,
+          "checked-roundfast": 130.961258,
+          "checked-predfast": 130.40542,
+          "checked-predbias": 128.007423,
+          "checked-pairfast": 134.023576,
+          "checked-quantfast": 120.773831
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx_hd",
+        "operation": "decode",
+        "median_ms": {
+          "native-fixed": 56.320057,
+          "checked-fixed": 139.733712,
+          "checked-roundfast": 64.292119,
+          "checked-predfast": 63.507419,
+          "checked-predbias": 60.975148,
+          "checked-pairfast": 69.660717,
+          "checked-quantfast": 69.670124
+        }
+      }
+    ],
+    "aptx-codecs-7629bbfd-x86/raw/timing/hybrid.json": [
+      {
+        "origin": "official",
+        "mode": "aptx",
+        "operation": "encode",
+        "median_ms": {
+          "checked-fixed": 209.910377,
+          "checked-hostqmf": 195.785913,
+          "checked-hostpredict": 149.829803,
+          "checked-hostinverse": 196.757641,
+          "checked-hostquant": 190.217563,
+          "checked-hostpcm": 209.630751
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx",
+        "operation": "decode",
+        "median_ms": {
+          "checked-fixed": 139.979225,
+          "checked-hostqmf": 125.284886,
+          "checked-hostpredict": 80.310529,
+          "checked-hostinverse": 126.908005,
+          "checked-hostpcm": 139.843319
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx_hd",
+        "operation": "encode",
+        "median_ms": {
+          "checked-fixed": 219.972971,
+          "checked-hostqmf": 207.51037,
+          "checked-hostpredict": 161.184349,
+          "checked-hostinverse": 206.881036,
+          "checked-hostquant": 200.917433,
+          "checked-hostpcm": 219.605971
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx_hd",
+        "operation": "decode",
+        "median_ms": {
+          "checked-fixed": 139.91708,
+          "checked-hostqmf": 125.166617,
+          "checked-hostpredict": 80.522514,
+          "checked-hostinverse": 127.144616,
+          "checked-hostpcm": 139.940841
+        }
+      }
+    ],
+    "aptx-codecs-7629bbfd-x86/raw/timing/optimized-hybrid.json": [
+      {
+        "origin": "official",
+        "mode": "aptx",
+        "operation": "encode",
+        "median_ms": {
+          "checked-faststd": 109.78388,
+          "checked-qmf4": 109.619379,
+          "checked-final-hostqmf": 108.497424,
+          "checked-final-hostpredict": 107.24956,
+          "checked-final-hostinverse": 109.430352,
+          "checked-final-hostquant": 115.607181,
+          "checked-final-hostpcm": 109.611992
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx",
+        "operation": "decode",
+        "median_ms": {
+          "checked-faststd": 61.446751,
+          "checked-qmf4": 62.429602,
+          "checked-final-hostqmf": 60.695946,
+          "checked-final-hostpredict": 58.934699,
+          "checked-final-hostinverse": 61.120029,
+          "checked-final-hostpcm": 61.122746
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx_hd",
+        "operation": "encode",
+        "median_ms": {
+          "checked-faststd": 113.853767,
+          "checked-qmf4": 114.009391,
+          "checked-final-hostqmf": 112.530045,
+          "checked-final-hostpredict": 111.544062,
+          "checked-final-hostinverse": 113.471583,
+          "checked-final-hostquant": 128.502971,
+          "checked-final-hostpcm": 113.751312
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx_hd",
+        "operation": "decode",
+        "median_ms": {
+          "checked-faststd": 61.279407,
+          "checked-qmf4": 62.444854,
+          "checked-final-hostqmf": 60.705352,
+          "checked-final-hostpredict": 59.153873,
+          "checked-final-hostinverse": 61.314506,
+          "checked-final-hostpcm": 61.257223
+        }
+      }
+    ],
+    "aptx-codecs-7629bbfd-x86/raw/timing/winner-official.json": [
+      {
+        "origin": "official",
+        "mode": "aptx",
+        "operation": "encode",
+        "median_ms": {
+          "native-fixed": 109.131457,
+          "checked-basic": 109.053453,
+          "checked-fastbest": 110.022892,
+          "checked-faststd": 110.014392
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx",
+        "operation": "decode",
+        "median_ms": {
+          "native-fixed": 56.080825,
+          "checked-basic": 56.579473,
+          "checked-fastbest": 60.763418,
+          "checked-faststd": 60.728454
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx_hd",
+        "operation": "encode",
+        "median_ms": {
+          "native-fixed": 119.246797,
+          "checked-basic": 119.438542,
+          "checked-fastbest": 113.425673,
+          "checked-faststd": 113.569104
+        }
+      },
+      {
+        "origin": "official",
+        "mode": "aptx_hd",
+        "operation": "decode",
+        "median_ms": {
+          "native-fixed": 56.926476,
+          "checked-basic": 57.000722,
+          "checked-fastbest": 61.943823,
+          "checked-faststd": 61.591815
+        }
+      }
+    ],
+    "aptx-codecs-7629bbfd-x86/raw/timing/winner-git.json": [
+      {
+        "origin": "git",
+        "mode": "aptx",
+        "operation": "encode",
+        "median_ms": {
+          "native-fixed": 108.975856,
+          "checked-basic": 108.716948,
+          "checked-fastbest": 110.258161,
+          "checked-faststd": 109.862996
+        }
+      },
+      {
+        "origin": "git",
+        "mode": "aptx",
+        "operation": "decode",
+        "median_ms": {
+          "native-fixed": 56.720368,
+          "checked-basic": 57.157916,
+          "checked-fastbest": 61.435615,
+          "checked-faststd": 61.246218
+        }
+      },
+      {
+        "origin": "git",
+        "mode": "aptx_hd",
+        "operation": "encode",
+        "median_ms": {
+          "native-fixed": 120.298796,
+          "checked-basic": 120.805268,
+          "checked-fastbest": 114.125098,
+          "checked-faststd": 114.469606
+        }
+      },
+      {
+        "origin": "git",
+        "mode": "aptx_hd",
+        "operation": "decode",
+        "median_ms": {
+          "native-fixed": 56.686147,
+          "checked-basic": 56.94182,
+          "checked-fastbest": 61.468199,
+          "checked-faststd": 61.094529
+        }
+      }
+    ]
+  }
+}
