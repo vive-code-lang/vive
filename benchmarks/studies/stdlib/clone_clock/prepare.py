@@ -29,12 +29,12 @@ def options(parser):
     parser.add_argument("--rustc", default="rustc")
 
 
-def build(args):
+def build(args, *, instructions=False):
     source, issuer = PROFILES[args.family]
     cache = args.cache.resolve()
     cache.mkdir(parents=True, exist_ok=True)
     roles = ("cursor", "borrowed") if args.family == "borrowed" else ("cursor",)
-    products = cache / "products" / args.family
+    products = cache / ("counter-products" if instructions else "products") / args.family
     with (cache / "build.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if all((products / r / "profile.json").exists() for r in roles):
@@ -73,6 +73,8 @@ def build(args):
                 args0 = [sys.executable, "-I", "-S", "-B", "-c", bootstrap, operator, core, destination]
                 if role == "borrowed":
                     args0.append("--borrowed")
+                if instructions:
+                    args0.append("--instructions")
                 subprocess.run(args0, env=env, check=True)
                 info = json.loads((destination / "profile.json").read_text())
                 if info["source"] != source or info["issuer"] != issuer:

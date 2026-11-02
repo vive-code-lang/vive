@@ -1,0 +1,27 @@
+[
+  {
+    "id": "stdlib-prepared-clone-instructions",
+    "source": "24cfc718:core/bench/clone-from-slice/perf.py",
+    "title": "Prepared mutable-child and cursor clone instructions",
+    "metrics": [
+      "marked guest instructions",
+      "complete destination and source digest"
+    ],
+    "evidence": [
+      "core/bench/clone-from-slice/perf.py",
+      "core/bench/clone-from-slice/cost.c",
+      "benchmarks/studies/stdlib/clone_clock/original-instructions.json",
+      "benchmarks/studies/stdlib/clone_clock/instruction-qualification-linux.json",
+      "benchmarks/studies/stdlib/clone_clock/INSTRUCTIONS.md"
+    ],
+    "cases": [],
+    "scope": "Each cell counts one clone into a prepared word or owning destination, using the original mutable-child or cursor client and its Rust and Clang++ controls. The default runs both short word and reused-owner inputs. --full adds empty, whole and interior destinations for 72 physical counts, including 65,536 words and 4,096 owners. Each earlier and final stage has the same checked body, three linked text sections and 36 original instruction totals.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/clone_clock/instructions.py"
+      ]
+    }
+  }
+]
