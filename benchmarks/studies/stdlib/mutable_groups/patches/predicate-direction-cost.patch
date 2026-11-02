@@ -1,0 +1,82 @@
+diff --git a/core/std/slice_split_mut.vive b/core/std/slice_split_mut.vive
+index d9a41132b..9e3a6eed0 100644
+--- a/core/std/slice_split_mut.vive
++++ b/core/std/slice_split_mut.vive
+@@ -46,9 +46,9 @@ proc slice_rsplitn_mut<P,T> in data:buffer<T> policy:P val limit:word iter?:Slic
+ end
+ 
+ # Reverse inclusive traversal skips the last element. It already belongs to the suffix.
+-private proc split_mut_test<P,T> in view:slice<T> policy:P at:word yes?:word ok = yes err =
++private proc split_mut_test<P,T> in data:buffer<T> policy:P at:word yes?:word ok = yes err =
+   locals item:ref<T>
+-  slice.get item view at ?
++  buffer.borrow item data at ?
+   call split_mut_separator<P,T> policy item yes else held
+   drop item
+   return ok
+@@ -57,16 +57,15 @@ held:
+   return err
+ end
+ 
+-private proc split_mut_find<P,T> in view:slice<T> policy:P back:word inclusive:word index?:word found?:word ok = index found err =
+-  locals pos:word end:word yes:word
+-  slice.len end view
++private proc split_mut_find<P,T> in data:buffer<T> policy:P first:word end:word back:word inclusive:word index?:word found?:word ok = index found err =
++  locals pos:word yes:word
+   eq back 0 -> begin_front begin_back
+ begin_front:
+-  set pos 0
++  set pos first
+ front:
+   eq pos end -> whole test_front
+ test_front:
+-  call split_mut_test<P,T> view policy pos yes ?
++  call split_mut_test<P,T> data policy pos yes ?
+   eq yes 0 -> advance separated
+ advance:
+   drop yes
+@@ -75,10 +74,10 @@ advance:
+ begin_back:
+   sub pos end inclusive
+ backward:
+-  eq pos 0 -> whole test_back
++  eq pos first -> whole test_back
+ test_back:
+   sub pos pos 1
+-  call split_mut_test<P,T> view policy pos yes ?
++  call split_mut_test<P,T> data policy pos yes ?
+   eq yes 0 -> retreat separated
+ retreat:
+   drop yes
+@@ -94,7 +93,7 @@ whole:
+ end
+ 
+ private proc split_mut_take<P,T> in data:buffer<T> policy:P bounds:MutableSplitBounds other:word start?:word size?:word ok = start size err =
+-  locals first:word end:word left:word rev:word incl:word capped:word back:word span:word last:word view:slice<T> rel:word found:word at:word after:word cut:word stop:word
++  locals first:word end:word left:word rev:word incl:word capped:word back:word span:word last:word found:word at:word after:word cut:word stop:word
+   unpack bounds first end left rev incl capped
+   eq left 0 -> refused alive
+ alive:
+@@ -109,12 +108,9 @@ search:
+   # The bounded iterator spends one attempt even if its predicate refuses.
+   sub left left capped
+   xor back rev other
+-  slice.open view data first span else refused
+-  call split_mut_find<P,T> view policy back incl rel found else held
+-  drop view
++  call split_mut_find<P,T> data policy first end back incl at found else refused
+   eq found 0 -> whole separate
+ separate:
+-  add at first rel
+   add after at 1
+   select.eq cut incl 0 at after
+   select.eq start back 0 first after
+@@ -130,8 +126,6 @@ whole:
+ done:
+   pack bounds first end left rev incl capped
+   return ok
+-held:
+-  drop view
+ refused:
+   pack bounds first end left rev incl capped
+   return err

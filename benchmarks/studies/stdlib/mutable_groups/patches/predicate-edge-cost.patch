@@ -1,0 +1,95 @@
+diff --git a/core/std/slice_split_mut.vive b/core/std/slice_split_mut.vive
+index d9a41132b..e02e4cc91 100644
+--- a/core/std/slice_split_mut.vive
++++ b/core/std/slice_split_mut.vive
+@@ -57,7 +57,7 @@ held:
+   return err
+ end
+ 
+-private proc split_mut_find<P,T> in view:slice<T> policy:P back:word inclusive:word index?:word found?:word ok = index found err =
++private proc split_mut_find<P,T> in view:slice<T> policy:P back:word index?:word found?:word ok = index found err =
+   locals pos:word end:word yes:word
+   slice.len end view
+   eq back 0 -> begin_front begin_back
+@@ -73,7 +73,7 @@ advance:
+   add pos pos 1
+   jump front
+ begin_back:
+-  sub pos end inclusive
++  set pos end
+ backward:
+   eq pos 0 -> whole test_back
+ test_back:
+@@ -93,8 +93,48 @@ whole:
+   return ok
+ end
+ 
++private proc split_mut_cut<P,T> in data:buffer<T> policy:P first:word end:word back:word inclusive:word index?:word found?:word ok = index found err =
++  locals stop:word skip:word tail:word at:word item:ref<T> yes:word next:word start:word span:word view:slice<T> rel:word
++  and skip back inclusive
++  sub stop end skip
++  eq first stop -> whole boundary
++boundary:
++  sub tail stop 1
++  select.eq at back 0 first tail
++  buffer.borrow item data at ?
++  call split_mut_separator<P,T> policy item yes else held_item
++  drop item
++  eq yes 0 -> remaining separated
++remaining:
++  add next at 1
++  select.eq start back 0 next first
++  select.eq stop back 0 stop at
++  sub span stop start
++  eq span 0 -> whole open
++open:
++  slice.open view data start span ?
++  call split_mut_find<P,T> view policy back rel found else held_view
++  drop view
++  add index start rel
++  return ok
++separated:
++  set index at
++  set found 1
++  return ok
++whole:
++  set index end
++  set found 0
++  return ok
++held_item:
++  drop item
++  return err
++held_view:
++  drop view
++  return err
++end
++
+ private proc split_mut_take<P,T> in data:buffer<T> policy:P bounds:MutableSplitBounds other:word start?:word size?:word ok = start size err =
+-  locals first:word end:word left:word rev:word incl:word capped:word back:word span:word last:word view:slice<T> rel:word found:word at:word after:word cut:word stop:word
++  locals first:word end:word left:word rev:word incl:word capped:word back:word span:word last:word found:word at:word after:word cut:word stop:word
+   unpack bounds first end left rev incl capped
+   eq left 0 -> refused alive
+ alive:
+@@ -109,12 +149,9 @@ search:
+   # The bounded iterator spends one attempt even if its predicate refuses.
+   sub left left capped
+   xor back rev other
+-  slice.open view data first span else refused
+-  call split_mut_find<P,T> view policy back incl rel found else held
+-  drop view
++  call split_mut_cut<P,T> data policy first end back incl at found else refused
+   eq found 0 -> whole separate
+ separate:
+-  add at first rel
+   add after at 1
+   select.eq cut incl 0 at after
+   select.eq start back 0 first after
+@@ -130,8 +167,6 @@ whole:
+ done:
+   pack bounds first end left rev incl capped
+   return ok
+-held:
+-  drop view
+ refused:
+   pack bounds first end left rev incl capped
+   return err

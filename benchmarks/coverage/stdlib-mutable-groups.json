@@ -1,0 +1,111 @@
+[
+  {
+    "id": "stdlib-mutable-adjacent-groups",
+    "source": "90e6dc09a:core/bench/slice-chunk-by/README.md",
+    "title": "Mutable adjacent groups on owning cursors and existing whole or cropped children",
+    "metrics": [
+      "marked guest instructions",
+      "predicate and visitor traces",
+      "original owner releases",
+      "native elapsed time"
+    ],
+    "evidence": [
+      "90e6dc09a:core/bench/slice-split/mutable/profile.py",
+      "90e6dc09a:core/bench/slice-split/mutable/measure.vive",
+      "8b81b8630:core/std/slice_chunk_by_mut.vive",
+      "32742f9f4:core/std/slice_chunk_by_mut.vive",
+      "benchmarks/studies/stdlib/mutable_groups/original.tsv",
+      "benchmarks/studies/stdlib/mutable_groups/qualification-linux.json",
+      "benchmarks/studies/stdlib/mutable_groups/README.md",
+      "benchmarks/studies/stdlib/mutable_groups/run.py",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/mutable-adjacent-native.json.gz"
+    ],
+    "cases": [
+      "std-slice-chunk-by-mut-whole-singletons-4096",
+      "std-slice-chunk-by-mut-whole-singletons-65536",
+      "std-slice-chunk-by-mut-middle-singletons-65536",
+      "std-slice-chunk-by-mut-whole-singletons-back-65536",
+      "std-slice-chunk-by-mut-middle-singletons-back-65536",
+      "std-slice-chunk-by-mut-middle-eights-back-65536"
+    ],
+    "scope": "Eight original library and issuer stages measure cursor or mutable-child acquisition, adjacent predicate calls, reversals and traversal close. The 65,536-singleton headline uses a whole-width child. The same allocation yields 32,768 singleton visits through its middle-half child. The six native cases time the corresponding marked source operations across two Core issuers and independent Clang++ and Rust controls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/mutable_groups/run.py"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-mutable-predicate-splits",
+    "source": "076b6925f:core/bench/slice-split/mutable/README.md",
+    "title": "Mutable predicate split searches, reversals and shared fixed-width range control",
+    "metrics": [
+      "marked guest instructions",
+      "predicate and visitor traces",
+      "original owner releases"
+    ],
+    "evidence": [
+      "6ead6c9cd:core/std/slice_split_mut.vive",
+      "c2e4ec382:core/bench/slice-split/mutable/profile.py",
+      "e0c90f7da:core/bench/slice-chunks/mutable/profile.py",
+      "benchmarks/studies/stdlib/mutable_groups/original-splits.tsv",
+      "benchmarks/studies/stdlib/mutable_groups/original-fixed.tsv",
+      "benchmarks/studies/stdlib/mutable_groups/qualification-linux.json",
+      "benchmarks/studies/stdlib/mutable_groups/README.md",
+      "benchmarks/studies/stdlib/mutable_groups/run.py"
+    ],
+    "cases": [
+      "std-slice-mutable-split-forward",
+      "std-slice-mutable-split-reverse",
+      "std-slice-mutable-split-inclusive",
+      "std-slice-mutable-split-bounded",
+      "std-slice-mutable-split-reverse-bounded"
+    ],
+    "scope": "Six predicate implementations each run the original 18 marked split cells with complete predicate, visitor and owning traces. The separate four-argument fixed-width client measures the shared mutable range helper on 14 cells. The linked native elapsed cases use 257-word callers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/mutable_groups/run.py",
+        "--family",
+        "splits"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-mutable-one-sided-takes",
+    "source": "1611b5c81:core/bench/slice-split/mutable/README.md",
+    "title": "Mutable prefix, suffix and endpoint takes through split or indexed callers",
+    "metrics": [
+      "marked guest instructions",
+      "endpoint and visitor traces",
+      "original owner releases"
+    ],
+    "evidence": [
+      "1611b5c81:core/bench/slice-split/mutable/profile.py",
+      "1611b5c81:core/bench/slice-split/mutable/measure.vive",
+      "benchmarks/studies/stdlib/mutable_groups/patches/edge-index-cost.patch",
+      "benchmarks/studies/stdlib/mutable_groups/original-takes.tsv",
+      "benchmarks/studies/stdlib/mutable_groups/qualification-linux.json",
+      "benchmarks/studies/stdlib/mutable_groups/README.md",
+      "benchmarks/studies/stdlib/mutable_groups/run.py"
+    ],
+    "cases": [
+      "std-slice-mutable-split-detach-front",
+      "std-slice-mutable-split-detach-back",
+      "std-slice-mutable-split-detach-ends"
+    ],
+    "scope": "The selected endpoint-split and whole-buffer indexed trial each run 20 original marked cells on 4,096 and 65,536 words. The separate word and owning receivers compare complete mutable range and release histories. The linked native elapsed cases use shorter callers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/mutable_groups/run.py",
+        "--family",
+        "takes"
+      ]
+    }
+  }
+]

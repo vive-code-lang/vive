@@ -1,0 +1,20 @@
+--- a/split.c
++++ b/split.c
+@@ -264,5 +264,16 @@
+ L5:  goto L6;
+ L6: if (vv_p_13(&s6, &s7, s9, a5, &s10)) goto L7; goto L13;
+-L7: if (vv_p_14(&(*a0), a1, a2, s10, s9, &(*a4))) goto L8; goto L13;
++L7: {
++  if (s10 > s8.len || s9 > s8.len - s10) goto L13;
++  uint64_t *words = (uint64_t *)a0->data + a1 + s10;
++  size_t k = s9 < 2 ? 0 : vv_reverse_blocks(words, s9, sizeof(uint64_t));
++  for (; k < s9 / 2; ++k) {
++    uint64_t saved = words[k];
++    words[k] = words[s9 - 1 - k];
++    words[s9 - 1 - k] = saved;
++  }
++  ++a4->f0;
++  goto L8;
++}
+ L8:  goto L9;
+ L9:  goto L10;

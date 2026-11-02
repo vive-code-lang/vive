@@ -1,0 +1,569 @@
+{
+  "source_host_payload": "stdlib-mutable-slice-guest-linux",
+  "issuer": "8cb65a788aa7578ab5f64380bd519999200d35c7",
+  "historical_timed_C_units": 17,
+  "original_C_units_reissued_byte_for_byte": 17,
+  "families": {
+    "groups": {
+      "stage_revisions": {
+        "adjacent-borrow-cost": "2a1d8f9f67eadb5efc69505f4cfac2332b3d8bc1",
+        "adjacent-direct-cost": "5bd688f8cab4b3b75b36d415dbda4f97f2ae5e4a",
+        "adjacent-direction-cost": "1eec78aa32eca7aa6a9bd9925d020586d8b5d9d8",
+        "adjacent-nested-cost": "01778d41dadf7953caa637d88b39cab4463b8081",
+        "adjacent-borrowed-region-cost": "8b81b863076ba5f0ab8348f8514b205a0448e7c3",
+        "adjacent-absolute-region-cost": "32742f9f4eec17d1bc35e5e77c6b632ed57b63ea",
+        "adjacent-final-region-cost": "a08c167a263f153c647280576e8e909c6dba4329",
+        "joined-adjacent-region-cost": "90e6dc09aee0280226f52722509d0a6b4747f9f8"
+      },
+      "complete_tapes": {
+        "words": {
+          "kind_rows": {
+            "5": 1024,
+            "6": 270,
+            "7": 270
+          },
+          "complete_rows": 1564
+        },
+        "owners": {
+          "kind_rows": {
+            "5": 130,
+            "6": 130,
+            "7": 130
+          },
+          "complete_rows": 390,
+          "original_releases": 2649,
+          "physical_setup_refusals": 63
+        }
+      },
+      "observations": {
+        "authentic": {
+          "cells": 448,
+          "exact_original_counts": 448
+        },
+        "reissued": {
+          "cells": 448,
+          "exact_original_counts": 448
+        },
+        "normal": {
+          "cells": 12,
+          "exact_original_counts": 12
+        }
+      },
+      "quick_observations": [
+        {
+          "stage": "adjacent-borrowed-region-cost",
+          "n": 4096,
+          "mask": 7,
+          "kind": 7,
+          "alternate": 1,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 7687896930451362015,
+          "Ir": 63543
+        },
+        {
+          "stage": "adjacent-borrowed-region-cost",
+          "n": 4096,
+          "mask": 7,
+          "kind": 7,
+          "alternate": 1,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 7687896930451362015,
+          "Ir": 38949
+        },
+        {
+          "stage": "adjacent-borrowed-region-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 6,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 2827196081591451615,
+          "Ir": 4390964
+        },
+        {
+          "stage": "adjacent-borrowed-region-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 6,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 2827196081591451615,
+          "Ir": 1638418
+        },
+        {
+          "stage": "adjacent-borrowed-region-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 6,
+          "alternate": 1,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 13894405000321400799,
+          "Ir": 2195508
+        },
+        {
+          "stage": "adjacent-borrowed-region-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 6,
+          "alternate": 1,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 13894405000321400799,
+          "Ir": 819218
+        },
+        {
+          "stage": "joined-adjacent-region-cost",
+          "n": 4096,
+          "mask": 7,
+          "kind": 7,
+          "alternate": 1,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 7687896930451362015,
+          "Ir": 49437
+        },
+        {
+          "stage": "joined-adjacent-region-cost",
+          "n": 4096,
+          "mask": 7,
+          "kind": 7,
+          "alternate": 1,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 7687896930451362015,
+          "Ir": 38949
+        },
+        {
+          "stage": "joined-adjacent-region-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 6,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 2827196081591451615,
+          "Ir": 2490391
+        },
+        {
+          "stage": "joined-adjacent-region-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 6,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 2827196081591451615,
+          "Ir": 1638418
+        },
+        {
+          "stage": "joined-adjacent-region-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 6,
+          "alternate": 1,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 13894405000321400799,
+          "Ir": 1245207
+        },
+        {
+          "stage": "joined-adjacent-region-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 6,
+          "alternate": 1,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 13894405000321400799,
+          "Ir": 819218
+        }
+      ]
+    },
+    "splits": {
+      "stage_revisions": {
+        "predicate-direct-cost": "7ca8f31f60345e09dfc3f52c0b7504b971bcc96d",
+        "predicate-direction-cost": "a955bf817d375bc3bfd5c78f2b14a85443927737",
+        "predicate-edge-cost": "4b18825c40afd9458531e9dbad822f6ca91bb371",
+        "predicate-selected-cost": "6ead6c9cdbb92335b537a147fc660d445f4eb410",
+        "predicate-split-cost": "c2e4ec38244c7e52740a36fcfaab2dd7e66eed45",
+        "predicate-view-direction-cost": "3d44f883e8720484aeddc156685e5d0b09c3563f",
+        "predicate-shared-range-cost": "e0c90f7da81958fba6c400c4f2e83307d8463242"
+      },
+      "complete_tapes": {
+        "words": {
+          "kind_rows": {
+            "0": 650,
+            "1": 650,
+            "2": 650,
+            "3": 902,
+            "4": 902
+          },
+          "complete_rows": 3754
+        },
+        "owners": {
+          "kind_rows": {
+            "0": 130,
+            "1": 130,
+            "2": 130,
+            "3": 238,
+            "4": 238
+          },
+          "complete_rows": 866,
+          "original_releases": 6035,
+          "physical_setup_refusals": 105
+        }
+      },
+      "observations": {
+        "authentic": {
+          "cells": 244,
+          "exact_original_counts": 244
+        },
+        "reissued": {
+          "cells": 244,
+          "exact_original_counts": 244
+        },
+        "normal": {
+          "cells": 14,
+          "exact_original_counts": 14
+        }
+      },
+      "quick_observations": [
+        {
+          "stage": "predicate-selected-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 10406979459996614657,
+          "Ir": 6488211
+        },
+        {
+          "stage": "predicate-selected-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 10406979459996614657,
+          "Ir": 2293810
+        },
+        {
+          "stage": "predicate-selected-cost",
+          "n": 65536,
+          "mask": 7,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 11179338264828026881,
+          "Ir": 1597587
+        },
+        {
+          "stage": "predicate-selected-cost",
+          "n": 65536,
+          "mask": 7,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 11179338264828026881,
+          "Ir": 1105970
+        },
+        {
+          "stage": "predicate-selected-cost",
+          "n": 65536,
+          "mask": 18446744073709551615,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 1849649932719456257,
+          "Ir": 385195
+        },
+        {
+          "stage": "predicate-selected-cost",
+          "n": 65536,
+          "mask": 18446744073709551615,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 1849649932719456257,
+          "Ir": 639047
+        },
+        {
+          "stage": "predicate-split-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 10406979459996614657,
+          "Ir": 7143578
+        },
+        {
+          "stage": "predicate-split-cost",
+          "n": 65536,
+          "mask": 0,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 10406979459996614657,
+          "Ir": 2293810
+        },
+        {
+          "stage": "predicate-split-cost",
+          "n": 65536,
+          "mask": 7,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 11179338264828026881,
+          "Ir": 1794202
+        },
+        {
+          "stage": "predicate-split-cost",
+          "n": 65536,
+          "mask": 7,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 11179338264828026881,
+          "Ir": 1105970
+        },
+        {
+          "stage": "predicate-split-cost",
+          "n": 65536,
+          "mask": 18446744073709551615,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 1849649932719456257,
+          "Ir": 516280
+        },
+        {
+          "stage": "predicate-split-cost",
+          "n": 65536,
+          "mask": 18446744073709551615,
+          "kind": 0,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 1849649932719456257,
+          "Ir": 639047
+        },
+        {
+          "stage": "predicate-shared-range-cost",
+          "n": 4096,
+          "width": 8,
+          "kind": 0,
+          "alternate": 0,
+          "arm": "vive",
+          "digest": 5786356282786286080,
+          "Ir": 41515
+        },
+        {
+          "stage": "predicate-shared-range-cost",
+          "n": 4096,
+          "width": 8,
+          "kind": 0,
+          "alternate": 0,
+          "arm": "rust",
+          "digest": 5786356282786286080,
+          "Ir": 31773
+        }
+      ]
+    },
+    "takes": {
+      "stage_revisions": {
+        "edge-current-cost": "1611b5c81d364b0f07a82be00bde3ba46c96147f",
+        "edge-index-cost": "95db4744401aadca5fcc8f7661c547e25585c044"
+      },
+      "complete_tapes": {
+        "words": {
+          "kind_rows": {
+            "8": 2404
+          },
+          "complete_rows": 2404
+        },
+        "owners": {
+          "kind_rows": {
+            "10": 142,
+            "11": 142,
+            "12": 142,
+            "8": 142,
+            "9": 142
+          },
+          "complete_rows": 710,
+          "original_releases": 3365,
+          "physical_setup_refusals": 105
+        }
+      },
+      "observations": {
+        "authentic": {
+          "cells": 80,
+          "exact_original_counts": 80
+        },
+        "reissued": {
+          "cells": 80,
+          "exact_original_counts": 80
+        },
+        "normal": {
+          "cells": 12,
+          "exact_original_counts": 12
+        }
+      },
+      "quick_observations": [
+        {
+          "stage": "edge-current-cost",
+          "n": 65536,
+          "mask": 1,
+          "kind": 13,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 8141254439149404160,
+          "Ir": 1212448
+        },
+        {
+          "stage": "edge-current-cost",
+          "n": 65536,
+          "mask": 1,
+          "kind": 13,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 8141254439149404160,
+          "Ir": 1146907
+        },
+        {
+          "stage": "edge-current-cost",
+          "n": 65536,
+          "mask": 8,
+          "kind": 8,
+          "alternate": 0,
+          "limit": 1,
+          "arm": "vive",
+          "digest": 14094652918841968001,
+          "Ir": 99
+        },
+        {
+          "stage": "edge-current-cost",
+          "n": 65536,
+          "mask": 8,
+          "kind": 8,
+          "alternate": 0,
+          "limit": 1,
+          "arm": "rust",
+          "digest": 14094652918841968001,
+          "Ir": 94
+        },
+        {
+          "stage": "edge-current-cost",
+          "n": 65536,
+          "mask": 8,
+          "kind": 10,
+          "alternate": 0,
+          "limit": 1,
+          "arm": "vive",
+          "digest": 1986569374857823617,
+          "Ir": 102
+        },
+        {
+          "stage": "edge-current-cost",
+          "n": 65536,
+          "mask": 8,
+          "kind": 10,
+          "alternate": 0,
+          "limit": 1,
+          "arm": "rust",
+          "digest": 1986569374857823617,
+          "Ir": 95
+        },
+        {
+          "stage": "edge-index-cost",
+          "n": 65536,
+          "mask": 1,
+          "kind": 13,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "vive",
+          "digest": 8141254439149404160,
+          "Ir": 1212448
+        },
+        {
+          "stage": "edge-index-cost",
+          "n": 65536,
+          "mask": 1,
+          "kind": 13,
+          "alternate": 0,
+          "limit": 18446744073709551615,
+          "arm": "rust",
+          "digest": 8141254439149404160,
+          "Ir": 1146907
+        },
+        {
+          "stage": "edge-index-cost",
+          "n": 65536,
+          "mask": 8,
+          "kind": 8,
+          "alternate": 0,
+          "limit": 1,
+          "arm": "vive",
+          "digest": 14094652918841968001,
+          "Ir": 99
+        },
+        {
+          "stage": "edge-index-cost",
+          "n": 65536,
+          "mask": 8,
+          "kind": 8,
+          "alternate": 0,
+          "limit": 1,
+          "arm": "rust",
+          "digest": 14094652918841968001,
+          "Ir": 94
+        },
+        {
+          "stage": "edge-index-cost",
+          "n": 65536,
+          "mask": 8,
+          "kind": 10,
+          "alternate": 0,
+          "limit": 1,
+          "arm": "vive",
+          "digest": 1986569374857823617,
+          "Ir": 102
+        },
+        {
+          "stage": "edge-index-cost",
+          "n": 65536,
+          "mask": 8,
+          "kind": 10,
+          "alternate": 0,
+          "limit": 1,
+          "arm": "rust",
+          "digest": 1986569374857823617,
+          "Ir": 95
+        }
+      ]
+    }
+  },
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+  "valgrind": "valgrind-3.22.0"
+}
