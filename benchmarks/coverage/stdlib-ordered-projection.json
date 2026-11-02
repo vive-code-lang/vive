@@ -1,0 +1,77 @@
+[
+  {
+    "id": "stdlib-ordered-projection-range",
+    "source": "core/bench/btree-iteration/projection.vive.in",
+    "title": "Prepared B-tree projection with shared range endpoints",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_forwarding/sources.json",
+      "benchmarks/studies/stdlib/ordered_forwarding/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_forwarding/prebuilt-clock.c",
+      "core/bench/btree-iteration/trace.rs"
+    ],
+    "cases": [],
+    "scope": "The selected endpoint representation is paired with its previous Core library and Rust BTreeMap. Each timed call opens and clones a projection, executes 485 commands and drops the traversal on an already-built 240-key map. The full 3,888-byte frame is checked outside the clock. Both physical link orders and the eight-block original schedule are available.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_forwarding/run.py",
+        "range"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-projection-forward",
+    "source": "core/bench/btree-iteration/projection.vive.in",
+    "title": "Prepared B-tree projection with same-owner field forwarding",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_forwarding/sources.json",
+      "benchmarks/studies/stdlib/ordered_forwarding/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_forwarding/prebuilt-clock.c",
+      "core/bench/btree-iteration/trace.rs"
+    ],
+    "cases": [],
+    "scope": "The checked forwarding issuer is paired with its previous lowering and the original Rust BTreeMap adapter. Each timed call opens and clones a projection, executes 485 commands and drops the traversal on an already-built 240-key map. The full 3,888-byte frame is checked outside the clock. Both physical link orders and the eight-block original schedule are available.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_forwarding/run.py",
+        "forward"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-projection-cpp",
+    "source": "core/bench/btree-iteration/projection.vive.in",
+    "title": "Prepared B-tree projection against Clang++ std::map",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_forwarding/sources.json",
+      "benchmarks/studies/stdlib/ordered_forwarding/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_forwarding/prebuilt-clock.c",
+      "core/bench/btree-iteration/trace.rs"
+    ],
+    "cases": [],
+    "scope": "Both historical checked issuers are paired with the original Clang++ GNU std::map implementation. Each timed call opens and clones a projection, executes 485 commands and drops the traversal on an already-built 240-key map. The full 3,888-byte frame is checked outside the clock. Both physical link orders and the eight-block original schedule are available.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_forwarding/run.py",
+        "cpp"
+      ]
+    }
+  }
+]

@@ -1,0 +1,92 @@
+diff --git a/core/bench/btree-iteration/projection.vive.in b/core/bench/btree-iteration/projection.vive.in
+index 02bf2d85d01fe9c7842c20beb67b1c1ec05837d5..1a8cb40250bef4cb20e922d1a151be8162557800 100644
+--- a/core/bench/btree-iteration/projection.vive.in
++++ b/core/bench/btree-iteration/projection.vive.in
+@@ -26,11 +26,9 @@ end
+ 
+ # Every command writes the selected item, its presence and the exact length
+ # after the read. A refused clone continues the suffix on the original.
+-proc @ENTRY@ in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
+-  locals tree:BTreeMap<word,word> root:ref<BTreeMap<word,word>> original:BTreeProjection<word,word,@MARKER@>@root copy:BTreeProjection<word,word,@MARKER@>@root i:word count:word op:word target:word frame:word offset:word
+-  call build_word_tree keys tree ?
+-  ref.local root tree
+-  call btree_@GROUP@<word,word> root original else held_tree
++private proc replay_projection in root:ref<BTreeMap<word,word>> plan:bytes val fork:word out:mutbytes written?:word ok = written err =
++  locals original:BTreeProjection<word,word,@MARKER@>@root copy:BTreeProjection<word,word,@MARKER@>@root i:word count:word op:word target:word frame:word offset:word
++  call btree_@GROUP@<word,word> root original else absent
+   bytes.len count plan
+   set i 0
+ prefix:
+@@ -85,14 +83,24 @@ done:
+   add written count 1
+   shl written written 3
+   drop original
+-  drop root
+-  drop tree
+   return ok
+ held_copy:
+   drop copy
+ held:
+   drop original
+-held_tree:
++absent:
++  return err
++end
++
++proc @ENTRY@ in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
++  locals tree:BTreeMap<word,word> root:ref<BTreeMap<word,word>>
++  call build_word_tree keys tree ?
++  ref.local root tree
++  call replay_projection root plan fork out written else failed
++  drop root
++  drop tree
++  return ok
++failed:
+   drop root
+   drop tree
+   return err
+diff --git a/core/bench/btree-iteration/trace.rs b/core/bench/btree-iteration/trace.rs
+index 7cbc927c6e95b7c0efa30c2748afb4f6b54159d0..b74884f23d0509651014285c90c0064a0bdd262d 100644
+--- a/core/bench/btree-iteration/trace.rs
++++ b/core/bench/btree-iteration/trace.rs
+@@ -26,21 +26,30 @@ where I: ExactSizeIterator + DoubleEndedIterator + Clone, F: Fn(I::Item) -> (u64
+     }
+ }
+ 
++pub fn build_map(keys: &[u8]) -> std::collections::BTreeMap<u64,u64> {
++    let mut map = std::collections::BTreeMap::new();
++    for &key in keys {
++        map.insert(u64::from(key),u64::from(key^90));
++    }
++    map
++}
++
++pub fn replay_map(map: &std::collections::BTreeMap<u64,u64>, mode: u8, plan: &[u8], fork: usize, clone_ok: bool, output: &mut [u8]) {
++    match mode {
++        0 => replay(map.iter(), plan, fork, clone_ok, output, |(&key,&value)|(key,value)),
++        2 => replay(map.keys(), plan, fork, clone_ok, output, |&key|(key,0)),
++        3 => replay(map.values(), plan, fork, clone_ok, output, |&value|(0,value)),
++        _ => unreachable!(),
++    }
++}
++
+ pub fn trace(mode: u8, keys: &[u8], plan: &[u8], fork: usize, clone_ok: bool, output: &mut [u8]) {
+     if mode == 1 {
+         let mut set = std::collections::BTreeSet::new();
+         for &key in keys { set.insert(u64::from(key)); }
+         replay(set.iter(), plan, fork, clone_ok, output, |&key|(key,0));
+     } else {
+-        let mut map = std::collections::BTreeMap::new();
+-        for &key in keys {
+-            map.insert(u64::from(key),u64::from(key^90));
+-        }
+-        match mode {
+-            0 => replay(map.iter(), plan, fork, clone_ok, output, |(&key,&value)|(key,value)),
+-            2 => replay(map.keys(), plan, fork, clone_ok, output, |&key|(key,0)),
+-            3 => replay(map.values(), plan, fork, clone_ok, output, |&value|(0,value)),
+-            _ => unreachable!(),
+-        }
++        let map = build_map(keys);
++        replay_map(&map, mode, plan, fork, clone_ok, output);
+     }
+ }

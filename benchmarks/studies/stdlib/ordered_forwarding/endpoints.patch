@@ -1,0 +1,56 @@
+diff --git a/core/std/btree.vive b/core/std/btree.vive
+index bdda9562f03db7a8d5bbc385236ca8cb017662e5..78ebbc5cb8a41d9c7e53a4af0177f7ddf8905e85 100644
+--- a/core/std/btree.vive
++++ b/core/std/btree.vive
+@@ -1660,18 +1660,27 @@ bad_side:
+   return err
+ end
+ 
+-private proc tree_range_step<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+-  locals front:TreeSide back:TreeSide first:word last:word handle:word
+-  unpack range front back first last
++# Advance the selected end in place for both a range and a counted iterator.
++private proc tree_take_end<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word val reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
++  locals handle:word
+   eq first 0 -> absent select
+ select:
+   select.eq handle reverse 0 first last
+   call tree_handle<K,V> tree handle pair else absent
+   call tree_range_shift<K,V> tree front back first last reverse else bad_pair
+-  pack range front back first last
+   return ok
+ bad_pair:
+   drop pair
++absent:
++  return err
++end
++
++private proc tree_range_step<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
++  locals front:TreeSide back:TreeSide first:word last:word
++  unpack range front back first last
++  call tree_take_end<K,V> tree front back first last reverse pair else absent
++  pack range front back first last
++  return ok
+ absent:
+   pack range front back first last
+   return err
+@@ -1729,17 +1738,13 @@ refused:
+ end
+ 
+ private proc tree_iter_step<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree val reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+-  locals range:BTreeRange<K,V>@tree front:TreeSide back:TreeSide first:word last:word left:word direction:word
++  locals front:TreeSide back:TreeSide first:word last:word left:word
+   unpack iter front back first last left
+-  pack range front back first last
+-  set direction reverse
+-  call tree_range_step<K,V> tree range direction pair else absent
++  call tree_take_end<K,V> tree front back first last reverse pair else absent
+   sub left left 1
+-  unpack range front back first last
+   pack iter front back first last left
+   return ok
+ absent:
+-  unpack range front back first last
+   pack iter front back first last left
+   return err
+ end
