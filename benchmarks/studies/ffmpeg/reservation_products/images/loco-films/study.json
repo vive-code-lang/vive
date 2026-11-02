@@ -1,0 +1,77 @@
+{
+  "id": "loco-films",
+  "title": "Registered LOCO decode and complete AVI commands",
+  "scope": "Two real LOCO movies, 32 registered passes and complete file/stdin decode. Verify all active planes against an independent adaptive Rice decoder.",
+  "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
+  "codec": "loco",
+  "compiler": "issuer",
+  "stock_link_source": "checked",
+  "sources": {
+    "issuer": {
+      "issuer": "918b011b"
+    },
+    "checked": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "408b6974a41f8b88683bc24807c59b78761a5a8a",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_short.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/loco/build.py",
+        "ports/ffmpeg/loco/ffmpeg.patch",
+        "ports/ffmpeg/loco/loco.vive",
+        "ports/ffmpeg/loco/loco_adapter.h",
+        "ports/ffmpeg/loco/loco_vive.h",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patch": "checked.patch"
+    }
+  },
+  "arms": {
+    "release-stock": "release-stock/ffmpeg",
+    "release-checked": "release-checked/ffmpeg",
+    "git-stock": "git-stock/ffmpeg",
+    "git-checked": "git-checked/ffmpeg"
+  },
+  "comparisons": {
+    "original": [
+      "stock",
+      "checked"
+    ]
+  },
+  "cases": {
+    "rgb": {
+      "sample": "loco/pig-loco-rgb.avi",
+      "width": 188,
+      "height": 128,
+      "format": "gbrp",
+      "frames": 5,
+      "bytes": 360960,
+      "passes": 32
+    },
+    "yuv": {
+      "sample": "loco/pig-loco-0.avi",
+      "width": 188,
+      "height": 128,
+      "format": "yuv422p",
+      "frames": 3,
+      "bytes": 144384,
+      "passes": 32
+    }
+  }
+}
