@@ -16,6 +16,7 @@ PORT = ROOT / "ports/ffmpeg"
 AUTH = PORT / "authoring"
 sys.path.insert(0, str(Path(__file__).with_name("authoring")))
 from accounting import source_cost
+from source_forms import codecs, containers
 
 PCM = "88f4d5bec7825ea1a3f4f18b4b84d7dade904a54"
 PAETH = "787f484a3"
@@ -260,9 +261,10 @@ def scheduler(kind, args, work):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("study",choices=("pcm24","paeth","hflip-row","encode","transcode","recode","resource-forms","recode-source","hflip-source","parallel-source"))
+    p.add_argument("study",choices=("pcm24","paeth","hflip-row","encode","transcode","recode","resource-forms","recode-source","hflip-source","parallel-source","container-source","codec-source","av-source"))
     common_git = Path(subprocess.check_output(["git","-C",ROOT,"rev-parse","--path-format=absolute","--git-common-dir"],text=True).strip())
     p.add_argument("--cache",type=Path,default=common_git.parent/".research-cache/ffmpeg",help="original media build and release cache")
+    p.add_argument("--upstream",type=Path,help="pinned FFmpeg 8.1.1 source tree for the codec source counter")
     p.add_argument("--stock-build",type=Path,help="stock FFmpeg 8.1.1 directory")
     p.add_argument("--native-c",type=Path,help="historical storage-aware nativeC for packet studies")
     p.add_argument("--compiler-revision",help="revision of an explicitly selected nativeC")
@@ -285,6 +287,8 @@ def main():
         if args.study in ("pcm24","paeth"): report = packets(args.study,args,work)
         elif args.study == "hflip-row": report = hflip_row(args,work)
         elif args.study in ("encode","transcode","recode"): report = scheduler(args.study,args,work)
+        elif args.study == "container-source": report = containers(ROOT,size_and_tokens)
+        elif args.study == "codec-source": report = codecs(ROOT,work,args.cache,args.upstream,size_and_tokens)
         else: report = source_cost(args.study,work,ROOT,PORT,execute,read)
         data = {"study":args.study,"tokenizers":list(TOKENIZERS),"tiktoken":tiktoken.__version__,
                 "model_calls":0,"metric":"Complete authored source tokens including comments. The historical trials did not measure billed model tokens or total agent work.", **report}

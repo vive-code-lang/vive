@@ -66,6 +66,10 @@ def source_cost(kind,work,root,port,execute,read):
         area = base/"hflip/source-cost"
         original = read(area/"result.json")
         tasks = [("hflip",area/"count.py",[],original,("before_git","after_git","groups","unchanged_row_module"))]
+    elif kind == "av-source":
+        area = base/"av/authoring"
+        original = read(area/"source-cost.json")
+        tasks = [("two_stream_av",area/"count.py",[],original,tuple(original))]
     elif kind == "parallel-source":
         area = base/"parallel"
         original = read(area/"source-cost.json")
@@ -107,6 +111,6 @@ def source_cost(kind,work,root,port,execute,read):
         execute(script,[*cli,"--out",out],work,label)
         fresh = read(out); same(fresh,original,fields)
         output[label] = {"matched_fields":list(fields),"totals":{k:fresh[k] for k in fields if k in
-            ("whole_trio","new_bridge_driver_stages","prior_bindings_once","incremental_checked","full_checked_sources_once","checked_incremental_authored","complete_checked_application_modules_once")}}
+            ("whole_trio","new_bridge_driver_stages","prior_bindings_once","incremental_checked","full_checked_sources_once","checked_incremental_authored","complete_checked_application_modules_once","complete_checked_modules_once","native_including_command_net","new_trace_source_included_in_native")}}
         if "groups" in fresh: output[label]["groups"] = {k:v.get("totals",v.get("net")) for k,v in fresh["groups"].items()}
     return {"historical":{"source":str(area.relative_to(root))},"executed":output}

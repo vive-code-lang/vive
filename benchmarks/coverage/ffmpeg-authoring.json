@@ -422,5 +422,100 @@
         "$OUT/source-cost.json"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-authoring-container-source",
+    "source": "ports/ffmpeg/avi/source-cost.json",
+    "title": "AVI and AIFF container source accounting",
+    "metrics": [
+      "bytes",
+      "lines",
+      "o200k_base",
+      "cl100k_base"
+    ],
+    "evidence": [
+      "6026dac2b:ports/ffmpeg/avi/source-cost.json",
+      "f3faab246:ports/ffmpeg/aiff/source-cost.json"
+    ],
+    "cases": [],
+    "scope": "Count 11 AVI and nine AIFF source files at their original published revisions. Verify bytes, lines and both tokenizer counts for every file and each of eight component totals.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "container-source"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-codec-source",
+    "source": "ports/ffmpeg/source_cost.py",
+    "title": "Codec source forms, exit spelling and IMA step table",
+    "metrics": [
+      "bytes",
+      "lines",
+      "o200k_base",
+      "cl100k_base"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/source-original.json",
+      "ports/ffmpeg/results/source-mapped.json",
+      "ports/ffmpeg/results/source-tabulated.json",
+      "ports/ffmpeg/results/source-flac.json",
+      "ports/ffmpeg/results/source-spelling.json",
+      "ports/ffmpeg/results/ima/step-tokens.json",
+      "ports/ffmpeg/results/ima/step-before.vive.txt",
+      "ddf64bbe7:ports/ffmpeg/adpcm_ima.vive",
+      "67e0ba03f:ports/ffmpeg/source_cost.py",
+      "54993b463:ports/ffmpeg/source_cost.py",
+      "e3503e39e:ports/ffmpeg/source_cost.py",
+      "ports/ffmpeg/language.md"
+    ],
+    "cases": [],
+    "scope": "Run the frozen source counters on 84 original, mapped, tabulated and FLAC rows, including their named upstream PCM C ranges. Recount nine exit-spelling controls and the exact two IMA step declarations. Each row uses its historical byte and tokenizer boundaries.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "codec-source"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-authoring-av-source",
+    "source": "ports/ffmpeg/results/recode/av/authoring/count.py",
+    "title": "Two-stream AV incremental source accounting",
+    "metrics": [
+      "bytes",
+      "o200k_base",
+      "cl100k_base",
+      "added, removed and net source chunks"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/recode/av/authoring/README.md",
+      "ports/ffmpeg/results/recode/av/authoring/count.py",
+      "ports/ffmpeg/results/recode/av/authoring/source-cost.json"
+    ],
+    "cases": [],
+    "scope": "Re-run the original two-stream application counter against its direct parent. Verify all five change groups, complete checked module counts, named worker procedures, native command and adapter deltas, and trace-line attribution.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/authoring.py",
+        "av-source"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/results/recode/av/authoring/count.py",
+        "--out",
+        "/tmp/vive-recode-av-source-cost.json"
+      ]
+    }
   }
 ]
