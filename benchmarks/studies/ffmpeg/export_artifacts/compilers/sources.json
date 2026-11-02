@@ -114,5 +114,23 @@
       "core/runtime/values.h",
       "core/std/structural_keys.vive"
     ]
+  },
+  "recoder": {
+    "revision": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+    "base": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+    "files": [
+      "core/NativeMain.lean",
+      "core/Vive.lean",
+      "core/lakefile.toml",
+      "core/lake-manifest.json",
+      "core/lean-toolchain",
+      "core/std/structural_keys.vive"
+    ],
+    "git_files": {
+      "07ba3363cd5da14675a82a273c0977d19c17fa09": [
+        "core/Vive",
+        "core/runtime"
+      ]
+    }
   }
 }

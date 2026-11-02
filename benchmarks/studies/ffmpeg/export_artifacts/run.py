@@ -1,4 +1,4 @@
-"""Measure generated C and native objects from the historical disc PCM and transcode procedures."""
+"""Measure generated C and native objects from historical FFmpeg procedures."""
 import argparse
 import json
 import os
@@ -34,8 +34,8 @@ def compiler(args):
         from benchmarks.studies.ffmpeg.audio_products.prepare import stage
         source = stage(args.repo, args.cache / "audio-products", DISC_COMPILERS[args.study])
     else:
-        record = json.loads((HERE / "compilers/sources.json").read_text())["transcode"]
-        source = stage_snapshot(args.repo, args.cache / "compilers", "transcode", record["base"],
+        record = json.loads((HERE / "compilers/sources.json").read_text())[args.study]
+        source = stage_snapshot(args.repo, args.cache / "compilers", args.study, record["base"],
                                 record, with_ffmpeg=False)
     return tools(source, args.lake, ("nativeC",)) / "nativeC"
 
@@ -58,9 +58,10 @@ def disc_source(work, variant, patch):
     return source
 
 
-def emit(native, driver, entry, module):
+def emit(native, driver, entry, *modules):
+    grants = [item for module in modules for item in ("--trust-foreign-module", module)]
     return subprocess.check_output(
-        [native, "export", driver, entry, "vive_" + entry, "--trust-foreign-module", module],
+        [native, "export", driver, entry, "vive_" + entry, *grants],
         cwd=native.parents[3],
     )
 
@@ -178,9 +179,40 @@ def transcode(args, native, work):
     return rows
 
 
+def recoder_sources(repo, cache):
+    directory = HERE / "recoder"
+    record = json.loads((directory / "study.json").read_text())
+    staged = {}
+    for name, variant in record["variants"].items():
+        snapshot = {"revision": record["source"], "files": variant.get("source_files", record["source_files"]),
+                    "git_files": variant.get("git_files", {})}
+        patch = directory / variant["patch"] if "patch" in variant else None
+        staged[name] = stage_snapshot(repo, cache / "recoder-inputs", name, record["source"],
+                                      snapshot, patch=patch, with_ffmpeg=False) / "ports/ffmpeg"
+    return record, staged
+
+
+def recoder(args, native, work):
+    record, staged = recoder_sources(args.repo, args.cache)
+    rows = []
+    for name in record["variants"] if args.all else ("nominal-input",):
+        port = staged[name]
+        grants = record["variants"][name].get("grants", record["grants"])
+        generated = emit(native, port / "recode/driver.vive", "recode_mpeg4",
+                         *(port / module for module in grants))
+        destination = work / name
+        destination.mkdir(exist_ok=True)
+        (destination / "recode_mpeg4.c").write_bytes(generated)
+        expected = record["variants"][name]["generated_c_bytes"]
+        rows.append({"variant": name, "export": "recode_mpeg4", "generated_c_bytes": len(generated),
+                     "historical_c_bytes": expected,
+                     "historical_matches": {"generated_c_bytes": len(generated) == expected}})
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("study", choices=(*DISC_FORMS, "transcode"))
+    parser.add_argument("study", choices=(*DISC_FORMS, "transcode", "recoder"))
     parser.add_argument("--repo", type=Path, default=ROOT)
     parser.add_argument("--cache", type=Path, default=ROOT / ".research-cache/benchmarks/ffmpeg-exports")
     parser.add_argument("--native-c", type=Path)
@@ -196,6 +228,8 @@ def main():
     if args.prepare_only:
         if args.study == "transcode":
             transcode_sources(args.repo, args.cache)
+        elif args.study == "recoder":
+            recoder_sources(args.repo, args.cache)
         print(native)
         return
 
@@ -203,12 +237,14 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-ffmpeg-exports-") as temp:
         work = args.artifacts.resolve() if args.artifacts else Path(temp)
         work.mkdir(parents=True, exist_ok=True)
-        rows = transcode(args, native, work) if args.study == "transcode" else disc(args, native, work)
+        observe = {"transcode": transcode, "recoder": recoder}.get(args.study, disc)
+        rows = observe(args, native, work)
         total = sum(len(row["historical_matches"]) for row in rows)
         matched = sum(sum(row["historical_matches"].values()) for row in rows)
-        report = {"study": args.study, "compiler": str(native), "cc": subprocess.check_output(
-            [args.cc, "--version"], text=True).splitlines()[0], "elapsed_ns": perf_counter_ns() - start,
+        report = {"study": args.study, "compiler": str(native), "elapsed_ns": perf_counter_ns() - start,
                   "matched_fields": matched, "total_fields": total, "rows": rows}
+        if args.study != "recoder":
+            report["cc"] = subprocess.check_output([args.cc, "--version"], text=True).splitlines()[0]
         rendered = json.dumps(report, indent=2) + "\n"
         if args.artifacts:
             (work / "report.json").write_text(rendered)

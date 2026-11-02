@@ -908,5 +908,48 @@
     },
     "ordinary_objects_byte_identical": true,
     "source_path_visible_in_sanitizer_object": true
+  },
+  "native_recoder": {
+    "hardware": "Apple M5 Max",
+    "source": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+    "compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+    "subject": "Complete generated recode_mpeg4 C with the original declaring grants.",
+    "variants": {
+      "single-owner": {
+        "checked_modules": 3,
+        "generated_c_bytes": 42275,
+        "original_product_bytes_equal": {
+          "release": true
+        }
+      },
+      "stream-gated": {
+        "checked_modules": 4,
+        "generated_c_bytes": 43267,
+        "original_product_bytes_equal": {
+          "release": true,
+          "hooks": true,
+          "sanitized": true
+        }
+      },
+      "nominal-input": {
+        "checked_modules": 4,
+        "generated_c_bytes": 44185,
+        "original_product_bytes_equal": {
+          "release": true,
+          "hooks": true,
+          "sanitized": true
+        }
+      }
+    },
+    "warm": {
+      "quick": {
+        "end_to_end_ns": 378793250,
+        "observer_ns": 24169041
+      },
+      "all": {
+        "end_to_end_ns": 380103458,
+        "observer_ns": 60083500
+      }
+    }
   }
 }

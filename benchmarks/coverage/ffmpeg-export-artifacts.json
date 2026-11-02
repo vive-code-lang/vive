@@ -104,5 +104,30 @@
         "benchmarks/studies/ffmpeg/export_artifacts/resource_forms.py"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-exports-native-recoder",
+    "source": "496390750:ports/ffmpeg/results/recode/native/macos-summary.json",
+    "title": "Generated C for the native MPEG-4 recoder",
+    "metrics": [
+      "generated_c_bytes"
+    ],
+    "evidence": [
+      "496390750:ports/ffmpeg/results/recode/native/macos-summary.json",
+      "496390750:ports/ffmpeg/results/recode/native/macos-evidence.tar.gz",
+      "a096baad8:ports/ffmpeg/build.py",
+      "benchmarks/studies/ffmpeg/export_artifacts/recoder/study.json",
+      "benchmarks/studies/ffmpeg/export_artifacts/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Export the original nominal-input recode_mpeg4 procedure, including its transcode and encoder host grants. The full selector also exports the retained single-owner and stream-gated source forms. Each observation is the complete generated C extent.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/export_artifacts/run.py",
+        "recoder"
+      ]
+    }
   }
 ]
