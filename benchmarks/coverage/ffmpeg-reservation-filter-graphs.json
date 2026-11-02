@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ffmpeg-port-colorspectrum",
+    "source": "work/2026-10-29/ffmpeg-imagepipe-f89-ffmpeg-colorspectrum-f89",
+    "title": "FFmpeg colorspectrum first draw and cache clone",
+    "metrics": [
+      "first_draw_guest_Ir",
+      "cached_clone_guest_Ir",
+      "complete_GBRPF32_frames"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/colorspectrum/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/colorspectrum/driver.py",
+      "79e3600b75f85c90a0b69103a219d9a4397a68c1:ports/ffmpeg/avfilter/testsrc/spectrum.vive",
+      "fc2c0b7e750230f0a155f71c686ddb2e6a7b5857:ports/ffmpeg/avfilter/testsrc/spectrum.vive",
+      "aee2d0e061e1f874bcddcda6759a6fe23223a4cb:ports/ffmpeg/avfilter/testsrc/spectrum.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-graphs-linux.json"
+    ],
+    "cases": [],
+    "scope": "The actual registered graph counts one first draw or one cached clone at 320×240 and 1080p. Two complete float RGB frames, timestamps and retained references are checked outside the marked request.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-colorspectrum"
+      ]
+    }
+  }
+]
