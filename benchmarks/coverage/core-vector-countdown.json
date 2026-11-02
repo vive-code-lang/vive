@@ -1,0 +1,36 @@
+[
+  {
+    "id": "core-vector-countdown-lifecycles",
+    "source": "benchmarks/studies/core/vector_countdown/original-m5.tsv",
+    "title": "Countdown compiler guard selection in complete vector-edit lifecycles",
+    "metrics": [
+      "nanoseconds per complete vector lifecycle",
+      "paired countdown/parent, countdown/Rust and parent/Rust elapsed ratios",
+      "complete wrapped owner-payload digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/vector_countdown/original-m5.tsv",
+      "benchmarks/studies/core/vector_countdown/qualification.json",
+      "benchmarks/studies/core/vector_countdown/history.json",
+      "benchmarks/studies/core/vector_countdown/overlay/native.patch",
+      "benchmarks/studies/core/vector_countdown/overlay/CountdownBounds.lean",
+      "benchmarks/studies/core/vector_countdown/prepare.py",
+      "benchmarks/studies/core/vector_countdown/replay.py",
+      "941042fba:core/bench/vector-shifts/ordered_edits.vive",
+      "941042fba:core/bench/vector-shifts/swap_edits.vive",
+      "benchmarks/studies/stdlib/vector_direct_edits/schedule.json"
+    ],
+    "cases": [
+      "vector-index-ordered",
+      "vector-index-swap"
+    ],
+    "scope": "Both checked issuers compile the same public vector source and runtime. The candidate uses its retained countdown plan to omit an index comparison for admitted exchange operations. Eight cells cross 4,096/65,536 two-owner records, ordered/swap removal and front/dispersed edits. The historical schedule runs 576 children. The distinct direct-vector experiment changes the removal procedure under one compiler.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/vector_countdown/replay.py"
+      ]
+    }
+  }
+]
