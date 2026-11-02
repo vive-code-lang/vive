@@ -57,7 +57,7 @@ def stage_snapshot(repo,dest,case,base,snapshot,patch,with_ffmpeg=True):
         archive=Path(tmp)/'source.tar'
         subprocess.run(['git','-C',repo,'archive','--output',archive,base,'LICENSE','NOTICE',*paths],check=True)
         subprocess.run(['tar','-xf',archive,'-C',folder],check=True)
-        if patch.is_file() and patch.stat().st_size:
+        if patch is not None and patch.is_file() and patch.stat().st_size:
             env=dict(os.environ,GIT_CEILING_DIRECTORIES=str(folder.parent))
             subprocess.run(['git','apply','--whitespace=nowarn',patch],cwd=folder,env=env,check=True)
         (folder/'revision').write_text(revision+'\n')
