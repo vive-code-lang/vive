@@ -27,9 +27,11 @@ from benchmarks.measure import host
 sys.path.insert(0, str(ROOT / "ports/ffmpeg"))
 from avutil.local_exports import archive_exports, embed_exports
 
-def local_exporter(core, work):
+def local_exporter(core, work, issuer_tools=None):
     # Use the issuer's own host-header packaging when comparing compilers.
     # Sparse compiler worktrees may not materialize the FFmpeg tools.
+    if issuer_tools:
+        return runpy.run_path(str(issuer_tools / "local_exports.py"))["embed_exports"]
     if (core / "runtime/vive_core.h").is_file():
         return embed_exports
     folder = work / "issuer-tools"
@@ -118,8 +120,8 @@ def public_roots(src, header):
     return [name for name in re.findall(r"^proc (\w+) ", src.read_text(), re.M) if name in declared]
 
 
-def registration(args, upstream, stock_build, work, package, linkage, core):
-    selected = PROFILES[package]
+def registration(args, upstream, stock_build, work, package, linkage, core, *, packages=None, issuer_tools=None, native_tool=None, adapters=None):
+    selected = packages or PROFILES[package]
     patched = work / "libavutil"
     patched.mkdir()
     units = sorted({PACKAGES[name][0] for name in selected})
@@ -130,14 +132,14 @@ def registration(args, upstream, stock_build, work, package, linkage, core):
         patch = SUBJECTS / ORIGINAL.get(name, name) / "ffmpeg.patch"
         run(["git", "apply", "--unidiff-zero", "--include=libavutil/" + unit + ".c", patch], cwd=work)
 
-    native, runtime = core / ".lake/build/bin/nativeC", core / "runtime"
-    storage = "import storage" in (core / "std/bit_reader_le.vive").read_text().splitlines()
+    native, runtime = native_tool or core / ".lake/build/bin/nativeC", core / "runtime"
+    storage = not (runtime / "vive_core.h").is_file()
     flags = ["-O3" if linkage == "external-o3" else "-O2", "-fPIC"]
     if linkage == "lto":
         flags.append("-flto")
     include = ["-DHAVE_AV_CONFIG_H", "-DBUILDING_avutil", "-I", stock_build, "-I", upstream, "-I", upstream / "libavutil", "-I", runtime]
     archives = []
-    embed = local_exporter(core, work) if linkage == "local" else None
+    embed = local_exporter(core, work, issuer_tools) if linkage == "local" else None
     for name in selected:
         unit, switch, adapter_name, header_name, modules = PACKAGES[name]
         canonical = SUBJECTS / ORIGINAL.get(name, name)
@@ -153,7 +155,8 @@ def registration(args, upstream, stock_build, work, package, linkage, core):
         if name == "frame":
             header_text = header_text.replace("VIVE_FRAME_H", "VIVE_AVUTIL_FRAME_H")
         header.write_text(header_text)
-        adapter.write_text((canonical / adapter_name).read_text().replace("<" + original_header + ">", "<" + header_name + ">"))
+        adapter_source = (adapters or {}).get(name, canonical / adapter_name)
+        adapter.write_text(adapter_source.read_text().replace("<" + original_header + ">", "<" + header_name + ">"))
         groups = []
         for filename, trusted in modules:
             original = canonical / filename

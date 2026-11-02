@@ -35,3 +35,17 @@ Each fresh process executes 32 operations or frames, 512 FIFO exchanges or 2,048
 The compressed evidence retains the original timing tables, callback counts and compiler or placement reports. `replay.py` recomputes clock medians and paired ratios, including matched byte counts where the raw samples carry them. Use `--details` to inspect individual series. Channel-map CPU time, decoder/encoder process time, symbol masks and ELF placement belong to their original complete-program scopes.
 
 The [coverage records](../../coverage/avutil.json) identify each development revision. The [FFmpeg license](../../../ports/ffmpeg/upstream/licenses/COPYING.LGPLv2.1) applies to the retained upstream/adapted LGPL source, headers and patches. Other original Vive contributions retain their file notices and the [project licensing terms](../../../docs/licensing.md).
+
+## Complete FFmpeg commands on Linux
+
+The CLI studies build the original FFmpeg filters, codecs and format handlers into a stock executable. Each checked arm relinks that exact executable's object list with the selected AVUtil provider units. The first invocation caches the stock build, generated C, native objects and binaries. Later invocations reuse them.
+
+    ./benchmarks/bench study avutil-cli-audio-fifo --before-core ../vive-before/core --cpu 4
+    ./benchmarks/bench study avutil-cli-buffer-mask --before-core ../vive-before/core --blocks 8
+    ./benchmarks/bench study avutil-cli-frame-pool --before-core ../vive-before/core --json /tmp/frame-pool.json
+    ./benchmarks/bench study avutil-cli-channelmap --before-core ../vive-before/core
+    ./benchmarks/bench study avutil-cli-sample-placement --before-core ../vive-before/core
+
+These experiments require Clang, Make, NASM on x86, and Linux ELF binutils. The placement study uses the original x86-64 five-byte assembly witnesses. `--stock-build DIR` reuses a configured static FFmpeg 8.1.1 build with `ffmpeg_g`, its link objects, the required filters, and `libavfilter/framepool.o`. Use `--source DIR` with the matching source. The default configure flags are in [command_products.py](command_products.py).
+
+Each timed process runs through input, decoding, filtering, encoding, output and flush. Preflight compares every output byte. The FLAC arms must also decode to the authored mixed PCM. Measured runs check byte count and ending media timestamp, and record child user/system CPU and elapsed time. A separate instrumented executable counts calls into the actual checked exports. Same-image reference and transfer masks record which public calls took each implementation. The frame/pool profile separately measures its original stage clients and compiler exports. The ELF placement profile reports the addresses and dynamic imports of each real linked binary.

@@ -478,5 +478,194 @@
         "samplefmt"
       ]
     }
+  },
+  {
+    "id": "avutil-cli-audio-fifo",
+    "title": "Complete packed and planar FIFO provider commands",
+    "source": "99965a595:ports/ffmpeg/avutil/audio_fifo/measure.py",
+    "metrics": [
+      "wall_ns",
+      "child_user_ns",
+      "child_system_ns",
+      "output_bytes",
+      "output_media_time",
+      "checked_export_calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/audio_fifo/timing-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/audio_fifo/linux-timing.json.gz",
+      "benchmarks/studies/avutil/commands.py"
+    ],
+    "cases": [
+      "avutil-fifo-s16-97",
+      "avutil-fifo-s16-1024",
+      "avutil-fifo-fltp-97",
+      "avutil-fifo-fltp-1024"
+    ],
+    "scope": "Run the original aloop and staggered amix-to-FLAC graphs with 4,099 stereo input frames. Cross stock, raw FIFO, audio FIFO and both registrations for each issuer. Preflight checks every PCM byte, decodes every FLAC arm and checks its samples. Fresh child processes supply elapsed, user and system clocks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/commands.py",
+        "fifo"
+      ]
+    }
+  },
+  {
+    "id": "avutil-cli-buffer-mask",
+    "title": "Complete AVBuffer commands with same-image reference masks",
+    "source": "90b5795e4:ports/ffmpeg/avutil/buffer/linux-timing.json",
+    "metrics": [
+      "wall_ns",
+      "child_user_ns",
+      "child_system_ns",
+      "output_bytes",
+      "output_media_time",
+      "public_reference_calls",
+      "empty_unref_slots",
+      "checked_export_calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/buffer/timing-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer/linux-timing.json.gz",
+      "benchmarks/studies/avutil/commands.py"
+    ],
+    "cases": [
+      "avutil-buffer-mask-gated",
+      "avutil-buffer-mask-ungated"
+    ],
+    "scope": "Run the original small 19-frame gray split/flip/stack and 8,191-sample mono split/merge jobs. Compare stock, the original ungated adapter and the adopted gated adapter. One executable per issuer routes public ref, unref, allocation, mutation and pool families through masks 0, 1, 2, 3, 4, 16 and 31. The same-image empty-slot gate isolates the original unref optimization.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/commands.py",
+        "buffer"
+      ]
+    }
+  },
+  {
+    "id": "avutil-cli-frame-pool",
+    "title": "Complete frame and buffer-pool commands across export layouts",
+    "source": "64e5a9889:ports/ffmpeg/avutil/buffer_pool/local_cost.py",
+    "metrics": [
+      "frame_pool_stage_ns",
+      "frame_stage_ns",
+      "wall_ns",
+      "child_user_ns",
+      "child_system_ns",
+      "output_bytes",
+      "export_ns",
+      "object_bytes",
+      "executable_bytes",
+      "checked_export_calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/buffer_pool/local-stages-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/local-commands-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/buffer_pool/local-exports-timing.json.gz",
+      "benchmarks/studies/avutil/commands.py"
+    ],
+    "cases": [
+      "avutil-frame-unref-empty",
+      "avutil-frame-unref-video",
+      "avutil-frame-unref-audio",
+      "avutil-pool-return-cached",
+      "avutil-pool-return-last",
+      "avutil-buffer-clone",
+      "avutil-buffer-cow",
+      "avutil-buffer-allocate",
+      "avutil-buffer-allocate-zero",
+      "avutil-buffer-mask-gated",
+      "avutil-buffer-mask-ungated",
+      "avutil-buffer-resize-unique",
+      "avutil-buffer-resize-shared",
+      "avutil-buffer-replace"
+    ],
+    "scope": "Run stock, ordinary AVBuffer, pool, both buffer providers, AVFrame, and all three registrations with external and local exports for each issuer. The original small video stack and audio reverse/reblock commands retain full output and ending PTS. Their complete process clocks are separate from the marked 32-frame AVFrame and FFFramePool loops, actual compiler export time and linked object/executable sizes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/commands.py",
+        "frame-pool"
+      ]
+    }
+  },
+  {
+    "id": "avutil-cli-channelmap",
+    "title": "Complete symbolic stereo channel mapping",
+    "source": "53e31974f:ports/ffmpeg/avutil/channel_layout/linux-names-timing.json",
+    "metrics": [
+      "wall_ns",
+      "child_user_ns",
+      "child_system_ns",
+      "output_bytes",
+      "output_media_time",
+      "checked_export_calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/channel_layout/linux-names-timing.json.gz",
+      "benchmarks/studies/avutil/commands.py"
+    ],
+    "cases": [
+      "avutil-channel-parse-known",
+      "avutil-channel-parse-numeric",
+      "avutil-channel-render-known",
+      "avutil-channel-render-other",
+      "avutil-channel-describe-known",
+      "avutil-channel-describe-other"
+    ],
+    "scope": "The original FR-FL|FL-FR map swaps 4,096 authored stereo frames using the actual FFmpeg channel vocabulary and filter. Check every output sample across stock, external and local checked registrations for each issuer, then time fresh complete commands.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/commands.py",
+        "channels"
+      ]
+    }
+  },
+  {
+    "id": "avutil-cli-sample-placement",
+    "title": "Complete sample-format, FIFO and ELF placement comparisons",
+    "source": "0cd9cc70f:ports/ffmpeg/avutil/samplefmt/residual-linux.json",
+    "metrics": [
+      "wall_ns",
+      "child_user_ns",
+      "child_system_ns",
+      "output_bytes",
+      "output_media_time",
+      "checked_export_calls",
+      "elf_symbol_addresses",
+      "elf_section_addresses",
+      "added_plt_imports",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/avutil/evidence/samplefmt/timing-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/samplefmt/residual-samples.tsv.gz",
+      "benchmarks/studies/avutil/evidence/samplefmt/linux-timing.json.gz",
+      "benchmarks/studies/avutil/evidence/samplefmt/residual-linux.json.gz",
+      "benchmarks/studies/avutil/commands.py"
+    ],
+    "cases": [
+      "avutil-sample-format-layout",
+      "avutil-sample-packed-copy",
+      "avutil-sample-overlap-right",
+      "avutil-sample-overlap-left",
+      "avutil-sample-u8-silence",
+      "avutil-sample-s32p-silence"
+    ],
+    "scope": "Run packed/planar pad and the original two-stage 32/48 kHz resampler on 4,099 stereo frames. Cross standalone sample-format and combined FIFO/audio-FIFO registrations, plus masks 0, 8 and 15 within one executable per issuer. Relink the stock binary plain and with the archived unused five-byte ret or PLT witness. Read actual ELF section/symbol addresses and require the PLT witness to add its original import.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/avutil/commands.py",
+        "samplefmt"
+      ]
+    }
   }
 ]
