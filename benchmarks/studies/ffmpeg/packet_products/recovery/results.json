@@ -1,0 +1,146 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "vive": "c1985a1ad1f20da91dc4228df06f95d342219679",
+  "core": "c76fe1936fa62cfc2afb73cec57b3ce470f4cc57",
+  "platform": "Linux x86_64",
+  "profiles": [
+    "Clang 18 optimized",
+    "GCC 13 ASan/UBSan/leak detection"
+  ],
+  "public_per_arm": {
+    "contexts": 296,
+    "sends": 583,
+    "receives": 816,
+    "packets": 514,
+    "payload": 15712,
+    "held": 469,
+    "held_bytes": 14339,
+    "owners": 583
+  },
+  "original_fate_per_arm": [
+    "fate-h264-bsf-mp4toannexb",
+    "fate-h264-bsf-mp4toannexb-2",
+    "fate-h264-bsf-mp4toannexb-new-extradata",
+    "fate-h264_mp4toannexb_ticket5927",
+    "fate-h264_mp4toannexb_ticket5927_2"
+  ],
+  "media_per_arm": {
+    "files": 14,
+    "annex_bytes": 23802760,
+    "stdin_annex_bytes": 21519844,
+    "packets": 3141,
+    "decoded_bytes": 2137164288
+  },
+  "interventions": {
+    "wrong_length": {
+      "stock_bytes": 46954,
+      "changed_bytes": 0,
+      "status": 0
+    },
+    "four_byte_prefix": {
+      "stock_bytes": 46954,
+      "changed_bytes": 46956,
+      "status": 0,
+      "same_decoded_bytes": 3456000,
+      "decode_status": 0
+    },
+    "sei_and_flush_changed_public_packet_bytes": true,
+    "leak_refusals": {
+      "abandoned_packet": "different ownership states for 'out' at join",
+      "abandoned_config": "'item' must be vacant"
+    }
+  },
+  "oom_after_replacement": {
+    "stock_sps_growth": "ASan heap-buffer-overflow",
+    "stock_pps_growth": "optimized SIGSEGV, UBSan null memcpy source",
+    "checked_both": "ENOMEM, previous SPS/PPS and IDR remain valid after filter destruction"
+  },
+  "timing": [
+    {
+      "file": "ps_prefix_first_idr.mp4",
+      "mode": "api",
+      "cpu": 12,
+      "sibling": 13,
+      "sibling_ticks": 16,
+      "sibling_idle": 16,
+      "facts": [
+        716,
+        10,
+        46916,
+        7160,
+        33619064,
+        787600
+      ],
+      "stock_ns": 1844000.0,
+      "vive_ns": 2303850.0,
+      "ratio": 1.2510825770699614,
+      "quartiles": [
+        1.2300782519904971,
+        1.2510825770699614,
+        1.2758548708139923
+      ],
+      "paired_rounds": 24
+    },
+    {
+      "file": "ps_prefix_first_idr.mp4",
+      "mode": "command",
+      "cpu": 12,
+      "sibling": 13,
+      "sibling_ticks": 25,
+      "sibling_idle": 23,
+      "facts": [],
+      "stock_ns": 4471000.0,
+      "vive_ns": 4476000.0,
+      "ratio": 0.9969718922313,
+      "quartiles": [
+        0.9879359990036414,
+        0.9969718922313,
+        1.0076275550781226
+      ],
+      "paired_rounds": 24
+    },
+    {
+      "file": "twofields_packet.mp4",
+      "mode": "api",
+      "cpu": 12,
+      "sibling": 13,
+      "sibling_ticks": 37,
+      "sibling_idle": 36,
+      "facts": [
+        6,
+        147,
+        6501180,
+        882,
+        39004410,
+        27600
+      ],
+      "stock_ns": 2062550.0,
+      "vive_ns": 2188500.0,
+      "ratio": 1.0581363716889542,
+      "quartiles": [
+        1.0179034838668404,
+        1.0581363716889542,
+        1.1110224350804372
+      ],
+      "paired_rounds": 24
+    },
+    {
+      "file": "twofields_packet.mp4",
+      "mode": "command",
+      "cpu": 12,
+      "sibling": 13,
+      "sibling_ticks": 150,
+      "sibling_idle": 133,
+      "facts": [],
+      "stock_ns": 30418000.0,
+      "vive_ns": 30417500.0,
+      "ratio": 1.0004118012315462,
+      "quartiles": [
+        0.9902971440786431,
+        1.0004118012315462,
+        1.0132229388214218
+      ],
+      "paired_rounds": 24
+    }
+  ]
+}

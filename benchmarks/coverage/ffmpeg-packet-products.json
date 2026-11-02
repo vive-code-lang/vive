@@ -1,0 +1,419 @@
+[
+  {
+    "id": "ffmpeg-command-indexed-mkv",
+    "source": "ports/ffmpeg/mkv_mux/bench/run.py",
+    "title": "Complete MPEG-4/PCM recode with the indexed Matroska writer and matched C writer",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "output equality"
+    ],
+    "evidence": [
+      "f9a30c072e0c321762b3f48801b268d346f2004f:ports/ffmpeg/mkv_mux/bench/run.py",
+      "f9a30c072e0c321762b3f48801b268d346f2004f:ports/ffmpeg/mkv_mux/bench/control.py",
+      "f9a30c072e0c321762b3f48801b268d346f2004f:ports/ffmpeg/mkv_mux/bench/results/admission.json",
+      "f9a30c072e0c321762b3f48801b268d346f2004f:ports/ffmpeg/mkv_mux/bench/results/rows.tsv",
+      "f9a30c072e0c321762b3f48801b268d346f2004f:ports/ffmpeg/mkv_mux/bench/results/environment.json",
+      "304904961c76760c7c79b438c233695dea2b5970:ports/ffmpeg/mkv_mux/session.vive",
+      "304904961c76760c7c79b438c233695dea2b5970:ports/ffmpeg/mkv_mux/index.vive",
+      "304904961c76760c7c79b438c233695dea2b5970:ports/ffmpeg/mkv_mux/check_index.py"
+    ],
+    "cases": [],
+    "scope": "Run the original short input through stock FFmpeg and both versions of the measured parallel application. Each run writes 14 packets and 375 ms of media. Seekable output resolves the checked index and stock FFprobe seeks to its keyframes. The archived Linux cohort measured 24 balanced blocks on three input sizes and two sinks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "indexed-mkv"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/mkv_mux/bench/run.py",
+        "--stock",
+        ".research-cache/ffmpeg/historical/indexed-mkv/stock/ffmpeg",
+        "--control",
+        ".research-cache/ffmpeg/historical/indexed-mkv/control/vive-ffmpeg",
+        "--vive",
+        ".research-cache/ffmpeg/historical/indexed-mkv/vive/vive-ffmpeg",
+        "--inputs",
+        ".research-cache/ffmpeg/historical/indexed-mkv/corpus",
+        "--work",
+        "/tmp/vive-original-indexed-mkv",
+        "--cpus",
+        "76,78",
+        "--revision",
+        "304904961c76760c7c79b438c233695dea2b5970"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-h264-annexb",
+    "source": "ports/ffmpeg/bsf/h264_annexb/wire.vive",
+    "title": "AVC registered MP4-to-Annex-B receive and elementary remux",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "output equality",
+      "operation_cpu_ns",
+      "output_packets",
+      "output_payload_bytes"
+    ],
+    "evidence": [
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/wire.vive",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/filter.vive",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/build.py",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/bench.c",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/optimized.json",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/optimized-timing.tsv",
+      "benchmarks/studies/ffmpeg/packet_products/recovery/revisions.json",
+      "benchmarks/studies/ffmpeg/packet_products/recovery/h264-annexb.patch",
+      "benchmarks/studies/ffmpeg/packet_products/recovery/h264-compiler.patch",
+      "benchmarks/studies/ffmpeg/packet_products/recovery/optimized.json",
+      "benchmarks/studies/ffmpeg/packet_products/recovery/optimized-timing.tsv",
+      "benchmarks/studies/ffmpeg/packet_products/recovery/h264-baseline.patch",
+      "benchmarks/studies/ffmpeg/packet_products/recovery/h264-external-compiler.patch"
+    ],
+    "cases": [],
+    "scope": "Convert the original ten-packet parameter-set/first-IDR movie. The API and full command produce 46,954 bytes per pass. The retained study also replayed a 147-packet two-field source and compared stock, an earlier checked baseline, the external archive and caller-local checked code.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "h264-annexb"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/bsf/h264_annexb/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/h264-annexb",
+        "--compare",
+        "baseline=.research-cache/ffmpeg/historical/h264-baseline/vive",
+        "--compare",
+        "external=.research-cache/ffmpeg/historical/h264-annexb-external/vive",
+        "--work",
+        "/tmp/vive-original-h264-annexb",
+        "--cpu",
+        "4",
+        "--pairs",
+        "32",
+        "--bytes",
+        "67108864",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/h264/ps_prefix_first_idr.mp4",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/h264/twofields_packet.mp4"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-hevc-annexb",
+    "source": "ports/ffmpeg/bsf/hevc_annexb/wire.vive",
+    "title": "HEVC registered MP4-to-Annex-B receive and extradata-reload remux",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "output equality",
+      "operation_cpu_ns",
+      "output_packets",
+      "output_payload_bytes"
+    ],
+    "evidence": [
+      "d723c42f8d843664bda5137277332eddc1ae040f:ports/ffmpeg/bsf/hevc_annexb/wire.vive",
+      "d723c42f8d843664bda5137277332eddc1ae040f:ports/ffmpeg/bsf/hevc_annexb/filter.vive",
+      "d723c42f8d843664bda5137277332eddc1ae040f:ports/ffmpeg/bsf/hevc_annexb/build.py",
+      "d723c42f8d843664bda5137277332eddc1ae040f:ports/ffmpeg/bsf/h264_annexb/bench.c",
+      "ports/ffmpeg/bsf/hevc_annexb/results.json",
+      "ports/ffmpeg/bsf/hevc_annexb/timing.tsv"
+    ],
+    "cases": [],
+    "scope": "Run the four-packet, two-sample-description reload movie through the registered filter and complete command. Its 4,089 payload bytes become 4,257 Annex-B bytes. The archived large-input and external-link timings remain separate.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "hevc-annexb"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/bsf/h264_annexb/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/hevc-annexb",
+        "--compare",
+        "external=.research-cache/ffmpeg/historical/hevc-annexb-external/vive",
+        "--work",
+        "/tmp/vive-original-hevc-annexb",
+        "--cpu",
+        "4",
+        "--pairs",
+        "32",
+        "--bytes",
+        "67108864",
+        "--codec",
+        "hevc",
+        "--filter",
+        "hevc_mp4toannexb",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/hevc/extradata-reload-multi-stsd.mov",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/hevc/dv84.mov"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-vvc-annexb",
+    "source": "ports/ffmpeg/bsf/vvc_annexb/wire.vive",
+    "title": "VVC registered MP4-to-Annex-B receive and elementary remux",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "output equality",
+      "operation_cpu_ns",
+      "output_packets",
+      "output_payload_bytes"
+    ],
+    "evidence": [
+      "d4251cf1847115a6c5848a377e8a9e59e8b9cb44:ports/ffmpeg/bsf/vvc_annexb/wire.vive",
+      "d4251cf1847115a6c5848a377e8a9e59e8b9cb44:ports/ffmpeg/bsf/vvc_annexb/filter.vive",
+      "d4251cf1847115a6c5848a377e8a9e59e8b9cb44:ports/ffmpeg/bsf/vvc_annexb/build.py",
+      "d4251cf1847115a6c5848a377e8a9e59e8b9cb44:ports/ffmpeg/bsf/h264_annexb/bench.c",
+      "ports/ffmpeg/bsf/vvc_annexb/results.json",
+      "ports/ffmpeg/bsf/vvc_annexb/sources.json",
+      "ports/ffmpeg/bsf/vvc_annexb/timing.tsv"
+    ],
+    "cases": [],
+    "scope": "Replay the MPEG Group basic track through the original AVBSF client and full elementary remux. Its 60 packets produce 70,806 bytes per pass. The original larger in-band track and decoded-plane cohorts remain available in the evidence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "vvc-annexb"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/bsf/h264_annexb/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/vvc-annexb",
+        "--compare",
+        "external=.research-cache/ffmpeg/historical/vvc-annexb-external/vive",
+        "--work",
+        "/tmp/vive-original-vvc-annexb",
+        "--cpu",
+        "4",
+        "--pairs",
+        "32",
+        "--bytes",
+        "67108864",
+        "--codec",
+        "vvc",
+        "--filter",
+        "vvc_mp4toannexb",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/mpeg/vvc_basic_track.mp4",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/mpeg/RA_BodeMuseum_inband_ps_1280x720_qp37.mp4"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-mjpega",
+    "source": "ports/ffmpeg/bsf/mjpegadump/wire.vive",
+    "title": "QuickTime MJPEG-A registered receive, directory insertion and MOV output",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "output equality",
+      "operation_cpu_ns",
+      "output_packets",
+      "output_payload_bytes"
+    ],
+    "evidence": [
+      "416bf1dca2e941585eac519dc79156f5cea8582b:ports/ffmpeg/bsf/mjpegadump/wire.vive",
+      "416bf1dca2e941585eac519dc79156f5cea8582b:ports/ffmpeg/bsf/mjpegadump/filter.vive",
+      "416bf1dca2e941585eac519dc79156f5cea8582b:ports/ffmpeg/bsf/mjpegadump/build.py",
+      "416bf1dca2e941585eac519dc79156f5cea8582b:ports/ffmpeg/bsf/h264_annexb/bench.c",
+      "ports/ffmpeg/bsf/mjpegadump/products.py",
+      "ports/ffmpeg/bsf/mjpegadump/linux.json",
+      "ports/ffmpeg/bsf/mjpegadump/timing.tsv"
+    ],
+    "cases": [],
+    "scope": "The original 2,627-byte baseline JPEG becomes a 2,671-byte packet with a QuickTime APP1 directory. The genuine three-packet field-order AVI produces 715,123 bytes. Compare both elementary outputs and both named QuickTime remuxes after the direct AVBSF loops. The historical study included two movie inputs and 64 MiB per receive group.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "mjpega"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/bsf/h264_annexb/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/mjpega",
+        "--compare",
+        "archive=.research-cache/ffmpeg/historical/mjpega-external/vive",
+        "--work",
+        "/tmp/vive-original-mjpega",
+        "--cpu",
+        "6",
+        "--pairs",
+        "24",
+        "--bytes",
+        "67108864",
+        "--codec",
+        "mjpeg",
+        "--filter",
+        "mjpegadump",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/jpg/george-insect-rgb-baseline.jpg",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/smjpeg/scenwin.mjpg",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/mjpeg/mjpeg_field_order.avi"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-jfif",
+    "source": "ports/ffmpeg/bsf/mjpeg2jpeg/wire.vive",
+    "title": "AVI1-to-JFIF registered receive before and after Huffman-prefix caching",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "output equality",
+      "operation_cpu_ns",
+      "output_packets",
+      "output_payload_bytes"
+    ],
+    "evidence": [
+      "e016635d8aeefd51c4116f7a414b11a2aed930ba:ports/ffmpeg/bsf/mjpeg2jpeg/wire.vive",
+      "e016635d8aeefd51c4116f7a414b11a2aed930ba:ports/ffmpeg/bsf/mjpeg2jpeg/filter.vive",
+      "e016635d8aeefd51c4116f7a414b11a2aed930ba:ports/ffmpeg/bsf/mjpeg2jpeg/build.py",
+      "e016635d8aeefd51c4116f7a414b11a2aed930ba:ports/ffmpeg/bsf/h264_annexb/bench.c",
+      "114fa6d79699d3a3a0cf926c47d6e46af1a0e3f6:ports/ffmpeg/bsf/mjpeg2jpeg/wire.vive",
+      "114fa6d79699d3a3a0cf926c47d6e46af1a0e3f6:ports/ffmpeg/bsf/mjpeg2jpeg/mjpeg2jpeg_adapter.h",
+      "ports/ffmpeg/bsf/mjpegadump/products.py",
+      "ports/ffmpeg/bsf/mjpeg2jpeg/prefix-linux.json",
+      "ports/ffmpeg/bsf/mjpeg2jpeg/prefix-timing.tsv"
+    ],
+    "cases": [],
+    "scope": "Replay the original JPEG through stock, the per-packet checked prefix and the cached checked prefix. The baseline JPEG produces 3,065 bytes, and three original AVI1 packets produce 716,251 bytes. Compare each elementary stream and complete QuickTime file. The shared AVBSF client reuses one context, and each remux starts in a fresh process. The archived timing covers three media files and 36 balanced groups.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "jfif"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/bsf/h264_annexb/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/historical/jfif",
+        "--compare",
+        "before=.research-cache/ffmpeg/historical/jfif-previous/vive",
+        "--work",
+        "/tmp/vive-original-jfif",
+        "--cpu",
+        "16",
+        "--pairs",
+        "36",
+        "--bytes",
+        "67108864",
+        "--codec",
+        "mjpeg",
+        "--filter",
+        "mjpeg2jpeg",
+        "--balanced",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/jpg/george-insect-rgb-baseline.jpg",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/smjpeg/scenwin.mjpg",
+        "--film",
+        ".research-cache/ffmpeg/historical/samples/mjpeg/mjpeg_field_order.avi"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-imx",
+    "source": "ports/ffmpeg/bsf/imx_probe.c",
+    "title": "Registered IMX receive, KLV remux and packet custody",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "output equality",
+      "operation_cpu_ns",
+      "output_packets",
+      "output_payload_bytes"
+    ],
+    "evidence": [
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/imx_probe.c",
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/imx.vive",
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/custody.vive",
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/check.py",
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/ffmpeg.patch"
+    ],
+    "cases": [],
+    "scope": "Replay all six real MPEG-2 packets from the original generated MOV, check the 20-byte KLV overhead per packet and compare the complete stream. The original public custody probe also covers 17 boundary sizes, three allocation failures, EOF, flush and reuse. The bounded runner records CPU and wall time. Historical linker-profile instruction counts have their own measurement scope.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "imx"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/bsf/check.py",
+        "--stock-build",
+        ".research-cache/ffmpeg/historical/imx/stock",
+        "--vive-build",
+        ".research-cache/ffmpeg/historical/imx/vive",
+        "--reference",
+        ".research-cache/ffmpeg/historical/indexed-mkv/stock/ffmpeg",
+        "--runtime",
+        "core/runtime",
+        "--report",
+        "/tmp/vive-original-imx.json"
+      ]
+    }
+  }
+]

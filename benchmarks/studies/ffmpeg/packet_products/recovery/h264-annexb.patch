@@ -1,0 +1,360 @@
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index 344e82729..887d684a3 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -284,24 +284,6 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+     return i < s->cap && s->used[i];
+ }
+ 
+-/* Return the first occupied index in [start, limit), or the caller's limit.
+-   The occupancy bytes are 0 or 1, separate from the element storage. */
+-static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
+-    uint64_t end = limit < s->cap ? limit : s->cap;
+-    if (start >= end) return limit;
+-    if (s->used[start]) return start;
+-#ifdef VV_LITTLE_WORD
+-    while (end - start >= sizeof(uint64_t)) {
+-        uint64_t word;
+-        memcpy(&word, s->used + start, sizeof(word));
+-        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
+-        start += sizeof(word);
+-    }
+-#endif
+-    while (start < end && !s->used[start]) ++start;
+-    return start < end ? start : limit;
+-}
+-
+ static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+     return i < s->cap && !s->used[i];
+ }
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+new file mode 100644
+index 000000000..a61f67cad
+--- /dev/null
++++ b/core/std/byte_copy.vive
+@@ -0,0 +1,25 @@
++import byte_io.vive
++
++private map byte_copy_bulk u8 u8 word_identity
++
++# Copy into the destination prefix. A short destination keeps every byte.
++proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
++  locals size:word value:word
++  bytes.len size src
++  eq size 8 -> word check_four
++check_four:
++  eq size 4 -> half bulk
++word:
++  bytes.read value src 0 u64le ?
++  bytes.write dst 0 u64le value ?
++  set count 8
++  return ok
++half:
++  bytes.read value src 0 u32le ?
++  bytes.write dst 0 u32le value ?
++  set count 4
++  return ok
++bulk:
++  call byte_copy_bulk src dst count ?
++  return ok
++end
+diff --git a/ports/ffmpeg/bsf/h264_annexb/README.md b/ports/ffmpeg/bsf/h264_annexb/README.md
+index 5cd73d256..f9747b227 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/README.md
++++ b/ports/ffmpeg/bsf/h264_annexb/README.md
+@@ -1,18 +1,13 @@
+ # H.264 MP4 to Annex B
+ 
+-FFmpeg 8.1.1 registers this implementation as `h264_mp4toannexb`. Vive reads all four NAL length widths, caches SPS and PPS groups, inserts them before the appropriate IDR or buffering-period SEI, and chooses three- or four-byte start codes. Already start-coded packets retain their original buffer reference. FFmpeg supplies native allocations, packet properties and reference counts. [Packet conversion](wire.vive) [Ownership and replacement](filter.vive)
++FFmpeg’s registered `h264_mp4toannexb` filter converts AVC length-prefixed packets to Annex B. Vive checks all four length widths, caches SPS/PPS groups, interprets IDR and buffering-period SEI transitions, chooses three- or four-byte start codes, and owns codec-header and packet construction. The host provides libavcodec’s packet, allocation, logging and registration calls. Already start-coded streams pass their input reference through to the caller.
+ 
+-A new codec header and both parameter-set caches are installed together. When an allocation fails, the old configuration remains usable. In upstream 8.1.1, a forced failure while replacing the cache can leave its old allocation paired with a new length or free the cached SPS. The public client records the stock process separately when a subsequent IDR reads the damaged cache. [Public grader](check.py)
++A replacement codec header grows once per validated parameter set. Its header and both caches are installed together. On an allocation failure, the caller can keep decoding with the old configuration. The upstream 8.1.1 filter can leave a new length attached to the old allocation or free the cached SPS. Sending a valid IDR after those failures produced a stock heap-buffer over-read or a null copy source. The diagnostic in `check.py --recovery` records the original process outcomes separately from parity.
+ 
+-Build Core's `nativeC` target, set `ARCHIVE` to the codeload archive of FFmpeg's pinned revision, and set `BUILD` to a scratch directory. Run from the repository root.
++Build FFmpeg from the repository’s pinned 8.1.1 codeload archive. The checked build uses `build.py vive` with a built Core tree and optional `--sanitize`. The `stock` mode builds the same programs with the original filter. `check.py --build DIR --work OUT` exercises real `AVBSFContext` calls, parameter changes, buffer lifetimes, short packets and injected allocation failures. `media.py` runs the five upstream FATE targets and compares the emitted Annex B packets, stdin handling, parser metadata and raw decoder output for the supplied genuine MOV directories. `controls.py` relinks the real filter after four source edits and checks two compiler ownership refusals.
+ 
+-```sh
+-port=ports/ffmpeg/bsf/h264_annexb
+-python3 "$port/build.py" stock --out "$BUILD" --archive "$ARCHIVE"
+-python3 "$port/build.py" vive --out "$BUILD" --archive "$ARCHIVE"
+-python3 "$port/check.py" --build "$BUILD" --work "$BUILD/public" --recovery
+-```
++The named opt/sanitized pairs each matched on 296 public contexts and 14 original MOV files. Each produced 23,802,760 Annex B bytes and 2,137,164,288 equal decoded bytes. Whole-command median CPU ratios were 0.997 and 1.000 on the first-IDR and two-field movies. The direct public filter loop took 1.251 and 1.058 times stock CPU on the same packet lists. The report includes paired quartiles, sibling occupancy, fixture names and original FATE targets. [Measurements](results.json) [Raw CPU pairs](timing.tsv)
+ 
+-Passing `--local-exports` to the Vive build compiles the checked functions in the registered FFmpeg translation unit. `--sanitize` enables address and undefined-behavior sanitizers. The fault-injecting public client uses GNU linker wrappers. The media grader accepts the original FATE sample directory and genuine MOV files. [Build options](build.py) [Media grader](media.py) [Source interventions](controls.py)
++The checked scan also sizes packets that contain no new SPS/PPS. If either set changes, the filter finishes updating the cache and measures again using the final sets. Both sizing paths and the writer call the same start-code rule. With Core’s local exports, `build.py vive --local-exports` places the checked functions in the original FFmpeg registration object. The separately linked profile uses the same Vive sources and works with Core c76fe193.
+ 
+-The earlier Linux qualification exercised 296 public contexts, five original FATE targets and 14 MOV files. Stock and Vive agreed on 3,141 output packets, 23,802,760 Annex B bytes and 2,137,164,288 decoded bytes. In the earlier caller-local Clang 18 products, the registered filter cost 1.129× and 1.011× stock CPU time on the small and large originals. The complete commands measured 1.001× and 0.995×. Those timings belong to the earlier products. [Benchmark driver](bench.py)
++In a matched four-arm comparison, the newer embedded filter took 1.129 and 1.011 times stock CPU on the two public packet lists. Whole FFmpeg took 1.001 and 0.995 times stock. All 296 public contexts, five original FATE reports and 14 movies matched again in both ordinary and instrumented builds. The timing report gives all rounds and the subset where the sibling CPU was at least 90% idle. [Optimized programs and measurements](optimized.json) [All timed rounds](optimized-timing.tsv)
+diff --git a/ports/ffmpeg/bsf/h264_annexb/build.py b/ports/ffmpeg/bsf/h264_annexb/build.py
+index 7b9ee671d..05aca9762 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/build.py
++++ b/ports/ffmpeg/bsf/h264_annexb/build.py
+@@ -1,22 +1,84 @@
+ """Build FFmpeg n8.1.1 with the stock or checked registered h264_mp4toannexb filter."""
++import argparse
++import os
+ from pathlib import Path
++import shutil
++import subprocess
+ import sys
+ 
+ HERE = Path(__file__).resolve().parent
+-sys.path.insert(0, str(HERE.parents[1]))
+-from bsf import annexb_build
++PORT = HERE.parents[1]
++sys.path.insert(0, str(PORT))
++from upstream.build import prepare
+ 
+ GROUPS = {"wire.vive": ("annexb_existing", "annexb_config", "annexb_config_unit", "annexb_plan", "annexb_walk"),
+           "filter.vive": ("annexb_install", "annexb_filter", "annexb_close", "annexb_reset")}
+-FLAGS = ["--enable-demuxer=mov,h264,matroska", "--enable-parser=h264", "--enable-decoder=h264,wrapped_avframe,pcm_s16le",
+-         "--enable-bsf=h264_mp4toannexb,h264_metadata,extract_extradata",
+-         "--enable-muxer=h264,framecrc,framemd5,rawvideo,nut,mov,md5"]
+-
++SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc",
++         "--disable-debug", "--disable-ffplay", "--enable-ffprobe", "--enable-ffmpeg",
++         "--enable-protocol=file,pipe", "--enable-demuxer=mov,h264,matroska", "--enable-parser=h264",
++         "--enable-decoder=h264,wrapped_avframe,pcm_s16le", "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le",
++         "--enable-bsf=h264_mp4toannexb,h264_metadata,extract_extradata", "--enable-muxer=h264,framecrc,framemd5,rawvideo,nut,mov,md5",
++         "--enable-filter=scale,format,anull,null"]
+ 
+ def library(out, core, native, cc, cflags=(), local_exports=False):
+-    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, GROUPS,
+-                                "annexb_vive.h", "VIVE_ANNEXB_LOCAL")
++    out.mkdir(exist_ok=True, parents=True)
++    for header in ("annexb_vive.h", "h264_annexb_adapter.h"):
++        shutil.copyfile(HERE/header, out/header)
++    if local_exports:
++        from avutil.local_exports import embed_exports
++        groups = [(HERE/file, names, True) for file, names in GROUPS.items()]
++        embed_exports(out/"h264_annexb_adapter.h", native, core/"runtime",
++                      "VIVE_ANNEXB_LOCAL", "annexb_vive.h", groups)
++    objects = []
++    for file, names in GROUPS.items():
++        module = HERE / file
++        pairs = [arg for name in names for arg in (name, "vive_" + name)]
++        subprocess.run([native, "export-many", module, out, *pairs, "--trust-foreign-module", module], check=True)
++        for name in names:
++            unit = out / ("vive_" + name + ".c")
++            obj = unit.with_suffix(".o")
++            subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", core/"runtime",
++                            "-include", HERE/"annexb_vive.h", "-c", unit, "-o", obj], check=True)
++            objects.append(obj)
++    subprocess.run(["ar", "rcs", out/"libvive_h264_annexb.a", *objects], check=True)
+ 
++def build(a):
++    out, core = a.out.resolve(), a.core.resolve()
++    out.mkdir(exist_ok=True, parents=True)
++    src, target = out / ("src-" + a.mode), out/a.mode
++    prepare(src, a.archive.resolve())
++    target.mkdir(exist_ok=True)
++    env = os.environ | {"GIT_CEILING_DIRECTORIES":str(out)}
++    san = SAN if a.sanitize else []
++    cflags, ldflags = list(san), list(san)
++    flags = [*FLAGS, "--cc=" + a.cc]
++    if a.mode == "vive":
++        link = out/"link"
++        library(link, core, a.native or core/".lake/build/bin/nativeC", a.cc, san, a.local_exports)
++        patch = HERE/"ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        flags += ["--enable-version3", "--enable-libvive-h264-annexb"]
++        cflags += ["-I" + str(link)]
++        ldflags += ["-L" + str(link)]
++    if cflags:
++        flags.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        flags.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run([src/"configure", *flags], cwd=target, env=env, check=True)
++    subprocess.run(["make","-j" + str(a.jobs),"ffprobe","ffmpeg"], cwd=target, env=env, check=True)
+ 
+ if __name__ == "__main__":
+-    annexb_build.registered(annexb_build.options(HERE,__doc__), HERE, FLAGS, library)
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("mode", choices=("stock", "vive"))
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--archive", type=Path, required=True)
++    p.add_argument("--core", type=Path, default=PORT.parents[1]/"core")
++    p.add_argument("--native", type=Path)
++    p.add_argument("--cc", default="cc")
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("--local-exports", action="store_true",
++                   help="compile checked functions in the registered FFmpeg translation unit")
++    p.add_argument("-j", dest="jobs", type=int, default=8)
++    build(p.parse_args())
+diff --git a/ports/ffmpeg/bsf/h264_annexb/controls.py b/ports/ffmpeg/bsf/h264_annexb/controls.py
+index c87b202c2..e66553d24 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/controls.py
++++ b/ports/ffmpeg/bsf/h264_annexb/controls.py
+@@ -1,14 +1,16 @@
+ """Relink the real FFmpeg command and public client after single-source changes."""
+ import argparse
++from importlib.util import module_from_spec, spec_from_file_location
+ import json
+ from pathlib import Path
++import shlex
+ import shutil
+ import subprocess
+ import sys
+ 
+ HERE=Path(__file__).resolve().parent
+ sys.path.insert(0,str(HERE.parents[1]))
+-from bsf.annexb_controls import archive, registration, relink, actual_config
++from upstream.avclient import client_link
+ sys.path.insert(0,str(HERE))
+ from check import nals, send
+ from media import paired_decode
+@@ -21,6 +23,49 @@ MUTATIONS={
+ }
+ 
+ 
++def archive(source, output, core, native, cc, local=False):
++    spec=spec_from_file_location("annexb_build",source/"build.py")
++    module=module_from_spec(spec)
++    spec.loader.exec_module(module)
++    module.library(output,core,native,cc,**({"local_exports":True} if local else {}))
++    return output/"libvive_h264_annexb.a"
++
++
++def registration(product, includes, output):
++    from avutil.rational.build import recipe
++    src="src/libavcodec/bsf/h264_mp4toannexb.c"
++    obj="libavcodec/bsf/h264_mp4toannexb.o"
++    cmd=recipe(product,src,obj," -o "+obj+" ")
++    cmd[1:1]=["-I"+str(includes)]
++    cmd[cmd.index("-o")+1]=output
++    cmd[cmd.index("-MF")+1]=output.with_suffix(".d")
++    cmd[cmd.index("-MT")+1]=output
++    subprocess.run(cmd,cwd=product,check=True)
++
++
++def relink(product, source, lib, output, registration=None):
++    if source:
++        flags=client_link(product)
++        flags[flags.index("ffprobe_g")]=str(output)
++        flags[1:1]=["-I.","-Isrc",str(source),
++                    *["-Wl,--wrap="+n for n in ("av_new_packet","av_packet_copy_props","av_fast_realloc","av_reallocp")]]
++    else:
++        lines=subprocess.check_output(["make","-snW","libavcodec/libavcodec.a","V=1","ffmpeg_g"],cwd=product,text=True).splitlines()
++        flags,=[shlex.split(l) for l in lines if " -o ffmpeg_g " in l]
++        flags[flags.index("ffmpeg_g")]=str(output)
++    if registration:
++        flags.insert(flags.index("-lavcodec"),str(registration))
++    flags[flags.index("-lvive_h264_annexb")]=str(lib)
++    subprocess.run(flags,cwd=product,check=True)
++
++
++def actual_config(probe, film):
++    out=subprocess.check_output([probe,"-v","error","-select_streams","v:0","-show_entries",
++                                "stream=extradata","-show_data","-of","json",film])
++    raw=json.loads(out)["streams"][0]["extradata"]
++    return bytes.fromhex("".join(line.split(": ",1)[1].split("  ",1)[0] for line in raw.splitlines() if line))
++
++
+ def grade(build, source, core, native, film, work, local=False):
+     product=build/"vive"
+     config=actual_config(build/"stock"/"ffprobe",film)
+@@ -41,8 +86,6 @@ def grade(build, source, core, native, film, work, local=False):
+         pkg.mkdir(parents=True,exist_ok=True)
+         for name in ("build.py","wire.vive","filter.vive","annexb_vive.h","h264_annexb_adapter.h"):
+             shutil.copyfile(source/name,pkg/name)
+-        for shared in ("nal_framing.vive","annexb_build.py"):
+-            shutil.copyfile(source.parent/shared,pkg.parent/shared)
+         std=w/"src/core/std";std.parent.mkdir(exist_ok=True)
+         if not std.exists():
+             std.symlink_to(source.parents[3]/"core/std",target_is_directory=True)
+diff --git a/ports/ffmpeg/bsf/h264_annexb/media.py b/ports/ffmpeg/bsf/h264_annexb/media.py
+index 8b4a323db..72c55a2e3 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/media.py
++++ b/ports/ffmpeg/bsf/h264_annexb/media.py
+@@ -22,12 +22,7 @@ def paired_decode(commands, work):
+         while True:
+             data = [p.stdout.read(1<<20) for p in children]
+             if not all(d == data[0] for d in data):
+-                first = next((i for i,x in enumerate(zip(*data)) if len(set(x))!=1),min(map(len,data)))
+-                diagnostics=[]
+-                for child,errors in zip(children,files):
+-                    errors.seek(0)
+-                    diagnostics.append((child.poll(),errors.read()[-2048:]))
+-                raise AssertionError(("decoded planes differed",size+first,list(map(len,data)),diagnostics,commands))
++                raise AssertionError(("decoded planes differed at or after",size,commands))
+             if not data[0]:
+                 break
+             size += len(data[0])
+diff --git a/ports/ffmpeg/bsf/h264_annexb/wire.vive b/ports/ffmpeg/bsf/h264_annexb/wire.vive
+index 91fa5fc34..b97c3b758 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/wire.vive
++++ b/ports/ffmpeg/bsf/h264_annexb/wire.vive
+@@ -1,10 +1,23 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavcodec/bsf/h264_mp4toannexb.c, Copyright (c) 2007 Benoit Fouet.
+-import ../nal_framing.vive
++import ../../../../core/std/byte_copy.vive
+ 
+ # Empty and already start-coded codec headers leave packets in pass-through mode.
+ proc annexb_existing in src:bytes existing?:word ok = existing err =
+-  call nal_start_coded src existing ?
++  locals n:word value:word tail:word
++  bytes.len n src
++  eq n 0 -> yes prefix
++prefix: lt n 3 -> no read
++read: bytes.read value src 0 u16be ?
++  eq value 0 -> third no
++third: bytes.load tail src 2 ?
++  eq tail 1 -> yes fourth
++fourth: lt n 4 -> no check
++check: bytes.read value src 0 u32be ?
++  eq value 1 -> yes no
++yes: set existing 1
++  return ok
++no: set existing 0
+   return ok
+ end
+ 
+@@ -32,7 +45,12 @@ end
+ private foreign trusted nounwind proc grow_config c ff_vive_annexb_grow in job:word at:word size:word used:word rc?:word ok = rc err =
+ 
+ proc annexb_config_unit in src:bytes dst:mutbytes used?:word ok = used err =
+-  call nal_copy_start4 src dst used ?
++  locals at:word prefix:word emit:word
++  set at 0
++  set prefix 4
++  set emit 1
++  call annexb_put src dst at prefix emit ?
++  set used at
+   return ok
+ end
+ 
+@@ -85,9 +103,27 @@ end
+ 
+ # The registry accepts all four AVC length widths, zero units and every header byte.
+ private proc annexb_span in src:bytes pos:word width:word body:word size:word kind:word second:word ok = err =
+-  locals n:word after:word
+-  call nal_length_span src pos width body size ?
++  locals n:word d:word value:word after:word room:word
+   bytes.len n src
++  eq width 4 -> long_code short_width
++long_code: bytes.read size src pos u32be ?
++  jump header
++short_width: eq width 2 -> pair other_width
++pair: bytes.read size src pos u16be ?
++  jump header
++other_width: eq width 1 -> octet triple
++octet: bytes.load size src pos ?
++  jump header
++triple: eq width 3 ?
++  bytes.read size src pos u16be ?
++  add d pos 2
++  bytes.load value src d ?
++  shl size size 8
++  add size size value
++header: add body pos width
++  le body n ?
++  sub room n body
++  le size room ?
+   set kind 0
+   set second 0
+   eq size 0 -> done type

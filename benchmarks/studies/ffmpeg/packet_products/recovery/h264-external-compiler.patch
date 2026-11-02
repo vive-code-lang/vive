@@ -1,0 +1,1509 @@
+diff --git a/core/NativeMain.lean b/core/NativeMain.lean
+index 960d397ef..9a6f7d2ec 100644
+--- a/core/NativeMain.lean
++++ b/core/NativeMain.lean
+@@ -1,7 +1,7 @@
+ import Vive.SourceFiles
+ import Vive.Native
+ import Vive.LowLevelRun
+-import Vive.Values.CLI.LocalExports
++import Vive.Values.CLI
+ 
+ open Vive
+ 
+@@ -28,9 +28,14 @@ private def withExports (path : String) (flags : List String)
+     return 0
+   catch e => IO.eprintln (toString e); return 1
+ 
++private def exportPairs : List String → Frontend.Result (List (String × String))
++  | [] => pure []
++  | proc :: symbol :: rest => return (proc, symbol) :: (← exportPairs rest)
++  | _ => throw "expected a procedure and a C symbol for each export"
++
+ private def exportMany (path : String) (out : System.FilePath) (args : List String) : IO UInt32 := do
+   let (entries, flags) := args.span (!·.startsWith "--")
+-  let .ok pairs := Values.CLI.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
++  let .ok pairs := exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
+   if pairs.isEmpty then IO.eprintln "expected at least one export"; return 2
+   let filenames := pairs.map fun (_, symbol) => symbol.toLower
+   unless filenames.eraseDups.length == filenames.length do
+@@ -44,7 +49,6 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
+     for (file, code) in units do IO.FS.writeFile file (code ++ "\n")
+ 
+ def main : List String → IO UInt32
+-  | "export-local" :: args => Values.CLI.exportLocal args
+   | [path] => do
+     if ← Values.CLI.usesFile path then return ← Values.CLI.native path
+     process path fun p => do Native.emit p (← LowLevel.checkExecutable p)
+@@ -54,4 +58,4 @@ def main : List String → IO UInt32
+   | "export" :: path :: proc :: symbol :: flags => do
+     withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
+   | "export-many" :: path :: out :: args => exportMany path out args
+-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
++  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]"; return 2
+diff --git a/core/Vive/Frontend.lean b/core/Vive/Frontend.lean
+index 597fe7a80..e41c0bfa8 100644
+--- a/core/Vive/Frontend.lean
++++ b/core/Vive/Frontend.lean
+@@ -221,7 +221,6 @@ def systemPrimitive (locals : List String) (words : List String) : Result System
+   | ["sub", dst, a, b] => return .bin .sub (← slot dst) (← value a) (← value b)
+   | ["mul", dst, a, b] => return .bin .mul (← slot dst) (← value a) (← value b)
+   | ["and", dst, a, b] => return .bin .band (← slot dst) (← value a) (← value b)
+-  | ["or", dst, a, b] => return .bin .bor (← slot dst) (← value a) (← value b)
+   | ["xor", dst, a, b] => return .bin .bxor (← slot dst) (← value a) (← value b)
+   | ["ctz", dst, a] => return .ctz (← slot dst) (← value a)
+   | ["shl", dst, a, b] => return .bin .shl (← slot dst) (← value a) (← value b)
+diff --git a/core/Vive/Native.lean b/core/Vive/Native.lean
+index d7f1c3eb9..0c47d0cb0 100644
+--- a/core/Vive/Native.lean
++++ b/core/Vive/Native.lean
+@@ -31,7 +31,6 @@ private def binExpr (a b : String) : Bin → String
+   | .sub => s!"{a} - {b}"
+   | .mul => s!"{a} * {b}"
+   | .band => s!"{a} & {b}"
+-  | .bor => s!"{a} | {b}"
+   | .bxor => s!"{a} ^ {b}"
+   | .shl => s!"{a} << ({b} & 63)"
+   | .shr => s!"{a} >> ({b} & 63)"
+diff --git a/core/Vive/Optimize/Constants.lean b/core/Vive/Optimize/Constants.lean
+index 1d82330a4..eed2c5e6c 100644
+--- a/core/Vive/Optimize/Constants.lean
++++ b/core/Vive/Optimize/Constants.lean
+@@ -41,15 +41,15 @@ private def foldBin (f : Bin) : Arg → Arg → Option Arg
+   | .reg i, .reg j =>
+     if i != j then none else match f with
+     | .sub | .bxor => some (.lit 0)
+-    | .band | .bor => some (.reg i)
++    | .band => some (.reg i)
+     | _ => none
+   | .reg i, .lit n => match f with
+-    | .add | .sub | .bxor | .bor => if n == 0 then some (.reg i) else none
++    | .add | .sub | .bxor => if n == 0 then some (.reg i) else none
+     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
+     | .band => if n == 0 then some (.lit 0) else none
+     | .shl | .shr => if n % 64 == 0 then some (.reg i) else none
+   | .lit n, .reg i => match f with
+-    | .add | .bxor | .bor => if n == 0 then some (.reg i) else none
++    | .add | .bxor => if n == 0 then some (.reg i) else none
+     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
+     | .band => if n == 0 then some (.lit 0) else none
+     | _ => none
+diff --git a/core/Vive/SystemOps.lean b/core/Vive/SystemOps.lean
+index 0b00e783d..eecaa98cb 100644
+--- a/core/Vive/SystemOps.lean
++++ b/core/Vive/SystemOps.lean
+@@ -23,7 +23,7 @@ def initial (n : Nat) : State := (List.range n).map Row.empty
+ inductive Arg where | lit (v : Word) | reg (i : Nat)
+   deriving Repr
+ 
+-inductive Bin where | add | sub | mul | band | bor | bxor | shr | shl
++inductive Bin where | add | sub | mul | band | bxor | shr | shl
+   deriving Repr
+ inductive Cmp where | eq | lt | le
+   deriving Repr
+@@ -33,7 +33,6 @@ def Bin.eval : Bin → Word → Word → Word
+   | .sub => (· - ·)
+   | .mul => (· * ·)
+   | .band => (· &&& ·)
+-  | .bor => (· ||| ·)
+   | .bxor => (· ^^^ ·)
+   | .shr => fun a b => a >>> (b % 64)
+   | .shl => fun a b => a <<< (b % 64)
+diff --git a/core/Vive/Values/CLI.lean b/core/Vive/Values/CLI.lean
+index 43391376a..9054df089 100644
+--- a/core/Vive/Values/CLI.lean
++++ b/core/Vive/Values/CLI.lean
+@@ -70,7 +70,7 @@ def front (cmd path : String) (flags : List String) : IO UInt32 :=
+ 
+ def native (path : String) : IO UInt32 := process path standalone
+ 
+-def trustedModulePaths : List String → IO (List String)
++private def trustedModulePaths : List String → IO (List String)
+   | [] => pure []
+   | "--trust-foreign-module" :: path :: rest => do
+     let canonical ← IO.FS.realPath path
+diff --git a/core/Vive/Values/CLayout.lean b/core/Vive/Values/CLayout.lean
+index 00c9b073e..cc1e9017f 100644
+--- a/core/Vive/Values/CLayout.lean
++++ b/core/Vive/Values/CLayout.lean
+@@ -20,10 +20,9 @@ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (
+ 
+ structure Layout where
+   types : List Ty
+-  namePrefix : String := "vv_"
+ 
+ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
+-  return { types := ← roots.foldlM (visitType p) [] }
++  return ⟨← roots.foldlM (visitType p) []⟩
+ 
+ def Layout.ctype (l : Layout) : Ty → String
+   | .fp .binary32 => "uint32_t"
+@@ -36,8 +35,8 @@ def Layout.ctype (l : Layout) : Ty → String
+   | .buf _ => "vv_buffer"
+   | .compact _ => "vv_compact"
+   | .slots _ => "vv_slots"
+-  | t@(.ref _) => l.namePrefix ++ "ref_" ++ toString (l.types.idxOf t)
+-  | t => l.namePrefix ++ "type_" ++ toString (l.types.idxOf t)
++  | t@(.ref _) => "vv_ref_" ++ toString (l.types.idxOf t)
++  | t => "vv_type_" ++ toString (l.types.idxOf t)
+ 
+ def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
+   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
+@@ -68,7 +67,7 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
+   | _ =>
+     return scalar (l.ctype t) left right
+ 
+-private def dropName (l : Layout) (t : Ty) := l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
++private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.idxOf t)
+ 
+ /-- A vacant source is never subsequently read, so moving only transfers the
+     descriptor. Only a checked explicit drop calls one of these functions. -/
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index 9b2adfb33..5c93d51b3 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -2,7 +2,7 @@ import Vive.Values.Syntax
+ import Vive.Values.ScalarInputs
+ import Vive.Values.Disposal
+ import Vive.Values.TableCheck
+-import Vive.Values.ScopedRecords
++import Vive.Values.Loans
+ import Vive.Values.VacantSuffix
+ 
+ /-! Check element procedures once, with the element type abstract. Each edge of a
+@@ -27,7 +27,7 @@ private def checkParams (params : List String) : Result Unit := do
+   for name in params do
+     if reservedTypeName name then throw s!"reserved type parameter '{name}'"
+ 
+-private partial def validTy (p : Program) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
++private partial def validTy (p : Program) (params : List String) : Ty → Result Unit
+   | .word | .fp _ | .owner => pure ()
+   | .span => throw "a borrowed span cannot be stored or used as a type argument"
+   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
+@@ -37,10 +37,8 @@ private partial def validTy (p : Program) (params : List String) (scopedSlot : B
+   | .named n args => do
+     let r ← findRecord p n
+     unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
+-    if r.anchor.isSome && !scopedSlot then
+-      throw s!"scoped record '{n}' cannot be stored or used as a type argument"
+-    args.forM (validTy p params false)
+-  | .buf e | .slots e | .compact e => validTy p params false e
++    args.forM (validTy p params)
++  | .buf e | .slots e | .compact e => validTy p params e
+ 
+ private partial def recordDeps : Ty → List String
+   | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .var _ => []
+@@ -55,12 +53,9 @@ private def checkRecords (p : Program) : Result (List Record) := do
+   for r in p.records do
+     if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
+     checkParams r.params
+-    if let some root := r.anchor then
+-      unless r.isPrivate && !r.isResource do throw "an anchored record must be private"
+-      validTy p r.params false root
+     unique s!"field in '{r.name}'" (r.fields.map (·.name))
+     for f in r.fields do
+-      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params false f.ty)
++      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params f.ty)
+   let mut sorted : List Record := []
+   let mut pending := p.records
+   for _ in [:p.records.length] do
+@@ -93,22 +88,13 @@ private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
+ private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
+   unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
+ 
+-private def checkDecl (p : Program) (d : Proc) : Result Unit := do
++private def checkDecl (d : Proc) : Result Unit := do
+   checkParams d.params
+   unique "type constraint" (d.keyParams ++ d.orderParams)
+   for n in d.keyParams ++ d.orderParams do
+     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
+   unique "slot name" (d.slots.map (·.name))
+-  for s in d.slots do
+-    if let some root := s.ty.scopeRoot? p.records then
+-      let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
+-      let some parent := d.slots.find? (·.name == src) | throw s!"unknown scoped view '{src}'"
+-      unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
+-      if d.args.any (·.name == s.name) then
+-        unless d.args.any (fun arg => arg.name == src && arg.live) && d.yes.contains src && d.no.contains src do
+-          throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
+   for a in d.args do
+-    if (a.ty.scopeRoot? p.records).isSome then continue
+     if let some src := a.loanFrom then
+       unless !a.live && (a.ty matches .ref _ | .slice _) && (d.yes.contains a.name || d.no.contains a.name) do
+         throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
+@@ -118,8 +104,7 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
+     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
+       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
+   for s in d.locals do
+-    if s.loanFrom.isSome && (s.ty.scopeRoot? p.records).isNone then
+-      throw "only borrowed results or scoped records can declare a borrow source"
++    if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
+     if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
+     if s.live then throw s!"local '{s.name}' must start vacant"
+   for names in [d.yes, d.no] do
+@@ -376,7 +361,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec
+   unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
+   let bindings := callee.params.zip types
+   for (param, t) in bindings do
+-    validTy p d.params false t
++    validTy p d.params t
+     if callee.keyParams.contains param then requireKey p d t
+     if callee.orderParams.contains param then requireOrder p d t
+   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
+@@ -392,7 +377,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec
+ 
+ private def wordBin : String → Option Bin
+   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
+-  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | "or" => some .bor | _ => none
++  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | _ => none
+ 
+ private def wordCmp : String → Option Cmp
+   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
+@@ -685,24 +670,11 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+   | .lookup index _ => unchanged do need index; pure s
+   | .select _ dst a b yes no => unchanged do
+     fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
+-  | .move src dst => unchanged do
+-    need src; fresh dst
+-    let moved := mark s src false
+-    if let some root := (slotAt d dst).loanFrom then
+-      let parent ← slotIndex d root
+-      ScopedRecords.checkSource s[src]! parent
+-      pure (moved.set! dst (.borrowed parent))
+-    else pure (mark moved dst true)
+-  | .compactOpen dst src | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
++  | .move src dst | .compactOpen dst src | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
+   | .drop i => unchanged do need i; pure (mark s i false)
+   | .pack dst fields => unchanged do
+     fresh dst; fields.forM need
+-    let moved := fields.foldl (fun a i => mark a i false) s
+-    if let some root := (slotAt d dst).loanFrom then
+-      let parent ← slotIndex d root
+-      read parent
+-      pure (moved.set! dst (.borrowed parent))
+-    else pure (mark moved dst true)
++    pure (mark (fields.foldl (fun a i => mark a i false) s) dst true)
+   | .unpack src fields => unchanged do
+     need src; fields.forM fresh
+     pure (fields.foldl (fun a i => mark a i true) (mark s src false))
+@@ -750,17 +722,9 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+       requireState d s actual formal.live
+       if let some source := formal.loanFrom then
+         let parent := args[← slotIndex callee source]!
+-        if (formal.ty.scopeRoot? p.records).isSome then
+-          let some root := (slotAt d actual).loanFrom | throw "scoped actual must name its view"
+-          unless (← slotIndex d root) == parent do throw "scoped record belongs to a different view"
+-          if formal.live then ScopedRecords.checkSource s[actual]! parent
+-          available actual
+-          yes := yes.set! actual (ScopedRecords.onExit parent (callee.liveOnExit true formal))
+-          no := no.set! actual (ScopedRecords.onExit parent (callee.liveOnExit false formal))
+-        else
+-          let state ← borrowState d s actual parent
+-          if callee.liveOnExit true formal then yes := yes.set! actual state
+-          if callee.liveOnExit false formal then no := no.set! actual state
++        let state ← borrowState d s actual parent
++        if callee.liveOnExit true formal then yes := yes.set! actual state
++        if callee.liveOnExit false formal then no := no.set! actual state
+       else if !formal.ty.isBorrowed then
+         available actual
+         yes := mark yes actual (callee.liveOnExit true formal)
+@@ -787,10 +751,7 @@ private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
+ /-- Each new visit either reaches an instruction for the first time or removes at
+     least one definite scalar fact. Affine facts must agree immediately. -/
+ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
+-  let entry : Live ← d.slots.toArray.mapM fun slot => do
+-    if !slot.live then return .vacant
+-    if let some root := slot.loanFrom then return .borrowed (← slotIndex d root)
+-    return .live
++  let entry : Live := d.slots.toArray.map fun slot => if slot.live then .live else .vacant
+   let mut seen : Array (Option Live) := Array.replicate code.size none
+   let mut work := [(0, entry)]
+   let vacancies := VacantSuffix.analyze code
+@@ -845,12 +806,12 @@ def check (p : Program) : Result Checked := do
+   let records ← checkRecords p
+   for d in p.procs do
+     if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
+-    atSource d.location (checkDecl p d)
++    atSource d.location (checkDecl d)
+     for s in d.slots do
+       let validate := match s.ty with
+         | .span | .bytes | .mutbytes => pure ()
+-        | .ref t | .slice t => validTy p d.params false t
+-        | t => validTy p d.params true t
++        | .ref t | .slice t => validTy p d.params t
++        | t => validTy p d.params t
+       atSource (s.location.getD d.location) validate
+   let procs ← p.procs.mapM fun d => do
+     if d.foreignSymbol.isSome then
+diff --git a/core/Vive/Values/IR.lean b/core/Vive/Values/IR.lean
+index f42c9eca8..8dfa9fdff 100644
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -105,8 +105,6 @@ structure Record where
+   isResource : Bool := false
+   /-- Fields clients may project through a shared reference to a private record. -/
+   readableFields : List String := []
+-  /-- An owned local record can require an exact shared view for its lifetime. -/
+-  anchor : Option Ty := none
+   deriving Repr, Inhabited
+ 
+ def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
+@@ -274,14 +272,14 @@ structure CallWindow where
+   count : Arg
+   deriving Repr, Inhabited
+ 
+-inductive Bin where | add | sub | mul | xor | shl | shr | band | bor | order | ashr (width : WordWidth)
++inductive Bin where | add | sub | mul | xor | shl | shr | band | order | ashr (width : WordWidth)
+   deriving Repr, Inhabited
+ inductive Cmp where | eq | lt | le
+   deriving Repr, Inhabited
+ 
+ def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
+   | .add => a + b | .sub => a - b | .mul => a * b
+-  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b | .bor => a ||| b
++  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b
+   | .order => if a < b then 0 else if a == b then 1 else 2
+   | .ashr width => width.signedShift a b
+ 
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index c4178bea1..96bb85da7 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -1,7 +1,9 @@
+ import Vive.Values.CLayout
+ import Vive.Values.Foreign
++import Vive.Values.CopyRuns
+ import Vive.Values.ByteMoveRuns
+-import Vive.Values.IdentityMap
++import Vive.Values.XorMap
++import Vive.Values.ByteOrder
+ import Vive.Values.CByteIO
+ import Vive.Values.BytePrefix
+ import Vive.Values.ByteRanges
+@@ -36,13 +38,15 @@ private structure Emitter where
+   valueWords : List Nat := []
+   narrowWords : List Nat := []
+   remaining : Remaining.Plan proc := []
++  byteCopy : Option CopyRuns.Copy := none
++  copyInline : Bool := false
+   direct : List Nat := []
+   ranges : Range.Plan proc
+   stores : Option (Conserved.Plan proc) := none
+   cursors : CursorBounds.Plan proc := []
+   vacancies : CursorVacancy.Plan proc := []
+ 
+-private def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
++private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
+ 
+ private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
+   let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
+@@ -71,21 +75,21 @@ private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Optio
+     let width := toString layout.bytes
+     some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
+ 
+-private def signedName (namePrefix : String) (width : WordWidth) := namePrefix ++ "ashr" ++ toString width.bits
++private def signedName (width : WordWidth) := "vv_ashr" ++ toString width.bits
+ 
+-private def binExpr (namePrefix : String) (op : Bin) (x y : String) := match op with
++private def binExpr (op : Bin) (x y : String) := match op with
+   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
+-  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y | .bor => x ++ " | " ++ y
++  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y
+   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
+   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
+-  | .ashr width => s!"{signedName namePrefix width}({x}, {y})"
++  | .ashr width => s!"{signedName width}({x}, {y})"
+ 
+ /-- GCC and Clang implement arithmetic right shift for negative signed integers.
+     Other targets use the unsigned identity (bits xor sign) / 2^k - sign / 2^k. -/
+-private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
++private def signedHelper (width : WordWidth) : String :=
+   let bits := width.bits
+   String.intercalate "\n" [
+-    "static inline uint64_t " ++ signedName namePrefix width ++ "(uint64_t raw, uint64_t amount) {",
++    "static inline uint64_t " ++ signedName width ++ "(uint64_t raw, uint64_t amount) {",
+     s!"  const unsigned k = (unsigned)(amount & {bits - 1});",
+     s!"  const uint{bits}_t bits = (uint{bits}_t)raw;",
+     "#if !defined(VV_SIGNED_PORTABLE) && (defined(__clang__) || defined(__GNUC__)) && ((-2 >> 1) == -1)",
+@@ -181,7 +185,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
+           | .zero => "UINT64_C(0)"
+         return success (r i ++ " = " ++ expr ++ ";")
+-    return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
++    return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
+   | .divmod q rem x y =>
+     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+       guarded "d != 0" (r q ++ " = n / d; " ++ r rem ++ " = n % d;") ++ " }"
+@@ -357,7 +361,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
+       else actuals := actuals.push ("&" ++ parent)
+     let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+-    let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
++    let target := procName e.names name ++ (if e.direct.contains pc then "_full" else "")
+     let invocation := target ++ "(" ++ String.intercalate ", " actuals.toList ++ ")"
+     unless e.faulty.contains name do return check ++ cond invocation yes no
+     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
+@@ -368,8 +372,9 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined :
+     if e.valueWords.contains i then "uint64_t a" ++ toString i else
+     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
+       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
+-  let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
+-  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
++  let qualifier := if outlined then "static __attribute__((noinline)) "
++    else if e.copyInline && suffix.isEmpty then "VV_COPY_INLINE " else "static inline "
++  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ suffix ++ "(" ++
+     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+ 
+ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
+@@ -378,18 +383,10 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
+   return ["  " ++ tableDeclaration words spec.width,
+     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
+ 
+-def exportHeader (ieee : Bool) : String :=
+-  "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
+-
+-private def foreignParams (byValue : List Bool) : String :=
+-  let args := byValue.map fun input => if input then "uint64_t" else "uint64_t *"
+-  if args.isEmpty then "void" else String.intercalate ", " args
+-
+-def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
+-  s!"extern bool {symbol}({foreignParams byValue});"
+-
+-def foreignTypeCheck (symbol : String) (byValue : List Bool) : String :=
+-  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams byValue}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
++private def foreignPrototype (d : Proc) (symbol : String) : String :=
++  let args := d.args.map fun s => if s.live then "uint64_t" else "uint64_t *"
++  "extern bool " ++ symbol ++ "(" ++
++    (if args.isEmpty then "void" else String.intercalate ", " args) ++ ");"
+ 
+ /-- Definition locals cannot capture the external function being called. -/
+ private def foreignLocalPrefix (symbol : String) : String := Id.run do
+@@ -405,7 +402,7 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
+   let out := fun (i : Nat) => stem ++ "out" ++ toString i
+   let status := stem ++ "status"
+   let params := args.map fun (_, i) => "uint64_t *restrict " ++ arg i
+-  let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
++  let signature := "static inline bool " ++ procName e.names e.proc.decl.name ++ "(" ++
+     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+   let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
+   let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
+@@ -429,9 +426,9 @@ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) :
+ /-- Check names after reachable specialization has fixed the generated symbols.
+     Reused foreign symbols may vary their ordinary occupancy summary, but their
+     C argument shapes must agree. -/
+-private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
+-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Bool)) := do
+-  let generated := workers.zip (names.map (procName namePrefix names))
++private def checkForeignSymbols (p : Checked) (names : List String) (widths : List WordWidth)
++    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result Unit := do
++  let generated := workers.zip (names.map (procName names))
+   let mut shapes : List (String × List Bool) := []
+   for proc in p.procs do
+     if let some symbol := proc.decl.foreignSymbol then
+@@ -440,7 +437,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
+       if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
+       if ["vv_clz64","vv_ctz64"].contains symbol ||
+-          widths.any (fun width => signedName namePrefix width == symbol) ||
++          widths.any (fun width => signedName width == symbol) ||
+           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+       let shape := proc.decl.args.map (·.live)
+@@ -449,7 +446,6 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
+           throw s!"foreign C symbol '{symbol}' has incompatible word/pointer ABI declarations"
+       else
+         shapes := (symbol, shape) :: shapes
+-  return shapes.reverse
+ 
+ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
+     (fallback : String) : Result String := do
+@@ -469,6 +465,85 @@ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Gr
+   let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
+   return "if (" ++ test ++ ") { " ++ String.intercalate " " (assignments ++ [go group.finish]) ++ " } " ++ fallback
+ 
++/-- Emit full-vector blocks and a scalar tail from the checked field permutation.
++    Both vectors for an output reside in the same complete input block. -/
++private def reverseFields (width : Nat) (src dst length : String) : List String := Id.run do
++  let bytes := (List.range width).map fun lane => s!"d[j+{lane}] = s[j+{width-1-lane}];"
++  let scalar := "for (; j<" ++ length ++ s!"; j+={width}) " ++ "{ " ++ String.intercalate " " bytes ++ " }"
++  let pointers := s!"const uint8_t *restrict s = {src}.data; uint8_t *restrict d = {dst}.data; size_t j = 0;"
++  if width != 3 then
++    let bits := width*8
++    let words := s!"\n#ifdef VV_SWAP_WORD\nfor (; j<{length}; j+={width}) " ++ "{ " ++
++      s!"uint{bits}_t v; memcpy(&v, s+j, {width}); v = VV_SWAP_WORD({bits}, v); memcpy(d+j, &v, {width});" ++
++      " }\n#else\n" ++ scalar ++ "\n#endif\n"
++    return [pointers,words]
++  let block := IdentityMap.blockSize width
++  let mut chunks := []
++  for b in [:block/16] do
++    let offset := b*16
++    let left := IdentityMap.firstLoad width offset
++    let right := IdentityMap.secondLoad width offset
++    let mask := (List.range 16).map fun lane => toString (IdentityMap.shuffleIndex width offset lane)
++    chunks := chunks ++ ["{ " ++ s!"vv_vec16 x, y; memcpy(&x, s+j+{left}, 16); memcpy(&y, s+j+{right}, 16); " ++
++      s!"x = VV_SHUFFLE16(x, y, {String.intercalate ", " mask}); memcpy(d+j+{offset}, &x, 16);" ++ " }"]
++  return [pointers, s!"\n#ifdef VV_SHUFFLE16\nfor (; {length}-j>={block}; j+={block}) " ++
++    "{ " ++ String.intercalate " " chunks ++ " }\n#endif\n",scalar]
++
++/-- Compile the proven sample/mask byte correspondence, with a captured
++    sample on the overlapping path to preserve forward aliasing semantics. -/
++private def Emitter.xorBody (e : Emitter) (q : XorMap.Plan p e.proc) : String := Id.run do
++  let width := q.spec.input.bytes
++  let src := e.place q.body.source
++  let dst := e.place q.body.dest
++  let out := e.place (e.proc.decl.args.length-1)
++  let captured := e.place (q.body.dest+1)
++  let mut body := [s!"const size_t n = {src}.len;", s!"const uint64_t mask = {captured};"]
++  let mut bounds := if width == 1 then [] else [s!"n % {width} != 0"]
++  if !q.spec.inPlace then bounds := bounds ++ [s!"n > {dst}.len"]
++  if width != 8 then bounds := bounds ++ [s!"(n && mask > UINT64_C({q.spec.input.maxValue}))"]
++  if !bounds.isEmpty then body := body ++ ["if (" ++ String.intercalate " || " bounds ++ ") return false;"]
++  let lanes := List.range width
++  let masks := lanes.map fun i => s!"const uint8_t m{i} = (uint8_t)(mask >> {q.spec.input.shiftAt i});"
++  let reversed := q.spec.input.bigEndian != q.spec.output.bigEndian
++  let writes := fun (snapshot : Bool) => lanes.map fun i =>
++    let j := if reversed then width-1-i else i
++    let value := if snapshot then s!"sample[{i}]" else s!"s[j+{i}]"
++    s!"d[j+{j}] = {value} ^ m{i};"
++  let loop := fun (ops : List String) => s!"for (size_t j = 0; j < n; j += {width}) " ++
++    "{ " ++ String.intercalate " " ops ++ " }"
++  body := body ++ masks
++  if !q.spec.inPlace then
++    body := body ++ [s!"if (!vv_byte_ranges_overlap({src}.data, n, {dst}.data, {dst}.len)) " ++ "{",
++      s!"const uint8_t *restrict s = {src}.data; uint8_t *restrict d = {dst}.data;",
++      loop (writes false), "} else {"]
++  body := body ++ [s!"const uint8_t *s = {src}.data; uint8_t *d = {dst}.data;",
++    loop ([s!"uint8_t sample[{width}]; memcpy(sample, s+j, {width});"] ++ writes true)]
++  if !q.spec.inPlace then body := body ++ ["}"]
++  body := body ++ [s!"{out} = n;", "return true;"]
++  return e.prototype ++ " {\n  " ++ String.intercalate "\n  " body ++ "\n}"
++
++/-- The checked prefix precedes all writes. When two live views overlap, each
++    field is captured before its stores, and the next field reads that new memory. -/
++private def Emitter.identityBody (e : Emitter) (q : IdentityMap.Plan p e.proc) : String := Id.run do
++  let width := q.spec.input.bytes
++  let src := e.place q.body.source
++  let dst := e.place q.body.dest
++  let mut body := [s!"const size_t n = {src}.len;"]
++  let mut bounds := if width == 1 then [] else [s!"n % {width} != 0"]
++  if !q.spec.inPlace then bounds := bounds ++ [s!"n > {dst}.len"]
++  if !bounds.isEmpty then body := body ++ ["if (" ++ String.intercalate " || " bounds ++ ") return false;"]
++  if !q.spec.inPlace then
++    let swab := q.spec.input.bigEndian != q.spec.output.bigEndian
++    let direct := if swab then reverseFields width src dst "n" else [s!"vv_copy_disjoint({dst}.data, {src}.data, n);"]
++    let lanes := (List.range width).map fun lane =>
++      s!"{dst}.data[j+{lane}] = sample[{if swab then width-1-lane else lane}];"
++    let ordered := s!"for (size_t j=0; j<n; j+={width}) " ++ "{ " ++
++      s!"uint8_t sample[{width}]; memcpy(sample, {src}.data+j, {width}); " ++ String.intercalate " " lanes ++ " }"
++    body := body ++ [s!"if (!vv_byte_ranges_overlap({src}.data, n, {dst}.data, {dst}.len)) " ++ "{"] ++
++      direct ++ ["} else {",ordered,"}"]
++  let result := e.place (e.proc.decl.args.length-1)
++  return e.prototype ++ " {\n  " ++ String.intercalate "\n  " (body ++ [result ++ " = n;", "return true;"]) ++ "\n}"
++
+ /-- A certified sequential scan can use a snapshot move only in the matching
+     direction and only when every source and destination access will succeed.
+     Other cases execute the original CFG, including its partial refusal state. -/
+@@ -497,6 +572,18 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
+   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
+     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
++  let entry := match e.byteCopy with
++    | none => entry
++    | some copy =>
++      let src := e.place copy.source
++      let dst := e.place copy.dest
++      let width := toString copy.width
++      entry ++ [
++        s!"  if (!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)) " ++ "{",
++        s!"    const size_t n = {src}.len, m = {dst}.len;",
++        s!"    const size_t copied = m < n / {width} * {width} ? m / {width} * {width} : (m < n ? m : n);",
++        s!"    vv_copy_disjoint({dst}.data, {src}.data, copied);",
++        "    return n <= m;", "  }"]
+   let entry := match BytePrefix.entry? e.proc with
+     | none => entry
+     | some fields =>
+@@ -561,13 +648,27 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+   return declaration ++ " {\n" ++ String.intercalate "\n"
+     ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body.toList ++ exits) ++ "\n}"
+ 
++private def Emitter.byteOrderBody (e : Emitter) (order : ByteOrder.Order) : String := Id.run do
++  let left := e.place order.left
++  let right := e.place order.right
++  let code := fun (v : UInt64) => e.arg (.lit v)
++  return e.prototype ++ " {\n  " ++ String.intercalate "\n  " [
++    s!"const size_t a = {left}.len, b = {right}.len;",
++    "const size_t n = a < b ? a : b;",
++    s!"int sign = vv_compare_bytes({left}.data, {right}.data, n);",
++    "if (sign == 0) sign = (a > b) - (a < b);",
++    s!"{e.place order.out} = sign < 0 ? {code order.less} : sign > 0 ? {code order.greater} : {code order.equal};",
++    "return true;"] ++ "\n}"
++
+ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
+-  let byteLoop := do
+-    let shape ← IdentityMap.shapeOf p e.proc
+-    guard (shape.spec.input == .u8 && shape.spec.output == .u8)
+-    let map ← IdentityMap.Plan.ofShape shape
+-    return (map.head,map.body)
++  if let some plan := ByteOrder.analyze e.proc then return e.byteOrderBody plan.order
++  let shape := IdentityMap.shapeOf p e.proc
++  let identity := shape.bind IdentityMap.Plan.ofShape
++  if let some map := shape.bind XorMap.Plan.ofShape then return e.xorBody map
++  if let some map := identity then
++    if map.spec.input.bytes > 1 then return e.identityBody map
++  let byteLoop := identity.map fun map => (map.head,map.body)
+   let code ← e.proc.reachable
+   let plans ← e.cleanups code
+   let window := Window.select e.proc
+@@ -581,7 +682,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+   let call := fun (suffix : String) (values : List Nat) =>
+     let args := (List.range e.proc.decl.args.length).map fun i =>
+       (if values.contains i then "*a" else "a") ++ toString i
+-    procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
++    procName e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
+   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
+   if !Range.outlinesFallback guards then
+     let body ← ordinary.emitBody p code byteLoop plans window plan false e.prototype [dispatch]
+@@ -683,38 +784,29 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
+ 
+ end Native
+ 
+-/-- C definition and reachable provider declarations from a single checked entry. -/
+-structure RenderedExport where
+-  symbol : String
+-  code : String
+-  providers : List (String × List Bool)
+-  fpEnvironment : Bool
+-
+-/-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
+-def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
+-
+-/-- Render one checked root with its own foreign grants. Embedded roots give their
+-    wrapper internal linkage and qualify all file-scope private identifiers. -/
+-def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
+-    (embedded : Bool) : Result RenderedExport := do
++/-- Emit a checked FFI entry. All scalar results are written only on success;
++    stores to borrowed buffers take effect as the source executes them. -/
++def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
+   let p ← lowerKeys p proc
+   checkForeignOrigins p trustedModules
+   let decl ← Native.lookupProc p proc
+   let names := p.procs.map (·.decl.name)
+   let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
+   let workers := CallBounds.plan p
+-  let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
+-  let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment
++  Native.checkForeignSymbols p names widths symbol workers fpEnvironment
+   let faulty ← p.faultingProcs
+   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+-  let layout := { layout with namePrefix }
+-  let wrapper ← Native.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
+-    (faulty.contains proc) fixedReads fpEnvironment
++  let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads fpEnvironment
+   let direct := CallBounds.directCalls workers
++  let copies := workers.foldl (init := ({} : Std.HashMap String CopyRuns.Copy)) fun known w =>
++    match CopyRuns.analyze w.proc with
++    | some plan => known.insert w.proc.decl.name plan.copy
++    | none => known
+   let emitters := workers.map fun w =>
+     let arity := Reference.incomingArity p w.proc
+-    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
+-       ranges := w.ranges, stores := w.stores,
++    let copy := copies[w.proc.decl.name]?
++    ({ layout, names, faulty, fpEnvironment, proc := w.proc, byteCopy := copy,
++       copyInline := copy.isSome || CopyRuns.forwards w.proc copies.contains, remaining := Remaining.analyze w.proc, ranges := w.ranges, stores := w.stores,
+        direct := direct.getD w.proc.decl.name [],
+        narrowWords := if arity then WordNarrow.select p w.proc else [],
+        cursors := if arity then CursorBounds.select w.proc else [],
+@@ -723,48 +815,30 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+   let declarations := emitters.flatMap fun e =>
+     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+   let definitions ← emitters.mapM (·.emit p)
+-  let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+-  let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
+-  let wrapper := (if embedded then "static inline " else "") ++ wrapper
+-  let code := String.intercalate "\n\n"
+-    (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
++  let foreigns := (p.procs.filterMap fun f =>
++    f.decl.foreignSymbol.map (Native.foreignPrototype f.decl)).eraseDups
++  return String.intercalate "\n\n"
++    (["#include \"values.h\"\n#include <string.h>" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else ""), types] ++ widths.map Native.signedHelper ++
+      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
+      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
+-  return { symbol, code, providers, fpEnvironment }
+-
+-def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
+-  return (← renderExport p proc symbol trustedModules false).code
+ 
+ /-- Successful native export authorizes every foreign leaf in the reachable
+     specialization by the leaf's own module identity. The host supplies the
+     module identities for programmatic inputs and the foreign ABI itself. -/
+-theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {embedded : Bool} {unit : RenderedExport}
++theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
+     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : renderExport p proc symbol trusted embedded = .ok unit) {leaf : CheckedProc}
++    (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
+     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+     leaf.decl.origin ∈ trusted := by
+   cases grant : checkForeignOrigins specialized trusted with
+   | error message =>
+-    unfold renderExport at emitted
++    unfold emitExport at emitted
+     rw [lowered] at emitted
+-    change (checkForeignOrigins specialized trusted >>= _) = .ok unit at emitted
++    change (checkForeignOrigins specialized trusted >>= _) = .ok code at emitted
+     rw [grant] at emitted
+     cases emitted
+   | ok value =>
+     cases value
+     exact (checkForeignOrigins_iff specialized trusted).mp grant leaf reachable name binding
+ 
+-theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
+-    {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
+-    (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+-    leaf.decl.origin ∈ trusted := by
+-  cases h : renderExport p proc symbol trusted false with
+-  | error message =>
+-    unfold emitExport at emitted
+-    rw [h] at emitted
+-    change (Except.error message : Result String) = .ok code at emitted
+-    cases emitted
+-  | ok unit => exact renderExport_foreign_origin lowered h reachable binding
+-
+ end Vive.Values
+diff --git a/core/Vive/Values/RangeFacts.lean b/core/Vive/Values/RangeFacts.lean
+index c0c6d308a..f5cf70117 100644
+--- a/core/Vive/Values/RangeFacts.lean
++++ b/core/Vive/Values/RangeFacts.lean
+@@ -82,7 +82,6 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
+   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
+   | .scalar d _ | .load d .. | .store d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
+   | .byteStore .. => some []
+-  | .pack dst fields | .unpack dst fields => some (dst :: fields)
+   | .move src dst => some [src,dst]
+   | .divmod q r .. => some (if ok then [q,r] else [])
+   | .cmp .. => some []
+diff --git a/core/Vive/Values/RangeReference.lean b/core/Vive/Values/RangeReference.lean
+index ee9fa5c2f..f85129141 100644
+--- a/core/Vive/Values/RangeReference.lean
++++ b/core/Vive/Values/RangeReference.lean
+@@ -39,9 +39,9 @@ private theorem moved_other (slots : Slots) (args : List Nat) (j : Nat) (outside
+     rw [ih _ outside.2]
+     simp [Array.set!_eq_setIfInBounds, Ne.symm outside.1]
+ 
+-private theorem assigned_other (slots : Slots) (pairs : List (Nat × α)) (value : α → Option Value)
++private theorem restored_other (slots returned : Slots) (pairs : List (Nat × Nat))
+     (outside : ∀ p ∈ pairs, p.1 ≠ j) :
+-    (pairs.foldl (fun (s : Slots) (i,k) => s.set! i (value k)) slots)[j]? = slots[j]? := by
++    (pairs.foldl (fun (s : Slots) (i,k) => s.set! i returned[k]!) slots)[j]? = slots[j]? := by
+   induction pairs generalizing slots with
+   | nil => rfl
+   | cons p rest ih =>
+@@ -50,13 +50,13 @@ private theorem assigned_other (slots : Slots) (pairs : List (Nat × α)) (value
+     obtain ⟨i,k⟩ := p
+     have ne := outside (i,k) (by simp)
+     simpa [Array.set!_eq_setIfInBounds] using
+-      (Array.getElem?_setIfInBounds_ne (xs := slots) (a := value k) ne)
++      (Array.getElem?_setIfInBounds_ne (xs := slots) (a := returned[k]!) ne)
+ 
+ /-- Actual values returned by a callee are arbitrary. Only its passed slots can
+     change caller observations after a successful or a refused call. -/
+ theorem call_other (slots returned : Slots) (args : List Nat) (j : Nat) (outside : j ∉ args) :
+     (restoreArgs (moveArgs slots args) args returned)[j]? = slots[j]? := by
+-  rw [restoreArgs, assigned_other, moved_other _ _ _ outside]
++  rw [restoreArgs, restored_other, moved_other _ _ _ outside]
+   intro p h eq
+   apply outside
+   rw [← eq]
+@@ -192,24 +192,6 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
+   case move src dst =>
+     obtain ⟨v,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_pair_other src dst _ _
+-  case pack dst fields =>
+-    obtain ⟨values,_,done⟩ := bind_ok raw
+-    cases done; cases known
+-    intro i outside
+-    simp only [List.mem_cons,not_or] at outside
+-    rw [set_other dst _ i (by simpa using outside.1)]
+-    exact moved_other s fields i outside.2
+-  case unpack src fields =>
+-    obtain ⟨value,_,done⟩ := bind_ok raw
+-    cases value <;> try contradiction
+-    case record vs =>
+-      cases done; cases known
+-      intro i outside
+-      simp only [List.mem_cons,not_or] at outside
+-      rw [assigned_other, set_other src none i (by simpa using outside.1)]
+-      intro pair member equal
+-      obtain ⟨field,v⟩ := pair
+-      exact outside.2 (equal ▸ (List.of_mem_zip member).1)
+   case drop d =>
+     obtain ⟨v,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index 0a27c2346..34524cf36 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -102,13 +102,10 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource :=
+   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource⟩
+ 
+ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+-  let (anchor, tokens) ← match r.fields with
+-    | "anchored" :: root :: fields => do pure (some (← resolve r.params root), fields)
+-    | tokens => pure (none, tokens)
+   let mut fields := #[]
+   let mut readable := #[]
+   let mut markers : List String := []
+-  for token in tokens do
++  for token in r.fields do
+     if token == "read" || token == "order" then
+       if markers.contains token then throw s!"'{token}' must precede a field"
+       markers := token :: markers
+@@ -122,7 +119,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
+   if let mark :: _ := markers then throw s!"'{mark}' must precede a field"
+   distinct "record field" (fields.toList.map (·.name))
+   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
+-           isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList, anchor }
++           isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList }
+ 
+ private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
+   if let "call" :: target :: _ := ln.words then
+diff --git a/core/Vive/Values/WordNarrow.lean b/core/Vive/Values/WordNarrow.lean
+index d2fc06c37..792c2f422 100644
+--- a/core/Vive/Values/WordNarrow.lean
++++ b/core/Vive/Values/WordNarrow.lean
+@@ -39,7 +39,7 @@ private def arg (narrow : List Nat) : Arg → Bool
+ 
+ private def bin (narrow : List Nat) (op : Bin) (a b : Arg) : Bool := match op with
+   | .band => arg narrow a || arg narrow b
+-  | .xor | .bor => arg narrow a && arg narrow b
++  | .xor => arg narrow a && arg narrow b
+   | .shr => arg narrow a || highCount b
+   | .order => true
+   | _ => false
+@@ -79,10 +79,6 @@ private theorem bin_fits (h : Holds s narrow) (known : bin narrow op a b = true)
+     change (x ^^^ y).toNat < 2^32
+     rw [UInt64.toNat_xor]
+     exact Nat.xor_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
+-  case bor =>
+-    change (x ||| y).toNat < 2^32
+-    rw [UInt64.toNat_or]
+-    exact Nat.or_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
+   case shr =>
+     rcases known with left|right
+     · change (x >>> (y % 64)).toNat < 2^32
+diff --git a/core/Vive/Values/ByteOrder.lean b/core/Vive/Values/ByteOrder.lean
+new file mode 100644
+index 000000000..236b463b8
+--- /dev/null
++++ b/core/Vive/Values/ByteOrder.lean
+@@ -0,0 +1,269 @@
++import Vive.Values.Run
++
++/-! Recognize an unsigned lexicographic byte loop from its checked control flow.
++    Reads may alias. Only the result word is visible to its caller. -/
++namespace Vive.Values.ByteOrder
++
++structure Order where
++  left : Nat
++  right : Nat
++  out : Nat
++  less : UInt64
++  equal : UInt64
++  greater : UInt64
++
++private def target (p : CheckedProc) (pc : Nat) : Nat :=
++  match p.code[pc]? with
++  | some (.jump dest) => dest
++  | _ => pc
++
++private def atTarget (p : CheckedProc) (pc : Nat) : Option Instr := p.code[target p pc]?
++
++private def outcome (p : CheckedProc) (pc : Nat) : Option (Nat × UInt64) := do
++  let .step (.set dst (.lit word)) ret _ ← atTarget p pc | none
++  let .ret true ← atTarget p ret | none
++  return (dst,word)
++
++private def slot (p : CheckedProc) (i : Nat) (ty : Ty) (live : Bool) : Bool :=
++  (p.decl.args[i]?).any fun s => s.ty == ty && s.live == live
++
++private def lengthAt (p : CheckedProc) (pc : Nat) : Option (Nat × Nat × Nat) := do
++  let .step (.len n view) next _ ← atTarget p pc | none
++  return (n,view,next)
++
++private def ltAt (p : CheckedProc) (pc a b : Nat) : Option (Nat × Nat) := do
++  let .step (.cmp .lt (.reg x) (.reg y)) yes no ← atTarget p pc | none
++  guard (x == a && y == b)
++  return (yes,no)
++
++private structure Read (p : CheckedProc) (pc view index : Nat) where
++  value : Nat
++  next : Nat
++  failure : Nat
++  checked : atTarget p pc = some (.step (.byteLoad value view (.reg index) .u8) next failure)
++  refused : atTarget p failure = some (.ret false)
++
++private def loadAt (p : CheckedProc) (pc view index : Nat) : Option (Read p pc view index) := do
++  match checked : atTarget p pc with
++  | some (.step (.byteLoad v owner (.reg pos) .u8) next failed) =>
++    if same : owner = view ∧ pos = index then
++      match refused : atTarget p failed with
++      | some (.ret false) => return ⟨v,next,failed,by simpa [same.1,same.2] using checked,refused⟩
++      | _ => none
++    else none
++  | _ => none
++
++private def advances (p : CheckedProc) (pc i head : Nat) : Bool := Id.run do
++  let some (.step (.bin .add dst (.reg x) (.lit 1)) back _) := atTarget p pc | return false
++  return dst == i && x == i && target p back == target p head
++
++private structure Loop where
++  left : Nat
++  right : Nat
++  leftLen : Nat
++  rightLen : Nat
++  index : Nat
++  head : Nat
++  reads : Nat
++  leftDone : Nat
++  rightDone : Nat
++
++private def header (p : CheckedProc) : Option Loop := do
++  guard (p.decl.args.length == 3 && p.decl.args.countP (·.ty == .bytes) == 2)
++  let (nl,left,next) ← lengthAt p 0
++  let (nr,right,init) ← lengthAt p next
++  guard (left != right && slot p left .bytes true && slot p right .bytes true)
++  let .step (.set i (.lit 0)) head _ ← atTarget p init | none
++  let (checkR,endL) ← ltAt p head i nl
++  let (reads,endR) ← ltAt p checkR i nr
++  return ⟨left,right,nl,nr,i,head,reads,endL,endR⟩
++
++private structure Body (p : CheckedProc) (s : Loop) where
++  first : Read p s.reads s.left s.index
++  second : Read p first.next s.right s.index
++  less : Nat
++  greater : Nat
++
++private def body (p : CheckedProc) (s : Loop) : Option (Body p s) := do
++  let first ← loadAt p s.reads s.left s.index
++  let second ← loadAt p first.next s.right s.index
++  let (lo,gt) ← ltAt p second.next first.value second.value
++  let (hi,advance) ← ltAt p gt second.value first.value
++  let locals := [s.leftLen,s.rightLen,s.index,first.value,second.value]
++  guard (advances p advance s.index s.head && locals.Nodup &&
++    locals.all (fun j => 3 ≤ j && (p.decl.slots[j]?).any (·.ty == .word)))
++  return ⟨first,second,lo,hi⟩
++
++private structure Codes where
++  out : Nat
++  less : UInt64
++  equal : UInt64
++  greater : UInt64
++
++private def exits (p : CheckedProc) (s : Loop) (lo hi : Nat) : Option Codes := do
++  let (short,eq) ← ltAt p s.leftDone s.index s.rightLen
++  let less ← outcome p lo
++  let equal ← outcome p eq
++  let greater ← outcome p hi
++  let shortCode ← outcome p short
++  let rightCode ← outcome p s.rightDone
++  guard (slot p less.1 .word false && equal.1 == less.1 && greater.1 == less.1 &&
++    shortCode == less && rightCode == greater)
++  return ⟨less.1,less.2,equal.2,greater.2⟩
++
++structure Plan (p : CheckedProc) where
++  private loop : Loop
++  private steps : Body p loop
++  private codes : Codes
++  private entry : header p = some loop
++  private matched : body p loop = some steps
++  private outcomes : exits p loop steps.less steps.greater = some codes
++
++def Plan.order (q : Plan p) : Order :=
++  ⟨q.loop.left,q.loop.right,q.codes.out,q.codes.less,q.codes.equal,q.codes.greater⟩
++
++def analyze (p : CheckedProc) : Option (Plan p) := do
++  match entry : header p with
++  | none => none
++  | some loop =>
++    match matched : body p loop with
++    | none => none
++    | some steps =>
++      match outcomes : exits p loop steps.less steps.greater with
++      | none => none
++      | some codes => return ⟨loop,steps,codes,entry,matched,outcomes⟩
++
++/-- The matched left read actually reaches the right read, at the same cursor.
++    Both exceptional destinations return an ordinary refusal. -/
++theorem Plan.reads (q : Plan p) : ∃ (l r i a b next no₁ no₂ : Nat),
++    p.code[l]? = some (.step (.byteLoad a q.order.left (.reg i) .u8) r no₁) ∧
++    atTarget p r = some (.step (.byteLoad b q.order.right (.reg i) .u8) next no₂) ∧
++    atTarget p no₁ = some (.ret false) ∧ atTarget p no₂ = some (.ret false) := by
++  let a := q.steps.first
++  let b := q.steps.second
++  exact ⟨target p q.loop.reads,a.next,q.loop.index,a.value,b.value,b.next,
++    a.failure,b.failure,a.checked,b.checked,a.refused,b.refused⟩
++
++/-- The source tests the left and right ends separately, then branches on both
++    unsigned comparisons. The length and the first unequal byte are decisive. -/
++def scalar : List UInt8 → List UInt8 → Ordering
++  | [], [] => .eq
++  | [], _::_ => .lt
++  | _::_, [] => .gt
++  | x::xs, y::ys =>
++    if x < y then .lt else if y < x then .gt else scalar xs ys
++
++/-- Sign of comparing only the requested bytes, as in C's memcmp. -/
++def prefixSign : List UInt8 → List UInt8 → Ordering
++  | x::xs, y::ys => if x < y then .lt else if y < x then .gt else prefixSign xs ys
++  | _, _ => .eq
++
++private def lengths (a b : Nat) : Ordering :=
++  if a < b then .lt else if b < a then .gt else .eq
++
++/-- Bounding both reads by the shorter view and breaking a tie by length
++    gives the same three exits as the scalar loop, including empty views. -/
++theorem bounded_order (xs ys : List UInt8) :
++    let n := min xs.length ys.length
++    (prefixSign (xs.take n) (ys.take n)).then (lengths xs.length ys.length) = scalar xs ys := by
++  induction xs generalizing ys with
++  | nil => cases ys <;> simp [prefixSign, scalar, lengths, Ordering.then]
++  | cons x xs ih =>
++    cases ys with
++    | nil => simp [prefixSign, scalar, lengths, Ordering.then]
++    | cons y ys =>
++      simp only [List.length_cons, Nat.add_min_add_right, List.take_succ_cons, prefixSign, scalar]
++      by_cases lt : x < y
++      · simp [lt, Ordering.then]
++      by_cases gt : y < x
++      · simp [lt, gt, Ordering.then]
++      simpa [lt, gt, lengths] using ih ys
++
++/-- One guarded scalar iteration reads precisely the zero-extended input byte
++    and does not modify the shared memory, including when both inputs alias. -/
++theorem read_lane (policy : RunPolicy) (slots : Reference.Slots) (mem : Reference.Memory)
++    (source dst : Nat) (index : Arg) (view : Reference.ByteView) (i : UInt64)
++    (get : Reference.readByteView slots source = .ok view) (atIndex : Reference.readArg slots index = .ok i)
++    (inside : i.toNat < view.length) :
++    Reference.runOp policy slots mem (.byteLoad dst source index .u8) =
++      .ok ⟨true, slots.set! dst (.some (.word mem.regions[view.region]![view.start+i.toNat]!.toUInt64)), mem⟩ := by
++  have fits : ¬i.toNat + ByteLayout.u8.bytes > view.length := by
++    simpa [ByteLayout.bytes] using Nat.not_lt.mpr (Nat.succ_le_of_lt inside)
++  simp [Reference.runOp, get, atIndex, fits, Reference.ByteView.wordAt, ByteLayout.bytes,
++    ByteLayout.shiftAt, ByteLayout.bigEndian, Std.Range.forIn_eq_forIn_range', List.range', Id.run,
++    bind, Except.bind, pure, Except.pure] <;> omega
++
++/-- The guarded increment cannot wrap, even when either length is the largest word. -/
++theorem increment (i n : UInt64) (inside : i < n) : (i+1).toNat = i.toNat+1 := by
++  have fits := Nat.lt_of_le_of_lt (Nat.succ_le_of_lt (UInt64.lt_iff_toNat_lt.mp inside)) (UInt64.toNat_lt n)
++  simp [UInt64.toNat_add, Nat.mod_eq_of_lt fits]
++
++/-- Big-endian digits, with their source order preserved. -/
++def packed : List UInt8 → Nat
++  | [] => 0
++  | x::xs => x.toNat * 256^xs.length + packed xs
++
++private theorem packed_bound (xs : List UInt8) : packed xs < 256^xs.length := by
++  induction xs with
++  | nil => decide
++  | cons x xs ih =>
++    have digit : x.toNat+1 ≤ 256 := UInt8.toNat_lt x
++    calc packed (x::xs) < (x.toNat+1) * 256^xs.length := by
++           simp only [packed, Nat.add_mul, Nat.one_mul]
++           exact Nat.add_lt_add_left ih _
++         _ ≤ 256 * 256^xs.length := Nat.mul_le_mul_right _ digit
++         _ = 256^(x::xs).length := by simp [Nat.pow_succ,Nat.mul_comm]
++
++private theorem head_lt {x y : UInt8} {xs ys : List UInt8} (same : xs.length = ys.length)
++    (lt : x < y) : packed (x::xs) < packed (y::ys) := by
++  have digit := Nat.succ_le_of_lt (UInt8.lt_iff_toNat_lt.mp lt)
++  calc packed (x::xs) < (x.toNat+1) * 256^xs.length := by
++         simp only [packed, Nat.add_mul, Nat.one_mul]
++         exact Nat.add_lt_add_left (packed_bound xs) _
++       _ ≤ y.toNat * 256^ys.length := same ▸ Nat.mul_le_mul_right _ digit
++       _ ≤ packed (y::ys) := Nat.le_add_right ..
++
++/-- Comparing equal-width unsigned big-endian words orders bytes by the first
++    position where they differ. In particular the eight-byte codegen case fits
++    a UInt64, even when both operands have their most significant bit set. -/
++theorem packed_order {xs ys : List UInt8} (same : xs.length = ys.length) :
++    lengths (packed xs) (packed ys) = scalar xs ys := by
++  induction xs generalizing ys with
++  | nil => cases ys <;> simp_all [lengths,packed,scalar]
++  | cons x xs ih =>
++    cases ys with
++    | nil => simp at same
++    | cons y ys =>
++      have len : xs.length = ys.length := by simpa using same
++      by_cases xy : x < y
++      · simp [lengths,scalar,xy,head_lt len xy]
++      by_cases yx : y < x
++      · have h := head_lt len.symm yx
++        simp [lengths,scalar,xy,yx,h,Nat.not_lt_of_ge (Nat.le_of_lt h)]
++      have e : x = y := UInt8.toNat_inj.mp (by
++        simp only [UInt8.lt_iff_toNat_lt] at xy yx
++        omega)
++      subst y
++      simpa [scalar, packed, lengths, len] using ih (ys := ys) len
++
++theorem packed_eight {xs : List UInt8} (size : xs.length = 8) :
++    packed xs < 2^64 := by simpa [size] using packed_bound xs
++
++/-- A decided fixed-width prefix can be returned directly. If it compares equal,
++    the scalar ordering of the two remainders is the result. -/
++theorem split_prefix (a b x y : List UInt8) (same : a.length = b.length) :
++    scalar (a ++ x) (b ++ y) = (scalar a b).then (scalar x y) := by
++  induction a generalizing b with
++  | nil => cases b <;> simp_all [scalar,Ordering.then]
++  | cons h t ih =>
++    cases b with
++    | nil => simp at same
++    | cons j u =>
++      have len : t.length = u.length := by simpa using same
++      by_cases hj : h < j
++      · simp [scalar,hj,Ordering.then]
++      by_cases jh : j < h
++      · simp [scalar,hj,jh,Ordering.then]
++      simpa [scalar,hj,jh] using ih u len
++
++end Vive.Values.ByteOrder
+diff --git a/core/Vive/Values/CopyRuns.lean b/core/Vive/Values/CopyRuns.lean
+new file mode 100644
+index 000000000..5c46c2fc1
+--- /dev/null
++++ b/core/Vive/Values/CopyRuns.lean
+@@ -0,0 +1,288 @@
++import Vive.Values.CopyMemory
++
++/-! Recognize checked contiguous copy loops by following their actual successors.
++    Private words may change freely. The only observed mutation is the destination. -/
++namespace Vive.Values.CopyRuns
++
++private inductive Link (p : CheckedProc) : Nat → Nat → Prop where
++  | same : Link p pc pc
++  | jump (atPC : p.code[pc]? = some (.jump dst)) : Link p pc dst
++
++private theorem Link.edge (h : Link p a b) : a = b ∨ p.code[a]? = some (.jump b) := by
++  cases h with | same => exact Or.inl rfl | jump atPC => exact Or.inr atPC
++
++private def target (p : CheckedProc) (pc : Nat) : {dst // Link p pc dst} :=
++  match atPC : p.code[pc]? with
++  | some (.jump dst) => ⟨dst,.jump atPC⟩
++  | _ => ⟨pc,.same⟩
++
++private inductive Spelling where
++  | len (limit view : Nat)
++  | set (dst : Nat) (v : UInt64)
++  | sub (dst limit index : Nat)
++  | add (dst index : Nat) (v : UInt64)
++  | enough (w : UInt64) (room : Nat)
++  | below (room : Nat) (w : UInt64)
++  | eq (x y : Nat)
++  | lt (x y : Nat)
++  | read (dst view index : Nat) (layout : ByteLayout)
++  | write (view index word : Nat) (layout : ByteLayout)
++  deriving Inhabited
++
++private def Spelling.op : Spelling → Op
++  | .len d v => .len d v
++  | .set d w => .set d (.lit w)
++  | .sub d n i => .bin .sub d (.reg n) (.reg i)
++  | .add d i w => .bin .add d (.reg i) (.lit w)
++  | .enough w r => .cmp .le (.lit w) (.reg r)
++  | .below r w => .cmp .lt (.reg r) (.lit w)
++  | .eq x y => .cmp .eq (.reg x) (.reg y)
++  | .lt x y => .cmp .lt (.reg x) (.reg y)
++  | .read d v i lay => .byteLoad d v (.reg i) lay
++  | .write v i d lay => .byteStore v (.reg i) (.reg d) lay
++
++private def spell : (op : Op) → Option {s : Spelling // s.op = op}
++  | .len d v => some ⟨.len d v,rfl⟩
++  | .set d (.lit w) => some ⟨.set d w,rfl⟩
++  | .bin .sub d (.reg n) (.reg i) => some ⟨.sub d n i,rfl⟩
++  | .bin .add d (.reg i) (.lit w) => some ⟨.add d i w,rfl⟩
++  | .cmp .le (.lit w) (.reg r) => some ⟨.enough w r,rfl⟩
++  | .cmp .lt (.reg r) (.lit w) => some ⟨.below r w,rfl⟩
++  | .cmp .eq (.reg x) (.reg y) => some ⟨.eq x y,rfl⟩
++  | .cmp .lt (.reg x) (.reg y) => some ⟨.lt x y,rfl⟩
++  | .byteLoad d v (.reg i) lay => some ⟨.read d v i lay,rfl⟩
++  | .byteStore v (.reg i) (.reg d) lay => some ⟨.write v i d lay,rfl⟩
++  | _ => none
++
++private structure Step (p : CheckedProc) (start : Nat) where
++  pc : Nat
++  yes : Nat
++  no : Nat
++  form : Spelling
++  reached : Link p start pc
++  checked : p.code[pc]? = some (.step form.op yes no)
++
++private def step? (p : CheckedProc) (start : Nat) : Option (Step p start) := do
++  let dst := target p start
++  match h : p.code[dst.val]? with
++  | some (.step op yes no) =>
++    let s ← spell op
++    return ⟨dst.val,yes,no,s.val,dst.property,s.property.symm ▸ h⟩
++  | _ => none
++
++private def returns (p : CheckedProc) (pc : Nat) (ok : Bool) :=
++  match p.code[(target p pc).val]? with
++  | some (.ret result) => result == ok
++  | _ => false
++
++private def samePC (p : CheckedProc) (a b : Nat) := (target p a).val == (target p b).val
++
++private theorem layout_eq {a b : ByteLayout} (same : (a == b) = true) : a = b := by
++  cases a <;> cases b <;> first | rfl | cases same
++
++private def readAt? (form : Spelling) (src i : Nat) :
++    Option {k : Nat × ByteLayout // form = .read k.1 src i k.2} :=
++  match form with
++  | .read v s j lay => if h : s = src ∧ j = i then some ⟨(v,lay),by simp [h.1,h.2]⟩ else none
++  | _ => none
++
++private def storeAt? (form : Spelling) (index v : Nat) (layout : ByteLayout) :
++    Option {dst // form = .write dst index v layout} :=
++  match form with
++  | .write dst j w l =>
++    if h : j = index ∧ w = v ∧ (l == layout) = true then
++      some ⟨dst,by simp [h.1,h.2.1,layout_eq h.2.2]⟩ else none
++  | _ => none
++
++private def advanceAt? (form : Spelling) (i width : Nat) :
++    Option {k : UInt64 // form = .add i i k ∧ k.toNat = width} :=
++  match form with
++  | .add d j k =>
++    if h : d = i ∧ j = i ∧ k.toNat = width then some ⟨k,by simp [h.1,h.2.1,h.2.2]⟩ else none
++  | _ => none
++
++/-- The instruction and successor facts for the actual checked field body. -/
++private structure Field (p : CheckedProc) where
++  body : Nat
++  back : Nat
++  source : Nat
++  index : Nat
++  dest : Nat
++  value : Nat
++  layout : ByteLayout
++  delta : UInt64
++  read : Step p body
++  store : Step p read.yes
++  bump : Step p store.yes
++  loadAt : read.form = .read value source index layout
++  storeAt : store.form = .write dest index value layout
++  bumpAt : bump.form = .add index index delta
++  stride : delta.toNat = layout.bytes
++  loopBack : samePC p bump.yes back = true
++  separate : value ≠ index ∧ value ≠ dest
++  refuses : returns p read.no false = true ∧ returns p store.no false = true
++
++private def field? (p : CheckedProc) (body back src i : Nat) : Option (Field p) := do
++  let read ← step? p body
++  let kind ← readAt? read.form src i
++  let store ← step? p read.yes
++  let dst ← storeAt? store.form i kind.val.1 kind.val.2
++  let bump ← step? p store.yes
++  let amount ← advanceAt? bump.form i kind.val.2.bytes
++  if h : samePC p bump.yes back = true ∧ (kind.val.1 ≠ i ∧ kind.val.1 ≠ dst.val) ∧
++      (returns p read.no false = true ∧ returns p store.no false = true) then
++    return ⟨body,back,src,i,dst.val,kind.val.1,kind.val.2,amount.val,read,store,bump,
++      kind.property,dst.property,amount.property.1,amount.property.2,h.1,h.2.1,h.2.2⟩
++  else none
++
++private def tail? (p : CheckedProc) (head src index limit : Nat) : Option (Field p) := do
++  let test ← step? p head
++  let (body,finish) ← match test.form with
++    | .eq i n => if i == index && n == limit then some (test.no,test.yes) else none
++    | .lt i n => if i == index && n == limit then some (test.yes,test.no) else none
++    | _ => none
++  guard (returns p finish true)
++  let field ← field? p body head src index
++  guard (field.layout == .u8)
++  return field
++
++/-- All named slots come from the program. A whole-procedure match admits no
++    externally visible scalar or owner and requires distinct source and destination. -/
++structure Copy where
++  source : Nat
++  dest : Nat
++  width : Nat
++  deriving DecidableEq
++
++private structure Witness (p : CheckedProc) where
++  tail : Field p
++  wide : Option (Field p)
++
++private def Witness.copy (w : Witness p) : Copy :=
++  ⟨w.tail.source,w.tail.dest,(w.wide.map (·.layout.bytes)).getD 1⟩
++
++private def discover (p : CheckedProc) : Option (Witness p) := do
++  guard (p.decl.args.length == 2 && p.decl.locals.length ≥ 3)
++  let len ← step? p 0
++  let .len n src := len.form | none
++  let arg ← p.decl.args[src]?
++  guard (arg.live && (arg.ty == .bytes || arg.ty == .mutbytes))
++  let zero ← step? p len.yes
++  let .set i 0 := zero.form | none
++  let first ← step? p zero.yes
++  let (tail, words) ← match first.form with
++    | .sub room limit index => do
++      guard (limit == n && index == i)
++      let cmp ← step? p first.yes
++      let (k,body,tail) ← match cmp.form with
++        | .enough w r => if r == room then some (w,cmp.yes,cmp.no) else none
++        | .below r w => if r == room then some (w,cmp.no,cmp.yes) else none
++        | _ => none
++      let wide ← field? p body zero.yes src i
++      guard (1 < wide.layout.bytes && k.toNat == wide.layout.bytes)
++      pure (tail,some (room,wide))
++    | _ => pure (zero.yes,none)
++  let last ← tail? p tail src i n
++  let dst := last.dest
++  let arg ← p.decl.args[dst]?
++  guard (src != dst && arg.live && arg.ty == .mutbytes)
++  let mut locals := [n,i,last.value]
++  if let some (room,wide) := words then
++    guard (wide.dest == dst && room != wide.value && room != last.value &&
++      wide.value != i && wide.value != n)
++    locals := room :: locals
++  guard (locals.Nodup && (locals ++ words.toList.map (fun item => item.2.value)).all
++    fun j => 2 ≤ j && (p.decl.slots[j]?).any (·.ty == .word))
++  return ⟨last,words.map (·.2)⟩
++
++structure Plan (p : CheckedProc) where
++  private witness : Witness p
++  private matched : discover p = some witness
++
++def Plan.copy (plan : Plan p) := plan.witness.copy
++
++def analyze (p : CheckedProc) : Option (Plan p) :=
++  match result : discover p with
++  | some c => some ⟨c,result⟩
++  | none => none
++
++/-- A tiny forwarding body calls a single certified copy and may read a view's
++    length for its word result. It cannot participate in a recursive cycle. -/
++def forwards (p : CheckedProc) (copy : String → Bool) : Bool := Id.run do
++  if p.code.size > 7 then return false
++  let mut called := false
++  for ins in p.code do
++    match ins with
++    | .step (.call name [] _ []) .. =>
++      if called || !copy name then return false
++      called := true
++    | .step (.len ..) .. | .jump _ | .ret _ => pure ()
++    | _ => return false
++  return called
++
++/-- The actual field instructions whose values and effects the replacement uses. -/
++structure Pair (p : CheckedProc) where
++  source : Nat
++  dest : Nat
++  index : Nat
++  value : Nat
++  layout : ByteLayout
++  loadPC : Nat
++  storePC : Nat
++  loaded : Nat
++  readNo : Nat
++  stored : Nat
++  storeNo : Nat
++  loadHit : p.code[loadPC]? = some (.step (.byteLoad value source (.reg index) layout) loaded readNo)
++  storeHit : p.code[storePC]? = some (.step (.byteStore dest (.reg index) (.reg value) layout) stored storeNo)
++  linked : loaded = storePC ∨ p.code[loaded]? = some (.jump storePC)
++  separate : value ≠ index ∧ value ≠ dest
++
++private def Field.pair (f : Field p) : Pair p :=
++  ⟨f.source,f.dest,f.index,f.value,f.layout,f.read.pc,f.store.pc,f.read.yes,f.read.no,f.store.yes,f.store.no,
++   by simpa [f.loadAt,Spelling.op] using f.read.checked,
++   by simpa [f.storeAt,Spelling.op] using f.store.checked,
++   f.store.reached.edge,
++   f.separate⟩
++
++/-- A recognized byte-only copy has its tail field; a grouped copy has both. -/
++def Plan.pairs (plan : Plan p) : List (Pair p) :=
++  plan.witness.wide.toList.map Field.pair ++ [plan.witness.tail.pair]
++
++open Reference
++
++/-- Execute the actual load and store at the checked PCs. A failed store keeps
++    the incoming memory, including all fields written before this pair. -/
++theorem Pair.reference (q : Pair p) (getSrc : readByteView s q.source = .ok src)
++    (getDst : readByteView s q.dest = .ok dst) (idx : readArg s (.reg q.index) = .ok i)
++    (slot : q.value < s.size) (inside : i.toNat+q.layout.bytes ≤ src.length) :
++    let w := src.wordAt m i.toNat q.layout
++    let next := s.set! q.value (some (.word w))
++    runOp policy s m (.byteLoad q.value q.source (.reg q.index) q.layout) = .ok ⟨true,next,m⟩ ∧
++    runOp policy next m (.byteStore q.dest (.reg q.index) (.reg q.value) q.layout) =
++      if i.toNat+q.layout.bytes ≤ dst.length then
++        .ok ⟨true,next,CopyBytes.copyField src dst m i.toNat q.layout.bytes⟩ else .ok ⟨false,next,m⟩ := by
++  let w := src.wordAt m i.toNat q.layout
++  let next := s.set! q.value (some (.word w))
++  have get : readByteView next q.dest = .ok dst := by
++    simpa [next,readByteView,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,q.separate.2] using getDst
++  have cursor : readArg next (.reg q.index) = .ok i := by
++    simpa [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,q.separate.1] using idx
++  have sample : readArg next (.reg q.value) = .ok w := by
++    simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,slot,bind,Except.bind,pure,Except.pure]
++  exact ⟨by simp [runOp,getSrc,idx,Nat.not_lt.mpr inside,bind,Except.bind,pure,Except.pure],
++         CopyBytes.store_field src dst get cursor sample⟩
++
++/-- On the path established by the zero cursor and the bounded increment, the
++    wrapping source operations implement the natural remaining-length schedule. -/
++theorem remaining_test (length i width : UInt64) (ordered : i ≤ length) :
++    Cmp.le.eval width (Bin.sub.eval length i) = decide (i.toNat + width.toNat ≤ length.toNat) := by
++  have h := UInt64.le_iff_toNat_le.mp ordered
++  simp [Cmp.eval,Bin.eval,UInt64.le_iff_toNat_le,UInt64.toNat_sub_of_le _ _ ordered]
++  omega
++
++theorem increment_exact (i width length : UInt64) (fits : i.toNat+width.toNat ≤ length.toNat) :
++    (Bin.add.eval i width).toNat = i.toNat+width.toNat := by
++  simp [Bin.eval,UInt64.toNat_add,Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt fits (UInt64.toNat_lt _))]
++
++end Vive.Values.CopyRuns
+diff --git a/core/Vive/Values/XorMap.lean b/core/Vive/Values/XorMap.lean
+new file mode 100644
+index 000000000..208de77e8
+--- /dev/null
++++ b/core/Vive/Values/XorMap.lean
+@@ -0,0 +1,39 @@
++import Vive.Values.IdentityMap
++import Std.Tactic.BVDecide
++
++/-! Specialize a checked equal-width map only when its scalar exclusively
++    XORs the sample with the captured word and immediately succeeds. -/
++namespace Vive.Values.XorMap
++
++structure Plan (prog : Checked) (p : CheckedProc) extends IdentityMap.Shape prog p where
++  captured : spec.capturesWord = true
++  yes : Nat
++  no : Nat
++  first : mapper.code[0]? = some (.step (.bin .xor 0 (.reg 0) (.reg 1)) yes no)
++  done : mapper.code[yes]? = some (.ret true)
++
++def Plan.ofShape (shape : IdentityMap.Shape prog p) : Option (Plan prog p) :=
++  if captured : shape.spec.capturesWord = true then
++    match first : (shape.mapper.code[0]? : Option Instr) with
++    | some (.step (.bin .xor 0 (.reg 0) (.reg 1)) yes no) =>
++      match done : (shape.mapper.code[yes]? : Option Instr) with
++      | some (.ret true) => some ⟨shape,captured,yes,no,first,done⟩
++      | _ => none
++    | _ => none
++  else none
++
++/-- Each stored lane is exactly its input byte XOR the matching mask byte. -/
++theorem stored_byte (input mask shift : UInt64) :
++    (((input ^^^ mask) >>> shift).toUInt8) =
++      ((input >>> shift).toUInt8 ^^^ (mask >>> shift).toUInt8) := by
++  apply UInt8.toBitVec_inj.mp
++  simp only [UInt64.toBitVec_toUInt8, UInt64.toBitVec_xor, UInt64.toBitVec_shiftRight, UInt8.toBitVec_xor]
++  bv_decide
++
++/-- A field that fits the layout stays representable exactly when the mask fits.
++    Thus a nonempty map with an oversized mask refuses at its first store. -/
++theorem fits (layout : ByteLayout) (input mask : UInt64) (h : input ≤ layout.maxValue) :
++    (input ^^^ mask) ≤ layout.maxValue ↔ mask ≤ layout.maxValue := by
++  cases layout <;> simp only [ByteLayout.maxValue, ByteLayout.bytes] at * <;> bv_decide
++
++end Vive.Values.XorMap

@@ -1,0 +1,662 @@
+{
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "production": "7f1e5e2d885611181ed6bf0c35f64364efcd6705",
+  "test_source": "3792f914974adcf6f888800d8261abd880e21afc",
+  "external_core": "c76fe1936fa62cfc2afb73cec57b3ce470f4cc57",
+  "embedded_core": "4b93b7f536a16396243dd18c6e22e56a8309a9c6",
+  "baseline_source": "c1985a1ad1f20da91dc4228df06f95d342219679",
+  "products": [
+    {
+      "profile": "ordinary",
+      "mode": "external",
+      "physical_imports": [
+        "vive_annexb_close",
+        "vive_annexb_config",
+        "vive_annexb_config_unit",
+        "vive_annexb_existing",
+        "vive_annexb_filter",
+        "vive_annexb_install",
+        "vive_annexb_plan",
+        "vive_annexb_reset",
+        "vive_annexb_walk"
+      ],
+      "public": {
+        "contexts": 296,
+        "sends": 583,
+        "receives": 816,
+        "packets": 514,
+        "payload": 15712,
+        "held": 469,
+        "held_bytes": 14339,
+        "owners": 583
+      },
+      "fate": [
+        "fate-h264-bsf-mp4toannexb",
+        "fate-h264-bsf-mp4toannexb-2",
+        "fate-h264-bsf-mp4toannexb-new-extradata",
+        "fate-h264_mp4toannexb_ticket5927",
+        "fate-h264_mp4toannexb_ticket5927_2"
+      ],
+      "files": 14,
+      "decoded_bytes": 2137164288,
+      "retained_allocation_retries": 2
+    },
+    {
+      "profile": "ordinary",
+      "mode": "local",
+      "physical_imports": [],
+      "public": {
+        "contexts": 296,
+        "sends": 583,
+        "receives": 816,
+        "packets": 514,
+        "payload": 15712,
+        "held": 469,
+        "held_bytes": 14339,
+        "owners": 583
+      },
+      "fate": [
+        "fate-h264-bsf-mp4toannexb",
+        "fate-h264-bsf-mp4toannexb-2",
+        "fate-h264-bsf-mp4toannexb-new-extradata",
+        "fate-h264_mp4toannexb_ticket5927",
+        "fate-h264_mp4toannexb_ticket5927_2"
+      ],
+      "files": 14,
+      "decoded_bytes": 2137164288,
+      "retained_allocation_retries": 2
+    },
+    {
+      "profile": "sanitized",
+      "mode": "external",
+      "physical_imports": [
+        "vive_annexb_close",
+        "vive_annexb_config",
+        "vive_annexb_config_unit",
+        "vive_annexb_existing",
+        "vive_annexb_filter",
+        "vive_annexb_install",
+        "vive_annexb_plan",
+        "vive_annexb_reset",
+        "vive_annexb_walk"
+      ],
+      "public": {
+        "contexts": 296,
+        "sends": 583,
+        "receives": 816,
+        "packets": 514,
+        "payload": 15712,
+        "held": 469,
+        "held_bytes": 14339,
+        "owners": 583
+      },
+      "fate": [
+        "fate-h264-bsf-mp4toannexb",
+        "fate-h264-bsf-mp4toannexb-2",
+        "fate-h264-bsf-mp4toannexb-new-extradata",
+        "fate-h264_mp4toannexb_ticket5927",
+        "fate-h264_mp4toannexb_ticket5927_2"
+      ],
+      "files": 14,
+      "decoded_bytes": 2137164288,
+      "retained_allocation_retries": 2
+    },
+    {
+      "profile": "sanitized",
+      "mode": "local",
+      "physical_imports": [],
+      "public": {
+        "contexts": 296,
+        "sends": 583,
+        "receives": 816,
+        "packets": 514,
+        "payload": 15712,
+        "held": 469,
+        "held_bytes": 14339,
+        "owners": 583
+      },
+      "fate": [
+        "fate-h264-bsf-mp4toannexb",
+        "fate-h264-bsf-mp4toannexb-2",
+        "fate-h264-bsf-mp4toannexb-new-extradata",
+        "fate-h264_mp4toannexb_ticket5927",
+        "fate-h264_mp4toannexb_ticket5927_2"
+      ],
+      "files": 14,
+      "decoded_bytes": 2137164288,
+      "retained_allocation_retries": 2
+    }
+  ],
+  "timing": [
+    {
+      "file": "ps_prefix_first_idr.mp4",
+      "mode": "api",
+      "cpu": 4,
+      "sibling": 5,
+      "witness": [
+        1431,
+        10,
+        46916,
+        14310,
+        67191174,
+        1574100
+      ],
+      "rounds": 48,
+      "quiet_rounds": 37,
+      "all": {
+        "stock": {
+          "cpu_ns": 3841800.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 4318300.0,
+          "ratio": 1.13704658442693,
+          "quartiles": [
+            1.0997811941429385,
+            1.13704658442693,
+            1.1636799756293648
+          ]
+        },
+        "baseline": {
+          "cpu_ns": 4654600.0,
+          "ratio": 1.243186131808034,
+          "quartiles": [
+            1.1883420441181678,
+            1.243186131808034,
+            1.2802776574426964
+          ]
+        },
+        "external": {
+          "cpu_ns": 4536650.0,
+          "ratio": 1.175586951036705,
+          "quartiles": [
+            1.1624364350432854,
+            1.175586951036705,
+            1.2229535439879893
+          ]
+        }
+      },
+      "quiet": {
+        "stock": {
+          "cpu_ns": 3783900,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 4253500,
+          "ratio": 1.1288378532453782,
+          "quartiles": [
+            1.0944256316749152,
+            1.1288378532453782,
+            1.145696239329792
+          ]
+        },
+        "baseline": {
+          "cpu_ns": 4622400,
+          "ratio": 1.2393965424675186,
+          "quartiles": [
+            1.1854776874712467,
+            1.2393965424675186,
+            1.2671747354569878
+          ]
+        },
+        "external": {
+          "cpu_ns": 4489500,
+          "ratio": 1.17452469544829,
+          "quartiles": [
+            1.1633541499313311,
+            1.17452469544829,
+            1.2154497721418664
+          ]
+        }
+      }
+    },
+    {
+      "file": "ps_prefix_first_idr.mp4",
+      "mode": "command",
+      "cpu": 4,
+      "sibling": 5,
+      "witness": [],
+      "rounds": 40,
+      "quiet_rounds": 38,
+      "all": {
+        "stock": {
+          "cpu_ns": 4518000.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 4538000.0,
+          "ratio": 1.0014444078505091,
+          "quartiles": [
+            0.9917439273772688,
+            1.0014444078505091,
+            1.013004399997608
+          ]
+        },
+        "baseline": {
+          "cpu_ns": 4532500.0,
+          "ratio": 1.0048833178548313,
+          "quartiles": [
+            0.9865900198528221,
+            1.0048833178548313,
+            1.0133530587409252
+          ]
+        },
+        "external": {
+          "cpu_ns": 4514000.0,
+          "ratio": 1.0008688471847385,
+          "quartiles": [
+            0.9929908692238496,
+            1.0008688471847385,
+            1.0109692284312235
+          ]
+        }
+      },
+      "quiet": {
+        "stock": {
+          "cpu_ns": 4518000.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 4534000.0,
+          "ratio": 1.0014444078505091,
+          "quartiles": [
+            0.9922456429065595,
+            1.0014444078505091,
+            1.0125184553812117
+          ]
+        },
+        "baseline": {
+          "cpu_ns": 4531000.0,
+          "ratio": 1.0048833178548313,
+          "quartiles": [
+            0.9868914369438148,
+            1.0048833178548313,
+            1.0129195530087332
+          ]
+        },
+        "external": {
+          "cpu_ns": 4514000.0,
+          "ratio": 1.0008688471847385,
+          "quartiles": [
+            0.9919190362429771,
+            1.0008688471847385,
+            1.0105076591029383
+          ]
+        }
+      }
+    },
+    {
+      "file": "twofields_packet.mp4",
+      "mode": "api",
+      "cpu": 4,
+      "sibling": 5,
+      "witness": [
+        11,
+        147,
+        6501180,
+        1617,
+        71508085,
+        50600
+      ],
+      "rounds": 40,
+      "quiet_rounds": 34,
+      "all": {
+        "stock": {
+          "cpu_ns": 3816550.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 3804750.0,
+          "ratio": 1.009738879056257,
+          "quartiles": [
+            0.974244410846757,
+            1.009738879056257,
+            1.0442766947855224
+          ]
+        },
+        "baseline": {
+          "cpu_ns": 4065450.0,
+          "ratio": 1.0643466003097246,
+          "quartiles": [
+            1.0252004766284695,
+            1.0643466003097246,
+            1.1230757024004459
+          ]
+        },
+        "external": {
+          "cpu_ns": 3915500.0,
+          "ratio": 1.0252628119310505,
+          "quartiles": [
+            0.9780980703150428,
+            1.0252628119310505,
+            1.0908560510225092
+          ]
+        }
+      },
+      "quiet": {
+        "stock": {
+          "cpu_ns": 3778050.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 3795450.0,
+          "ratio": 1.0111347962476966,
+          "quartiles": [
+            0.9763504515272539,
+            1.0111347962476966,
+            1.0453603591262013
+          ]
+        },
+        "baseline": {
+          "cpu_ns": 4052500.0,
+          "ratio": 1.0643466003097246,
+          "quartiles": [
+            1.0257422295015137,
+            1.0643466003097246,
+            1.1095070118831885
+          ]
+        },
+        "external": {
+          "cpu_ns": 3915500.0,
+          "ratio": 1.0274753003870705,
+          "quartiles": [
+            0.9812690953197731,
+            1.0274753003870705,
+            1.0884614717368488
+          ]
+        }
+      }
+    },
+    {
+      "file": "twofields_packet.mp4",
+      "mode": "command",
+      "cpu": 4,
+      "sibling": 5,
+      "witness": [],
+      "rounds": 40,
+      "quiet_rounds": 36,
+      "all": {
+        "stock": {
+          "cpu_ns": 30312500.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 30141000.0,
+          "ratio": 0.9946952277479095,
+          "quartiles": [
+            0.9797654359977045,
+            0.9946952277479095,
+            1.00992341194185
+          ]
+        },
+        "baseline": {
+          "cpu_ns": 30399500.0,
+          "ratio": 0.9971758312447345,
+          "quartiles": [
+            0.9799383755854584,
+            0.9971758312447345,
+            1.015628093725556
+          ]
+        },
+        "external": {
+          "cpu_ns": 30234500.0,
+          "ratio": 0.9969946001429046,
+          "quartiles": [
+            0.9765567581864536,
+            0.9969946001429046,
+            1.0141023911344949
+          ]
+        }
+      },
+      "quiet": {
+        "stock": {
+          "cpu_ns": 30312500.0,
+          "ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "vive": {
+          "cpu_ns": 30099500.0,
+          "ratio": 0.9946952277479095,
+          "quartiles": [
+            0.9797654359977045,
+            0.9946952277479095,
+            1.0100169633737945
+          ]
+        },
+        "baseline": {
+          "cpu_ns": 30296000.0,
+          "ratio": 0.9971758312447345,
+          "quartiles": [
+            0.9810328274962146,
+            0.9971758312447345,
+            1.015628093725556
+          ]
+        },
+        "external": {
+          "cpu_ns": 30179500.0,
+          "ratio": 0.9969946001429046,
+          "quartiles": [
+            0.9768576847084984,
+            0.9969946001429046,
+            1.013234390834644
+          ]
+        }
+      }
+    }
+  ],
+  "tokens": {
+    "o200k_base": {
+      "original": 4157,
+      "c1985a1a/wire.vive": 2420,
+      "c1985a1a/filter.vive": 1664,
+      "c1985a1a/h264_annexb_adapter.h": 2855,
+      "c1985a1a/annexb_vive.h": 675,
+      "c1985a1a/build.py": 1053,
+      "c1985a1a/ffmpeg.patch": 356,
+      "7f1e5e2d/wire.vive": 2774,
+      "7f1e5e2d/filter.vive": 1664,
+      "7f1e5e2d/h264_annexb_adapter.h": 2899,
+      "7f1e5e2d/annexb_vive.h": 713,
+      "7f1e5e2d/build.py": 1197,
+      "7f1e5e2d/ffmpeg.patch": 356
+    },
+    "cl100k_base": {
+      "original": 4147,
+      "c1985a1a/wire.vive": 2422,
+      "c1985a1a/filter.vive": 1662,
+      "c1985a1a/h264_annexb_adapter.h": 2860,
+      "c1985a1a/annexb_vive.h": 675,
+      "c1985a1a/build.py": 1049,
+      "c1985a1a/ffmpeg.patch": 357,
+      "7f1e5e2d/wire.vive": 2776,
+      "7f1e5e2d/filter.vive": 1662,
+      "7f1e5e2d/h264_annexb_adapter.h": 2904,
+      "7f1e5e2d/annexb_vive.h": 713,
+      "7f1e5e2d/build.py": 1193,
+      "7f1e5e2d/ffmpeg.patch": 357
+    }
+  },
+  "eight_arm_selection": [
+    {
+      "file": "ps_prefix_first_idr.mp4",
+      "quiet_n": 40,
+      "quiet": {
+        "stock": {
+          "median": 1.0,
+          "iqr": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "old": {
+          "median": 1.2439088945641288,
+          "iqr": [
+            1.2211719580232543,
+            1.2439088945641288,
+            1.270682715678831
+          ]
+        },
+        "wide": {
+          "median": 1.232767367629425,
+          "iqr": [
+            1.2163428619243994,
+            1.232767367629425,
+            1.2636351430329955
+          ]
+        },
+        "local": {
+          "median": 1.164943268580398,
+          "iqr": [
+            1.1540789287259081,
+            1.164943268580398,
+            1.1812228302726897
+          ]
+        },
+        "plan": {
+          "median": 1.1924821664350522,
+          "iqr": [
+            1.1743499859329258,
+            1.1924821664350522,
+            1.2077518248042765
+          ]
+        },
+        "wide-plan": {
+          "median": 1.1885615570899604,
+          "iqr": [
+            1.1769371468519425,
+            1.1885615570899604,
+            1.2191098967361371
+          ]
+        },
+        "plan-local": {
+          "median": 1.131512975038773,
+          "iqr": [
+            1.111605189708763,
+            1.131512975038773,
+            1.151119610451394
+          ]
+        },
+        "wide-plan-local": {
+          "median": 1.1094445386938867,
+          "iqr": [
+            1.0907067945001916,
+            1.1094445386938867,
+            1.135589039361819
+          ]
+        }
+      },
+      "rounds": 464
+    },
+    {
+      "file": "twofields_packet.mp4",
+      "quiet_n": 39,
+      "quiet": {
+        "stock": {
+          "median": 1.0,
+          "iqr": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "old": {
+          "median": 1.0603203978948585,
+          "iqr": [
+            1.037210479513929,
+            1.0603203978948585,
+            1.079531966494704
+          ]
+        },
+        "wide": {
+          "median": 1.0533409480296974,
+          "iqr": [
+            1.016919642837923,
+            1.0533409480296974,
+            1.0720169272761564
+          ]
+        },
+        "local": {
+          "median": 1.0643544620992085,
+          "iqr": [
+            1.0483119269150072,
+            1.0643544620992085,
+            1.0849545084350065
+          ]
+        },
+        "plan": {
+          "median": 1.025218678508949,
+          "iqr": [
+            1.0002784048020885,
+            1.025218678508949,
+            1.044669601260842
+          ]
+        },
+        "wide-plan": {
+          "median": 1.0267038660821044,
+          "iqr": [
+            0.9976635286817633,
+            1.0267038660821044,
+            1.0520149044751
+          ]
+        },
+        "plan-local": {
+          "median": 1.029922699692461,
+          "iqr": [
+            1.0153863726388241,
+            1.029922699692461,
+            1.0575157234723995
+          ]
+        },
+        "wide-plan-local": {
+          "median": 1.0230494443184395,
+          "iqr": [
+            0.9989144734774223,
+            1.0230494443184395,
+            1.0454685769936602
+          ]
+        }
+      },
+      "rounds": 64
+    }
+  ]
+}

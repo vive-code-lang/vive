@@ -1,0 +1,370 @@
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index 344e82729..887d684a3 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -284,24 +284,6 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+     return i < s->cap && s->used[i];
+ }
+ 
+-/* Return the first occupied index in [start, limit), or the caller's limit.
+-   The occupancy bytes are 0 or 1, separate from the element storage. */
+-static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
+-    uint64_t end = limit < s->cap ? limit : s->cap;
+-    if (start >= end) return limit;
+-    if (s->used[start]) return start;
+-#ifdef VV_LITTLE_WORD
+-    while (end - start >= sizeof(uint64_t)) {
+-        uint64_t word;
+-        memcpy(&word, s->used + start, sizeof(word));
+-        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
+-        start += sizeof(word);
+-    }
+-#endif
+-    while (start < end && !s->used[start]) ++start;
+-    return start < end ? start : limit;
+-}
+-
+ static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+     return i < s->cap && !s->used[i];
+ }
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+new file mode 100644
+index 000000000..a61f67cad
+--- /dev/null
++++ b/core/std/byte_copy.vive
+@@ -0,0 +1,25 @@
++import byte_io.vive
++
++private map byte_copy_bulk u8 u8 word_identity
++
++# Copy into the destination prefix. A short destination keeps every byte.
++proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
++  locals size:word value:word
++  bytes.len size src
++  eq size 8 -> word check_four
++check_four:
++  eq size 4 -> half bulk
++word:
++  bytes.read value src 0 u64le ?
++  bytes.write dst 0 u64le value ?
++  set count 8
++  return ok
++half:
++  bytes.read value src 0 u32le ?
++  bytes.write dst 0 u32le value ?
++  set count 4
++  return ok
++bulk:
++  call byte_copy_bulk src dst count ?
++  return ok
++end
+diff --git a/ports/ffmpeg/bsf/h264_annexb/annexb_vive.h b/ports/ffmpeg/bsf/h264_annexb/annexb_vive.h
+index cbc065012..c74097b46 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/annexb_vive.h
++++ b/ports/ffmpeg/bsf/h264_annexb/annexb_vive.h
+@@ -22,9 +22,7 @@ bool ff_vive_annexb_render(uint64_t, uint64_t *);
+ bool ff_vive_annexb_save(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ bool ff_vive_annexb_unref(uint64_t);
+ bool ff_vive_annexb_warn(uint64_t, uint64_t);
+-#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+-bool vive_annexb_plan(const uint8_t *src, size_t size, uint64_t width, uint64_t job, uint64_t state,
+-                      uint64_t sps, uint64_t pps, uint64_t *changed, uint64_t *total);
++bool vive_annexb_cache(const uint8_t *src, size_t size, uint64_t width, uint64_t job, uint64_t *saved);
+ bool vive_annexb_close(uint64_t ctx, uint64_t *done);
+ bool vive_annexb_config(const uint8_t *src, size_t size, uint64_t job,
+                         uint64_t *width, uint64_t *split, uint64_t *total, uint64_t *status);
+@@ -38,4 +36,3 @@ bool vive_annexb_walk(const uint8_t *src, size_t size, const uint8_t *sps, size_
+                       uint64_t width, uint64_t initial, uint64_t emit, uint64_t job,
+                       uint64_t *written, uint64_t *final);
+ #endif
+-#endif
+diff --git a/ports/ffmpeg/bsf/h264_annexb/build.py b/ports/ffmpeg/bsf/h264_annexb/build.py
+index 7b9ee671d..69967213e 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/build.py
++++ b/ports/ffmpeg/bsf/h264_annexb/build.py
+@@ -1,22 +1,74 @@
+ """Build FFmpeg n8.1.1 with the stock or checked registered h264_mp4toannexb filter."""
++import argparse
++import os
+ from pathlib import Path
++import subprocess
+ import sys
+ 
+ HERE = Path(__file__).resolve().parent
+-sys.path.insert(0, str(HERE.parents[1]))
+-from bsf import annexb_build
++PORT = HERE.parents[1]
++sys.path.insert(0, str(PORT))
++from upstream.build import prepare
+ 
+-GROUPS = {"wire.vive": ("annexb_existing", "annexb_config", "annexb_config_unit", "annexb_plan", "annexb_walk"),
++GROUPS = {"wire.vive": ("annexb_existing", "annexb_config", "annexb_config_unit", "annexb_cache", "annexb_walk"),
+           "filter.vive": ("annexb_install", "annexb_filter", "annexb_close", "annexb_reset")}
+-FLAGS = ["--enable-demuxer=mov,h264,matroska", "--enable-parser=h264", "--enable-decoder=h264,wrapped_avframe,pcm_s16le",
+-         "--enable-bsf=h264_mp4toannexb,h264_metadata,extract_extradata",
+-         "--enable-muxer=h264,framecrc,framemd5,rawvideo,nut,mov,md5"]
++SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc",
++         "--disable-debug", "--disable-ffplay", "--enable-ffprobe", "--enable-ffmpeg",
++         "--enable-protocol=file,pipe", "--enable-demuxer=mov,h264,matroska", "--enable-parser=h264",
++         "--enable-decoder=h264,wrapped_avframe,pcm_s16le", "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le",
++         "--enable-bsf=h264_mp4toannexb,h264_metadata,extract_extradata", "--enable-muxer=h264,framecrc,framemd5,rawvideo,nut,mov,md5",
++         "--enable-filter=scale,format,anull,null"]
+ 
++def library(out, core, native, cc, cflags=()):
++    out.mkdir(exist_ok=True, parents=True)
++    objects = []
++    for file, names in GROUPS.items():
++        module = HERE / file
++        pairs = [arg for name in names for arg in (name, "vive_" + name)]
++        subprocess.run([native, "export-many", module, out, *pairs, "--trust-foreign-module", module], check=True)
++        for name in names:
++            unit = out / ("vive_" + name + ".c")
++            obj = unit.with_suffix(".o")
++            subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", core/"runtime",
++                            "-include", HERE/"annexb_vive.h", "-c", unit, "-o", obj], check=True)
++            objects.append(obj)
++    subprocess.run(["ar", "rcs", out/"libvive_h264_annexb.a", *objects], check=True)
+ 
+-def library(out, core, native, cc, cflags=(), local_exports=False):
+-    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, GROUPS,
+-                                "annexb_vive.h", "VIVE_ANNEXB_LOCAL")
+-
++def build(a):
++    out, core = a.out.resolve(), a.core.resolve()
++    out.mkdir(exist_ok=True, parents=True)
++    src, target = out / ("src-" + a.mode), out/a.mode
++    prepare(src, a.archive.resolve())
++    target.mkdir(exist_ok=True)
++    env = os.environ | {"GIT_CEILING_DIRECTORIES":str(out)}
++    san = SAN if a.sanitize else []
++    cflags, ldflags = list(san), list(san)
++    flags = [*FLAGS, "--cc=" + a.cc]
++    if a.mode == "vive":
++        link = out/"link"
++        library(link, core, a.native or core/".lake/build/bin/nativeC", a.cc, san)
++        patch = HERE/"ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        flags += ["--enable-version3", "--enable-libvive-h264-annexb"]
++        cflags += ["-I" + str(HERE)]
++        ldflags += ["-L" + str(link)]
++    if cflags:
++        flags.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        flags.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run([src/"configure", *flags], cwd=target, env=env, check=True)
++    subprocess.run(["make","-j" + str(a.jobs),"ffprobe","ffmpeg"], cwd=target, env=env, check=True)
+ 
+ if __name__ == "__main__":
+-    annexb_build.registered(annexb_build.options(HERE,__doc__), HERE, FLAGS, library)
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("mode", choices=("stock", "vive"))
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--archive", type=Path, required=True)
++    p.add_argument("--core", type=Path, default=PORT.parents[1]/"core")
++    p.add_argument("--native", type=Path)
++    p.add_argument("--cc", default="cc")
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("-j", dest="jobs", type=int, default=8)
++    build(p.parse_args())
+diff --git a/ports/ffmpeg/bsf/h264_annexb/h264_annexb_adapter.h b/ports/ffmpeg/bsf/h264_annexb/h264_annexb_adapter.h
+index dd9a7ffd0..033554e9f 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/h264_annexb_adapter.h
++++ b/ports/ffmpeg/bsf/h264_annexb/h264_annexb_adapter.h
+@@ -1,10 +1,6 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later
+  * FFmpeg h264_mp4toannexb.c, Copyright (c) 2007 Benoit Fouet. */
+-#ifdef VIVE_ANNEXB_LOCAL
+-#include VIVE_ANNEXB_LOCAL
+-#else
+ #include "annexb_vive.h"
+-#endif
+ 
+ typedef struct AnnexUpdate {
+     uint8_t *replacement;
+@@ -232,12 +228,10 @@ bool ff_vive_annexb_measure(uint64_t raw, uint64_t *size, uint64_t *rc)
+ {
+     AnnexJob *j = annex_job(raw);
+     H264BSFContext *s = j->ctx->priv_data;
+-    uint64_t changed, state;
++    uint64_t sets, state;
+     *size = 0;
+-    *rc = vive_annexb_plan(j->input->data, j->input->size, s->length_size, raw,
+-                           annex_state(s), s->sps_size, s->pps_size, &changed, size) &&
+-          (!changed || annex_walk(j, 0, size, &state)) &&
+-          *size <= INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE
++    *rc = vive_annexb_cache(j->input->data, j->input->size, s->length_size, raw, &sets) &&
++          annex_walk(j, 0, size, &state) && *size <= INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE
+           ? 0 : AVERROR_INVALIDDATA;
+     return true;
+ }
+diff --git a/ports/ffmpeg/bsf/h264_annexb/wire.vive b/ports/ffmpeg/bsf/h264_annexb/wire.vive
+index 91fa5fc34..270d3fa4c 100644
+--- a/ports/ffmpeg/bsf/h264_annexb/wire.vive
++++ b/ports/ffmpeg/bsf/h264_annexb/wire.vive
+@@ -1,10 +1,23 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavcodec/bsf/h264_mp4toannexb.c, Copyright (c) 2007 Benoit Fouet.
+-import ../nal_framing.vive
++import ../../../../core/std/byte_copy.vive
+ 
+ # Empty and already start-coded codec headers leave packets in pass-through mode.
+ proc annexb_existing in src:bytes existing?:word ok = existing err =
+-  call nal_start_coded src existing ?
++  locals n:word value:word tail:word
++  bytes.len n src
++  eq n 0 -> yes prefix
++prefix: lt n 3 -> no read
++read: bytes.read value src 0 u16be ?
++  eq value 0 -> third no
++third: bytes.load tail src 2 ?
++  eq tail 1 -> yes fourth
++fourth: lt n 4 -> no check
++check: bytes.read value src 0 u32be ?
++  eq value 1 -> yes no
++yes: set existing 1
++  return ok
++no: set existing 0
+   return ok
+ end
+ 
+@@ -32,7 +45,12 @@ end
+ private foreign trusted nounwind proc grow_config c ff_vive_annexb_grow in job:word at:word size:word used:word rc?:word ok = rc err =
+ 
+ proc annexb_config_unit in src:bytes dst:mutbytes used?:word ok = used err =
+-  call nal_copy_start4 src dst used ?
++  locals at:word prefix:word emit:word
++  set at 0
++  set prefix 4
++  set emit 1
++  call annexb_put src dst at prefix emit ?
++  set used at
+   return ok
+ end
+ 
+@@ -85,9 +103,21 @@ end
+ 
+ # The registry accepts all four AVC length widths, zero units and every header byte.
+ private proc annexb_span in src:bytes pos:word width:word body:word size:word kind:word second:word ok = err =
+-  locals n:word after:word
+-  call nal_length_span src pos width body size ?
++  locals n:word i:word d:word value:word after:word room:word
+   bytes.len n src
++  set i 0
++  set size 0
++prefix: eq i width -> header octet
++octet: add d pos i
++  bytes.load value src d ?
++  shl size size 8
++  add size size value
++  add i i 1
++  jump prefix
++header: add body pos width
++  le body n ?
++  sub room n body
++  le size room ?
+   set kind 0
+   set second 0
+   eq size 0 -> done type
+@@ -102,22 +132,9 @@ end
+ private foreign trusted nounwind proc save_set c ff_vive_annexb_save in job:word kind:word first:word at:word size:word ok = err =
+ private foreign trusted nounwind proc warn c ff_vive_annexb_warn in job:word kind:word ok = err =
+ 
+-# In-band parameter sets and the first output NAL carry a four-byte start code.
+-private proc annexb_prefix in kind:word at:word prefix:word ok = err =
+-  eq kind 7 -> four check_pps
+-check_pps: eq kind 8 -> four other
+-other: select.eq prefix at 0 4 3
+-  return ok
+-four: set prefix 4
+-  return ok
+-end
+-
+-# Scan and size together while no in-band parameter set has changed the
+-# per-packet cache. When a group changes, finish caching it and request a
+-# second size pass with the final SPS/PPS, including those later in the packet.
+-proc annexb_plan in src:bytes width:word job:word initial:word sps:word pps:word changed?:word total?:word ok = changed total err =
+-  locals n:word pos:word body:word size:word kind:word second:word first_s:word first_p:word
+-  locals state:word dirty:word at:word next?:word sets?:word note?:word flag:word add_s:word add_p:word prefix:word
++# Earlier valid SPS/PPS updates survive a later malformed NAL in the same packet.
++proc annexb_cache in src:bytes width:word job:word sets?:word ok = sets err =
++  locals n:word pos:word body:word size:word kind:word second:word first_s:word first_p:word count:word
+   bytes.len n src
+   set pos 0
+   set body 0
+@@ -126,41 +143,20 @@ proc annexb_plan in src:bytes width:word job:word initial:word sps:word pps:word
+   set second 0
+   set first_s 1
+   set first_p 1
+-  set state initial
+-  set dirty 0
+-  set prefix 0
+-  set at 0
++  set count 0
+ unit: call annexb_span src pos width body size kind second ?
+-  eq kind 7 -> save_s other
+-other: eq kind 8 -> save_p normal
+-save_s: call save_set job kind first_s body size ?
++  eq kind 7 -> sps other
++other: eq kind 8 -> pps next
++sps: call save_set job kind first_s body size ?
+   set first_s 0
+-  set dirty 1
+-  jump advance
+-save_p: call save_set job kind first_p body size ?
++  add count count 1
++  jump next
++pps: call save_set job kind first_p body size ?
+   set first_p 0
+-  set dirty 1
+-  jump advance
+-normal: eq dirty 0 -> size_test advance
+-size_test: eq size 0 -> advance measure
+-measure: call annexb_decide kind second state sps pps next sets note ?
+-  set state next
+-  and flag sets 1
+-  select.eq add_s flag 0 0 sps
+-  and flag sets 2
+-  select.eq add_p flag 0 0 pps
+-  add at at add_s
+-  add at at add_p
+-  call annexb_prefix kind at prefix ?
+-  add at at prefix
+-  add at at size
+-  drop next
+-  drop sets
+-  drop note
+-advance: add pos body size
++  add count count 1
++next: add pos body size
+   lt pos n -> unit done
+-done: set changed dirty
+-  set total at
++done: set sets count
+   return ok
+ end
+ 
+@@ -239,7 +235,6 @@ proc annexb_walk in src:bytes sps:bytes pps:bytes dst:mutbytes width:word initia
+   set second 0
+   set state initial
+   set zero 0
+-  set prefix 0
+   set at 0
+ unit: call annexb_span src pos width body size kind second ?
+   eq size 0 -> advance action
+@@ -254,8 +249,12 @@ write_s: call annexb_put sps dst at zero emit ?
+ insert_p: and flag sets 2
+   eq flag 0 -> code write_p
+ write_p: call annexb_put pps dst at zero emit ?
+-code: call annexb_prefix kind at prefix ?
+-  call annexb_put src[body,size] dst at prefix emit ?
++code: eq kind 7 -> four check_pps
++check_pps: eq kind 8 -> four other
++other: select.eq prefix at 0 4 3
++  jump write
++four: set prefix 4
++write: call annexb_put src[body,size] dst at prefix emit ?
+   drop next
+   drop sets
+   drop note
