@@ -1,0 +1,119 @@
+[
+  {
+    "name": "RFC9639-D1",
+    "stream_pos": 42,
+    "bytes": 15,
+    "header_bytes": 6,
+    "crc8": 191,
+    "crc16": 43674,
+    "file": "frame-000.bin"
+  },
+  {
+    "name": "silence-0",
+    "stream_pos": 8288,
+    "bytes": 14,
+    "header_bytes": 5,
+    "crc8": 214,
+    "crc16": 1638,
+    "file": "frame-001.bin"
+  },
+  {
+    "name": "silence-1",
+    "stream_pos": 8302,
+    "bytes": 14,
+    "header_bytes": 5,
+    "crc8": 209,
+    "crc16": 37139,
+    "file": "frame-002.bin"
+  },
+  {
+    "name": "silence-2",
+    "stream_pos": 8316,
+    "bytes": 14,
+    "header_bytes": 5,
+    "crc8": 216,
+    "crc16": 43145,
+    "file": "frame-003.bin"
+  },
+  {
+    "name": "silence-3",
+    "stream_pos": 8330,
+    "bytes": 15,
+    "header_bytes": 6,
+    "crc8": 244,
+    "crc16": 2956,
+    "file": "frame-004.bin"
+  },
+  {
+    "name": "tone-0",
+    "stream_pos": 8288,
+    "bytes": 3480,
+    "header_bytes": 5,
+    "crc8": 214,
+    "crc16": 17805,
+    "file": "frame-005.bin"
+  },
+  {
+    "name": "tone-1",
+    "stream_pos": 11768,
+    "bytes": 3016,
+    "header_bytes": 5,
+    "crc8": 209,
+    "crc16": 64835,
+    "file": "frame-006.bin"
+  },
+  {
+    "name": "tone-2",
+    "stream_pos": 14784,
+    "bytes": 3245,
+    "header_bytes": 5,
+    "crc8": 216,
+    "crc16": 60833,
+    "file": "frame-007.bin"
+  },
+  {
+    "name": "tone-3",
+    "stream_pos": 18029,
+    "bytes": 567,
+    "header_bytes": 6,
+    "crc8": 244,
+    "crc16": 19179,
+    "file": "frame-008.bin"
+  },
+  {
+    "name": "noise-0",
+    "stream_pos": 8288,
+    "bytes": 18442,
+    "header_bytes": 5,
+    "crc8": 214,
+    "crc16": 63712,
+    "file": "frame-009.bin"
+  },
+  {
+    "name": "noise-1",
+    "stream_pos": 26730,
+    "bytes": 19028,
+    "header_bytes": 5,
+    "crc8": 209,
+    "crc16": 44494,
+    "file": "frame-010.bin"
+  },
+  {
+    "name": "noise-2",
+    "stream_pos": 45758,
+    "bytes": 18442,
+    "header_bytes": 5,
+    "crc8": 216,
+    "crc16": 42463,
+    "file": "frame-011.bin"
+  },
+  {
+    "name": "noise-3",
+    "stream_pos": 64200,
+    "bytes": 783,
+    "header_bytes": 6,
+    "crc8": 244,
+    "crc16": 63420,
+    "file": "frame-012.bin"
+  }
+]

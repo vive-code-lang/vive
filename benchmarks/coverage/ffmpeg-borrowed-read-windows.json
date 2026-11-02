@@ -1,0 +1,56 @@
+[
+  {
+    "id": "ffmpeg-flac-borrowed-crc-instructions",
+    "source": "benchmarks/studies/ffmpeg/borrowed_read_windows/run.py",
+    "title": "Marked FLAC CRC8 and CRC16 over borrowed packet windows",
+    "metrics": [
+      "guest instructions per marked call",
+      "complete returned values",
+      "linked program bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/borrowed_read_windows/original.json.gz",
+      "benchmarks/studies/ffmpeg/borrowed_read_windows/crc/inputs.json",
+      "benchmarks/studies/ffmpeg/borrowed_read_windows/crc/profile.c",
+      "6fb2a1b0f:core/Vive/Values/Optimize/ReadWindows.lean",
+      "benchmarks/studies/ffmpeg/borrowed_read_windows/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Count only the original profile_region over a complete checked CRC result. Default measures CRC16 for the twelve original encoded packets with the table and corrected Vive Rust issuers, Rust and Clang++. Full selects 80 original observations over both CRCs, the RFC 9639 D.1 frame, both x86 ISA targets and all ten treatments.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/borrowed_read_windows/run.py",
+        "crc"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-borrowed-header-instructions",
+    "source": "benchmarks/studies/ffmpeg/borrowed_read_windows/run.py",
+    "title": "Marked APNG control, MOV sample-to-chunk and OpusHead borrowed reads",
+    "metrics": [
+      "guest instructions per marked call",
+      "complete returned values",
+      "linked program bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/borrowed_read_windows/original.json.gz",
+      "benchmarks/studies/ffmpeg/borrowed_read_windows/headers/inputs.json",
+      "benchmarks/studies/ffmpeg/borrowed_read_windows/headers/profile.c",
+      "6fb2a1b0f:core/Vive/Values/Optimize/ReadWindows.lean",
+      "benchmarks/studies/ffmpeg/borrowed_read_windows/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Count the original profile_region and verify the returned fields and untouched output words. Default measures the four original MOV stsc entries with the parent, corrected, Rust and Clang++ actors. Full selects 42 original observations across three headers, seven treatments and both x86 ISA targets.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/borrowed_read_windows/run.py",
+        "headers"
+      ]
+    }
+  }
+]
