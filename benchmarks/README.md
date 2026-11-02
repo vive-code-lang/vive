@@ -2,47 +2,54 @@
 
 Run one procedure or a short recorded call sequence against its Clang C++ and Rust controls. Each case owns its input history, independent expected outputs, refusal checks and unit of work. Browse by component. [Core](cases/core/) · [Standard library](cases/stdlib/) · [Ports](cases/ports/) · [Surface](cases/surface/)
 
-Use `coverage` to find the benchmark behind an earlier performance result. The registry distinguishes native call timing from compiler, allocation, instruction, artifact, authoring and application studies. Each record gives the original source, the observation boundary and its runnable cases or study. The [history inventory](HISTORY.md) describes how the repository and retained development branches were searched.
+## Run a native case
 
-    ./benchmarks/bench list
-    ./benchmarks/bench coverage --area stdlib --details
-    ./benchmarks/bench coverage hash-clear
-    ./benchmarks/bench list 'hash-clear-*'
-    ./benchmarks/bench run --area stdlib --representative --quick
-    ./benchmarks/bench study
-    ./benchmarks/bench study runtime-set-heap --help
-    ./benchmarks/bench run compact-mixed --out .research-cache/microbench/compact
+The default run compares the checked-out Vive compiler with Clang C++ and Rust. Run `./benchmarks/bench list` for all case IDs. To narrow the run, list a case family, time one shape, or select the first shape of each kernel in a component.
+
+    ./benchmarks/bench list 'compact-*'
+    ./benchmarks/bench run compact-mixed --quick --out .research-cache/microbench/compact
     ./benchmarks/bench diagnose compact-mixed --out .research-cache/microbench/compact
+    ./benchmarks/bench run --area stdlib --representative --quick
 
-The runner needs Python 3.11+, the repository's Lean/Lake toolchain, Clang, clang++ and rustc. It builds the Core compiler using Lake on `PATH` or the matching toolchain in the repository's `.research-cache/toolchains/`. Set `--lake /path/to/lake` for another installation. `--cc`, `--cxx` and `--rustc` select native compilers. The default artifact directory is timestamped under `.research-cache/microbench/`.
-
-The [historical performance comparison](results/2026-11-02-history/README.md) runs 1,633 inputs from 445 native kernels on M5 Max and Xeon. It includes the full pre/post, Clang C++ and Rust cohorts, generated-code experiments and source-backed studies of the original product, allocation, compiler and authoring costs.
-
-The [Core unification study](results/2026-11-02-unification/README.md) compares 13 historical workloads on Apple M5 Max and Intel Xeon, with raw paired samples, controlled diagnostic variants and reproduction commands.
+The native runner uses the Python 3.11+ standard library, the repository's Lean/Lake toolchain, Clang, clang++ and rustc. Use a full suite checkout for the entire catalog. Cases import sources from Core, Surface and ports. If a sparse suite checkout omits a tracked input, run `git sparse-checkout disable` in that worktree. The runner builds Core using Lake on `PATH` or the matching toolchain in `.research-cache/toolchains/`. Use `--lake /path/to/lake` to select Lean while keeping the system Clang on `PATH`. `--cc`, `--cxx` and `--rustc` select native compilers. The default artifact directory is timestamped under `.research-cache/microbench/`.
 
 ## Compare two compiler revisions
 
-Use separate compiler checkouts and one checkout of the benchmark suite. For the unification study the before revision is the parent of the first shared-IR change. The after revision is the published compiler after the whole-tree audit.
+Use one suite checkout and the two compiler revisions used in the historical performance comparison. If the clone is shallow, fetch those revisions before creating the worktrees.
 
     git worktree add --detach ../worktrees/vive-before b5df8260c36f9208b1617c1a51c9fc84aace0bed
-    git worktree add --detach ../worktrees/vive-after 36e7c6ace874c240f31e1272ac0de68084c01165
-    ./benchmarks/bench run --before ../worktrees/vive-before --after ../worktrees/vive-after \
-        --out .research-cache/microbench/comparison
+    git worktree add --detach ../worktrees/vive-after c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd
+    ./benchmarks/bench prepare compact-mixed --before ../worktrees/vive-before \
+        --after ../worktrees/vive-after --out /tmp/vive-inputs
 
 Both compilers receive the same benchmark procedure and transitive source from the suite checkout. The older compiler reads its storage directive through a small import wrapper when required. Each generated unit links with the runtime from its own compiler revision. Native compiler flags, inputs, driver and clock are common to the arms.
 
-For another CPU, `prepare` saves generated C, runtime sources, controls, driver sources and the case manifest. Copy that directory to the target and run the same suite revision. Only Python and the native C++/Rust toolchains are needed on that target.
+The prepared directory contains generated C, runtime sources, controls, driver sources and the case manifest. To measure another CPU, copy the directory there and use the same suite revision. The target needs Python and the native toolchains. Run the same built libraries with two seeds, compare their paired ratios and inspect the generated code.
 
-    ./benchmarks/bench prepare --before ../worktrees/vive-before --after ../worktrees/vive-after --out /tmp/vive-inputs
-    ./benchmarks/bench run --prepared /tmp/vive-inputs --out /tmp/vive-run --cpu 4
-    ./benchmarks/bench run png-paeth --built /tmp/vive-run --out /tmp/vive-repeat --seed 71 --blocks 24
-    ./benchmarks/bench report /tmp/vive-repeat/results.json
-    ./benchmarks/bench report /tmp/vive-repeat/results.json 'png-*' --rank before --limit 5
-    ./benchmarks/bench compare /tmp/vive-run/results.json /tmp/vive-repeat/results.json \
-        --baseline before --case 'png-*' --status slower --minimum-effect 0.05
-    ./benchmarks/bench replay png-up --built /tmp/vive-run --arm rust --calls 8 --seed 71
+    ./benchmarks/bench check --prepared /tmp/vive-inputs --out /tmp/vive-built
+    ./benchmarks/bench run --built /tmp/vive-built --out /tmp/vive-run-a --quick --seed 71
+    ./benchmarks/bench run --built /tmp/vive-built --out /tmp/vive-run-b --quick --seed 72
+    ./benchmarks/bench report /tmp/vive-run-a/results.json --rank before --limit 5
+    ./benchmarks/bench compare /tmp/vive-run-a/results.json /tmp/vive-run-b/results.json --baseline before
+    ./benchmarks/bench replay compact-mixed --built /tmp/vive-built --arm rust --calls 8 --seed 71
+    ./benchmarks/bench diagnose compact-mixed --out /tmp/vive-built
+
+The report shows all four arms. Use `--baseline cpp` or `--baseline rust` with `compare` to inspect either control. Omit `compact-mixed` from `prepare` to freeze the entire catalog.
+
+On an Intel Xeon Platinum 8573C, the 2,092-case public checkout at `0a4ac8a31` took 2.35 s to prepare with both Vive compilers already built, 40.02 s to compile and check all four arms, 43.59 s to run four blocks at 0.15 ms, and 0.10 s to report. That short run qualifies the full workflow. Use the two-seed M5 Max and Xeon cohorts for performance comparisons. [Historical performance comparison](results/2026-11-02-history/README.md) · [Core unification study](results/2026-11-02-unification/README.md)
 
 `--cpu` pins native samples on Linux. On macOS the scheduler selects the CPU. Use a quiet machine for measurements. `check` executes the complete correctness preflight and compares the checksum of one actual call across arms. It saves the witnesses and failures in `verification.json`. Use `--quick` for eight paired blocks with a one-millisecond target, and `--representative` for the first input shape of each selected kernel. Omitting the latter runs every selected shape. Quoted case patterns and repeated `--area` arguments work across list, prepare, check and run.
+
+## Run a historical study
+
+Use `coverage` to find the benchmark behind an earlier performance result. Its `cases` are native comparison IDs. Its `workloads` are names within a particular study, such as registered FFmpeg jobs and held instruction-count regions. Each record names its original source, what the observer measures, and its runnable cases or bounded study. This example measures owned-set allocations using the compiled Core checkout from the comparison above. [History inventory](HISTORY.md)
+
+    ./benchmarks/bench coverage runtime-set-heap
+    ./benchmarks/bench study --area runtime
+    ./benchmarks/bench study runtime-set-heap --help
+    ./benchmarks/bench study runtime-set-heap -- --core ../worktrees/vive-after/core --out /tmp/vive-set-heap
+
+Registered application studies run the real program or its public API. Their guides name the pinned upstream sources, preparation steps and workload selectors. [FFmpeg product studies](studies/ffmpeg/README.md) · [DefraDB product studies](studies/defradb/README.md)
 
 ## What the timer measures
 
@@ -52,12 +59,12 @@ Calibration grows the common batch until the fastest arm reaches the target, the
 
 Each block uses the same input seed and batch size for every implementation. Shuffled cyclic orders balance each arm's position across complete cycles. The report gives median nanoseconds per declared unit and the median of the **within-block** after/before, after/C++ and after/Rust time ratios. A ratio above one means the after arm took longer. The interval is a conservative two-sided 95% order-statistic interval for the median paired ratio. Fewer than six blocks yield no finite interval. Completed cases are checkpointed in `samples/`. Raw samples, order, seed, checksums, calibration, call counts, toolchains, CPU and Git revisions are in `results.json`. The `report` command also reads gzipped result files.
 
-`diagnose` saves disassembly for each arm and unified diffs of the generated C and assembly. The build directory retains the C, objects, compiler commands and native driver. Replay a failing input using the driver command printed by the runner. Pass zero calls to exercise only the correctness checks. Comparing the disassembly and repeating a cohort with a new seed helps separate compiler changes, baseline differences and timing noise.
+`diagnose` uses llvm-objdump or objdump to save each arm's disassembly and diffs of the generated C and assembly in the build directory under `diagnostics/<case>/`. The build directory retains the C, objects, compiler commands and native driver. Replay a failing input using the driver command printed by the runner. Pass zero calls to exercise only the correctness checks. Comparing the disassembly and repeating a cohort with a new seed helps separate compiler changes, baseline differences and timing noise.
 
 To test a specific explanation, compile a diagnostic shared library that exports the same Vive entry point. Add it to a paired run on the existing inputs. Each variant goes through the same full-output and refusal checks as the stock arms.
 
-    ./benchmarks/bench run png-up --built /tmp/vive-run --out /tmp/vive-fusion \
-        --variant fused /tmp/fused.so --blocks 24
+    ./benchmarks/bench run compact-mixed --built /tmp/vive-built --out /tmp/vive-candidate \
+        --variant candidate /tmp/candidate.so --blocks 24
 
 The result records the runner revision as well as the source revision used to prepare the portable inputs. A dirty source checkout is marked in the manifest because cases can import Core or port files from outside their own directories.
 
@@ -71,7 +78,7 @@ Place a new case beside related cases. Its unique leaf directory name is the ker
 
 The workload implements `bench::exercise`, validates complete results and relevant refusals, then times the declared operation. Cases that isolate an inner operation use the original marker boundary and may set `max_calls` per shape. A history record can name native `cases`, a bounded `replay` command, and the original full `command`. The scope explains what is measured live and which observations are read from archived evidence.
 
-    make test-bench-unit
-    ./benchmarks/bench check
+    make test-bench-unit PYTHON=python3
+    ./benchmarks/bench check compact-mixed
 
-The unit tests exercise sampling and paired statistics. The native checks exercise the selected Vive procedure, both language controls and their actual ABI.
+The fast module tests exercise catalog selection, sampling, paired statistics and study observers. The native check builds and calls the selected Vive procedure and both language controls through their actual ABI.
