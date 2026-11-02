@@ -3023,7 +3023,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-products.json.gz"
     ],
-    "scope": "The original sealed decoder clients consume 12 packets of the alpha, EA and Casino films. Instruction addresses are counted within the actual scalar/SSE2 ELF symbol bounds. Both restored SDKs and public source products qualify complete pixels and callback counts against a separately traced film.",
+    "scope": "The bounded comparison profiles the original and selected scalar diagonal callbacks over 12 alpha-film packets. The full profile also covers EA and Casino, SSE2, all public source programs and both restored SDKs. It checks complete pixels and callback counts against a separately traced film and counts instructions within each actual ELF symbol.",
     "replay": {
       "cwd": ".",
       "argv": [

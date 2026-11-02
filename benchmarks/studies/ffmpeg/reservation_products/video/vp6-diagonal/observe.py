@@ -30,16 +30,24 @@ def subjects(args):
         arms = {arm: products/arm/'dsp' for arm in study.manifest['arms']}
         return [(mode, mode, BLOCKS, arms) for mode in ('default', 'scalar')]
     films = ('alpha', 'ea-second', 'casino-avi') if args.mode == 'instructions' else ('alpha', 'ea-second')
+    origins = ('git', 'official')
+    dispatches = ('default', 'scalar')
+    public_arms = study.manifest['arms']
+    if args.mode == 'instructions' and not args.all_profiles:
+        films = ('alpha',)
+        origins = ('git',)
+        dispatches = ('scalar',)
+        public_arms = ('previous', 'after')
     if args.original:
         directory, client = ('products', 'sealed') if args.mode == 'instructions' else ('clock', 'decoder')
         return [(f'{origin}-{mode}-{film}', mode, args.original/'tapes'/origin/(film+'-file.pkt'),
                  {arm: args.original/directory/origin/arm/client for arm in ('prior', 'checked')})
-                for origin in ('git', 'official') for mode in ('default', 'scalar') for film in films]
+                for origin in origins for mode in dispatches for film in films]
     inputs = {n: Path(v).resolve() for n, v in (e.split('=', 1) for e in args.input)}
     client = 'archive_profile' if args.mode == 'instructions' else 'archive_clock'
-    programs = {arm: products/arm/client for arm in study.manifest['arms']}
+    programs = {arm: products/arm/client for arm in public_arms}
     return [('public-'+mode+'-'+film, mode, inputs[film], programs)
-            for mode in ('default', 'scalar') for film in films]
+            for mode in dispatches for film in films]
 
 
 def command(args, program, dispatch, data, action, profiler=()):
@@ -186,6 +194,8 @@ def main():
     p.add_argument('--input', action='append', default=[], metavar='FILM=PACKET_TAPE',
                    help='rebuild the original clients on public source products and decode these tapes')
     p.add_argument('--frames', type=int, default=12)
+    p.add_argument('--all-profiles', action='store_true',
+                   help='profile all three original decoder films, both dispatch modes and every product')
     p.add_argument('--expected-calls', type=Path, help='capture.json from the same frame prefixes')
     p.add_argument('--cpu', type=int, required=True)
     p.add_argument('--rounds', type=int, default=8)
