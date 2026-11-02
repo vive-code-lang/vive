@@ -1,0 +1,74 @@
+[
+  {
+    "id": "stdlib-deque-exact-reserve-clock",
+    "source": "core/bench/deque-exact/results/elapsed.tsv",
+    "title": "Exact VecDeque reserve and geometric growth clocks",
+    "metrics": [
+      "prepared reserve or end-cycle nanoseconds",
+      "whole-child pilot calibration",
+      "paired median and quartiles",
+      "CPU/wall and sibling ticks",
+      "complete capacity and resident checks",
+      "mandatory owner release and refusal"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ring_reserve_clocks/history.json.gz",
+      "benchmarks/studies/stdlib/ring_reserve_clocks/README.md",
+      "core/bench/deque-exact/perf.py",
+      "core/bench/deque-exact/cost.c",
+      "core/bench/deque-exact/cost.rs",
+      "benchmarks/studies/stdlib/map_mutation/source/fresh-elapsed.py",
+      "benchmarks/studies/stdlib/ring_reserve_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/ring_reserve_clocks/measurements-linux.json.gz"
+    ],
+    "scope": "The historical 84-cell, two-layout prepared ring clock compares selected, geometric, previous and Rust programs on seven operations. Shipping cohorts use the checked before/after issuers and the original Rust VecDeque control. The ordinary selection runs a wrapped word growth and an owning half-ring growth.",
+    "requires": "Linux x86-64, a quiet SMT pair, Clang 18, Rust 1.88 and Lean 4.19 with the source-pinned Core issuers, or their prepared products. The archival regrade uses Python.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/ring_reserve_clocks/run.py",
+        "exact"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-occupied-run-reserve-clock",
+    "source": "core/bench/sparse-run/results/elapsed.tsv",
+    "title": "Occupied-run deque reserve and prior exact growth clocks",
+    "metrics": [
+      "prepared reserve or end-cycle nanoseconds",
+      "whole-child pilot calibration",
+      "paired median and quartiles",
+      "CPU/wall and sibling ticks",
+      "complete capacity and resident checks",
+      "mandatory owner release and refusal"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ring_reserve_clocks/history.json.gz",
+      "benchmarks/studies/stdlib/ring_reserve_clocks/README.md",
+      "core/bench/deque-exact/perf.py",
+      "core/bench/deque-exact/cost.c",
+      "core/bench/deque-exact/cost.rs",
+      "benchmarks/studies/stdlib/map_mutation/source/fresh-elapsed.py",
+      "benchmarks/studies/stdlib/ring_reserve_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/ring_reserve_clocks/measurements-linux.json.gz"
+    ],
+    "scope": "The historical 84-cell, two-layout prepared ring clock compares selected, geometric, previous and Rust programs on seven operations. Shipping cohorts use the checked before/after issuers and the original Rust VecDeque control. The ordinary selection runs a wrapped word growth and an owning half-ring growth.",
+    "requires": "Linux x86-64, a quiet SMT pair, Clang 18, Rust 1.88 and Lean 4.19 with the source-pinned Core issuers, or their prepared products. The archival regrade uses Python.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/ring_reserve_clocks/run.py",
+        "sparse"
+      ]
+    }
+  }
+]
