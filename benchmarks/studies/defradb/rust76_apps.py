@@ -10,13 +10,25 @@ import sys
 import tempfile
 import time
 
-from benchmarks.studies.defradb.common import PIN
-from benchmarks.studies.stdlib.utf8_marked.prepare import archive
+from benchmarks.studies.defradb.common import PIN, ROOT
+from benchmarks.toolchain_sources import archive
 
 VIVE_PIN = "c76bca19f514173bc23c586e69dd2cda792f1247"
 RUST_REMOTE = "https://github.com/sourcenetwork/defradb.rs.git"
 BUILD = ["build", "--locked", "--profile", "super-dev", "-p", "cli", "--bin", "defra"]
 ROLES = ("original", "candidate")
+
+
+def add_build_options(parser):
+    parser.add_argument("--repo", type=Path, default=ROOT, help="Vive Git checkout containing the public c76 source")
+    parser.add_argument("--cache", type=Path, default=Path(os.getenv(
+        "VIVE_RUST76_REPLICATION_CACHE", ROOT / ".research-cache/benchmarks/rust76-replication")))
+    parser.add_argument("--rust-repo", type=Path, help="reuse a Git checkout of sourcenetwork/defradb.rs")
+    parser.add_argument("--native-rust", type=Path, help="reuse nativeRust built at the recorded Vive revision")
+    parser.add_argument("--lake", default=os.environ.get("LAKE", "lake"))
+    parser.add_argument("--cargo", default=os.environ.get("CARGO", "cargo"))
+    parser.add_argument("--cargo-target", type=Path, help="reuse a dedicated Cargo target directory for both builds")
+    parser.add_argument("--prepare-only", action="store_true", help="build and identify the two complete CLI programs")
 
 
 def build(command, **kwargs):

@@ -59,7 +59,15 @@ Eight studies cover operations outside an isolated native call. They measure Cor
 ./benchmarks/bench study ffmpeg-sobel-fma-graph-clock -- --help
 ```
 
-These entries have separate preparation requirements. The compiler and application studies can build pinned SDKs, native libraries or complete servers on their first invocation. See the [range planner](studies/core/range_planning/README.md), [scalar slice copies](studies/stdlib/scalar_slice_copy/README.md), [Sobel graph](studies/ffmpeg/sobel_graphs/README.md), [DefraDB query node](studies/defradb/query_node_linker/README.md) and [replication check](studies/defradb/rust76_replication/README.md) for source preparation and optional observers. Use `study ID -- --help` for that entry's cache and artifact options.
+The Sobel shipping comparison runs on Linux x86-64 with AVX-512. The two whole-server DefraDB entries share a persistent cache of stock and substituted CLIs built from pinned source. Prepare the pair once, then reuse it for both operations.
+
+```sh
+./benchmarks/bench study defradb-rust76-http-replication -- --prepare-only --cache /tmp/vive-db-apps
+./benchmarks/bench study defradb-index-materialization -- --cache /tmp/vive-db-apps
+./benchmarks/bench study defradb-rust76-http-replication -- --cache /tmp/vive-db-apps
+```
+
+Pass `--original /path/to/defra` to measure the index operation with a single existing Rust76 CLI. These entries have separate preparation requirements. The compiler and application studies can build pinned SDKs, native libraries or complete servers on their first invocation. See the [range planner](studies/core/range_planning/README.md), [scalar slice copies](studies/stdlib/scalar_slice_copy/README.md), [Sobel graph](studies/ffmpeg/sobel_graphs/README.md), [DefraDB query node](studies/defradb/query_node_linker/README.md) and [replication check](studies/defradb/rust76_replication/README.md) for source preparation and optional observers. Use `study ID -- --help` for that entry's cache and artifact options.
 
 ## Maintain the suite
 

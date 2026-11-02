@@ -174,11 +174,11 @@ area = "defradb"
 id = "defradb-index-materialization"
 purpose = "Create a persistent index over stored documents, then check query results and index use after reopening."
 cwd = "."
-argv = ["python3", "benchmarks/studies/defradb/run.py", "index-materialization", "--fetch-products"]
+argv = ["python3", "benchmarks/studies/defradb/index_materialization.py"]
 
 [[study]]
 area = "defradb"
 id = "defradb-rust76-http-replication"
-purpose = "Application smoke: check documents and replica state in four stock and substituted writer/replica pairings."
+purpose = "Check documents and replica state in four stock and substituted writer/replica pairings as an application smoke test."
 cwd = "."
 argv = ["python3", "benchmarks/studies/defradb/rust76_replication/run.py"]
