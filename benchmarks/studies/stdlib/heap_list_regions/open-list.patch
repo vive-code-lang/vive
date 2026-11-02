@@ -1,0 +1,30 @@
+diff --git a/core/std/linked_list.vive b/core/std/linked_list.vive
+index 9c27d8ca2..9e3e15e68 100644
+--- a/core/std/linked_list.vive
++++ b/core/std/linked_list.vive
+@@ -34,14 +34,22 @@ end
+ # Pop in logical list order so owning elements are released in that order.
+ # The list keeps its existing arena and free slots for subsequent pushes.
+ proc list_clear<T> in list:LinkedList<T> ok = err =
+-  locals item:T
++  locals entries:slots<T> links:owner first:word last:word top:word free:word node:word right:word item:T
++  unpack list entries links first last top free
+ next:
+-  call list_pop_front<T> list item -> release done
+-release:
++  eq first 0 -> done remove
++remove:
++  set node first
++  set right 0
++  call list_extract<T> entries links first last free node right item else failed
+   drop item
+   jump next
+ done:
++  pack list entries links first last top free
+   return ok
++failed:
++  pack list entries links first last top free
++  return err
+ end
+ 
+ proc list_drop<T> in list:LinkedList<T> ok - err -

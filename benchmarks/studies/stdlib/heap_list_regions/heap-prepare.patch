@@ -1,0 +1,11 @@
+--- a/core/bench/heap-storage/profile_iterator.py
++++ b/core/bench/heap-storage/profile_iterator.py
+@@ -17,6 +17,8 @@
+     flags=['-std=c11','-O3','-march=x86-64-v3','-I',issuer/'runtime']
+     run([cc,*flags,HERE/'iterator_cost.c',unit,'-o',out/'vive'])
+     run([cc,*flags,'-DHEAP_STOCK',HERE/'iterator_cost.c',out/'stock.a','-lpthread','-ldl','-lm','-o',out/'rust'])
++    if os.environ.get("VIVE_PREPARE_REGIONS"):
++        return
+     mixed=0xE4E4E4E4E4E4E4E4
+     rows=[]
+     for label,n,plan,fork,rank in [

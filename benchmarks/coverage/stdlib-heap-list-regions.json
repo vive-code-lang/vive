@@ -1,0 +1,86 @@
+[
+  {
+    "id": "stdlib-heap-iterator-lifecycle-instructions",
+    "source": "08bf8fe419754ad44b65d09c13ecca04a1e396d8:core/bench/heap-storage/profile_iterator.py",
+    "title": "Owning heap construction, cloned iteration and destruction",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned owner/result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_list_regions/README.md",
+      "benchmarks/studies/stdlib/heap_list_regions/original.json.gz",
+      "benchmarks/studies/stdlib/heap_list_regions/original-traces.json.gz",
+      "benchmarks/studies/stdlib/heap_list_regions/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "empty",
+      "singleton",
+      "small",
+      "forward",
+      "back",
+      "mixed",
+      "post-exhaustion",
+      "large-mixed"
+    ],
+    "study": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/heap_list_regions/run.py",
+        "heap"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/heap_list_regions/run.py",
+        "heap"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-linked-list-clear-instructions",
+    "source": "1393dad82da947daaa75b95851200bd603b2685f:core/bench/linked-list/profile_clear.py",
+    "title": "Clearing a prepared owning linked list",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned owner/result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_list_regions/README.md",
+      "benchmarks/studies/stdlib/heap_list_regions/original.json.gz",
+      "benchmarks/studies/stdlib/heap_list_regions/original-traces.json.gz",
+      "benchmarks/studies/stdlib/heap_list_regions/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "0-0-0",
+      "1-0-0",
+      "9-1-0",
+      "9-1-1",
+      "255-0-0",
+      "255-1-1",
+      "1023-0-0",
+      "1023-1-1"
+    ],
+    "study": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/heap_list_regions/run.py",
+        "list"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/heap_list_regions/run.py",
+        "list"
+      ]
+    }
+  }
+]
