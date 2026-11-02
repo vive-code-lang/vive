@@ -61,4 +61,8 @@ def providerHeader? (symbol : String) (providers : List (String × List Foreign.
   let declarations := records.map fun (name,params) => foreignPrototype name params
   return providerHeaderStart symbol ++ includes ++ String.intercalate "\n" declarations ++ "\n"
 
+/-- Local worker names leave the external provider visible. -/
+def foreignLocalPrefix (symbol : String) : String :=
+  if symbol.startsWith "a" then "b" else "a"
+
 end Vive.Core.Native

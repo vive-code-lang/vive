@@ -12,8 +12,9 @@ def source(padded):
     field = ' pad:word' if padded else ''
     extra = ' pad' if padded else ''
     init = '  set pad 0\n' if padded else ''
+    # The provider name also occurs as a worker parameter.
     return f"""record Box value:word{field}
-private foreign trusted nounwind proc adjust c host_adjust in x:word out?:word ok = out err =
+private foreign trusted nounwind proc adjust c a0 in x:word out?:word ok = out err =
 proc work in x:word out?:word ok = out err =
   locals box:Box value:word{field}
   sar value x 1 8
@@ -45,7 +46,7 @@ def check():
         (work / 'generated.h').write_bytes(unit.stdout)
         host = work / 'host.c'
         host.write_text("""#include "generated.h"
-bool host_adjust(uint64_t x, uint64_t *out) {
+bool a0(uint64_t x, uint64_t *out) {
     if (!x) return false;
     *out = x + 3;
     return true;
@@ -67,7 +68,7 @@ int main(void) {
         (work / 'generated.h').write_bytes(supplied.stdout)
         providers = work / 'providers.h'
         includes = '#include <stdint.h>\n#include <stdbool.h>\n'
-        providers.write_text(includes + 'bool host_adjust(uint64_t, uint64_t *);\n')
+        providers.write_text(includes + 'bool a0(uint64_t, uint64_t *);\n')
         host.write_text('#include "providers.h"\n' + host.read_text())
         subprocess.run([*cc, '-fno-inline', '-Werror=missing-prototypes', host, '-o', exe], check=True)
         subprocess.run([exe], check=True)
@@ -88,15 +89,15 @@ int main(void) {
         assert 'vv_local_6_vive_a_p_0' not in symbols and 'vv_local_10_vive_a_p_0_p_0' not in symbols
         probe = work / 'probe.c'
         probe.write_text('#include "providers.h"\n#include "generated.h"\n')
-        wrong = 'bool host_adjust(int64_t, uint64_t *);'
-        for prototype, diagnostic in [('', 'host_adjust'), (wrong, 'incompatible Vive provider host_adjust')]:
+        wrong = 'bool a0(int64_t, uint64_t *);'
+        for prototype, diagnostic in [('', 'a0'), (wrong, 'incompatible Vive provider a0')]:
             providers.write_text(includes + prototype + '\n')
             result = subprocess.run([*cc, '-c', probe, '-o', work / 'probe.o'], capture_output=True)
             assert result.returncode and diagnostic.encode() in result.stderr, result.stderr
         for options in ([], ['--host-prototypes'], ['--inline-root', 'vive_a_p_0']):
             refused(generate(*options, *first, '--from', *second[:3], '--trust-foreign-module', left), 'requires host trust')
 
-        right.write_text("""private foreign trusted nounwind proc take c host_adjust in out?:word ok out err -
+        right.write_text("""private foreign trusted nounwind proc take c a0 in out?:word ok out err -
 proc work in out?:word ok out err -
   call take out ?
   return ok
@@ -104,7 +105,7 @@ end
 """)
         assert generate(*second).returncode == 0
         refused(generate(*first, '--from', *second), 'incompatible declarations across exports')
-        right.write_text(right.read_text().replace('c host_adjust', 'c vive_a'))
+        right.write_text(right.read_text().replace('c a0', 'c vive_a'))
         assert generate(*second).returncode == 0
         refused(generate(*first, '--from', *second), 'conflicts with a local export')
     print('Embedded private layouts, signed shifts, providers, refusals and grant isolation passed.')

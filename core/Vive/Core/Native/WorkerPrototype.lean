@@ -10,12 +10,13 @@ open Target (clangX86Speed gccX86Speed)
 
 def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
     (inlineRoot : Bool := false) (outlineTargets : List String := []) : String :=
+  let binder := e.proc.decl.foreignSymbol.elim "a" foreignLocalPrefix
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     let ty := e.layout.ctype s.ty
     let readOnly := s.live && s.ty.isBorrowed && (!s.ty.isHostBorrow || e.valueInputs.contains i)
     let qualified := if !readOnly then ty else if ty.endsWith "*" then ty ++ " const" else "const " ++ ty
-    if e.valueInputs.contains i then qualified ++ " a" ++ toString i else
-      qualified ++ (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
+    let name := binder ++ toString i
+    qualified ++ (if e.valueInputs.contains i then " " else if s.ty.isByteView then " *" else " *restrict ") ++ name
   let qualifier := if e.proc.decl.cold then "static __attribute__((cold, noinline)) "
     else if outlined then "static __attribute__((noinline)) "
     else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
