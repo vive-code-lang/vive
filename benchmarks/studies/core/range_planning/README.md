@@ -84,3 +84,5 @@ Compare two prepared Core trees with the same fixtures. The pass clock starts af
 ```
 
 Repeat with a different seed. The short run uses eight balanced pairs per cell. Use `--full` for 32 pairs, `--case png-copy` to select the application control, and `--phase pass` or `--phase compiler` to isolate a clock. On Linux, `--cpu N` pins the measurement process and its children.
+
+The [M5 Max comparison](../../../results/2026-11-02-distance/README.md) retains both seeds, complete-export clocks and native qualification.
