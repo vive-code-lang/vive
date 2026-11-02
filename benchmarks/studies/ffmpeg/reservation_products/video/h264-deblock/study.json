@@ -1,0 +1,61 @@
+{
+  "id": "h264-deblock",
+  "title": "H.264 in-loop deblocking decisions and complete decoder",
+  "upstream": "FFmpeg 8.1.1",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "df007e0498ea54f2669e4973002d06f36df5e2b7",
+      "directory": "source",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/finite_fma.h",
+        "core/runtime/host_owned_storage.h",
+        "core/runtime/ieee.h",
+        "core/runtime/linear_byte_fold.h",
+        "core/runtime/public_ffi.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/vive_sha1_block.h",
+        "core/runtime/vive_sha256_block.h",
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/h264_deblock/edge.vive",
+        "ports/ffmpeg/h264_deblock/h264_deblock_adapter.h",
+        "ports/ffmpeg/h264_deblock/h264_deblock_fast_plan.c",
+        "ports/ffmpeg/h264_deblock/h264_deblock_vive.h",
+        "ports/ffmpeg/h264_deblock/motion.vive",
+        "ports/ffmpeg/h264_deblock/thresholds.vive",
+        "ports/ffmpeg/native_exports.py"
+      ]
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "packages": {
+    "h264_deblock": "CONFIG_LIBVIVE_H264_DEBLOCK"
+  },
+  "codec_objects": [
+    "h264_loopfilter"
+  ],
+  "clients": {
+    "registered": "registered.c",
+    "direct": "direct.inc"
+  },
+  "inputs": {
+    "edges-mba-cabac": "fixtures/mba-cabac.edges",
+    "edges-high422-10": "fixtures/high422-10.edges",
+    "edges-b-mp4": "fixtures/b-mp4.edges",
+    "edges-panasonic-10": "fixtures/panasonic-10.edges",
+    "edges-high422": "fixtures/high422.edges"
+  },
+  "scope": "Five real captured edge tapes exercise the six H264DSP edge helpers and motion/reference comparison. Every direct arm emits the full 1,628,672-byte response set. Three-frame registered, file and stdin jobs use eight original media regimes, with a file-only MP4 and the equivalent Annex B stream. Public before/after compile the uniquely matched pair-values source; the unchanged fast geometry export uses its retained C and original runtime header."
+}

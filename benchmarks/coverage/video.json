@@ -1600,5 +1600,37 @@
       ]
     },
     "scope": "The original FFmpeg parser probe clocks extraction and bit-length computation together on the same reusable workspace. The 24-byte, clean 8,192-byte and 40-escape 8,192-byte source packets exercise both padding modes. The original stock/scalar/packed products first compare full data, position and bit-count results, direct view refusals and denied position allocation."
+  },
+  {
+    "id": "ffmpeg-port-h264-deblock",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/h264-deblock/study.json",
+    "title": "H.264 in-loop deblocking decisions and complete decoder",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/h264-deblock/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/h264-deblock/fixture-provenance.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/h264-deblock/direct.inc"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-h264-deblock"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-h264-deblock"
+      ]
+    },
+    "scope": "Five real captured edge tapes exercise the six H264DSP edge helpers and motion/reference comparison. Every direct arm emits the full 1,628,672-byte response set. Three-frame registered, file and stdin jobs use eight original media regimes, with a file-only MP4 and the equivalent Annex B stream. Public before/after compile the uniquely matched pair-values source; the unchanged fast geometry export uses its retained C and original runtime header."
   }
 ]

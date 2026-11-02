@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Flipping the sign bit maps each signed 16-bit MV to monotonically ordered
+# words. An edge crosses the limit at four quarter-pixels or at two in fields.
+private proc h264_motion_distant in a:word b:word vertical:word result?:word ok = result err =
+  locals x:word y:word hi:word lo:word delta:word
+  and x a 65535
+  and y b 65535
+  xor x x 32768
+  xor y y 32768
+  select.lt hi x y y x
+  select.lt lo x y x y
+  sub delta hi lo
+  le 4 delta -> distant check_y
+check_y:
+  shr x a 16
+  shr y b 16
+  xor x x 32768
+  xor y y 32768
+  select.lt hi x y y x
+  select.lt lo x y x y
+  sub delta hi lo
+  select.le result vertical delta 1 0
+  return ok
+distant:
+  set result 1
+  return ok
+end
+
+proc h264_deblock_motion in refs:word current0:word adjacent0:word current1:word adjacent1:word bidir:word vertical:word strength?:word ok = strength err =
+  locals a:word b:word c:word d:word distant?:word
+  and a refs 255
+  shr b refs 8
+  and b b 255
+  eq a b -> matched different
+matched:
+  eq a 255 -> second first_mv
+first_mv:
+  call h264_motion_distant current0 adjacent0 vertical distant ?
+  eq distant 0 -> second different
+second:
+  eq bidir 0 -> same other
+other:
+  shr c refs 16
+  and c c 255
+  shr d refs 24
+  eq c d -> second_mv swapped
+second_mv:
+  set distant 0
+  call h264_motion_distant current1 adjacent1 vertical strength ?
+  eq strength 0 -> finished swap_after
+different:
+  eq bidir 0 -> distinct swapped
+swap_after:
+  drop strength
+swapped:
+  shr c refs 16
+  and c c 255
+  shr d refs 24
+  eq a d -> first_cross distinct
+first_cross:
+  eq c b -> crossed distinct
+crossed:
+  call h264_motion_distant current0 adjacent1 vertical strength ?
+  eq strength 0 -> last finished
+last:
+  drop strength
+  call h264_motion_distant current1 adjacent0 vertical strength ?
+  return ok
+same:
+  set strength 0
+  return ok
+distinct:
+  set strength 1
+finished:
+  return ok
+end
