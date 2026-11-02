@@ -33,10 +33,9 @@ Core comparison or a whole-agent efficiency result.
 Prioritize a careful review of nominal-domain-independent literal window
 positions. Fix their representability and evaluation/refusal obligations before
 freezing implementation tests. The optional read-only Opus max request timed
-out without a response; no external recommendation or signoff was received. No Core implementation or paired
-contract changes are part of this study. GitHub issue/comment URLs remain
-pending through the authorized Discord relay. Continue from `active_work` in
-`PROGRESS.json` after a crash.
+out without a response. [Issue #72](https://github.com/vive-code-lang/vive/issues/72)
+tracks the literal-position study. Continue from `active_work` in `PROGRESS.json`
+and the [GitHub handoff](#issue-intake-and-recovery).
 
 ## Qualified normal read-only byte connector
 
@@ -69,8 +68,7 @@ annotations and domain-independent literal window positions, compare Core
 controls, and admit only independently qualified changes. These are research
 leads, not adopted syntax. General mutable/escaping views, resource/concurrency
 connectors, native refinement, whole-agent minimum 2x and complete application
-performance/deployment gates remain open. GitHub relay awaits actual issue
-comment URLs; no issue closure is claimed.
+performance and deployment gates remain open. The [issue inventory](#issue-intake-and-recovery) records each handoff.
 
 Historical sections below describe their recorded revisions, including closed
 normal defaults at those earlier checkpoints. They do not override this state.
@@ -332,24 +330,16 @@ that does not establish their lifecycle state or resolve their discussions.
 
 ### Issue intake and recovery
 
-This is a checkpoint for issue #15, not a replacement issue tracker. The normal
-loop source and evidence are public at `1a3d560d`; the new arity
-protocol is a separate recoverable checkpoint. Issue status still requires
-authenticated GitHub or confirmation from the authorized publisher.
+Both teams completed [intake #15](https://github.com/vive-code-lang/vive/issues/15#issuecomment-6569849606) on November 2. The bounded loop release is `1a3d560d`, the structured word release is `848a8801`, and the read-only byte release is `04140d49`. Shahzad’s attributed [loop qualification](https://github.com/vive-code-lang/vive/issues/21#issuecomment-6569793747) and [Surface inventory](https://github.com/vive-code-lang/vive/issues/15#issuecomment-6569794060) retain their source, tool and evidence revisions.
 
-| Outcome | Owner and state | Saved source, evidence and next action |
-| --- | --- | --- |
-| Bounded normal failure-cleanup loops, #21 | Shahzad/Codex; published, issue acceptance review pending | Proposal `fcf17d09`, loader `359fd813`, integration `a9a2756d`. Frozen runtime/tool receivers `c81a7a19`/`f4fb2259`; 941 Python tests and all frozen normal runtime/tool/freshness/artifact gates pass at evidence checkpoint `b94668f3`. Paired draft `095277d2`, fresh cross-layer and reader checks now pass. Published in `1a3d560d`; reconcile actual issue acceptance before claiming closure. |
-| Shared Core/spec outcomes #5/#6/#7 | Jeff/Core implementation; Surface compatibility review remains open | Exact issue bodies are requested through the authorized board relay. Core returned the paired-spec lane for #21. Do not claim these issues complete or edit their implementation from a chat summary. Review their actual source and acceptance conditions before composing any additional admission. |
-| Pure public export groups and optional bundles | Shahzad/Codex; published | `696cbf2f` includes the qualified normal products and backend study. See `tests/export-groups/README.md` and `BACKEND_COSTS.md`: actual 86 Reference/258 native bundle observations; matched 72-group/360-command costs. No outstanding implementation is hidden in this completed slice; fresh downstream compatibility remains a separate check. |
-| Structured word outcomes and borrowed-byte normal admission | Shahzad/Surface; arity coverage active, normal admission deferred | Experimental source and independent qualification are retained in `PROGRESS.json` and the library/AV1 guides. Normal gates remain closed. Numeric arities and admitted wrong translations now pass. Qualify Bool/zero-input contracts, then define a distinct bounded public contract and its refusal/freshness/host cases before changing admission. This is not part of #21. |
-| Whole-agent token/task-success gate and remaining S0 features | Shahzad/Surface with Core dependencies; planned | `TOKENS.md`, `PLAN.md`, `FEATURES.md` and `RESOURCES.md` retain the targets and resource/concurrency coverage. Minimum 2× whole-task efficiency remains unproven. No paid authoring cohort or general async/runtime implementation is running. Select independently testable follow-ups after #21; preserve SSH among all resource profiles. |
-
-There are no uncommitted branding, proof or research candidates in this checkout.
-Historical closed-loader receipts, failed receiver attempts and private-probe
-results keep their original provenance. Next executable step: freeze independent
-Bool-payload and zero-input prototype contracts before extending the receiver.
-
+| Work | GitHub handoff |
+| --- | --- |
+| Bounded normal failure-cleanup loops | [#21](https://github.com/vive-code-lang/vive/issues/21) holds the Surface owner’s acceptance review. |
+| Literal byte-window positions | [#72](https://github.com/vive-code-lang/vive/issues/72) starts from the S4 spelling study at `b5df8260`. |
+| Independent contracts and checked connectors | [#73](https://github.com/vive-code-lang/vive/issues/73) covers the value, resource and concurrency corpus. [#74](https://github.com/vive-code-lang/vive/issues/74) and [#75](https://github.com/vive-code-lang/vive/issues/75) cover host ordering and mutable traversal. |
+| Agent costs and compiler budgets | [#76](https://github.com/vive-code-lang/vive/issues/76) owns the held-out 2× comparison. [#77](https://github.com/vive-code-lang/vive/issues/77) owns invalidation and compiler budgets. |
+| Resource adapters, representation and deployment | [#78](https://github.com/vive-code-lang/vive/issues/78) covers general profiles. [#79](https://github.com/vive-code-lang/vive/issues/79) covers matched representation trials. [#80](https://github.com/vive-code-lang/vive/issues/80) depends on the joint DefraDB manifest in [#25](https://github.com/vive-code-lang/vive/issues/25). |
+| Shared Core and specification changes | [#5](https://github.com/vive-code-lang/vive/issues/5), [#6](https://github.com/vive-code-lang/vive/issues/6) and [#7](https://github.com/vive-code-lang/vive/issues/7) retain their selected implementation and companion work. |
 
 The preceding phase is published in checkpoint `696cbf2f`. Private
 `a4daef32` passes C80 runtime receiver `3fe8d5d9`: 300 Reference / 900 native,

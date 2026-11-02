@@ -308,8 +308,7 @@
     ],
     "next": [
       "Critique and freeze domain-independent literal position semantics, representability and effect/failure order before implementation.",
-      "Keep readonly-access derivation as a small unselected candidate;require API/edit/freshness and actual runtime parity if adopted.",
-      "Reconcile #15/#21 and other actionable GitHub issue/PR comments through the authorized Discord relay when actual URLs arrive."
+      "Keep readonly-access derivation as a small unselected candidate;require API/edit/freshness and actual runtime parity if adopted."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -2200,7 +2199,8 @@
         "report": "docs/research/results/borrowed-byte-calls/syntax/readers.json",
         "paired_static": "passed unchanged draft.74/contract85; no language admission change"
       }
-    }
+    },
+    "issue": "https://github.com/vive-code-lang/vive/issues/72"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
