@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0,str(ROOT))
 from benchmarks.studies.core.compiler_clock import measure
-from benchmarks.studies.core.range_planning import prepare
+from benchmarks.studies.core.range_planning import distance, prepare
 from benchmarks.studies.ffmpeg.sibling_ticks import sample, sibling_of
 
 
@@ -188,6 +188,8 @@ def solve_counts(args, cores, sources, config, roles, out):
 
 
 def run(args,out):
+    if args.stage == 'distance':
+        return distance.compare(args,out)
     histories=history()['captures']
     if args.history:
         return dict(study='core-indexed-range-planning',captures=[grade(s) for s in ('first','indexed')],
@@ -233,7 +235,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=ROOT)
     parser.add_argument('--cache',type=Path,default=ROOT/'.research-cache/indexed-range-planning')
-    parser.add_argument('--stage',choices=('first','indexed','shipping','slot-mask'),default='indexed')
+    parser.add_argument('--stage',choices=('first','indexed','shipping','slot-mask','distance'),default='indexed')
     parser.add_argument('--phase',choices=('costs','compiler','pass','solves','instructions','all'),default='costs')
     parser.add_argument('--case',action='append')
     parser.add_argument('--issuer',action='append',default=[],metavar='ROLE=CORE')

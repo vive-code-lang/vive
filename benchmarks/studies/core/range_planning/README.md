@@ -72,3 +72,15 @@ that collects presence bits in a UInt64 for frames up to 64 slots. Use
 ```
 
 [Complete original and frozen comparisons](../../../results/2026-11-02-history/evidence/optimizer/indexed-range-planning.md)
+
+## Unsigned distance analysis
+
+Compare two prepared Core trees with the same fixtures. The pass clock starts after checking the source and times repeated native calls to `Remaining.analyze`. It also reports the number of retained certificates. The compiler clock includes process startup, checking, optimization, rendering and exit. Both issuer binaries are staged at matching directory depths before timing, since checkout placement can affect process launch on macOS. The tagged record selects two-, four- or eight-byte fields at one cursor. The margin case consumes four bytes after two different guards meet. The PNG control uses the real copy helper for the pass clock and the public row entry for complete export.
+
+```sh
+./benchmarks/bench study core-indexed-range-planning -- --stage distance \
+  --before-core /path/to/baseline/core --core /path/to/candidate/core \
+  --cache /tmp/vive-distance --seed 20261102 --report /tmp/vive-distance-a.json
+```
+
+Repeat with a different seed. The short run uses eight balanced pairs per cell. Use `--full` for 32 pairs, `--case png-copy` to select the application control, and `--phase pass` or `--phase compiler` to isolate a clock. On Linux, `--cpu N` pins the measurement process and its children.
