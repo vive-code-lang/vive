@@ -1,0 +1,13 @@
+[
+  {
+    "id": "surface-named-peer-artifacts",
+    "title": "Independent named Defra policy composition and emitted C bytes",
+    "source": "benchmarks/studies/surface/named_peer.py",
+    "metrics": ["generated C bytes", "accepted and refused native calls"],
+    "evidence": ["docs/spec/results/surface-named-exports-peer.json", "benchmarks/studies/surface/artifacts/named-peer/composed.vive"],
+    "cases": [],
+    "scope": "The independent four-input caller composes the named array and document stream policies in both call modes. Its original 450 rows include 290 refusals preserving the output sentinel. Rebuild the public candidate and original Core issuer, emit both units, and compare GCC and Clang against the saved oracle.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/named_peer.py"]},
+    "command": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/named_peer.py", "--original"]}
+  }
+]

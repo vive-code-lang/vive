@@ -1,0 +1,14 @@
+import storage
+import array.vive
+import stream.vive
+proc composed in kind:word actual:word event:word inner:word value?:word ok = value err =
+  locals nullable:word wrap:word empty:word compatible:word action:word
+  set nullable 0
+  set wrap 0
+  set empty 0
+  call array_compatible kind nullable actual wrap empty compatible ?
+  call doc_stream_action event inner action ?
+  shl value compatible 2
+  or value value action
+  return ok
+end

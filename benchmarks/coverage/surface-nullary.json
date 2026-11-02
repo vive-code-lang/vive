@@ -3,11 +3,63 @@
     "id": "surface-nullary-artifacts",
     "source": "surface/tests/public-outcomes/nullary/compare.py",
     "title": "Payload-free outcome dispatch and optimized native text",
-    "metrics": ["Core bytes and labels", "generated C bytes", "optimized .text bytes and equality"],
-    "evidence": ["docs/spec/results/surface-nullary-inputs.json", "docs/spec/results/surface-nullary-reconciled.json"],
+    "metrics": [
+      "Core bytes and labels",
+      "generated C bytes",
+      "optimized .text bytes and equality"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-nullary-inputs.json",
+      "docs/spec/results/surface-nullary-reconciled.json"
+    ],
     "cases": [],
     "scope": "Emit the original DefraDB document-stream action from the public pre/post Surface revisions in inline and shared modes. The same pinned Core compiler exports each to C. The original Linux run also compares GCC and Clang O2 .text with the saved policy result. The receiver caches the historical Lean modules on first use.",
-    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/nullary.py"]},
-    "command": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/nullary.py", "--machine-text"]}
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/nullary.py"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/nullary.py",
+        "--machine-text"
+      ]
+    }
+  },
+  {
+    "id": "surface-nullary-reconciled-artifacts",
+    "source": "surface/tests/public-outcomes/nullary/compare.py",
+    "title": "Reconciled payload-free outcome dispatch and optimized native text",
+    "metrics": [
+      "Core bytes and labels",
+      "generated C bytes",
+      "optimized .text bytes and equality"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-nullary-reconciled.json"
+    ],
+    "cases": [],
+    "scope": "The separately executed reconciled comparison uses 493e9bd09 for both the Core tool and the after Surface. Re-emit each policy and compile the four exact C inputs with both Clang and GCC.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/nullary.py",
+        "--reconciled"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/nullary.py",
+        "--reconciled",
+        "--machine-text"
+      ]
+    }
   }
 ]
