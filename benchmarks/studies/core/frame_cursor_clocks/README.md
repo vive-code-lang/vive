@@ -25,3 +25,16 @@ Use Linux x86-64 with Lean 4.19.0, Clang/Clang++ 18, Rust 1.88.0 and the public 
 ```
 
 Use `--phase placement` or `--phase controls` for one original driver. `--stage-only` restores the source roles without running their clocks. Each run checks trial order, calls, digests, allocation rows and linked residues against its own historical tables. [Entry-span source report](../../../../core/bench/optimizer/entry-spans/RESULTS.md) · [Fixed-load source report](../../../../core/bench/optimizer/fixed-loads/RESULTS.md)
+
+## Compiler process peaks
+
+The entry-span and fixed-load compiler panels run a fresh `nativeC` process for each source request. The original Python driver discards emitted C during timing and reads the child’s elapsed time, CPU time and Linux `wait4` peak RSS. Its `core_walk` request uses the ordinary compiler CLI. Each other request exports a named checked procedure. The full replay restores the original 23 or 22 requests, both compiler revisions and all 24 interleaved pairs. It checks the complete published trial order, then repeats every invocation with a small native launcher. Each launcher also emits complete output for every request and compiler, which the receiver compares byte for byte. [Entry-span process table](../../../../core/bench/optimizer/entry-spans/results/compile.tsv) · [Fixed-load process table](../../../../core/bench/optimizer/fixed-loads/results/compile.tsv)
+
+The original tables reported 15.75–17.25 MiB. The Linux qualification records the historical producer’s measurements alongside an independent compiler-child `ru_maxrss` in MiB. The calibration runs `true`, the ordinary word walk and the owning map compiler request with zero and 32 MiB of pages held in Python. This isolates the memory the Python process can contribute to its child’s high-water mark. [Per-compiler peak summaries and launcher controls](compile-rss.json) · [Fresh process rows](../../../results/2026-11-02-history/evidence/core/frame-cursor-clocks/compile-rss.json.gz)
+
+The normal commands run two alternating pairs over four requests. Use `--full` for the complete panel and `--artifacts DIR` to retain the fresh process rows, compared C outputs and native RSS launcher.
+
+```sh
+./benchmarks/bench study core-entry-span-compiler-rss --cache "$WORK/cache" --cpu 68
+./benchmarks/bench study core-fixed-load-compiler-rss --cache "$WORK/cache" --cpu 68 --full
+```

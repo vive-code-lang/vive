@@ -78,5 +78,114 @@
         "fixed-loads"
       ]
     }
+  },
+  {
+    "id": "core-entry-span-compiler-rss",
+    "title": "Entry-span compiler process peaks and clocks",
+    "source": "d0cfb9353ca889be171496dedb92fb817558a1f5:core/bench/optimizer/entry-spans/results/compile.tsv",
+    "metrics": [
+      "Python wait4 compiler peak MiB",
+      "native wait4 compiler peak MiB",
+      "compiler CPU milliseconds",
+      "compiler wall milliseconds"
+    ],
+    "cases": [],
+    "workloads": [
+      "borrowed_cursor",
+      "borrowed_limit",
+      "clamped_weave",
+      "core_walk",
+      "empty_recovery",
+      "extreme_frame",
+      "fixed_observe",
+      "heap",
+      "nineteen",
+      "owned_map",
+      "owned_set",
+      "query_cursor",
+      "query_limit",
+      "range_walk",
+      "required_frame",
+      "search_run",
+      "search_slice",
+      "sixty_seven",
+      "split",
+      "stable",
+      "weave",
+      "window_walk",
+      "written_first"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/frame_cursor_clocks/compile-rss.json",
+      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/compile-rss.json.gz"
+    ],
+    "scope": "Run the historical parent and candidate Core compiler CLI on four original requests for two paired trials. The full replay runs the pinned standalone Python producer with all 23 requests and 24 alternating paired trials, then repeats every compiler invocation under a native RSS launcher.",
+    "requires": [
+      "Linux, a C compiler, Lean 4.19.0, and public historical Vive Git revisions"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/studies/core/frame_cursor_clocks/compile_rss.py",
+        "entry-spans"
+      ]
+    }
+  },
+  {
+    "id": "core-fixed-load-compiler-rss",
+    "title": "Fixed-load compiler process peaks and clocks",
+    "source": "b2b93b0ed291e4f21d279ee80032de7c00ac19c3:core/bench/optimizer/fixed-loads/results/compile.tsv",
+    "metrics": [
+      "Python wait4 compiler peak MiB",
+      "native wait4 compiler peak MiB",
+      "compiler CPU milliseconds",
+      "compiler wall milliseconds"
+    ],
+    "cases": [],
+    "workloads": [
+      "borrowed_cursor",
+      "borrowed_limit",
+      "borrowed_owner",
+      "clamped_weave",
+      "core_walk",
+      "distinct_handlers",
+      "heap",
+      "nineteen",
+      "nonzero_start",
+      "owned_map",
+      "owned_set",
+      "query_cursor",
+      "query_limit",
+      "range_walk",
+      "search_run",
+      "search_slice",
+      "sixty_seven",
+      "split",
+      "stable",
+      "two_descriptors",
+      "weave",
+      "window_walk"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/frame_cursor_clocks/compile-rss.json",
+      "benchmarks/results/2026-11-02-history/evidence/core/frame-cursor-clocks/compile-rss.json.gz"
+    ],
+    "scope": "Run the historical parent and candidate Core compiler CLI on four original requests for two paired trials. The full replay runs the pinned standalone Python producer with all 22 requests and 24 alternating paired trials, then repeats every compiler invocation under a native RSS launcher.",
+    "requires": [
+      "Linux, a C compiler, Lean 4.19.0, and public historical Vive Git revisions"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "benchmarks/studies/core/frame_cursor_clocks/compile_rss.py",
+        "fixed-loads"
+      ]
+    }
   }
 ]
