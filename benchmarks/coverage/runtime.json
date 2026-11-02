@@ -92,7 +92,8 @@
     "metrics": [
       "runtime",
       "cold-start",
-      "binary-size"
+      "binary-size",
+      "named-kernel-bytes"
     ],
     "evidence": [
       "core/bench/pipeline/PipelineMain.lean",
@@ -100,10 +101,11 @@
       "core/bench/pipeline/boundary.py",
       "core/bench/pipeline/timings.tsv",
       "core/bench/pipeline/repeat.tsv",
-      "core/bench/pipeline/sizes.tsv"
+      "core/bench/pipeline/sizes.tsv",
+      "benchmarks/studies/runtime/frame-index-sizes-linux.json"
     ],
     "cases": [],
-    "scope": "A real pipelineC-generated indexer and the original C++ and Rust indexers share the native C file/worker host. The original seeded generator creates 32 jobs with all 16 success, truncation and capacity modes. One or two workers run one or four passes. Check every output byte and report worker-stage and process time separately.",
+    "scope": "A real pipelineC-generated indexer and the original C++ and Rust indexers share the native C file/worker host. The original seeded generator creates 32 jobs with all 16 success, truncation and capacity modes. One or two workers run one or four passes. Check every output byte and report worker-stage and process time separately. Linux reports the linked vive_index symbol extent alongside complete .text and executable bytes for each original program role.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -120,7 +122,8 @@
     "metrics": [
       "runtime",
       "cold-start",
-      "binary-size"
+      "binary-size",
+      "named-kernel-bytes"
     ],
     "evidence": [
       "core/bench/host/HostMain.lean",
@@ -130,10 +133,11 @@
       "core/bench/host/sizes.tsv",
       "core/bench/host/before-nonblock/timings.tsv",
       "core/bench/host/before-nonblock/objects.tsv",
-      "core/bench/host/before-nonblock/sizes.tsv"
+      "core/bench/host/before-nonblock/sizes.tsv",
+      "benchmarks/studies/runtime/frame-index-sizes-linux.json"
     ],
     "cases": [],
-    "scope": "The checked hostC and pipelineC products read the batch, partition jobs, create and join workers, encode and write the index. Compare with the original C host using the same generated index and independently written C++ and Rust applications on a 32-job real file. Report worker-stage time, complete process time and system-linked image size. The original sizes also include static products.",
+    "scope": "The checked hostC and pipelineC products read the batch, partition jobs, create and join workers, encode and write the index. Compare with the original C host using the same generated index and independently written C++ and Rust applications on a 32-job real file. Report worker-stage time, complete process time and system-linked image size. The original sizes also include static products. Linux reports the linked vive_index symbol extent alongside complete .text and executable bytes for each original program role.",
     "replay": {
       "cwd": ".",
       "argv": [

@@ -88,7 +88,7 @@ class Native:
         flags = [a for grant in grants for a in ("--trust-foreign-module", grant)]
         return self.emit(name, ["export", self.entry(name, source), proc, "vive_" + name, *flags])
 
-    def sizes(self, path):
+    def sizes(self, path, symbol=None):
         data = {"file_bytes": path.stat().st_size}
         if platform.system() == "Darwin":
             # size -m reports code separately from the enclosing Mach-O segment.
@@ -100,6 +100,10 @@ class Native:
             data["text_bytes"] = sum(int(line.split()[1]) for line in
                                      self.run(["size", "-A", path]).stdout.splitlines()
                                      if line.split() and line.split()[0].split(".")[:2] == ["", "text"])
+        if symbol and platform.system() == "Linux":
+            symbols = self.run(["nm", "-S", "--defined-only", path]).stdout.splitlines()
+            extent = next(row.split()[1] for row in symbols if row.split()[-1] == symbol)
+            data.update(kernel_symbol=symbol, kernel_bytes=int(extent, 16))
         return data
 
 

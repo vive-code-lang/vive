@@ -11,19 +11,20 @@ def binaries(b, kind):
     host = b.object(pipeline / "driver.c", "pipeline-host")
     cpp = b.object(pipeline / "kernels.cpp", "cpp-index", cpp=True)
     rust = b.rust_object(pipeline / "kernels.rs", "rust-index")
-    programs = {"vive-index": b.link("vive-index", [host, index])}
-    if kind == "pipeline":
-        programs.update({"cpp-index": b.link("cpp-index", [host, cpp]),
-                         "rust-index": b.link("rust-index", [host, rust])})
-    else:
+    programs = {
+        "vive-index": b.link("vive-index", [host, index]),
+        "cpp-index": b.link("cpp-index", [host, cpp]),
+        "rust-index": b.link("rust-index", [host, rust]),
+        "cpp-app": b.link("cpp-app", [b.object(pipeline / "host.cpp", "cpp-host", cpp=True), cpp], cpp=True),
+        "rust-app": b.out / "rust-app",
+    }
+    b.run([b.rust, "--edition=2021", "-Copt-level=3", "-Cpanic=abort", "-Clink-arg=" + str(rust),
+           pipeline / "host.rs", "-o", programs["rust-app"]])
+    if kind == "host":
         generated = b.object(b.emit("host", [], tool="hostC"), "generated-host",
                              flags=["-I", HISTORY / "host"])
         adapter = b.object(HISTORY / "host/adapter.c", "adapter")
         programs["vive-host"] = b.link("vive-host", [generated, adapter, index])
-        programs["cpp-app"] = b.link("cpp-app", [b.object(pipeline / "host.cpp", "cpp-host", cpp=True), cpp], cpp=True)
-        programs["rust-app"] = b.out / "rust-app"
-        b.run([b.rust, "--edition=2021", "-Copt-level=3", "-Cpanic=abort", "-Clink-arg=" + str(rust),
-               pipeline / "host.rs", "-o", programs["rust-app"]])
     return programs
 
 
@@ -43,7 +44,7 @@ def batch(b, kind):
                 raise ValueError(f"{arm}: wrong complete batch index or reported work")
             rows.append(dict(implementation=arm, workers=workers, passes=passes, jobs=jobs,
                              offsets=entries, stage_ns=stage_ns, process_ns=process_ns,
-                             executable=b.sizes(exe)))
+                             executable=b.sizes(exe, symbol="vive_index")))
     return rows
 
 
