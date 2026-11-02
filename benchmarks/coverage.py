@@ -11,7 +11,7 @@ from .catalog import MODULE, ROOT
 
 GROUPS = {
     "stdlib": {"vectors", "ordered", "hash", "queues", "slices", "primitives", "read-span", "utf16-octets"},
-    "ffmpeg": {"formats", "video", "audio", "swscale", "avutil", "ffmpeg-products", "ffmpeg-packet-products", "webp-history", "ffmpeg-authoring"},
+    "ffmpeg": {"formats", "video", "audio", "audio-dispatch", "swscale", "avutil", "webp-history", "ffmpeg-*"},
     "core": {"optimizer", "runtime"},
     "compiler": {"optimizer", "runtime", "research", "surface"},
 }
@@ -22,7 +22,7 @@ def records(areas=()):
     wanted = {family for area in areas for family in GROUPS.get(area, {area})}
     result = []
     for file in sorted((MODULE / "coverage").glob("*.json")):
-        if wanted and file.stem not in wanted:
+        if wanted and not any(fnmatchcase(file.stem, family) for family in wanted):
             continue
         for row in json.loads(file.read_text()):
             slug = re.sub(r"[^a-z0-9]+", "-", row["title"].lower()).strip("-")
@@ -73,7 +73,8 @@ def describe(rows, details):
 
 
 def study(rows, name, extra):
-    runnable = {row["id"]: row for row in rows if row.get("replay")}
+    catalog = {row["id"]: row for row in records() if row.get("replay")}
+    runnable = {key: catalog[key] for row in rows for key in linked_studies(row)}
     if not name:
         for key, row in runnable.items():
             print(f'{key}\t{", ".join(row["metrics"])}\t{row["title"]}')
