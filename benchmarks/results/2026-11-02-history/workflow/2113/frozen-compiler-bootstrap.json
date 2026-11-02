@@ -1,0 +1,116 @@
+{
+  "compiler_build_revision": "fb9b29a84898e625f478f29523ca9ba37e3540fc",
+  "study_revision": "da5e4ba295c7fae5db221cd3e8599a918c5101d0",
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64",
+  "cold_workflow_seconds": {
+    "heap": 177.553,
+    "list": 1.315
+  },
+  "prepared_study_seconds": {
+    "stdlib-heap-iterator-frozen": 0.537,
+    "stdlib-linked-list-clear-frozen": 0.53
+  },
+  "incremental_builds": [
+    {
+      "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "state": "warm-single",
+      "seconds": 0.13961726054549217,
+      "matched_emission_bytes": 14755,
+      "restored_olean_bytes": null,
+      "calls": [
+        {
+          "argv": [
+            "lake",
+            "build",
+            "nativeC"
+          ],
+          "seconds": 0.139459197409451
+        }
+      ]
+    },
+    {
+      "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "state": "warm-facets",
+      "seconds": 0.2728963093832135,
+      "matched_emission_bytes": 14755,
+      "restored_olean_bytes": null,
+      "calls": [
+        {
+          "argv": [
+            "lake",
+            "build",
+            "+Vive.Values.Run:olean"
+          ],
+          "seconds": 0.13645331747829914
+        },
+        {
+          "argv": [
+            "lake",
+            "build",
+            "nativeC"
+          ],
+          "seconds": 0.13593586534261703
+        }
+      ]
+    },
+    {
+      "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "state": "missing-import",
+      "seconds": 0.6735216798260808,
+      "matched_emission_bytes": 14755,
+      "restored_olean_bytes": 341104,
+      "calls": [
+        {
+          "argv": [
+            "lake",
+            "build",
+            "+Vive.Values.Run:olean"
+          ],
+          "seconds": 0.5361421024426818
+        },
+        {
+          "argv": [
+            "lake",
+            "build",
+            "nativeC"
+          ],
+          "seconds": 0.13691441994160414
+        }
+      ]
+    },
+    {
+      "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "state": "warm-single",
+      "seconds": 0.13767047226428986,
+      "matched_emission_bytes": 14758,
+      "restored_olean_bytes": null,
+      "calls": [
+        {
+          "argv": [
+            "lake",
+            "build",
+            "nativeC"
+          ],
+          "seconds": 0.13752249628305435
+        }
+      ]
+    },
+    {
+      "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "state": "warm-facets",
+      "seconds": 0.13557614665478468,
+      "matched_emission_bytes": 14758,
+      "restored_olean_bytes": null,
+      "calls": [
+        {
+          "argv": [
+            "lake",
+            "build",
+            "nativeC"
+          ],
+          "seconds": 0.1351593043655157
+        }
+      ]
+    }
+  ]
+}

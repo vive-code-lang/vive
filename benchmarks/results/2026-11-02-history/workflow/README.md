@@ -57,6 +57,10 @@ The verifier loads each kernel/arm library once, then forks an isolated child fo
 
 Loading a freshly linked Mac library remained expensive. A three-kernel experiment separated process launch, library loading, symbol lookup and the marked call. Across its 12 libraries, median `dlopen` time was 1116.6 ms on first use and 0.294/0.187 ms on two repeats. The first check of all 2,092 inputs at the earlier revision took 419.65 s on the Mac. The 2,098-input first check above took 415.42 s. The loader measurement identifies the phase with the cost. Its operating-system cause remains open. [First-use verification issue #248](https://github.com/vive-code-lang/vive/issues/248)
 
+## Building the frozen compilers
+
+On Xeon, the first heap check took 177.55 s to build both compilers from empty caches and run the measured operation. The list check reused those compilers and took 1.32 s. With its actors ready, each public study took about 0.53 s. The older compiler declares a Lean module prerequisite that Lake 4.19 could otherwise schedule twice. Building that prerequisite before `nativeC` took 0.273 s in a warm older tree. With a missing 341,104-byte module and an existing executable, the same build restored the module in 0.674 s and emitted the original 14,755-byte heap C unit. The newer compiler needs one Lake invocation, which took 0.136 s when warm. [Build invocations and measured phases](2113/frozen-compiler-bootstrap.json)
+
 ## Reproduce
 
 Set `before` and `after` to checkouts of the two compiler revisions below and use the measured suite checkout to reproduce these inputs. Each phase has its own output directory. The Linux measurement also passed `--cpu 92` to the timing command.
