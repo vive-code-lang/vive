@@ -1858,5 +1858,37 @@
       ]
     },
     "scope": "Five original DNxHD and DNxHR shapes cover progressive, interlaced, 444 and tall coding units. A registered encoder consumes one full frame. File and pipe clocks cover complete commands. Qualification compares every encoded byte across arms and the archived native packet size and CRC."
+  },
+  {
+    "id": "ffmpeg-port-v210",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/v210/study.json",
+    "title": "v210 and v210x registered pixel codecs",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/v210/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/v210/registry.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/v210/original-inputs.py"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-v210"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-v210"
+      ]
+    },
+    "scope": "The registered v210 encoder receives 8- and 10-bit planes. The v210 and v210x decoders receive little- and big-endian wire images. Original 720p, 350 by 288 and 26 by 7 shapes retain native and scalar dispatch. Separate whole file and stdin jobs compare the complete payload."
   }
 ]

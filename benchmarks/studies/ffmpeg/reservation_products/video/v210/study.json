@@ -1,0 +1,55 @@
+{
+  "id": "v210",
+  "title": "v210 and v210x registered pixel codecs",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "fa4ff141cf5d86731f527b93bc241b55b09e159d",
+      "directory": "source",
+      "files": [
+        "core/runtime/public_ffi.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/v210/build.py",
+        "ports/ffmpeg/v210/decode.vive",
+        "ports/ffmpeg/v210/encode.vive",
+        "ports/ffmpeg/v210/ffmpeg.patch",
+        "ports/ffmpeg/v210/layout.vive",
+        "ports/ffmpeg/v210/native.patch",
+        "ports/ffmpeg/v210/vive_v210.h",
+        "ports/ffmpeg/v210/vive_v210_local.h"
+      ],
+      "patches": [
+        "../shared/stdlib/byte_io.patch",
+        "../shared/stdlib/byte_ranges-v210.patch"
+      ]
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "repaired": "repaired/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "packages": {
+    "v210": "CONFIG_LIBVIVE_V210"
+  },
+  "codec_objects": [
+    "v210enc",
+    "v210dec",
+    "v210x"
+  ],
+  "clients": {
+    "registry": "registry.c"
+  },
+  "expanded_upstream": true,
+  "inputs": {},
+  "scope": "v210 and v210x registered pixel codecs through FFmpeg 8.1.1 and the original registered callers.",
+  "codec_headers": [
+    "v210_template.c"
+  ],
+  "format_objects": [
+    "rawvideodec"
+  ]
+}

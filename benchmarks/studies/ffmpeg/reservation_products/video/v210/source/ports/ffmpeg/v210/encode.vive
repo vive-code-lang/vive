@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/v210enc.c and v210_template.c, Copyright 2009
+# Michael Niedermayer and Baptiste Coudurier.
+import ../../../core/std/byte_io.vive
+
+private proc component in plane:bytes at:word step:word big:word out?:word ok = out err =
+  locals sample:word
+  eq step 1 -> byte half
+byte: bytes.load sample plane at ?
+  select.lt sample sample 1 1 sample
+  select.lt sample 254 sample 254 sample
+  shl out sample 2
+  return ok
+half: call read_u16_order plane at big sample ?
+  select.lt out sample 4 4 sample
+  select.lt out 1019 sample 1019 out
+  return ok
+end
+
+private proc write_three in dst:mutbytes at:word a:word b:word c:word ok = err =
+  shl b b 10
+  shl c c 20
+  or a a b
+  or a a c
+  bytes.write dst at u32le a ?
+  return ok
+end
+
+private proc gather_word in left:bytes a:word middle:bytes b:word right:bytes c:word dst:mutbytes at:word step:word big:word ok = err =
+  locals pa:word pb:word pc:word x?:word y?:word z?:word
+  mul pa a step
+  mul pb b step
+  mul pc c step
+  call component left pa step big x ?
+  call component middle pb step big y ?
+  call component right pc step big z ?
+  call write_three dst at x y z ?
+  return ok
+end
+
+# Six pixels fit four little-endian words without writing beyond the group.
+private proc pack_six in y:bytes u:bytes v:bytes dst:mutbytes step:word big:word ok = err =
+  call gather_word u 0 y 0 v 0 dst 0 step big ?
+  call gather_word y 1 u 1 y 2 dst 4 step big ?
+  call gather_word v 1 y 3 u 2 dst 8 step big ?
+  call gather_word y 4 v 2 y 5 dst 12 step big ?
+  return ok
+end
+
+# A SIMD prefix ends on a six-pixel boundary. Three pairs of luma and
+# chroma span four words. A short final word has zero unused fields.
+private proc v210_pack_body in y:bytes u:bytes v:bytes dst:mutbytes width:word step:word big:word ok = err =
+  locals group_y:word group_c:word size:word need:word rem:word remain:word pos:word chroma:word at:word phase:word carry:word value:word u0?:word y0?:word v0?:word y1?:word
+  and value width 1
+  eq value 0 ?
+  le width 2147483647 ?
+  lt 0 step ?
+  le step 2 ?
+  mul need width step
+  bytes.len size y
+  le need size ?
+  shr need need 1
+  bytes.len size u
+  le need size ?
+  bytes.len size v
+  le need size ?
+  shl need width 1
+  add need need 2
+  divmod need rem need 3 ?
+  shl need need 2
+  bytes.len size dst
+  le need size ?
+  set remain width
+  set pos 0
+  set chroma 0
+  set at 0
+  set phase 0
+  set carry 0
+  mul group_c step 3
+  shl group_y group_c 1
+bulk: lt remain 6 -> loop six
+six: call pack_six y[pos,group_y] u[chroma,group_c] v[chroma,group_c] dst[at,16] step big ?
+  add pos pos group_y
+  add chroma chroma group_c
+  add at at 16
+  sub remain remain 6
+  jump bulk
+loop: eq remain 0 -> flush pair
+pair: call component u chroma step big u0 ?
+  call component v chroma step big v0 ?
+  call component y pos step big y0 ?
+  add pos pos step
+  call component y pos step big y1 ?
+  add pos pos step
+  add chroma chroma step
+  eq phase 0 -> first later
+first: call write_three dst at u0 y0 v0 ?
+  set carry y1
+  set phase 1
+  jump next
+later: eq phase 1 -> second third
+second: call write_three dst at carry u0 y0 ?
+  shl carry y1 10
+  or carry carry v0
+  set phase 2
+  jump next
+third: shl value u0 20
+  or value value carry
+  bytes.write dst at u32le value ?
+  add at at 4
+  call write_three dst at y0 v0 y1 ?
+  set phase 0
+next: add at at 4
+  drop u0
+  drop v0
+  drop y0
+  drop y1
+  sub remain remain 2
+  jump loop
+flush: eq phase 0 -> done tail
+tail: bytes.write dst at u32le carry ?
+done: return ok
+end
+
+# Choose a wire and native layout once per row.
+proc v210_pack in y:bytes u:bytes v:bytes dst:mutbytes width:word step:word big:word ok = err =
+  eq step 1 -> bytes halves
+bytes: call v210_pack_body y u v dst width 1 0 ?
+  return ok
+halves: eq step 2 ?
+  eq big 0 -> little network
+little: call v210_pack_body y u v dst width 2 0 ?
+  return ok
+network: call v210_pack_body y u v dst width 2 1 ?
+  return ok
+end

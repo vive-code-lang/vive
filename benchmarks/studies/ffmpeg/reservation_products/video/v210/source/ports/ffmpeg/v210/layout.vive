@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+
+# A normal v210 scanline occupies one 128-byte block per 48 pixels.
+proc v210_packet_size in width:word height:word size?:word ok = size err =
+  locals blocks:word rem:word stride:word
+  lt 0 width ?
+  lt 0 height ?
+  divmod blocks rem width 48 ?
+  select.eq rem rem 0 0 1
+  add blocks blocks rem
+  call byte_extent blocks 128 2147483647 stride ?
+  call byte_extent height stride 2147483647 size ?
+  return ok
+end
+
+# A positive stride may overlap successive rows. The final packed row must
+# fit in the packet even when the caller chose a shorter stride.
+proc v210_min_packet in width:word height:word stride:word size?:word ok = size err =
+  locals row:word rem:word rows:word tail:word room:word previous?:word pixels?:word
+  lt 0 width ?
+  le width 2147483647 ?
+  lt 0 height ?
+  le height 2147483647 ?
+  eq stride 0 -> continuous pitched
+pitched: shl row width 1
+  add row row 2
+  divmod row rem row 3 ?
+  shl row row 2
+  select.lt tail stride row row stride
+  le tail 2147483647 ?
+  sub room 2147483647 tail
+  sub rows height 1
+  call byte_extent rows stride room previous ?
+  add size previous tail
+  return ok
+continuous: and rem width 1
+  eq rem 0 ?
+  call byte_extent width height 357913941 pixels ?
+  add row pixels 5
+  divmod row rem row 6 ?
+  shl size row 4
+  return ok
+end
+
+# Big-endian v210x permits a partially present final word. FFmpeg's
+# zero-padded packet convention defines the remaining bits.
+proc v210x_min_packet in width:word height:word size?:word ok = size err =
+  locals bits:word rem:word pixels?:word
+  lt 0 width ?
+  lt 0 height ?
+  call byte_extent width height 805306367 pixels ?
+  shl bits pixels 3
+  divmod size rem bits 3 ?
+  return ok
+end

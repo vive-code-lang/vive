@@ -1,0 +1,90 @@
+--- a/libavcodec/v210dec.c
++++ b/libavcodec/v210dec.c
+@@ -57,7 +57,9 @@
+ {
+     uint32_t val;
+-    int w = (FFMAX(0, width - 12) / 12) * 12;
+-
+-    unpack_frame(src, y, u, v, w);
++    /* A 24-pixel AVX-512 group writes 32 luma samples and 16 per chroma plane. */
++    int w = FFMAX(0, width - 8) / 24 * 24;
++
++    if (w)
++        unpack_frame(src, y, u, v, w);
+ 
+     y += w;
+@@ -141,4 +143,5 @@
+     int ret, stride, aligned_input;
+     const uint8_t *psrc = avpkt->data;
++    int64_t required;
+ 
+     if (s->custom_stride )
+@@ -146,9 +149,9 @@
+     else {
+         stride = v210_stride(avctx->width, 48);
+-        if (avpkt->size < stride * avctx->height) {
++        if (avpkt->size < (int64_t)stride * avctx->height) {
+             int align;
+             for (align = 24; align >= 6; align >>= 1) {
+                 int small_stride = v210_stride(avctx->width, align);
+-                if (avpkt->size == small_stride * avctx->height) {
++                if (avpkt->size == (int64_t)small_stride * avctx->height) {
+                     stride = small_stride;
+                     if (!s->stride_warning_shown)
+@@ -168,6 +171,13 @@
+     }
+ 
+-    if (stride  > 0 && avpkt->size < (int64_t)stride * avctx->height ||
+-        stride == 0 && avpkt->size < v210_stride(avctx->width * avctx->height, 6)) {
++    if (stride) {
++        /* A custom stride can overlap scanlines. The last visible row still
++         * needs its full complement of packed words inside the packet. */
++        int64_t row_bytes = ((int64_t)avctx->width * 2 + 2) / 3 * 4;
++        required = (int64_t)stride * (avctx->height - 1) + FFMAX(stride, row_bytes);
++    } else {
++        required = v210_stride(avctx->width * avctx->height, 6);
++    }
++    if (avpkt->size < required) {
+         av_log(avctx, AV_LOG_ERROR, "packet too small\n");
+         return AVERROR_INVALIDDATA;
+@@ -176,5 +186,5 @@
+         && avpkt->size > 64
+         && AV_RN32(psrc) == AV_RN32("INFO")
+-        && avpkt->size - 64 >= stride * avctx->height)
++        && avpkt->size - 64 >= required)
+         psrc += 64;
+ 
+--- a/libavcodec/v210x.c
++++ b/libavcodec/v210x.c
+@@ -46,10 +46,10 @@
+     int ret;
+ 
+-    if (avpkt->size < avctx->width * avctx->height * 8 / 3) {
++    if (avpkt->size < (int64_t)avctx->width * avctx->height * 8 / 3) {
+         av_log(avctx, AV_LOG_ERROR, "Packet too small\n");
+         return AVERROR_INVALIDDATA;
+     }
+ 
+-    if (avpkt->size > avctx->width * avctx->height * 8 / 3) {
++    if (avpkt->size > (int64_t)avctx->width * avctx->height * 8 / 3) {
+         avpriv_request_sample(avctx, "(Probably) padded data");
+     }
+--- a/libavformat/rawvideodec.c
++++ b/libavformat/rawvideodec.c
+@@ -52,5 +52,5 @@
+ 
+ // v210 frame width is padded to multiples of 48
+-#define GET_PACKET_SIZE(w, h) (((w + 47) / 48) * 48 * h * 8 / 3)
++#define GET_PACKET_SIZE(w, h) ((((int64_t)(w) + 47) / 48) * 128 * (h))
+ 
+ static int rawvideo_read_header(AVFormatContext *ctx)
+@@ -138,5 +138,8 @@
+                   AV_PIX_FMT_YUV422P10 : AV_PIX_FMT_YUV422P16;
+ 
+-        packet_size = GET_PACKET_SIZE(s->width, s->height);
++        int64_t bytes = GET_PACKET_SIZE(s->width, s->height);
++        if (bytes > INT_MAX)
++            return AVERROR(EINVAL);
++        packet_size = bytes;
+     } else {
+         packet_size = av_image_get_buffer_size(pix_fmt, s->width, s->height, 1);
