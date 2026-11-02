@@ -1,0 +1,119 @@
+[
+  {
+    "id": "stdlib-deque-masked-chunks-clock",
+    "source": "084072bc831a1aff0d5c344ebcbb0d73cb7b84f8:core/bench/deque-transfer/compare.py",
+    "title": "Masked and contiguous checked deque transfer loops",
+    "metrics": [
+      "whole lifecycle elapsed ns",
+      "complete folded result",
+      "paired ratios",
+      "two-layout material decisions",
+      "child CPU/wall and SMT ticks"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_transfer_clock/README.md",
+      "benchmarks/studies/stdlib/deque_transfer_clock/original-scopes.json",
+      "benchmarks/studies/stdlib/deque_transfer_clock/strategy-sources.json",
+      "benchmarks/studies/stdlib/deque_transfer_clock/strategy-qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "ring_word",
+      "ring_owner"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/strategy.py",
+        "masked-chunks"
+      ]
+    },
+    "study": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/strategy.py",
+        "masked-chunks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-legacy-growth-clock",
+    "source": "579e8e8fc531a8fecb1ef18fd8fc8695b3f7a52f:core/bench/deque-gap/measure.py",
+    "title": "Old and updated wrapped deque push workers",
+    "metrics": [
+      "whole lifecycle elapsed ns",
+      "complete folded result",
+      "paired ratios",
+      "two-layout material decisions",
+      "child CPU/wall and SMT ticks"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_transfer_clock/README.md",
+      "benchmarks/studies/stdlib/deque_transfer_clock/original-scopes.json",
+      "benchmarks/studies/stdlib/deque_transfer_clock/strategy-sources.json",
+      "benchmarks/studies/stdlib/deque_transfer_clock/strategy-qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "wrap_words",
+      "wrap_owners"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/strategy.py",
+        "legacy-growth"
+      ]
+    },
+    "study": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/strategy.py",
+        "legacy-growth"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-split-reserve-clock",
+    "source": "859f0573f58fcb76554780a82171ace833671ce8:core/std/owned_deque.vive",
+    "title": "Separate reserve path and existing deque push workers",
+    "metrics": [
+      "whole lifecycle elapsed ns",
+      "complete folded result",
+      "paired ratios",
+      "two-layout material decisions",
+      "child CPU/wall and SMT ticks"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/deque_transfer_clock/README.md",
+      "benchmarks/studies/stdlib/deque_transfer_clock/original-scopes.json",
+      "benchmarks/studies/stdlib/deque_transfer_clock/strategy-sources.json",
+      "benchmarks/studies/stdlib/deque_transfer_clock/strategy-qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "ring_word",
+      "ring_owner"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/strategy.py",
+        "split-reserve"
+      ]
+    },
+    "study": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/strategy.py",
+        "split-reserve"
+      ]
+    }
+  }
+]

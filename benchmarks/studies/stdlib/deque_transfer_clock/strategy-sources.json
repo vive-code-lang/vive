@@ -1,0 +1,142 @@
+{
+  "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087": {
+    "issuer": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+    "roles": [
+      {
+        "revision": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+        "files": [
+          "core/bench/algorithms/measure.py",
+          "core/bench/btree-into/sample_clear.py",
+          "core/bench/deque-gap/controls.rs",
+          "core/bench/deque-gap/measure.py",
+          "core/bench/deque-gap/wrap.vive",
+          "core/bench/deque-gap/wrap_owners.vive",
+          "core/bench/deque-gap/wrap_words.vive",
+          "core/bench/lifecycles.py",
+          "core/bench/owned-collections/oracle.py",
+          "core/bench/owned-vector/alloc_audit.c",
+          "core/bench/owned-vector/driver.c",
+          "core/bench/owned-vector/paired_lifecycle.py",
+          "core/std/owned_deque.vive"
+        ]
+      }
+    ]
+  },
+  "579e8e8fc531a8fecb1ef18fd8fc8695b3f7a52f": {
+    "issuer": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+    "roles": [
+      {
+        "revision": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+        "files": [
+          "core/bench/algorithms/measure.py",
+          "core/bench/btree-into/sample_clear.py",
+          "core/bench/deque-gap/controls.rs",
+          "core/bench/deque-gap/measure.py",
+          "core/bench/deque-gap/wrap.vive",
+          "core/bench/deque-gap/wrap_owners.vive",
+          "core/bench/deque-gap/wrap_words.vive",
+          "core/bench/lifecycles.py",
+          "core/bench/owned-collections/oracle.py",
+          "core/bench/owned-vector/alloc_audit.c",
+          "core/bench/owned-vector/driver.c",
+          "core/bench/owned-vector/paired_lifecycle.py",
+          "core/std/owned_deque.vive"
+        ]
+      },
+      {
+        "revision": "133958442006b77beca2ea52657c76e18128de30",
+        "files": [
+          "core/bench/deque-transfer/clock.rs",
+          "core/bench/deque-transfer/measure.py",
+          "core/bench/deque-transfer/workload.vive"
+        ]
+      }
+    ],
+    "provider_patch": "measured-deque.patch"
+  },
+  "d0a4865729d3d8d53d557ce2355fddd36c134fe0": {
+    "issuer": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+    "roles": [
+      {
+        "revision": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+        "files": [
+          "core/bench/algorithms/measure.py",
+          "core/bench/btree-into/sample_clear.py",
+          "core/bench/deque-gap/controls.rs",
+          "core/bench/deque-gap/measure.py",
+          "core/bench/deque-gap/wrap.vive",
+          "core/bench/deque-gap/wrap_owners.vive",
+          "core/bench/deque-gap/wrap_words.vive",
+          "core/bench/lifecycles.py",
+          "core/bench/owned-collections/oracle.py",
+          "core/bench/owned-vector/alloc_audit.c",
+          "core/bench/owned-vector/driver.c",
+          "core/bench/owned-vector/paired_lifecycle.py",
+          "core/std/owned_deque.vive"
+        ]
+      },
+      {
+        "revision": "133958442006b77beca2ea52657c76e18128de30",
+        "files": [
+          "core/bench/deque-transfer/clock.rs",
+          "core/bench/deque-transfer/measure.py",
+          "core/bench/deque-transfer/workload.vive"
+        ]
+      }
+    ],
+    "provider_patch": "contiguous-deque.patch"
+  },
+  "b69b669dda920179ec86a45fe1ce7e72a6347916": {
+    "issuer": "b69b669dda920179ec86a45fe1ce7e72a6347916",
+    "roles": [
+      {
+        "revision": "b69b669dda920179ec86a45fe1ce7e72a6347916",
+        "files": [
+          "core/bench/algorithms/measure.py",
+          "core/bench/btree-into/sample_clear.py",
+          "core/bench/deque-gap/controls.rs",
+          "core/bench/deque-gap/measure.py",
+          "core/bench/deque-gap/wrap.vive",
+          "core/bench/deque-gap/wrap_owners.vive",
+          "core/bench/deque-gap/wrap_words.vive",
+          "core/bench/deque-transfer/clock.rs",
+          "core/bench/deque-transfer/measure.py",
+          "core/bench/deque-transfer/workload.vive",
+          "core/bench/lifecycles.py",
+          "core/bench/owned-collections/oracle.py",
+          "core/bench/owned-vector/alloc_audit.c",
+          "core/bench/owned-vector/driver.c",
+          "core/bench/owned-vector/paired_lifecycle.py",
+          "core/std/owned_deque.vive"
+        ]
+      }
+    ]
+  },
+  "859f0573f58fcb76554780a82171ace833671ce8": {
+    "issuer": "b69b669dda920179ec86a45fe1ce7e72a6347916",
+    "roles": [
+      {
+        "revision": "b69b669dda920179ec86a45fe1ce7e72a6347916",
+        "files": [
+          "core/bench/algorithms/measure.py",
+          "core/bench/btree-into/sample_clear.py",
+          "core/bench/deque-gap/controls.rs",
+          "core/bench/deque-gap/measure.py",
+          "core/bench/deque-gap/wrap.vive",
+          "core/bench/deque-gap/wrap_owners.vive",
+          "core/bench/deque-gap/wrap_words.vive",
+          "core/bench/deque-transfer/clock.rs",
+          "core/bench/deque-transfer/measure.py",
+          "core/bench/deque-transfer/workload.vive",
+          "core/bench/lifecycles.py",
+          "core/bench/owned-collections/oracle.py",
+          "core/bench/owned-vector/alloc_audit.c",
+          "core/bench/owned-vector/driver.c",
+          "core/bench/owned-vector/paired_lifecycle.py",
+          "core/std/owned_deque.vive"
+        ]
+      }
+    ],
+    "provider_patch": "split-reserve.patch"
+  }
+}
