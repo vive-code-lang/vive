@@ -9,10 +9,10 @@ Adding only `SWS_ACCURATE_RND` to native FFmpeg removed all 15 differences. Both
 Run the original four inputs with the unstripped static FFmpeg 8.1.1 SDK, its matching executable, and the two Core issuers. The default completed in 7.60 seconds on Xeon with prepared SDKs and fresh linked clients. The report contains the inputs, complete FFmpeg CLI and AVFrame bytes, checked bytes, coordinates, stage counts and registration outcomes.
 
 ```sh
-python3 -I -S -B benchmarks/studies/ffmpeg/swscale_wire/gray.py \
+./benchmarks/bench study ffmpeg-swscale-gray-wire -- \
   --stock-build "$FFMPEG_BUILD" --ffmpeg "$FFMPEG_BUILD/ffmpeg" \
   --before-core "$BEFORE_CORE" --after-core "$AFTER_CORE" \
   --out /tmp/swscale-gray.json
 ```
 
-The source checkout needs the original filter revision `3bf5b82988fe535e2b82e7c0fe15fe324634d862` and the two issuer revisions `b5df8260c36f9208b1617c1a51c9fc84aace0bed` and `c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd`. Pass `--artifacts` with a fresh directory to keep all generated C, clients and frame files. The earlier timing work measures the smaller equal-plan gray band and native kernel costs. [Gray plan cost #120](https://github.com/vive-code-lang/vive/issues/120) · [swscale native kernel cost #123](https://github.com/vive-code-lang/vive/issues/123)
+The source checkout needs the original filter revision `3bf5b82988fe535e2b82e7c0fe15fe324634d862` and the two issuer revisions `b5df8260c36f9208b1617c1a51c9fc84aace0bed` and `c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd`. Pass `--artifacts` with a fresh directory to keep all generated C, clients and frame files. The native rounding requirement is tracked in [#275](https://github.com/vive-code-lang/vive/issues/275). The earlier timing work measures the smaller equal-plan gray band and native kernel costs. [Gray plan cost #120](https://github.com/vive-code-lang/vive/issues/120) · [swscale native kernel cost #123](https://github.com/vive-code-lang/vive/issues/123)

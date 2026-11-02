@@ -7,7 +7,7 @@ The checked row fills spare bits by dithering neutral luma at the destination co
 Seven independent initializations, both monochrome formats, widths 16/17/24, both CPU dispatches and the two checked issuers give 168 complete frames. All 168 FFmpeg CLI and AVFrame wire outputs agree. All 112 byte-aligned checked comparisons pass. At width 17, all 28 scalar wire comparisons pass and all 28 native wire comparisons fail, while every visible pixel agrees. A second input set produced the same disposition. The fresh public-source runner reproduced all 168 canonical observations. [Per-frame observations and interventions](measurements-linux.json.gz)
 
 ```sh
-python3 -I -S -B benchmarks/studies/ffmpeg/swscale_wire/run.py \
+./benchmarks/bench study ffmpeg-swscale-monochrome-wire -- \
   --stock-build "$FFMPEG_SDK" --ffmpeg "$FFMPEG_RAWVIDEO" \
   --before-core "$PRE_CORE" --after-core "$POST_CORE" \
   --roles before after --full --lanes --out /tmp/swscale-wire.json
@@ -18,5 +18,7 @@ The short default uses one 17-pixel MONOW frame, one initialization and the post
 The native width-17 registrations stopped before timing. The four accepted scalar MONOW/MONOB and before/after crossings returned 72 positive arm observations. In the post MONOW crossing, the six-block medians were 235.7 ns per checked call and 1,126.7 ns per reused stock call, with eight calls per block. The paired checked/reused-stock median was 0.209. [Registered clocks](qualification-linux.json)
 
 The seven ordinary M5 swscale commands returned 106 verified frame records and 1,950 timed arm rows, with eight calls in each of six blocks. Two selectors use the same 27 resize frames. The commands took 1.325–3.930 seconds each with the existing Core and FFmpeg products. They used the 8.1.1 rawvideo CLI from the img2dec build and a separate 8.1.1 static SDK for the registered clients. [M5 ordinary commands and observations](ordinary-m5.json.gz)
+
+The native monochrome padding requirement is tracked in [#272](https://github.com/vive-code-lang/vive/issues/272).
 
 The original gray filters have a separate visible-pixel comparison under native, scalar and accurate-rounding FFmpeg dispatch. [Grayscale results and recipe](GRAY.md)

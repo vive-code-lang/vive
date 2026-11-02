@@ -1,0 +1,60 @@
+[
+  {
+    "id": "ffmpeg-swscale-monochrome-wire",
+    "source": "benchmarks/studies/ffmpeg/swscale_wire/README.md",
+    "title": "Registered nearest monochrome resize wire and visible pixels",
+    "metrics": [
+      "registered stock and checked output bytes",
+      "visible pixel differences",
+      "registered full-wire admissions and refusals",
+      "elapsed nanoseconds for admitted registered frames",
+      "optional reversible luma-lane intervention"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/swscale_wire/probe.c",
+      "benchmarks/studies/ffmpeg/swscale_wire/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/swscale_wire/measurements-linux.json.gz"
+    ],
+    "scope": "The normal after-issuer comparison uses a 32×11 to 17×9 MONOW input under native and scalar FFmpeg dispatch. The full option adds MONOB, two byte-aligned widths and seven independent initialization controls. The registered clock runs only for an admitted complete wire.",
+    "requires": "A matching FFmpeg 8.1.1 executable and unstripped static SDK with the ffprobe_g link recipe, C compiler, and the selected Core SDKs or Git source and Lake 4.19. The optional luma-lane diagnostic needs GNU GDB and the unstripped x86-64 FFmpeg packer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/ffmpeg/swscale_wire/run.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-swscale-gray-wire",
+    "source": "benchmarks/studies/ffmpeg/swscale_wire/GRAY.md",
+    "title": "Registered gray resize pixels under native and scalar FFmpeg dispatch",
+    "metrics": [
+      "complete visible gray frame bytes",
+      "differing luma coordinates and values",
+      "registered full-wire admissions and refusals",
+      "checked filter stage calls",
+      "accurate-rounding flag control"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/swscale_wire/gray.py",
+      "benchmarks/studies/ffmpeg/swscale_wire/probe.c",
+      "benchmarks/studies/ffmpeg/swscale_wire/grayscale-linux.json.gz"
+    ],
+    "scope": "The four original bilinear and bicubic inputs exercise both shipping issuers and the held five-stage checked source. The registered comparison covers native and scalar FFmpeg, with separate accurate-rounding probes on the larger frames. It records complete pixels and no elapsed rows.",
+    "requires": "A matching FFmpeg 8.1.1 executable and unstripped static SDK with the ffprobe_g link recipe, C compiler, and the selected Core SDKs or Git source and Lake 4.19. The Git source checkout needs the original gray filter at 3bf5b82988fe535e2b82e7c0fe15fe324634d862.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/ffmpeg/swscale_wire/gray.py"
+      ]
+    }
+  }
+]
