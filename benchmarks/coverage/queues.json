@@ -31,6 +31,10 @@
       "fifo-ring-owners-window-1024",
       "fifo-ring-owners-early-drop"
     ],
+    "studies": [
+      "stdlib-fifo-capacity-snapshots",
+      "stdlib-fifo-capacity-original-processes"
+    ],
     "scope": "The original two-buffer FIFO and checked ring adapter receive identical inputs and run the same four schedules. Fill and early teardown use 256 residents; the batch crosses the 256-item boundary and the sliding case runs past the 1,024-item eviction threshold. All arms check the observed prefix. The archived allocation audit additionally traces every original payload release."
   },
   {

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "stdlib-fifo-capacity-snapshots",
+    "source": "benchmarks/studies/stdlib/fifo_capacity/run.py",
+    "title": "Checked two-buffer FIFO and ring capacity at cleanup",
+    "metrics": [
+      "capacity",
+      "refills",
+      "relocations",
+      "owner_releases"
+    ],
+    "evidence": [
+      "6e48d320d:core/bench/compare-fifo/results/capacity/capacities.tsv",
+      "6e48d320d:core/bench/compare-fifo/results/capacity-dispatch.jsonl.gz",
+      "c46416acb:core/bench/compare-fifo/capacity.py"
+    ],
+    "cases": [],
+    "scope": "Reissue the original word and owning FIFO clients and capture real checked representation state at cleanup. The quick selection covers batches of words and early owning teardown on the two-buffer FIFO and ring. --full runs the original 160 snapshots, verifies every returned lifecycle digest and observes every owning release.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/fifo_capacity/run.py"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-fifo-capacity-original-processes",
+    "source": "6e48d320d:core/bench/compare-fifo/results/capacity-dispatch.jsonl.gz",
+    "title": "Original FIFO native capacity and release process outputs",
+    "metrics": [
+      "capacity",
+      "refills",
+      "relocations",
+      "owner_releases"
+    ],
+    "evidence": [
+      "6e48d320d:core/bench/compare-fifo/results/capacity/capacities.tsv",
+      "c46416acb:core/bench/compare-fifo/capacity_trace.h"
+    ],
+    "cases": [],
+    "scope": "Regrade the 160 original instrumented child outputs and statuses against the independent lifecycle model and every published capacity, refill, relocation and owner-release count.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/fifo_capacity/run.py",
+        "--recorded"
+      ]
+    }
+  }
+]
