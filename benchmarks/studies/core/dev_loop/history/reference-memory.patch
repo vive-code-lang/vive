@@ -1,0 +1,228 @@
+diff --git a/core/Vive/Values/Reference/Memory.lean b/core/Vive/Values/Reference/Memory.lean
+new file mode 100644
+index 000000000..afa8183d3
+--- /dev/null
++++ b/core/Vive/Values/Reference/Memory.lean
+@@ -0,0 +1,98 @@
++import Vive.IEEE
++import Vive.Values.Compaction.Cursor
++
++/-! Reference values, simulated memory, and the release of owned resources. -/
++namespace Vive.Values.Reference
++
++/-- The region owns all external bytes. Views carry only bounds relative to it. -/
++structure ByteView where
++  region : Nat
++  start : Nat
++  length : Nat
++  deriving Inhabited
++
++inductive Value where
++  | word (n : UInt64)
++  /-- Model-only identity: no production arena and no interpretation of T bytes. -/
++  | opaque (typeIdentity : String) (token : Nat)
++  | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
++  | owner (id : Nat) (cells : Array UInt64)
++  | span (cells : Subarray UInt64)
++  | byteView (view : ByteView)
++  | slice (cells : Array Value) (start stop : Nat)
++  | reference (target : Value)
++  | record (fields : List Value)
++  | buffer (capacity : Nat) (live : Array Value)
++  | compact (capacity : Nat) (state : Compaction Value)
++  | indexed (count : Nat) (cells : Array (Option Value))
++  deriving Inhabited
++
++abbrev Slots := Array (Option Value)
++
++structure Memory where
++  attempts : Nat := 0
++  owners : Nat := 0
++  released : Array Nat := #[]
++  held : Nat := 0
++  regions : Array ByteArray := #[]
++  hostReleased : Array (String × Nat) := #[]
++
++open Compaction in
++private theorem unreadMemberSize {α} [SizeOf α] {x : α} (u : Unread α) (h : x ∈ u.toList) :
++    sizeOf x < sizeOf u := by
++  rw [← Unread.ofList_toList u] at *
++  generalize u.toList = xs at *
++  simp only [Unread.toList_ofList] at h
++  induction xs with
++  | nil => simp at h
++  | cons y ys ih =>
++    have step : sizeOf y < sizeOf (Unread.ofList (y :: ys)) ∧
++        sizeOf (Unread.ofList ys) < sizeOf (Unread.ofList (y :: ys)) := by
++      change _ < sizeOf (Unread.cons y (Unread.ofList ys)) ∧
++        _ < sizeOf (Unread.cons y (Unread.ofList ys))
++      cases Unread.ofList ys with
++      | mk pred spine n witness => simp +arith [Unread.cons]
++    rcases List.mem_cons.mp h with rfl | ht
++    · exact step.1
++    · exact Nat.lt_trans (ih ht) step.2
++
++private theorem compactMemberSize (cap : Nat) (c : Compaction Value) (h : x ∈ c.contents) :
++    sizeOf x < sizeOf (Value.compact cap c) := by
++  rcases c with ⟨kept,holes,pending⟩
++  simp only [Compaction.contents, Compaction.unread, List.mem_append] at h
++  rcases h with h | h
++  · have b := Array.sizeOf_lt_of_mem (as := kept) (a := x) (by simpa using h)
++    simp +arith at *
++    omega
++  · have b := unreadMemberSize pending h
++    simp +arith at *
++    omega
++
++/-- Release stored fields in reverse declaration or index order. Views borrow their contents. -/
++def release (v : Value) (mem : Memory) : Memory :=
++  match v with
++  | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
++  | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
++  | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
++  | .record fields => fields.foldr (fun v m => release v m) mem
++  | .buffer cap elems => elems.foldr (fun v m => release v m) { mem with held := mem.held - cap }
++  | .compact cap c => (wfParam c.contents).foldr (fun v m => release v m) { mem with held := mem.held - cap }
++  | .indexed _ cells =>
++    cells.foldr (fun cell m => match _selected : cell with
++      | none => m
++      | some v => release v m) { mem with held := mem.held - cells.size }
++termination_by sizeOf v
++decreasing_by
++  · have h := List.sizeOf_lt_of_mem (as := fields) (a := v) (by assumption)
++    simp +arith
++    omega
++  · have h := Array.sizeOf_lt_of_mem (as := elems) (a := v) (by assumption)
++    simp +arith
++    omega
++  · exact compactMemberSize _ _ (by assumption)
++  · have h := Array.sizeOf_lt_of_mem (as := cells) (a := some v)
++      (by simpa [← _selected] using ‹cell ∈ cells›)
++    simp +arith at h ⊢
++    omega
++
++end Vive.Values.Reference
+diff --git a/core/Vive/Values/Reference/Primitive.lean b/core/Vive/Values/Reference/Primitive.lean
+index b3d958705..399679622 100644
+--- a/core/Vive/Values/Reference/Primitive.lean
++++ b/core/Vive/Values/Reference/Primitive.lean
+@@ -1,6 +1,6 @@
+ import Vive.Values.ByteLayout
+ import Vive.Values.Span
+-import Vive.Values.Compaction.Cursor
++import Vive.Values.Reference.Memory
+ import Vive.Values.IndexedBuffer
+ 
+ /-! Primitive reference instructions on slots and memory, with their frame-size proofs. -/
+@@ -17,31 +17,6 @@ structure RunPolicy where
+ 
+ namespace Reference
+ 
+-/-- The region owns all external bytes. Views carry only bounds relative to it. -/
+-structure ByteView where
+-  region : Nat
+-  start : Nat
+-  length : Nat
+-  deriving Inhabited
+-
+-inductive Value where
+-  | word (n : UInt64)
+-  /-- Model-only identity: no production arena and no interpretation of T bytes. -/
+-  | opaque (typeIdentity : String) (token : Nat)
+-  | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
+-  | owner (id : Nat) (cells : Array UInt64)
+-  | span (cells : Subarray UInt64)
+-  | byteView (view : ByteView)
+-  | slice (cells : Array Value) (start stop : Nat)
+-  | reference (target : Value)
+-  | record (fields : List Value)
+-  | buffer (capacity : Nat) (live : Array Value)
+-  | compact (capacity : Nat) (state : Compaction Value)
+-  | indexed (count : Nat) (cells : Array (Option Value))
+-  deriving Inhabited
+-
+-abbrev Slots := Array (Option Value)
+-
+ def liveAt (slots : Slots) (i : Nat) : Result Value :=
+   match slots[i]?.join with
+   | some value => .ok value
+@@ -80,14 +55,6 @@ private def Value.growth : Value → Option (Nat × (Nat → Value))
+   | .indexed count cells => some (cells.size, fun n => .indexed count (IndexedBuffer.extend cells n none))
+   | _ => none
+ 
+-structure Memory where
+-  attempts : Nat := 0
+-  owners : Nat := 0
+-  released : Array Nat := #[]
+-  held : Nat := 0
+-  regions : Array ByteArray := #[]
+-  hostReleased : Array (String × Nat) := #[]
+-
+ def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
+   match ← liveAt slots i with
+   | .owner _ cells | .reference (.owner _ cells) => return cells.size
+@@ -108,64 +75,6 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
+     let allowed := mem.held + n ≤ policy.maxElements && policy.denyAttempt != some mem.attempts
+     (allowed, { mem with attempts := mem.attempts + 1, held := if allowed then mem.held + n else mem.held })
+ 
+-open Compaction in
+-private theorem unreadMemberSize {α} [SizeOf α] {x : α} (u : Unread α) (h : x ∈ u.toList) :
+-    sizeOf x < sizeOf u := by
+-  rw [← Unread.ofList_toList u] at *
+-  generalize u.toList = xs at *
+-  simp only [Unread.toList_ofList] at h
+-  induction xs with
+-  | nil => simp at h
+-  | cons y ys ih =>
+-    have step : sizeOf y < sizeOf (Unread.ofList (y :: ys)) ∧
+-        sizeOf (Unread.ofList ys) < sizeOf (Unread.ofList (y :: ys)) := by
+-      change _ < sizeOf (Unread.cons y (Unread.ofList ys)) ∧
+-        _ < sizeOf (Unread.cons y (Unread.ofList ys))
+-      cases Unread.ofList ys with
+-      | mk pred spine n witness => simp +arith [Unread.cons]
+-    rcases List.mem_cons.mp h with rfl | ht
+-    · exact step.1
+-    · exact Nat.lt_trans (ih ht) step.2
+-
+-private theorem compactMemberSize (cap : Nat) (c : Compaction Value) (h : x ∈ c.contents) :
+-    sizeOf x < sizeOf (Value.compact cap c) := by
+-  rcases c with ⟨kept,holes,pending⟩
+-  simp only [Compaction.contents, Compaction.unread, List.mem_append] at h
+-  rcases h with h | h
+-  · have b := Array.sizeOf_lt_of_mem (as := kept) (a := x) (by simpa using h)
+-    simp +arith at *
+-    omega
+-  · have b := unreadMemberSize pending h
+-    simp +arith at *
+-    omega
+-
+-/-- Release stored fields in reverse declaration or index order. Views borrow their contents. -/
+-def release (v : Value) (mem : Memory) : Memory :=
+-  match v with
+-  | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
+-  | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
+-  | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
+-  | .record fields => fields.foldr (fun v m => release v m) mem
+-  | .buffer cap elems => elems.foldr (fun v m => release v m) { mem with held := mem.held - cap }
+-  | .compact cap c => (wfParam c.contents).foldr (fun v m => release v m) { mem with held := mem.held - cap }
+-  | .indexed _ cells =>
+-    cells.foldr (fun cell m => match _selected : cell with
+-      | none => m
+-      | some v => release v m) { mem with held := mem.held - cells.size }
+-termination_by sizeOf v
+-decreasing_by
+-  · have h := List.sizeOf_lt_of_mem (as := fields) (a := v) (by assumption)
+-    simp +arith
+-    omega
+-  · have h := Array.sizeOf_lt_of_mem (as := elems) (a := v) (by assumption)
+-    simp +arith
+-    omega
+-  · exact compactMemberSize _ _ (by assumption)
+-  · have h := Array.sizeOf_lt_of_mem (as := cells) (a := some v)
+-      (by simpa [← _selected] using ‹cell ∈ cells›)
+-    simp +arith at h ⊢
+-    omega
+-
+ structure Effect where
+   ok : Bool
+   slots : Slots
