@@ -1826,5 +1826,37 @@
       ]
     },
     "scope": "This earlier registration installs only the frame and slice operations. The Proxy, HQ and 4444 packet tapes pass through the resident AVCodec caller. File and stdin routes time complete commands and compare every output byte."
+  },
+  {
+    "id": "ffmpeg-port-vc3-encoder",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/vc3-encoder/study.json",
+    "title": "VC-3 coding-unit headers in full DNxHD and DNxHR encodes",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-encoder/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-encoder/clips.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-encoder/registered.c"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vc3-encoder"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vc3-encoder"
+      ]
+    },
+    "scope": "Five original DNxHD and DNxHR shapes cover progressive, interlaced, 444 and tall coding units. A registered encoder consumes one full frame. File and pipe clocks cover complete commands. Qualification compares every encoded byte across arms and the archived native packet size and CRC."
   }
 ]
