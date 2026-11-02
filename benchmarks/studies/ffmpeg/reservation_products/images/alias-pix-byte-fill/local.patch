@@ -1,0 +1,16 @@
+--- a/ports/ffmpeg/alias_pix/pixels.vive
++++ b/ports/ffmpeg/alias_pix/pixels.vive
+@@ -55,8 +55,11 @@
+   add at at 1
+   eq step 1 -> gray bgr
+ gray: bytes.load pixel packet at else truncated
+-  call byte_fill row pos count pixel else truncated
+-  add at at 1
++  eq count 1 -> single gray_fill
++single: bytes.store row pos pixel else truncated
++  jump gray_done
++gray_fill: call byte_fill row pos count pixel else truncated
++gray_done: add at at 1
+   jump next
+ bgr: bytes.read pixel packet at u24be else truncated
+   bytes.write row pos u24be pixel else truncated

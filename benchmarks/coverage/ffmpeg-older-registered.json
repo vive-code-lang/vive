@@ -40,5 +40,82 @@
         "port-rawcodec-row-strategies"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-alias-pix-byte-fill",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/alias-pix-byte-fill/study.json",
+    "title": "Registered Alias PIX singleton byte-fill instruction controls",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "callback_ir",
+      "complete pixels and packets"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/alias-pix-byte-fill/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/alias-pix-byte-fill.json.gz"
+    ],
+    "cases": [
+      "dec-first",
+      "enc-first",
+      "dec-firstgray",
+      "enc-firstgray",
+      "dec-run-1-1",
+      "enc-run-1-1",
+      "dec-run-1-254",
+      "enc-run-1-254",
+      "dec-run-1-255",
+      "enc-run-1-255",
+      "dec-run-1-256",
+      "enc-run-1-256",
+      "dec-run-1-257",
+      "enc-run-1-257",
+      "dec-run-1-513",
+      "enc-run-1-513",
+      "dec-uniform-1-2",
+      "dec-uniform-1-8",
+      "dec-uniform-1-32",
+      "dec-uniform-1-127",
+      "dec-uniform-1-254",
+      "dec-uniform-1-255",
+      "dec-run-3-1",
+      "enc-run-3-1",
+      "dec-run-3-254",
+      "enc-run-3-254",
+      "dec-run-3-255",
+      "enc-run-3-255",
+      "dec-run-3-256",
+      "enc-run-3-256",
+      "dec-run-3-257",
+      "enc-run-3-257",
+      "dec-run-3-513",
+      "enc-run-3-513",
+      "dec-uniform-3-2",
+      "dec-uniform-3-8",
+      "dec-uniform-3-32",
+      "dec-uniform-3-127",
+      "dec-uniform-3-254",
+      "dec-uniform-3-255",
+      "local-dec-first",
+      "local-dec-firstgray",
+      "local-dec-run-1-513",
+      "local-dec-run-3-513"
+    ],
+    "scope": "Forty original decoder/encoder cells compare stock, repaired C, the prior checked source and the shared byte-fill change. Four decode cells additionally compare the decoder-local implementation.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build alias-pix-byte-fill --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-alias-pix-byte-fill"
+      ]
+    }
   }
 ]
