@@ -1,0 +1,710 @@
+--- /dev/null
++++ b/core/runtime/ambient_f64.h
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_AMBIENT_F64_H
++#define VIVE_AMBIENT_F64_H
++#include "ieee.h"
++
++static inline bool vv_ambient_f64_add(uint64_t left, uint64_t right, uint64_t *result)
++{
++    *result = vv_ieee_bits64(vv_ieee_f64(left) + vv_ieee_f64(right));
++    return true;
++}
++
++static inline bool vv_ambient_f64_subtract(uint64_t left, uint64_t right, uint64_t *result)
++{
++    *result = vv_ieee_bits64(vv_ieee_f64(left) - vv_ieee_f64(right));
++    return true;
++}
++
++static inline bool vv_ambient_f64_multiply(uint64_t left, uint64_t right, uint64_t *result)
++{
++    *result = vv_ieee_bits64(vv_ieee_f64(left) * vv_ieee_f64(right));
++    return true;
++}
++
++static inline bool vv_ambient_f64_divide(uint64_t left, uint64_t right, uint64_t *result)
++{
++    *result = vv_ieee_bits64(vv_ieee_f64(left) / vv_ieee_f64(right));
++    return true;
++}
++
++static inline bool vv_ambient_f64_sqrt(uint64_t bits, uint64_t *result)
++{
++    *result = vv_ieee_bits64(sqrt(vv_ieee_f64(bits)));
++    return true;
++}
++
++static inline bool vv_ambient_f64_from_i32(uint64_t value, uint64_t *result)
++{
++    *result = vv_ieee_bits64((double)(int32_t)value);
++    return true;
++}
++static inline bool vv_ambient_f64_trunc_i32(uint64_t bits, uint64_t *result)
++{
++    *result = (int32_t)vv_ieee_f64(bits);
++    return true;
++}
++#endif
+--- a/core/runtime/ieee.h
++++ b/core/runtime/ieee.h
+@@ -5,6 +5,7 @@
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include <string.h>
++#include <fenv.h>
+ #include <float.h>
+ #include <math.h>
+ #if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
+@@ -32,6 +33,21 @@
+ static inline uint64_t vv_ieee_bits64(double value) {
+     uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
+ }
++
++/* Clang honors FENV_ACCESS for a plain comparison, including when its
++   result is discarded. GCC needs an observable unordered arm. */
++#if defined(__clang__)
++#define VV_IEEE_LT(a, b) ((a) < (b))
++#else
++static inline bool vv_ieee_unordered(void) {
++    feraiseexcept(FE_INVALID);
++    return false;
++}
++#define VV_IEEE_LT(a, b) (isunordered((a), (b)) ? vv_ieee_unordered() : (a) < (b))
++#endif
++static inline bool vv_ieee_lt32(float a, float b) { return VV_IEEE_LT(a, b); }
++static inline bool vv_ieee_lt64(double a, double b) { return VV_IEEE_LT(a, b); }
++#undef VV_IEEE_LT
+ 
+ /* An admitted synchronous export owns the thread's FP controls. Foreign calls
+    can change them. Restore the controls on both exits, before continuing. */
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,24 +9,17 @@
+ #include <string.h>
+ #include "allocation.h"
+ 
++#if defined(__GNUC__) || defined(__clang__)
++#define VV_ALWAYS_INLINE static inline __attribute__((always_inline))
++#else
++#define VV_ALWAYS_INLINE static inline
++#endif
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+-#define VV_HAS_BUILTIN(op) __has_builtin(op)
+-#else
+-#define VV_HAS_BUILTIN(op) 0
+-#endif
+-
+-/* x86 rotates byte, halfword and word lanes directly. AArch64 starts at 32 bits. */
+-#if defined(__i386__) || defined(__x86_64__)
+-#define VV_DIRECT_ROTATE(width) 1
+-#elif defined(__aarch64__)
+-#define VV_DIRECT_ROTATE(width) ((width) == 32)
+-#else
+-#define VV_DIRECT_ROTATE(width) 0
+-#endif
+-
+-/* A fixed-size memcpy can use a host word when its byte order is known. */
+-#if VV_HAS_BUILTIN(__builtin_bswap16) && VV_HAS_BUILTIN(__builtin_bswap32) && VV_HAS_BUILTIN(__builtin_bswap64)
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+ #define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
+ #endif
+ #if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+ #define VV_LITTLE_WORD(bits, value) (value)
+@@ -39,22 +32,6 @@
+ #define VV_LITTLE_WORD VV_SWAP_WORD
+ #endif
+ #endif
+-
+-typedef struct { uint64_t hi, lo; } vv_product_words;
+-
+-static inline vv_product_words vv_word_product(uint64_t a, uint64_t b) {
+-#if defined(__SIZEOF_INT128__)
+-    const __uint128_t full = (__uint128_t)a * b;
+-    return (vv_product_words){(uint64_t)(full >> 64), (uint64_t)full};
+-#else
+-    const uint64_t al = (uint32_t)a, bl = (uint32_t)b;
+-    const uint64_t ah = a >> 32, bh = b >> 32;
+-    const uint64_t ll = al * bl, hl = ah * bl, lh = al * bh;
+-    const uint64_t carry = (ll >> 32) + (uint32_t)hl + (uint32_t)lh;
+-    return (vv_product_words){ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32),
+-                              (carry << 32) | (uint32_t)ll};
+-#endif
+-}
+ 
+ static inline uint64_t vv_clz64(uint64_t word) {
+     if (!word) return 64;
+@@ -92,33 +69,6 @@
+ #endif
+ }
+ 
+-/* If one operand fits, clipping its peer to the lane maximum preserves min. */
+-static inline uint64_t vv_word_min(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_min)
+-    if (__builtin_constant_p(x <= UINT16_MAX) && x <= UINT16_MAX) {
+-        uint16_t right = y < UINT16_MAX ? (uint16_t)y : UINT16_MAX;
+-        return __builtin_elementwise_min((uint16_t)x, right);
+-    }
+-    if (__builtin_constant_p(y <= UINT16_MAX) && y <= UINT16_MAX) {
+-        uint16_t left = x < UINT16_MAX ? (uint16_t)x : UINT16_MAX;
+-        return __builtin_elementwise_min(left, (uint16_t)y);
+-    }
+-#endif
+-#endif
+-    return vv_select(x < y, x, y);
+-}
+-
+-static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_max)
+-    if (__builtin_constant_p((x | y) <= UINT16_MAX) && (x | y) <= UINT16_MAX)
+-        return __builtin_elementwise_max((uint16_t)x, (uint16_t)y);
+-#endif
+-#endif
+-    return vv_select(x < y, y, x);
+-}
+-
+ /* Untimed tests can supply allocators with the same signatures as libc. */
+ #ifndef VV_MALLOC
+ #define VV_MALLOC malloc
+@@ -162,26 +112,6 @@
+    address ranges before entering Vive, without forming past-the-end pointers. */
+ static inline bool vv_byte_range_valid(const void *data, size_t len) {
+     return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
+-}
+-
+-typedef struct vv_addr_range {
+-    uintptr_t first, last;
+-} vv_addr_range;
+-
+-/* Nonempty live objects start above zero. The reversed empty interval thus
+-   misses even a live object whose last byte is UINTPTR_MAX. */
+-static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, size_t len) {
+-    if (!len) {
+-        *range = (vv_addr_range){ UINTPTR_MAX, 0 };
+-        return true;
+-    }
+-    range->first = (uintptr_t)data;
+-    range->last = range->first + (len - 1);
+-    return range->first && range->first <= range->last;
+-}
+-
+-static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
+-    return a.first <= b.last && b.first <= a.last;
+ }
+ 
+ /* Word spans use element counts internally and byte extents for host alias checks. */
+@@ -211,12 +141,6 @@
+                                           const void *b, size_t m) {
+     if (!n || !m) return false;
+     uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+-#ifdef __clang__
+-    /* Two equal power-of-two ranges aligned to their size overlap only at
+-       the same address. Keep the general path for unknown caller addresses. */
+-    bool aligned_peers = n == m && !(n & (n - 1)) && !((x | y) & (n - 1));
+-    if (__builtin_constant_p(aligned_peers) && aligned_peers) return a == b;
+-#endif
+     uintptr_t tail = m - 1, width = n + tail;
+     return width < n || y + tail - x < width;
+ }
+@@ -231,6 +155,69 @@
+     if (n == 1) *dst = *src;
+ }
+ 
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
+@@ -245,34 +232,6 @@
+     out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
+     out->len = (size_t)count;
+     return true;
+-}
+-
+-/* Return the view length when no octet matches. The backward search uses
+-   bounded memchr blocks, then selects the last hit in the matching block. */
+-static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
+-    const uint8_t *data = view->data;
+-    size_t remaining = view->len;
+-    while (remaining) {
+-        size_t maximum = reverse ? 2048 : (size_t)PTRDIFF_MAX;
+-        size_t width = remaining < maximum ? remaining : maximum;
+-        size_t start = reverse ? remaining - width : view->len - remaining;
+-        if (reverse && data[start + width - 1] == needle) return start + width - 1;
+-        const uint8_t *hit = memchr(data + start, needle, width);
+-        if (hit) {
+-            if (!reverse) return start + (size_t)(hit - (data + start));
+-            size_t at = start + width;
+-            do { --at; } while (data[at] != needle);
+-            return at;
+-        }
+-        remaining -= width;
+-    }
+-    return view->len;
+-}
+-
+-/* Both views contain initialized uint64_t elements and may overlap. */
+-static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
+-    return left->len == right->len &&
+-        (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
+ }
+ 
+ typedef struct vv_buffer {
+@@ -353,127 +312,11 @@
+     size_t read;
+ } vv_compact;
+ 
+-static inline size_t vv_compact_unread(const vv_compact *cursor) {
+-    return cursor->storage.len - cursor->read;
+-}
+-
+-/* Slice indices are relative to the contiguous unread interval. */
+-static inline bool vv_compact_slice_open(vv_slice *out, const vv_compact *cursor,
+-                                         uint64_t start, uint64_t count, size_t stride) {
+-    if (start > vv_compact_unread(cursor)) return false;
+-    return vv_slice_open(out, cursor->storage.data, cursor->storage.len,
+-                         cursor->read + (size_t)start, count, stride);
+-}
+-
+ /* The caller has already dropped the initialized prefix. */
+ static inline void vv_buffer_free(vv_buffer *buf) {
+     VV_FREE(buf->data);
+     buf->data = NULL;
+     buf->len = buf->cap = 0;
+-}
+-
+-/* The source ends at or before the uninitialized tail. The reservation has
+-   already checked cap * stride, and length changes only after the copy. */
+-static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
+-                                            uint64_t stop, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first > buf->cap - buf->len)
+-        return false;
+-    size_t count = (size_t)(stop - first);
+-    if (count) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + buf->len * stride, bytes + (size_t)first * stride, count * stride);
+-        buf->len += count;
+-    }
+-    return true;
+-}
+-
+-/* Reverse complete blocks from opposite ends. The caller exchanges the
+-   remaining elements with its normal typed operation. */
+-static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride) {
+-#if VV_HAS_BUILTIN(__builtin_shufflevector) && (defined(__x86_64__) || defined(__aarch64__)) && !defined(__CHERI_PURE_CAPABILITY__)
+-    if (stride != 8 && stride != 16) return 0;
+-    typedef uint64_t block __attribute__((vector_size(64)));
+-    unsigned char *bytes = start;
+-    const size_t width = sizeof(block) / stride;
+-    size_t k = 0;
+-    for (; count / 2 - k >= width; k += width) {
+-        unsigned char *front = bytes + k * stride;
+-        unsigned char *back = bytes + (count - k - width) * stride;
+-        block a, b;
+-        memcpy(&a, front, sizeof(a));
+-        memcpy(&b, back, sizeof(b));
+-        if (stride == 8) {
+-            a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
+-            b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
+-        } else {
+-            a = __builtin_shufflevector(a,a,6,7,4,5,2,3,0,1);
+-            b = __builtin_shufflevector(b,b,6,7,4,5,2,3,0,1);
+-        }
+-        memcpy(front, &b, sizeof(b));
+-        memcpy(back, &a, sizeof(a));
+-    }
+-    return k;
+-#else
+-    (void)start;
+-    (void)count;
+-    (void)stride;
+-    return 0;
+-#endif
+-}
+-
+-/* Only scalar elements may be copied. Validate both extents even for a no-op. */
+-static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
+-                                         uint64_t stop, uint64_t dest, size_t stride) {
+-    if (first > stop || stop > buf->len || dest > buf->len || stop - first > buf->len - dest)
+-        return false;
+-    if (first != stop && first != dest) {
+-        unsigned char *bytes = buf->data;
+-        memmove(bytes + (size_t)dest * stride, bytes + (size_t)first * stride,
+-                (size_t)(stop - first) * stride);
+-    }
+-    return true;
+-}
+-
+-/* The initialized range and disjoint source are checked before the first write. */
+-static inline bool vv_buffer_copy_from_slice(vv_buffer *buf, uint64_t first, uint64_t stop,
+-                                              const vv_slice *source, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first != source->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + (size_t)first * stride, source->data, source->len * stride);
+-    }
+-    return true;
+-}
+-
+-/* Admission excludes any source view of the exclusive destination. */
+-static inline bool vv_buffer_append_slice(vv_buffer *buf, const vv_slice *source, size_t stride) {
+-    if (source->len > buf->cap - buf->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + buf->len * stride, source->data, source->len * stride);
+-        buf->len += source->len;
+-    }
+-    return true;
+-}
+-
+-/* The live prefix owns every element. The floor never enlarges the buffer. */
+-static inline size_t vv_buffer_shrink_target(const vv_buffer *buf, uint64_t floor) {
+-    if (floor >= buf->cap) return buf->cap;
+-    return floor > buf->len ? (size_t)floor : buf->len;
+-}
+-
+-static inline bool vv_buffer_shrink_to(vv_buffer *buf, uint64_t floor, size_t stride) {
+-    size_t target = vv_buffer_shrink_target(buf, floor);
+-    if (target == buf->cap) return true;
+-    if (!target) {
+-        vv_buffer_free(buf);
+-        return true;
+-    }
+-    void *data = vv_allocation_result(VV_REALLOC(buf->data, target * stride));
+-    if (!data) return false;
+-    buf->data = data;
+-    buf->cap = target;
+-    return true;
+ }
+ 
+ typedef struct vv_slots {
+@@ -551,81 +394,6 @@
+     return i < s->cap && !s->used[i];
+ }
+ 
+-/* Move opaque residents without copying their custody. The overlapping
+-   portion remains occupied and only the two exposed ends change flags. */
+-static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t stop,
+-                                       uint64_t dest, size_t stride) {
+-    if (first > stop || stop > s->cap || dest > s->cap || stop - first > s->cap - dest)
+-        return false;
+-    size_t count = (size_t)(stop - first);
+-    if (!count) return true;
+-    if (memchr(s->used + first, 0, count)) return false;
+-    if (first == dest) return true;
+-    size_t distance = first < dest ? dest - first : first - dest;
+-    size_t exposed = distance < count ? distance : count;
+-    size_t incoming = dest < first ? dest : dest + count - exposed;
+-    size_t outgoing = dest < first ? stop - exposed : first;
+-    if (memchr(s->used + incoming, 1, exposed)) return false;
+-    unsigned char *data = s->data;
+-    memmove(data + dest * stride, data + first * stride, count * stride);
+-    memset(s->used + outgoing, 0, exposed);
+-    memset(s->used + incoming, 1, exposed);
+-    return true;
+-}
+-
+-/* The ranges are disjoint and have equal size. Copying fixed-size blocks
+-   lets the compiler exchange several opaque residents at a time. */
+-static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char *restrict b, size_t n) {
+-    unsigned char temp[256];
+-    while (n >= sizeof(temp)) {
+-        memcpy(temp, a, sizeof(temp));
+-        memcpy(a, b, sizeof(temp));
+-        memcpy(b, temp, sizeof(temp));
+-        a += sizeof(temp);
+-        b += sizeof(temp);
+-        n -= sizeof(temp);
+-    }
+-    if (n) {
+-        memcpy(temp, a, n);
+-        memcpy(a, b, n);
+-        memcpy(b, temp, n);
+-    }
+-}
+-
+-/* Rotate two initialized runs. Occupancy and owner identities stay with
+-   the same backing, and all refusal checks precede the first byte move. */
+-static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
+-                                   uint64_t stop, size_t stride) {
+-    if (first > cut || cut > stop || stop > s->cap) return false;
+-    if (first == stop) return true;
+-    if (memchr(s->used + first, 0, stop-first)) return false;
+-    if (cut == first || cut == stop) return true;
+-    unsigned char *start = (unsigned char *)s->data + first * stride;
+-    size_t left = (cut-first) * stride, right = (stop-cut) * stride;
+-    unsigned char temp[256];
+-    while (left > sizeof(temp) && right > sizeof(temp)) {
+-        if (left <= right) {
+-            vv_swap_byte_blocks(start, start + left, left);
+-            start += left;
+-            right -= left;
+-        } else {
+-            vv_swap_byte_blocks(start + left - right, start + left, right);
+-            left -= right;
+-        }
+-    }
+-    if (!left || !right) return true;
+-    if (left <= right) {
+-        memcpy(temp, start, left);
+-        memmove(start, start + left, right);
+-        memcpy(start + right, temp, left);
+-    } else {
+-        memcpy(temp, start + left, right);
+-        memmove(start + right, start, left);
+-        memcpy(start, temp, right);
+-    }
+-    return true;
+-}
+-
+ /* Generated typed moves call these after checking the source or destination. */
+ static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+     s->used[i] = 1;
+--- /dev/null
++++ b/core/runtime/zip.h
+@@ -0,0 +1,107 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_ZIP_H
++#define VIVE_ZIP_H
++#include <stdint.h>
++#include <string.h>
++
++#if (defined(__clang__) || defined(__GNUC__)) && (defined(__x86_64__) || defined(__aarch64__)) && \
++    defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
++#define VV_ZIP_VECTOR 1
++#if defined(__x86_64__) && defined(__ELF__)
++#define VV_ZIP_AVX2 __attribute__((target("avx2")))
++#endif
++typedef uint8_t vv_v8 __attribute__((vector_size(16)));
++typedef uint16_t vv_v16 __attribute__((vector_size(16)));
++typedef uint32_t vv_v32 __attribute__((vector_size(16)));
++#define vv_zip_select(mask, yes, no) (((mask) & (yes)) | (~(mask) & (no)))
++static inline vv_v8 vv_zip_splat8(uint64_t n) { return (vv_v8){0} + (uint8_t)n; }
++static inline vv_v16 vv_zip_splat16(uint64_t n) { return (vv_v16){0} + (uint16_t)n; }
++static inline vv_v32 vv_zip_splat32(uint64_t n) { return (vv_v32){0} + (uint32_t)n; }
++
++#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_ZIP_SWAP(big) (!(big))
++#else
++#define VV_ZIP_SWAP(big) (big)
++#endif
++static inline vv_v16 vv_zip_order16(vv_v16 v, int big) {
++    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
++}
++static inline vv_v32 vv_zip_order32(vv_v32 v, int big) {
++    if (!VV_ZIP_SWAP(big)) return v;
++    return (v << 24) | ((v & UINT32_C(0xff00)) << 8) |
++           ((v >> 8) & UINT32_C(0xff00)) | (v >> 24);
++}
++static inline vv_v8 vv_zip_load8(const uint8_t *p, int big) {
++    vv_v8 x; (void)big; memcpy(&x,p,sizeof x); return x;
++}
++static inline vv_v16 vv_zip_load16(const uint8_t *p, int big) {
++    vv_v16 x; memcpy(&x,p,sizeof x); return vv_zip_order16(x,big);
++}
++static inline vv_v32 vv_zip_load32(const uint8_t *p, int big) {
++    vv_v32 x; memcpy(&x,p,sizeof x); return vv_zip_order32(x,big);
++}
++static inline void vv_zip_store8(uint8_t *p, vv_v8 v, int big) {
++    (void)big; memcpy(p,&v,sizeof v);
++}
++static inline void vv_zip_store16(uint8_t *p, vv_v16 v, int big) {
++    v=vv_zip_order16(v,big); memcpy(p,&v,sizeof v);
++}
++static inline void vv_zip_store32(uint8_t *p, vv_v32 v, int big) {
++    v=vv_zip_order32(v,big); memcpy(p,&v,sizeof v);
++}
++
++/* The load and store touch exactly as many storage elements as there are
++   arithmetic lanes. A byte view may begin at any address. */
++typedef uint8_t vv_zip_u8x8 __attribute__((vector_size(8)));
++typedef uint8_t vv_zip_u8x4 __attribute__((vector_size(4)));
++typedef uint16_t vv_zip_u16x4 __attribute__((vector_size(8)));
++static inline vv_zip_u16x4 vv_zip_order16x4(vv_zip_u16x4 v, int big) {
++    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
++}
++#define VV_ZIP_WIDEN(storage, bits, narrow, order)                            \
++static inline vv_v##bits vv_zip_load##storage##as##bits(const uint8_t *p, int big) { \
++    narrow v; (void)big; memcpy(&v,p,sizeof v);                                \
++    return __builtin_convertvector(order,vv_v##bits);                         \
++}                                                                             \
++static inline void vv_zip_store##storage##as##bits(uint8_t *p, vv_v##bits x, int big) { \
++    narrow v=__builtin_convertvector(x,narrow); (void)big;                     \
++    narrow stored=order; memcpy(p,&stored,sizeof stored);                     \
++}
++VV_ZIP_WIDEN(8,16,vv_zip_u8x8,v)
++VV_ZIP_WIDEN(8,32,vv_zip_u8x4,v)
++VV_ZIP_WIDEN(16,32,vv_zip_u16x4,vv_zip_order16x4(v,big))
++#undef VV_ZIP_WIDEN
++
++#define VV_ZIP_FIT(bits)                                                       \
++static inline int vv_zip_fit##bits(vv_v##bits v, uint64_t mask) {             \
++    uint64_t halves[2]; v &= ~vv_zip_splat##bits(mask);                         \
++    memcpy(halves,&v,sizeof halves);                                           \
++    return (halves[0] | halves[1]) == 0;                                      \
++}
++VV_ZIP_FIT(16)
++VV_ZIP_FIT(32)
++#undef VV_ZIP_FIT
++typedef float vv_f4 __attribute__((vector_size(16)));
++static inline vv_f4 vv_zip_f32(vv_v32 bits) {
++    vv_f4 f; memcpy(&f,&bits,sizeof f); return f;
++}
++static inline vv_v32 vv_zip_bits32(vv_f4 f) {
++    vv_v32 bits; memcpy(&bits,&f,sizeof bits); return bits;
++}
++#endif
++#endif
++
++#if defined(VV_ZIP_VECTOR) && defined(VIVE_IEEE_H) && !defined(VIVE_ZIP_IEEE_H)
++#define VIVE_ZIP_IEEE_H
++static inline vv_v32 vv_zip_lt32(vv_f4 a, vv_f4 b) {
++#if !defined(__clang__)
++    /* GCC can remove an unused comparison. Preserve invalid independently of
++       whether its result is live, as in the scalar signaling operation. */
++    const vv_v32 u=vv_zip_bits32(a), v=vv_zip_bits32(b);
++    const vv_v32 nan=((u & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000)) |
++                     ((v & UINT32_C(0x7fffffff)) > UINT32_C(0x7f800000));
++    if (nan[0] | nan[1] | nan[2] | nan[3]) feraiseexcept(FE_INVALID);
++#endif
++    return ((vv_v32)(a < b)) & 1;
++}
++#endif
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -8,11 +9,13 @@
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=(), *, procedures=None, value_roots=(), inline_private=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
++        if source in inline_private:
++            trust.append('--inline-private')
+         for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+                                 value_roots=value_roots, grants=trust):
+             obj = c.with_suffix('.o')
+@@ -28,11 +31,9 @@
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('values.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +44,18 @@
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated

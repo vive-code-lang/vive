@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import lzma
 import os
 from pathlib import Path
 import subprocess
@@ -65,7 +66,10 @@ def stage_snapshot(repo,dest,case,base,snapshot,patch=None,with_ffmpeg=True,*,pa
             patches=(patch,*patches)
         env=dict(os.environ,GIT_CEILING_DIRECTORIES=str(folder.parent))
         for delta in patches:
-            subprocess.run(['git','apply','--whitespace=nowarn',delta],cwd=folder,env=env,check=True)
+            payload=Path(delta).read_bytes()
+            if Path(delta).suffix=='.xz':
+                payload=lzma.decompress(payload)
+            subprocess.run(['git','apply','--whitespace=nowarn','-'],input=payload,cwd=folder,env=env,check=True)
         (folder/'revision').write_text(revision+'\n')
         folder.rename(target)
     return target
