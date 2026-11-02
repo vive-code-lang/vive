@@ -1,0 +1,233 @@
+[
+  {
+    "id": "core-dev-loop-png",
+    "source": "a5a5849ac:core/Vive/Values/Optimize/LinearByteFold.lean",
+    "title": "Incremental PNG table conversion through five real encoder exports",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "0337c7b0e:core/Vive/Values/Optimize/LinearByteFold.lean",
+      "a5a5849ac:core/Vive/Values/Optimize/LinearByteFold.lean",
+      "0337c7b0e:ports/ffmpeg/png_encode.vive",
+      "benchmarks/studies/core/dev_loop/edits/table-conversion.patch",
+      "benchmarks/studies/core/dev_loop/run.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-dev-loop.json.gz"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the real source edit in a warmed Lean 4.19 compiler, then compile and exercise its original Clang client. The default runs the split trial. --side both repeats the two historical compilers. Cold materialization and warming are outside the edit clocks. --side unification replays the same one-line operation on b5df8260c and c6014b6e7.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang",
+      "Git history",
+      "zlib development headers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "png"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-record-fields",
+    "source": "5cbb7afec:core/Vive/Values/Native/RecordFields.lean",
+    "title": "Incremental result-field forwarding through five Clang programs",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "28fbc264:core/Vive/Values/Native/RecordFields.lean",
+      "5cbb7afec:core/Vive/Values/Native/RecordFields.lean",
+      "28fbc264:core/bench/owned-collections/result_fields.py",
+      "benchmarks/studies/core/dev_loop/edits/withdraw-forwarding.patch",
+      "benchmarks/studies/core/dev_loop/edits/withdraw-split-forwarding.patch",
+      "benchmarks/studies/core/dev_loop/run.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-dev-loop.json.gz"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the real source edit in a warmed Lean 4.19 compiler, then compile and exercise its original Clang client. The default runs the split trial. --side both repeats the two historical compilers. Cold materialization and warming are outside the edit clocks.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang",
+      "Git history",
+      "zlib development headers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "record-fields"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-remaining",
+    "source": "fd3cd34e:core/Vive/Values/RemainingPlan.lean",
+    "title": "Incremental RemainingPlan guard through its certificate proof and checked PNG row",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "2f836883:core/Vive/Values/RemainingPlan.lean",
+      "fd3cd34e:core/Vive/Values/RemainingPlan.lean",
+      "2f836883:core/bench/optimizer/remaining-bounds/check.py",
+      "benchmarks/studies/core/dev_loop/edits/guard-removed.patch",
+      "benchmarks/studies/core/dev_loop/run.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-dev-loop.json.gz"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the real source edit in a warmed Lean 4.19 compiler, then compile and exercise its original Clang client. The default runs the split trial. --side both repeats the two historical compilers. Cold materialization and warming are outside the edit clocks. --side unification replays the same one-line operation on b5df8260c and c6014b6e7.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang",
+      "Git history",
+      "zlib development headers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "remaining"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-remaining-import",
+    "source": "38611105:core/Vive/Values/RemainingPlan.lean",
+    "title": "Incremental native emitter import through the remaining-field certificate proof",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "ece952c1:core/Vive/Values/RemainingPlan.lean",
+      "38611105:core/Vive/Values/RemainingPlan.lean",
+      "ece952c1:core/bench/optimizer/remaining-bounds/check.py",
+      "benchmarks/studies/core/dev_loop/edits/guard-removed.patch",
+      "benchmarks/studies/core/dev_loop/run.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-dev-loop.json.gz"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the real source edit in a warmed Lean 4.19 compiler, then compile and exercise its original Clang client. The default runs the split trial. --side both repeats the two historical compilers. Cold materialization and warming are outside the edit clocks.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang",
+      "Git history",
+      "zlib development headers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "remaining-import"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-record-declarations",
+    "source": "8b0adb45:core/Vive/Values/Check/Declarations.lean",
+    "title": "Incremental recursive declaration admission through a five-export owning client",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "50366e5e:core/Vive/Values/Check/Resolve.lean",
+      "8b0adb45:core/Vive/Values/Check/Declarations.lean",
+      "50366e5e:core/bench/owned-vector/ownership.vive",
+      "benchmarks/studies/core/dev_loop/edits/stock-record.patch",
+      "benchmarks/studies/core/dev_loop/edits/trial-record.patch",
+      "benchmarks/studies/core/dev_loop/run.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-dev-loop.json.gz"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the real source edit in a warmed Lean 4.19 compiler, then compile and exercise its original Clang client. The default runs the split trial. --side both repeats the two historical compilers. Cold materialization and warming are outside the edit clocks.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang",
+      "Git history",
+      "zlib development headers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "record-declarations"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-slice-instruction",
+    "source": "8b0adb45:core/Vive/Values/Check/Resolve.lean",
+    "title": "Incremental shared-word slice instruction through the owning client",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "50366e5e:core/Vive/Values/Check/Resolve.lean",
+      "8b0adb45:core/Vive/Values/Check/Resolve.lean",
+      "50366e5e:core/bench/owned-vector/ownership.vive",
+      "benchmarks/studies/core/dev_loop/edits/stock-slice.patch",
+      "benchmarks/studies/core/dev_loop/edits/trial-slice.patch",
+      "benchmarks/studies/core/dev_loop/run.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-dev-loop.json.gz"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the real source edit in a warmed Lean 4.19 compiler, then compile and exercise its original Clang client. The default runs the split trial. --side both repeats the two historical compilers. Cold materialization and warming are outside the edit clocks.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang",
+      "Git history",
+      "zlib development headers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "slice-instruction"
+      ]
+    }
+  }
+]

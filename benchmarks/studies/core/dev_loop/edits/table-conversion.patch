@@ -1,0 +1,11 @@
+--- a/core/Vive/Values/Optimize/LinearByteFold.lean
++++ b/core/Vive/Values/Optimize/LinearByteFold.lean
+@@ -104,7 +104,7 @@
+ 
+ def Kernel.ofWords? (words : Array UInt64) : Option Kernel := do
+   guard (words.size == 256 && words.all (· ≤ 0xffffffff))
+-  let table : Table := fun byte => words[byte.toNat]!.toUInt32.toBitVec
++  let table : Table := fun byte => BitVec.ofNat 32 words[byte.toNat]!.toNat
+   let ⟨linear⟩ ← certify? table
+   if let some cert := Product.select? table linear then return .products cert.val
+   -- Row j contains the contribution of a byte with j bytes to its right.
