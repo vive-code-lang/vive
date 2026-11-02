@@ -1,0 +1,62 @@
+[
+  {
+    "key": "std_primitive_swap16",
+    "name": "netpbm-map",
+    "cases": [
+      "ffmpeg-netpbm-gray16",
+      "ffmpeg-netpbm-rgb48"
+    ],
+    "variants": {
+      "restore-map": "after.c"
+    }
+  },
+  {
+    "key": "std_primitive_extract",
+    "name": "extract-lane",
+    "cases": [
+      "ffmpeg-extractplanes-ya8",
+      "ffmpeg-extractplanes-rgb24",
+      "ffmpeg-extractplanes-rgba-alpha",
+      "ffmpeg-extractplanes-rgb48"
+    ],
+    "variants": {
+      "restore-map": "after.c"
+    }
+  },
+  {
+    "key": "std_primitive_byte_copy",
+    "name": "bulk-copy",
+    "cases": [
+      "stdlib-byte-copy-4",
+      "stdlib-byte-copy-8",
+      "stdlib-byte-copy-388",
+      "stdlib-byte-copy-4096"
+    ],
+    "variants": {
+      "restore-map": "after.c"
+    }
+  },
+  {
+    "key": "audio_pcm_endian",
+    "name": "pcm-map",
+    "cases": [
+      "pcm-endian-s32be",
+      "pcm-endian-s64be"
+    ],
+    "variants": {
+      "restore-map": "after.c"
+    }
+  },
+  {
+    "key": "audio_wv_clip",
+    "name": "wavpack-clip",
+    "cases": [
+      "wavpack-hybrid-clip"
+    ],
+    "variants": {
+      "hoisted-bounds": "after.c",
+      "signed-lane": "after.c",
+      "hoisted-signed": "after.c"
+    }
+  }
+]

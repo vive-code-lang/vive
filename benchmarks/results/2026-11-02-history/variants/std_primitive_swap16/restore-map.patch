@@ -1,0 +1,33 @@
+--- after.c
++++ restore-map.c
+@@ -24,7 +24,29 @@
+ L5: if (s4 <= s10) goto L6; goto L31;
+ L6: s6 = UINT64_C(0); goto L7;
+ L7: s7 = UINT64_C(0); goto L8;
+-L8: if (s6 < s3) goto L9; goto L29;
++L8: if (s6 == 0 && s7 == 0 && s3 > 2 && s3 % 2 == 0 && s3 == a0.len && s3 <= a1.len) {
++const size_t stop = (size_t)s3 - 2;
++const uint8_t *restrict from = a0.data;
++uint8_t *restrict to = a1.data;
++for (size_t pos = 0; pos < stop; pos += 2) {
++#ifdef VV_LITTLE_WORD
++    uint16_t in_element;
++    (memcpy)(&in_element, from + pos, sizeof in_element);
++    uint64_t value = VV_LITTLE_WORD(16, in_element);
++#else
++    uint64_t value = (uint64_t)(from + pos)[0] | ((uint64_t)(from + pos)[1] << 8);
++#endif
++#ifdef VV_BIG_WORD
++    uint16_t out_element = VV_BIG_WORD(16, (uint16_t)value);
++    (memcpy)(to + pos, &out_element, sizeof out_element);
++#else
++    (to + pos)[0] = (uint8_t)(value >> 8);
++    (to + pos)[1] = (uint8_t)value;
++#endif
++}
++s6 = stop;
++s7 = stop;
++} if (s6 < s3) goto L9; goto L29;
+ L9: s8 = UINT64_C(0); goto L10;
+ L10: s9 = a0.data[s6]; goto L11;
+ L11: s9 = s9; goto L12;

@@ -1,0 +1,47 @@
+--- after.c
++++ restore-map.c
+@@ -40,7 +40,43 @@
+ L5: if (s5 <= s11) goto L6; goto L48;
+ L6: s7 = UINT64_C(0); goto L7;
+ L7: s8 = UINT64_C(0); goto L8;
+-L8: if (s7 < s4) goto L9; goto L46;
++L8: 
++#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++if (s7 == 0 && s8 == 0 && s4 == a0.len && s4 % 4 == 0 && s4 / 4 <= a1.len / 4 && a2 <= UINT64_C(4294967295)) {
++  const size_t elements = (size_t)s4 / 4;
++  for (size_t i = 0; i < elements; ++i) {
++    {
++#ifdef VV_LITTLE_WORD
++    uint32_t in_element;
++    (memcpy)(&in_element, a0.data + i * 4, sizeof in_element);
++    uint64_t value = VV_LITTLE_WORD(32, in_element);
++#else
++    uint64_t value = (uint64_t)(a0.data + i * 4)[0] | ((uint64_t)(a0.data + i * 4)[1] << 8) | ((uint64_t)(a0.data + i * 4)[2] << 16) | ((uint64_t)(a0.data + i * 4)[3] << 24);
++#endif
++    s9 = value;
++    }
++    s12 = a2;
++if (vv_p_2(&s9, s12)) goto L8_map_store; goto L48;
++L8_map_store: {
++    const uint64_t value = s9;
++#ifdef VV_BIG_WORD
++    uint32_t out_element = VV_BIG_WORD(32, (uint32_t)value);
++    (memcpy)(a1.data + i * 4, &out_element, sizeof out_element);
++#else
++    (a1.data + i * 4)[0] = (uint8_t)(value >> 24);
++    (a1.data + i * 4)[1] = (uint8_t)(value >> 16);
++    (a1.data + i * 4)[2] = (uint8_t)(value >> 8);
++    (a1.data + i * 4)[3] = (uint8_t)value;
++#endif
++    }
++  }
++  s7 = s4;
++  s8 = elements * 4;
++  goto L46;
++}
++
++#endif
++if (s7 < s4) goto L9; goto L46;
+ L9: s9 = UINT64_C(0); goto L10;
+ L10: s10 = a0.data[s7]; goto L11;
+ L11: s10 = s10; goto L12;
