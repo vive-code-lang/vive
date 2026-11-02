@@ -1,0 +1,102 @@
+[
+  {
+    "id": "stdlib-ordered-retain-keep-profile",
+    "source": "benchmarks/studies/stdlib/retain_interventions/README.md",
+    "title": "Prepared ordered-set all-survivor instruction, memory and branch profile",
+    "metrics": [
+      "guest instructions (Ir)",
+      "guest data reads and writes (Dr, Dw)",
+      "simulated conditional branches and misses (Bc, Bcm)",
+      "per-instruction set_work reads, writes and execution counts",
+      "paired native prepared set elapsed ns and CPU admission"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/retain_interventions/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/retain_interventions/README.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-retain-interventions.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-retain-interventions.json.gz"
+    ],
+    "cases": [],
+    "scope": "Run the recovered ordered-set client at 16, 4,096 and 65,536 entries. Compare the original and resident traversal sources, Clang++/Rust and the same resident source under pre-/post-unification Vive. The mark surrounds the prepared retain call.",
+    "requires": [
+      "Linux x86-64-v3",
+      "Clang and Clang++ 18",
+      "Rust 1.88.0",
+      "Valgrind Callgrind",
+      "Lean 4.19 for cold historical issuer builds"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/retain_interventions/run.py",
+        "profile"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-retain-source-grids",
+    "source": "benchmarks/studies/stdlib/retain_interventions/README.md",
+    "title": "Prepared map and set retain source and storage grids",
+    "metrics": [
+      "guest instructions within map_work or set_work (Ir)",
+      "full removed-prefix and survivor digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/retain_interventions/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/retain_interventions/README.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-retain-interventions.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-retain-interventions.json.gz"
+    ],
+    "cases": [],
+    "scope": "Seven original 14-shape grids compare each issued Vive client against independent Clang++ and Rust ordered containers. The storage grids use the same library with two historical issuers. Each source also runs under both unification issuers.",
+    "requires": [
+      "Linux x86-64-v3",
+      "Clang and Clang++ 18",
+      "Rust 1.88.0",
+      "Valgrind Callgrind",
+      "Lean 4.19 for cold historical issuer builds"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/retain_interventions/run.py",
+        "grid"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-retain-worker-interventions",
+    "source": "benchmarks/studies/stdlib/retain_interventions/README.md",
+    "title": "Apply-one and omit-one ordered-set storage worker changes",
+    "metrics": [
+      "guest instructions within set_work (Ir)",
+      "generated worker changes selected",
+      "full ordered survivor digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/retain_interventions/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/retain_interventions/README.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-retain-interventions.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-retain-interventions.json.gz"
+    ],
+    "cases": [],
+    "scope": "Rebuild the original storage treatments, substitute each changed generated worker into the old set unit, and reissue all nine apply and seven omission controls on the same all-survivor set. The original grid uses 65,536 keys. The quick selection uses 4,096.",
+    "requires": [
+      "Linux x86-64-v3",
+      "Clang and Clang++ 18",
+      "Rust 1.88.0",
+      "Valgrind Callgrind",
+      "Lean 4.19 for cold historical issuer builds"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/retain_interventions/run.py",
+        "workers"
+      ]
+    }
+  }
+]

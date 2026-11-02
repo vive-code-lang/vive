@@ -93,10 +93,15 @@ def build_products(args, family, role):
             if not (core / ".lake/build/bin/nativeC").is_file():
                 core = stage_issuer(args.repo, issuers / revision, revision, read("issuer-patches"))
                 subprocess.run([args.lake, "build", "nativeC", "vive"], cwd=core, check=True)
+    build_source_products(args, family, role, spec, graphs["git_blobs"], revision, core, unified=role == "after")
+
+
+def build_source_products(args, family, role, spec, blobs, revision, core, *, unified):
+    """Build a named original client with an explicitly selected source graph and issuer."""
     destination = "counter-products" if args.counter_profiles else "products"
     dest = args.cache / destination / family / role
     if (dest / "subjects.json").is_file():
-        return
+        return dest
     source = args.cache / "graphs" / family / role
     dest.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ | {"CC": args.cc, "CXX": args.cxx, "RUSTC": args.rustc, "VIVE_STDLIB": str(source / "core/std")}
@@ -104,10 +109,10 @@ def build_products(args, family, role):
     with lock.open("a") as locked:
         fcntl.flock(locked, fcntl.LOCK_EX)
         if (dest / "subjects.json").is_file():
-            return
-        fixture = stage_sources(source, spec, graphs["git_blobs"], role == "after")
+            return dest
+        fixture = stage_sources(source, spec, blobs, unified)
         launcher = fixture / "prepare_campaign.py"
-        launcher.write_text(producer_source(fixture, spec, revision, core, role == "after", args.counter_profiles))
+        launcher.write_text(producer_source(fixture, spec, revision, core, unified, args.counter_profiles))
         with tempfile.TemporaryDirectory(prefix=role + "-", dir=dest.parent) as scratch:
             temporary = Path(scratch) / "output"
             argv = [sys.executable, launcher, core, temporary]
@@ -120,6 +125,7 @@ def build_products(args, family, role):
                 # A failed older build can leave an incomplete output directory.
                 shutil.rmtree(dest)
             temporary.rename(dest)
+    return dest
 
 
 def main():
