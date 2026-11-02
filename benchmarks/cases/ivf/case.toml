@@ -1,0 +1,11 @@
+source = "ports/ffmpeg/vp8/ivf.vive"
+procedure = "ivf_packet_fields"
+description = "Read the 32-bit size and 64-bit timestamp of a registered FFmpeg IVF packet."
+evidence = "ports/ffmpeg/vp8/results/ivf-registered-linux.json"
+
+[[cases]]
+name = "ivf-packet"
+shape = "seek-and-avio"
+unit = "packet header"
+units_per_call = 1
+probe_calls = 131072
