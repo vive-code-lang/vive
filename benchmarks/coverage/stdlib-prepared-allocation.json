@@ -1,0 +1,171 @@
+[
+  {
+    "id": "stdlib-prepared-allocation-deque-range",
+    "source": "9b94ea4152327f46072df3c31ed0d59d20993ccc:core/bench/deque-range/results/traversal-allocations.tsv",
+    "title": "Prepared deque range allocation events",
+    "metrics": [
+      "malloc",
+      "calloc",
+      "initial_realloc",
+      "frees",
+      "resizes",
+      "sixteen_byte",
+      "live_blocks",
+      "live_requested_bytes",
+      "live_usable_bytes",
+      "total_requested_bytes",
+      "peak_requested_bytes",
+      "digest"
+    ],
+    "evidence": [
+      "core/bench/deque-range/results/traversal-allocations.tsv",
+      "9b94ea4152327f46072df3c31ed0d59d20993ccc:core/bench/deque-range/resident/measure.py",
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/owned-vector/heap_ledger.h",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/prepared-queries-bounded.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/prepared-queries-original.json.gz"
+    ],
+    "cases": [
+      "deque-range-word-index-straight",
+      "deque-range-word-index-wrapped",
+      "deque-range-word-empty-straight",
+      "deque-range-word-empty-wrapped",
+      "deque-range-word-singleton-straight",
+      "deque-range-word-singleton-wrapped",
+      "deque-range-word-cross-run-straight",
+      "deque-range-word-cross-run-wrapped",
+      "deque-range-word-interior-front-straight",
+      "deque-range-word-interior-front-wrapped",
+      "deque-range-word-interior-back-straight",
+      "deque-range-word-interior-back-wrapped",
+      "deque-range-word-interior-alternating-straight",
+      "deque-range-word-interior-alternating-wrapped",
+      "deque-range-word-whole-straight",
+      "deque-range-word-whole-wrapped",
+      "deque-range-owner-index-straight",
+      "deque-range-owner-index-wrapped",
+      "deque-range-owner-empty-straight",
+      "deque-range-owner-empty-wrapped",
+      "deque-range-owner-singleton-straight",
+      "deque-range-owner-singleton-wrapped",
+      "deque-range-owner-cross-run-straight",
+      "deque-range-owner-cross-run-wrapped",
+      "deque-range-owner-interior-front-straight",
+      "deque-range-owner-interior-front-wrapped",
+      "deque-range-owner-interior-back-straight",
+      "deque-range-owner-interior-back-wrapped",
+      "deque-range-owner-interior-alternating-straight",
+      "deque-range-owner-interior-alternating-wrapped",
+      "deque-range-owner-whole-straight",
+      "deque-range-owner-whole-wrapped"
+    ],
+    "scope": "Prepared traversal only. Original resident/measure.py builds the ring and pivot before enabling its allocator observer; excludes final release. The glibc observer surrounds three queries on one prepared fixture. The default 32/512-element shapes preserve each original mode. --original restores 4,096/65,536 elements.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_queries/run.py",
+        "deque-range"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-prepared-allocation-slice-match",
+    "source": "da457d385908ce08b4ebfb28fe5a190e246f3007:core/bench/slice-match/query-only/results/query-allocations.tsv",
+    "title": "Prepared slice-match allocation events",
+    "metrics": [
+      "malloc",
+      "calloc",
+      "initial_realloc",
+      "frees",
+      "resizes",
+      "sixteen_byte",
+      "live_blocks",
+      "live_requested_bytes",
+      "live_usable_bytes",
+      "total_requested_bytes",
+      "peak_requested_bytes",
+      "digest"
+    ],
+    "evidence": [
+      "core/bench/slice-match/query-only/results/query-allocations.tsv",
+      "da457d385908ce08b4ebfb28fe5a190e246f3007:core/bench/slice-match/query-only/measure.py",
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/owned-vector/heap_ledger.h",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/prepared-queries-bounded.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/prepared-queries-original.json.gz"
+    ],
+    "cases": [
+      "std-slice-match-word-contains-tail",
+      "std-slice-match-word-prefix",
+      "std-slice-match-word-suffix",
+      "std-slice-match-word-prefix-last-miss",
+      "std-slice-match-word-strip-prefix",
+      "std-slice-match-word-sorted",
+      "std-slice-match-word-sorted-last-miss",
+      "std-slice-match-owner-contains-tail",
+      "std-slice-match-owner-prefix-last-miss",
+      "std-slice-match-owner-sorted"
+    ],
+    "scope": "Prepared query only. Allocate/populate both inputs before enabling the heap observer and free both after disabling it. The glibc observer surrounds three queries on one prepared fixture. The default 32/512-element shapes preserve each original mode. --original restores 4,096/65,536 elements.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_queries/run.py",
+        "slice-match"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-prepared-allocation-slice-match-three-way",
+    "source": "da457d385908ce08b4ebfb28fe5a190e246f3007:core/bench/slice-match/query-only/results/three-way-allocations.tsv",
+    "title": "Prepared slice-match C++/Rust/Vive heap and marked guest instructions",
+    "metrics": [
+      "malloc",
+      "calloc",
+      "initial_realloc",
+      "frees",
+      "resizes",
+      "sixteen_byte",
+      "live_blocks",
+      "live_requested_bytes",
+      "live_usable_bytes",
+      "total_requested_bytes",
+      "peak_requested_bytes",
+      "digest",
+      "Ir"
+    ],
+    "evidence": [
+      "core/bench/slice-match/query-only/results/three-way-allocations.tsv",
+      "da457d385908ce08b4ebfb28fe5a190e246f3007:core/bench/slice-match/query-only/measure.py",
+      "core/bench/owned-vector/alloc_audit.c",
+      "core/bench/owned-vector/heap_ledger.h",
+      "core/bench/slice-match/query-only/results/three-way-instructions.tsv",
+      "core/bench/slice-match/query-only/THREE_WAY.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/prepared-queries-bounded.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/prepared-queries-original.json.gz"
+    ],
+    "cases": [
+      "std-slice-match-word-contains-tail",
+      "std-slice-match-word-prefix",
+      "std-slice-match-word-suffix",
+      "std-slice-match-word-prefix-last-miss",
+      "std-slice-match-word-strip-prefix",
+      "std-slice-match-word-sorted",
+      "std-slice-match-word-sorted-last-miss",
+      "std-slice-match-owner-contains-tail",
+      "std-slice-match-owner-prefix-last-miss",
+      "std-slice-match-owner-sorted"
+    ],
+    "scope": "Prepared query only. Allocate/populate both inputs before enabling the heap observer and free both after disabling it. The glibc observer surrounds three queries on one prepared fixture. The default 32/512-element shapes preserve each original mode. --original restores 4,096/65,536 elements. Guest Ir surrounds one state_query call at the five original query/size selections for each representation and arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/prepared_queries/run.py",
+        "slice-match-three-way"
+      ]
+    }
+  }
+]
