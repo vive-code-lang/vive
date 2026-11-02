@@ -1,0 +1,783 @@
+import storage
+
+proc scan_0 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  eq byte 32 -> inc test1
+test1:
+  eq 9 byte -> inc test2
+test2:
+  eq byte 10 -> inc test3
+test3:
+  eq byte 13 -> inc reject
+inc:
+  add i 1 i
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_1 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+test0:
+  eq byte 32 -> inc test1
+test1:
+  eq 9 byte -> inc test2
+test2:
+  eq byte 10 -> inc test3
+test3:
+  eq byte 13 -> inc reject
+inc:
+  add i 1 i
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_2 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  eq byte 0 -> inc reject
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_3 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+test0:
+  eq byte 0 -> inc reject
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_4 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  le 48 byte -> test1 reject
+test1:
+  lt byte 58 -> inc reject
+inc:
+  sub i i 0xffffffffffffffff
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_5 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+test0:
+  le 48 byte -> test1 reject
+test1:
+  lt byte 58 -> inc reject
+inc:
+  sub i i 0xffffffffffffffff
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_6 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  lt byte 160 -> inc reject
+inc:
+  add i 1 i
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_7 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+test0:
+  lt byte 160 -> inc reject
+inc:
+  add i 1 i
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_8 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  eq byte 0 -> reject test1
+test1:
+  eq 127 byte -> reject test2
+test2:
+  eq byte 255 -> reject inc
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_9 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+test0:
+  eq byte 0 -> reject test1
+test1:
+  eq 127 byte -> reject test2
+test2:
+  eq byte 255 -> reject inc
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_10 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  sub i i 0xffffffffffffffff
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_11 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  sub i i 0xffffffffffffffff
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_12 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  lt byte 100 -> inc test1
+test1:
+  lt 200 byte -> inc reject
+inc:
+  add i 1 i
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_13 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+test0:
+  lt byte 100 -> inc test1
+test1:
+  lt 200 byte -> inc reject
+inc:
+  add i 1 i
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_14 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  lt 257 byte -> other test1
+test1:
+  le byte 7 -> inc test2
+test2:
+  eq byte 100 -> inc test3
+test3:
+  lt 238 byte -> inc reject
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_15 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+test0:
+  lt 257 byte -> other test1
+test1:
+  le byte 7 -> inc test2
+test2:
+  eq byte 100 -> inc test3
+test3:
+  lt 238 byte -> inc reject
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_16 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  eq byte 3 -> inc test1
+test1:
+  eq byte 15 -> inc test2
+test2:
+  eq byte 33 -> inc test3
+test3:
+  eq byte 66 -> inc test4
+test4:
+  eq byte 129 -> inc reject
+inc:
+  sub i i 0xffffffffffffffff
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_17 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  le byte 255 -> inc reject
+inc:
+  add i 1 i
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_18 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  lt byte 0 -> inc reject
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_19 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  eq i limit -> done load
+load:
+  bytes.load byte src i else short
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_20 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  add i i 2
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_21 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  bytes.load byte src i else short
+  xor byte byte 1
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_22 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i limit -> load done
+load:
+  bytes.read byte src i u16le else short
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_23 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals byte:word
+  set byte 1024
+loop:
+  lt first limit -> load done
+load:
+  bytes.load byte src first else short
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  add first first 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos first
+  set last byte
+  return ok
+end
+
+proc scan_24 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  le i limit -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end
+
+proc scan_25 in src:bytes first:word limit:word unused:word status?:word pos?:word last?:word ok = status pos last err =
+  locals i:word byte:word
+  set i first
+  set byte 1024
+loop:
+  lt i byte -> load done
+load:
+  bytes.load byte src i else short
+test0:
+  lt byte 8 -> reject test1
+test1:
+  le 224 byte -> other inc
+inc:
+  add i i 1
+  jump loop
+reject:
+  set status 1
+  jump observe
+other:
+  set status 3
+  jump observe
+short:
+  set status 2
+  jump observe
+done:
+  set status 0
+  jump observe
+observe:
+  set pos i
+  set last byte
+  return ok
+end

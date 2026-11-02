@@ -1,0 +1,36 @@
+--- a/Solver.lean
++++ b/Solver.lean
+@@ -35,8 +35,7 @@
+   return ⟨p,raw,next,key,inc,key.classify inc⟩
+ 
+ def main (args : List String) : IO Unit := do
+-  let [role,count,file,filter] := args | throw (IO.userError "expected role, repetitions, file and selector")
+-  let some reps := count.toNat? | throw (IO.userError "expected a count")
++  let [file,filter] := args | throw (IO.userError "expected file and selector")
+   let program ← IO.ofExcept <| check (← readProgram file)
+   let mut queries := #[]
+   for proc in program.procs do
+@@ -53,12 +52,14 @@
+   for q in queries do
+     unless solve "eager" q == q.want && solve "region" q == q.want do throw (IO.userError "different class")
+     IO.println s!"{q.proc.decl.name} {q.inc} {(q.key.spans q.inc 0 256).length} {q.want.negated} {q.want.runs.length} {q.want.exit}"
+-  let mut total := 0
+-  profileStart
+-  for _ in [:reps] do
+-    for q in queries do
+-      let c := solve role q
+-      unless c == q.want do throw (IO.userError "wrong classifier result")
+-      total := total + c.runs.length + c.exit.getD 0
+-  profileStop
+-  IO.println s!"queries {queries.size} repeats {reps} total {total}"
++  for role in ["eager", "region"] do
++    for reps in [1, 2] do
++      let mut total := 0
++      profileStart
++      for _ in [:reps] do
++        for q in queries do
++          let c := solve role q
++          unless c == q.want do throw (IO.userError "wrong classifier result")
++          total := total + c.runs.length + c.exit.getD 0
++      profileStop
++      IO.println s!"{role} queries {queries.size} repeats {reps} total {total}"

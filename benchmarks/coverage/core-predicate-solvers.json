@@ -1,0 +1,119 @@
+[
+  {
+    "id": "core-byte-classifier-regions",
+    "source": "Checked byte predicate compiler source study, October 28, classifier",
+    "title": "Classifying the 256 byte values on checked scan paths",
+    "metrics": [
+      "guest Ir in the named solve region",
+      "marginal Ir per repeat",
+      "exact byte classes and admission witnesses"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/predicate_solver/classifier/Solver.lean",
+      "benchmarks/studies/core/predicate_solver/classifier/panel.patch",
+      "benchmarks/studies/core/predicate_solver/profile.c",
+      "benchmarks/studies/core/predicate_solver/panel.c",
+      "benchmarks/studies/core/predicate_solver/history.json.gz",
+      "ecc84913b5:ports/defradb/natural_json/value_span.vive",
+      "ecc84913b5:ports/defradb/natural_blockstore/frame.vive",
+      "benchmarks/studies/core/predicate_solver/classifier/source.patch.xz",
+      "benchmarks/studies/core/predicate_solver/classifier/scans.vive",
+      "benchmarks/results/2026-11-02-history/evidence/optimizer/predicate-solvers.json.gz"
+    ],
+    "cases": [],
+    "scope": "72 original scalar, interval-expanded and directly compressed solve windows over JSON whitespace, stored padding, SVG, FFV1, Matroska and 26 synthetic source forms. The normal command compares all three policies on JSON whitespace in one process.",
+    "requires": [
+      "Linux x86-64",
+      "Git history",
+      "Lean/Lake 4.19.0",
+      "Clang 18",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/predicate_solver/run.py",
+        "classifier"
+      ]
+    }
+  },
+  {
+    "id": "core-projected-byte-regions",
+    "source": "Checked byte predicate compiler source study, October 28, region",
+    "title": "Solving a projected byte comparison over one checked region",
+    "metrics": [
+      "guest Ir in the named solve region",
+      "marginal Ir per repeat",
+      "exact byte classes and admission witnesses"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/predicate_solver/region/Solver.lean",
+      "benchmarks/studies/core/predicate_solver/region/panel.patch",
+      "benchmarks/studies/core/predicate_solver/profile.c",
+      "benchmarks/studies/core/predicate_solver/panel.c",
+      "benchmarks/studies/core/predicate_solver/history.json.gz",
+      "ecc84913b5:ports/defradb/natural_json/value_span.vive",
+      "ecc84913b5:ports/defradb/natural_json/field_error.vive",
+      "benchmarks/studies/core/predicate_solver/region/scans.vive",
+      "benchmarks/studies/core/scoped_copy_observers/source/projected-region.patch.xz",
+      "benchmarks/results/2026-11-02-history/evidence/optimizer/predicate-solvers.json.gz"
+    ],
+    "cases": [],
+    "scope": "48 original eager and region windows over JSON digit/diagnostic/whitespace procedures and accepted, fragmented and periodic key projections. The normal command measures the two policies on the real JSON digit scan in one process.",
+    "requires": [
+      "Linux x86-64",
+      "Git history",
+      "Lean/Lake 4.19.0",
+      "Clang 18",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/predicate_solver/run.py",
+        "region"
+      ]
+    }
+  },
+  {
+    "id": "core-projected-byte-cutoff",
+    "source": "Checked byte predicate compiler source study, October 28, cutoff",
+    "title": "Stopping a projected byte-class search at its run budget",
+    "metrics": [
+      "guest Ir in the named solve region",
+      "marginal Ir per repeat",
+      "exact byte classes and admission witnesses"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/predicate_solver/cutoff/Solver.lean",
+      "benchmarks/studies/core/predicate_solver/cutoff/panel.patch",
+      "benchmarks/studies/core/predicate_solver/profile.c",
+      "benchmarks/studies/core/predicate_solver/panel.c",
+      "benchmarks/studies/core/predicate_solver/history.json.gz",
+      "benchmarks/studies/core/scoped_copy_observers/source/projected-cutoff.patch.xz",
+      "benchmarks/studies/core/scoped_copy_observers/source/projected-periodic.vive",
+      "benchmarks/studies/core/scoped_copy_observers/source/projected-cutoffs.vive",
+      "benchmarks/studies/core/predicate_solver/region/scans.vive",
+      "benchmarks/results/2026-11-02-history/evidence/optimizer/predicate-solvers.json.gz"
+    ],
+    "cases": [],
+    "scope": "84 original eager, region and cutoff solve windows across seven checked input groups, including 18 cutoff-boundary queries. The normal command selects the genuine periodic-mask procedure from the 33-procedure matrix and measures all three policies in one process.",
+    "requires": [
+      "Linux x86-64",
+      "Git history",
+      "Lean/Lake 4.19.0",
+      "Clang 18",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/predicate_solver/run.py",
+        "cutoff"
+      ]
+    }
+  }
+]
