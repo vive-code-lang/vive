@@ -1,5 +1,5 @@
 # Select an existing image: 0 is the first, 1/2/3 are next's absent/ahead/live.
-proc head_set_compose in slot:word first:word absent:word ahead:word live:word source ok source:word err source:word
+proc head_set_compose in val slot:word val first:word val absent:word val ahead:word val live:word source?:word ok = source err = source
   set source slot
   eq first 0 -> done constant
 constant:

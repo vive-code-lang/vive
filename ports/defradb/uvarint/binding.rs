@@ -10,8 +10,6 @@ mod read {
 
 struct KeyBytes;
 
-impl encode::Host for KeyBytes {}
-
 impl read::Host for KeyBytes {
     type Byte = u8;
 
@@ -21,7 +19,7 @@ impl read::Host for KeyBytes {
 }
 
 pub fn encode_uvarint_ascending(mut buf: Vec<u8>, value: u64) -> Vec<u8> {
-    let (_, prefix, payload, width) = encode::evaluate::<KeyBytes>(value);
+    let (_, prefix, payload, width) = encode::evaluate(value);
     buf.push(prefix as u8);
     let bytes = payload.to_be_bytes();
     buf.extend_from_slice(&bytes[bytes.len() - width as usize..]);

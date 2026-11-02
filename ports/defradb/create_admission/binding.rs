@@ -7,9 +7,6 @@ mod generated {
     include!("vive_create_admission_generated.rs");
 }
 
-struct Host;
-impl generated::Host for Host {}
-
 enum Stage {
     ShortId,
     PublicId,
@@ -25,7 +22,7 @@ enum Action {
 }
 
 fn decide(stage: Stage, found: bool) -> Action {
-    match generated::evaluate::<Host>(stage as u64, found) {
+    match generated::evaluate(stage as u64, found) {
         (true, 0) => Action::ReadPublic,
         (true, 1) => Action::ReadMarker,
         (true, 2) => Action::Register,

@@ -1,7 +1,8 @@
 # One successful child poll. Append (0), append the last indexed row (1),
 # append and evict the oldest scanned row (2), or exclude the boundary (3).
 # window is the host usize limit + 1, evaluated under the Rust build profile.
-proc backward_row in indexed:word bounded:word window:word count:word has_before:word before:str has_id:word id:str action size ok action:word err action:word
+proc backward_row in val indexed:word val bounded:word val window:word val count:word val has_before:word val before:str val has_id:word val id:str action?:word ok = action err = action
+  locals size:word
   add size count 1
   eq indexed 0 -> scan indexed_row
 indexed_row:
@@ -34,7 +35,7 @@ end
 
 # The extra row detects hasPrev and is removed from the front of the page
 # in logical order. A before token implies a subsequent page.
-proc backward_finish in bounded:word limit:word count:word before:word previous:word trim has_prev has_next ok trim:word has_prev:word has_next:word err trim:word has_prev:word has_next:word
+proc backward_finish in val bounded:word val limit:word val count:word val before:word val previous:word trim?:word has_prev?:word has_next?:word ok = trim has_prev has_next err = trim has_prev has_next
   set trim 0
   set has_prev previous
   set has_next before

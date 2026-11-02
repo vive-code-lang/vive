@@ -11,10 +11,6 @@ mod backward_finish {
     include!("vive_cursor_backward_finish.rs");
 }
 
-impl backward_next::Host for CursorNode {}
-impl backward_row::Host for CursorNode {}
-impl backward_finish::Host for CursorNode {}
-
 impl CursorNode {
     async fn next_backward(&mut self) -> Result<bool> {
         const FILL_INDEXED: u64 = 0;
@@ -27,7 +23,7 @@ impl CursorNode {
                 CursorState::Drained => 1,
                 CursorState::SkippingUntilAfter => 2,
             };
-            let (_, action) = backward_next::evaluate::<Self>(
+            let (_, action) = backward_next::evaluate(
                 u64::from(self.buffer_populated),
                 state,
                 u64::from(self.index_seek_active),
@@ -61,7 +57,7 @@ impl CursorNode {
         before: Option<&str>,
         id: Option<&str>,
     ) -> u64 {
-        backward_row::evaluate::<Self>(
+        backward_row::evaluate(
             u64::from(indexed),
             u64::from(window.is_some()),
             window.unwrap_or_default() as u64,
@@ -113,7 +109,7 @@ impl CursorNode {
 
     fn finish_backward(&mut self, indexed: Option<Vec<Doc>>) {
         let count = indexed.as_ref().map_or(self.buffer.len(), Vec::len);
-        let (_, trim, has_prev, has_next) = backward_finish::evaluate::<Self>(
+        let (_, trim, has_prev, has_next) = backward_finish::evaluate(
             u64::from(self.limit.is_some()), self.limit.unwrap_or_default(), count as u64,
             u64::from(self.before.is_some()), u64::from(self.has_prev),
         );

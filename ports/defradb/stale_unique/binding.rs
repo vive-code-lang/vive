@@ -8,9 +8,6 @@ mod generated {
     include!("vive_stale_unique_generated.rs");
 }
 
-struct Host;
-impl generated::Host for Host {}
-
 enum Stage {
     Index,
     Holder,
@@ -29,7 +26,7 @@ enum Action {
 }
 
 fn decide(stage: Stage, present: bool, left: u64, right: u64) -> Action {
-    match generated::evaluate::<Host>(stage as u64, present, left, right) {
+    match generated::evaluate(stage as u64, present, left, right) {
         (true, 0) => Action::ReadHolder,
         (true, 1) => Action::ReadBody,
         (true, 2) => Action::ReadMarker,

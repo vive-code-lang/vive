@@ -1,5 +1,6 @@
 # No split input selects the legacy caller. Otherwise choose the write from permitted matches.
-proc upsert_action in matched:word has_create:bool has_update:bool create update action ok action:word err action:word
+proc upsert_action in val matched:word val has_create:bool val has_update:bool action?:word ok = action err = action
+  locals create:word update:word
   bool-word create has_create
   bool-word update has_update
   eq create 0 -> check_split count

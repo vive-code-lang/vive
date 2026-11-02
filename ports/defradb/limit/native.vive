@@ -1,32 +1,20 @@
 import limit.vive
 
 # The native C ABI receives a copied frame with the five limit arguments.
-proc limit_export in data:owner result offset row returned action held ok data:owner result:word err data:owner result:word
-  move data held
-  set data 0
+proc limit_export in data:owner result?:word ok = result err = result
+  locals bounded:word offset:word row:word returned:word action:word
   set result 0
-  set offset 0
-  set row 0
-  set returned 0
-  load data held 0 else short
-  load result held 1 else short
-  load offset held 2 else short
-  load row held 3 else short
-  load returned held 4 else short
-  call limit_action -> done failed
+  load bounded data 0 else refused
+  load result data 1 else refused
+  load offset data 2 else refused
+  load row data 3 else refused
+  load returned data 4 else refused
+  call limit_action with bounded result offset row returned action -> done failed
 done:
   move action result
-  move held data
   return ok
 failed:
   move action result
-  move held data
-  return err
-short:
-  clear data
-  clear offset
-  clear row
-  clear returned
-  move held data
+refused:
   return err
 end

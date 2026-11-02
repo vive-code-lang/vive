@@ -1,6 +1,7 @@
 # A unique violation observes eligibility (0), holder (1), body (2), then marker (3).
 # At eligibility left is the collection ID length. At holder left/right are the full short IDs.
-proc stale_unique_action in stage:word present:bool left:word right:word flag action ok action:word err action:word
+proc stale_unique_action in val stage:word val present:bool val left:word val right:word action?:word ok = action err = action
+  locals flag:word
   bool-word flag present
   eq stage 0 -> eligible next_stage
 next_stage:

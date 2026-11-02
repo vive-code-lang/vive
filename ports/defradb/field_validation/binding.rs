@@ -72,9 +72,6 @@ pub(super) fn validate(definition: &FieldDescription, doc: &Document) -> Result<
     }))
 }
 
-struct ArrayHost;
-impl array::Host for ArrayHost {}
-
 pub(super) fn array_compatible(value: &NormalValue, expected: ScalarArrayKind) -> bool {
     use NormalValue::*;
     let (actual, wrapped) = match value {
@@ -94,7 +91,7 @@ pub(super) fn array_compatible(value: &NormalValue, expected: ScalarArrayKind) -
     };
     let empty = value.scalar_array_len() == Some(0)
         || matches!(value, JsonArray(items) if items.is_empty());
-    array::evaluate::<ArrayHost>(
+    array::evaluate(
         expected.element_kind() as u64,
         expected.has_nillable_elements().into(),
         actual as u64,

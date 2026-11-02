@@ -1,4 +1,5 @@
-proc encode_uvarint in value:word prefix payload width high ok prefix:word payload:word width:word err prefix:word payload:word width:word
+proc encode_uvarint in val value:word prefix?:word payload?:word width?:word ok = prefix payload width err = prefix payload width
+  locals high:word
   lt value 240 -> single others
 single:
   set prefix value

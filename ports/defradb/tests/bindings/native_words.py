@@ -1,5 +1,6 @@
 """Build a checked word-buffer export and call its C ABI."""
 import ctypes
+import os
 from pathlib import Path
 import subprocess
 
@@ -12,7 +13,7 @@ def build_export(core, work, source, entry, symbol):
                         entry, symbol], stdout=output, check=True)
     library = work / f"{symbol}.so"
     runtime = core / "runtime"
-    subprocess.run(["clang", "-O2", "-std=c11", "-fPIC", "-shared", "-pthread",
+    subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-fPIC", "-shared", "-pthread",
                     f"-I{runtime}", generated, runtime / "runtime.c", "-o", library], check=True)
 
     library = ctypes.CDLL(str(library))

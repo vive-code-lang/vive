@@ -1,5 +1,6 @@
 # Observe the short-ID mapping (0), the public reference (1), then its deleted marker (2).
-proc create_admission in stage:word found:bool action flag ok action:word err action:word
+proc create_admission in val stage:word val found:bool action?:word ok = action err = action
+  locals flag:word
   bool-word flag found
   eq stage 0 -> short_id check_public
 check_public:

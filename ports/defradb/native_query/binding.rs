@@ -19,11 +19,10 @@ fn call(export: Export, words: &[u64], scalar: impl FnOnce() -> (bool, u64)) -> 
 pub(super) mod limit {
     #[allow(unused_mut)]
     mod scalar { include!("vive_limit_action_scalar.rs"); }
-    pub use scalar::Host;
 
-    pub fn evaluate<H: Host>(bounded: u64, limit: u64, offset: u64, row: u64, returned: u64) -> (bool, u64) {
+    pub fn evaluate(bounded: u64, limit: u64, offset: u64, row: u64, returned: u64) -> (bool, u64) {
         super::call(super::vive_limit_action, &[bounded, limit, offset, row, returned], || {
-            scalar::evaluate::<H>(bounded, limit, offset, row, returned)
+            scalar::evaluate(bounded, limit, offset, row, returned)
         })
     }
 }
@@ -31,11 +30,10 @@ pub(super) mod limit {
 pub(super) mod backward_next {
     #[allow(unused_mut)]
     mod scalar { include!("vive_cursor_backward_next_scalar.rs"); }
-    pub use scalar::Host;
 
-    pub fn evaluate<H: Host>(populated: u64, state: u64, indexed: u64, count: u64) -> (bool, u64) {
+    pub fn evaluate(populated: u64, state: u64, indexed: u64, count: u64) -> (bool, u64) {
         super::call(super::vive_backward_next, &[populated, state, indexed, count], || {
-            scalar::evaluate::<H>(populated, state, indexed, count)
+            scalar::evaluate(populated, state, indexed, count)
         })
     }
 }

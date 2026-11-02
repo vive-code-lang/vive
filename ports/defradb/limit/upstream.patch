@@ -1,6 +1,8 @@
+diff --git a/crates/query/src/plan/limit.rs b/crates/query/src/plan/limit.rs
+index 43a66c3..3adcedc 100644
 --- a/crates/query/src/plan/limit.rs
 +++ b/crates/query/src/plan/limit.rs
-@@ -6,6 +6,15 @@
+@@ -6,6 +6,14 @@ use crate::document::DocumentMapping;
  use crate::error::Result;
  use crate::planner::{index_selection::CursorSeek, Doc, ExecInfo, PlanNode};
  
@@ -8,7 +10,6 @@
 +#[path = "vive_limit_action.rs"]
 +mod vive_limit_action;
 +
-+impl vive_limit_action::Host for LimitNode {}
 +
 +const STOP: u64 = 0;
 +const SKIP: u64 = 1;
@@ -16,7 +17,7 @@
  /// LimitNode applies limit and offset to query results.
  ///
  /// This node wraps another plan node and:
-@@ -70,27 +79,27 @@
+@@ -70,27 +78,27 @@ impl PlanNode for LimitNode {
      async fn next(&mut self) -> Result<bool> {
          self.exec_info.iterations += 1;
  
@@ -25,7 +26,7 @@
 -            if self.docs_returned >= limit {
 +        loop {
 +            // Decide before polling so a satisfied limit never touches the source.
-+            let (_, action) = vive_limit_action::evaluate::<Self>(
++            let (_, action) = vive_limit_action::evaluate(
 +                u64::from(self.limit.is_some()),
 +                self.limit.unwrap_or_default(),
 +                self.offset,

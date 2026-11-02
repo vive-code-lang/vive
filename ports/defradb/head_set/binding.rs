@@ -10,10 +10,6 @@ mod composition {
     include!("vive_head_set_compose_generated.rs");
 }
 
-struct Host;
-impl generated::Host for Host {}
-impl composition::Host for Host {}
-
 pub(super) enum Operand {
     Add(u64),
     Supersede,
@@ -27,7 +23,7 @@ impl Operand {
             Self::Supersede => (1, None),
             Self::SupersedeAhead => (2, None),
         };
-        let (true, absent, ahead, live) = generated::evaluate::<Host>(kind) else {
+        let (true, absent, ahead, live) = generated::evaluate(kind) else {
             unreachable!("all head-set operations have images")
         };
         let image = |tag: u64| match tag as u8 {
@@ -43,7 +39,7 @@ impl Operand {
 
 impl Image {
     pub(super) fn then_at(self, slot: u8, next: Func) -> Self {
-        let (true, source) = composition::evaluate::<Host>(
+        let (true, source) = composition::evaluate(
             slot.into(), self.tag().into(), next.absent.tag().into(),
             next.ahead.tag().into(), next.live.tag().into(),
         ) else {

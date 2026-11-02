@@ -3,11 +3,9 @@ mod vive_cursor_forward {
     include!("vive_cursor_forward.rs");
 }
 
-impl vive_cursor_forward::Host for CursorNode {}
-
 impl CursorNode {
     fn forward_step(&self, event: u64, row_id: Option<&str>) -> (u64, bool, bool) {
-        let (_, action, has_next, has_prev) = vive_cursor_forward::evaluate::<Self>(
+        let (_, action, has_next, has_prev) = vive_cursor_forward::evaluate(
             self.state as u64,
             u64::from(self.index_seek_active),
             u64::from(self.after.is_some()),

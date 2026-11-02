@@ -1,5 +1,5 @@
 # Wire images are keep (0), absent (1), ahead (2) and live at the add priority (3).
-proc head_set_operand in kind:word absent ahead live ok absent:word ahead:word live:word err absent:word ahead:word live:word
+proc head_set_operand in val kind:word absent?:word ahead?:word live?:word ok = absent ahead live err = absent ahead live
   set absent 0
   set ahead 0
   set live 1
