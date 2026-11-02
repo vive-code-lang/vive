@@ -229,5 +229,243 @@
         "slice-instruction"
       ]
     }
+  },
+  {
+    "id": "core-dev-loop-foreign-parameters-admission",
+    "source": "49819a41a:core/Vive/Values/Foreign.lean",
+    "title": "Writable foreign-view admission after extracting parameter shapes",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/dev_loop/edits/param-stock-admission.patch",
+      "benchmarks/studies/core/dev_loop/edits/param-trial-admission.patch",
+      "benchmarks/studies/core/dev_loop/organization.py"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the exact source edit in the original compiler pair, complete a warm Lake rebuild and execute the maintained Clang and/or reference client. Record wall/child CPU, rebuilt targets, per-Lean sampled ticks, products and output. Both directions correspond to the original edit interval.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "foreign-parameters-admission"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-foreign-parameters-abi",
+    "source": "49819a41a:core/Vive/Values/Foreign.lean",
+    "title": "Complete writable-view ABI after extracting parameter shapes",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/dev_loop/edits/param-stock-complete-abi.patch",
+      "benchmarks/studies/core/dev_loop/edits/param-trial-complete-abi.patch",
+      "benchmarks/studies/core/dev_loop/organization.py"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the exact source edit in the original compiler pair, complete a warm Lake rebuild and execute the maintained Clang and/or reference client. Record wall/child CPU, rebuilt targets, per-Lean sampled ticks, products and output. Both directions correspond to the original edit interval.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "foreign-parameters-abi"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-foreign-slots-admission",
+    "source": "f6b89aea9:core/Vive/Values/Foreign.lean",
+    "title": "Writable-view admission after extracting slot effects",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/dev_loop/edits/slot-stock-admission.patch",
+      "benchmarks/studies/core/dev_loop/edits/slot-trial-admission.patch",
+      "benchmarks/studies/core/dev_loop/organization.py"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the exact source edit in the original compiler pair, complete a warm Lake rebuild and execute the maintained Clang and/or reference client. Record wall/child CPU, rebuilt targets, per-Lean sampled ticks, products and output. Both directions correspond to the original edit interval.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "foreign-slots-admission"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-foreign-slots-rename",
+    "source": "f6b89aea9:core/Vive/Values/Foreign.lean",
+    "title": "Local scalar-slot expression after extracting foreign slot effects",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/dev_loop/edits/slot-stock-slot.patch",
+      "benchmarks/studies/core/dev_loop/edits/slot-trial-slot.patch",
+      "benchmarks/studies/core/dev_loop/organization.py"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the exact source edit in the original compiler pair, complete a warm Lake rebuild and execute the maintained Clang and/or reference client. Record wall/child CPU, rebuilt targets, per-Lean sampled ticks, products and output. Both directions correspond to the original edit interval.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "foreign-slots-rename"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-worker-context-planning",
+    "source": "cd285aeb2:core/Vive/Values/Native/WorkerBody.lean",
+    "title": "Contextual private-call planning through the actual WavPack Clang encoder",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/dev_loop/edits/worker-stock-planning.patch",
+      "benchmarks/studies/core/dev_loop/edits/worker-trial-planning.patch",
+      "benchmarks/studies/core/dev_loop/organization.py"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the exact source edit in the original compiler pair, complete a warm Lake rebuild and execute the maintained Clang and/or reference client. Record wall/child CPU, rebuilt targets, per-Lean sampled ticks, products and output. The original worker split reported withdrawal only. Restoration is an additional matched control.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "worker-context-planning"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-worker-joined-emission",
+    "source": "cd285aeb2:core/Vive/Values/Native/WorkerBody.lean",
+    "title": "Joined record validation through three actual pthread-backed byte workers",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/dev_loop/edits/worker-stock-emission.patch",
+      "benchmarks/studies/core/dev_loop/edits/worker-trial-emission.patch",
+      "benchmarks/studies/core/dev_loop/organization.py"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the exact source edit in the original compiler pair, complete a warm Lake rebuild and execute the maintained Clang and/or reference client. Record wall/child CPU, rebuilt targets, per-Lean sampled ticks, products and output. The original worker split reported withdrawal only. Restoration is an additional matched control.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "worker-joined-emission"
+      ]
+    }
+  },
+  {
+    "id": "core-dev-loop-reference-memory-release",
+    "source": "1cf238635:core/Vive/Values/Reference/Primitive.lean",
+    "title": "Reference memory release edit through bounded refusal and return histories",
+    "metrics": [
+      "edit-to-nativeC/proof wall ns",
+      "edit-to-Clang-client wall ns",
+      "child user/system CPU ns",
+      "rebuilt Lake targets",
+      "sampled per-Lean-process user/system ticks",
+      "generated C and linked client bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/dev_loop/edits/reference-stock-release.patch",
+      "benchmarks/studies/core/dev_loop/edits/reference-trial-release.patch",
+      "benchmarks/studies/core/dev_loop/organization.py"
+    ],
+    "cases": [],
+    "scope": "Withdraw and restore the exact source edit in the original compiler pair, complete a warm Lake rebuild and execute the maintained Clang and/or reference client. Record wall/child CPU, rebuilt targets, per-Lean sampled ticks, products and output. Both directions correspond to the original edit interval.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/dev_loop/run.py",
+        "reference-memory-release"
+      ]
+    }
   }
 ]

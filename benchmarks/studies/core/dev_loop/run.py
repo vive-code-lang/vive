@@ -8,11 +8,14 @@ from pathlib import Path
 import resource
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
-from clients import CLIENTS
-from source import PAIRS, TARGETS, materialize, warm
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from benchmarks.studies.core.dev_loop.clients import CLIENTS
+from benchmarks.studies.core.dev_loop import organization
+from benchmarks.studies.core.dev_loop.source import PAIRS, TARGETS, materialize, warm
 
 
 HERE = Path(__file__).resolve().parent
@@ -24,6 +27,9 @@ PATCHES = {
     "record-declarations": ("stock-record.patch", "trial-record.patch"),
     "slice-instruction": ("stock-slice.patch", "trial-slice.patch"),
 }
+CLIENTS.update(organization.CLIENTS)
+PATCHES.update({name: tuple(edit + ".patch" for edit in edits)
+                for name, (_, edits) in organization.FAMILIES.items()})
 
 
 def clock():
@@ -78,15 +84,16 @@ def build(root, targets, lake, out):
 
 
 def products(out):
-    names = {"result-driver", "png-encode", "owned"}
+    names = {"result-driver", "png-encode", "owned", "native", "returns", "host", "compare", "views.h"}
     return {str(path.relative_to(out)): path for path in out.rglob("*")
-            if path.is_file() and (path.suffix in {".c", ".o", ".so", ".png"} or path.name in names)}
+            if path.is_file() and (path.suffix in {".c", ".o", ".so", ".png", ".tsv"} or path.name in names)}
 
 
 def side(args, name, selection, work):
     index = int(selection == "trial")
     pin = {"before": "b5df8260c", "after": "c6014b6e7"}.get(selection, PAIRS[name][index])
     root = materialize(args.repo, args.cache, pin)
+    organization.protect(name, args.repo, root)
     os.environ["VIVE_STDLIB"] = str(root / "core/std")
     patch = HERE / "edits" / PATCHES[name][index]
     native = root / "core/.lake/build/bin/nativeC"

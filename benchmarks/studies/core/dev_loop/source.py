@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import tarfile
 
+from .organization import FAMILIES, HISTORICAL_COMPILERS
+
 
 # Each pair contains the original producer and its source-organization trial.
 PAIRS = {
@@ -14,6 +16,7 @@ PAIRS = {
     "record-declarations": ("50366e5e", "8b0adb45"),
     "slice-instruction": ("50366e5e", "8b0adb45"),
 }
+PAIRS.update({name: pair for name, (pair, edits) in FAMILIES.items()})
 TARGETS = {
     "png": ("nativeC",),
     "record-fields": ("nativeC", "Vive.Values.Native.RecordFieldsProof"),
@@ -22,6 +25,8 @@ TARGETS = {
     "record-declarations": ("nativeC",),
     "slice-instruction": ("nativeC",),
 }
+TARGETS.update({name: ("nativeC",) for name in FAMILIES})
+TARGETS["reference-memory-release"] = ("nativeC", "vive", "Vive.Values.Run")
 
 
 def materialize(repo, cache, pin):
@@ -29,8 +34,9 @@ def materialize(repo, cache, pin):
     target = cache / pin
     if (target / "revision").exists():
         return target
+    base, retained, change = HISTORICAL_COMPILERS.get(pin, (pin, None, None))
     top = subprocess.check_output(
-        ["git", "-C", repo, "ls-tree", "--name-only", f"{pin}:core"], text=True
+        ["git", "-C", repo, "ls-tree", "--name-only", f"{base}:core"], text=True
     ).splitlines()
     files = [f"core/{name}" for name in top if name.endswith(".lean")]
     files.extend(f"core/{name}" for name in (
@@ -41,15 +47,20 @@ def materialize(repo, cache, pin):
         "core/bench/owned-vector/ownership.vive", "core/bench/owned-vector/ownership_driver.c",
     ))
     port_files = subprocess.check_output(
-        ["git", "-C", repo, "ls-tree", "--name-only", f"{pin}:ports/ffmpeg"], text=True
+        ["git", "-C", repo, "ls-tree", "--name-only", f"{base}:ports/ffmpeg"], text=True
     ).splitlines()
     files.extend(f"ports/ffmpeg/{name}" for name in port_files
                  if Path(name).suffix in {".py", ".vive", ".c", ".h"})
-    archive = subprocess.check_output(["git", "-C", repo, "archive", pin, "--", *files])
+    if pin in {x for pair, _ in FAMILIES.values() for x in pair}:
+        files.extend(("core/bench/foreign", "core/bench/concurrency/joined-bytes", "core/bench/resource/fault-stack"))
+    present = subprocess.check_output(["git", "-C", repo, "ls-tree", "-r", "--name-only", base, "--", *files], text=True).splitlines()
+    archive = subprocess.check_output(["git", "-C", repo, "archive", base, "--", *present])
     target.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as source:
         source.extractall(target, filter="data")
-    revision = subprocess.check_output(["git", "-C", repo, "rev-parse", pin], text=True).strip()
+    if change:
+        subprocess.run(["git", "apply", Path(__file__).parent / "history" / change], cwd=target, check=True)
+    revision = retained or subprocess.check_output(["git", "-C", repo, "rev-parse", base], text=True).strip()
     (target / "revision").write_text(revision + "\n")
     return target
 
