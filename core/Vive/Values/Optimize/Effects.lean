@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Optimize.Bounds
-import Vive.Values.ScalarInputs.Forwarding
+import Vive.Values.Optimize.Inputs
 
 namespace Vive.Values.Optimizer
 
@@ -25,8 +25,9 @@ def Access.atInstr : Instr → Option Access
 
 /-- Model the registers changed on each exit. An operation without a precise
     write summary still preserves registers absent from its operand footprint. -/
-def writes (slots : Nat) (op : Op) (ok : Bool) : List Nat :=
+def writes (inputs : InputPlan) (slots : Nat) (op : Op) (ok : Bool) : List Nat :=
   match op with
+  | .call name _ args _ => inputs.writes name args
   | .choice | .joinStart | .bank (.save ..) | .bank (.views ..) => []
   | .bank (.restore d _) | .protocol (.inl (.recvWord _ d)) => if ok then [d] else []
   | .protocol (.inl (.system _)) | .bank .cleanup => List.range slots
@@ -41,16 +42,16 @@ def writes (slots : Nat) (op : Op) (ok : Bool) : List Nat :=
 
 /-- Cell writes preserve the extent. A call writes its actuals at their checked
     indices, including private slots and permutations of the formals. -/
-def headerWrites (slots : Nat) (op : Op) (ok : Bool) : List Nat :=
+private def headerWrites (inputs : InputPlan) (slots : Nat) (op : Op) (ok : Bool) : List Nat :=
   match op with
   | .store .. | .byteStore .. | .bank (.copy ..) => []
-  | _ => writes slots op ok
+  | _ => writes inputs slots op ok
 
 inductive Observation where
   | extent | cells
   deriving BEq
 
-def effects (p : CheckedProc) (observation : Observation) : Bounds.Graph := Id.run do
+def effects (p : CheckedProc) (inputs : InputPlan) (observation : Observation) : Bounds.Graph := Id.run do
   let slots := p.decl.slots.toArray
   let owner := fun i => (slots[i]?).any (·.ty == .owner)
   let effect := fun op ok => Id.run do
@@ -75,7 +76,7 @@ def effects (p : CheckedProc) (observation : Observation) : Bounds.Graph := Id.r
       if ok && observation == .extent && n != .reg d then return .frame [d] (some (.floor d n))
     | _ => pure ()
     if observation == .extent then
-      let changed := headerWrites slots.size op ok
+      let changed := headerWrites inputs slots.size op ok
       if let some a := Access.ofOp op then
         if ok && !changed.contains a.owner && CallEffects.keeps changed a.index then
           return .frame changed (some (.access a.owner a.index (a.width-1)))
@@ -84,10 +85,10 @@ def effects (p : CheckedProc) (observation : Observation) : Bounds.Graph := Id.r
     -- effects and writes through a view cannot certify any cached cell value.
     match op with
     | .byteStore .. | .copyFromSlice .. | .store .. => return .unknown
-    | .call _ _ args _ =>
+    | .call name _ args _ =>
       if args.any (fun i => (slots[i]?).any (·.ty == .mutbytes)) then return .unknown
-      return frame args
-    | _ => return frame (writes slots.size op ok)
+      return frame (inputs.writes name args)
+    | _ => return frame (writes inputs slots.size op ok)
   return p.code.map fun ins => Instr.edges ins .unchanged effect
 
 end Vive.Values.Optimizer

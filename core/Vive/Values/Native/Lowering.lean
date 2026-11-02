@@ -3,7 +3,7 @@ import Vive.C.TranslationUnit
 import Vive.Values.Native.Workers
 import Vive.Values.Native.WorkerBody
 import Vive.Values.Tabulate
-import Vive.Values.Native.Inputs
+import Vive.Values.Optimize.Inputs
 import Vive.Values.CLayout
 
 namespace Vive.Values.Native
@@ -60,7 +60,7 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
   let layout ← match hostLayout with
     | some layout => pure layout
     | none => Layout.make graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
-  atLayout optimized {layout with namePrefix} (inputs.elim (inputPlan graph) id) observe freshBanks admittedByteLoans
+  atLayout optimized {layout with namePrefix} (inputs.getD optimized.inputs) observe freshBanks admittedByteLoans
 
 def Lowering.definitions (l : Lowering) (inlineRoot : Option String := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none) :

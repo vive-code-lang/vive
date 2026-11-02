@@ -1,7 +1,7 @@
 import Vive.Values.CLayout.Types
 import Vive.Std.WordBlocks
 import Vive.Values.Native.RecordFields.Transfer
-import Vive.Values.Native.InputPlan
+import Vive.Values.Optimize.Inputs
 import Vive.Values.Native.Frames
 import Vive.Values.Optimize.FiniteFma
 

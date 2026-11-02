@@ -69,11 +69,11 @@ private def version (q : CheckedProc) (base : Array Bool) (graph : Bounds.Graph)
     return ⟨pc,region,.entry g,unchecked⟩
   choose false a b <|> choose true b a
 
-def loopVersion (p : CheckedProc) (base : Array Bool) : Option Version := do
+def loopVersion (p : CheckedProc) (inputs : InputPlan) (base : Array Bool) : Option Version := do
   guard (p.code.size ≤ 96 && p.code.any (fun i => (Access.atInstr i).isSome))
   let heads := (List.range p.code.size).filter fun pc => p.code[pc]! matches .step (.cmp ..) ..
   guard (!heads.isEmpty)
-  let graph := effects p .extent
+  let graph := effects p inputs .extent
   heads.findSome? (version p base graph · true) <|> heads.findSome? (version p base graph · false)
 
 end Vive.Values.Optimizer

@@ -3,7 +3,7 @@ import Vive.C.TranslationUnit
 import Vive.Values.KeyLower
 import Vive.Values.CLayout
 import Vive.Values.Native.HostABI
-import Vive.Values.Native.Inputs
+import Vive.Values.Optimize.Inputs
 import Vive.Values.Native.Lowering
 import Vive.Std.Native
 

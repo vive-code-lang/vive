@@ -13,7 +13,7 @@ open Vive.Values
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a Core fixture")
   let source ← IO.ofExcept <| check (← readProgram path)
-  for (name,wanted) in [("kept",[true]), ("changed",[false]), ("joined",[false,false]),
+  for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true])] do
     let decisions ← IO.ofExcept (bounds source name)
     unless decisions == wanted do throw (IO.userError s!"{name}: {decisions}, expected {wanted}")

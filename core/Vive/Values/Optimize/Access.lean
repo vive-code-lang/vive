@@ -28,13 +28,13 @@ def accessBounds (p : CheckedProc) (graph : Bounds.Graph) : Array Bool := Id.run
 
 /-- Specialize edges only when the access has no other refusal condition.
     Value-width checks on byte stores survive a proved address. -/
-def simplifyAccesses (p : CheckedProc) : Result (CheckedProc × Array Bool) := do
+def simplifyAccesses (p : CheckedProc) (inputs : InputPlan) : Result (CheckedProc × Array Bool) := do
   if !p.code.any (fun i => (Access.atInstr i).isSome) then return (← prune p,#[])
-  let bounds := accessBounds p (effects p .extent)
+  let bounds := accessBounds p (effects p inputs .extent)
   let slots := p.decl.slots.toArray
   let owned := fun i => (slots[i]?).any (·.ty == .owner)
   let forwards := if p.code.any (fun | .step (.load _ s _) .. => owned s | _ => false)
-    then (ForwardLoads.solve (effects p .cells)).getD #[] else #[]
+    then (ForwardLoads.solve (effects p inputs .cells)).getD #[] else #[]
   let code := p.code.mapIdx fun pc ins => Id.run do
     let .step op yes no := ins | return ins
     if let .load dst s i := op then

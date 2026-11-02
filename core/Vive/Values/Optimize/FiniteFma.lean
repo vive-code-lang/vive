@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Values.Optimize.FmaGroups
 import Vive.Values.Optimize.WordUpdate
-import Vive.Values.Native.InputPlan
+import Vive.Values.Optimize.Inputs
 
 namespace Vive.Values.FiniteFma
 
@@ -103,7 +103,7 @@ structure Plan where
   rows : List Row := []
   callers : List Caller := []
 
-private def byteInput (f : CheckedProc) (inputs : Native.InputPlan) (i : Nat) : Bool :=
+private def byteInput (f : CheckedProc) (inputs : InputPlan) (i : Nat) : Bool :=
   (f.decl.args[i]?).any (fun slot => slot.ty == .bytes && slot.live) &&
     (inputs[f.decl.name]?.getD []).contains i
 
@@ -116,7 +116,7 @@ private def enclosing? (f : CheckedProc) (code : List (Instr × Nat)) (pc : Nat)
     guard (code.any fun (line,atPC) => atPC > pc && jump? line == some head)
     return limit
 
-private def site? (f : CheckedProc) (inputs : Native.InputPlan) (rows : List Row)
+private def site? (f : CheckedProc) (inputs : InputPlan) (rows : List Row)
     (code : List (Instr × Nat)) (ins : Instr) (pc : Nat) : Option (Nat × Nat × Nat × Nat × String) := do
   let call ← call? ins
   let row ← rows.find? (·.name == call.name)
@@ -127,7 +127,7 @@ private def site? (f : CheckedProc) (inputs : Native.InputPlan) (rows : List Row
   let bound ← enclosing? f code pc
   return (left,right,bound,pc,call.name)
 
-private def caller? (f : CheckedProc) (inputs : Native.InputPlan) (rows : List Row) : Option Caller := do
+private def caller? (f : CheckedProc) (inputs : InputPlan) (rows : List Row) : Option Caller := do
   let code := f.code.toList.zipIdx
   let candidates := code.filterMap fun (ins,pc) => site? f inputs rows code ins pc
   let (left,right,bound,_,_) ← candidates.head?
@@ -135,7 +135,7 @@ private def caller? (f : CheckedProc) (inputs : Native.InputPlan) (rows : List R
     if a == left && b == right && n == bound then some (pc,name) else none
   return ⟨f.decl.name,left,right,bound,sites⟩
 
-def build (p : Checked) (inputs : Native.InputPlan) : Plan := Id.run do
+def build (p : Checked) (inputs : InputPlan) : Plan := Id.run do
   if !p.procs.any (fun f => f.code.any fun
       | .step (.scalar _ (.fma .binary32 ..)) .. => true | _ => false) then return {}
   if p.procs.any (fun f => f.decl.foreignSymbol.isSome || f.code.any fun

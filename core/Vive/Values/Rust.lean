@@ -596,7 +596,7 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
     let some plan := plans[callee]? | continue
     let proc := plan.proc
     if proc.decl.name == name then
-      sections := (.worker name,← definition program tables workers (.entry outputs) plan types) :: sections
+      sections := (.worker name,← definition concrete tables workers (.entry outputs) plan types) :: sections
     else
       let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
         if ScalarInputs.retainsFormal graph proc i then none else some i
@@ -607,7 +607,7 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
         sections := (.table symbol,⟨staticTable symbol table,[]⟩) :: sections
       let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}",
                       writebacks, octets := octets.map Prod.fst : Worker }
-      sections := (.worker proc.decl.name,← definition program tables workers (.worker worker) plan types) :: sections
+      sections := (.worker proc.decl.name,← definition concrete tables workers (.worker worker) plan types) :: sections
       workers := worker :: workers
   -- Definitions were lowered callee first. In reverse order, each surviving
   -- caller marks exactly the workers and tables its emitted blocks refer to.

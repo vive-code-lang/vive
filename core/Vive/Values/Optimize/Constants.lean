@@ -31,12 +31,12 @@ private def rewrite (s : Constants.Facts) : Instr → Instr
     | _ => return ins
   | i => i
 
-private def transfer (s : Constants.Facts) (op : Op) (ok : Bool) : Constants.Facts :=
+private def transfer (inputs : InputPlan) (s : Constants.Facts) (op : Op) (ok : Bool) : Constants.Facts :=
   match op with
   | .set d (.lit n) => s.setIfInBounds d (some n)
   | .move a b => (s.setIfInBounds a none).setIfInBounds b s[a]?.join
   | .cmp .eq a b => if ok then Constants.onEqual s a b else s
-  | _ => (writes s.size op ok).foldl (fun facts i => facts.setIfInBounds i none) s
+  | _ => (writes inputs s.size op ok).foldl (fun facts i => facts.setIfInBounds i none) s
 
 private def savedPair (code : Array Instr) : Instr → Instr
   | ins@(.step (.bank (.save s a)) next _) =>
@@ -45,10 +45,10 @@ private def savedPair (code : Array Instr) : Instr → Instr
     | _ => ins
   | ins => ins
 
-def constants (q : CheckedProc) : CheckedProc := Id.run do
+def constants (q : CheckedProc) (retained : InputPlan) : CheckedProc := Id.run do
   if q.code.isEmpty then return q
   let inputs := Array.replicate q.decl.slots.length none
-  let next := fun pc s => Instr.edges (rewrite s q.code[pc]!) s (transfer s)
+  let next := fun pc s => Instr.edges (rewrite s q.code[pc]!) s (transfer retained s)
   let some reached := forward q.code.size inputs Constants.meet next | return q
   let code := q.code.zipWith (fun ins s => s.elim (.ret false) (rewrite · ins)) reached
   return {q with code := code.map (savedPair code)}

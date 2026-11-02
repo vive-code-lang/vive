@@ -170,7 +170,7 @@ def word_cases():
 
 def mixed_accesses():
     data = bytes(range(1, 7))
-    for name in ("kept", "changed", "joined", "widths"):
+    for name in ("kept", "retained", "changed", "joined", "widths"):
         for size, index, value in itertools.product((0, 1, 3, 6), (0, 2, MAX), (1, 5, 256, MAX)):
             before = data[:size]
             after = bytearray(before)
@@ -190,7 +190,7 @@ def mixed_accesses():
 def rust_readers(core, work, fixture):
     exporter = core / ".lake/build/bin/nativeRust"
     modules = []
-    for name in ("kept", "changed", "joined"):
+    for name in ("kept", "retained", "changed", "joined"):
         rust = subprocess.check_output([exporter, "export", fixture, name], text=True)
         modules.append(f"mod {name} {{\n{rust}\n}}")
     calls = []

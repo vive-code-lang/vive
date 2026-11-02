@@ -14,6 +14,15 @@ proc kept in data:bytes index:word marker:word out?:word ok = out err =
   return ok
 end
 
+proc retained in data:bytes index:word marker:word out?:word ok = out err =
+  locals length:word
+  bytes.len length data
+  lt index length ?
+  call replace with index marker ?
+  bytes.load out data index ?
+  return ok
+end
+
 proc changed in data:bytes index:word replacement:word out?:word ok = out err =
   locals length:word
   bytes.len length data
