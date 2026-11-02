@@ -92,7 +92,7 @@ def sample(case, product, blocks, sample_ms, seed):
 
 
 def render(results):
-    arms = [*results["compilers"], "cpp", "rust"]
+    arms = list(next(iter(results["results"].values()))["ns_per_unit"])
     reference = [a for a in arms if a != "after"]
     print("case\tunit\t" + "\t".join(f"{a} ns/unit" for a in arms)
           + "\t" + "\t".join(f"after/{a} [95%]" for a in reference))

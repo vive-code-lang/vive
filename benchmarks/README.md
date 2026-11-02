@@ -36,6 +36,13 @@ A calibration run selects one batch size for all arms. Each block uses the same 
 
 `diagnose` saves disassembly for each arm and unified diffs of the generated C and assembly. The build directory retains the C, objects, compiler commands and native driver. Replay a failing input using the driver command printed by the runner. Pass zero calls to exercise only the correctness checks. Comparing the disassembly and repeating a cohort with a new seed helps separate compiler changes, baseline differences and timing noise.
 
+To test a specific explanation, compile a diagnostic shared library that exports the same Vive entry point. Add it to a paired run on the existing inputs. Each variant goes through the same full-output and refusal checks as the stock arms.
+
+    ./benchmarks/bench run png-up --built /tmp/vive-run --out /tmp/vive-fusion \
+        --variant fused /tmp/fused.so --blocks 24
+
+The result records the runner revision as well as the source revision used to prepare the portable inputs. A dirty source checkout is marked in the manifest because cases can import Core or port files from outside their own directories.
+
 ## Module boundaries
 
 `catalog.py` loads case definitions, `build.py` prepares sources and builds native libraries, and `measure.py` pairs observations and calculates the report. `native/` contains the shared host ABI loader and clock. A case directory supplies a `case.toml`, a native workload and the C++ and Rust controls. A manifest can point to existing controls in the repository. Its `support` files are copied beside the controls. C sources are compiled and linked with the controls. The workload implements `bench::exercise`, validates complete results and relevant refusals, then passes the timed operation to `bench::measure`.

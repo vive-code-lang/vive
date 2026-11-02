@@ -4,11 +4,12 @@ import difflib
 import json
 import os
 import platform
+import re
 from pathlib import Path
 import shutil
 import sys
 
-from .build import command, compile_native, prepare
+from .build import command, compile_native, prepare, revision
 from .catalog import Case, ROOT, case_rows, load_catalog, selected
 from .measure import check, host, render, sample
 
@@ -23,7 +24,7 @@ def write(path, data):
 
 def diagnose(directory, name, objdump):
     build = read(directory / "build.json")
-    case = next((c for c in build["manifest"]["cases"] if c["name"] == name), None)
+    case = next((c for c in build["cases"] if c["name"] == name), None)
     if case is None:
         raise ValueError(f"{name} was not built in {directory}")
     key = case["kernel"]
@@ -75,6 +76,8 @@ def main(argv=None):
             p.add_argument("--cpu", type=int, help="pin measurement to a Linux logical CPU")
             p.add_argument("--seed", type=int, default=20261102)
         if action == "run":
+            p.add_argument("--variant", nargs=2, action="append", default=[], metavar=("LABEL", "LIBRARY"),
+                           help="pair a diagnostic library with the same exported ABI in a --built kernel")
             p.add_argument("--blocks", type=int, default=16)
             p.add_argument("--sample-ms", type=float, default=3.0, help="target duration for the fastest arm")
     p = sub.add_parser("report")
@@ -121,6 +124,16 @@ def main(argv=None):
         products, flags = compile_native(prepared, out / "native", meta, cases, args.cc, args.cxx, args.rustc, args.jobs)
         build = {"manifest": meta, "cases": case_rows(cases), "prepared": str(prepared),
                  "products": products, "toolchains": flags}
+    if getattr(args, "variant", None):
+        if not built or len({c.kernel for c in cases}) != 1:
+            parser.error("--variant requires --built and cases from a single kernel")
+        arms = build["products"][cases[0].kernel]["arms"]
+        for label, path in args.variant:
+            if label in arms or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", label):
+                parser.error(f"invalid or duplicate variant label: {label}")
+            library = str(Path(path).resolve(strict=True))
+            arms[label] = {"library": library, "object": library, "symbol": arms["after"]["symbol"]}
+    build["cases"] = case_rows(cases)
     write(out / "build.json", build)
     machine = host(args.cpu)
     check(cases, build["products"], args.seed)
@@ -128,6 +141,7 @@ def main(argv=None):
         if args.blocks < 1 or args.sample_ms <= 0:
             parser.error("--blocks and --sample-ms must be positive")
         report = {"suite_revision": meta["suite_revision"], "workload_dirty": meta["workload_dirty"],
+                  "runner_revision": revision(ROOT),
                   "compilers": meta["compilers"], "toolchains": build["toolchains"], "host": machine,
                   "seed": args.seed, "blocks": args.blocks, "sample_ms": args.sample_ms, "results": {}}
         for c in cases:

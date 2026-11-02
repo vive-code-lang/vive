@@ -30,8 +30,8 @@ def prepare(out, kernels, cases, after, before, lake):
     out.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(c.kernel for c in cases))
     meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {}}
-    source_paths = ["benchmarks", *(kernels[k].source for k in keys), "core/std/bit_reader_le.vive"]
-    meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain", "--", *source_paths]))
+    # Controls and transitive Core imports may live outside the case directory.
+    meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"]))
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
     for key in keys:
         k = kernels[key]
