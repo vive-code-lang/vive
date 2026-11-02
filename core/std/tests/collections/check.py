@@ -247,11 +247,11 @@ def check(root, name, source, flags=(), status='ok'):
     path = root / (name + '.vive')
     path.write_text(source)
     c = root / (name + '.c')
-    c.write_text(run(BACKEND, path))
+    c.write_text(run(BACKEND, "--observe", path))
     exe = root / name
     run(os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-pthread', '-DVIVE_OBSERVE=1', '-I', RUNTIME,
         c, RUNTIME / 'runtime.c', '-o', exe)
-    machine = json.loads(run(BACKEND, 'reference', path, *flags))
+    machine = json.loads(run(BACKEND, 'reference', path, '--observe', *flags))
     native = json.loads(run(exe, *flags))
     assert native == machine, name
     assert native['status'] == status, (name, native)

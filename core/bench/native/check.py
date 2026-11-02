@@ -205,7 +205,8 @@ def native_flags(observe):
 
 def compile_native(backend, compiler, source, exe, *link_args, observe=True, runtime=RUNTIME / "runtime.c"):
     c_file = exe.with_suffix(".c")
-    c_file.write_text(run([backend, source]))
+    mode = ["--observe"] if observe else []
+    c_file.write_text(run([backend, *mode, source]))
     run([compiler, *native_flags(observe), c_file, runtime, *link_args, "-o", exe])
 
 
@@ -221,7 +222,7 @@ def check_thread_creation_failure(backend, compiler, work):
     result = subprocess.run([pure_exe], cwd=ROOT, capture_output=True, text=True, timeout=10)
     assert (result.returncode, result.stderr) == (0, "pthread_create: EAGAIN\n"), result
     native = json.loads(result.stdout)
-    reference = json.loads(run([backend, "reference", pure], timeout=10))
+    reference = json.loads(run([backend, "reference", pure, "--observe"], timeout=10))
     verify(Case(pure, (), "ok", {}, {0: 1, 1: 1}), native, reference)
 
     for source in (DEFRA / "transaction.vive", HERE / "channel-status.vive", HERE / "idle-failure.vive"):
@@ -229,7 +230,7 @@ def check_thread_creation_failure(backend, compiler, work):
         compile_native(backend, compiler, source, exe, *shim)
         result = subprocess.run([exe], cwd=ROOT, capture_output=True, text=True, timeout=10)
         assert (result.returncode, result.stderr) == (0, ""), (source, result)
-        assert json.loads(result.stdout) == json.loads(run([backend, "reference", source], timeout=10))
+        assert json.loads(result.stdout) == json.loads(run([backend, "reference", source, "--observe"], timeout=10))
 
     blocking_exe = work / "blocking"
     compile_native(backend, compiler, HERE / "channel-stream.vive", blocking_exe, *shim)
@@ -344,7 +345,7 @@ def main():
             programs[source] = exe
         for case in corpus:
             native = json.loads(run([programs[case.source], *case.args], timeout=10))
-            reference = json.loads(run([backend, "reference", case.source, *case.args], timeout=10))
+            reference = json.loads(run([backend, "reference", case.source, "--observe", *case.args], timeout=10))
             verify(case, native, reference)
         check_thread_creation_failure(backend, compiler, work)
         check_default_runtime(backend, compiler, work)

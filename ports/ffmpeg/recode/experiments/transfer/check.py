@@ -171,7 +171,7 @@ def check(bin_dir, ffmpeg, cc, sanitizer):
         exe = work / "relay"
         run([link[0], "-std=c11", "-O2", "-pthread", "-DVIVE_OBSERVE=1",
              "-I" + str(ROOT / "core/runtime"), c, ROOT / "core/runtime/runtime.c", "-o", exe])
-        reference = json.loads(run([native, "reference", relay]))
+        reference = json.loads(run([native, "reference", relay, "--observe"]))
         assert json.loads(run([exe])) == reference
         return {"reference": outcomes, "refused_allocations": 5, "checked_rejections": negatives,
                 "sanitizer": sanitizer, "fifo": reference["channel"], "native": native_rows}

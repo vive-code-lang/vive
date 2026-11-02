@@ -24,12 +24,12 @@ def source_cases(bins, temp):
     for left in (0, 1):
         for right in (0, 1):
             path.write_text(source.replace("set x 0", f"set x {left}").replace("set y 1", f"set y {right}"))
-            reference = json.loads(output(bins / "nativeC", "reference", path))
+            reference = json.loads(output(bins / "nativeC", "reference", path, "--observe"))
             assert reference["status"] == ("ok" if left and right else "err")
             owners = [(row["bank"], row["receipts"]) for row in reference["rows"] if row["next"]]
             assert owners == [(0, [0]), (2, [0])]
             generated = temp / "generated.c"
-            generated.write_text(output(bins / "nativeC", path))
+            generated.write_text(output(bins / "nativeC", "--observe", path))
             for cc in ("gcc-13", "clang-18"):
                 obj, exe = temp / "generated.o", temp / "generated"
                 flags = [cc, "-std=c11", "-O2", "-pthread", "-DVIVE_OBSERVE=1", "-I", CORE / "runtime"]

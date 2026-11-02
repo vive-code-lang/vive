@@ -35,7 +35,7 @@ def build(out, apps):
     cc = os.environ.get('CC') or shutil.which('clang', path=os.defpath)
     cxx = os.environ.get('CXX') or shutil.which('clang++', path=os.defpath)
     rustc = os.environ.get('RUSTC', 'rustc')
-    source = output(backend, HERE / 'walk.vive')
+    source = output(backend, '--observe', HERE / 'walk.vive')
     c_objects = {'runtime': RUNTIME / 'runtime.c', 'host': HERE / 'host.c', 'clock': HERE / 'clock.c'}
     if 'vive-restrict' in apps:
         baseline = re.sub(r'\*restrict (a\d+)', r'*\1', source)
@@ -138,7 +138,7 @@ def verify(out, apps):
             for app in apps:
                 if json.loads(output(out / app, *options)) != ref:
                     raise ValueError(f'{app}: {case} refusal={denied} differs from oracle')
-            if (case == 'short' or denied) and json.loads(output(backend, 'reference', HERE / 'walk.vive', *options)) != ref:
+            if (case == 'short' or denied) and json.loads(output(backend, 'reference', HERE / 'walk.vive', '--observe', *options)) != ref:
                 raise ValueError('raw interpreter differs from oracle')
 
 

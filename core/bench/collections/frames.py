@@ -124,17 +124,16 @@ def check_erasure(root, backend, source):
     """Compile the same client and library with their raw slot declarations."""
     def raw(text):
         return (text.replace("with %Crate", "with data value secret")
-                    .replace("%Crate.empty", "data value secret")
-                    .replace("%Crate.capacity", "data value:word secret")
-                    .replace("%Crate", "data:owner value:word secret:word")
-                    .replace("private proc", "proc"))
+                    .replace("%Crate.empty", "data:vacant value:vacant secret:vacant")
+                    .replace("%Crate.capacity", "data:vacant value:word secret:vacant")
+                    .replace("%Crate", "data:owner value:word secret:word"))
 
     control = root / "raw"
     control.mkdir()
     (control / "crate.vive").write_text(raw(CRATE.split("\nend\n", 1)[1]))
     raw_client = control / "client.vive"
     raw_client.write_text(raw(CLIENT))
-    emit = lambda path: subprocess.check_output([backend, path], cwd=CORE)
+    emit = lambda path: subprocess.check_output([backend, "--observe", path], cwd=CORE)
     emitted = emit(source)
     assert emitted == emit(raw_client), "named frames changed the C emitted for equivalent raw slots"
     print("Named and raw versions of the client and library emitted identical native C bytes.")
@@ -145,7 +144,7 @@ def check_client(root, binaries):
     source = root / "client.vive"
     source.write_text(CLIENT)
     vive, backend = binaries / "vive", binaries / "nativeC"
-    report = json.loads(run(vive, "run", source))
+    report = json.loads(run(vive, "run", source, "--observe"))
     assert report["status"] == "ok" and report["rows"][4]["word"] == 73, report
     assert {r["bank"]: r["receipts"] for r in report["rows"] if r["receipts"]} == {0: [0], 3: [0]}, report
     if not backend.is_file():
@@ -161,7 +160,7 @@ def check_client(root, binaries):
     else:
         print("C compiler unavailable; checked the native reference only")
     for flags, status, owners in [((), "ok", {0, 3}), (("--deny", "0", "0"), "err", {3})]:
-        machine = json.loads(run(backend, "reference", source, *flags))
+        machine = json.loads(run(backend, "reference", source, "--observe", *flags))
         assert machine["status"] == status, machine
         receipts = {r["bank"]: r["receipts"] for r in machine["rows"] if r["receipts"]}
         assert receipts == {n: [0] for n in owners}, receipts
@@ -208,7 +207,7 @@ def check_rejections(root, binaries):
         ("raw return as frame", raw, "  return ok", shape, "%Crate"),
         ("nominal tail", "%Impostor", "  tail crate_read", shape, "crate_read"),
         ("nominal to raw prefix", "%Crate", calls("call scribble"), shape, "scribble"),
-        ("indexed dispatch", "%Impostor", calls("dispatch value in fake_read crate_read with data value secret"),
+        ("indexed dispatch", "%Impostor", calls("dispatch value in crate_read fake_read with data value secret"),
          shape, "crate_read"),
         ("right fork", "guard:word %Impostor", calls("fork left crate_read with guard"), shape, "crate_read"),
         ("vector as deque", "%Vector", calls("call seq_push_front"), shape, "seq_push_front"),
@@ -220,7 +219,7 @@ def check_rejections(root, binaries):
         if name == "vector as deque":
             imports += f"import {os.path.relpath(vector, root)}\n"
         source.write_text(imports + IMPOSTOR +
-                          "proc fake_read in %Impostor ok = err =\n  return ok\nend\n"
+                          "proc fake_read in %Crate ok = err =\n  return ok\nend\n"
                           "proc left in guard:word ok = err =\n  return ok\nend\n" +
                           f"proc scribble in x:owner ok = err =\n{calls('store x 0 99')}\nend\n" +
                           f"proc probe in {frame} ok {exports} err =\n{body}\nend\n")

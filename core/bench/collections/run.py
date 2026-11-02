@@ -48,7 +48,7 @@ def build(out):
         '-Cpanic=abort', '-Ctarget-cpu=x86-64-v3', HERE/'containers.rs', '-o', out/'librust.a')
     for case in CASES:
         src = out/f'{case}.c'
-        src.write_text(output(BACKEND, source(out, case)))
+        src.write_text(output(BACKEND, "--observe", source(out, case)))
         run(cc, *flags, '-DVIVE_OBSERVE=1', '-std=c11', '-c', src, '-o', out/f'{case}.o')
         run(cc, *flags, '-DCASE=run_'+case, '-c', HERE/'ref_main.c', '-o', out/f'{case}-ref.o')
         objects = {'vive': [out/f'{case}.o', out/'runtime.o'],
@@ -113,7 +113,7 @@ def verify(out):
             for app in ('cpp', 'rust'):
                 assert int(output(out/f'{case}-{app}', *flags)) == digest, (case, app, flags)
             if not flags:
-                assert native == json.loads(output(BACKEND, 'reference', program))
+                assert native == json.loads(output(BACKEND, 'reference', program, '--observe'))
         print(f'{case}: Python, native code, C++ and Rust agree; small case matches Lean', flush=True)
 
 def measure(out, cpu, blocks, repeats):

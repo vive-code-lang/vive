@@ -29,7 +29,7 @@ def check(backend, runtime, work):
     flags = [compiler, "-O3", "-std=c11", "-pthread", f"-I{runtime}"]
     source = HERE / "invalidate.vive"
     generated = work / "invalidate.c"
-    generated.write_text(run([backend, source]))
+    generated.write_text(run([backend, "--observe", source]))
     exe = work / "invalidate"
     run([*flags, "-DVIVE_OBSERVE=1", generated, runtime / "runtime.c", "-o", exe])
     cases = [
@@ -40,7 +40,7 @@ def check(backend, runtime, work):
     ]
     for case in cases:
         native = json.loads(run([exe, *case.args], timeout=10))
-        reference = json.loads(run([backend, "reference", source, *case.args], timeout=10))
+        reference = json.loads(run([backend, "reference", source, "--observe", *case.args], timeout=10))
         verify(case, native, reference)
 
     generated = work / "mirror.c"
