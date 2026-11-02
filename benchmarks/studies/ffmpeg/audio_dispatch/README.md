@@ -8,7 +8,7 @@ These three Linux x86-64 studies run the original volume filter, FIR callback, a
 | `fir` | The selected 32-tap linear callback over 128 binary32 outputs | FFmpeg's forced-scalar and detected-FMA3 pointers resolve to their actual ELF symbols. Both checked issuers must match all 512 bytes, consumed input, next phase and next fraction. |
 | `movie --full` | Complete native FFmpeg processes and separate whole-process Callgrind runs | Original film identity, film resampled to stereo 44.1 kHz, and the same conversion from already-decoded mono 22.05 kHz PCM. The checked products must reach the registered FIR. All three products and all instrumented runs match the stock PCM byte for byte. |
 
-The default `movie` command limits the film jobs to eight output audio frames and uses the first 16,384 source samples for the fixed-PCM job. The full option decodes all 793,808 mono samples from the original 576-packet film and produces 6,350,464 resampled bytes. The original named film is publicly available in FFmpeg’s sample archive. Downloaded media stays in the product cache. [FFmpeg AMV samples](https://samples.ffmpeg.org/amv/)
+The catalog command `./benchmarks/bench study ffmpeg-amv-resample-events` and the default `movie` command limit the film jobs to eight output audio frames and uses the first 16,384 source samples for the fixed-PCM job. The full option decodes all 793,808 mono samples from the original 576-packet film and produces 6,350,464 resampled bytes. The original named film is publicly available in FFmpeg’s sample archive. Downloaded media stays in the product cache. [FFmpeg AMV samples](https://samples.ffmpeg.org/amv/)
 
 ## Prepare the products
 

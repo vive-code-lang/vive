@@ -65,7 +65,7 @@
   {
     "id": "ffmpeg-amv-resample-events",
     "source": "core/bench/optimizer/finite-fma/registered.json",
-    "title": "Complete original AMV film resampling and guest instruction counters",
+    "title": "AMV film resampling and whole-process instruction counts",
     "metrics": [
       "guest_instructions",
       "checked_fir_calls",
@@ -79,19 +79,21 @@
       "core/bench/optimizer/finite-fma/elapsed.json",
       "benchmarks/studies/ffmpeg/audio_dispatch/registered-sources.tar.gz",
       "benchmarks/studies/ffmpeg/audio_dispatch/README.md",
-      "benchmarks/studies/ffmpeg/audio_dispatch/qualification-linux.json"
+      "benchmarks/studies/ffmpeg/audio_dispatch/qualification-linux.json",
+      "benchmarks/studies/ffmpeg/audio_dispatch/attribution-linux.json",
+      "benchmarks/studies/ffmpeg/audio_dispatch/finite_counterfactual.py",
+      "benchmarks/studies/ffmpeg/audio_dispatch/finite_compare.py"
     ],
     "cases": [
       "opt-finite-fma-row"
     ],
-    "scope": "The original 576-packet AMV film, identity PCM and its complete decoded 22.05-kHz mono source run through the stock and pre/post registered FFmpeg processes. Separate Callgrind runs count guest instructions and checked FIR entries. The routine short receiver limits film output to eight frames and fixed input to 16,384 samples. The historical R26 application included additional registrations.",
+    "scope": "The routine replay limits the original AMV film to eight output audio frames and uses 16,384 decoded mono samples for its fixed-PCM control. Stock and pre/post FFmpeg process the same data. Separate Callgrind runs count instructions and checked FIR entries. Pass --full to replay the complete 576-packet film and full decoded source. The historical R26 application included additional registrations.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
         "benchmarks/studies/ffmpeg/audio_dispatch/run.py",
-        "movie",
-        "--full"
+        "movie"
       ]
     }
   }
