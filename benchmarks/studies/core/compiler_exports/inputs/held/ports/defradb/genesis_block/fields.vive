@@ -1,0 +1,249 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import lww.vive
+import numeric_array.vive
+import composite.vive
+import value.vive
+import ../genesis_identity/identity.vive
+import ../dag_cbor_read/read.vive
+import ../schema_block/order.vive
+import ../natural_json_value/validate.vive
+import ../natural_schema/records.vive
+import ../../../core/std/byte_ranges.vive
+
+private proc genesis_value in value:bytes ok = err =
+  locals ch:word major:word
+  bytes.load ch value 0 ?
+  shr major ch 5
+  eq major 4 -> array maybe_map
+array:
+  call scalar_array_valid value 0 -> done json
+maybe_map:
+  eq major 5 -> json scalar
+json:
+  call json_value_valid value ?
+  return ok
+scalar:
+  call genesis_scalar value ?
+done:
+  return ok
+end
+
+# The first byte of the vector is the number of present fields. An omitted
+# ordinal has no entry. An explicit null is a one-byte scalar value, f6.
+# A zero u16 length introduces a u32 length. An encoded scalar is never empty.
+private proc sparse_value_span in fields:bytes at:word data?:word size?:word ok = data size err =
+  locals start:word n:word
+  bytes.read n fields at u16be ?
+  add start at 2
+  eq n 0 -> extended result
+extended:
+  bytes.read n fields start u32be ?
+  lt 65535 n ?
+  add start start 4
+result:
+  set data start
+  set size n
+  return ok
+end
+
+proc sparse_genesis_field in fields:bytes at:word next?:word ordinal?:word name_at?:word name_size?:word cbor_at?:word cbor_size?:word ok = next ordinal name_at name_size cbor_at cbor_size err =
+  locals pos:word ord:word name:word width:word data:word size:word
+  bytes.load ord fields at ?
+  add pos at 1
+  bytes.load width fields pos ?
+  lt 0 width ?
+  add name pos 1
+  call valid_utf8 fields[name,width] ?
+  add pos name width
+  call sparse_value_span fields pos data size ?
+  call genesis_value fields[data,size] ?
+  add next data size
+  set ordinal ord
+  set name_at name
+  set name_size width
+  set cbor_at data
+  set cbor_size size
+  return ok
+end
+
+private proc unique_sparse_field in fields:bytes offsets:bytes ordinal:word name:bytes ok = err =
+  locals n:word i:word at:word other:word pos:word width:word same:word
+  bytes.len n offsets
+  set i 0
+entry:
+  lt i n else done
+  bytes.read at offsets i u64le ?
+  bytes.load other fields at ?
+  eq ordinal other -> repeated compare
+compare:
+  add pos at 1
+  bytes.load width fields pos ?
+  add pos pos 1
+  call byte_equal fields[pos,width] name same ?
+  eq same 1 -> repeated advance
+advance:
+  drop same
+  add i i 8
+  jump entry
+repeated:
+  return err
+done:
+  return ok
+end
+
+proc index_sparse_fields in fields:bytes offsets:mutbytes ok = err =
+  locals end:word cap:word index:word at:word next:word ordinal:word name:word width:word data:word size:word
+  bytes.len end fields
+  bytes.len cap offsets
+  set at 1
+  set index 0
+entry:
+  lt index cap else done
+  call sparse_genesis_field fields at next ordinal name width data size ?
+  call unique_sparse_field fields offsets[0,index] ordinal fields[name,width] ?
+  bytes.write offsets index u64le at ?
+  set at next
+  add index index 8
+  drop next
+  drop ordinal
+  drop name
+  drop width
+  drop data
+  drop size
+  jump entry
+done:
+  eq at end ?
+  return ok
+end
+
+# The short frame places the body after its two-byte size and CID. A zero
+# size introduces a four-byte size before the CID for a larger field block.
+proc sparse_field_record in records:mutbytes at:word size:word identity:bytes next?:word ok = next err =
+  locals body:word target:word pos:word copied:word
+  le size 65535 -> compact extended
+compact:
+  call schema_record records at size identity next ?
+  return ok
+extended:
+  add body at 38
+  add target body 4
+  call byte_move records body target size ?
+  bytes.write records at u16be 0 ?
+  add pos at 2
+  bytes.write records pos u32be size ?
+  add pos pos 4
+  call byte_copy identity[0,36] records[pos,36] copied ?
+  add next target size
+  return ok
+end
+
+# The complete sparse vector is validated before any field is constructed.
+private proc sparse_field_blocks in version:bytes fields:bytes offsets:bytes frames:mutbytes records:mutbytes scratch:mutbytes written?:word ok = written err =
+  locals n:word index:word field:word pos:word name:word width:word data:word size:word at:word frame:word body:word cap:word room:word used:word next:word
+  bytes.len n offsets
+  bytes.len cap records
+  set index 0
+  set at 0
+  set frame 0
+entry:
+  lt index n else done
+  bytes.read field offsets index u64le ?
+  add pos field 1
+  bytes.load width fields pos ?
+  add name pos 1
+  add pos name width
+  call sparse_value_span fields pos data size ?
+  add body at 38
+  le body cap ?
+  sub room cap body
+  call genesis_lww fields[name,width] version fields[data,size] 1 records[body,room] used ?
+  call document_block_cid records[body,used] scratch frames[frame,36] ?
+  call sparse_field_record records at used frames[frame,36] next ?
+  set at next
+  add index index 8
+  add frame frame 36
+  drop used
+  drop next
+  drop data
+  drop size
+  jump entry
+done:
+  set written at
+  return ok
+end
+
+proc sparse_named_links_at in fields:bytes offsets:bytes frames:bytes scratch:mutbytes output:mutbytes cursor:word written?:word ok = written err =
+  locals count:word index:word at:word i:word source:word pos:word field:word name:word width:word frame:word next:word
+  call field_cid_order frames scratch count index ?
+  eq count 0 -> empty links
+empty:
+  set written cursor
+  return ok
+links:
+  call cbor_links_at output cursor count at ?
+  set i 0
+link:
+  lt i count else done
+  bytes.read source scratch index u64le ?
+  shl pos source 3
+  bytes.read field offsets pos u64le ?
+  add pos field 1
+  bytes.load width fields pos ?
+  add name pos 1
+  mul frame source 36
+  call cbor_named_link_at output at fields[name,width] frames[frame,36] next ?
+  set at next
+  add index index 8
+  add i i 1
+  drop next
+  jump link
+done:
+  set written at
+  return ok
+end
+
+private proc sparse_genesis_parent in version:bytes fields:bytes offsets:bytes frames:bytes scratch:mutbytes output:mutbytes written?:word ok = written err =
+  locals count:word entries:word cursor:word
+  bytes.load count fields 0 ?
+  select.eq entries count 0 1 2
+  call composite_delta_block entries version 1 1 output cursor ?
+  call sparse_named_links_at fields offsets frames scratch output cursor written ?
+  return ok
+end
+
+# Split the variable workspace in two stages so each borrowed range is exact.
+private proc emit_sparse_genesis in version:bytes fields:bytes offsets:bytes tail:mutbytes records:mutbytes identity:mutbytes written?:word ok = written err =
+  locals count:word frames:word cap:word room:word needed:word at:word body:word size:word
+  bytes.load count fields 0 ?
+  mul frames count 36
+  bytes.len cap tail
+  le frames cap ?
+  sub room cap frames
+  le 136 room ?
+  mul needed count 75
+  le needed room ?
+  call sparse_field_blocks version fields offsets tail[0,frames] records tail[frames,room] at ?
+  add body at 38
+  bytes.len cap records
+  le body cap ?
+  sub cap cap body
+  call sparse_genesis_parent version fields offsets tail[0,frames] tail[frames,room] records[body,cap] size ?
+  call genesis_identity records[body,size] tail[frames,room] identity ?
+  call schema_record records at size identity written ?
+  return ok
+end
+
+# Each record contains a size, binary CID and body. LWW records retain input
+# order. The final record is the active priority-one composite. Its links are
+# sorted by canonical CID text, independently of declaration and input order.
+proc document_genesis_fields in version:bytes fields:bytes records:mutbytes work:mutbytes identity:mutbytes written?:word ok = written err =
+  locals count:word offsets:word cap:word room:word
+  bytes.load count fields 0 ?
+  mul offsets count 8
+  bytes.len cap work
+  le offsets cap ?
+  sub room cap offsets
+  call index_sparse_fields fields work[0,offsets] ?
+  call emit_sparse_genesis version fields work[0,offsets] work[offsets,room] records identity written ?
+  return ok
+end

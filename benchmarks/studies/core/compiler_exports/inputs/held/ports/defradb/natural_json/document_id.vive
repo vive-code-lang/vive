@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../natural_graphql_point/cid_multibase.vive
+import graphql_string_token.vive
+
+# binary.ReadUvarint accepts nonminimal encodings and ignores trailing bytes.
+# DefraDB checks the low 16 bits against its supported document ID version.
+private proc document_version_issue in input:bytes reason?:word ok = reason err =
+  locals size:word at:word shift:word version:word octet:word part:word
+  bytes.len size input
+  set at 0
+  set shift 0
+  set version 0
+read:
+  lt at size else eof
+  bytes.load octet input at ?
+  lt at 9 -> accumulate last
+last:
+  le octet 1 else overflow
+accumulate:
+  and part octet 127
+  shl part part shift
+  or version version part
+  lt octet 128 -> complete more
+more:
+  add shift shift 7
+  add at at 1
+  jump read
+complete:
+  and version version 0xffff
+  select.eq reason version 1 0 36
+  return ok
+eof:
+  select.eq reason at 0 33 34
+  return ok
+overflow:
+  set reason 35
+  return ok
+end
+
+# gofrs/uuid accepts either 32 hex digits or the hyphenated form, optionally
+# wrapped in braces or prefixed with urn:uuid:. Its format errors quote the
+# slice reached by the parser, while a bad hex digit has no quoted value.
+private proc document_uuid_issue in text:bytes reason?:word offset?:word width?:word ok = reason offset width err =
+  locals size:word at:word count:word ch:word last:word prefix:word i:word digit:word
+  bytes.len size text
+  set at 0
+  set count size
+  eq size 32 -> digits plain
+plain:
+  eq size 36 -> hyphens brace_size
+brace_size:
+  eq size 34 -> braces larger_brace
+larger_brace:
+  eq size 38 -> braces urn_size
+braces:
+  bytes.load ch text 0 ?
+  eq ch 123 else format
+  sub last size 1
+  bytes.load ch text last ?
+  eq ch 125 else format
+  set at 1
+  sub count size 2
+  jump unwrapped
+urn_size:
+  eq size 41 -> urn longer_urn
+longer_urn:
+  eq size 45 else length
+urn:
+  set count 9
+  bytes.read prefix text 0 u64be ?
+  eq prefix 0x75726e3a75756964 else format
+  bytes.load ch text 8 ?
+  eq ch 58 else format
+  set at 9
+  sub count size 9
+unwrapped:
+  eq count 32 -> digits hyphens
+hyphens:
+  add i at 8
+  bytes.load ch text i ?
+  eq ch 45 else format
+  add i i 5
+  bytes.load ch text i ?
+  eq ch 45 else format
+  add i i 5
+  bytes.load ch text i ?
+  eq ch 45 else format
+  add i i 5
+  bytes.load ch text i ?
+  eq ch 45 else format
+digits:
+  set i 0
+group:
+  add last at i
+  call json_hex4 text last digit else invalid_hex
+  drop digit
+  add i i 4
+  eq i count -> valid separator
+separator:
+  eq count 32 -> group canonical
+canonical:
+  eq i 8 -> skip separator_two
+separator_two:
+  eq i 13 -> skip separator_three
+separator_three:
+  eq i 18 -> skip separator_four
+separator_four:
+  eq i 23 else group
+skip:
+  add i i 1
+  jump group
+valid:
+  set reason 0
+  jump result
+invalid_hex:
+  set reason 39
+  jump result
+length:
+  set reason 37
+  jump result
+format:
+  set reason 38
+result:
+  set offset at
+  set width count
+  return ok
+end
+
+proc declared_id_issue in value:bytes work:mutbytes reason?:word detail?:word offset?:word width?:word ok = reason detail offset width err =
+  locals size:word at:word ch:word copied:word n:word why:word extra:word pos:word len:word
+  bytes.len size value
+  set at 0
+split:
+  lt at size else missing
+  bytes.load ch value at ?
+  eq ch 45 -> prefix advance
+advance:
+  add at at 1
+  jump split
+prefix:
+  call byte_copy value[0,at] work copied ?
+  call multibase_value work copied n why extra ?
+  eq why 0 else base_error
+  drop why
+  call document_version_issue work[0,n] why ?
+  eq why 0 else base_error
+  drop why
+  drop n
+  add at at 1
+  sub len size at
+  call document_uuid_issue value[at,len] why pos n ?
+  set reason why
+  set detail 0
+  add offset at pos
+  set width n
+  return ok
+missing:
+  set why 32
+  set extra 0
+base_error:
+  set reason why
+  set detail extra
+  set offset 0
+  set width at
+  return ok
+end

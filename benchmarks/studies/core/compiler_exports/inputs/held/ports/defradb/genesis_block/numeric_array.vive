@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import scalar_cbor.vive
+
+# An untyped stored array admits scalar items. A numeric offset scan passes
+# allow_text=0 to retain its numeric-only boundary. Bit five permits null.
+private proc scalar_array_member in value:bytes at:word tag:word allow_text:word next?:word ok = next err =
+  locals first:word major:word bits:word width:word end:word base:word nullable:word
+  bytes.load first value at ?
+  and base tag 31
+  eq first 0xf6 -> null maybe_false
+null:
+  eq tag 0 -> generic_simple date_null
+date_null:
+  # A Go zero time has the physical encoding null, even in [DateTime!].
+  eq base 12 -> octet optional
+optional:
+  and nullable tag 32
+  eq nullable 32 ?
+  jump octet
+maybe_false:
+  eq first 0xf4 -> boolean maybe_true
+maybe_true:
+  eq first 0xf5 -> boolean item
+boolean:
+  eq tag 0 -> generic_simple typed_bool
+typed_bool:
+  eq base 11 ?
+  jump octet
+generic_simple:
+  eq allow_text 1 ?
+octet:
+  add next at 1
+  return ok
+item:
+  shr major first 5
+  eq major 3 -> text numeric
+text:
+  eq allow_text 1 ?
+  eq tag 0 -> read_text text_tag
+text_tag:
+  eq base 10 -> read_text date_tag
+date_tag:
+  eq base 12 ?
+read_text:
+  drop major
+  call read_head value at major width end ?
+  call valid_utf8 value[end,width] ?
+  add next end width
+  return ok
+numeric:
+  le base 9 ?
+  lt major 2 -> integer floating
+integer:
+  eq tag 0 -> number int_tag
+int_tag:
+  eq base 7 ?
+number:
+  drop major
+  call read_head value at major bits end ?
+  le bits 0x7fffffffffffffff ?
+  set next end
+  return ok
+floating:
+  eq base 7 -> invalid float_type
+invalid:
+  return err
+float_type:
+  eq first 0xf9 -> half maybe_single
+half:
+  add end at 1
+  bytes.read bits value end u16be ?
+  and bits bits 0x7fff
+  lt bits 0x7c00 -> half_width infinity
+infinity:
+  eq bits 0x7c00 ?
+  eq base 8 -> invalid half_width
+half_width:
+  set width 3
+  jump canonical
+maybe_single:
+  eq first 0xfa -> single double
+single:
+  set width 5
+  jump canonical
+double:
+  eq first 0xfb ?
+  eq base 9 -> invalid double_width
+double_width:
+  set width 9
+canonical:
+  call genesis_scalar value[at,width] ?
+  add next at width
+  return ok
+end
+
+proc scalar_array_end in value:bytes at:word tag:word next?:word ok = next err =
+  locals head:word
+  bytes.load head value at ?
+  eq head 0xf6 -> null member
+null:
+  add next at 1
+  return ok
+member:
+  call scalar_array_member value at tag 1 next ?
+  return ok
+end
+
+proc array_extent in value:bytes count?:word at?:word ok = count at err =
+  locals major:word n:word end:word
+  call read_head value 0 major n end ?
+  eq major 4 ?
+  set count n
+  set at end
+  return ok
+end
+
+# A missing or null field contributes no members to a row COUNT.
+proc scalar_array_count in value:bytes offset:word limit:word written?:word ok = written err =
+  locals size:word head:word n:word at:word available:word
+  bytes.len size value
+  eq size 0 -> empty present
+present:
+  bytes.load head value 0 ?
+  eq head 0xf6 -> empty array
+array:
+  call array_extent value n at ?
+  drop at
+  lt offset n else empty
+  sub available n offset
+  le available limit -> all limited
+all:
+  set written available
+  return ok
+limited:
+  set written limit
+  return ok
+empty:
+  set written 0
+  return ok
+end
+
+proc scalar_array_valid in value:bytes tag:word ok = err =
+  locals count:word at:word i:word next:word size:word
+  call array_extent value count at ?
+  set i 0
+member:
+  lt i count else done
+  call scalar_array_member value at tag 1 next ?
+  set at next
+  add i i 1
+  drop next
+  jump member
+done:
+  bytes.len size value
+  eq at size ?
+  return ok
+end
+
+# JSON projection uses the same validated numeric boundaries as the journal.
+proc numeric_array_offsets in value:bytes tag:word out:mutbytes count?:word ok = count err =
+  locals n:word at:word i:word pos:word next:word size:word stride:word
+  bytes.len size value
+  select.lt stride 65535 size 4 2
+  eq tag 0 -> extent typed
+typed:
+  and pos tag 31
+  le 7 pos ?
+  le pos 9 ?
+extent:
+  call array_extent value n at ?
+  set i 0
+member:
+  mul pos i stride
+  eq stride 2 -> short_offset long_offset
+short_offset:
+  bytes.write out pos u16le at ?
+  jump advance
+long_offset:
+  bytes.write out pos u32le at ?
+advance:
+  lt i n else done
+  call scalar_array_member value at tag 0 next ?
+  set at next
+  add i i 1
+  drop next
+  jump member
+done:
+  eq at size ?
+  set count n
+  return ok
+end

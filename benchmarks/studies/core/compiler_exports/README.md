@@ -1,0 +1,24 @@
+# Core compiler export costs
+
+These studies invoke the normal `nativeC` executable. Each row retains its checked source, root, exported symbol and any trusted foreign provider. The clock includes process startup, source loading, checking, optimization and C emission. Clang compiles emitted units outside that clock. The counter profiles an independent whole compiler process with Valgrind Callgrind's `Ir` event.
+
+| Study | Historical sources | Measured request |
+| --- | --- | --- |
+| `core-clang-call-copies` | `1cc730a0a`, `d67d03688` | Actual UTF-8 validator or the cumulative 39-file DefraDB genesis writer. The two original exports measured compiler instructions and object bytes. |
+| `core-ordinary-bindings` | `3b8caf05d`, `10305f0e9` | Two static method callers and the `f33494d43` explicit versus `6c7fa903b` ordinary WideRow sort plan. |
+| `core-contextual-private-calls` | `2b90fe847`, `7d0662ad9`, `807e3f114` | Two, 32, 256 or 1,024 literal private calls in one loop, three actual WavPack exports, two DefraDB exports and the search procedure. |
+| `core-label-condition-exports` | `5fd64a199`, `4bd7e8dee` | Small fixed fields and a plain loop, SHA-256, UUIDv5, MD5, or one Matroska process emitting all 23 roots. Callgrind records label hashing, target collection and render calls separately. |
+| `core-resource-equation-exports` | `d59465455`, `22f14aaa7` | The original generic word, settled and refused ticket resources, a container, a DefraDB cursor and PNG unfilter. |
+| `core-foreign-worker-exports` | `11e8149bb`, `7288110a8` | The original WavPack block/open and HTML conversion exports with the exact foreign-module grants. |
+
+Run `./benchmarks/bench study core-contextual-private-calls -- --case 'calls-*' --before-core /path/to/before/core --core /path/to/after/core`. `--full` selects every source. `--case NAME` selects one. `--check-only` emits and compiles each unit without collecting timing or instructions. Add a historical compiler with `--issuer stock=/path/to/core` or `--issuer trial=/path/to/core`. The original stock ordinary-bindings matrix uses the explicit WideRow plan. `--samples` and `--counter-repeats` control fresh clock and counter processes independently. `--artifacts DIR` preserves emitted C, objects, diagnostics and Callgrind profiles.
+
+The service and foreign-worker manifests name Git sources for each recovered input. Files that differed from every published version are retained under `inputs/` with their original paths. The only selected-issuer spelling adjustment is the older loader's storage directive. The four scoped private-call sizes use the original two-literal repeating body. The WavPack caller snapshot uses `8cd34f00`, the registered public port source.
+
+The historical foreign-worker experiment was a focused trial on `11e8149bb`. Apply `history/foreign-worker.patch` to that published checkout to build the original trial `7288110a8`. The label-conditions plain-loop case retains its implicit legacy frame in both selected issuers.
+
+`core-foreign-worker-products` reuses the actual eight-root WavPack archive builder, including its value-return header, and independently emits the HTML, CID and owned foreign-buffer products. Its linked host exercises the original allocation and pipe histories. Twelve adversarial provider names exercise all 64 accepted and refused scalar calls per name in `--full`. The report records generated C/header, object/section, static archive and linked sizes and compares literal products across the original and selected issuer pairs.
+
+`core-foreign-parameter-exports` and `core-foreign-slot-exports` reproduce the original six-root `export-local` header and the full 41-source trusted DefraDB typed-session export. `core-worker-function-exports` reproduces the original WavPack residual encoder `export-many` command. These three studies switch intact issuers behind one command path and reuse the same source files for compilers that accept the same syntax. They measure whole-process guest instructions separately from the Lake withdraw/restore clocks and protected host clients in `core-dev-loop-*`.
+
+For the actual 23-root Matroska export, add `--case matroska --closure-census` to `core-label-condition-exports`. Its Lean reader uses the same checked root specializer as `nativeC export-many` and assigns an ID to each distinct declaration plus checked instruction array. The report counts visits, distinct concrete bodies and per-root closure sizes. Incoming facts and calling conventions remain root-sensitive.

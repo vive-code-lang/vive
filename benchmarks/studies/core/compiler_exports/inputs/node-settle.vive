@@ -1,0 +1,49 @@
+import storage
+
+resource Ticket number:word
+private record Node<T> children:slots<Node<T>> item:T
+private record Phantom<T> marker:word
+
+private proc leaf in n:word node?:Node<Ticket> ok n node err n
+  locals cells:slots<Node<Ticket>> item:Ticket raw:word
+  slots.init cells 1 ?
+  set raw n
+  pack item raw
+  pack node cells item
+  return ok
+end
+
+private proc settle in node:Node<Ticket> total:word ok total err total
+  locals cells:slots<Node<Ticket>> item:Ticket raw:word child:Node<Ticket> idx:word cap:word
+  unpack node cells item
+  unpack item raw
+  add total total raw
+  slots.capacity cap cells
+again:
+  slots.release_empty cells -> done find
+find:
+  slots.find idx cells 0 cap
+  slots.take cells idx child -> visit again
+visit:
+  call settle child total -> again again
+done:
+  return ok
+end
+
+proc run in input:word out?:word ok input out err input
+  locals cells:slots<Node<Ticket>> node:Node<Ticket> child:Node<Ticket> item:Ticket raw:word
+  slots.init cells 4 ?
+  set out 0
+  call leaf input child -> insert parent
+insert:
+  slots.put cells 3 child -> parent separate
+separate:
+  call settle child out -> parent parent
+parent:
+  set raw input
+  pack item raw
+  pack node cells item
+  call settle node out -> done done
+done:
+  return ok
+end

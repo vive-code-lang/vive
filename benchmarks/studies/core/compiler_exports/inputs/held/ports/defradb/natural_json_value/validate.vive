@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../genesis_block/scalar_cbor.vive
+import ../../../core/std/byte_order.vive
+
+proc json_cbor_key in value:bytes at:word start?:word width?:word next?:word ok = start width next err =
+  locals major:word begin:word size:word
+  call read_head value at major size begin ?
+  eq major 3 ?
+  call valid_utf8 value[begin,size] ?
+  set start begin
+  set width size
+  add next begin size
+  return ok
+end
+
+# DefraDB JSON stores every number as a float, even an integral value.
+# Decimal overflow and accepted nonfinite literals remain stored, but the Go
+# JSON encoder cannot print a document containing either infinity or NaN.
+proc json_value_extent in value:bytes at:word depth:word next?:word flags?:word ok = next flags err =
+  locals first:word major:word count:word pos:word endpos:word width:word half:word power:word prior:word prior_size:word key:word key_size:word after_key:word encoded:word order:word issues:word child_issues:word below:word
+  set issues 0
+  bytes.load first value at ?
+  eq first 0xf9 -> binary16 maybe32
+binary16:
+  add pos at 1
+  bytes.read half value pos u16be ?
+  and power half 0x7c00
+  select.eq issues power 0x7c00 1 0
+  set width 3
+  jump number
+maybe32:
+  eq first 0xfa -> binary32 maybe64
+binary32:
+  set width 5
+  jump number
+maybe64:
+  eq first 0xfb else head
+  set width 9
+number:
+  call genesis_scalar value[at,width] ?
+  add next at width
+  set flags issues
+  return ok
+head:
+  call read_head value at major count pos ?
+  eq major 3 -> string sequence
+string:
+  call valid_utf8 value[pos,count] ?
+  add next pos count
+  set flags 0
+  return ok
+sequence:
+  eq major 4 -> container map_kind
+map_kind:
+  eq major 5 -> container simple
+simple:
+  eq major 7 ?
+  le 20 count ?
+  le count 22 ?
+  set next pos
+  set flags issues
+  return ok
+container:
+  add below depth 1
+  le below 32 -> kind too_deep
+too_deep:
+  set issues 2
+kind:
+  eq major 4 -> item map
+item:
+  eq count 0 -> done child
+child:
+  call json_value_extent value pos below endpos child_issues ?
+  or issues issues child_issues
+  drop child_issues
+  set pos endpos
+  drop endpos
+  sub count count 1
+  jump item
+map:
+  set prior 0
+  set prior_size 0
+member:
+  eq count 0 -> done key_value
+key_value:
+  call json_cbor_key value pos key key_size after_key ?
+  sub encoded after_key pos
+  eq prior_size 0 -> ordered compare
+compare:
+  call byte_compare value[prior,prior_size] value[pos,encoded] order ?
+  eq order 0 ?
+  drop order
+ordered:
+  set prior pos
+  set prior_size encoded
+  call json_value_extent value after_key below endpos child_issues ?
+  or issues issues child_issues
+  drop child_issues
+  set pos endpos
+  drop key
+  drop key_size
+  drop after_key
+  drop endpos
+  sub count count 1
+  jump member
+done:
+  set next pos
+  set flags issues
+  return ok
+end
+
+# The Go reader admits 32 nested containers. A depth error occurs during
+# decoding, before its JSON encoder can observe a nonfinite number.
+proc json_value_state in value:bytes state?:word ok = state err =
+  locals endpos:word size:word flags:word
+  call json_value_extent value 0 0 endpos flags ?
+  bytes.len size value
+  eq endpos size ?
+  le 2 flags -> depth numeric
+depth:
+  set state 2
+  return ok
+numeric:
+  select.eq state flags 0 1 0
+  return ok
+end
+
+proc json_value_valid in value:bytes ok = err =
+  locals state:word
+  call json_value_state value state ?
+  return ok
+end

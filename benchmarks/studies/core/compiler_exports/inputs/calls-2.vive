@@ -1,0 +1,20 @@
+import storage
+
+private proc bump in val k:word acc:word ok = err =
+  add acc acc k
+  return ok
+end
+
+proc many in limit:word result?:word ok = result err =
+  locals i:word acc:word
+  set i 0
+  set acc 0
+loop: lt i limit -> body done
+body:
+  call bump 1 acc ?
+  call bump 2 acc ?
+  add i i 1
+  jump loop
+done: set result acc
+  return ok
+end

@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import graphql_block.vive
+import storage
+
+# Single-letter control escapes, indexed from 'b' through 't'.
+private table json_control_escape u8
+  8 0 0 0 12 0 0 0 0 0 0 0 10 0 0 0 13 0 9
+end
+
+proc json_escape_control in ch:word decoded?:word ok = decoded err =
+  locals index:word
+  sub index ch 98
+  call json_control_escape index ?
+  lt 0 index ?
+  set decoded index
+  return ok
+end
+
+proc json_hex4 in src:bytes at:word unit?:word ok = unit err =
+  locals end:word pos:word ch:word digit:word value:word
+  add end at 4
+  set pos at
+  set value 0
+next:
+  bytes.load ch src pos ?
+  sub digit ch 48
+  lt digit 10 -> append letter
+letter:
+  or ch ch 32
+  sub digit ch 97
+  lt digit 6 ?
+  add digit digit 10
+append:
+  shl value value 4
+  or value value digit
+  add pos pos 1
+  lt pos end -> next done
+done:
+  set unit value
+  return ok
+end
+
+# SDL descriptions and index directives need the end of a quoted token but
+# discard its value. Share the decoded lexer's escape table and block marker.
+proc graphql_string_token_end in src:bytes start:word next?:word ok = next err =
+  locals at:word ch:word check:word digit:word code:word
+  bytes.load ch src start ?
+  eq ch 34 ?
+  call graphql_block_open src start -> block ordinary
+ordinary:
+  add at start 1
+byte:
+  bytes.load ch src at ?
+  add at at 1
+  eq ch 34 -> closed plain
+plain:
+  eq ch 9 -> byte printable
+printable:
+  le 32 ch ?
+  eq ch 92 else byte
+  bytes.load ch src at ?
+  add at at 1
+  eq ch 34 -> byte slash
+slash:
+  eq ch 47 -> byte backslash
+backslash:
+  eq ch 92 -> byte unicode
+unicode:
+  eq ch 117 -> hex control
+hex:
+  call json_hex4 src at code ?
+  drop code
+  add at at 4
+  jump byte
+control:
+  call json_escape_control ch digit ?
+  drop digit
+  jump byte
+closed:
+  set next at
+  return ok
+block:
+  add at start 3
+block_byte:
+  bytes.load ch src at ?
+  eq ch 34 -> maybe_closed escaped
+maybe_closed:
+  call graphql_block_open src at else advance
+  add next at 3
+  return ok
+escaped:
+  eq ch 92 -> maybe_escaped block_control
+maybe_escaped:
+  add check at 1
+  call graphql_block_open src check else advance
+  add at at 4
+  jump block_byte
+block_control:
+  le 32 ch -> advance tab
+tab:
+  eq ch 9 -> advance lf
+lf:
+  eq ch 10 -> advance cr
+cr:
+  eq ch 13 ?
+advance:
+  add at at 1
+  jump block_byte
+end

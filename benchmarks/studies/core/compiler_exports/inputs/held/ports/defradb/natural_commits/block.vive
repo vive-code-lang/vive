@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../dag_history/edges.vive
+import ../bootstrap_typed_fields/utf8.vive
+
+# delta, lww, composite, priority, fieldName, heads, collectionVersionID
+private table commit_key_octet u8
+  100 101 108 116 97
+  108 119 119
+  99 111 109 112 111 115 105 116 101
+  112 114 105 111 114 105 116 121
+  102 105 101 108 100 78 97 109 101
+  104 101 97 100 115
+  99 111 108 108 101 99 116 105 111 110 86 101 114 115 105 111 110 73 68
+end
+
+# The first 40 scratch bytes hold map keys. After them, dependency_offsets
+# writes u64le positions of the complete 36-byte CID frames in the block.
+proc commit_block_view in body:bytes work:mutbytes height?:word field_at?:word field_len?:word heads?:word edges?:word payload?:word ok = height field_at field_len heads edges payload err =
+  locals capacity:word space:word i:word octet:word count:word delta:word endpos:word variant:word at:word major:word width:word text:word name_at:word name_len:word value:word after:word head_count:word
+  bytes.len capacity work
+  le 40 capacity ?
+  sub space capacity 40
+  call dependency_offsets body work[40,space] count ?
+  set i 0
+keys:
+  set octet i
+  call commit_key_octet octet ?
+  bytes.store work i octet ?
+  add i i 1
+  lt i 39 -> keys delta_map
+delta_map:
+  call map_value body 0 work[0,5] delta endpos ?
+  drop endpos
+  call map_value body delta work[5,3] variant endpos -> lww composite
+lww:
+  drop endpos
+  call map_value body variant work[25,9] at endpos ?
+  call read_head body at major width text ?
+  eq major 3 ?
+  lt 0 width ?
+  call valid_utf8 body[text,width] ?
+  set name_at text
+  set name_len width
+  drop at
+  drop major
+  drop endpos
+  jump priority
+composite:
+  call map_value body delta work[8,9] variant endpos ?
+  set name_at 0
+  set name_len 0
+  drop endpos
+priority:
+  call map_value body variant work[17,8] at endpos ?
+  call read_head body at major value after ?
+  eq major 0 ?
+  eq after endpos ?
+  drop at
+  drop endpos
+  drop major
+  drop after
+  call map_value body 0 work[34,5] at endpos -> head_array no_heads
+head_array:
+  call read_head body at major head_count after ?
+  eq major 4 ?
+  le head_count count ?
+  jump result
+no_heads:
+  set head_count 0
+result:
+  set height value
+  set field_at name_at
+  set field_len name_len
+  set heads head_count
+  set edges count
+  set payload variant
+  return ok
+end
+
+proc commit_block in body:bytes work:mutbytes height?:word field_at?:word field_len?:word heads?:word edges?:word ok = height field_at field_len heads edges err =
+  locals payload:word
+  call commit_block_view body work height field_at field_len heads edges payload ?
+  return ok
+end
+
+# Read the actual collectionVersionID text in this LWW or composite delta.
+proc commit_version in body:bytes payload:word work:mutbytes text?:word width?:word ok = text width err =
+  locals i:word octet:word at:word endpos:word major:word start:word size:word stop:word
+  set i 0
+key:
+  add octet i 39
+  call commit_key_octet octet ?
+  bytes.store work i octet ?
+  add i i 1
+  lt i 19 -> key value
+value:
+  call map_value body payload work[0,19] at endpos ?
+  call read_head body at major size start ?
+  eq major 3 ?
+  add stop start size
+  eq stop endpos ?
+  call valid_utf8 body[start,size] ?
+  set text start
+  set width size
+  return ok
+end

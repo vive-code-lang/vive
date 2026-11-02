@@ -1,0 +1,927 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/byte_ranges.vive
+import ../cid_parse/decode.vive
+import ../natural_json/syntax_quote.vive
+
+import ../cid_text/text.vive
+
+# Base58 alphabets use the same digits in different orders.
+private table cid_b58_chars u8
+  49 50 51 52 53 54 55 56 57 65 66 67 68 69 70 71 72 74 75 76 77 78 80 81 82 83 84 85 86 87 88 89 90 97 98 99 100 101 102 103 104 105 106 107 109 110 111 112 113 114 115 116 117 118 119 120 121 122
+  49 50 51 52 53 54 55 56 57 97 98 99 100 101 102 103 104 105 106 107 109 110 111 112 113 114 115 116 117 118 119 120 121 122 65 66 67 68 69 70 71 72 74 75 76 77 78 80 81 82 83 84 85 86 87 88 89 90
+end
+
+# Alphabet 33 is Base32hex, 59 is Flickr Base58, and 65 is URL-safe Base64.
+private proc cid_digit in ch:word alphabet:word digit?:word ok = digit err =
+  locals lower:word n:word a:word i:word offset:word c:word radix:word
+  or lower ch 32
+  sub n ch 48
+  sub a lower 97
+  eq alphabet 32 -> standard32 try64
+standard32:
+  lt a 26 -> letter32 number32
+letter32:
+  set digit a
+  return ok
+number32:
+  sub n ch 50
+  lt n 6 -> tail32 invalid
+tail32:
+  add digit n 26
+  return ok
+try64:
+  le 64 alphabet -> standard64 try58
+standard64:
+  sub a ch 65
+  lt a 26 -> upper64 lower64
+upper64:
+  set digit a
+  return ok
+lower64:
+  sub a ch 97
+  lt a 26 -> lower_letter64 number64
+lower_letter64:
+  add digit a 26
+  return ok
+number64:
+  lt n 10 -> decimal64 extra64
+decimal64:
+  add digit n 52
+  return ok
+extra64:
+  select.eq c alphabet 64 43 45
+  eq ch c -> digit62 last64
+digit62:
+  set digit 62
+  return ok
+last64:
+  select.eq c alphabet 64 47 95
+  select.eq digit ch c 63 255
+  return ok
+try58:
+  le 58 alphabet -> scan58 ordinary
+scan58:
+  select.eq offset alphabet 58 0 58
+  set i 0
+next58:
+  lt i 58 else invalid
+  add c offset i
+  call cid_b58_chars c ?
+  eq c ch -> found58 advance58
+found58:
+  set digit i
+  return ok
+advance58:
+  add i i 1
+  jump next58
+ordinary:
+  select.eq radix alphabet 33 32 alphabet
+  lt n 10 -> decimal letter
+decimal:
+  lt n radix -> decimal_ok invalid
+decimal_ok:
+  set digit n
+  return ok
+letter:
+  lt a 26 else invalid
+  add digit a 10
+  lt digit radix -> done invalid
+invalid:
+  set digit 255
+done:
+  return ok
+end
+
+# Go's Base32 decoder removes CR and LF before assigning error positions.
+private proc cid_compact32 in text:mutbytes size:word written?:word ok = written err =
+  locals at:word used:word ch:word
+  set at 1
+  set used 0
+scan:
+  lt at size else done
+  bytes.load ch text at ?
+  add at at 1
+  eq ch 10 -> scan carriage
+carriage:
+  eq ch 13 -> scan keep
+keep:
+  bytes.store text used ch ?
+  add used used 1
+  jump scan
+done:
+  set written used
+  return ok
+end
+
+private proc cid_base32 in text:mutbytes size:word alphabet:word padded:word written?:word reason?:word detail?:word ok = written reason detail err =
+  locals n:word at:word used:word bits:word buffer:word ch:word d:word octet:word j:word remain:word k:word pad:word pos:word discard:word
+  call cid_compact32 text size n ?
+  set at 0
+  set used 0
+  set bits 0
+  set buffer 0
+scan:
+  lt at n else end_group
+  bytes.load ch text at ?
+  eq ch 61 -> padding digit
+padding:
+  eq padded 0 -> bad_at check_padding
+check_padding:
+  and j at 7
+  le 2 j else bad_at
+  sub remain n at
+  le remain 8 else bad_at
+  sub pad 8 j
+  le pad remain else short_padding
+  set k 1
+check_tail:
+  lt k pad else pad_end
+  add pos at k
+  bytes.load ch text pos ?
+  eq ch 61 else bad_tail
+  add k k 1
+  jump check_tail
+pad_end:
+  eq j 3 -> bad_at pad_six
+pad_six:
+  eq j 6 -> bad_at done
+bad_tail:
+  sub detail pos 1
+  jump bad
+short_padding:
+  set detail n
+  jump bad
+digit:
+  call cid_digit ch alphabet d ?
+  lt d 32 else bad_at
+  shl buffer buffer 5
+  or buffer buffer d
+  drop d
+  add bits bits 5
+  add at at 1
+  le 8 bits else scan
+  sub bits bits 8
+  shr octet buffer bits
+  and octet octet 255
+  bytes.store text used octet ?
+  add used used 1
+  jump scan
+end_group:
+  and j n 7
+  eq j 0 -> done partial
+partial:
+  eq padded 0 -> raw missing_padding
+missing_padding:
+  sub detail n j
+  jump bad
+raw:
+  eq j 1 -> incomplete try_three
+try_three:
+  eq j 3 -> incomplete try_six
+try_six:
+  eq j 6 -> incomplete done
+incomplete:
+  mul discard j 5
+  shr discard discard 3
+  sub used used discard
+done:
+  set reason 0
+  set detail 0
+  set written used
+  return ok
+bad_at:
+  set detail at
+bad:
+  set reason 3
+  set written 0
+  return ok
+end
+
+private proc cid_base64 in text:mutbytes size:word alphabet:word padded:word written?:word reason?:word detail?:word ok = written reason detail err =
+  locals at:word used:word digits:word bits:word buffer:word ch:word d:word octet:word j:word bad:word
+  set at 1
+  set used 0
+  set digits 0
+  set bits 0
+  set buffer 0
+scan:
+  lt at size else end_group
+  bytes.load ch text at ?
+  add at at 1
+  eq ch 10 -> scan carriage
+carriage:
+  eq ch 13 -> scan character
+character:
+  eq ch 61 -> padding digit
+digit:
+  call cid_digit ch alphabet d ?
+  lt d 64 else bad_char
+  shl buffer buffer 6
+  or buffer buffer d
+  drop d
+  add digits digits 1
+  add bits bits 6
+  le 8 bits else scan
+  sub bits bits 8
+  shr octet buffer bits
+  and octet octet 255
+  bytes.store text used octet ?
+  add used used 1
+  jump scan
+padding:
+  eq padded 1 else bad_char
+  and j digits 3
+  le 2 j else bad_char
+  eq j 3 -> after_pad need_pad
+need_pad:
+  lt at size else missing_pad
+  bytes.load ch text at ?
+  add at at 1
+  eq ch 10 -> need_pad pad_carriage
+pad_carriage:
+  eq ch 13 -> need_pad pad_value
+pad_value:
+  eq ch 61 -> after_pad wrong_pad
+wrong_pad:
+  sub detail at 3
+  jump failed
+missing_pad:
+  sub detail size 1
+  jump failed
+after_pad:
+  lt at size else done
+  bytes.load ch text at ?
+  add at at 1
+  eq ch 10 -> after_pad trailing_carriage
+trailing_carriage:
+  eq ch 13 -> after_pad bad_char
+end_group:
+  and j digits 3
+  eq j 0 -> done partial
+partial:
+  eq padded 1 -> incomplete raw
+raw:
+  eq j 1 -> incomplete done
+incomplete:
+  sub bad size j
+  sub detail bad 1
+  jump failed
+bad_char:
+  sub detail at 2
+failed:
+  set reason 10
+  set written 0
+  return ok
+done:
+  set reason 0
+  set detail 0
+  set written used
+  return ok
+end
+
+private proc cid_base16 in text:mutbytes size:word written?:word reason?:word detail?:word ok = written reason detail err =
+  locals at:word used:word ch:word d:word value:word part:word
+  set at 1
+  set used 0
+  set part 0
+  set value 0
+scan:
+  lt at size else done
+  bytes.load ch text at ?
+  call cid_digit ch 16 d ?
+  lt d 16 else invalid
+  shl value value 4
+  or value value d
+  drop d
+  xor part part 1
+  add at at 1
+  eq part 0 else scan
+  and value value 255
+  bytes.store text used value ?
+  add used used 1
+  set value 0
+  jump scan
+invalid:
+  set reason 11
+  set detail ch
+  set written 0
+  return ok
+done:
+  select.eq reason part 0 0 6
+  set detail 0
+  set written used
+  return ok
+end
+
+# Maintain the little-endian accumulator in the already-consumed prefix.
+private proc cid_radix in text:mutbytes size:word alphabet:word start:word written?:word reason?:word detail?:word ok = written reason detail err =
+  locals at:word used:word zeros:word ch:word d:word radix:word carry:word i:word value:word last:word opposite:word other:word target:word rune_width:word
+  select.eq radix alphabet 36 36 58
+  set used 0
+  set zeros 0
+  set at start
+scan:
+  lt at size else reverse
+  bytes.load ch text at ?
+  call cid_digit ch alphabet d ?
+  lt d radix else invalid
+  add at at 1
+  eq used 0 -> leading accumulate
+leading:
+  eq d 0 -> zero accumulate
+zero:
+  add zeros zeros 1
+  drop d
+  jump scan
+accumulate:
+  set carry d
+  drop d
+  set i 0
+multiply:
+  lt i used else extend
+  bytes.load value text i ?
+  mul value value radix
+  add value value carry
+  and other value 255
+  bytes.store text i other ?
+  shr carry value 8
+  add i i 1
+  jump multiply
+extend:
+  eq carry 0 -> scan write_carry
+write_carry:
+  bytes.store text used carry ?
+  add used used 1
+  jump scan
+reverse:
+  set i 0
+  shr last used 1
+swap:
+  lt i last else prepend
+  sub opposite used i
+  sub opposite opposite 1
+  bytes.load value text i ?
+  bytes.load other text opposite ?
+  bytes.store text i other ?
+  bytes.store text opposite value ?
+  add i i 1
+  jump swap
+prepend:
+  eq zeros 0 -> done shift
+shift:
+  set i used
+move:
+  lt 0 i else fill
+  sub i i 1
+  bytes.load value text i ?
+  add target i zeros
+  bytes.store text target value ?
+  jump move
+fill:
+  call byte_fill text 0 zeros 0 ?
+done:
+  add written used zeros
+  set reason 0
+  set detail 0
+  return ok
+invalid:
+  lt ch 128 -> ascii non_ascii
+non_ascii:
+  eq radix 58 else unicode36
+  set reason 16
+  set detail 0
+  set written 0
+  return ok
+ascii:
+  select.eq reason radix 58 7 8
+  set detail ch
+  set written 0
+  return ok
+unicode36:
+  call quote_rune text[0,size] at detail rune_width ?
+  set reason 8
+  set written 0
+  return ok
+end
+
+# Go parses each left-padded eight-byte quantum using strconv.ParseInt.
+private proc cid_base2 in text:mutbytes size:word written?:word reason?:word detail?:word ok = written reason detail err =
+  locals at:word used:word pad:word j:word ch:word d:word value:word token:word negative:word invalid:word
+  sub pad size 1
+  sub pad 0 pad
+  and pad pad 7
+  set at 1
+  set used 0
+group:
+  lt at size else done
+  set j 0
+  set token 0
+  set value 0
+  set negative 0
+  set invalid 0
+character:
+  lt j 8 else parsed
+  lt 0 pad -> zero read
+zero:
+  set ch 48
+  sub pad pad 1
+  jump append
+read:
+  bytes.load ch text at ?
+  add at at 1
+append:
+  shl token token 8
+  or token token ch
+  eq j 0 -> sign digit
+sign:
+  eq ch 43 -> advance minus
+minus:
+  eq ch 45 -> mark_negative digit
+mark_negative:
+  set negative 1
+  jump advance
+digit:
+  sub d ch 48
+  lt d 2 -> bit invalid_bit
+invalid_bit:
+  set invalid 1
+  jump advance
+bit:
+  shl value value 1
+  or value value d
+advance:
+  add j j 1
+  jump character
+parsed:
+  eq invalid 0 else failed
+  eq negative 0 -> store negate
+negate:
+  sub value 0 value
+  and value value 255
+store:
+  bytes.store text used value ?
+  add used used 1
+  jump group
+failed:
+  set reason 17
+  set detail token
+  set written 0
+  return ok
+done:
+  set written used
+  set reason 0
+  set detail 0
+  return ok
+end
+
+# go-varint v0.1 admits minimal unsigned values up to 63 bits.
+private proc cid_varint in data:bytes start:word next?:word value?:word reason?:word ok = next value reason err =
+  locals at:word size:word shift:word ch:word part:word bits:word
+  bytes.len size data
+  set at start
+  set shift 0
+  set bits 0
+scan:
+  lt at size else underflow
+  bytes.load ch data at ?
+  add at at 1
+  and part ch 127
+  shl part part shift
+  or bits bits part
+  lt ch 128 -> end continue
+continue:
+  eq shift 56 -> overflow more
+more:
+  add shift shift 7
+  jump scan
+end:
+  eq ch 0 -> minimal accepted
+minimal:
+  eq shift 0 -> accepted nonminimal
+accepted:
+  set value bits
+  set reason 0
+  set next at
+  return ok
+underflow:
+  set reason 5
+  jump failed
+nonminimal:
+  set reason 12
+  jump failed
+overflow:
+  set reason 13
+failed:
+  set value 0
+  set next at
+  return ok
+end
+
+# Reuse the checked CID decoder for the admitted store frame. Distinguish the
+# original Go errors only when parsing the same decoded bytes fails.
+private proc cid_wire in data:bytes reason?:word detail?:word ok = reason detail err =
+  locals size:word status:word v:word codec:word hash:word off:word length:word used:word at:word after:word why:word remaining:word prefix:word
+  bytes.len size data
+  eq size 36 -> normal classify
+normal:
+  call decode data status v codec hash off length used ?
+  eq status 0 -> admitted classify_drop
+admitted:
+  eq v 1 else classify_drop
+  eq hash 0x12 else classify_drop
+  eq length 32 else classify_drop
+  eq used 36 else classify_drop
+  set reason 0
+  set detail 0
+  return ok
+classify_drop:
+  drop v
+  drop codec
+  drop hash
+  drop length
+classify:
+  le 3 size -> check_v0 version
+check_v0:
+  bytes.read prefix data 0 u16be ?
+  eq prefix 0x1220 -> classic version
+classic:
+  eq size 34 -> classic_ok classic_size
+classic_ok:
+  set reason 0
+  set detail 0
+  return ok
+classic_size:
+  lt size 34 -> short_v0 trailing
+version:
+  call cid_varint data 0 at v why ?
+  eq why 0 else varint_error
+  eq v 1 else version_error
+  drop why
+  call cid_varint data at after codec why ?
+  eq why 0 else varint_error
+  sub remaining size after
+  le 2 remaining else short_hash
+  drop why
+  drop at
+  call cid_varint data after at hash why ?
+  eq why 0 else varint_error
+  drop why
+  drop after
+  call cid_varint data at after length why ?
+  eq why 0 else varint_error
+  le length 0x7fffffff else long_digest
+  sub remaining size after
+  lt remaining length -> short_body check_end
+check_end:
+  lt length remaining -> trailing unsupported
+varint_error:
+  set reason why
+  set detail 0
+  return ok
+version_error:
+  set reason 4
+  set detail v
+  return ok
+short_v0:
+  set reason 21
+  jump plain
+long_digest:
+  set reason 22
+  jump plain
+short_hash:
+  set reason 15
+  jump plain
+short_body:
+  set reason 9
+  jump plain
+trailing:
+  set reason 14
+plain:
+  set detail 0
+  return ok
+unsupported:
+  return err
+end
+
+# Base256Emoji protocol alphabet, obtained with go-multibase v0.3.0 Encode.
+private table cid_emoji_runes u32
+  0x1f680 0x1fa90 0x2604 0x1f6f0 0x1f30c 0x1f311 0x1f312 0x1f313
+  0x1f314 0x1f315 0x1f316 0x1f317 0x1f318 0x1f30d 0x1f30f 0x1f30e
+  0x1f409 0x2600 0x1f4bb 0x1f5a5 0x1f4be 0x1f4bf 0x1f602 0x2764
+  0x1f60d 0x1f923 0x1f60a 0x1f64f 0x1f495 0x1f62d 0x1f618 0x1f44d
+  0x1f605 0x1f44f 0x1f601 0x1f525 0x1f970 0x1f494 0x1f496 0x1f499
+  0x1f622 0x1f914 0x1f606 0x1f644 0x1f4aa 0x1f609 0x263a 0x1f44c
+  0x1f917 0x1f49c 0x1f614 0x1f60e 0x1f607 0x1f339 0x1f926 0x1f389
+  0x1f49e 0x270c 0x2728 0x1f937 0x1f631 0x1f60c 0x1f338 0x1f64c
+  0x1f60b 0x1f497 0x1f49a 0x1f60f 0x1f49b 0x1f642 0x1f493 0x1f929
+  0x1f604 0x1f600 0x1f5a4 0x1f603 0x1f4af 0x1f648 0x1f447 0x1f3b6
+  0x1f612 0x1f92d 0x2763 0x1f61c 0x1f48b 0x1f440 0x1f62a 0x1f611
+  0x1f4a5 0x1f64b 0x1f61e 0x1f629 0x1f621 0x1f92a 0x1f44a 0x1f973
+  0x1f625 0x1f924 0x1f449 0x1f483 0x1f633 0x270b 0x1f61a 0x1f61d
+  0x1f634 0x1f31f 0x1f62c 0x1f643 0x1f340 0x1f337 0x1f63b 0x1f613
+  0x2b50 0x2705 0x1f97a 0x1f308 0x1f608 0x1f918 0x1f4a6 0x2714
+  0x1f623 0x1f3c3 0x1f490 0x2639 0x1f38a 0x1f498 0x1f620 0x261d
+  0x1f615 0x1f33a 0x1f382 0x1f33b 0x1f610 0x1f595 0x1f49d 0x1f64a
+  0x1f639 0x1f5e3 0x1f4ab 0x1f480 0x1f451 0x1f3b5 0x1f91e 0x1f61b
+  0x1f534 0x1f624 0x1f33c 0x1f62b 0x26bd 0x1f919 0x2615 0x1f3c6
+  0x1f92b 0x1f448 0x1f62e 0x1f646 0x1f37b 0x1f343 0x1f436 0x1f481
+  0x1f632 0x1f33f 0x1f9e1 0x1f381 0x26a1 0x1f31e 0x1f388 0x274c
+  0x270a 0x1f44b 0x1f630 0x1f928 0x1f636 0x1f91d 0x1f6b6 0x1f4b0
+  0x1f353 0x1f4a2 0x1f91f 0x1f641 0x1f6a8 0x1f4a8 0x1f92c 0x2708
+  0x1f380 0x1f37a 0x1f913 0x1f619 0x1f49f 0x1f331 0x1f616 0x1f476
+  0x1f974 0x25b6 0x27a1 0x2753 0x1f48e 0x1f4b8 0x2b07 0x1f628
+  0x1f31a 0x1f98b 0x1f637 0x1f57a 0x26a0 0x1f645 0x1f61f 0x1f635
+  0x1f44e 0x1f932 0x1f920 0x1f927 0x1f4cc 0x1f535 0x1f485 0x1f9d0
+  0x1f43e 0x1f352 0x1f617 0x1f911 0x1f30a 0x1f92f 0x1f437 0x260e
+  0x1f4a7 0x1f62f 0x1f486 0x1f446 0x1f3a4 0x1f647 0x1f351 0x2744
+  0x1f334 0x1f4a3 0x1f438 0x1f48c 0x1f4cd 0x1f940 0x1f922 0x1f445
+  0x1f4a1 0x1f4a9 0x1f450 0x1f4f8 0x1f47b 0x1f910 0x1f92e 0x1f3bc
+  0x1f975 0x1f6a9 0x1f34e 0x1f34a 0x1f47c 0x1f48d 0x1f4e3 0x1f942
+end
+
+private proc cid_emoji in text:mutbytes size:word written?:word reason?:word detail?:word ok = written reason detail err =
+  locals at:word used:word point:word width:word i:word digit:word offset:word
+  set at 4
+  set used 0
+scan:
+  lt at size else done
+  call quote_rune text[0,size] at point width ?
+  set i 0
+lookup:
+  lt i 256 else missing
+  set digit i
+  call cid_emoji_runes digit ?
+  eq digit point -> byte advance
+advance:
+  add i i 1
+  jump lookup
+byte:
+  bytes.store text used i ?
+  add used used 1
+  add at at width
+  drop point
+  drop width
+  jump scan
+missing:
+  sub offset at 4
+  shl offset offset 32
+  or detail offset point
+  set reason 20
+  set written 0
+  return ok
+done:
+  set written used
+  set reason 0
+  set detail 0
+  return ok
+end
+
+# Bare CIDv0 takes the multihash decoder directly. Its errors have one less
+# wrapping layer than multibase CIDv1. Valid CIDv0 has a separate store key.
+private proc cid_bare_v0 in text:mutbytes size:word reason?:word detail?:word ok = reason detail err =
+  locals n:word why:word ignored:word at:word after:word code:word length:word remaining:word
+  call cid_radix text size 58 0 n why ignored ?
+  eq why 0 -> wire invalid_digit
+invalid_digit:
+  set reason 19
+  set detail 0
+  return ok
+wire:
+  le 2 n ?
+  drop why
+  call cid_varint text[0,n] 0 at code why ?
+  eq why 0 ?
+  drop why
+  call cid_varint text[0,n] at after length why ?
+  eq why 0 ?
+  le length 0x7fffffff ?
+  sub remaining n after
+  lt remaining length -> short trailing
+short:
+  set reason 18
+  set detail 0
+  return ok
+trailing:
+  lt length remaining -> inconsistent complete
+complete:
+  eq code 0x12 ?
+  eq length 32 ?
+  set reason 0
+  set detail 0
+  return ok
+inconsistent:
+  add remaining after length
+  shl detail length 32
+  or detail detail remaining
+  set reason 23
+  return ok
+end
+
+# Decode a multibase value in place. Both collection CIDs and document ID
+# versions use the original Go alphabets and error offsets.
+proc multibase_value in text:mutbytes size:word written?:word reason?:word detail?:word ok = written reason detail err =
+  locals ch:word lower:word n:word kind:word padded:word why:word issue:word ignored:word
+  lt 0 size -> prefix empty
+empty:
+  set written 0
+  set reason 21
+  set detail 0
+  return ok
+prefix:
+  bytes.load ch text 0 ?
+  or lower ch 32
+  eq lower 98 -> standard32 try_pad32
+try_pad32:
+  eq lower 99 -> standard32 try_hex32
+standard32:
+  set kind 32
+  select.eq padded lower 99 1 0
+  jump base32
+try_hex32:
+  eq lower 118 -> hex32 try_hex32_pad
+try_hex32_pad:
+  eq lower 116 -> hex32 try16
+hex32:
+  set kind 33
+  select.eq padded lower 116 1 0
+base32:
+  call cid_base32 text size kind padded n why issue ?
+  jump decoded
+try16:
+  eq lower 102 -> base16 try64
+base16:
+  call cid_base16 text size n why issue ?
+  jump decoded
+try64:
+  eq lower 109 -> std64 try_url64
+std64:
+  set kind 64
+  select.eq padded ch 77 1 0
+  jump base64
+try_url64:
+  eq lower 117 -> url64 try36
+url64:
+  set kind 65
+  select.eq padded ch 85 1 0
+base64:
+  call cid_base64 text size kind padded n why issue ?
+  jump decoded
+try36:
+  eq lower 107 -> base36 try58
+base36:
+  set kind 36
+  jump radix
+try58:
+  eq lower 122 -> base58 try2
+base58:
+  select.eq kind ch 122 58 59
+radix:
+  lt 1 size -> digits empty_radix
+empty_radix:
+  set n 0
+  select.eq why kind 36 25 24
+  set issue 0
+  jump decoded
+digits:
+  call cid_radix text size kind 1 n why issue ?
+  jump decoded
+try2:
+  eq ch 48 -> base2 try_identity
+base2:
+  call cid_base2 text size n why issue ?
+  jump decoded
+try_identity:
+  eq ch 0 -> identity try_emoji
+identity:
+  sub n size 1
+  set ignored 0
+identity_bytes:
+  lt ignored n else identity_done
+  add kind ignored 1
+  bytes.load ch text kind ?
+  bytes.store text ignored ch ?
+  add ignored ignored 1
+  jump identity_bytes
+identity_done:
+  set why 0
+  set issue 0
+  jump decoded
+try_emoji:
+  eq ch 0xf0 -> emoji_length unknown
+emoji_length:
+  le 4 size else unknown
+  bytes.read kind text 0 u32be ?
+  eq kind 0xf09f9a80 else unknown
+  call cid_emoji text size n why issue ?
+  jump decoded
+unknown:
+  set n 0
+  set why 2
+  set issue 0
+decoded:
+  set written n
+  set reason why
+  set detail issue
+  return ok
+end
+
+# Normalize CID text to the local 36-byte store key. A zero first byte carries
+# a lazily rendered error and its numeric detail at bytes 2 through 9.
+proc cid_multibase_frame in text:mutbytes size:word ok = err =
+  locals n:word why:word detail:word prefix:word
+  lt size 2 -> short classic_length
+short:
+  set why 1
+  set detail 0
+  jump invalid
+classic_length:
+  eq size 46 -> classic_prefix multibase
+classic_prefix:
+  bytes.read prefix text 0 u16be ?
+  eq prefix 0x516d else multibase
+  call cid_bare_v0 text size why detail ?
+  set n 34
+  jump decoded
+multibase:
+  call multibase_value text size n why detail ?
+decoded:
+  eq why 0 else invalid
+  drop why
+  drop detail
+  call cid_wire text[0,n] why detail ?
+  eq why 0 -> key invalid
+key:
+  eq n 34 else done
+  bytes.write text 34 u16le 0 ?
+  jump done
+invalid:
+  call byte_fill text 0 36 0 ?
+  bytes.store text 1 why ?
+  bytes.write text 2 u64le detail ?
+done:
+  return ok
+end
+
+# Both CIDv0 and DID keys begin with a nonzero multicodec prefix.
+proc base58btc_prefixed_text in frame:bytes text:mutbytes written?:word ok = written err =
+  locals size:word at:word used:word i:word value:word carry:word digit:word other:word last:word
+  bytes.len size frame
+  set at 0
+  set used 0
+byte:
+  lt at size else reverse
+  bytes.load carry frame at ?
+  set i 0
+multiply:
+  lt i used else extend
+  bytes.load value text i ?
+  shl value value 8
+  add value value carry
+  divmod carry digit value 58 ?
+  bytes.store text i digit ?
+  add i i 1
+  jump multiply
+extend:
+  eq carry 0 -> advance extra
+extra:
+  divmod value digit carry 58 ?
+  bytes.store text used digit ?
+  add used used 1
+  set carry value
+  jump extend
+advance:
+  add at at 1
+  jump byte
+reverse:
+  set i 0
+  set last used
+pair:
+  lt i last else done
+  sub last last 1
+  bytes.load digit text i ?
+  bytes.load other text last ?
+  call cid_b58_chars digit ?
+  call cid_b58_chars other ?
+  bytes.store text last digit ?
+  bytes.store text i other ?
+  add i i 1
+  jump pair
+done:
+  set written used
+  return ok
+end
+
+# Only the historical key renderer needs to handle bare CIDv0 keys.
+proc history_cid_text in frame:bytes text:mutbytes written?:word ok = written err =
+  locals n:word prefix:word
+  bytes.len n frame
+  eq n 34 -> classic versioned
+classic:
+  bytes.read prefix frame 0 u16be ?
+  eq prefix 0x1220 else versioned
+  call base58btc_prefixed_text frame text written ?
+  return ok
+versioned:
+  call cid_text frame text written ?
+  return ok
+end

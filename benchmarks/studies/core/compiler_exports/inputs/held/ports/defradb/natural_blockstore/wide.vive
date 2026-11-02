@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../bootstrap_typed_client/natural_mapping.vive
+import ../natural_commits/block.vive
+import ../genesis_block/fields.vive
+import ../natural_json/wide_datetime.vive
+import ../natural_json/document_id.vive
+import ../natural_json_value/validate.vive
+
+# The scalar array validator has established each boundary and wire kind.
+# DateTime values must also be canonical RFC3339 text in a direct typed write.
+private proc date_array_values in value:bytes work:mutbytes ok = err =
+  locals major:word count:word at:word i:word ch:word size:word start:word
+  call read_head value 0 major count at ?
+  set i 0
+member:
+  lt i count else done
+  bytes.load ch value at ?
+  eq ch 0xf6 -> null text
+null:
+  add at at 1
+  jump advance
+text:
+  drop major
+  call read_head value at major size start ?
+  call wide_datetime_canonical value[start,size] work ?
+  add at start size
+  drop size
+  drop start
+advance:
+  add i i 1
+  jump member
+done:
+  return ok
+end
+
+# The sparse constructor has already checked that value is canonical.
+# The journal also binds its wire kind to the recorded schema declaration.
+private proc sparse_type in tag:word required:word value:bytes work:mutbytes ok = err =
+  locals first:word major:word bits:word exponent:word n:word start:word why:word detail:word at:word width:word
+  bytes.load first value 0 ?
+  eq first 0xf6 -> null scalar
+null:
+  eq required 0 ?
+  return ok
+scalar:
+  shr major first 5
+  eq tag 14 -> id json_kind
+id:
+  eq major 3 ?
+  drop major
+  call read_head value 0 major n start ?
+  call declared_id_issue value[start,n] work why detail at width ?
+  eq why 0 ?
+  return ok
+json_kind:
+  eq tag 13 -> json scalar_or_array
+json:
+  call json_value_valid value ?
+  return ok
+scalar_or_array:
+  le 7 tag -> array scalar_tag
+array:
+  call scalar_array_valid value tag ?
+  and first tag 31
+  eq first 12 -> date_array done
+date_array:
+  call date_array_values value work ?
+  return ok
+scalar_tag:
+  eq tag 1 -> integer maybe_bool
+integer:
+  lt major 2 ?
+  return ok
+maybe_bool:
+  eq tag 2 -> boolean maybe_text
+boolean:
+  eq first 0xf4 -> done truth
+truth:
+  eq first 0xf5 ?
+  return ok
+maybe_text:
+  eq tag 3 -> text maybe_float
+text:
+  eq major 3 ?
+  return ok
+maybe_float:
+  eq tag 4 -> float maybe_single
+maybe_single:
+  eq tag 6 -> binary32 date
+binary32:
+  eq first 0xfa -> done half_or_infinity
+half_or_infinity:
+  eq first 0xf9 ?
+  bytes.read bits value 1 u16be ?
+  and exponent bits 0x7fff
+  le exponent 0x7c00 -> done canonical_nan
+canonical_nan:
+  eq bits 0x7e00 ?
+  return ok
+float:
+  eq first 0xf9 -> half_or_infinity single
+single:
+  eq first 0xfa -> done double
+double:
+  eq first 0xfb ?
+  return ok
+date:
+  eq tag 5 ?
+  drop major
+  call read_head value 0 major n start ?
+  eq major 3 ?
+  call wide_datetime_canonical value[start,n] work ?
+  return ok
+done:
+  return ok
+end
+
+# Checked mapping, exact name, declared value type and complete canonical blocks.
+private proc sparse_values_mask in layout:bytes fields:bytes work:mutbytes supplied?:word ok = supplied err =
+  locals count:word at:word index:word slot:word prior:word name:word name_size:word data:word size:word next:word tag:word declared:word width:word same:word end:word mask:word bit:word required:word
+  call natural_binding_valid layout ?
+  bytes.load count fields 0 ?
+  set at 1
+  set index 0
+  set prior 0
+  set mask 0
+field:
+  lt index count else complete
+  call sparse_genesis_field fields at next slot name name_size data size ?
+  eq index 0 -> bind increasing
+increasing:
+  lt prior slot ?
+bind:
+  call natural_input_field layout slot tag declared width ?
+  call byte_equal layout[declared,width] fields[name,name_size] same ?
+  eq same 1 ?
+  call natural_field_required layout declared required ?
+  call sparse_type tag required fields[data,size] work ?
+  drop required
+  shl bit 1 slot
+  or mask mask bit
+  set prior slot
+  set at next
+  add index index 1
+  drop next
+  drop slot
+  drop name
+  drop name_size
+  drop data
+  drop size
+  drop tag
+  drop declared
+  drop width
+  drop same
+  jump field
+complete:
+  bytes.len end fields
+  eq at end ?
+  set supplied mask
+  return ok
+end
+
+proc store_sparse_values_valid in layout:bytes fields:bytes work:mutbytes ok = err =
+  locals supplied:word
+  call sparse_values_mask layout fields work supplied ?
+  return ok
+end
+
+proc store_wide_genesis in layout:bytes fields:bytes records:mutbytes work:mutbytes identity:mutbytes written?:word ok = written err =
+  locals supplied:word name:word width:word
+  call sparse_values_mask layout fields records supplied ?
+  call natural_missing_required layout supplied name width ?
+  eq width 0 ?
+  call document_genesis_fields layout[1,59] fields records work identity written ?
+  return ok
+end
+
+# A long manifest recovers the original scalar bytes from its physical LWW
+# field. A field has at most one predecessor, so 48 scratch bytes suffice.
+proc store_wide_payload in body:bytes work:mutbytes offset?:word size?:word ok = offset size err =
+  locals height:word name:word width:word heads:word edges:word variant:word at:word end:word major:word span:word start:word length:word
+  call commit_block_view body work height name width heads edges variant ?
+  lt 0 width ?
+  bytes.write work 0 u32be 0x64617461 ?
+  call map_value body variant work[0,4] at end ?
+  call read_head body at major span start ?
+  eq major 2 ?
+  sub length end start
+  eq span length ?
+  set offset start
+  set size span
+  return ok
+end

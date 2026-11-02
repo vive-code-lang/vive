@@ -1,0 +1,202 @@
+[
+  {
+    "id": "core-clang-call-copies",
+    "source": "1cc730a0a:ports/defradb/bootstrap_typed_fields/utf8.vive",
+    "title": "Fresh compiler cost of UTF-8 and cumulative genesis exports",
+    "metrics": [
+      "fresh nativeC wall ns",
+      "child user/system CPU ns",
+      "generated C and object file bytes",
+      "paired byte-identical C/object counts",
+      "whole compiler Callgrind Ir"
+    ],
+    "evidence": [
+      "d67d03688:core/Vive/Values/StoredWordPlan.lean",
+      "benchmarks/studies/core/compiler_exports/README.md"
+    ],
+    "cases": [],
+    "scope": "Independently reissue the normal Core compiler and compile accepted C units for utf8, wide-genesis. Defaults select a bounded subset. --full retains every original request. Elapsed and CPU clocks and any guest-instruction counts use separate processes.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Git history",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "clang-copies"
+      ]
+    }
+  },
+  {
+    "id": "core-ordinary-bindings",
+    "source": "10305f0e:core/bench/static-methods/order.vive",
+    "title": "Static policies and an ordinary generic WideRow selection",
+    "metrics": [
+      "fresh nativeC wall ns",
+      "child user/system CPU ns",
+      "generated C and object file bytes",
+      "paired byte-identical C/object counts"
+    ],
+    "evidence": [
+      "6c7fa903b:core/bench/slice-bound-sort/cached_wide.vive",
+      "benchmarks/studies/core/compiler_exports/README.md"
+    ],
+    "cases": [],
+    "scope": "Independently reissue the normal Core compiler and compile accepted C units for existing-policy, existing-worker, wide-explicit, wide-ordinary. Defaults select a bounded subset. --full retains every original request. Elapsed and CPU clocks and any guest-instruction counts use separate processes.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "ordinary-bindings"
+      ]
+    }
+  },
+  {
+    "id": "core-contextual-private-calls",
+    "source": "8cd34f00:ports/ffmpeg/wavpack/encoder/residual.vive",
+    "title": "Contextual private calls in generated loops and real callers",
+    "metrics": [
+      "fresh nativeC wall ns",
+      "child user/system CPU ns",
+      "generated C and object file bytes",
+      "paired byte-identical C/object counts"
+    ],
+    "evidence": [
+      "2b90fe84:core/bench/algorithms/search.vive",
+      "benchmarks/studies/core/compiler_exports/README.md"
+    ],
+    "cases": [],
+    "scope": "Independently reissue the normal Core compiler and compile accepted C units for calls-2, calls-32, calls-256, calls-1024, encode, decode, predict, defra-edges, defra-sha, search. Defaults select a bounded subset. --full retains every original request. Elapsed and CPU clocks and any guest-instruction counts use separate processes.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "contextual-calls"
+      ]
+    }
+  },
+  {
+    "id": "core-label-condition-exports",
+    "source": "4bd7e8de:core/Vive/Values/Native/Statement.lean",
+    "title": "Label collection and render cost in the normal C compiler",
+    "metrics": [
+      "fresh nativeC wall ns",
+      "child user/system CPU ns",
+      "generated C and object file bytes",
+      "paired byte-identical C/object counts",
+      "whole compiler Callgrind Ir",
+      "label hash, target fold and rendering calls and inclusive Ir",
+      "multi-root concrete checked procedure visits",
+      "distinct checked procedure bodies"
+    ],
+    "evidence": [
+      "4bd7e8de:ports/ffmpeg/matroska/stream.vive",
+      "benchmarks/studies/core/compiler_exports/README.md",
+      "benchmarks/studies/core/compiler_exports/closure_overlap.lean"
+    ],
+    "cases": [],
+    "scope": "Independently reissue the normal Core compiler and compile accepted C units for fields, plain, cid, uuid, md5, matroska. Defaults select a bounded subset. --full retains every original request. Elapsed and CPU clocks and any guest-instruction counts use separate processes. --closure-census also counts overlapping checked procedure bodies in the 23-root Matroska export.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Git history",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "label-conditions"
+      ]
+    }
+  },
+  {
+    "id": "core-resource-equation-exports",
+    "source": "22f14aaa:core/Vive/Values/IR/Declarations.lean",
+    "title": "Generic resource equation costs for accepted and refused roots",
+    "metrics": [
+      "fresh nativeC wall ns",
+      "child user/system CPU ns",
+      "generated C and object file bytes",
+      "paired byte-identical C/object counts",
+      "whole compiler Callgrind Ir",
+      "accepted/refused status and diagnostic bytes"
+    ],
+    "evidence": [
+      "22f14aaa:core/bench/resource/escaping-choice/Nested.lean",
+      "benchmarks/studies/core/compiler_exports/README.md"
+    ],
+    "cases": [],
+    "scope": "Independently reissue the normal Core compiler and compile accepted C units for node-word, node-settle, node-ticket, vector, cursor, png. Defaults select a bounded subset. --full retains every original request. Elapsed and CPU clocks and any guest-instruction counts use separate processes.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Git history",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "resource-equations"
+      ]
+    }
+  },
+  {
+    "id": "core-foreign-worker-exports",
+    "source": "11e8149b:core/Vive/Values/Native/WorkerPrototype.lean",
+    "title": "Compiler cost of real foreign WavPack and HTML worker prototypes",
+    "metrics": [
+      "fresh nativeC wall ns",
+      "child user/system CPU ns",
+      "generated C and object file bytes",
+      "paired byte-identical C/object counts",
+      "whole compiler Callgrind Ir"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/compiler_exports/inputs/foreign-source.json",
+      "benchmarks/studies/core/compiler_exports/README.md",
+      "benchmarks/studies/core/compiler_exports/history/foreign-worker.patch"
+    ],
+    "cases": [],
+    "scope": "Independently reissue the normal Core compiler and compile accepted C units for wv-open, html, wv-block. Defaults select a bounded subset. --full retains every original request. Elapsed and CPU clocks and any guest-instruction counts use separate processes.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Git history",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "foreign-worker"
+      ]
+    }
+  }
+]

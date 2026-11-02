@@ -1,0 +1,16 @@
+import storage
+
+resource Ticket number:word
+private record Node<T> children:slots<Node<T>> item:T
+private record Phantom<T> marker:word
+
+proc run in input:word out?:word ok input out err input
+  locals cells:slots<Node<Ticket>> node:Node<Ticket> item:Ticket raw:word
+  slots.init cells 1 ?
+  set raw input
+  pack item raw
+  pack node cells item
+  drop node
+  set out input
+  return ok
+end

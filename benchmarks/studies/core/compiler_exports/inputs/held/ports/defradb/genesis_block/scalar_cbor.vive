@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../dag_cbor_read/read.vive
+import ../bootstrap_typed_fields/utf8.vive
+
+# A wide IEEE value has a shorter exact spelling when its exponent is in the
+# smaller format's range and all discarded significand bits are zero. Each
+# step below the smaller format's normal range discards one additional bit.
+private proc require_wide_float in exponent:word fraction:word first:word normal:word last:word lost:word ok = err =
+  locals shift:word cut:word mask:word remainder:word
+  eq exponent 0 -> tiny range
+tiny:
+  lt 0 fraction ?
+  return ok
+range:
+  lt exponent first -> wide upper
+upper:
+  lt last exponent -> wide precision
+precision:
+  set cut lost
+  lt exponent normal -> subnormal check
+subnormal:
+  sub shift normal exponent
+  add cut cut shift
+check:
+  shl mask 1 cut
+  sub mask mask 1
+  and remainder fraction mask
+  lt 0 remainder ?
+wide:
+  return ok
+end
+
+# Accept one canonical scalar CBOR item. Typed JSON conversion is upstream
+# of this interface, so DateTime text and IEEE value bits are never recoded.
+proc genesis_scalar in value:bytes ok = err =
+  locals first:word n:word major:word arg:word at:word end:word bits:word exponent:word fraction:word
+  bytes.len n value
+  bytes.load first value 0 ?
+  eq first 0xf9 -> half check_single
+check_single:
+  eq first 0xfa -> single check_double
+check_double:
+  eq first 0xfb -> double other
+half:
+  eq n 3 ?
+  bytes.read bits value 1 u16be ?
+  and exponent bits 0x7c00
+  eq exponent 0x7c00 else done
+  and fraction bits 0x3ff
+  eq fraction 0 -> done nan
+nan:
+  eq bits 0x7e00 ?
+  jump done
+single:
+  eq n 5 ?
+  bytes.read bits value 1 u32be ?
+  shr exponent bits 23
+  and exponent exponent 255
+  lt exponent 255 ?
+  and fraction bits 0x7fffff
+  call require_wide_float exponent fraction 103 113 142 13 ?
+  jump done
+double:
+  eq n 9 ?
+  bytes.read bits value 1 u64be ?
+  shr exponent bits 52
+  and exponent exponent 2047
+  lt exponent 2047 ?
+  and fraction bits 0xfffffffffffff
+  call require_wide_float exponent fraction 874 897 1150 29 ?
+  jump done
+other:
+  call read_head value 0 major arg at ?
+  lt major 2 -> integer string_kind
+integer:
+  le arg 0x7fffffffffffffff ?
+  eq at n ?
+  jump done
+string_kind:
+  lt major 4 -> string simple
+string:
+  sub end n at
+  eq arg end ?
+  eq major 2 -> done text
+text:
+  call valid_utf8 value[at,arg] ?
+  jump done
+simple:
+  eq major 7 ?
+  le 20 arg ?
+  le arg 22 ?
+  eq at n ?
+done:
+  return ok
+end

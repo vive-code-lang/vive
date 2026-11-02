@@ -1,0 +1,87 @@
+diff --git a/core/Vive/Values/Native/CSignatures.lean b/core/Vive/Values/Native/CSignatures.lean
+index 3bedae771..9a504ede1 100644
+--- a/core/Vive/Values/Native/CSignatures.lean
++++ b/core/Vive/Values/Native/CSignatures.lean
+@@ -26,4 +26,8 @@ def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
+ def foreignTypeCheck (symbol : String) (params : List Foreign.Param) : String :=
+   s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams params}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
+ 
++/-- All local names of a foreign worker leave its C provider visible. -/
++def foreignLocalPrefix (symbol : String) : String :=
++  if symbol.startsWith "a" then "b" else "a"
++
+ end Vive.Values.Native
+diff --git a/core/Vive/Values/Native/ForeignWorker.lean b/core/Vive/Values/Native/ForeignWorker.lean
+index 31fdef51f..d72cfd62f 100644
+--- a/core/Vive/Values/Native/ForeignWorker.lean
++++ b/core/Vive/Values/Native/ForeignWorker.lean
+@@ -5,26 +5,13 @@ import Vive.Values.Native.Emitter
+ /-! Render trusted foreign providers with the selected native worker calling convention. -/
+ namespace Vive.Values.Native
+ 
+-/-- Definition locals cannot capture the external function being called. -/
+-private def foreignLocalPrefix (symbol : String) : String := Id.run do
+-  let mut stem := "vv_foreign_"
+-  while symbol.startsWith stem do stem := stem ++ "_"
+-  return stem
+-
+-def Emitter.foreignBody (e : Emitter) (name symbol : String) : String := Id.run do
++def Emitter.foreignBody (e : Emitter) (prototype symbol : String) : String := Id.run do
+   let args := e.proc.decl.args.zipIdx
+   let outputs := vacantParams args
+   let stem := foreignLocalPrefix symbol
+-  let arg := fun (i : Nat) => stem ++ "arg" ++ toString i
++  let arg := fun (i : Nat) => stem ++ toString i
+   let out := fun (i : Nat) => stem ++ "out" ++ toString i
+   let status := stem ++ "status"
+-  let params := args.map fun (s, i) =>
+-    if s.ty.isByteView then
+-      "const " ++ foreignObjectType (Foreign.param s) ++ " " ++
+-        (if e.valueInputs.contains i then "" else "*") ++ arg i
+-    else foreignObjectType (Foreign.param s) ++ (if e.valueInputs.contains i then " " else " *restrict ") ++ arg i
+-  let signature := "static inline bool " ++ name ++ "(" ++
+-    HostABI.cParameters params ++ ")"
+   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (Foreign.param s) ++ " " ++ out i ++ ";"
+   let actuals := args.flatMap fun (s, i) =>
+     if s.ty.isByteView then
+@@ -33,7 +20,7 @@ def Emitter.foreignBody (e : Emitter) (name symbol : String) : String := Id.run
+     else [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
+   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).map fun (_, i) =>
+     "    *" ++ arg i ++ " = " ++ out i ++ ";"
+-  return signature ++ " {\n" ++ String.intercalate "\n"
++  return prototype ++ " {\n" ++ String.intercalate "\n"
+     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
+      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
+      ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
+diff --git a/core/Vive/Values/Native/WorkerBody.lean b/core/Vive/Values/Native/WorkerBody.lean
+index 3c81c878a..4df4fb2e6 100644
+--- a/core/Vive/Values/Native/WorkerBody.lean
++++ b/core/Vive/Values/Native/WorkerBody.lean
+@@ -606,7 +606,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
+     (prepared : LinearByteFold.PreparedKernels) (prototype : String) (sites : List Parallel.Site) :
+     Result (String × Option FoldSymbols) := do
+   if let some symbol := e.proc.decl.foreignSymbol then
+-    return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,none)
++    return (e.foreignBody prototype symbol,none)
+   if let some body ← e.residentBody? p prototype then return (body,none)
+   let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
+   let code ← e.proc.reachable
+diff --git a/core/Vive/Values/Native/WorkerPrototype.lean b/core/Vive/Values/Native/WorkerPrototype.lean
+index 725539c31..efe29b0d6 100644
+--- a/core/Vive/Values/Native/WorkerPrototype.lean
++++ b/core/Vive/Values/Native/WorkerPrototype.lean
+@@ -10,11 +10,12 @@ open Target (clangX86Speed gccX86Speed)
+ 
+ def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
+     (inlineRoot : Bool := false) (outlineTargets : List String := []) : String :=
++  let binder := e.proc.decl.foreignSymbol.elim "a" foreignLocalPrefix
+   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
+     if e.valueInputs.contains i then
+-      (if s.ty.isBorrowed then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
++      (if s.ty.isBorrowed then "const " else "") ++ e.layout.ctype s.ty ++ " " ++ binder ++ toString i else
+     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
+-      (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
++      (if s.ty.isByteView then " *" else " *restrict ") ++ binder ++ toString i
+   let qualifier := if outlined then "static __attribute__((noinline)) "
+     else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
+     else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"

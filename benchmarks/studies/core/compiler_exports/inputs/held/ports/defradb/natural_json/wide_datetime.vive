@@ -1,0 +1,437 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/byte_copy.vive
+import ../../../core/std/byte_order.vive
+
+private table wide_month_days u8
+  0 31 28 31 30 31 30 31 31 30 31 30 31
+end
+
+proc date_digit in text:bytes at:word result?:word ok = result err =
+  locals ch:word digit:word
+  bytes.load ch text at ?
+  sub digit ch 48
+  lt digit 10 ?
+  set result digit
+  return ok
+end
+
+proc date_pair in text:bytes at:word result?:word ok = result err =
+  locals a:word b:word next:word
+  call date_digit text at a ?
+  add next at 1
+  call date_digit text next b ?
+  mul a a 10
+  add result a b
+  return ok
+end
+
+private proc date_write_pair in out:mutbytes at:word number:word ok = err =
+  locals tens:word ones:word next:word
+  set tens 48
+  set ones number
+digits:
+  lt ones 10 -> write advance
+advance:
+  sub ones ones 10
+  add tens tens 1
+  jump digits
+write:
+  bytes.store out at tens ?
+  add next at 1
+  add ones ones 48
+  bytes.store out next ones ?
+  return ok
+end
+
+private proc date_calendar in text:bytes year?:word month?:word day?:word ok = year month day err =
+  locals a:word b:word m:word d:word leap:word days:word ch:word y:word
+  call date_pair text 0 a ?
+  call date_pair text 2 b ?
+  bytes.load ch text 4 ?
+  eq ch 45 ?
+  call date_pair text 5 m ?
+  lt 0 m ?
+  le m 12 ?
+  bytes.load ch text 7 ?
+  eq ch 45 ?
+  call date_pair text 8 d ?
+  lt 0 d ?
+  set days m
+  call wide_month_days days ?
+  eq m 2 -> february end_date
+february:
+  eq b 0 -> century ordinary
+century:
+  and leap a 3
+  jump leap_year
+ordinary:
+  and leap b 3
+leap_year:
+  eq leap 0 else end_date
+  add days days 1
+end_date:
+  le d days ?
+  mul y a 100
+  add year y b
+  set month m
+  set day d
+  return ok
+end
+
+# Preserve at most nine digits, omitting the trailing zeros. Go's RFC3339
+# parser accepts either fraction separator and discards digits after nanos.
+private proc date_fraction in text:bytes start:word out:mutbytes after?:word used?:word ok = after used err =
+  locals ch:word pos:word count:word keep:word dest:word digit:word
+  bytes.load ch text start ?
+  eq ch 46 -> fraction comma
+comma:
+  eq ch 44 -> fraction none
+none:
+  set after start
+  set used 19
+  return ok
+fraction:
+  bytes.store out 19 46 ?
+  add pos start 1
+  set count 0
+  set keep 0
+scan:
+  bytes.load ch text pos ?
+  sub digit ch 48
+  lt digit 10 else done
+  add count count 1
+  le count 9 else advance
+  add dest 19 count
+  bytes.store out dest ch ?
+  eq digit 0 else retain
+  jump advance
+retain:
+  set keep count
+advance:
+  add pos pos 1
+  jump scan
+done:
+  lt 0 count ?
+  eq keep 0 -> empty nonzero
+empty:
+  set used 19
+  jump finish
+nonzero:
+  add used 20 keep
+finish:
+  set after pos
+  return ok
+end
+
+# Return signed offset minutes and write the canonical zone. Public Go
+# creation can store offsets >=24 hours that its ordinary JSON GET rejects.
+private proc date_zone in text:bytes start:word out:mutbytes dest:word used?:word offset?:word reason?:word ok = used offset reason err =
+  locals size:word end:word ch:word sign:word hour:word min:word at:word off:word
+  bytes.len size text
+  bytes.load sign text start ?
+  eq sign 90 -> z signed
+z:
+  add end start 1
+  eq end size ?
+  set off 0
+  jump utc
+signed:
+  eq sign 43 -> pair minus
+minus:
+  eq sign 45 ?
+pair:
+  add end start 6
+  eq end size ?
+  add at start 1
+  call date_pair text at hour ?
+  add at start 3
+  bytes.load ch text at ?
+  eq ch 58 ?
+  add at start 4
+  call date_pair text at min ?
+  le hour 24 ?
+  le min 60 ?
+  eq min 60 else limited
+  add hour hour 1
+  set min 0
+limited:
+  lt hour 24 -> normal outside
+outside:
+  set reason 5
+  set offset 0
+  set used 0
+  return ok
+normal:
+  mul off hour 60
+  add off off min
+  eq off 0 -> utc emit
+utc:
+  bytes.store out dest 90 ?
+  add used dest 1
+  set offset 0
+  set reason 0
+  return ok
+emit:
+  bytes.store out dest sign ?
+  add at dest 1
+  call date_write_pair out at hour ?
+  add at dest 3
+  bytes.store out at 58 ?
+  add at dest 4
+  call date_write_pair out at min ?
+  eq sign 45 else positive
+  sub off 0 off
+positive:
+  add used dest 6
+  set offset off
+  set reason 0
+  return ok
+end
+
+proc datetime_clock_token in text:bytes ok = err =
+  locals size:word first:word last:word
+  bytes.len size text
+  eq size 7 ?
+  bytes.read first text 0 u32be ?
+  eq first 0x5554435f ?
+  bytes.read last text 3 u32be ?
+  eq last 0x5f4e4f57 ?
+  return ok
+end
+
+
+# JSON coercion can request the caller's clock with UTC_NOW. The checked
+# deterministic input reports that value separately. A zero time.Time
+# marshals to CBOR null, including when its wall clock has a nonzero offset.
+proc wide_datetime_text in text:bytes out:mutbytes written?:word zero?:word reason?:word ok = written zero reason err =
+  locals year:word month:word day:word ch:word hour:word min:word sec:word pos:word at:word end:word frac:word z:word offset:word issue:word copied:word instant:word size:word
+  bytes.len size text
+  eq size 7 -> clock regular
+clock:
+  call datetime_clock_token text ?
+  set written 0
+  set zero 0
+  set reason 5
+  return ok
+regular:
+  call date_calendar text year month day ?
+  bytes.load ch text 10 ?
+  eq ch 84 ?
+  bytes.load ch text 12 ?
+  eq ch 58 -> short_hour double_hour
+short_hour:
+  call date_digit text 11 hour ?
+  set pos 12
+  jump clock_fields
+double_hour:
+  call date_pair text 11 hour ?
+  set pos 13
+clock_fields:
+  le hour 23 ?
+  bytes.load ch text pos ?
+  eq ch 58 ?
+  add at pos 1
+  call date_pair text at min ?
+  le min 59 ?
+  add at pos 3
+  bytes.load ch text at ?
+  eq ch 58 ?
+  add at pos 4
+  call date_pair text at sec ?
+  le sec 59 ?
+  call byte_copy text[0,11] out[0,11] copied ?
+  call date_write_pair out 11 hour ?
+  drop copied
+  call byte_copy text[pos,6] out[13,6] copied ?
+  add at pos 6
+  call date_fraction text at out end frac ?
+  call date_zone text end out frac z offset issue ?
+  eq issue 0 else outside
+  eq sec 0 -> fraction nonzero
+fraction:
+  eq frac 19 else nonzero
+  mul instant hour 60
+  add instant instant min
+  eq year 1 -> new_year previous_year
+new_year:
+  eq month 1 else nonzero
+  eq day 1 else nonzero
+  eq instant offset -> null nonzero
+previous_year:
+  eq year 0 else nonzero
+  eq month 12 else nonzero
+  eq day 31 else nonzero
+  sub instant instant 1440
+  eq instant offset -> null nonzero
+null:
+  set zero 1
+  jump complete
+nonzero:
+  set zero 0
+complete:
+  set written z
+  set reason 0
+  return ok
+outside:
+  set written 0
+  set zero 0
+  set reason issue
+  return ok
+end
+
+proc wide_datetime_canonical in text:bytes work:mutbytes ok = err =
+  locals n:word zero:word issue:word equal:word
+  call wide_datetime_text text work n zero issue ?
+  eq zero 0 ?
+  eq issue 0 ?
+  call byte_equal text work[0,n] equal ?
+  eq equal 1 ?
+  return ok
+end
+
+# Build a chronological key from the normalized calendar, UTC offset and
+# nanoseconds. Shifting the year by one Gregorian 400-year cycle keeps all
+# intermediate day counts unsigned, including January of year zero.
+proc wide_datetime_order in text:bytes work:mutbytes seconds?:word nanos?:word mode?:word ok = seconds nanos mode err =
+  locals width:word zero:word reason:word size:word
+  call wide_datetime_text text work width zero reason else invalid
+  eq reason 0 -> valid outside
+outside:
+  # Go permits offsets of 24 hours during comparison, beyond the document codec.
+  eq reason 5 else held
+  bytes.len size text
+  eq size 7 -> invalid valid
+held:
+  set mode 2
+  jump empty
+invalid:
+  set mode 0
+empty:
+  set seconds 0
+  set nanos 0
+  return ok
+valid:
+  call datetime_instant text seconds nanos ?
+  set mode 1
+  return ok
+end
+
+# Read a Go RFC3339 instant directly from a stored string or a typed condition.
+proc datetime_instant in text:bytes seconds?:word nanos?:word ok = seconds nanos err =
+  locals year:word month:word day:word hour:word minute:word second:word at:word ch:word used:word fraction:word quotient:word remainder:word days:word months:word off:word mins:word next:word value:word size:word clock:word digit:word
+  call date_calendar text year month day ?
+  bytes.load ch text 10 ?
+  eq ch 84 ?
+  bytes.load ch text 12 ?
+  eq ch 58 -> short_hour long_hour
+short_hour:
+  call date_digit text 11 hour ?
+  set clock 12
+  jump minutes
+long_hour:
+  call date_pair text 11 hour ?
+  set clock 13
+minutes:
+  le hour 23 ?
+  bytes.load ch text clock ?
+  eq ch 58 ?
+  add at clock 1
+  call date_pair text at minute ?
+  le minute 59 ?
+  add at clock 3
+  bytes.load ch text at ?
+  eq ch 58 ?
+  add at clock 4
+  call date_pair text at second ?
+  le second 59 ?
+  add year year 400
+  le month 2 -> prior_year march
+prior_year:
+  sub year year 1
+  add months month 9
+  jump epoch
+march:
+  sub months month 3
+epoch:
+  mul days year 365
+  divmod quotient remainder year 4 ?
+  add days days quotient
+  divmod quotient remainder year 100 ?
+  sub days days quotient
+  divmod quotient remainder year 400 ?
+  add days days quotient
+  mul months months 153
+  add months months 2
+  divmod quotient remainder months 5 ?
+  add days days quotient
+  add days days day
+  mul value days 86400
+  mul hour hour 3600
+  add value value hour
+  mul minute minute 60
+  add value value minute
+  add value value second
+  # Read the original suffix. An accepted offset can carry past midnight,
+  # and a fraction can contain more digits than Go's nanosecond precision.
+  add at clock 6
+  set fraction 0
+  set used 0
+  bytes.load ch text at ?
+  eq ch 46 -> first_digit comma
+comma:
+  eq ch 44 -> first_digit zone
+first_digit:
+  add next at 1
+  call date_digit text next digit ?
+digits:
+  add at at 1
+  bytes.load ch text at ?
+  sub next ch 48
+  lt next 10 else pad
+  lt used 9 else digits
+  mul fraction fraction 10
+  add fraction fraction next
+  add used used 1
+  jump digits
+pad:
+  lt used 9 else zone
+  mul fraction fraction 10
+  add used used 1
+  jump pad
+zone:
+  bytes.len size text
+  eq ch 90 -> z offset
+z:
+  add next at 1
+  eq next size ?
+  jump done
+offset:
+  eq ch 43 -> signed minus
+minus:
+  eq ch 45 ?
+signed:
+  add next at 6
+  eq next size ?
+  add next at 3
+  bytes.load digit text next ?
+  eq digit 58 ?
+  add next at 1
+  call date_pair text next off ?
+  le off 24 ?
+  add next at 4
+  call date_pair text next mins ?
+  le mins 60 ?
+  mul off off 60
+  add off off mins
+  mul off off 60
+  eq ch 43 -> east west
+east:
+  sub value value off
+  jump done
+west:
+  add value value off
+done:
+  set seconds value
+  set nanos fraction
+  return ok
+end

@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+proc graphql_block_open in src:bytes at:word ok = err =
+  locals pair:word last:word ch:word
+  bytes.read pair src at u16be ?
+  eq pair 0x2222 ?
+  add last at 2
+  bytes.load ch src last ?
+  eq ch 34 ?
+  return ok
+end
+
+# Keep backslashes literal except for an escaped triple quote. CR and CRLF
+# become LF before indentation is measured, as in the pinned Go lexer.
+private proc block_content in src:bytes start:word work:mutbytes next?:word written?:word ok = next written err =
+  locals at:word pos:word ch:word following:word
+  add at start 3
+  set pos 0
+scan:
+  bytes.load ch src at ?
+  eq ch 34 -> maybe_close slash
+maybe_close:
+  call graphql_block_open src at -> closed append
+slash:
+  eq ch 92 -> maybe_escape control
+maybe_escape:
+  add following at 1
+  call graphql_block_open src following else append
+  bytes.write work pos u16be 0x2222 ?
+  add pos pos 2
+  bytes.store work pos 34 ?
+  add pos pos 1
+  add at at 4
+  jump scan
+control:
+  le 32 ch -> append tab
+tab:
+  eq ch 9 -> append lf
+lf:
+  eq ch 10 -> append cr
+cr:
+  eq ch 13 ?
+  add following at 1
+  bytes.load ch src following ?
+  eq ch 10 -> crlf newline
+crlf:
+  set at following
+newline:
+  set ch 10
+append:
+  bytes.store work pos ch ?
+  add pos pos 1
+  add at at 1
+  jump scan
+closed:
+  add next at 3
+  set written pos
+  return ok
+end
+
+private proc block_line in text:bytes start:word end?:word indent?:word ok = end indent err =
+  locals size:word pos:word ch:word leading:word
+  bytes.len size text
+  set pos start
+space:
+  lt pos size else indented
+  bytes.load ch text pos ?
+  eq ch 32 -> advance tab
+tab:
+  eq ch 9 else indented
+advance:
+  add pos pos 1
+  jump space
+indented:
+  sub leading pos start
+body:
+  lt pos size else done
+  bytes.load ch text pos ?
+  eq ch 10 -> done char
+char:
+  add pos pos 1
+  jump body
+done:
+  set end pos
+  set indent leading
+  return ok
+end
+
+# The Go lexer measures indentation on nonblank lines after the first. It
+# removes that byte count from every line long enough, including the first.
+private proc block_indent in text:bytes result?:word ok = result err =
+  locals size:word start:word end:word indent:word common:word length:word
+  bytes.len size text
+  set common 0xffffffffffffffff
+  call block_line text 0 end indent ?
+  drop indent
+following:
+  lt end size else finish
+  add start end 1
+  drop end
+  call block_line text start end indent ?
+  sub length end start
+  eq length indent -> advanced minimum
+minimum:
+  lt indent common else advanced
+  set common indent
+advanced:
+  drop indent
+  jump following
+finish:
+  select.eq result common 0xffffffffffffffff 0 common
+  return ok
+end
+
+# Compact leftward so no unread byte is overwritten. The output cursor keeps
+# interior blank lines, and last stops just after the final nonblank line.
+private proc block_dedent in work:mutbytes size:word common:word written?:word ok = written err =
+  locals start:word end:word indent:word length:word read:word pos:word last:word content:word ch:word
+  set start 0
+  set pos 0
+  set last 0
+line:
+  call block_line work[0,size] start end indent ?
+  drop indent
+  sub length end start
+  set read start
+  le common length else separator
+  add read read common
+separator:
+  eq last 0 -> begin linefeed
+linefeed:
+  bytes.store work pos 10 ?
+  add pos pos 1
+begin:
+  set content 0
+copy:
+  lt read end else completed
+  bytes.load ch work read ?
+  bytes.store work pos ch ?
+  add read read 1
+  add pos pos 1
+  eq ch 32 -> copy maybe_tab
+maybe_tab:
+  eq ch 9 -> copy nonblank
+nonblank:
+  set content 1
+  jump copy
+completed:
+  eq content 1 -> keep trimmed
+keep:
+  set last pos
+  jump following
+trimmed:
+  eq last 0 else following
+  set pos 0
+following:
+  lt end size else done
+  add start end 1
+  drop end
+  jump line
+done:
+  set written last
+  return ok
+end
+
+proc graphql_block_string in src:bytes start:word work:mutbytes next?:word written?:word ok = next written err =
+  locals end:word width:word indent:word
+  call block_content src start work end width ?
+  call block_indent work[0,width] indent ?
+  call block_dedent work width indent written ?
+  set next end
+  return ok
+end

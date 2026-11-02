@@ -1,0 +1,18 @@
+{
+  "ports/ffmpeg/wavpack/format/input.vive": "0e829a508db9f9449c71552436dd02e7e9335f22",
+  "core/std/byte_copy.vive": "0e829a508db9f9449c71552436dd02e7e9335f22",
+  "core/std/byte_io.vive": "0e829a508db9f9449c71552436dd02e7e9335f22",
+  "ports/ffmpeg/wavpack/format/header.vive": "0e829a508db9f9449c71552436dd02e7e9335f22",
+  "ports/ffmpeg/wavpack/records.vive": "0e829a508db9f9449c71552436dd02e7e9335f22",
+  "ports/ffmpeg/wavpack/channels.vive": "0e829a508db9f9449c71552436dd02e7e9335f22",
+  "ports/ffmpeg/wavpack/rates.vive": "0e829a508db9f9449c71552436dd02e7e9335f22",
+  "ports/ffmpeg/html_subtitles/convert.vive": "11e8149bbac66299955f5342efbc97c1295225a5",
+  "ports/ffmpeg/html_subtitles/font.vive": "11e8149bbac66299955f5342efbc97c1295225a5",
+  "ports/ffmpeg/subtitles/scan.vive": "11e8149bbac66299955f5342efbc97c1295225a5",
+  "core/std/ascii_signed.vive": "11e8149bbac66299955f5342efbc97c1295225a5",
+  "core/std/ascii.vive": "11e8149bbac66299955f5342efbc97c1295225a5",
+  "core/std/ascii_unsigned.vive": "11e8149bbac66299955f5342efbc97c1295225a5",
+  "core/std/byte_ranges.vive": "11e8149bbac66299955f5342efbc97c1295225a5",
+  "core/std/byte_search.vive": "11e8149bbac66299955f5342efbc97c1295225a5",
+  "ports/defradb/cid_parse/decode.vive": "11e8149bbac66299955f5342efbc97c1295225a5"
+}

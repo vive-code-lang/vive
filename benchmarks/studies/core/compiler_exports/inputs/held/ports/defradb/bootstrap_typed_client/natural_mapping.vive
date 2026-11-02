@@ -1,0 +1,374 @@
+import storage
+import ../../../core/std/byte_order.vive
+import ../bootstrap_typed_fields/utf8.vive
+
+# A 36-byte CIDv1/DAG-CBOR/SHA2-256 frame has 58 unpadded base32 digits.
+private proc natural_version in text:bytes ok = err =
+  locals size:word prefix:word part:word at:word ch:word digit:word padding:word
+  bytes.len size text
+  eq size 59 ?
+  bytes.read prefix text 0 u32be ?
+  eq prefix 0x62616679 ?
+  bytes.read part text 4 u16be ?
+  eq part 0x7265 ?
+  bytes.load ch text 6 ?
+  eq ch 105 ?
+  bytes.load ch text 7 ?
+  le 97 ch ?
+  le ch 104 ?
+  set at 8
+next:
+  bytes.load ch text at ?
+  le 97 ch -> letter number
+letter:
+  le ch 122 ?
+  sub digit ch 97
+  jump complete
+number:
+  le 50 ch ?
+  le ch 55 ?
+  sub digit ch 24
+complete:
+  eq at 58 -> last advance
+advance:
+  add at at 1
+  jump next
+last:
+  and padding digit 3
+  eq padding 0 ?
+  return ok
+end
+
+private proc natural_name in name:bytes ok = err =
+  locals n:word i:word ch:word
+  bytes.len n name
+  lt 0 n ?
+  le n 31 ?
+  set i 0
+next:
+  bytes.load ch name i ?
+  le 65 ch -> upper other
+upper:
+  le ch 90 -> advance lower
+lower:
+  le 97 ch -> lower_end underscore
+lower_end:
+  le ch 122 -> advance other
+underscore:
+  eq ch 95 else other
+  lt 0 i ?
+  jump advance
+other:
+  lt 0 i ?
+  le 48 ch ?
+  le ch 57 ?
+advance:
+  add i i 1
+  lt i n -> next done
+done:
+  return ok
+end
+
+# The generated storage name of a primary relation is _<SDL name>ID.
+private proc natural_slot_name in name:bytes tag:word ok = err =
+  locals size:word first:word tail:word suffix:word width:word
+  call natural_name name -> valid foreign_key
+foreign_key:
+  eq tag 3 ?
+  bytes.len size name
+  le 4 size ?
+  le size 31 ?
+  bytes.load first name 0 ?
+  eq first 95 ?
+  sub tail size 2
+  bytes.read suffix name tail u16be ?
+  eq suffix 0x4944 ?
+  sub width size 3
+  call natural_name name[1,width] ?
+valid:
+  return ok
+end
+
+# Layout is COUNT VERSION59 (TAG NAME_WIDTH NAME)*, in declaration order.
+private proc natural_mapping_at in layout:bytes at:word tag?:word start?:word width?:word next?:word ok = tag start width next err =
+  locals n:word t:word index:word len:word pos:word end:word
+  bytes.load t layout at ?
+  add index at 1
+  bytes.load len layout index ?
+  add pos index 1
+  add end pos len
+  bytes.len n layout
+  le end n ?
+  set tag t
+  set start pos
+  set width len
+  set next end
+  return ok
+end
+
+proc natural_mapping_field in layout:bytes slot:word tag?:word start?:word width?:word ok = tag start width err =
+  locals count:word at:word i:word t:word pos:word len:word end:word
+  bytes.load count layout 0 ?
+  lt slot count ?
+  set at 60
+  set i 0
+field:
+  call natural_mapping_at layout at t pos len end ?
+  eq i slot -> found advance
+advance:
+  set at end
+  add i i 1
+  drop t
+  drop pos
+  drop len
+  drop end
+  jump field
+found:
+  and tag t 63
+  set start pos
+  set width len
+  return ok
+end
+
+# Query reducers see the shared floating kind. Scalar codecs use the single
+# precision tag on a Float field whose stored width bit is set. An ID remains text.
+proc natural_value_field in layout:bytes slot:word tag?:word start?:word width?:word ok = tag start width err =
+  locals base:word pos:word size:word index:word recorded:word
+  call natural_mapping_field layout slot base pos size ?
+  sub index pos 2
+  bytes.load recorded layout index ?
+  and recorded recorded 64
+  select.eq recorded base 4 recorded 0
+  select.eq tag recorded 64 6 base
+  set start pos
+  set width size
+  return ok
+end
+
+# IDs and Strings share a CBOR text payload. Writers retain the declared ID
+# kind so they can validate its document version and UUID.
+proc natural_input_field in layout:bytes slot:word tag?:word start?:word width?:word ok = tag start width err =
+  locals kind:word pos:word size:word at:word stored:word
+  call natural_value_field layout slot kind pos size ?
+  sub at pos 2
+  bytes.load stored layout at ?
+  select.eq tag stored 67 14 kind
+  set start pos
+  set width size
+  return ok
+end
+
+proc natural_value_tag in layout:bytes slot:word tag?:word ok = tag err =
+  locals pos:word size:word
+  call natural_value_field layout slot tag pos size ?
+  return ok
+end
+
+# The high bit belongs to the declaration. The scalar payload keeps its base tag.
+proc natural_field_required in layout:bytes name_at:word required?:word ok = required err =
+  locals at:word value:word
+  sub at name_at 2
+  bytes.load value layout at ?
+  shr required value 7
+  return ok
+end
+
+# Return the declared name only for a non-null slot.
+proc natural_required_name in layout:bytes slot:word name_at?:word width?:word ok = name_at width err =
+  locals tag:word pos:word len:word required:word
+  call natural_mapping_field layout slot tag pos len ?
+  call natural_field_required layout pos required ?
+  eq required 1 ?
+  set name_at pos
+  set width len
+  return ok
+end
+
+# Go validates missing fields in collection metadata order, sorted by name.
+proc natural_missing_required in layout:bytes supplied:word name_at?:word width?:word ok = name_at width err =
+  locals count:word at:word next:word mask:word present:word tag:word pos:word len:word best:word size:word order:word
+  bytes.load count layout 0 ?
+  set at 60
+  set mask supplied
+  set best 0
+  set size 0
+scan:
+  lt 0 count else done
+  call natural_mapping_at layout at tag pos len next ?
+  lt tag 128 -> advance test
+test:
+  and present mask 1
+  eq present 0 -> candidate advance
+candidate:
+  eq size 0 -> take compare
+compare:
+  call byte_compare layout[pos,len] layout[best,size] order ?
+  select.eq best order 0 pos best
+  select.eq size order 0 len size
+  drop order
+  jump advance
+take:
+  set best pos
+  set size len
+advance:
+  set at next
+  drop next
+  drop tag
+  drop pos
+  drop len
+  shr mask mask 1
+  sub count count 1
+  jump scan
+done:
+  set name_at best
+  set width size
+  return ok
+end
+
+private proc natural_unique_field in layout:bytes before:word name:bytes ok = err =
+  locals at:word tag:word pos:word width:word end:word same:word
+  set at 60
+prior:
+  lt at before else done
+  call natural_mapping_at layout at tag pos width end ?
+  call byte_equal layout[pos,width] name same ?
+  eq same 0 ?
+  set at end
+  drop tag
+  drop pos
+  drop width
+  drop end
+  drop same
+  jump prior
+done:
+  return ok
+end
+
+# Validate the logical mapping shared by document and query operations.
+proc natural_binding_valid in layout:bytes ok = err =
+  locals n:word count:word at:word i:word tag:word pos:word width:word end:word
+  bytes.len n layout
+  le 60 n ?
+  call natural_version layout[1,59] ?
+  bytes.load count layout 0 ?
+  le count 63 ?
+  set i 0
+  set at 60
+  eq count 0 -> done field
+field:
+  call natural_mapping_at layout at tag pos width end ?
+  le 129 tag -> required_scalar nullable_single
+required_scalar:
+  le tag 133 -> declared required_json
+required_json:
+  eq tag 141 -> declared required_single
+required_single:
+  eq tag 196 -> declared nullable_single
+nullable_single:
+  eq tag 68 -> declared id
+id:
+  eq tag 67 -> declared nullable
+nullable:
+  eq tag 13 -> declared scalar_or_array
+scalar_or_array:
+  le 7 tag -> array ordinary
+array:
+  le tag 44 ?
+  and tag tag 31
+  le 7 tag ?
+  le tag 12 ?
+  jump declared
+ordinary:
+  le 1 tag ?
+  le tag 5 ?
+declared:
+  call natural_slot_name layout[pos,width] tag ?
+  call natural_unique_field layout at layout[pos,width] ?
+  set at end
+  add i i 1
+  drop tag
+  drop pos
+  drop width
+  drop end
+  lt i count -> field done
+done:
+  eq at n ?
+  return ok
+end
+
+# After binding validation, the legacy document representation can hold one
+# or two fields with Int, Boolean or text values.
+proc natural_document_layout in layout:bytes ok = err =
+  locals count:word slot:word tag:word pos:word width:word required:word
+  bytes.load count layout 0 ?
+  lt 0 count ?
+  le count 2 ?
+  set slot 0
+field:
+  call natural_mapping_field layout slot tag pos width ?
+  le tag 3 ?
+  call natural_field_required layout pos required ?
+  eq required 0 ?
+  drop required
+  add slot slot 1
+  drop tag
+  drop pos
+  drop width
+  lt slot count -> field done
+done:
+  return ok
+end
+
+proc natural_mapping_valid in layout:bytes ok = err =
+  call natural_binding_valid layout ?
+  call natural_document_layout layout ?
+  return ok
+end
+
+# Decode one mapped public field without allocating an owned row.
+proc natural_scalar in layout:bytes slot:word frame:bytes offset:word size:word kind?:word bits?:word name_at?:word name_size?:word reason?:word ok = kind bits name_at name_size err = reason
+  locals declared:word tag:word payload:word pos:word len:word number:word k:word start:word
+  call natural_mapping_field layout slot declared pos len else outside
+  le size 65 else wide
+  lt 0 size else malformed
+  bytes.load tag frame offset else malformed
+  add start offset 1
+  eq declared tag else wrong
+  eq tag 3 -> text numeric
+text:
+  sub payload size 1
+  call valid_utf8 frame[start,payload] else malformed
+  set k 0
+  set number 0
+  jump decoded
+numeric:
+  eq tag 2 -> boolean integer
+boolean:
+  eq size 2 else malformed
+  bytes.load number frame start else malformed
+  le number 1 else malformed
+  set k 4
+  jump decoded
+integer:
+  eq size 9 else malformed
+  bytes.read number frame start u64be else malformed
+  set k 1
+decoded:
+  set kind k
+  set bits number
+  set name_at pos
+  set name_size len
+  return ok
+outside:
+  set reason 4
+  return err
+wide:
+  set reason 2
+  return err
+wrong:
+  set reason 14
+  return err
+malformed:
+  set reason 1
+  return err
+end
