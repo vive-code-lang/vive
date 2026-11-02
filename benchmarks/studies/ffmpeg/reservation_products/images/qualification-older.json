@@ -1,0 +1,150 @@
+{
+  "machine": "Intel Xeon Platinum 8573C",
+  "qualification_file_bytes": "Total file sizes of the qualification outputs. Some jobs write complete media, others write verified frame or policy receipts. Each observer records the physical media denominator separately.",
+  "studies": {
+    "alias-pix": [
+      {
+        "role": "public source build",
+        "jobs": 14,
+        "timed_observations": 168,
+        "qualification_file_bytes": 2836842
+      },
+      {
+        "role": "restored original Linux products",
+        "jobs": 14,
+        "timed_observations": 84,
+        "qualification_file_bytes": 2836842
+      }
+    ],
+    "alias-pix-byte-fill": [
+      {
+        "role": "public source build",
+        "jobs": 44,
+        "timed_observations": 688,
+        "qualification_file_bytes": 2148640
+      },
+      {
+        "role": "restored original Linux products",
+        "jobs": 44,
+        "timed_observations": 344,
+        "qualification_file_bytes": 2148640
+      }
+    ],
+    "netpbm-controller": [
+      {
+        "role": "public source build",
+        "jobs": 10,
+        "timed_observations": 120,
+        "qualification_file_bytes": 2360190
+      }
+    ],
+    "rawvideo-encoder": [
+      {
+        "role": "public source build",
+        "jobs": 7,
+        "timed_observations": 84,
+        "qualification_file_bytes": 229161258
+      },
+      {
+        "role": "restored original Linux products",
+        "jobs": 7,
+        "timed_observations": 84,
+        "qualification_file_bytes": 229161258
+      }
+    ],
+    "rawcodec-row-strategies": [
+      {
+        "role": "public source build",
+        "jobs": 7,
+        "timed_observations": 112,
+        "qualification_file_bytes": 305548344
+      },
+      {
+        "role": "restored original Linux products",
+        "jobs": 7,
+        "timed_observations": 112,
+        "qualification_file_bytes": 305548344
+      }
+    ],
+    "rawvideo-callback": [
+      {
+        "role": "public source build",
+        "jobs": 9,
+        "timed_observations": 36,
+        "qualification_file_bytes": 152837820
+      }
+    ],
+    "cyuv-films": [
+      {
+        "role": "public source build",
+        "jobs": 6,
+        "timed_observations": 48,
+        "qualification_file_bytes": 51149452
+      }
+    ],
+    "loco-films": [
+      {
+        "role": "public source build",
+        "jobs": 6,
+        "timed_observations": 48,
+        "qualification_file_bytes": 4043288
+      },
+      {
+        "role": "restored original Linux products",
+        "jobs": 6,
+        "timed_observations": 24,
+        "qualification_file_bytes": 4043288
+      }
+    ],
+    "vcr1-decode": [
+      {
+        "role": "public source build",
+        "jobs": 16,
+        "timed_observations": 212,
+        "qualification_file_bytes": 386850816
+      },
+      {
+        "role": "restored original Linux products",
+        "jobs": 16,
+        "timed_observations": 106,
+        "qualification_file_bytes": 386850816
+      }
+    ],
+    "vcr1-byte-lowering": [
+      {
+        "role": "public source build",
+        "jobs": 10,
+        "timed_observations": 40,
+        "qualification_file_bytes": 145981440
+      }
+    ],
+    "vcr1-four-row": [
+      {
+        "role": "public source build",
+        "jobs": 7,
+        "timed_observations": 28,
+        "qualification_file_bytes": 102187008
+      },
+      {
+        "role": "restored original Linux products",
+        "jobs": 7,
+        "timed_observations": 28,
+        "qualification_file_bytes": 102187008
+      }
+    ],
+    "cyuv-stride": [
+      {
+        "role": "public source build",
+        "jobs": 80,
+        "timed_observations": 800,
+        "qualification_file_bytes": 2735040
+      },
+      {
+        "role": "historical issuers and reissued source products",
+        "jobs": 80,
+        "timed_observations": 800,
+        "qualification_file_bytes": 2735040
+      }
+    ]
+  }
+}
