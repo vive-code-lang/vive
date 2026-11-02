@@ -1,4 +1,4 @@
-"""Time two to four collection arms on one Linux CPU and sample its SMT sibling."""
+"""Time complete collection calls on one Linux CPU and sample its SMT sibling."""
 from collections import deque
 from itertools import permutations
 import json
@@ -26,7 +26,23 @@ def child_cpu():
     return usage.ru_utime + usage.ru_stime
 
 
-def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED, name="clear", per_arm_time=False):
+def balanced_orders(arms):
+    width = len(arms)
+    if width == 1:
+        return [arms]
+    if width == 3:
+        return list(permutations(arms))
+    if width == 5:
+        rotation = (0, 1, 4, 2, 3)
+        forward = [tuple(arms[(i + shift) % width] for i in rotation) for shift in range(width)]
+        return forward + [tuple(reversed(order)) for order in forward]
+    sequence = (0, 1) if width == 2 else (0, 1, 3, 2)
+    return [tuple(arms[(i + shift) % width] for i in sequence)
+            for _ in range(8 // width) for shift in range(width)]
+
+
+def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED, name="clear",
+            per_arm_time=False, orders=None, pilot_ms=45, require_quiet=True, max_attempts=None):
     arms = tuple(modes)
     topology = Path(f'/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list').read_text().strip()
     online = set()
@@ -35,13 +51,7 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
         online.update(range(bounds[0], bounds[-1] + 1))
     sibling, = online - {cpu}
     os.sched_setaffinity(0, {cpu})
-    width = len(arms)
-    if width == 3:
-        orders = list(permutations(arms))
-    else:
-        sequence = (0, 1) if width == 2 else (0, 1, 3, 2)
-        orders = [tuple(arms[(i+s) % width] for i in sequence)
-                  for _ in range(8 // width) for s in range(width)]
+    orders = balanced_orders(arms) if orders is None else orders
     schedule = [(case, block, order) for case in cases for block, order in enumerate(orders)]
     random.Random(seed).shuffle(schedule)
     (out/f'{name}-protocol.json').write_text(json.dumps(dict(cpu=cpu, sibling=sibling, cases=cases,
@@ -77,7 +87,7 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
         counts = {}
         for case in cases:
             first = {arm: run(case, arm, 1, 'pilot')['elapsed_ns'] for arm in arms}
-            pilot = {arm: max(1, math.ceil(45_000_000 / (ns if per_arm_time else min(first.values()))))
+            pilot = {arm: max(1, math.ceil(pilot_ms * 1_000_000 / (ns if per_arm_time else min(first.values()))))
                      for arm, ns in first.items()}
             second = {arm: run(case, arm, pilot[arm], 'pilot')['elapsed_ns'] for arm in arms}
             counts[case] = {arm: max(1, math.ceil(target_ms * 1_000_000 * pilot[arm] /
@@ -85,10 +95,11 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
                             for arm, ns in second.items()}
 
         queue = deque(schedule)
+        attempts = 0
         while queue:
             case, block, order = queue.popleft()
             busy = sibling_busy(sibling)
-            while True:
+            while require_quiet:
                 time.sleep(0.075)
                 sample = sibling_busy(sibling)
                 if sample == busy:
@@ -98,5 +109,8 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
             accepted = all(r['sibling_ticks'] == 0 and r['cpu_wall'] >= 0.98 for r in rows)
             print(json.dumps(dict(case=case, block=block, order=order, accepted=accepted,
                                   pids=[r['pid'] for r in rows])), file=groups, flush=True)
-            if not accepted:
+            attempts += 1
+            if require_quiet and not accepted:
                 queue.append((case, block, order))
+                if max_attempts is not None and attempts >= max_attempts:
+                    raise RuntimeError(f"CPU {cpu} did not admit all {len(schedule)} groups in {attempts} attempts")

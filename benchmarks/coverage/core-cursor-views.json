@@ -1,0 +1,94 @@
+[
+  {
+    "id": "core-unread-cursor-state-clocks",
+    "source": "benchmarks/studies/core/cursor_views/original.json.gz",
+    "title": "Complete unread vector and drain calls with a single cursor or retained counter",
+    "components": [
+      "core",
+      "stdlib"
+    ],
+    "metrics": [
+      "complete native call elapsed_ns",
+      "paired elapsed ratio",
+      "child wall_ns",
+      "child CPU/wall ratio",
+      "SMT sibling busy ticks",
+      "complete returned-word digest",
+      "complete exported call Callgrind Ir, Dr, Dw and Bc",
+      "paired elapsed by linked text offset"
+    ],
+    "evidence": [
+      "e077e698:core/bench/vector-cursor-slice/README.md",
+      "bc3508d44:core/bench/vector-cursor-slice/results/unread-extent.tsv",
+      "benchmarks/studies/core/cursor_views/field-reader.patch",
+      "benchmarks/studies/core/cursor_views/window-bounds.patch"
+    ],
+    "cases": [
+      "vector-cursor-word-into",
+      "vector-cursor-word-drain",
+      "vector-cursor-word-partial",
+      "vector-cursor-owner-into",
+      "vector-cursor-owner-drain",
+      "vector-cursor-owner-partial"
+    ],
+    "scope": "Uses both original link orders, words and heap owners, with the stock source, single cursor, retained field, Rust and Clang++. The recorded 36 inputs had 360 accepted five-arm groups out of 423 attempts and 2,475 children including pilots. The current-issuer control holds the compiler fixed across all three source forms, and the placement control relinks each old and current object at four offsets.",
+    "requires": [
+      "Linux x86-64",
+      "Lean 4.19.0",
+      "Clang 18",
+      "Rust 1.88.0"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/cursor_views/run.py",
+        "core-unread-cursor-state-clocks"
+      ]
+    }
+  },
+  {
+    "id": "core-unread-cursor-relative-bounds",
+    "source": "benchmarks/studies/core/cursor_views/original.json.gz",
+    "title": "Relative-coordinate bounds checks on complete unread cursor calls",
+    "components": [
+      "core",
+      "stdlib"
+    ],
+    "metrics": [
+      "complete native call elapsed_ns",
+      "paired elapsed ratio",
+      "child wall_ns",
+      "child CPU/wall ratio",
+      "SMT sibling busy ticks",
+      "complete returned-word digest"
+    ],
+    "evidence": [
+      "e077e698:core/bench/vector-cursor-slice/README.md",
+      "bc3508d44:core/bench/vector-cursor-slice/results/unread-extent.tsv",
+      "benchmarks/studies/core/cursor_views/field-reader.patch",
+      "benchmarks/studies/core/cursor_views/window-bounds.patch"
+    ],
+    "cases": [
+      "vector-cursor-word-into",
+      "vector-cursor-word-drain",
+      "vector-cursor-word-partial",
+      "vector-cursor-owner-into",
+      "vector-cursor-owner-drain"
+    ],
+    "scope": "Compares the original stock, accepted single cursor and retired relative-bounds header on the actual word and heap-owner call. The original 18 inputs admitted 108 of 128 triples, with 492 children including pilots.",
+    "requires": [
+      "Linux x86-64",
+      "Lean/Lake 4.19.0 for cold issuers",
+      "Clang 18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/cursor_views/run.py",
+        "core-unread-cursor-relative-bounds"
+      ]
+    }
+  }
+]

@@ -256,7 +256,11 @@
       "vector-cursor-owner-drain",
       "vector-cursor-owner-partial"
     ],
-    "scope": "Direct alternating-end, middle drain and partial-drop lifecycles at 4,096 entries. The retained clock also isolates the cursor-length observer and covers empty views, larger inputs and both link layouts."
+    "scope": "Direct alternating-end, middle drain and partial-drop lifecycles at 4,096 entries. The retained clock also isolates the cursor-length observer and covers empty views, larger inputs and both link layouts.",
+    "studies": [
+      "core-unread-cursor-state-clocks",
+      "core-unread-cursor-relative-bounds"
+    ]
   },
   {
     "source": "core/bench/vector-drain/README.md",

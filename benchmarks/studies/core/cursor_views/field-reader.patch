@@ -1,0 +1,16 @@
+--- a/core/std/vector_into_iter.vive
++++ b/core/std/vector_into_iter.vive
+@@ -48,11 +48,9 @@
+ 
+ # Borrow only the contiguous interval between the two consuming endpoints.
+ proc vector_into_slice<T> in iter:ref<VectorIntoIter<T>> view?:slice<T>@iter ok = view err =
+-  locals cursor:ref<compact<T>> count:ref<word> n:word
++  locals cursor:ref<compact<T>> n:word
+   ref.field cursor iter cursor
+-  ref.field count iter left
+-  ref.word n count
+-  drop count
++  compact.len n cursor
+   slice.open view cursor 0 n else refused
+   drop cursor
+   return ok
