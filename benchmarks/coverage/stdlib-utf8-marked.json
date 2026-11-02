@@ -1,0 +1,219 @@
+[
+  {
+    "id": "stdlib-utf8-marked-append-range",
+    "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+    "title": "Copy a 64 KiB borrowed UTF-8 range into a prepared owner",
+    "metrics": [
+      "marked guest instructions",
+      "complete output witness"
+    ],
+    "evidence": [
+      "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/profiles.json",
+      "benchmarks/studies/stdlib/utf8_marked/qualification.json",
+      "benchmarks/studies/stdlib/utf8_marked/run.py"
+    ],
+    "cases": [
+      "stdlib-utf8-append-aligned-reserved",
+      "stdlib-utf8-append-shifted-reserved",
+      "stdlib-utf8-append-shifted-grow"
+    ],
+    "scope": "Aligned and shifted source/destination, with spare or growing destination capacity. The earlier per-word checks, checked range copy and Rust String each return the complete bytes and final size. The linked four-arm native cases measure their complete exports.",
+    "requires": [
+      "Linux x86-64 with AVX2, Lean 4.19.0, Clang/Clang++ 18, libstdc++, Rust 1.88.0, Valgrind and its development headers, and a Vive Git clone containing the listed historical revisions."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_marked/run.py",
+        "--table",
+        "append-range"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-marked-split",
+    "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+    "title": "Traverse a borrowed UTF-8 literal split",
+    "metrics": [
+      "marked guest instructions",
+      "complete output witness"
+    ],
+    "evidence": [
+      "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/profiles.json",
+      "benchmarks/studies/stdlib/utf8_marked/qualification.json",
+      "benchmarks/studies/stdlib/utf8_marked/run.py"
+    ],
+    "cases": [
+      "stdlib-utf8-splitn",
+      "stdlib-utf8-rsplitn",
+      "stdlib-utf8-split-inclusive",
+      "stdlib-utf8-split-dense-byte",
+      "stdlib-utf8-split-dense-two"
+    ],
+    "scope": "An empty Unicode delimiter, dense byte, overlapping triple, late pair and absent pair are traversed by the earlier Vive iterator, C++ string_view and Rust str. The linked four-arm native cases measure their complete exports.",
+    "requires": [
+      "Linux x86-64 with AVX2, Lean 4.19.0, Clang/Clang++ 18, libstdc++, Rust 1.88.0, Valgrind and its development headers, and a Vive Git clone containing the listed historical revisions."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_marked/run.py",
+        "--table",
+        "split"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-marked-find",
+    "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+    "title": "Find a borrowed UTF-8 literal at a prepared search boundary",
+    "metrics": [
+      "marked guest instructions",
+      "complete output witness"
+    ],
+    "evidence": [
+      "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/profiles.json",
+      "benchmarks/studies/stdlib/utf8_marked/qualification.json",
+      "benchmarks/studies/stdlib/utf8_marked/run.py"
+    ],
+    "cases": [
+      "stdlib-utf8-find-late-two",
+      "stdlib-utf8-rfind-early-long",
+      "stdlib-utf8-find-periodic-miss",
+      "stdlib-utf8-find-periodic-both-present"
+    ],
+    "scope": "Five forward or reverse searches range from 16 to 64 KiB. The repeated-byte miss and the pattern with both discriminator bytes present exercise different search work. The linked four-arm native cases measure their complete exports.",
+    "requires": [
+      "Linux x86-64 with AVX2, Lean 4.19.0, Clang/Clang++ 18, libstdc++, Rust 1.88.0, Valgrind and its development headers, and a Vive Git clone containing the listed historical revisions."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_marked/run.py",
+        "--table",
+        "find"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-marked-word-buffer",
+    "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+    "title": "Append or reserve checked word-backed UTF-8 storage",
+    "metrics": [
+      "marked guest instructions",
+      "complete output witness"
+    ],
+    "evidence": [
+      "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/profiles.json",
+      "benchmarks/studies/stdlib/utf8_marked/qualification.json",
+      "benchmarks/studies/stdlib/utf8_marked/run.py"
+    ],
+    "cases": [
+      "stdlib-utf8-append-aligned-reserved",
+      "stdlib-utf8-append-shifted-reserved",
+      "stdlib-utf8-append-shifted-grow",
+      "stdlib-utf8-push-ascii",
+      "stdlib-utf8-push-four-byte-grow",
+      "stdlib-utf8-reserve-fits",
+      "stdlib-utf8-reserve-grows"
+    ],
+    "scope": "The range and initialized-prefix word-buffer treatments run four 64 KiB appends, one 4 KiB reserve, and two scalar pushes. The mark ends after reading the resulting length and capacity. The linked four-arm native cases measure their complete exports.",
+    "requires": [
+      "Linux x86-64 with AVX2, Lean 4.19.0, Clang/Clang++ 18, libstdc++, Rust 1.88.0, Valgrind and its development headers, and a Vive Git clone containing the listed historical revisions."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_marked/run.py",
+        "--table",
+        "word-buffer"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-marked-owner",
+    "source": "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/utf8-owned-bytes/README.md",
+    "title": "Consume a UTF-8 byte owner and edit its tail",
+    "metrics": [
+      "marked guest instructions",
+      "complete output witness"
+    ],
+    "evidence": [
+      "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/utf8-owned-bytes/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/profiles.json",
+      "benchmarks/studies/stdlib/utf8_marked/qualification.json",
+      "benchmarks/studies/stdlib/utf8_marked/run.py"
+    ],
+    "cases": [
+      "stdlib-utf8-from-bytes-mixed",
+      "stdlib-utf8-from-bytes-invalid-tail",
+      "stdlib-utf8-into-bytes-mixed",
+      "stdlib-utf8-truncate-mixed",
+      "stdlib-utf8-truncate-refused-mixed",
+      "stdlib-utf8-pop-two-byte",
+      "stdlib-utf8-clear-ascii"
+    ],
+    "scope": "Consume 64 KiB of ASCII, repeated two-byte scalars or mixed Unicode, then separately return bytes, truncate, pop or clear ASCII. The input owner is ready before the marker. The linked four-arm native cases measure their complete exports.",
+    "requires": [
+      "Linux x86-64 with AVX2, Lean 4.19.0, Clang/Clang++ 18, libstdc++, Rust 1.88.0, Valgrind and its development headers, and a Vive Git clone containing the listed historical revisions."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_marked/run.py",
+        "--table",
+        "owner"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-marked-cached-pattern",
+    "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+    "title": "Traverse a cached short UTF-8 literal in split and match indices",
+    "metrics": [
+      "marked guest instructions",
+      "complete output witness"
+    ],
+    "evidence": [
+      "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/README.md",
+      "benchmarks/studies/stdlib/utf8_marked/profiles.json",
+      "benchmarks/studies/stdlib/utf8_marked/qualification.json",
+      "benchmarks/studies/stdlib/utf8_marked/run.py"
+    ],
+    "cases": [
+      "stdlib-utf8-matches",
+      "stdlib-utf8-rmatches",
+      "stdlib-utf8-matches-empty-unicode",
+      "stdlib-utf8-split-dense-byte",
+      "stdlib-utf8-split-dense-two"
+    ],
+    "scope": "Four 8 KiB inputs compare the original and cached cursor with C++ and Rust. The receiver checks every offset and length outside the mark. The linked four-arm native cases measure their complete exports.",
+    "requires": [
+      "Linux x86-64 with AVX2, Lean 4.19.0, Clang/Clang++ 18, libstdc++, Rust 1.88.0, Valgrind and its development headers, and a Vive Git clone containing the listed historical revisions."
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_marked/run.py",
+        "--table",
+        "cached-pattern"
+      ]
+    }
+  }
+]

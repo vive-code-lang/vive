@@ -1,0 +1,719 @@
+{
+  "actors": {
+    "append-before": {
+      "kind": "append",
+      "source": "a55998169726c63cc220059f92273c43d686d7f4",
+      "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07"
+    },
+    "append-range": {
+      "kind": "append",
+      "source": "8f8892298a01a0d4f72007b2f5aa9aacef8650be",
+      "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07"
+    },
+    "append-words": {
+      "kind": "append",
+      "source": "36d3ecd55d637e17f404e9e73e41b1e15a14e11c",
+      "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07"
+    },
+    "literal": {
+      "kind": "search",
+      "source": "ea88a162e1e6a1fc4975a64fabc43e01c990f23c",
+      "issuer": "4cb9dfb4e9b72fc6da1974532adde41c74d970c7"
+    },
+    "cursor-before": {
+      "kind": "search",
+      "source": "ff71d07f8cae0296091a1e3b1a27f80637432d4f",
+      "issuer": "bb4a59095369dc6db7ec940e81a1f0c1b2ba0499",
+      "historical_source": "072385b24c7851742890beb97523f079d71b5b79"
+    },
+    "cursor-cached": {
+      "kind": "search",
+      "source": "b8d3df0a6d11bcb9df6969c05a60b2885f04cf37",
+      "issuer": "bb4a59095369dc6db7ec940e81a1f0c1b2ba0499",
+      "historical_source": "cb180d953db6892716dd30096ce6a52c322b8800"
+    },
+    "owned": {
+      "kind": "owner",
+      "source": "bb05a070f700bf58fc4b86474d67e6c953272327",
+      "issuer": "7245d8e4a443cb48e7c686fd2de3dc8b5cdfbc07",
+      "historical_issuer": "a48c2d0a4f5b393959cc7638df1fcfd1b956fc54"
+    }
+  },
+  "tables": {
+    "append-range": {
+      "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "heading": "Borrowed append costs",
+      "columns": [
+        {
+          "label": "Earlier Vive",
+          "actor": "append-before",
+          "arm": "vive"
+        },
+        {
+          "label": "Checked range",
+          "actor": "append-range",
+          "arm": "vive"
+        },
+        {
+          "label": "Rust",
+          "actor": "append-range",
+          "arm": "rust"
+        }
+      ],
+      "profiles": [
+        {
+          "name": "aligned-reserved",
+          "args": [
+            65536,
+            65536,
+            0,
+            0,
+            65536,
+            0,
+            0
+          ],
+          "frame": "2228224 9856688271351596561",
+          "archived_ir": [
+            426055,
+            90210,
+            65553
+          ]
+        },
+        {
+          "name": "aligned-grow",
+          "args": [
+            65536,
+            0,
+            0,
+            0,
+            65536,
+            0,
+            0
+          ],
+          "frame": "2228224 9856688271351596561",
+          "archived_ir": [
+            491856,
+            156015,
+            65834
+          ]
+        },
+        {
+          "name": "unaligned-reserved",
+          "args": [
+            65536,
+            65539,
+            3,
+            1,
+            65535,
+            0,
+            0
+          ],
+          "frame": "2228260 12063241530745324472",
+          "archived_ir": [
+            811085,
+            131282,
+            65552
+          ]
+        },
+        {
+          "name": "unaligned-grow",
+          "args": [
+            65536,
+            3,
+            3,
+            1,
+            65535,
+            0,
+            0
+          ],
+          "frame": "2228258 2735425284134821302",
+          "archived_ir": [
+            877037,
+            197238,
+            65812
+          ]
+        }
+      ],
+      "default": "unaligned-reserved"
+    },
+    "split": {
+      "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "heading": "Borrowed literal split iterators",
+      "columns": [
+        {
+          "label": "Vive",
+          "actor": "cursor-before",
+          "arm": "vive"
+        },
+        {
+          "label": "C++",
+          "actor": "cursor-before",
+          "arm": "cpp"
+        },
+        {
+          "label": "Rust",
+          "actor": "cursor-before",
+          "arm": "rust"
+        }
+      ],
+      "profiles": [
+        {
+          "name": "split-0-unicode-empty-4090-0",
+          "args": [
+            "unicode-empty",
+            4090,
+            0,
+            5,
+            2,
+            7
+          ],
+          "frame": "17938306650645268832 599546116489912264",
+          "archived_ir": [
+            245669,
+            162174,
+            164199
+          ]
+        },
+        {
+          "name": "split-0-periodic-hit-8192-1",
+          "args": [
+            "periodic-hit",
+            8192,
+            1,
+            3,
+            1,
+            7
+          ],
+          "frame": "3323307633264304129 5265691570985710457",
+          "archived_ir": [
+            1097903,
+            1098184,
+            893178
+          ]
+        },
+        {
+          "name": "split-0-overlap-8192-3",
+          "args": [
+            "overlap",
+            8192,
+            3,
+            3,
+            1,
+            7
+          ],
+          "frame": "6228546312304857089 15903554885418799993",
+          "archived_ir": [
+            1686321,
+            293668,
+            338296
+          ]
+        },
+        {
+          "name": "split-0-late-65536-2",
+          "args": [
+            "late",
+            65536,
+            2,
+            3,
+            1,
+            7
+          ],
+          "frame": "16842496 5948271993377715690",
+          "archived_ir": [
+            14620,
+            6980,
+            360834
+          ]
+        },
+        {
+          "name": "split-0-absent-65536-2",
+          "args": [
+            "absent",
+            65536,
+            2,
+            7,
+            4,
+            7
+          ],
+          "frame": "65537 9983416231890723682",
+          "archived_ir": [
+            14453,
+            6879,
+            360739
+          ]
+        }
+      ],
+      "default": "split-0-unicode-empty-4090-0"
+    },
+    "find": {
+      "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "heading": "Literal substring search",
+      "columns": [
+        {
+          "label": "Vive",
+          "actor": "literal",
+          "arm": "vive"
+        },
+        {
+          "label": "Clang++",
+          "actor": "literal",
+          "arm": "cpp"
+        },
+        {
+          "label": "Rust",
+          "actor": "literal",
+          "arm": "rust"
+        }
+      ],
+      "profiles": [
+        {
+          "name": "find-late-65536-1",
+          "args": [
+            "late",
+            65536,
+            1,
+            7,
+            4,
+            0
+          ],
+          "frame": "65536 8521493252420770408",
+          "archived_ir": [
+            14190,
+            6772,
+            983268
+          ]
+        },
+        {
+          "name": "find-late-65536-32",
+          "args": [
+            "late",
+            65536,
+            32,
+            3,
+            1,
+            0
+          ],
+          "frame": "65505 14264760574470794677",
+          "archived_ir": [
+            14784,
+            6774,
+            33013
+          ]
+        },
+        {
+          "name": "rfind-absent-65536-1",
+          "args": [
+            "absent",
+            65536,
+            1,
+            1,
+            6,
+            1
+          ],
+          "frame": "0 6358254479653711754",
+          "archived_ir": [
+            14929,
+            1245217,
+            852172
+          ]
+        },
+        {
+          "name": "find-periodic-miss-16384-127",
+          "args": [
+            "periodic-miss",
+            16384,
+            127,
+            3,
+            1,
+            0
+          ],
+          "frame": "0 6016254829802400212",
+          "archived_ir": [
+            4725,
+            1219853,
+            493348
+          ]
+        },
+        {
+          "name": "find-periodic-both-present-16384-127",
+          "args": [
+            "periodic-both-present",
+            16384,
+            127,
+            1,
+            5,
+            0
+          ],
+          "frame": "0 1956508932628279178",
+          "archived_ir": [
+            1775803,
+            504288,
+            377156
+          ]
+        }
+      ],
+      "default": "find-late-65536-32"
+    },
+    "word-buffer": {
+      "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "heading": "Reserving space without initializing it",
+      "columns": [
+        {
+          "label": "Earlier checked range",
+          "actor": "append-range",
+          "arm": "vive"
+        },
+        {
+          "label": "Checked word buffer",
+          "actor": "append-words",
+          "arm": "vive"
+        },
+        {
+          "label": "Rust",
+          "actor": "append-words",
+          "arm": "rust"
+        }
+      ],
+      "profiles": [
+        {
+          "name": "aligned-reserved",
+          "args": [
+            65536,
+            65536,
+            0,
+            0,
+            65536,
+            0,
+            0
+          ],
+          "frame": "2228224 9856688271351596561",
+          "archived_ir": [
+            90210,
+            65682,
+            65553
+          ]
+        },
+        {
+          "name": "aligned-grow",
+          "args": [
+            65536,
+            0,
+            0,
+            0,
+            65536,
+            0,
+            0
+          ],
+          "frame": "2228224 9856688271351596561",
+          "archived_ir": [
+            156015,
+            65918,
+            65828
+          ]
+        },
+        {
+          "name": "unaligned-reserved",
+          "args": [
+            65536,
+            65539,
+            3,
+            1,
+            65535,
+            0,
+            0
+          ],
+          "frame": "2228260 12063241530745324472",
+          "archived_ir": [
+            131282,
+            16336,
+            65552
+          ]
+        },
+        {
+          "name": "unaligned-grow",
+          "args": [
+            65536,
+            3,
+            3,
+            1,
+            65535,
+            0,
+            0
+          ],
+          "frame": "2228258 2735425284134821302",
+          "archived_ir": [
+            197238,
+            16723,
+            65806
+          ]
+        },
+        {
+          "name": "reserve-grows",
+          "args": [
+            4096,
+            8,
+            8,
+            0,
+            0,
+            2,
+            4088
+          ],
+          "frame": "4360 12498012855028162912",
+          "archived_ir": [
+            4526,
+            410,
+            280
+          ]
+        },
+        {
+          "name": "scalar-65-reserved",
+          "args": [
+            32,
+            16,
+            7,
+            0,
+            0,
+            1,
+            65
+          ],
+          "frame": "280 15601270354583657067",
+          "archived_ir": [
+            98,
+            103,
+            37
+          ]
+        },
+        {
+          "name": "scalar-1114111-reserved",
+          "args": [
+            32,
+            16,
+            7,
+            0,
+            0,
+            1,
+            1114111
+          ],
+          "frame": "379 15758711678349726623",
+          "archived_ir": [
+            174,
+            182,
+            59
+          ]
+        }
+      ],
+      "default": "reserve-grows"
+    },
+    "owner": {
+      "source": "3df39c6448f7082c0f718d6d5d904fb2950230ff:core/bench/utf8-owned-bytes/README.md",
+      "heading": "Instruction counts",
+      "columns": [
+        {
+          "label": "Vive",
+          "actor": "owned",
+          "arm": "vive"
+        },
+        {
+          "label": "Rust 1.88",
+          "actor": "owned",
+          "arm": "rust"
+        }
+      ],
+      "profiles": [
+        {
+          "name": "ascii-from-bytes",
+          "args": [
+            65536,
+            "ascii",
+            0
+          ],
+          "frame": "524288 3088886237600743424",
+          "archived_ir": [
+            67656,
+            28736
+          ]
+        },
+        {
+          "name": "two-from-bytes",
+          "args": [
+            65536,
+            "two",
+            0
+          ],
+          "frame": "524288 8318283172538351616",
+          "archived_ir": [
+            385072,
+            688179
+          ]
+        },
+        {
+          "name": "mixed-from-bytes",
+          "args": [
+            65536,
+            "mixed",
+            0
+          ],
+          "frame": "524288 13174361333823856640",
+          "archived_ir": [
+            1318979,
+            704563
+          ]
+        },
+        {
+          "name": "ascii-into-bytes",
+          "args": [
+            65536,
+            "ascii",
+            1
+          ],
+          "frame": "65536 13682330027012784128",
+          "archived_ir": [
+            21,
+            22
+          ]
+        },
+        {
+          "name": "ascii-truncate",
+          "args": [
+            65536,
+            "ascii",
+            2
+          ],
+          "frame": "65536 1608977009633132544",
+          "archived_ir": [
+            40,
+            34
+          ]
+        },
+        {
+          "name": "ascii-pop",
+          "args": [
+            65536,
+            "ascii",
+            3
+          ],
+          "frame": "65 13026539372269338789",
+          "archived_ir": [
+            73,
+            31
+          ]
+        },
+        {
+          "name": "ascii-clear",
+          "args": [
+            65536,
+            "ascii",
+            4
+          ],
+          "frame": "0 17288942346714808320",
+          "archived_ir": [
+            21,
+            23
+          ]
+        }
+      ],
+      "default": "two-from-bytes"
+    },
+    "cached-pattern": {
+      "source": "c09c88dba316a1b954e4d1c52b47dbc199e76e29:core/bench/utf8-mutate/README.md",
+      "heading": "Short literals in a borrowed cursor",
+      "columns": [
+        {
+          "label": "Earlier Vive",
+          "actor": "cursor-before",
+          "arm": "vive"
+        },
+        {
+          "label": "Cached Vive",
+          "actor": "cursor-cached",
+          "arm": "vive"
+        },
+        {
+          "label": "C++",
+          "actor": "cursor-cached",
+          "arm": "cpp"
+        },
+        {
+          "label": "Rust",
+          "actor": "cursor-cached",
+          "arm": "rust"
+        }
+      ],
+      "profiles": [
+        {
+          "name": "split-0-periodic-hit-8192-1",
+          "args": [
+            "periodic-hit",
+            8192,
+            1,
+            3,
+            1,
+            7
+          ],
+          "frame": "3323307633264304129 5265691570985710457",
+          "archived_ir": [
+            1097903,
+            876757,
+            1098184,
+            893178
+          ]
+        },
+        {
+          "name": "split-0-overlap-8192-3",
+          "args": [
+            "overlap",
+            8192,
+            3,
+            3,
+            1,
+            7
+          ],
+          "frame": "6228546312304857089 15903554885418799993",
+          "archived_ir": [
+            1686321,
+            452860,
+            293668,
+            338296
+          ]
+        },
+        {
+          "name": "match-indices-periodic-hit-8192-1",
+          "args": [
+            "periodic-hit",
+            8192,
+            1,
+            3,
+            1,
+            5
+          ],
+          "frame": "3949544703899217920 3240305725048747168",
+          "archived_ir": [
+            729170,
+            548971,
+            606580,
+            917733
+          ]
+        },
+        {
+          "name": "match-indices-overlap-8192-3",
+          "args": [
+            "overlap",
+            8192,
+            3,
+            3,
+            1,
+            5
+          ],
+          "frame": "1157795504815345664 11969408489711458464",
+          "archived_ir": [
+            1589963,
+            370839,
+            170708,
+            344419
+          ]
+        }
+      ],
+      "default": "match-indices-overlap-8192-3"
+    }
+  }
+}
