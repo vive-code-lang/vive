@@ -1,0 +1,44 @@
+[
+  {
+    "id": "core-owner-iterator-branches",
+    "source": "core/bench/slice-iter/traversal/owner-order/results/original-instructions.tsv",
+    "title": "Conditional branches in borrowed-owner and word slice traversal",
+    "components": [
+      "stdlib"
+    ],
+    "metrics": [
+      "Callgrind Ir",
+      "Callgrind Bc",
+      "Callgrind Bcm",
+      "simulated D1 read misses"
+    ],
+    "cases": [
+      "std-slice-iter-owner-forward",
+      "std-slice-iter-owner-reverse",
+      "std-slice-iter-owner-alternating"
+    ],
+    "evidence": [
+      "0114c3b43:core/bench/slice-iter/traversal/owner-order/results/original-instructions.tsv",
+      "0114c3b43:core/bench/slice-iter/traversal/owner-order/results/candidate-instructions.tsv",
+      "0114c3b43:core/bench/slice-iter/traversal/owner-order/results/source-lineage.json",
+      "93f2f51a:core/bench/slice-iter/traversal/workload.vive",
+      "5e458385:core/std/structural_keys.vive"
+    ],
+    "scope": "Three resident state_query calls over independently owned two-word keys or words. The default counts the 4,096-owner forward scan for six providers. Full mode includes 65,536 forward, reverse and alternating scans, both object-link orders, both recorded Vive source forms, independent Rust and Clang C++, and both unification issuers. Setup and teardown stay outside the marked calls.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18",
+      "Rust 1.88 for the original controls",
+      "Valgrind Callgrind",
+      "Git history",
+      "Lean/Lake 4.19.0"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/owner_iterator_branches/run.py"
+      ]
+    }
+  }
+]
