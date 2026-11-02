@@ -13,7 +13,7 @@ Post-unification elapsed time is compared separately against pre-unification Cor
 | M5 Max | Rust | 489 | 674 | 2 | 933 |
 | Xeon | Pre-unification | 28 | 70 | 6 | 1994 |
 | Xeon | Clang++ | 923 | 784 | 2 | 389 |
-| Xeon | Rust | 640 | 959 | 0 | 499 |
+| Xeon | Rust | 641 | 959 | 0 | 498 |
 
 All 851 supplemental slower comparisons, covering 347 inputs, link to a live GitHub issue.
 
@@ -60,4 +60,10 @@ The corrected safe Rust DAUD encoder shares a binary with six other PCM inputs. 
 
 M5 DAUD encode moves from 0.293×/0.295× to 1.569×/1.647× the Rust control. Xeon moves from 5.651×/5.670× to 12.205×/12.123×. Both standing rows route to #90. M5 u32be bias/Rust becomes unresolved because the second seed’s paired interval spans 0.937–2.535×. Xeon s8 bias/Clang++ becomes faster at 0.828× in each seed. The other 39 classifications are unchanged. [Original and standing PCM comparisons](daud-control-change.tsv.gz) · [Corrected raw cohorts](../evidence/ffmpeg/pcm-rust-wire.json.gz) · [DAUD issue #90](https://github.com/vive-code-lang/vive/issues/90)
 
-The 21 cohort labels refer to 84 host/seed records in 30 distinct raw files. The four original stock files supply 1,626 standing cases per host. The corrected seven supply 224 four-arm blocks and 896 timed observations across both hosts. The full standing matrix contains 74,816 four-arm blocks and 299,264 observations. [Original 2,098-case matrix](https://github.com/vive-code-lang/vive/blob/b244af0ca15e2c37e449a66f3cad1acdeaf6a9a3/benchmarks/results/2026-11-02-history/native-catalog/native-paired.tsv.gz) · [Independent block and source readback](daud-readback.json)
+At the DAUD checkpoint, 21 cohort labels referred to 84 host/seed records in 30 distinct raw files. The four original stock files supplied 1,626 standing cases per host at that checkpoint. The corrected seven supply 224 four-arm blocks and 896 timed observations across both hosts. The full standing matrix contains 74,816 four-arm blocks and 299,264 observations. [Original 2,098-case matrix](https://github.com/vive-code-lang/vive/blob/b244af0ca15e2c37e449a66f3cad1acdeaf6a9a3/benchmarks/results/2026-11-02-history/native-catalog/native-paired.tsv.gz) · [Independent block and source readback](daud-readback.json)
+
+## Portable WavPack and DocID inputs
+
+The WavPack sign and three DocID drivers now generate the same operand order on M5 and Xeon. The four standing reports match 920 input positions and 64 case/block witnesses across hosts. Every matched block uses the same call count, seed, four-arm order and result witness. The two independently calibrated Xeon reports remain available as ordinary CLI controls. [Input order and all six clocks](../diagnostics/portable-corpus-order/README.md)
+
+The four inputs replace eight case/host rows and 24 comparisons. Xeon early DocID/Rust moves from unresolved to faster at 0.917×/0.946×. The four WavPack slower routes remain on #33 and the five DocID slower routes remain on #86. All 12,564 unrelated paired rows and 4,188 unrelated case/host rows retain their original TSV bytes, including all seven corrected PCM inputs. The standing matrix now uses 88 host/seed records across 22 cohort labels and 34 distinct raw files. The four original stock files supply 1,622 current cases per host, alongside the seven corrected PCM inputs and four portable inputs. It still has 74,816 four-arm blocks and 299,264 timed observations. [Original and standing comparisons](portable-corpus-control-change.tsv.gz) · [Raw readback](portable-corpus-readback.json) · [Previous standing matrix](https://github.com/vive-code-lang/vive/blob/4ddcd03e27f343ef3fab22e2390a6d79706b7c96/benchmarks/results/2026-11-02-history/native-catalog/native-paired.tsv.gz)

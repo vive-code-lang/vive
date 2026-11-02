@@ -42,3 +42,5 @@ Set `before` and `after` to checkouts of the two compiler revisions below and us
 ```
 
 Use a case ID on `prepare` for a short edit-and-measure loop. Use the two-seed paired comparison for conclusions about compiler and library performance. The earlier 2,092-input workflow and its phase times are also preserved in the qualification data. [Pre-unification compiler](https://github.com/vive-code-lang/vive/tree/b5df8260c36f9208b1617c1a51c9fc84aace0bed) · [Post-unification compiler](https://github.com/vive-code-lang/vive/tree/c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd) · [Paired native performance](../native-catalog/README.md)
+
+The four replacement inputs subsequently matched across both hosts, including the two whose original one-call witnesses differed. [Deterministic corpus and paired reruns](../diagnostics/portable-corpus-order/README.md)

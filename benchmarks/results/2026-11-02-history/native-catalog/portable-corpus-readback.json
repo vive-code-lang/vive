@@ -1,0 +1,110 @@
+{
+  "portable_driver_revision": "59542a488d6e51ef4d5588a68556d6258b08ffd5",
+  "previous_ledger_revision": "4ddcd03e27f343ef3fab22e2390a6d79706b7c96",
+  "raw_publication_revision": "8efc94389ec9e7cbe767a382cf77ca620bd38602",
+  "case_host_rows": 4196,
+  "paired_comparisons": 12588,
+  "slower_routes": 2980,
+  "unchanged_tsv_rows": {
+    "native-paired.tsv.gz": 12564,
+    "native-catalog-hosts.tsv.gz": 4188
+  },
+  "replaced_case_host_rows": 8,
+  "replaced_comparison_rows": 24,
+  "independent_paired_seed_estimates": 48,
+  "independent_per_arm_medians": 64,
+  "matched_cross_host_blocks": 64,
+  "cross_host_input_positions": 920,
+  "replacement_four_arm_blocks": 128,
+  "replacement_timed_arm_observations": 512,
+  "standing_four_arm_blocks": 74816,
+  "source_host_seed_records": 88,
+  "cohort_labels": 22,
+  "distinct_standing_raw_files": 34,
+  "source_report_metadata": {
+    "m5": [
+      {
+        "suite_revision": "08cf278746d830a6799c9dbbc0b5e69ba6b603fa",
+        "runner_revision": "08cf278746d830a6799c9dbbc0b5e69ba6b603fa",
+        "workload_dirty": true,
+        "seed": 20261102,
+        "blocks": 8
+      },
+      {
+        "suite_revision": "08cf278746d830a6799c9dbbc0b5e69ba6b603fa",
+        "runner_revision": "08cf278746d830a6799c9dbbc0b5e69ba6b603fa",
+        "workload_dirty": true,
+        "seed": 7112026,
+        "blocks": 8
+      }
+    ],
+    "xeon": [
+      {
+        "suite_revision": "2111e68287823bb787db1cbd37ab21f5eb4eb4b4",
+        "runner_revision": "2111e68287823bb787db1cbd37ab21f5eb4eb4b4",
+        "workload_dirty": true,
+        "seed": 20261102,
+        "blocks": 8
+      },
+      {
+        "suite_revision": "2111e68287823bb787db1cbd37ab21f5eb4eb4b4",
+        "runner_revision": "2111e68287823bb787db1cbd37ab21f5eb4eb4b4",
+        "workload_dirty": true,
+        "seed": 7112026,
+        "blocks": 8
+      }
+    ]
+  },
+  "original_raw_files": [
+    "benchmarks/results/2026-11-02-history/measurements/stock-m5-20261102.json.gz",
+    "benchmarks/results/2026-11-02-history/measurements/stock-m5-7112026.json.gz",
+    "benchmarks/results/2026-11-02-history/measurements/stock-xeon-20261102.json.gz",
+    "benchmarks/results/2026-11-02-history/measurements/stock-xeon-7112026.json.gz"
+  ],
+  "matched_raw_files": [
+    "benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/clocks/m5-a.json.gz",
+    "benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/clocks/m5-b.json.gz",
+    "benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/clocks/xeon-matched-a.json.gz",
+    "benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/clocks/xeon-matched-b.json.gz"
+  ],
+  "ordinary_xeon_controls": [
+    "benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/clocks/xeon-ordinary-a.json.gz",
+    "benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/clocks/xeon-ordinary-b.json.gz"
+  ],
+  "status_changes": [
+    {
+      "case": "defradb-docid-early",
+      "host": "xeon",
+      "baseline": "rust",
+      "previous_cohort": "stock",
+      "previous_status": "unresolved",
+      "previous_ratio_a": "0.9476368482379145",
+      "previous_lo95_a": "0.8478113545702131",
+      "previous_hi95_a": "1.0140046900061916",
+      "previous_ratio_b": "0.9338268104664109",
+      "previous_lo95_b": "0.9023803790283302",
+      "previous_hi95_b": "0.9794778433312723",
+      "previous_source_a": "benchmarks/results/2026-11-02-history/measurements/stock-xeon-20261102.json.gz",
+      "previous_source_b": "benchmarks/results/2026-11-02-history/measurements/stock-xeon-7112026.json.gz",
+      "previous_route_issues": "",
+      "previous_route_evidence": "",
+      "standing_cohort": "stock-portable-corpus",
+      "standing_status": "faster",
+      "standing_ratio_a": "0.917004895468474",
+      "standing_lo95_a": "0.8846392925058976",
+      "standing_hi95_a": "0.9802948869746235",
+      "standing_ratio_b": "0.9459865624350846",
+      "standing_lo95_b": "0.8863478220735521",
+      "standing_hi95_b": "0.9584322760945284",
+      "standing_source_a": "benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/clocks/xeon-matched-a.json.gz",
+      "standing_source_b": "benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/clocks/xeon-matched-b.json.gz",
+      "standing_route_issues": "",
+      "standing_route_evidence": ""
+    }
+  ],
+  "retained_daud_files": [
+    "daud-control-change.tsv.gz",
+    "daud-readback.json"
+  ],
+  "standing_timed_arm_observations": 299264
+}
