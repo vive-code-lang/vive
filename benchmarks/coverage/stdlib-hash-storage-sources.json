@@ -1,0 +1,127 @@
+[
+  {
+    "id": "hash-default-set-storage-instructions",
+    "source": "benchmarks/studies/stdlib/hash_storage_sources/sources.json.gz",
+    "title": "Deferred hash-set storage across short lifetimes",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned digest or phase counters"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_sources/README.md",
+      "benchmarks/studies/stdlib/hash_storage_sources/original.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_sources/qualification-linux.json",
+      "benchmarks/studies/stdlib/hash_storage_sources/measurements-linux.json.gz"
+    ],
+    "scope": "Counts two construct, insert, find and drop calls after a warm-up. Nine sizes from zero to 64 compare the selected and earlier checked storage with Clang++ std::unordered_set.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_sources/run.py",
+        "set"
+      ]
+    }
+  },
+  {
+    "id": "hash-default-map-storage-instructions",
+    "source": "benchmarks/studies/stdlib/hash_storage_sources/sources.json.gz",
+    "title": "Hash-map first allocation and short map lifetimes",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned digest or phase counters"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_sources/README.md",
+      "benchmarks/studies/stdlib/hash_storage_sources/original.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_sources/qualification-linux.json",
+      "benchmarks/studies/stdlib/hash_storage_sources/measurements-linux.json.gz"
+    ],
+    "scope": "The four-slot and eight-slot maps run directly and after a warm-up. The warm series also runs the earlier public map. Direct first reserve and fast first insertion are separately issued checked programs. Clang++ std::unordered_map is the recorded control.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_sources/run.py",
+        "map"
+      ]
+    }
+  },
+  {
+    "id": "hash-map-storage-phase-instructions",
+    "source": "benchmarks/studies/stdlib/hash_storage_sources/sources.json.gz",
+    "title": "Hash-map insertion, lookup and destruction by batch",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned digest or phase counters"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_sources/README.md",
+      "benchmarks/studies/stdlib/hash_storage_sources/original.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_sources/qualification-linux.json",
+      "benchmarks/studies/stdlib/hash_storage_sources/measurements-linux.json.gz"
+    ],
+    "scope": "The independent Vive and Clang++ maps mark insertion, lookup or destruction after preparation. One or 64 maps have zero or 64 residents, with reserved and unreserved cases. Each reported per-map count divides the original raw total by two marked visits and the batch size.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_sources/run.py",
+        "phases"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-delivery-instructions",
+    "source": "benchmarks/studies/stdlib/hash_storage_sources/sources.json.gz",
+    "title": "Five checked hash-policy implementations",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned digest or phase counters"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_sources/README.md",
+      "benchmarks/studies/stdlib/hash_storage_sources/original.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_sources/qualification-linux.json",
+      "benchmarks/studies/stdlib/hash_storage_sources/measurements-linux.json.gz"
+    ],
+    "scope": "The same resident history crosses dedicated, shared, opt-in, fewer-probe and joined policy implementations. The two actual map/set operations and two hash policies use seed 23. All five Rust comparison series and ten earlier checked observations also appear in the initial policy receipt.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_sources/run.py",
+        "delivery"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-e2-instructions",
+    "source": "benchmarks/studies/stdlib/hash_storage_sources/sources.json.gz",
+    "title": "Public hash-policy histories at seed 17",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned digest or phase counters"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_sources/README.md",
+      "benchmarks/studies/stdlib/hash_storage_sources/original.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_sources/qualification-linux.json",
+      "benchmarks/studies/stdlib/hash_storage_sources/measurements-linux.json.gz"
+    ],
+    "scope": "Eight original map/set inputs compare the checked E2 implementation with Rust. Rotating keys use 4,096 residents and full collisions use 256, each with and without capacity reservation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_sources/run.py",
+        "e2"
+      ]
+    }
+  }
+]
