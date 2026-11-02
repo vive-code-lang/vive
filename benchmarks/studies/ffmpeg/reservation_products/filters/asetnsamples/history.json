@@ -2261,7 +2261,6 @@
   "original_archive": {
     "reservation": 23,
     "logical_path": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/payloads/r37-asetnsamples-registered",
-    "managed_bundle": "az://oaiwhalesong/strawberry-processing/x/jeffniu/codex-workdir/objects/sha256/0c/0cfd5a8eae1ef75ef8c5c5df4e7ec5b707d2680e272753f13ec427e8318a3f67",
     "member": "r37-asetnsamples-registered.tar.zst"
   }
 }
