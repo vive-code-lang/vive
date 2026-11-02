@@ -1,0 +1,142 @@
+[
+  {
+    "id": "ffmpeg-volume-loop-source-clock",
+    "source": "adb1d5de4:ports/ffmpeg/results/mac-volume-original/timings.tsv",
+    "title": "Registered fixed S16 volume with an explicit checked loop",
+    "components": [
+      "ffmpeg"
+    ],
+    "metrics": [
+      "resident AVFilter wall nanoseconds per child",
+      "median child throughput in millions of scalar samples per second",
+      "paired checked/stock elapsed-time ratios and quartiles",
+      "complete PCM, output frame ownership and registered plane calls"
+    ],
+    "evidence": [
+      "adb1d5de4:ports/ffmpeg/results/mac-volume-original/timings.tsv",
+      "adb1d5de4:ports/ffmpeg/results/mac-volume-original/summary.tsv",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/inputs/providers.json",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/qualification-macos.json",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/samples-macos.json.gz",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/qualification-linux.json"
+    ],
+    "cases": [],
+    "studies": [
+      "ffmpeg-resident-volume"
+    ],
+    "scope": "Eight Q8=384 cells in the original explicit-loop treatment. Stock and checked FFmpeg graphs process packed or planar stereo S16 in writable or retained frames of 160 or 4,096 samples.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/volume_source_clocks/run.py",
+        "loop"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-volume-map-source-clock",
+    "source": "20ea3c0f0:ports/ffmpeg/results/mac-volume-map/timings.tsv",
+    "title": "Registered fixed S16 volume with the first mapped provider",
+    "components": [
+      "ffmpeg"
+    ],
+    "metrics": [
+      "resident AVFilter wall nanoseconds per child",
+      "median child throughput in millions of scalar samples per second",
+      "paired checked/stock elapsed-time ratios and quartiles",
+      "complete PCM, output frame ownership and registered plane calls"
+    ],
+    "evidence": [
+      "20ea3c0f0:ports/ffmpeg/results/mac-volume-map/timings.tsv",
+      "20ea3c0f0:ports/ffmpeg/results/mac-volume-map/summary.tsv",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/inputs/providers.json",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/qualification-macos.json",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/samples-macos.json.gz",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/qualification-linux.json"
+    ],
+    "cases": [],
+    "studies": [
+      "ffmpeg-resident-volume"
+    ],
+    "scope": "Eight Q8=384 cells in the first unsigned fortified mapped treatment. Stock and checked FFmpeg graphs process packed or planar stereo S16 in writable or retained frames of 160 or 4,096 samples.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/volume_source_clocks/run.py",
+        "map"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-volume-signed-source-clock",
+    "source": "765ad1675:ports/ffmpeg/results/mac-volume-signed/timings.tsv",
+    "title": "Registered fixed S16 volume with canonical signed arithmetic",
+    "components": [
+      "ffmpeg"
+    ],
+    "metrics": [
+      "resident AVFilter wall nanoseconds per child",
+      "median child throughput in millions of scalar samples per second",
+      "paired checked/stock elapsed-time ratios and quartiles",
+      "complete PCM, output frame ownership and registered plane calls"
+    ],
+    "evidence": [
+      "765ad1675:ports/ffmpeg/results/mac-volume-signed/timings.tsv",
+      "765ad1675:ports/ffmpeg/results/mac-volume-signed/summary.tsv",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/inputs/providers.json",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/qualification-macos.json",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/samples-macos.json.gz",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/qualification-linux.json"
+    ],
+    "cases": [],
+    "studies": [
+      "ffmpeg-resident-volume"
+    ],
+    "scope": "Sixteen signed ISO-copy cells at Q8 gains 384 and 65536. Stock and checked FFmpeg graphs process packed or planar stereo S16 in writable or retained frames of 160 or 4,096 samples.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/volume_source_clocks/run.py",
+        "signed"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-volume-gain-copy-clocks",
+    "source": "765ad1675:ports/ffmpeg/results/mac-volume-controls/timings.tsv",
+    "title": "Registered fixed S16 gain, load/store and shared-output controls",
+    "components": [
+      "ffmpeg"
+    ],
+    "metrics": [
+      "resident AVFilter wall nanoseconds per child",
+      "median child throughput in millions of scalar samples per second",
+      "paired checked/stock elapsed-time ratios and quartiles",
+      "complete PCM, output frame ownership and registered plane calls"
+    ],
+    "evidence": [
+      "765ad1675:ports/ffmpeg/results/mac-volume-controls/timings.tsv",
+      "765ad1675:ports/ffmpeg/results/mac-volume-controls/summary.tsv",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/inputs/providers.json",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/qualification-macos.json",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/samples-macos.json.gz",
+      "benchmarks/studies/ffmpeg/volume_source_clocks/qualification-linux.json"
+    ],
+    "cases": [],
+    "studies": [
+      "ffmpeg-resident-volume"
+    ],
+    "scope": "Sixteen source/gain treatments across eight frame shapes. The control table records 96 newly timed cells and carries forward 32 cells from the explicit, first mapped and signed cohorts. Its complete 128-cell comparison contains 3,072 original children. Stock and checked FFmpeg graphs process packed or planar stereo S16 in writable or retained frames of 160 or 4,096 samples.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/volume_source_clocks/run.py",
+        "controls"
+      ]
+    }
+  }
+]
