@@ -1,0 +1,68 @@
+[
+  {
+    "id": "stdlib-deque-exact-reserve-guest",
+    "source": "core/bench/deque-exact/results/instructions.tsv",
+    "title": "Exact deque reserve and previous geometric growth",
+    "metrics": [
+      "whole-call guest instructions",
+      "resident reserve or endpoint-rotation guest instructions",
+      "inclusive ring_work call edge"
+    ],
+    "evidence": [
+      "ac6341683:core/bench/deque-exact/results/instructions.tsv",
+      "2eaa5b63f:core/bench/deque-exact/perf.py",
+      "aaf0e9e22:core/std/owned_deque.vive",
+      "benchmarks/studies/stdlib/ring_reserve_counts/history.json.gz",
+      "benchmarks/studies/stdlib/ring_reserve_counts/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Word and two-word owning records in the original complete caller and separately marked prepared ring worker. The full experiment uses seven operations at 4,096 and 65,536 residents and four source-bound providers. The default wraps 4,096 owners and reserves one more slot.",
+    "requires": [
+      "Linux x86-64, Valgrind, Clang 18, Rust 1.88.0 and Lean 4.19.0"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/ring_reserve_counts/run.py",
+        "exact"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-sparse-reserve-guest",
+    "source": "core/bench/sparse-run/results/instructions.tsv",
+    "title": "Sparse deque relocation and previous exact reserve",
+    "metrics": [
+      "whole-call guest instructions",
+      "resident reserve or endpoint-rotation guest instructions",
+      "inclusive ring_work call edge"
+    ],
+    "evidence": [
+      "ac6341683:core/bench/sparse-run/results/instructions.tsv",
+      "c058616fe:core/bench/deque-exact/perf.py",
+      "bd4061dc5:core/std/owned_deque.vive",
+      "benchmarks/studies/stdlib/ring_reserve_counts/history.json.gz",
+      "benchmarks/studies/stdlib/ring_reserve_counts/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Word and two-word owning records in the original complete caller and separately marked prepared ring worker. The full experiment uses seven operations at 4,096 and 65,536 residents and four source-bound providers. The default wraps 4,096 owners and reserves one more slot.",
+    "requires": [
+      "Linux x86-64, Valgrind, Clang 18, Rust 1.88.0 and Lean 4.19.0"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/ring_reserve_counts/run.py",
+        "sparse"
+      ]
+    }
+  }
+]
