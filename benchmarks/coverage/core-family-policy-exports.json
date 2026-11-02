@@ -1,0 +1,35 @@
+[
+  {
+    "id": "core-family-policy-export-instructions",
+    "source": "benchmarks/studies/core/family_policy_exports/original.json",
+    "title": "Whole compiler instructions for inline and separately imported hash-map policies",
+    "metrics": [
+      "whole nativeC process Callgrind Ir",
+      "generated C bytes",
+      "compiled object bytes",
+      "loaded source procedures"
+    ],
+    "cases": [],
+    "evidence": [
+      "0473353f6:core/std/owned_hash_map.vive",
+      "f297070c1:core/std/owned_hash_map.vive",
+      "bcf84e611:core/std/owned_hash_map.vive",
+      "benchmarks/studies/core/family_policy_exports/original.json"
+    ],
+    "scope": "Exports the same map history from three original source treatments. One complete historical nativeC process per form is the default. Full mode repeats the six original observations and adds both unification issuers. Each arm compiles and compares its emitted C and object.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/family_policy_exports/run.py"
+      ]
+    }
+  }
+]
