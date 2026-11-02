@@ -2870,5 +2870,187 @@
         "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/picture_clock.py"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vp6-diagonal",
+    "source": "work/2026-10-29/mogball-ffmpeg-ogg-demux-ffmpeg-vp6-header-f89/payloads/vp6-scalar-diagonal",
+    "title": "VP6 registered decode and diagonal callback under native and scalar dispatch",
+    "metrics": [
+      "resident_decode_ns_per_frame",
+      "registered_dsp_ns_per_block",
+      "registered_dsp_thread_cpu_ns",
+      "complete_output_bytes"
+    ],
+    "cases": [
+      "ffmpeg-vp6-diagonal-positive-pitch",
+      "ffmpeg-vp6-diagonal-negative-pitch"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-products.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/NATIVE.md",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-native-isa.json.gz"
+    ],
+    "scope": "Six resident 12-frame jobs resolve VP6DSP through normal or forced-scalar FFmpeg CPU dispatch. Two direct jobs select the same callback and validate 144 captured 8×8 blocks, their complete output and row padding. The source-built arms retain stock, earlier H/V, b5, c601 and external linkage.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vp6-diagonal"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp6-diagonal-dsp-clock",
+    "source": "work/2026-10-29/mogball-ffmpeg-ogg-demux-ffmpeg-vp6-header-f89/payloads/vp6-scalar-diagonal",
+    "title": "Registered VP6DSP clocks on captured natural block operands",
+    "metrics": [
+      "operation_ns_per_block",
+      "operation_cpu_ns_per_block",
+      "process_wall_ns",
+      "process_cpu_ns",
+      "sibling_busy_jiffies"
+    ],
+    "cases": [
+      "ffmpeg-vp6-diagonal-positive-pitch",
+      "ffmpeg-vp6-diagonal-negative-pitch"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/captures.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-products.json.gz"
+    ],
+    "scope": "Calls the actual FFmpeg dispatch pointer 128 times for each of 144 captured positive- and negative-pitch blocks. Each arm checks all 64 original pixels and every row guard before recording a child.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
+        "dsp",
+        "clock"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp6-diagonal-dsp-instructions",
+    "source": "work/2026-10-29/mogball-ffmpeg-ogg-demux-ffmpeg-vp6-header-f89/payloads/vp6-scalar-diagonal",
+    "title": "Registered VP6DSP callback instruction attribution",
+    "metrics": [
+      "callee_entry_calls",
+      "callee_inclusive_guest_ir",
+      "callee_self_guest_ir",
+      "marked_region_guest_ir"
+    ],
+    "cases": [
+      "ffmpeg-vp6-diagonal-positive-pitch",
+      "ffmpeg-vp6-diagonal-negative-pitch"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/dsp.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-products.json.gz"
+    ],
+    "scope": "A marked region executes 576 registered callbacks per arm and CPU mode. Each numeric assembly entry is resolved against the measured executable.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
+        "dsp",
+        "instructions"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp6-diagonal-original-clock",
+    "source": "work/2026-10-29/mogball-ffmpeg-ogg-demux-ffmpeg-vp6-header-f89/payloads/vp6-scalar-diagonal",
+    "title": "Original VP6 whole-decode clock for the previous and selected diagonal callbacks",
+    "metrics": [
+      "whole_decode_wall_ns",
+      "process_wall_ns",
+      "process_cpu_ns",
+      "minor_faults",
+      "major_faults",
+      "context_switches"
+    ],
+    "cases": [
+      "ffmpeg-vp6-diagonal-positive-pitch",
+      "ffmpeg-vp6-diagonal-negative-pitch"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/original_clock.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-products.json.gz"
+    ],
+    "scope": "The original resident clock repeats complete AVCodec decodes of EA and alpha, including the original tape, frame retention and pixel writes. Restored source-specific executables and a public source rebuild have separate receipts. The generic resident-packet timer is a separate study.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
+        "original",
+        "clock"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp6-diagonal-original-instructions",
+    "source": "work/2026-10-29/mogball-ffmpeg-ogg-demux-ffmpeg-vp6-header-f89/payloads/vp6-scalar-diagonal",
+    "title": "Whole registered VP6 decode and instruction counts inside its selected diagonal callback",
+    "metrics": [
+      "whole_decode_guest_ir",
+      "callee_entry_calls",
+      "callee_inclusive_guest_ir",
+      "callee_self_guest_ir",
+      "elf_function_bounds"
+    ],
+    "cases": [
+      "ffmpeg-vp6-diagonal-positive-pitch",
+      "ffmpeg-vp6-diagonal-negative-pitch"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/original_decoder.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-diagonal-products.json.gz"
+    ],
+    "scope": "The original sealed decoder clients consume 12 packets of the alpha, EA and Casino films. Instruction addresses are counted within the actual scalar/SSE2 ELF symbol bounds. Both restored SDKs and public source products qualify complete pixels and callback counts against a separately traced film.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py",
+        "original",
+        "instructions"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp6-callback-instructions",
+    "source": "work/2026-10-29/mogball-ffmpeg-ogg-demux-ffmpeg-vp6-header-f89",
+    "title": "Registered VP6 header, probability, vector, coefficient and four-tap callback costs",
+    "metrics": [
+      "whole_decode_guest_ir",
+      "callee_entry_calls",
+      "callee_inclusive_guest_ir",
+      "callee_self_guest_ir",
+      "complete_output_bytes"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/callbacks.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp6-callbacks.json.gz"
+    ],
+    "scope": "Five source products decode original 36-packet EA g36, EA Gondor, Casino and alpha prefixes. Named callback edges retain both coefficient paths, Huffman tree and tie comparison, model initialization and updates, vector adjustment and H/V interpolation. Inlined or unvisited names have no separate edge attribution.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6/callbacks.py"
+      ]
+    }
   }
 ]
