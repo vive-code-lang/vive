@@ -1,0 +1,58 @@
+--- a/ports/ffmpeg/avutil/buffer/buffer.vive
++++ b/ports/ffmpeg/avutil/buffer/buffer.vive
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg AVBuffer lifecycle. Raw FFmpeg storage and callback invocation cross
+ # a private native boundary; pending allocations and references are linear here.
++import storage
+ 
+ resource PendingAllocation handle:word
+ resource BufferHold handle:word
+--- a/ports/ffmpeg/avutil/buffer/bytes.vive
++++ b/ports/ffmpeg/avutil/buffer/bytes.vive
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+-import ../../../../../core/std/byte_ranges.vive
++import ../../../../core/std/byte_ranges.vive
+ 
+ proc buffer_copy in src:bytes dst:mutbytes count:word written?:word ok = written err =
+   call byte_copy src[0,count] dst[0,count] written ?
+--- a/ports/ffmpeg/avutil/buffer_pool/pool.vive
++++ b/ports/ffmpeg/avutil/buffer_pool/pool.vive
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg keeps the intrusive cache and C11 refcount in native objects. The
+ # local lock, new reference, and detached entry each have one checked owner.
++import storage
+ 
+ resource PoolStorage handle:word
+ resource PoolLock handle:word
+--- a/ports/ffmpeg/avutil/buffer_pool/vive_buffer_pool.h
++++ b/ports/ffmpeg/avutil/buffer_pool/vive_buffer_pool.h
+@@ -4,14 +4,12 @@
+ #include <stdbool.h>
+ #include <stdint.h>
+ 
+-#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ bool vive_pool_init(uint64_t size, uint64_t opaque, uint64_t simple, uint64_t contextual, uint64_t done, uint64_t *pool);
+ bool vive_pool_get(uint64_t pool, uint64_t *ref);
+ bool vive_pool_uninit(uint64_t slot, uint64_t *result);
+ bool vive_pool_return(uint64_t entry, uint64_t *result);
+ bool vive_pool_opaque(uint64_t ref, uint64_t *opaque);
+ bool vive_pool_last_release(uint64_t prior, uint64_t *last);
+-#endif
+ 
+ /* The registered FFmpeg object supplies these private, word-only host leaves. */
+ bool vive_pool_alloc_context(uint64_t, uint64_t *);
+--- a/ports/ffmpeg/avutil/buffer_pool/buffer_pool_vive.h
++++ b/ports/ffmpeg/avutil/buffer_pool/buffer_pool_vive.h
+@@ -1,8 +1,5 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
+-#ifndef VIVE_POOL_ROOTS
+-#define VIVE_POOL_ROOTS <vive_buffer_pool.h>
+-#endif
+-#include VIVE_POOL_ROOTS
++#include <vive_buffer_pool.h>
+ 
+ typedef AVBufferRef *(*PoolAlloc)(size_t);
+ typedef AVBufferRef *(*PoolAlloc2)(void *,size_t);

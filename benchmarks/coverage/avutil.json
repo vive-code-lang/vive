@@ -262,7 +262,7 @@
   },
   {
     "id": "avutil-pool-callbacks",
-    "source": "64e5a9889:ports/ffmpeg/avutil/buffer_pool/resource_trace.py",
+    "source": "84cc41f3db:ports/ffmpeg/avutil/buffer_pool/resource_trace.py",
     "title": "AVBufferPool public symbol and resource counts",
     "metrics": [
       "public_symbol_calls",
@@ -275,19 +275,20 @@
     "evidence": [
       "benchmarks/studies/avutil/evidence/buffer_pool/resource-counts.tsv.gz",
       "benchmarks/studies/avutil/evidence/buffer_pool/frame-samples.tsv.gz",
-      "benchmarks/studies/avutil/evidence/buffer_pool/command-samples.tsv.gz"
+      "benchmarks/studies/avutil/evidence/buffer_pool/command-samples.tsv.gz",
+      "benchmarks/studies/avutil/pool_callbacks/qualification.json",
+      "benchmarks/studies/avutil/pool_callbacks/source-built.json.gz"
     ],
     "cases": [
       "avutil-pool-return-cached",
       "avutil-pool-return-last"
     ],
-    "scope": "Read the original symbol interposition and callback receipts for standalone and combined registrations. Timing replay preserves public frame stage, process and compiler cohorts separately.",
+    "scope": "Count all 33 checked pool crossings and native leaves in the real standalone and combined AVBufferPool registrations. The default runs the public threaded API and the 19-frame video command. --full adds the original frame client and remaining audio/video jobs for all 396 symbol rows. --history regrades the original resource and timing tables.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/studies/avutil/replay.py",
-        "buffer_pool"
+        "benchmarks/studies/avutil/pool_callbacks/observe.py"
       ]
     }
   },
