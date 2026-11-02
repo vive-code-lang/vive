@@ -1,0 +1,85 @@
+[
+  {
+    "id": "core-endian-field-media-clock",
+    "source": "6fb4741b503f863aa42b873804904ff7a413e3b0:core/bench/optimizer/endian-fields/cells.tsv",
+    "title": "Opposite-endian field lowering on MD5, PNG and WAV exports",
+    "metrics": [
+      "native elapsed ns",
+      "entry address modulo 64",
+      "linked public symbol bytes",
+      "compiled object text bytes",
+      "bank digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/core/endian_fields/README.md",
+      "benchmarks/studies/core/endian_fields/qualification-linux.json.gz",
+      "benchmarks/studies/core/endian_fields/media-clang-18.json.gz"
+    ],
+    "scope": "Real WAV start, PNG header and MD5 init callers with independent Rust and C++ controls and three entry positions. The default uses three original cells per C toolchain and four balanced orders. --original retains all 66 native cells, 12,672 timed children and 264 warmups.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/core/endian_fields/run.py",
+        "media"
+      ]
+    }
+  },
+  {
+    "id": "core-endian-field-compact-compiler-clock",
+    "source": "benchmarks/studies/core/endian_fields/compiler-compact.json.gz",
+    "title": "Opposite-endian field lowering compact compiler process clocks",
+    "metrics": [
+      "compiler wall ns",
+      "compiler CPU ns",
+      "peak KiB",
+      "emitted C bytes"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/core/endian_fields/README.md",
+      "benchmarks/studies/core/endian_fields/qualification-linux.json.gz",
+      "benchmarks/studies/core/endian_fields/compiler-compact.json.gz",
+      "benchmarks/studies/core/endian_fields/compact-runtime.patch"
+    ],
+    "scope": "Separate compact source cohort for nativeC emission and GCC13/Clang18 compilation. The default runs two exports and both orders. --original retains eight real inputs, 24 cells, 18 paired trials and 48 warmup children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/core/endian_fields/run.py",
+        "compact"
+      ]
+    }
+  },
+  {
+    "id": "core-endian-field-final-compiler-clock",
+    "source": "6fb4741b503f863aa42b873804904ff7a413e3b0:core/bench/optimizer/endian-fields/compile-cells.tsv",
+    "title": "Opposite-endian field lowering final compiler process clocks",
+    "metrics": [
+      "compiler wall ns",
+      "compiler CPU ns",
+      "peak KiB",
+      "emitted C bytes"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/core/endian_fields/README.md",
+      "benchmarks/studies/core/endian_fields/qualification-linux.json.gz",
+      "benchmarks/studies/core/endian_fields/compiler-final.json.gz"
+    ],
+    "scope": "Separate final source cohort for nativeC emission and GCC13/Clang18 compilation. The default runs two exports and both orders. --original retains eight real inputs, 24 cells, 18 paired trials and 48 warmup children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/core/endian_fields/run.py",
+        "final"
+      ]
+    }
+  }
+]

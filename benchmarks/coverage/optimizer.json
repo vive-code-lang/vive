@@ -427,7 +427,12 @@
       "opt-counted-field-store",
       "ivf-packet"
     ],
-    "scope": "Generate the retained big-endian 16-bit and little-endian 64-bit accessors. Timed cases cover 16-bit writes and IVF little-endian packet fields, with exact bytes and cursor/refusal checks.",
+    "studies": [
+      "core-endian-field-media-clock",
+      "core-endian-field-compact-compiler-clock",
+      "core-endian-field-final-compiler-clock"
+    ],
+    "scope": "The field media study replays all 66 PNG, WAV and MD5 placement cells. Separate compact and final compiler studies replay their 24 emission and downstream C cells each. The two accessors and the native 16-bit write and IVF cases observe related field operations at smaller boundaries.",
     "replay": {
       "cwd": ".",
       "argv": [

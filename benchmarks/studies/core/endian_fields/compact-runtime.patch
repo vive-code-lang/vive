@@ -1,0 +1,27 @@
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,20 +9,15 @@
+ #include "allocation.h"
+ 
+ /* A fixed-size memcpy can use a host word when its byte order is known. */
+-#ifdef __has_builtin
+-#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+-#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
+-#endif
+-#endif
+ #if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+ #define VV_LITTLE_WORD(bits, value) (value)
+-#ifdef VV_SWAP_WORD
+-#define VV_BIG_WORD VV_SWAP_WORD
++#if defined(__GNUC__) || defined(__clang__)
++#define VV_BIG_WORD(bits, value) __builtin_bswap##bits(value)
+ #endif
+ #elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+ #define VV_BIG_WORD(bits, value) (value)
+-#ifdef VV_SWAP_WORD
+-#define VV_LITTLE_WORD VV_SWAP_WORD
++#if defined(__GNUC__) || defined(__clang__)
++#define VV_LITTLE_WORD(bits, value) __builtin_bswap##bits(value)
+ #endif
+ #endif
+ 
