@@ -7,7 +7,6 @@
       "revision": "e43c1a15ddd7e87ae555eb777c39b4345b507591",
       "directory": "../prores-family/source",
       "files": [
-        "core/runtime/public_ffi.h",
         "core/std/bit_count.vive",
         "core/std/bit_reader.vive",
         "core/std/bit_reader_short.vive",

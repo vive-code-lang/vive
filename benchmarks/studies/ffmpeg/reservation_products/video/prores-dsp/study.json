@@ -8,7 +8,6 @@
       "revision": "14dff7c781281b08433d6dfa92c62565ef5a2fe1",
       "directory": "source",
       "files": [
-        "core/runtime/public_ffi.h",
         "core/std/byte_io.vive",
         "core/std/signed_arithmetic.vive",
         "core/std/strided_range.vive",

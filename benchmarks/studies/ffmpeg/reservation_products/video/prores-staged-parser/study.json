@@ -6,7 +6,6 @@
       "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
       "revision": "f699b2e76f8c0b592419d693d40d436dcff2ef1b",
       "files": [
-        "core/runtime/public_ffi.h",
         "core/std/byte_io.vive",
         "core/std/word_align.vive",
         "ports/ffmpeg/prores/parser/build.py",
@@ -26,7 +25,6 @@
       "base": "c6c69a25bfab4313fd027df49bd5c447c58187d4",
       "revision": "c6c69a25bfab4313fd027df49bd5c447c58187d4",
       "files": [
-        "core/runtime/public_ffi.h",
         "core/std/byte_io.vive",
         "core/std/word_align.vive",
         "ports/ffmpeg/prores/parser/build.py",

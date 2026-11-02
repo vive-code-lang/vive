@@ -7,7 +7,6 @@
       "revision": "fa4ff141cf5d86731f527b93bc241b55b09e159d",
       "directory": "source",
       "files": [
-        "core/runtime/public_ffi.h",
         "core/std/byte_copy.vive",
         "core/std/byte_io.vive",
         "core/std/byte_ranges.vive",

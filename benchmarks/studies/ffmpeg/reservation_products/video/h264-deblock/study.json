@@ -15,7 +15,6 @@
         "core/runtime/host_owned_storage.h",
         "core/runtime/ieee.h",
         "core/runtime/linear_byte_fold.h",
-        "core/runtime/public_ffi.h",
         "core/runtime/publication.h",
         "core/runtime/runtime.h",
         "core/runtime/transaction.h",

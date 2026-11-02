@@ -8,7 +8,6 @@
       "revision": "96dc4aa0a46612dd48eb605999dd572b8d2578c0",
       "directory": "source",
       "files": [
-        "core/runtime/public_ffi.h",
         "core/std/bit_count.vive",
         "core/std/bit_packer_be.vive",
         "core/std/bit_reader.vive",
