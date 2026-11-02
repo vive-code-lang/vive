@@ -14,3 +14,7 @@ To capture the operand tuples again, pass a directory produced by `benchmarks/be
 python3 -I -S -B benchmarks/results/2026-11-02-history/diagnostics/portable-corpus-order/capture.py \
     /tmp/vive-corpus/checked /tmp/vive-corpus/observed --cc clang
 ```
+
+The standing comparison uses the M5 call counts, block seeds and arm orders on both machines. All 64 block witnesses match. [M5 seed A](clocks/m5-a.json.gz) · [M5 seed B](clocks/m5-b.json.gz) · [Xeon seed A](clocks/xeon-matched-a.json.gz) · [Xeon seed B](clocks/xeon-matched-b.json.gz).
+
+The ordinary Xeon command also ran both seeds using its own per-case calibration. The matched Xeon clock recorded zero busy ticks on sibling CPU 85 and 34/36 idle ticks. The ordinary Xeon clock recorded zero busy ticks on sibling CPU 73 and 30/31 idle ticks. [Ordinary Xeon seed A](clocks/xeon-ordinary-a.json.gz) · [Ordinary Xeon seed B](clocks/xeon-ordinary-b.json.gz).
