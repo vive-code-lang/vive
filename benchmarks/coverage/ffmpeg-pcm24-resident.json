@@ -1,0 +1,125 @@
+[
+  {
+    "id": "ffmpeg-pcm24-resident-pair",
+    "source": "e60435bcabef21a541954ec597a77a9e815063cc:ports/ffmpeg/results/pcm24/upstream-timings.tsv",
+    "title": "Resident PCM24 AVCodec calls using the original stock and checked SDK-macro kernels",
+    "metrics": [
+      "elapsed-time"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/pcm24_resident/README.md",
+      "benchmarks/studies/ffmpeg/pcm24_resident/run.py",
+      "e60435bcabef21a541954ec597a77a9e815063cc:ports/ffmpeg/results/pcm24/upstream-timings.tsv",
+      "benchmarks/studies/ffmpeg/pcm24_resident/RESULTS.md",
+      "benchmarks/studies/ffmpeg/pcm24_resident/qualification.json.gz"
+    ],
+    "cases": [
+      "pcm24-decode-160",
+      "pcm24-decode-4096",
+      "pcm24-encode-160",
+      "pcm24-encode-4096"
+    ],
+    "scope": "The original 128-batch 16-pair study through AVCodec send, receive and unref on the deterministic 327,680-sample corpus.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/pcm24_resident/run.py",
+        "pair"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-pcm24-resident-memcpy",
+    "source": "e60435bcabef21a541954ec597a77a9e815063cc:ports/ffmpeg/results/pcm24/upstream-memcpy-timings.tsv",
+    "title": "Resident PCM24 AVCodec calls with the SDK macro and direct ISO C copy",
+    "metrics": [
+      "elapsed-time"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/pcm24_resident/README.md",
+      "benchmarks/studies/ffmpeg/pcm24_resident/run.py",
+      "e60435bcabef21a541954ec597a77a9e815063cc:ports/ffmpeg/results/pcm24/upstream-memcpy-timings.tsv",
+      "benchmarks/studies/ffmpeg/pcm24_resident/RESULTS.md",
+      "benchmarks/studies/ffmpeg/pcm24_resident/qualification.json.gz"
+    ],
+    "cases": [
+      "pcm24-decode-160",
+      "pcm24-decode-4096",
+      "pcm24-encode-160",
+      "pcm24-encode-4096"
+    ],
+    "scope": "The original 216-batch 18-triple study with the same registered codec and the actual one-copy-spelling control in each checked map.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/pcm24_resident/run.py",
+        "memcpy"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-pcm24-resident-frozen",
+    "source": "e60435bcabef21a541954ec597a77a9e815063cc:ports/ffmpeg/results/pcm24/upstream-timings.tsv",
+    "title": "Registered PCM24 callback crossing the frozen Core issuers, Clang C++ and Rust",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/pcm24_resident/README.md",
+      "benchmarks/studies/ffmpeg/pcm24_resident/run.py",
+      "e60435bcabef21a541954ec597a77a9e815063cc:ports/ffmpeg/results/pcm24/upstream-timings.tsv",
+      "benchmarks/studies/ffmpeg/pcm24_resident/RESULTS.md",
+      "benchmarks/studies/ffmpeg/pcm24_resident/qualification.json.gz"
+    ],
+    "cases": [
+      "pcm24-decode-160",
+      "pcm24-decode-4096",
+      "pcm24-encode-160",
+      "pcm24-encode-4096"
+    ],
+    "scope": "Hold FFmpeg, its registered callback translation unit and the AVCodec timer fixed. Reissue the original checked source under both frozen compilers, then attach the two genuine native suite packet converters through the same disjoint byte ABI.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/pcm24_resident/run.py",
+        "frozen"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-pcm24-resident-counted",
+    "source": "e60435bcabef21a541954ec597a77a9e815063cc:ports/ffmpeg/results/pcm24/upstream-timings.tsv",
+    "title": "Registered PCM24 decode and encode with an element-counted checked loop",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/pcm24_resident/README.md",
+      "benchmarks/studies/ffmpeg/pcm24_resident/run.py",
+      "e60435bcabef21a541954ec597a77a9e815063cc:ports/ffmpeg/results/pcm24/upstream-timings.tsv",
+      "benchmarks/studies/ffmpeg/pcm24_resident/counted.py",
+      "benchmarks/studies/ffmpeg/pcm24_resident/RESULTS.md",
+      "benchmarks/studies/ffmpeg/pcm24_resident/qualification.json.gz"
+    ],
+    "cases": [
+      "pcm24-decode-160",
+      "pcm24-decode-4096",
+      "pcm24-encode-160",
+      "pcm24-encode-4096"
+    ],
+    "scope": "Keep both frozen map admission and byte packing intact. Change only the output-equivalent loop induction from input-byte offset to the validated element count, then compare the same AVCodec callback with post-unification Vive, Clang C++ and Rust.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/pcm24_resident/run.py",
+        "counted"
+      ]
+    }
+  }
+]
