@@ -1,0 +1,2381 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64, Clang 18. The process cohorts used CPU 80 and reported its sibling separately.",
+  "origins": [
+    "FFmpeg n8.1.1 Git",
+    "FFmpeg 8.1.1 official source"
+  ],
+  "archive": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-threshold-biquad-linux",
+  "jobs": 56,
+  "timed_processes": 336,
+  "rounds": 2,
+  "rows": [
+    {
+      "job": "git-di-s16-b0-ftz0-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 33283486.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "prior": {
+          "operation_ns": 42027076.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8097.0,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 40830198.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8097.0,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b0-ftz1-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32149615.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        },
+        "prior": {
+          "operation_ns": 32117926.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0,
+          "integer_refused": 15435.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 15435.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 30870.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 32104223.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 672.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 672.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b11-ftz0-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 43263172.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "prior": {
+          "operation_ns": 45875168.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8097.0,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 45447671.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b11-ftz1-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 42980241.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 43912061.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5,
+          "integer_refused": 61776.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 61776.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 123552.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 44016553.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 4212.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 4212.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b0-ftz0-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 33831309.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "prior": {
+          "operation_ns": 32281329.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 32307313.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b0-ftz1-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 36226767.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        },
+        "prior": {
+          "operation_ns": 35456932.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5,
+          "integer_refused": 15435.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 15435.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 30870.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 35840077.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 672.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 672.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b11-ftz0-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 40409753.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "prior": {
+          "operation_ns": 41514600.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 41019781.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8097.0,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b11-ftz1-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 39305341.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 39623614.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40865.0,
+          "integer_refused": 61776.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 61776.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 123552.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 39055464.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 4212.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 4212.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b0-ftz0-guest",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 323866256.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 327539904.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "gated": {
+          "guest_instructions": 327539895.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b11-ftz0-guest",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 356579201.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 372904695.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "gated": {
+          "guest_instructions": 372903780.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b0-ftz0-guest",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 323948922.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 326750619.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "gated": {
+          "guest_instructions": 326750619.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b11-ftz0-guest",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 356498031.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 369450561.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "gated": {
+          "guest_instructions": 369451560.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b0-ftz0-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 33897551.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "prior": {
+          "operation_ns": 33118120.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "gated": {
+          "operation_ns": 32322135.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b0-ftz1-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32982873.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 33166965.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "gated": {
+          "operation_ns": 32255062.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b11-ftz0-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 43406975.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "prior": {
+          "operation_ns": 44115508.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "gated": {
+          "operation_ns": 45645273.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b11-ftz1-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 44459119.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        },
+        "prior": {
+          "operation_ns": 46821190.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        },
+        "gated": {
+          "operation_ns": 46376006.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b0-ftz0-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 35299583.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "prior": {
+          "operation_ns": 36998758.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "gated": {
+          "operation_ns": 36412180.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b0-ftz1-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 33805849.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 37097817.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "gated": {
+          "operation_ns": 36590475.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b11-ftz0-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 55914726.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "prior": {
+          "operation_ns": 47964174.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8097.0
+        },
+        "gated": {
+          "operation_ns": 48326067.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b11-ftz1-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 48409108.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        },
+        "prior": {
+          "operation_ns": 48645448.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "gated": {
+          "operation_ns": 48841329.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b0-ftz1-pmu",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "prior": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "gated": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b0-ftz1-guest-environment",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "prior": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "gated": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b11-ftz1-pmu",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "prior": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "gated": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        }
+      }
+    },
+    {
+      "job": "git-di-s16-b11-ftz1-guest-environment",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "prior": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "gated": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b0-ftz1-pmu",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "prior": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "gated": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b0-ftz1-guest-environment",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "prior": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "gated": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b11-ftz1-pmu",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "prior": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "gated": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        }
+      }
+    },
+    {
+      "job": "git-tdi-s32-b11-ftz1-guest-environment",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "prior": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "gated": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b0-ftz0-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 35636344.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "prior": {
+          "operation_ns": 41706671.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 43615248.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b0-ftz1-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32318169.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 32003995.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0,
+          "integer_refused": 15435.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 15435.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 30870.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 31568311.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 672.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 672.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b11-ftz0-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 39275500.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "prior": {
+          "operation_ns": 40079735.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 39734784.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b11-ftz1-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 39082544.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40865.0
+        },
+        "prior": {
+          "operation_ns": 38895249.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0,
+          "integer_refused": 61776.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 61776.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 123552.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 38503306.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40865.0,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 4212.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 4212.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b0-ftz0-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32184242.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "prior": {
+          "operation_ns": 31747493.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 31599596.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b0-ftz1-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32299273.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 31943018.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0,
+          "integer_refused": 15435.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 15435.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 30870.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 31719351.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 672.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 672.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b11-ftz0-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 39112282.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "prior": {
+          "operation_ns": 39838762.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 39389649.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 0.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b11-ftz1-counts",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 39306686.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 38999750.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0,
+          "integer_refused": 61776.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 61776.0,
+          "machine_accepted": 0.0,
+          "row_refused": 0.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 123552.0,
+          "ftz1_daz1": 0.0
+        },
+        "gated": {
+          "operation_ns": 38566484.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5,
+          "integer_refused": 0.0,
+          "integer_accepted": 0.0,
+          "machine_refused": 0.0,
+          "machine_accepted": 0.0,
+          "row_refused": 4212.0,
+          "row_accepted": 0.0,
+          "ftz0_daz0": 0.0,
+          "ftz0_daz1": 0.0,
+          "ftz1_daz0": 4212.0,
+          "ftz1_daz1": 0.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b0-ftz0-guest",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 323762085.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 327461630.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "gated": {
+          "guest_instructions": 327461661.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b11-ftz0-guest",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 356370203.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 372744553.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "gated": {
+          "guest_instructions": 372745118.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b0-ftz0-guest",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 323859479.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 326665959.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "gated": {
+          "guest_instructions": 326686314.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b11-ftz0-guest",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 356276619.5,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 369395114.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        },
+        "gated": {
+          "guest_instructions": 369336921.0,
+          "functions": {
+            "vive_biquad_pcm_integer": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vive_biquad_pcm_machine": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            },
+            "vbi_pcm_admitted": {
+              "calls": 0.0,
+              "self": 0.0,
+              "inclusive": 0.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b0-ftz0-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32261165.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.0
+        },
+        "prior": {
+          "operation_ns": 31844316.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "gated": {
+          "operation_ns": 32338780.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b0-ftz1-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32560721.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        },
+        "prior": {
+          "operation_ns": 32034045.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "gated": {
+          "operation_ns": 33105328.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40865.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b11-ftz0-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 39526081.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "prior": {
+          "operation_ns": 39910425.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "gated": {
+          "operation_ns": 40274553.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b11-ftz1-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 39814556.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 39961669.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40865.0
+        },
+        "gated": {
+          "operation_ns": 39532039.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b0-ftz0-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32173996.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8097.0
+        },
+        "prior": {
+          "operation_ns": 31839987.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "gated": {
+          "operation_ns": 32544105.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8097.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b0-ftz1-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 32346474.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "prior": {
+          "operation_ns": 32061349.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        },
+        "gated": {
+          "operation_ns": 32003442.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b11-ftz0-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 39186732.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8097.0
+        },
+        "prior": {
+          "operation_ns": 39929750.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        },
+        "gated": {
+          "operation_ns": 39938361.0,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 8064.0,
+          "initial_mxcsr": 8064.0,
+          "last_mxcsr": 8096.5
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b11-ftz1-native",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "operation_ns": 38949739.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        },
+        "prior": {
+          "operation_ns": 38869209.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.5
+        },
+        "gated": {
+          "operation_ns": 39058105.5,
+          "pcm_bytes": 246960.0,
+          "requested_mxcsr": 40832.0,
+          "initial_mxcsr": 40832.0,
+          "last_mxcsr": 40864.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b0-ftz1-pmu",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "prior": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "gated": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b0-ftz1-guest-environment",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "prior": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "gated": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b11-ftz1-pmu",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "prior": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "gated": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        }
+      }
+    },
+    {
+      "job": "official-di-s16-b11-ftz1-guest-environment",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "prior": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "gated": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b0-ftz1-pmu",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "prior": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "gated": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b0-ftz1-guest-environment",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "prior": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "gated": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b11-ftz1-pmu",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "prior": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        },
+        "gated": {
+          "hardware_counter_available": 0.0,
+          "kernel_errno": 2.0
+        }
+      }
+    },
+    {
+      "job": "official-tdi-s32-b11-ftz1-guest-environment",
+      "units": 15435,
+      "unit": "stereo output sample frames",
+      "complete_qualification_bytes": {
+        "stock": 246960,
+        "prior": 246960,
+        "gated": 246960
+      },
+      "arms": {
+        "stock": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "prior": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        },
+        "gated": {
+          "requested_mxcsr": 40832.0,
+          "environment_refused": 1.0,
+          "actual_mxcsr": 8064.0
+        }
+      }
+    }
+  ],
+  "issuer": {
+    "original_revision": "3249e796ee567f6095887b2c11b84dfdc264bb45",
+    "public_base": "71cc8e3a046d69aa46287a617b2ef598c33fdf7d",
+    "files": 195,
+    "additional_lake_need": "+Vive.Values.Run:olean",
+    "patch_bytes": 136993
+  },
+  "scope": "The registered FFmpeg process consumes 0.35 seconds of the original public stereo sample and emits 246960 F64 bytes. Native observer runs compare every byte and the original ten decision counters. FTZ=0 permits the whole-process Callgrind and named-helper counts. FTZ=1 guest and PMU refusals remain distinct from native process wall time."
+}

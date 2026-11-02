@@ -1,0 +1,31 @@
+[
+  {
+    "id": "ffmpeg-port-biquad-signed",
+    "source": "work/2026-10-28/ffmpeg-biquad-f89-ffmpeg-biquad/signed-performance",
+    "title": "Registered lowpass signed-conversion gate in native FTZ states",
+    "metrics": [
+      "native_stereo_pcm_bytes",
+      "integer_machine_row_accepted_refused",
+      "native_MXCSR_FTZ_DAZ",
+      "FTZ0_whole_and_named_function_guest_Ir",
+      "hardware_event_availability",
+      "FTZ1_guest_environment_refusal",
+      "native_process_wall_ns"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/biquad-signed/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/biquad-signed/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/biquad-signed/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Original S16 DI and S32 TDI lowpass graphs use block 0 or 11 under both hardware FTZ settings. The matched stock, preceding and gated products reproduce complete output and original row/scalar decisions. Native elapsed time, FTZ=0 guest instructions and explicit unavailable-counter observations have separate selectors.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-biquad-signed"
+      ]
+    }
+  }
+]
