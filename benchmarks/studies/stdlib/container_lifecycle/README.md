@@ -40,3 +40,5 @@ With `--instructions`, Callgrind marks the public export in the linked native pr
 | Resize, 0–6 | Fill a reservation, reserve from empty, grow after deleting alternating keys, shrink those survivors to fit, shrink to a requested floor, reserve zero, request the maximum shrink floor |
 | Hash drain, 0–6 | Filled control, close unread, read all, read 16, read half, drain holes and refill, drain an empty reservation |
 | Deque drain, 0/1/5/6 | Filled control, read the whole range, read 16 from the middle half then close, close the middle half unread |
+
+[Measured Xeon lifetimes, compiler comparisons and baseline gaps](RESULTS.md).
