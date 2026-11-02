@@ -1,0 +1,6239 @@
+{
+  "host": "Linux x86-64 INTEL(R) XEON(R) PLATINUM 8573C, pinned CPU 80 (physical siblings 80-81)",
+  "source": "FFmpeg 8.1.1 Git and official release, Clang 18",
+  "scope": "Native output checks preceded every first call and measured rotation. Guest counters cover the declared original marked callback, sink pulls or whole program. The SCDet stimulus uses the original independent ten-picture history at the original cost geometries.",
+  "archive": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-filter-events-linux",
+  "cohorts": [
+    {
+      "family": "supercut",
+      "origin": "git",
+      "cohort": "registered-batch3-supercut",
+      "jobs": 4,
+      "timed_processes": 16
+    },
+    {
+      "family": "supercut",
+      "origin": "official",
+      "cohort": "filter-events-official-supercut",
+      "jobs": 4,
+      "timed_processes": 16
+    },
+    {
+      "family": "freezedetect",
+      "origin": "git",
+      "cohort": "filter-events-git-freezedetect",
+      "jobs": 12,
+      "timed_processes": 36
+    },
+    {
+      "family": "freezedetect",
+      "origin": "official",
+      "cohort": "filter-events-official-freezedetect",
+      "jobs": 12,
+      "timed_processes": 36
+    },
+    {
+      "family": "scdet",
+      "origin": "git",
+      "cohort": "filter-events-git-scdet",
+      "jobs": 24,
+      "timed_processes": 96
+    },
+    {
+      "family": "scdet",
+      "origin": "official",
+      "cohort": "filter-events-official-scdet",
+      "jobs": 24,
+      "timed_processes": 96
+    },
+    {
+      "family": "negate",
+      "origin": "git",
+      "cohort": "filter-events-full-negate-git",
+      "jobs": 28,
+      "timed_processes": 112
+    },
+    {
+      "family": "negate",
+      "origin": "official",
+      "cohort": "filter-events-full-negate-official",
+      "jobs": 28,
+      "timed_processes": 112
+    },
+    {
+      "family": "lumakey",
+      "origin": "git",
+      "cohort": "registered-batch3-lumakey",
+      "jobs": 16,
+      "timed_processes": 96
+    },
+    {
+      "family": "lumakey",
+      "origin": "official",
+      "cohort": "filter-events-official-lumakey",
+      "jobs": 16,
+      "timed_processes": 96
+    },
+    {
+      "family": "asetrate",
+      "origin": "git",
+      "cohort": "registered-batch3-asetrate",
+      "jobs": 5,
+      "timed_processes": 15
+    },
+    {
+      "family": "asetrate",
+      "origin": "official",
+      "cohort": "filter-events-official-asetrate",
+      "jobs": 5,
+      "timed_processes": 15
+    },
+    {
+      "family": "adelay",
+      "origin": "git",
+      "cohort": "registered-batch3-adelay",
+      "jobs": 16,
+      "timed_processes": 96
+    },
+    {
+      "family": "adelay",
+      "origin": "official",
+      "cohort": "filter-events-official-adelay",
+      "jobs": 16,
+      "timed_processes": 96
+    },
+    {
+      "family": "channelsplit",
+      "origin": "git",
+      "cohort": "registered-batch3-channelsplit",
+      "jobs": 16,
+      "timed_processes": 96
+    },
+    {
+      "family": "channelsplit",
+      "origin": "official",
+      "cohort": "filter-events-official-channelsplit",
+      "jobs": 16,
+      "timed_processes": 96
+    }
+  ],
+  "jobs": 242,
+  "timed_processes": 1126,
+  "rows": [
+    {
+      "family": "supercut",
+      "job": "git-asuperpass-fltp-n23",
+      "units": 11025,
+      "unit": "stereo output sample frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 302362666,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 308442156,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8332110
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "selected": {
+          "guest_instructions": 308443654,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 636,
+              "inclusive": 1141
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 429,
+              "inclusive": 4037
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 3,
+              "self": 24,
+              "inclusive": 253
+            },
+            "ff_vive_supercut_square": {
+              "calls": 3,
+              "self": 15,
+              "inclusive": 15
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 9,
+              "self": 45,
+              "inclusive": 45
+            },
+            "vive_supercut_section_f32": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8332110
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "denied": {
+          "guest_instructions": 308442842,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 6,
+              "inclusive": 6
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 513,
+              "inclusive": 3215
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8332110
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "family": "supercut",
+      "job": "git-asuperpass-fltp-n1024",
+      "units": 11025,
+      "unit": "stereo output sample frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 289764602,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 294114534,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6891342
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "selected": {
+          "guest_instructions": 294084283,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 636,
+              "inclusive": 1141
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 429,
+              "inclusive": 4037
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 3,
+              "self": 24,
+              "inclusive": 253
+            },
+            "ff_vive_supercut_square": {
+              "calls": 3,
+              "self": 15,
+              "inclusive": 15
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 9,
+              "self": 45,
+              "inclusive": 45
+            },
+            "vive_supercut_section_f32": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6891342
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "denied": {
+          "guest_instructions": 294115902,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 6,
+              "inclusive": 6
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 513,
+              "inclusive": 3215
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6891342
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "family": "supercut",
+      "job": "git-asuperstop-dblp-n23",
+      "units": 11025,
+      "unit": "stereo output sample frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 302596079,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 308590823,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8271540
+            }
+          }
+        },
+        "selected": {
+          "guest_instructions": 308633778,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 636,
+              "inclusive": 1141
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 421,
+              "inclusive": 4118
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 3,
+              "self": 24,
+              "inclusive": 253
+            },
+            "ff_vive_supercut_square": {
+              "calls": 3,
+              "self": 15,
+              "inclusive": 15
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 9,
+              "self": 45,
+              "inclusive": 45
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8271540
+            }
+          }
+        },
+        "denied": {
+          "guest_instructions": 308558899,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 6,
+              "inclusive": 6
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 508,
+              "inclusive": 3299
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8271540
+            }
+          }
+        }
+      }
+    },
+    {
+      "family": "supercut",
+      "job": "git-asuperstop-dblp-n1024",
+      "units": 11025,
+      "unit": "stereo output sample frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 290129232,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 294521366,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6954588
+            }
+          }
+        },
+        "selected": {
+          "guest_instructions": 294520727,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 636,
+              "inclusive": 1141
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 421,
+              "inclusive": 4118
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 3,
+              "self": 24,
+              "inclusive": 253
+            },
+            "ff_vive_supercut_square": {
+              "calls": 3,
+              "self": 15,
+              "inclusive": 15
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 9,
+              "self": 45,
+              "inclusive": 45
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6954588
+            }
+          }
+        },
+        "denied": {
+          "guest_instructions": 294549996,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 6,
+              "inclusive": 6
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 508,
+              "inclusive": 3299
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6954588
+            }
+          }
+        }
+      }
+    },
+    {
+      "family": "supercut",
+      "job": "official-asuperpass-fltp-n23",
+      "units": 11025,
+      "unit": "stereo output sample frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 302188030,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 308245649,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8332110
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "selected": {
+          "guest_instructions": 308255289,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 636,
+              "inclusive": 1141
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 429,
+              "inclusive": 4055
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 3,
+              "self": 24,
+              "inclusive": 253
+            },
+            "ff_vive_supercut_square": {
+              "calls": 3,
+              "self": 15,
+              "inclusive": 15
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 9,
+              "self": 45,
+              "inclusive": 45
+            },
+            "vive_supercut_section_f32": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8332110
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "denied": {
+          "guest_instructions": 308247270,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 6,
+              "inclusive": 6
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 513,
+              "inclusive": 3233
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8332110
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "family": "supercut",
+      "job": "official-asuperpass-fltp-n1024",
+      "units": 11025,
+      "unit": "stereo output sample frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 289577391,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 293893114,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6891342
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "selected": {
+          "guest_instructions": 293861036,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 636,
+              "inclusive": 1141
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 429,
+              "inclusive": 4055
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 3,
+              "self": 24,
+              "inclusive": 253
+            },
+            "ff_vive_supercut_square": {
+              "calls": 3,
+              "self": 15,
+              "inclusive": 15
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 9,
+              "self": 45,
+              "inclusive": 45
+            },
+            "vive_supercut_section_f32": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6891342
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "denied": {
+          "guest_instructions": 293860057,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 6,
+              "inclusive": 6
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 513,
+              "inclusive": 3233
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6891342
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "family": "supercut",
+      "job": "official-asuperstop-dblp-n23",
+      "units": 11025,
+      "unit": "stereo output sample frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 302431112,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 308403203,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8271540
+            }
+          }
+        },
+        "selected": {
+          "guest_instructions": 308404803,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 636,
+              "inclusive": 1141
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 421,
+              "inclusive": 4136
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 3,
+              "self": 24,
+              "inclusive": 253
+            },
+            "ff_vive_supercut_square": {
+              "calls": 3,
+              "self": 15,
+              "inclusive": 15
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 9,
+              "self": 45,
+              "inclusive": 45
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8271540
+            }
+          }
+        },
+        "denied": {
+          "guest_instructions": 308374859,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 6,
+              "inclusive": 6
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 508,
+              "inclusive": 3317
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 5760,
+              "self": 374400,
+              "inclusive": 8271540
+            }
+          }
+        }
+      }
+    },
+    {
+      "family": "supercut",
+      "job": "official-asuperstop-dblp-n1024",
+      "units": 11025,
+      "unit": "stereo output sample frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 289909846,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            }
+          }
+        },
+        "prior": {
+          "guest_instructions": 294328298,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6954588
+            }
+          }
+        },
+        "selected": {
+          "guest_instructions": 294332211,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 636,
+              "inclusive": 1141
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 421,
+              "inclusive": 4136
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 3,
+              "self": 24,
+              "inclusive": 253
+            },
+            "ff_vive_supercut_square": {
+              "calls": 3,
+              "self": 15,
+              "inclusive": 15
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 9,
+              "self": 45,
+              "inclusive": 45
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6954588
+            }
+          }
+        },
+        "denied": {
+          "guest_instructions": 294328446,
+          "functions": {
+            "vive_supercut_band_pair": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "__wrap_vive_supercut_band_pair": {
+              "calls": 3,
+              "self": 6,
+              "inclusive": 6
+            },
+            "vscut_coefficients_can_run": {
+              "calls": 1,
+              "self": 13,
+              "inclusive": 13
+            },
+            "get_coeffs_native": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "get_coeffs_checked": {
+              "calls": 1,
+              "self": 508,
+              "inclusive": 3317
+            },
+            "ff_vive_supercut_sin": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_square": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "ff_vive_supercut_sqrt": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f32": {
+              "calls": 0,
+              "self": 0,
+              "inclusive": 0
+            },
+            "vive_supercut_section_f64": {
+              "calls": 132,
+              "self": 8580,
+              "inclusive": 6954588
+            }
+          }
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-64x32-gray-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 90677
+        },
+        "native": {
+          "guest_instructions": 90650
+        },
+        "selected": {
+          "guest_instructions": 91439
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-64x32-gray-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 91281
+        },
+        "native": {
+          "guest_instructions": 92306
+        },
+        "selected": {
+          "guest_instructions": 93095
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-64x32-gray16le-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 232080
+        },
+        "native": {
+          "guest_instructions": 231846
+        },
+        "selected": {
+          "guest_instructions": 232635
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-64x32-gray16le-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 232681
+        },
+        "native": {
+          "guest_instructions": 233502
+        },
+        "selected": {
+          "guest_instructions": 234291
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-64x32-yuv420p-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 97239
+        },
+        "native": {
+          "guest_instructions": 97179
+        },
+        "selected": {
+          "guest_instructions": 97869
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-64x32-yuv420p-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 97015
+        },
+        "native": {
+          "guest_instructions": 97442
+        },
+        "selected": {
+          "guest_instructions": 98132
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-320x180-gray-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 194412
+        },
+        "native": {
+          "guest_instructions": 194270
+        },
+        "selected": {
+          "guest_instructions": 195059
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-320x180-gray-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 194970
+        },
+        "native": {
+          "guest_instructions": 195945
+        },
+        "selected": {
+          "guest_instructions": 196734
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-320x180-gray16le-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 4080658
+        },
+        "native": {
+          "guest_instructions": 4080374
+        },
+        "selected": {
+          "guest_instructions": 4081163
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-320x180-gray16le-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 4081309
+        },
+        "native": {
+          "guest_instructions": 4082161
+        },
+        "selected": {
+          "guest_instructions": 4082950
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-320x180-yuv420p-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 257591
+        },
+        "native": {
+          "guest_instructions": 257522
+        },
+        "selected": {
+          "guest_instructions": 258212
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "git-320x180-yuv420p-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 256216
+        },
+        "native": {
+          "guest_instructions": 256715
+        },
+        "selected": {
+          "guest_instructions": 257405
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-64x32-gray-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 90409
+        },
+        "native": {
+          "guest_instructions": 90332
+        },
+        "selected": {
+          "guest_instructions": 91105
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-64x32-gray-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 91013
+        },
+        "native": {
+          "guest_instructions": 91988
+        },
+        "selected": {
+          "guest_instructions": 92761
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-64x32-gray16le-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 231762
+        },
+        "native": {
+          "guest_instructions": 231528
+        },
+        "selected": {
+          "guest_instructions": 232315
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-64x32-gray16le-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 232363
+        },
+        "native": {
+          "guest_instructions": 233184
+        },
+        "selected": {
+          "guest_instructions": 233971
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-64x32-yuv420p-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 96921
+        },
+        "native": {
+          "guest_instructions": 96861
+        },
+        "selected": {
+          "guest_instructions": 97549
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-64x32-yuv420p-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 96697
+        },
+        "native": {
+          "guest_instructions": 97124
+        },
+        "selected": {
+          "guest_instructions": 97812
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-320x180-gray-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 194094
+        },
+        "native": {
+          "guest_instructions": 193952
+        },
+        "selected": {
+          "guest_instructions": 194739
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-320x180-gray-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 194652
+        },
+        "native": {
+          "guest_instructions": 195627
+        },
+        "selected": {
+          "guest_instructions": 196414
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-320x180-gray16le-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 4080340
+        },
+        "native": {
+          "guest_instructions": 4080006
+        },
+        "selected": {
+          "guest_instructions": 4080843
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-320x180-gray16le-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 4080991
+        },
+        "native": {
+          "guest_instructions": 4081793
+        },
+        "selected": {
+          "guest_instructions": 4082630
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-320x180-yuv420p-held0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 257273
+        },
+        "native": {
+          "guest_instructions": 257204
+        },
+        "selected": {
+          "guest_instructions": 257892
+        }
+      }
+    },
+    {
+      "family": "freezedetect",
+      "job": "official-320x180-yuv420p-held1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 255898
+        },
+        "native": {
+          "guest_instructions": 256397
+        },
+        "selected": {
+          "guest_instructions": 257085
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-gray-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 159183
+        },
+        "native": {
+          "guest_instructions": 154127
+        },
+        "frozen": {
+          "guest_instructions": 156466
+        },
+        "corrected": {
+          "guest_instructions": 156423
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-gray-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 162923
+        },
+        "native": {
+          "guest_instructions": 157895
+        },
+        "frozen": {
+          "guest_instructions": 160217
+        },
+        "corrected": {
+          "guest_instructions": 160174
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-gray-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 161508
+        },
+        "native": {
+          "guest_instructions": 158565
+        },
+        "frozen": {
+          "guest_instructions": 160904
+        },
+        "corrected": {
+          "guest_instructions": 160861
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-gray-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 166732
+        },
+        "native": {
+          "guest_instructions": 161132
+        },
+        "frozen": {
+          "guest_instructions": 163454
+        },
+        "corrected": {
+          "guest_instructions": 163411
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-yuv420p-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 163101
+        },
+        "native": {
+          "guest_instructions": 156818
+        },
+        "frozen": {
+          "guest_instructions": 159157
+        },
+        "corrected": {
+          "guest_instructions": 159114
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-yuv420p-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 165690
+        },
+        "native": {
+          "guest_instructions": 160657
+        },
+        "frozen": {
+          "guest_instructions": 162979
+        },
+        "corrected": {
+          "guest_instructions": 162936
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-yuv420p-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 161851
+        },
+        "native": {
+          "guest_instructions": 158558
+        },
+        "frozen": {
+          "guest_instructions": 160897
+        },
+        "corrected": {
+          "guest_instructions": 160854
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-yuv420p-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 166680
+        },
+        "native": {
+          "guest_instructions": 163031
+        },
+        "frozen": {
+          "guest_instructions": 165353
+        },
+        "corrected": {
+          "guest_instructions": 165310
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-yuv420p10le-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 170609
+        },
+        "native": {
+          "guest_instructions": 163918
+        },
+        "frozen": {
+          "guest_instructions": 166257
+        },
+        "corrected": {
+          "guest_instructions": 166254
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-yuv420p10le-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 174330
+        },
+        "native": {
+          "guest_instructions": 167665
+        },
+        "frozen": {
+          "guest_instructions": 169987
+        },
+        "corrected": {
+          "guest_instructions": 169984
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-yuv420p10le-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 172232
+        },
+        "native": {
+          "guest_instructions": 169344
+        },
+        "frozen": {
+          "guest_instructions": 171683
+        },
+        "corrected": {
+          "guest_instructions": 171680
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-64x32-yuv420p10le-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 176439
+        },
+        "native": {
+          "guest_instructions": 172173
+        },
+        "frozen": {
+          "guest_instructions": 174495
+        },
+        "corrected": {
+          "guest_instructions": 174492
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-gray-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 263097
+        },
+        "native": {
+          "guest_instructions": 257871
+        },
+        "frozen": {
+          "guest_instructions": 260210
+        },
+        "corrected": {
+          "guest_instructions": 260167
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-gray-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 266837
+        },
+        "native": {
+          "guest_instructions": 261639
+        },
+        "frozen": {
+          "guest_instructions": 263961
+        },
+        "corrected": {
+          "guest_instructions": 263918
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-gray-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 265154
+        },
+        "native": {
+          "guest_instructions": 262235
+        },
+        "frozen": {
+          "guest_instructions": 264574
+        },
+        "corrected": {
+          "guest_instructions": 264531
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-gray-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 269866
+        },
+        "native": {
+          "guest_instructions": 266318
+        },
+        "frozen": {
+          "guest_instructions": 268640
+        },
+        "corrected": {
+          "guest_instructions": 268597
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-yuv420p-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 269005
+        },
+        "native": {
+          "guest_instructions": 263268
+        },
+        "frozen": {
+          "guest_instructions": 265607
+        },
+        "corrected": {
+          "guest_instructions": 265604
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-yuv420p-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 271600
+        },
+        "native": {
+          "guest_instructions": 267107
+        },
+        "frozen": {
+          "guest_instructions": 269429
+        },
+        "corrected": {
+          "guest_instructions": 269426
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-yuv420p-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 265523
+        },
+        "native": {
+          "guest_instructions": 262330
+        },
+        "frozen": {
+          "guest_instructions": 264669
+        },
+        "corrected": {
+          "guest_instructions": 264666
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-yuv420p-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 271697
+        },
+        "native": {
+          "guest_instructions": 269008
+        },
+        "frozen": {
+          "guest_instructions": 271330
+        },
+        "corrected": {
+          "guest_instructions": 271327
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-yuv420p10le-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 560117
+        },
+        "native": {
+          "guest_instructions": 553855
+        },
+        "frozen": {
+          "guest_instructions": 556194
+        },
+        "corrected": {
+          "guest_instructions": 556191
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-yuv420p10le-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 563838
+        },
+        "native": {
+          "guest_instructions": 557602
+        },
+        "frozen": {
+          "guest_instructions": 559924
+        },
+        "corrected": {
+          "guest_instructions": 559921
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-yuv420p10le-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 563340
+        },
+        "native": {
+          "guest_instructions": 559989
+        },
+        "frozen": {
+          "guest_instructions": 562328
+        },
+        "corrected": {
+          "guest_instructions": 562325
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "git-320x180-yuv420p10le-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 566884
+        },
+        "native": {
+          "guest_instructions": 563730
+        },
+        "frozen": {
+          "guest_instructions": 566052
+        },
+        "corrected": {
+          "guest_instructions": 566049
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-gray-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 158707
+        },
+        "native": {
+          "guest_instructions": 153571
+        },
+        "frozen": {
+          "guest_instructions": 155910
+        },
+        "corrected": {
+          "guest_instructions": 155907
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-gray-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 162573
+        },
+        "native": {
+          "guest_instructions": 157465
+        },
+        "frozen": {
+          "guest_instructions": 159787
+        },
+        "corrected": {
+          "guest_instructions": 159784
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-gray-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 161032
+        },
+        "native": {
+          "guest_instructions": 158009
+        },
+        "frozen": {
+          "guest_instructions": 160348
+        },
+        "corrected": {
+          "guest_instructions": 160345
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-gray-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 166382
+        },
+        "native": {
+          "guest_instructions": 160702
+        },
+        "frozen": {
+          "guest_instructions": 163024
+        },
+        "corrected": {
+          "guest_instructions": 163021
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-yuv420p-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 162625
+        },
+        "native": {
+          "guest_instructions": 156262
+        },
+        "frozen": {
+          "guest_instructions": 158601
+        },
+        "corrected": {
+          "guest_instructions": 158598
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-yuv420p-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 165340
+        },
+        "native": {
+          "guest_instructions": 160227
+        },
+        "frozen": {
+          "guest_instructions": 162549
+        },
+        "corrected": {
+          "guest_instructions": 162546
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-yuv420p-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 161375
+        },
+        "native": {
+          "guest_instructions": 158002
+        },
+        "frozen": {
+          "guest_instructions": 160341
+        },
+        "corrected": {
+          "guest_instructions": 160338
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-yuv420p-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 166330
+        },
+        "native": {
+          "guest_instructions": 162601
+        },
+        "frozen": {
+          "guest_instructions": 164923
+        },
+        "corrected": {
+          "guest_instructions": 164920
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-yuv420p10le-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 170093
+        },
+        "native": {
+          "guest_instructions": 163402
+        },
+        "frozen": {
+          "guest_instructions": 165741
+        },
+        "corrected": {
+          "guest_instructions": 165778
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-yuv420p10le-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 173940
+        },
+        "native": {
+          "guest_instructions": 167275
+        },
+        "frozen": {
+          "guest_instructions": 169597
+        },
+        "corrected": {
+          "guest_instructions": 169634
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-yuv420p10le-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 171716
+        },
+        "native": {
+          "guest_instructions": 168828
+        },
+        "frozen": {
+          "guest_instructions": 171167
+        },
+        "corrected": {
+          "guest_instructions": 171204
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-64x32-yuv420p10le-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 176049
+        },
+        "native": {
+          "guest_instructions": 171783
+        },
+        "frozen": {
+          "guest_instructions": 174105
+        },
+        "corrected": {
+          "guest_instructions": 174142
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-gray-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 262621
+        },
+        "native": {
+          "guest_instructions": 257315
+        },
+        "frozen": {
+          "guest_instructions": 259654
+        },
+        "corrected": {
+          "guest_instructions": 259651
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-gray-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 266487
+        },
+        "native": {
+          "guest_instructions": 261209
+        },
+        "frozen": {
+          "guest_instructions": 263531
+        },
+        "corrected": {
+          "guest_instructions": 263528
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-gray-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 264678
+        },
+        "native": {
+          "guest_instructions": 261679
+        },
+        "frozen": {
+          "guest_instructions": 264018
+        },
+        "corrected": {
+          "guest_instructions": 264015
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-gray-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 269516
+        },
+        "native": {
+          "guest_instructions": 265888
+        },
+        "frozen": {
+          "guest_instructions": 268210
+        },
+        "corrected": {
+          "guest_instructions": 268207
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-yuv420p-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 268529
+        },
+        "native": {
+          "guest_instructions": 262752
+        },
+        "frozen": {
+          "guest_instructions": 265091
+        },
+        "corrected": {
+          "guest_instructions": 265128
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-yuv420p-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 271250
+        },
+        "native": {
+          "guest_instructions": 266717
+        },
+        "frozen": {
+          "guest_instructions": 269039
+        },
+        "corrected": {
+          "guest_instructions": 269076
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-yuv420p-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 265047
+        },
+        "native": {
+          "guest_instructions": 261814
+        },
+        "frozen": {
+          "guest_instructions": 264153
+        },
+        "corrected": {
+          "guest_instructions": 264190
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-yuv420p-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 271347
+        },
+        "native": {
+          "guest_instructions": 268618
+        },
+        "frozen": {
+          "guest_instructions": 270940
+        },
+        "corrected": {
+          "guest_instructions": 270977
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-yuv420p10le-held0-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 559601
+        },
+        "native": {
+          "guest_instructions": 553339
+        },
+        "frozen": {
+          "guest_instructions": 555678
+        },
+        "corrected": {
+          "guest_instructions": 555715
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-yuv420p10le-held0-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 563448
+        },
+        "native": {
+          "guest_instructions": 557212
+        },
+        "frozen": {
+          "guest_instructions": 559534
+        },
+        "corrected": {
+          "guest_instructions": 559571
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-yuv420p10le-held1-pass0",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 562824
+        },
+        "native": {
+          "guest_instructions": 559473
+        },
+        "frozen": {
+          "guest_instructions": 561812
+        },
+        "corrected": {
+          "guest_instructions": 561849
+        }
+      }
+    },
+    {
+      "family": "scdet",
+      "job": "official-320x180-yuv420p10le-held1-pass1",
+      "units": 12,
+      "unit": "registered sink pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 566494
+        },
+        "native": {
+          "guest_instructions": 563340
+        },
+        "frozen": {
+          "guest_instructions": 565662
+        },
+        "corrected": {
+          "guest_instructions": 565699
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-gray-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 5640
+        },
+        "native": {
+          "guest_instructions": 5654
+        },
+        "ownership": {
+          "guest_instructions": 5286
+        },
+        "selected": {
+          "guest_instructions": 5286
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-gray-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 14169
+        },
+        "native": {
+          "guest_instructions": 14171
+        },
+        "ownership": {
+          "guest_instructions": 17907
+        },
+        "selected": {
+          "guest_instructions": 17907
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-gray16le-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 5674
+        },
+        "native": {
+          "guest_instructions": 5740
+        },
+        "ownership": {
+          "guest_instructions": 6102
+        },
+        "selected": {
+          "guest_instructions": 6102
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-gray16le-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 17050
+        },
+        "native": {
+          "guest_instructions": 17138
+        },
+        "ownership": {
+          "guest_instructions": 20958
+        },
+        "selected": {
+          "guest_instructions": 20958
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-rgb24-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 17830
+        },
+        "native": {
+          "guest_instructions": 17844
+        },
+        "ownership": {
+          "guest_instructions": 6990
+        },
+        "selected": {
+          "guest_instructions": 6990
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-rgb24-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 31682
+        },
+        "native": {
+          "guest_instructions": 31684
+        },
+        "ownership": {
+          "guest_instructions": 23098
+        },
+        "selected": {
+          "guest_instructions": 23098
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-rgb24-r-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 15722
+        },
+        "native": {
+          "guest_instructions": 15736
+        },
+        "ownership": {
+          "guest_instructions": 8724
+        },
+        "selected": {
+          "guest_instructions": 8792
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-rgb24-r-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 29574
+        },
+        "native": {
+          "guest_instructions": 29576
+        },
+        "ownership": {
+          "guest_instructions": 25376
+        },
+        "selected": {
+          "guest_instructions": 25444
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-rgba64le-a-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 33632
+        },
+        "native": {
+          "guest_instructions": 13340
+        },
+        "ownership": {
+          "guest_instructions": 13484
+        },
+        "selected": {
+          "guest_instructions": 12940
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-rgba64le-a-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 53005
+        },
+        "native": {
+          "guest_instructions": 32701
+        },
+        "ownership": {
+          "guest_instructions": 35929
+        },
+        "selected": {
+          "guest_instructions": 35385
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-gbrp10le-g-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 5702
+        },
+        "native": {
+          "guest_instructions": 5848
+        },
+        "ownership": {
+          "guest_instructions": 19052
+        },
+        "selected": {
+          "guest_instructions": 15040
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-gbrp10le-g-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 30489
+        },
+        "native": {
+          "guest_instructions": 30609
+        },
+        "ownership": {
+          "guest_instructions": 51197
+        },
+        "selected": {
+          "guest_instructions": 47185
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-yuv420p-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 8824
+        },
+        "native": {
+          "guest_instructions": 8862
+        },
+        "ownership": {
+          "guest_instructions": 9410
+        },
+        "selected": {
+          "guest_instructions": 9410
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-31x17-yuv420p-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 23314
+        },
+        "native": {
+          "guest_instructions": 23308
+        },
+        "ownership": {
+          "guest_instructions": 31622
+        },
+        "selected": {
+          "guest_instructions": 31622
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-gray-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 439550
+        },
+        "native": {
+          "guest_instructions": 439564
+        },
+        "ownership": {
+          "guest_instructions": 130018
+        },
+        "selected": {
+          "guest_instructions": 130018
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-gray-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 110833
+        },
+        "native": {
+          "guest_instructions": 110835
+        },
+        "ownership": {
+          "guest_instructions": 241505
+        },
+        "selected": {
+          "guest_instructions": 241505
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-gray16le-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 439584
+        },
+        "native": {
+          "guest_instructions": 440302
+        },
+        "ownership": {
+          "guest_instructions": 230098
+        },
+        "selected": {
+          "guest_instructions": 230098
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-gray16le-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 218992
+        },
+        "native": {
+          "guest_instructions": 220058
+        },
+        "ownership": {
+          "guest_instructions": 432070
+        },
+        "selected": {
+          "guest_instructions": 432070
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-rgb24-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1846774
+        },
+        "native": {
+          "guest_instructions": 1846788
+        },
+        "ownership": {
+          "guest_instructions": 331622
+        },
+        "selected": {
+          "guest_instructions": 331622
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-rgb24-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 2041722
+        },
+        "native": {
+          "guest_instructions": 2041724
+        },
+        "ownership": {
+          "guest_instructions": 623334
+        },
+        "selected": {
+          "guest_instructions": 623334
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-rgb24-r-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1616374
+        },
+        "native": {
+          "guest_instructions": 1616388
+        },
+        "ownership": {
+          "guest_instructions": 497582
+        },
+        "selected": {
+          "guest_instructions": 498302
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-rgb24-r-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1811322
+        },
+        "native": {
+          "guest_instructions": 1811324
+        },
+        "ownership": {
+          "guest_instructions": 756174
+        },
+        "selected": {
+          "guest_instructions": 756894
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-rgba64le-a-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 3574766
+        },
+        "native": {
+          "guest_instructions": 1226234
+        },
+        "ownership": {
+          "guest_instructions": 964142
+        },
+        "selected": {
+          "guest_instructions": 958382
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-rgba64le-a-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 4077208
+        },
+        "native": {
+          "guest_instructions": 1728664
+        },
+        "ownership": {
+          "guest_instructions": 1581708
+        },
+        "selected": {
+          "guest_instructions": 1575948
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-gbrp10le-g-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 439612
+        },
+        "native": {
+          "guest_instructions": 440410
+        },
+        "ownership": {
+          "guest_instructions": 1015350
+        },
+        "selected": {
+          "guest_instructions": 550590
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-gbrp10le-g-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 542283
+        },
+        "native": {
+          "guest_instructions": 543381
+        },
+        "ownership": {
+          "guest_instructions": 1555887
+        },
+        "selected": {
+          "guest_instructions": 1091127
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-yuv420p-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 662730
+        },
+        "native": {
+          "guest_instructions": 662768
+        },
+        "ownership": {
+          "guest_instructions": 209310
+        },
+        "selected": {
+          "guest_instructions": 209310
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "git-320x180-yuv420p-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 171488
+        },
+        "native": {
+          "guest_instructions": 171482
+        },
+        "ownership": {
+          "guest_instructions": 384598
+        },
+        "selected": {
+          "guest_instructions": 384598
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-gray-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 5640
+        },
+        "native": {
+          "guest_instructions": 5654
+        },
+        "ownership": {
+          "guest_instructions": 5286
+        },
+        "selected": {
+          "guest_instructions": 5286
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-gray-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 14017
+        },
+        "native": {
+          "guest_instructions": 14019
+        },
+        "ownership": {
+          "guest_instructions": 17755
+        },
+        "selected": {
+          "guest_instructions": 17755
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-gray16le-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 5674
+        },
+        "native": {
+          "guest_instructions": 5740
+        },
+        "ownership": {
+          "guest_instructions": 6102
+        },
+        "selected": {
+          "guest_instructions": 6102
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-gray16le-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 16898
+        },
+        "native": {
+          "guest_instructions": 16986
+        },
+        "ownership": {
+          "guest_instructions": 20806
+        },
+        "selected": {
+          "guest_instructions": 20806
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-rgb24-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 17830
+        },
+        "native": {
+          "guest_instructions": 17844
+        },
+        "ownership": {
+          "guest_instructions": 6990
+        },
+        "selected": {
+          "guest_instructions": 6990
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-rgb24-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 31530
+        },
+        "native": {
+          "guest_instructions": 31532
+        },
+        "ownership": {
+          "guest_instructions": 22946
+        },
+        "selected": {
+          "guest_instructions": 22946
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-rgb24-r-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 15722
+        },
+        "native": {
+          "guest_instructions": 15736
+        },
+        "ownership": {
+          "guest_instructions": 8724
+        },
+        "selected": {
+          "guest_instructions": 8792
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-rgb24-r-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 29422
+        },
+        "native": {
+          "guest_instructions": 29424
+        },
+        "ownership": {
+          "guest_instructions": 25224
+        },
+        "selected": {
+          "guest_instructions": 25292
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-rgba64le-a-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 33632
+        },
+        "native": {
+          "guest_instructions": 13340
+        },
+        "ownership": {
+          "guest_instructions": 13484
+        },
+        "selected": {
+          "guest_instructions": 12940
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-rgba64le-a-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 52853
+        },
+        "native": {
+          "guest_instructions": 32549
+        },
+        "ownership": {
+          "guest_instructions": 35777
+        },
+        "selected": {
+          "guest_instructions": 35233
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-gbrp10le-g-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 5702
+        },
+        "native": {
+          "guest_instructions": 5848
+        },
+        "ownership": {
+          "guest_instructions": 19052
+        },
+        "selected": {
+          "guest_instructions": 15040
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-gbrp10le-g-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 30337
+        },
+        "native": {
+          "guest_instructions": 30457
+        },
+        "ownership": {
+          "guest_instructions": 51045
+        },
+        "selected": {
+          "guest_instructions": 47033
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-yuv420p-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 8824
+        },
+        "native": {
+          "guest_instructions": 8862
+        },
+        "ownership": {
+          "guest_instructions": 9410
+        },
+        "selected": {
+          "guest_instructions": 9410
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-31x17-yuv420p-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 23162
+        },
+        "native": {
+          "guest_instructions": 23156
+        },
+        "ownership": {
+          "guest_instructions": 31470
+        },
+        "selected": {
+          "guest_instructions": 31470
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-gray-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 439550
+        },
+        "native": {
+          "guest_instructions": 439564
+        },
+        "ownership": {
+          "guest_instructions": 130018
+        },
+        "selected": {
+          "guest_instructions": 130018
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-gray-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 110681
+        },
+        "native": {
+          "guest_instructions": 110683
+        },
+        "ownership": {
+          "guest_instructions": 241353
+        },
+        "selected": {
+          "guest_instructions": 241353
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-gray16le-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 439584
+        },
+        "native": {
+          "guest_instructions": 440302
+        },
+        "ownership": {
+          "guest_instructions": 230098
+        },
+        "selected": {
+          "guest_instructions": 230098
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-gray16le-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 218840
+        },
+        "native": {
+          "guest_instructions": 219906
+        },
+        "ownership": {
+          "guest_instructions": 431918
+        },
+        "selected": {
+          "guest_instructions": 431918
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-rgb24-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1846774
+        },
+        "native": {
+          "guest_instructions": 1846788
+        },
+        "ownership": {
+          "guest_instructions": 331622
+        },
+        "selected": {
+          "guest_instructions": 331622
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-rgb24-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 2041570
+        },
+        "native": {
+          "guest_instructions": 2041572
+        },
+        "ownership": {
+          "guest_instructions": 623182
+        },
+        "selected": {
+          "guest_instructions": 623182
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-rgb24-r-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1616374
+        },
+        "native": {
+          "guest_instructions": 1616388
+        },
+        "ownership": {
+          "guest_instructions": 497582
+        },
+        "selected": {
+          "guest_instructions": 498302
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-rgb24-r-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1811170
+        },
+        "native": {
+          "guest_instructions": 1811172
+        },
+        "ownership": {
+          "guest_instructions": 756022
+        },
+        "selected": {
+          "guest_instructions": 756742
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-rgba64le-a-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 3574766
+        },
+        "native": {
+          "guest_instructions": 1226234
+        },
+        "ownership": {
+          "guest_instructions": 964142
+        },
+        "selected": {
+          "guest_instructions": 958382
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-rgba64le-a-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 4077056
+        },
+        "native": {
+          "guest_instructions": 1728512
+        },
+        "ownership": {
+          "guest_instructions": 1581556
+        },
+        "selected": {
+          "guest_instructions": 1575796
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-gbrp10le-g-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 439612
+        },
+        "native": {
+          "guest_instructions": 440410
+        },
+        "ownership": {
+          "guest_instructions": 1015350
+        },
+        "selected": {
+          "guest_instructions": 550590
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-gbrp10le-g-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 542131
+        },
+        "native": {
+          "guest_instructions": 543229
+        },
+        "ownership": {
+          "guest_instructions": 1555735
+        },
+        "selected": {
+          "guest_instructions": 1090975
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-yuv420p-default-held0",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 662730
+        },
+        "native": {
+          "guest_instructions": 662768
+        },
+        "ownership": {
+          "guest_instructions": 209310
+        },
+        "selected": {
+          "guest_instructions": 209310
+        }
+      }
+    },
+    {
+      "family": "negate",
+      "job": "official-320x180-yuv420p-default-held1",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 171336
+        },
+        "native": {
+          "guest_instructions": 171330
+        },
+        "ownership": {
+          "guest_instructions": 384446
+        },
+        "selected": {
+          "guest_instructions": 384446
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p-hard-held0-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 316110.0
+        },
+        "native": {
+          "guest_instructions": 316218.0
+        },
+        "selected": {
+          "guest_instructions": 315088.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p-hard-held0-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 1917797.5
+        },
+        "native": {
+          "operation_ns": 2261891.0
+        },
+        "selected": {
+          "operation_ns": 3213071.5
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p-hard-held1-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 316110.0
+        },
+        "native": {
+          "guest_instructions": 316218.0
+        },
+        "selected": {
+          "guest_instructions": 315142.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p-hard-held1-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 2250397.5
+        },
+        "native": {
+          "operation_ns": 2637720.5
+        },
+        "selected": {
+          "operation_ns": 3555924.5
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p-soft-held0-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 481875.0
+        },
+        "native": {
+          "guest_instructions": 481983.0
+        },
+        "selected": {
+          "guest_instructions": 516855.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p-soft-held0-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 2638194.5
+        },
+        "native": {
+          "operation_ns": 2724795.5
+        },
+        "selected": {
+          "operation_ns": 4062723.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p-soft-held1-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 481875.0
+        },
+        "native": {
+          "guest_instructions": 481983.0
+        },
+        "selected": {
+          "guest_instructions": 516909.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p-soft-held1-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 2933510.5
+        },
+        "native": {
+          "operation_ns": 3134722.5
+        },
+        "selected": {
+          "operation_ns": 4233191.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p16le-hard-held0-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 285862.0
+        },
+        "native": {
+          "guest_instructions": 331515.0
+        },
+        "selected": {
+          "guest_instructions": 373795.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p16le-hard-held0-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 2003936.5
+        },
+        "native": {
+          "operation_ns": 2585590.5
+        },
+        "selected": {
+          "operation_ns": 3082385.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p16le-hard-held1-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 285862.0
+        },
+        "native": {
+          "guest_instructions": 331515.0
+        },
+        "selected": {
+          "guest_instructions": 373849.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p16le-hard-held1-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 3153679.5
+        },
+        "native": {
+          "operation_ns": 3790523.5
+        },
+        "selected": {
+          "operation_ns": 4320256.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p16le-soft-held0-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 441866.0
+        },
+        "native": {
+          "guest_instructions": 502405.0
+        },
+        "selected": {
+          "guest_instructions": 566991.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p16le-soft-held0-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 3220173.0
+        },
+        "native": {
+          "operation_ns": 3445896.5
+        },
+        "selected": {
+          "operation_ns": 4503450.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p16le-soft-held1-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 441866.0
+        },
+        "native": {
+          "guest_instructions": 502405.0
+        },
+        "selected": {
+          "guest_instructions": 567045.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "git-yuva444p16le-soft-held1-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 4487060.0
+        },
+        "native": {
+          "operation_ns": 4510531.0
+        },
+        "selected": {
+          "operation_ns": 5557319.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p-hard-held0-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 316110.0
+        },
+        "native": {
+          "guest_instructions": 316218.0
+        },
+        "selected": {
+          "guest_instructions": 315088.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p-hard-held0-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 2685614.0
+        },
+        "native": {
+          "operation_ns": 1887554.5
+        },
+        "selected": {
+          "operation_ns": 2066846.5
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p-hard-held1-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 316110.0
+        },
+        "native": {
+          "guest_instructions": 316218.0
+        },
+        "selected": {
+          "guest_instructions": 315142.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p-hard-held1-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 3075229.5
+        },
+        "native": {
+          "operation_ns": 2259358.5
+        },
+        "selected": {
+          "operation_ns": 2478525.5
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p-soft-held0-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 481875.0
+        },
+        "native": {
+          "guest_instructions": 481983.0
+        },
+        "selected": {
+          "guest_instructions": 516855.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p-soft-held0-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 3758855.0
+        },
+        "native": {
+          "operation_ns": 2595142.5
+        },
+        "selected": {
+          "operation_ns": 3018198.5
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p-soft-held1-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 481875.0
+        },
+        "native": {
+          "guest_instructions": 481983.0
+        },
+        "selected": {
+          "guest_instructions": 516909.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p-soft-held1-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 4212576.0
+        },
+        "native": {
+          "operation_ns": 2977994.0
+        },
+        "selected": {
+          "operation_ns": 3387865.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p16le-hard-held0-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 285862.0
+        },
+        "native": {
+          "guest_instructions": 331515.0
+        },
+        "selected": {
+          "guest_instructions": 373795.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p16le-hard-held0-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 2893274.0
+        },
+        "native": {
+          "operation_ns": 3200701.5
+        },
+        "selected": {
+          "operation_ns": 2508751.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p16le-hard-held1-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 285862.0
+        },
+        "native": {
+          "guest_instructions": 331515.0
+        },
+        "selected": {
+          "guest_instructions": 373849.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p16le-hard-held1-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 4547643.0
+        },
+        "native": {
+          "operation_ns": 4356333.0
+        },
+        "selected": {
+          "operation_ns": 4101697.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p16le-soft-held0-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 441866.0
+        },
+        "native": {
+          "guest_instructions": 502405.0
+        },
+        "selected": {
+          "guest_instructions": 566991.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p16le-soft-held0-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 3188200.5
+        },
+        "native": {
+          "operation_ns": 3126034.0
+        },
+        "selected": {
+          "operation_ns": 3410809.5
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p16le-soft-held1-Ir",
+      "units": 2,
+      "unit": "registered frame callbacks",
+      "arms": {
+        "stock": {
+          "guest_instructions": 441866.0
+        },
+        "native": {
+          "guest_instructions": 502405.0
+        },
+        "selected": {
+          "guest_instructions": 567045.0
+        }
+      }
+    },
+    {
+      "family": "lumakey",
+      "job": "official-yuva444p16le-soft-held1-graph",
+      "units": 14,
+      "unit": "registered frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 4403698.0
+        },
+        "native": {
+          "operation_ns": 4398057.0
+        },
+        "selected": {
+          "operation_ns": 4610004.0
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "git-exact",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 253
+        },
+        "native": {
+          "guest_instructions": 246
+        },
+        "selected": {
+          "guest_instructions": 258
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "git-scaled",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 306
+        },
+        "native": {
+          "guest_instructions": 311
+        },
+        "selected": {
+          "guest_instructions": 306
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "git-missing",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 372
+        },
+        "native": {
+          "guest_instructions": 250
+        },
+        "selected": {
+          "guest_instructions": 261
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "git-reset",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 306
+        },
+        "native": {
+          "guest_instructions": 246
+        },
+        "selected": {
+          "guest_instructions": 258
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "git-transfer",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1071
+        },
+        "native": {
+          "guest_instructions": 1076
+        },
+        "selected": {
+          "guest_instructions": 1039
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "official-exact",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 253
+        },
+        "native": {
+          "guest_instructions": 246
+        },
+        "selected": {
+          "guest_instructions": 258
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "official-scaled",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 306
+        },
+        "native": {
+          "guest_instructions": 311
+        },
+        "selected": {
+          "guest_instructions": 306
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "official-missing",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 372
+        },
+        "native": {
+          "guest_instructions": 250
+        },
+        "selected": {
+          "guest_instructions": 261
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "official-reset",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 306
+        },
+        "native": {
+          "guest_instructions": 246
+        },
+        "selected": {
+          "guest_instructions": 258
+        }
+      }
+    },
+    {
+      "family": "asetrate",
+      "job": "official-transfer",
+      "units": 1,
+      "unit": "registered audio frame callback",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1071
+        },
+        "native": {
+          "guest_instructions": 1076
+        },
+        "selected": {
+          "guest_instructions": 1039
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-s16p-64-7-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 84681.0
+        },
+        "native": {
+          "guest_instructions": 85732.0
+        },
+        "selected": {
+          "guest_instructions": 87024.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-s16p-64-7-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 28775.5
+        },
+        "native": {
+          "operation_ns": 30506.5
+        },
+        "selected": {
+          "operation_ns": 32697.75
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-s16p-64-128-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 81972.0
+        },
+        "native": {
+          "guest_instructions": 83573.0
+        },
+        "selected": {
+          "guest_instructions": 84595.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-s16p-64-128-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 29302.75
+        },
+        "native": {
+          "operation_ns": 31001.75
+        },
+        "selected": {
+          "operation_ns": 32345.25
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-s16p-2048-7-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 315534.0
+        },
+        "native": {
+          "guest_instructions": 317027.0
+        },
+        "selected": {
+          "guest_instructions": 165643.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-s16p-2048-7-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 104130.5
+        },
+        "native": {
+          "operation_ns": 104971.25
+        },
+        "selected": {
+          "operation_ns": 35355.25
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-s16p-2048-4096-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 322268.0
+        },
+        "native": {
+          "guest_instructions": 324003.0
+        },
+        "selected": {
+          "guest_instructions": 197035.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-s16p-2048-4096-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 103586.25
+        },
+        "native": {
+          "operation_ns": 105378.0
+        },
+        "selected": {
+          "operation_ns": 35775.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-dblp-64-7-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 87600.0
+        },
+        "native": {
+          "guest_instructions": 89076.0
+        },
+        "selected": {
+          "guest_instructions": 91049.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-dblp-64-7-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 29727.5
+        },
+        "native": {
+          "operation_ns": 35295.5
+        },
+        "selected": {
+          "operation_ns": 36273.5
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-dblp-64-128-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 84402.0
+        },
+        "native": {
+          "guest_instructions": 85855.0
+        },
+        "selected": {
+          "guest_instructions": 87725.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-dblp-64-128-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 29152.5
+        },
+        "native": {
+          "operation_ns": 30886.0
+        },
+        "selected": {
+          "operation_ns": 32291.25
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-dblp-2048-7-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 640655.0
+        },
+        "native": {
+          "guest_instructions": 642148.0
+        },
+        "selected": {
+          "guest_instructions": 618220.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-dblp-2048-7-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 178852.75
+        },
+        "native": {
+          "operation_ns": 181429.5
+        },
+        "selected": {
+          "operation_ns": 100266.25
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-dblp-2048-4096-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 783771.0
+        },
+        "native": {
+          "guest_instructions": 785856.0
+        },
+        "selected": {
+          "guest_instructions": 914936.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "git-dblp-2048-4096-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 188558.25
+        },
+        "native": {
+          "operation_ns": 189275.0
+        },
+        "selected": {
+          "operation_ns": 113370.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-s16p-64-7-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 84569.0
+        },
+        "native": {
+          "guest_instructions": 85620.0
+        },
+        "selected": {
+          "guest_instructions": 86912.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-s16p-64-7-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 29603.75
+        },
+        "native": {
+          "operation_ns": 31048.25
+        },
+        "selected": {
+          "operation_ns": 33120.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-s16p-64-128-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 81860.0
+        },
+        "native": {
+          "guest_instructions": 83461.0
+        },
+        "selected": {
+          "guest_instructions": 84483.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-s16p-64-128-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 34174.25
+        },
+        "native": {
+          "operation_ns": 34075.75
+        },
+        "selected": {
+          "operation_ns": 36253.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-s16p-2048-7-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 315422.0
+        },
+        "native": {
+          "guest_instructions": 316915.0
+        },
+        "selected": {
+          "guest_instructions": 165531.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-s16p-2048-7-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 104159.0
+        },
+        "native": {
+          "operation_ns": 105876.5
+        },
+        "selected": {
+          "operation_ns": 36070.75
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-s16p-2048-4096-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 322156.0
+        },
+        "native": {
+          "guest_instructions": 323891.0
+        },
+        "selected": {
+          "guest_instructions": 196923.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-s16p-2048-4096-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 109358.5
+        },
+        "native": {
+          "operation_ns": 105711.25
+        },
+        "selected": {
+          "operation_ns": 36556.25
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-dblp-64-7-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 87488.0
+        },
+        "native": {
+          "guest_instructions": 88964.0
+        },
+        "selected": {
+          "guest_instructions": 90937.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-dblp-64-7-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 29476.25
+        },
+        "native": {
+          "operation_ns": 31389.5
+        },
+        "selected": {
+          "operation_ns": 33615.75
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-dblp-64-128-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 84290.0
+        },
+        "native": {
+          "guest_instructions": 85743.0
+        },
+        "selected": {
+          "guest_instructions": 87613.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-dblp-64-128-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 29903.25
+        },
+        "native": {
+          "operation_ns": 31278.25
+        },
+        "selected": {
+          "operation_ns": 33043.75
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-dblp-2048-7-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 640543.0
+        },
+        "native": {
+          "guest_instructions": 642036.0
+        },
+        "selected": {
+          "guest_instructions": 618108.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-dblp-2048-7-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 179998.75
+        },
+        "native": {
+          "operation_ns": 181429.0
+        },
+        "selected": {
+          "operation_ns": 101392.75
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-dblp-2048-4096-Ir",
+      "units": 8,
+      "unit": "registered audio input frames",
+      "arms": {
+        "stock": {
+          "guest_instructions": 783659.0
+        },
+        "native": {
+          "guest_instructions": 785744.0
+        },
+        "selected": {
+          "guest_instructions": 914824.0
+        }
+      }
+    },
+    {
+      "family": "adelay",
+      "job": "official-dblp-2048-4096-graph",
+      "units": 704,
+      "unit": "registered stereo pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 189265.75
+        },
+        "native": {
+          "operation_ns": 192690.75
+        },
+        "selected": {
+          "operation_ns": 113670.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-64-stereo-all-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 57978.0
+        },
+        "native": {
+          "guest_instructions": 48105.0
+        },
+        "selected": {
+          "guest_instructions": 48249.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-64-stereo-all-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 39278.5
+        },
+        "native": {
+          "operation_ns": 31626.5
+        },
+        "selected": {
+          "operation_ns": 31494.5
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-64-ten-all-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1049635.0
+        },
+        "native": {
+          "guest_instructions": 255611.0
+        },
+        "selected": {
+          "guest_instructions": 256339.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-64-ten-all-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 672838.0
+        },
+        "native": {
+          "operation_ns": 156049.5
+        },
+        "selected": {
+          "operation_ns": 158075.5
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-64-ten-FLC+SL-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 193720.0
+        },
+        "native": {
+          "guest_instructions": 74486.0
+        },
+        "selected": {
+          "guest_instructions": 74630.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-64-ten-FLC+SL-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 102366.25
+        },
+        "native": {
+          "operation_ns": 49391.25
+        },
+        "selected": {
+          "operation_ns": 52379.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-64-ten-FLC+SL-held1-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 45824.0
+        },
+        "native": {
+          "guest_instructions": 44208.0
+        },
+        "selected": {
+          "guest_instructions": 44352.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-64-ten-FLC+SL-held1-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 30444.0
+        },
+        "native": {
+          "operation_ns": 27472.75
+        },
+        "selected": {
+          "operation_ns": 27821.25
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-2048-stereo-all-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 54283.0
+        },
+        "native": {
+          "guest_instructions": 44416.0
+        },
+        "selected": {
+          "guest_instructions": 44560.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-2048-stereo-all-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 33273.75
+        },
+        "native": {
+          "operation_ns": 28593.0
+        },
+        "selected": {
+          "operation_ns": 28300.5
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-2048-ten-all-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 901789.0
+        },
+        "native": {
+          "guest_instructions": 239849.0
+        },
+        "selected": {
+          "guest_instructions": 240577.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-2048-ten-all-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 444040.75
+        },
+        "native": {
+          "operation_ns": 144251.5
+        },
+        "selected": {
+          "operation_ns": 153535.75
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-2048-ten-FLC+SL-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 193149.0
+        },
+        "native": {
+          "guest_instructions": 77128.0
+        },
+        "selected": {
+          "guest_instructions": 77272.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-2048-ten-FLC+SL-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 118380.75
+        },
+        "native": {
+          "operation_ns": 56792.0
+        },
+        "selected": {
+          "operation_ns": 55496.25
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-2048-ten-FLC+SL-held1-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 45824.0
+        },
+        "native": {
+          "guest_instructions": 44192.0
+        },
+        "selected": {
+          "guest_instructions": 44336.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "git-2048-ten-FLC+SL-held1-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 34452.75
+        },
+        "native": {
+          "operation_ns": 29713.75
+        },
+        "selected": {
+          "operation_ns": 30566.75
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-64-stereo-all-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 57978.0
+        },
+        "native": {
+          "guest_instructions": 48105.0
+        },
+        "selected": {
+          "guest_instructions": 48249.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-64-stereo-all-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 40449.0
+        },
+        "native": {
+          "operation_ns": 32025.0
+        },
+        "selected": {
+          "operation_ns": 32236.5
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-64-ten-all-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 1049635.0
+        },
+        "native": {
+          "guest_instructions": 255611.0
+        },
+        "selected": {
+          "guest_instructions": 256339.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-64-ten-all-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 669374.0
+        },
+        "native": {
+          "operation_ns": 156488.25
+        },
+        "selected": {
+          "operation_ns": 158385.5
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-64-ten-FLC+SL-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 193720.0
+        },
+        "native": {
+          "guest_instructions": 74486.0
+        },
+        "selected": {
+          "guest_instructions": 74630.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-64-ten-FLC+SL-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 101421.25
+        },
+        "native": {
+          "operation_ns": 46737.0
+        },
+        "selected": {
+          "operation_ns": 47024.25
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-64-ten-FLC+SL-held1-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 45824.0
+        },
+        "native": {
+          "guest_instructions": 44208.0
+        },
+        "selected": {
+          "guest_instructions": 44352.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-64-ten-FLC+SL-held1-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 30283.25
+        },
+        "native": {
+          "operation_ns": 27198.25
+        },
+        "selected": {
+          "operation_ns": 27505.5
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-2048-stereo-all-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 54283.0
+        },
+        "native": {
+          "guest_instructions": 44416.0
+        },
+        "selected": {
+          "guest_instructions": 44560.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-2048-stereo-all-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 34013.25
+        },
+        "native": {
+          "operation_ns": 28124.75
+        },
+        "selected": {
+          "operation_ns": 28508.25
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-2048-ten-all-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 901789.0
+        },
+        "native": {
+          "guest_instructions": 239849.0
+        },
+        "selected": {
+          "guest_instructions": 240577.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-2048-ten-all-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 441104.25
+        },
+        "native": {
+          "operation_ns": 140213.25
+        },
+        "selected": {
+          "operation_ns": 142327.75
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-2048-ten-FLC+SL-held0-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 193149.0
+        },
+        "native": {
+          "guest_instructions": 77128.0
+        },
+        "selected": {
+          "guest_instructions": 77272.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-2048-ten-FLC+SL-held0-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 105553.75
+        },
+        "native": {
+          "operation_ns": 47881.5
+        },
+        "selected": {
+          "operation_ns": 48058.5
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-2048-ten-FLC+SL-held1-Ir",
+      "units": 8,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "guest_instructions": 45824.0
+        },
+        "native": {
+          "guest_instructions": 44192.0
+        },
+        "selected": {
+          "guest_instructions": 44336.0
+        }
+      }
+    },
+    {
+      "family": "channelsplit",
+      "job": "official-2048-ten-FLC+SL-held1-graph",
+      "units": 704,
+      "unit": "registered input-frame pulls",
+      "arms": {
+        "stock": {
+          "operation_ns": 35747.75
+        },
+        "native": {
+          "operation_ns": 30250.75
+        },
+        "selected": {
+          "operation_ns": 30229.25
+        }
+      }
+    }
+  ],
+  "build_receipts": 0
+}
