@@ -42,6 +42,7 @@
   },
   {
     "id": "ffmpeg-n64-literal-calls",
+    "components": ["ffmpeg"],
     "source": "086a3977bc2fc7f2a7611986e1a4827702e09ebb:core/bench/optimizer/literal-loop-calls/README.md",
     "title": "Registered N64 decoder with eight explicit literal call sites",
     "metrics": [

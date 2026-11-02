@@ -214,6 +214,7 @@
   },
   {
     "id": "core-record-regolith-callbacks",
+    "components": ["defradb"],
     "source": "Core record-replay development history",
     "title": "DefraDB registered vector validation and field decoding across the native ABI",
     "metrics": [

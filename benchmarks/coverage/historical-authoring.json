@@ -1,6 +1,7 @@
 [
   {
     "id": "authoring-six-check-control",
+    "components": ["core", "surface"],
     "source": "benchmarks/studies/authoring_history/replay.py",
     "title": "Source cost of six guards in the stored-choice Core client",
     "metrics": [
@@ -26,6 +27,7 @@
   },
   {
     "id": "authoring-provider-editor-context",
+    "components": ["surface"],
     "source": "surface/authoring/provider-edits/context_validate.py",
     "title": "Serialized provider-editor inspection context",
     "metrics": [
@@ -51,6 +53,7 @@
   },
   {
     "id": "authoring-signed-nintendo",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/sources/signed/header-shared.vive",
     "title": "Signed comparisons in Nintendo geometry, history and directory source",
     "metrics": [
@@ -76,6 +79,7 @@
   },
   {
     "id": "authoring-wordtable-literals",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/sources/tables/table-packed/wave/info.vive",
     "title": "Numeric and packed-literal WAVE and AIFF identifier tables",
     "metrics": [
@@ -101,6 +105,7 @@
   },
   {
     "id": "authoring-staged-results",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/sources/staged/dpx_header-proposed.vive",
     "title": "Staged DPX, VC-3, ProRes and VP9 parser source costs",
     "metrics": [
@@ -126,6 +131,7 @@
   },
   {
     "id": "authoring-av1-value-ffi",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/value_ffi.py",
     "title": "AV1 fixed-value and pointer return symbols and regular provider exports",
     "metrics": [
@@ -149,6 +155,7 @@
   },
   {
     "id": "authoring-staged-compiler",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/staged_compiler.py",
     "title": "Whole-compiler DPX and VC-3 staged result issuance and original export artifacts",
     "metrics": [
@@ -173,6 +180,7 @@
   },
   {
     "id": "core-flac-frame-emission",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/flac_emission.py",
     "title": "Original FLAC frame generated C extent",
     "metrics": [
@@ -194,6 +202,7 @@
   },
   {
     "id": "core-aac-config-emission",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/sources/aac-config/ports/ffmpeg/aac/config/config.vive",
     "title": "Original checked AAC configuration C and static archive",
     "metrics": [
@@ -217,6 +226,7 @@
   },
   {
     "id": "core-latm-writer-emission",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/sources/latm/ports/ffmpeg/latm/mux.vive",
     "title": "Original registered LATM source, adapter, generated C and static library",
     "metrics": [
@@ -242,6 +252,7 @@
   },
   {
     "id": "core-volume-provider-symbols",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/volume_symbols.py",
     "title": "Original S32 and F32 volume provider symbols and named machine instructions",
     "metrics": [
@@ -266,6 +277,7 @@
   },
   {
     "id": "core-srt-mux-archives",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/sources/srt-mux/ports/ffmpeg/srt/build.py",
     "title": "Original SRT release and sanitized muxer archives",
     "metrics": [
@@ -290,6 +302,7 @@
   },
   {
     "id": "core-rawformat-mux-archives",
+    "components": ["core", "ffmpeg"],
     "source": "benchmarks/studies/authoring_history/sources/rawformat-mux/ports/ffmpeg/rawformat/encode/build.py",
     "title": "Original raw-format release and sanitized muxer archives",
     "metrics": [
@@ -314,6 +327,7 @@
   },
   {
     "id": "ffmpeg-mace-archive-members",
+    "components": ["ffmpeg"],
     "source": "benchmarks/studies/authoring_history/mace_members.py",
     "title": "QuickTime MACE codec members and complete FFmpeg/FFprobe footprints",
     "metrics": [
@@ -339,6 +353,7 @@
   },
   {
     "id": "defradb-counter-ffi-archive",
+    "components": ["defradb"],
     "source": "benchmarks/studies/authoring_history/defra_ffi.py",
     "title": "Issued DefraDB stored-counter operand static archive",
     "metrics": [

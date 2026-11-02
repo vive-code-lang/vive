@@ -122,6 +122,7 @@
   },
   {
     "id": "core-page-cursor-media",
+    "components": ["ffmpeg"],
     "source": "benchmarks/studies/core/page_cursors/history/local-cursors.patch",
     "title": "PAM frame conversion and the standalone fixed Layer III stream",
     "metrics": [

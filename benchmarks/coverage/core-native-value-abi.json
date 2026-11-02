@@ -1,6 +1,7 @@
 [
   {
     "id": "core-cid-value-return",
+    "components": ["defradb"],
     "title": "Rust CID parsing through checked out parameters and value returns",
     "source": "benchmarks/studies/core/resources/native_value/cid.py",
     "metrics": [
@@ -26,6 +27,7 @@
   },
   {
     "id": "core-cid-generated-value-binding",
+    "components": ["defradb"],
     "title": "Generated and manual Rust CID declarations at O2 and O3",
     "source": "benchmarks/studies/core/resources/native_value/cid.py",
     "metrics": [

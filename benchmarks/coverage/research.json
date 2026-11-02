@@ -216,6 +216,7 @@
   },
   {
     "id": "core-reference-calls",
+    "components": ["core"],
     "source": "core/Vive/Core/Reference/Host.lean",
     "title": "Reference host entry reuse and nested call transfer",
     "metrics": [
@@ -245,6 +246,7 @@
   },
   {
     "id": "core-reference-disposer",
+    "components": ["core"],
     "source": "core/bench/resource/fault-stack/timing/ReleaseBench.lean",
     "title": "Reference resource disposer cost",
     "metrics": [
@@ -275,6 +277,7 @@
   },
   {
     "id": "core-scalar-input-compile",
+    "components": ["core"],
     "source": "core/bench/scalar-inputs/README.md",
     "title": "Native compiler cost of literal and repeated scalar call arguments",
     "metrics": [
@@ -310,6 +313,7 @@
   },
   {
     "id": "core-scalar-input-tokens",
+    "components": ["core"],
     "source": "core/bench/scalar-inputs/README.md",
     "title": "Source tokens for explicit and compact scalar call inputs",
     "metrics": [
@@ -335,6 +339,7 @@
   },
   {
     "id": "core-word-or-form",
+    "components": ["core", "ffmpeg"],
     "source": "core/tests/integration/source_forms/word_or.vive",
     "title": "FFmpeg channelmap word OR syntax and object size",
     "metrics": [
@@ -368,6 +373,7 @@
   },
   {
     "id": "core-fork-protocol-size",
+    "components": ["core"],
     "source": "core/design/protocol-obligations/fork/check_plan.py",
     "title": "Worker protocol evidence and dispatch-unit footprint",
     "metrics": [
@@ -400,6 +406,7 @@
   },
   {
     "id": "core-private-proc-compile",
+    "components": ["core"],
     "source": "ports/ffmpeg/results/compiler/private-procs/bench.py",
     "title": "Private procedure resolution on balanced call trees and FFmpeg",
     "metrics": [
@@ -464,6 +471,7 @@
   },
   {
     "id": "core-backptr-export",
+    "components": ["core", "ffmpeg"],
     "source": "ports/ffmpeg/avutil/backptr/measure.py",
     "title": "Fresh backpointer and adjacent-swap exports, one-line edit and disjointness diagnostics",
     "metrics": [
@@ -503,6 +511,7 @@
   },
   {
     "id": "core-pcm-layout-exports",
+    "components": ["core", "ffmpeg"],
     "source": "ports/ffmpeg/pcm/layouts.py",
     "title": "PCM fixed and named-layout compiler exports and shared bit-reversal sizes",
     "metrics": [

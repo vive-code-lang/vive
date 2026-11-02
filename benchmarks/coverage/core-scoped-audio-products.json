@@ -1,6 +1,7 @@
 [
   {
     "id": "core-affine-integer-fir",
+    "components": ["ffmpeg"],
     "title": "Checked integer FIR plane calls",
     "source": "benchmarks/studies/core/scoped_history/audio/products/sources/fir.cc",
     "metrics": [
@@ -24,6 +25,7 @@
   },
   {
     "id": "core-affine-swr-stream",
+    "components": ["ffmpeg"],
     "title": "Registered integer libswresample streams",
     "source": "benchmarks/studies/core/scoped_history/audio/products/sources/stream.c",
     "metrics": [
@@ -70,6 +72,7 @@
   },
   {
     "id": "core-select-store-gray",
+    "components": ["ffmpeg"],
     "title": "FFV1 gray streams under selected checked-store lowering",
     "source": "benchmarks/studies/core/scoped_history/audio/products/sources/gray-timer.c",
     "metrics": [
@@ -93,6 +96,7 @@
   },
   {
     "id": "core-select-store-ffv1-v3",
+    "components": ["ffmpeg"],
     "title": "FFV1 v3 Rice/range/custom10 plane and application clocks",
     "source": "benchmarks/studies/core/scoped_history/audio/products/selected.py",
     "metrics": [
@@ -116,6 +120,7 @@
   },
   {
     "id": "core-integer-fir-mode-specialization",
+    "components": ["ffmpeg"],
     "title": "Width and endian specialization in the checked integer FIR loop",
     "source": "benchmarks/studies/core/scoped_history/audio/products/fir_modes.py",
     "metrics": [
@@ -138,6 +143,7 @@
   },
   {
     "id": "core-scoped-audio-historical-regrade",
+    "components": ["ffmpeg"],
     "title": "Original affine FIR and selected codec observations",
     "source": "benchmarks/studies/core/scoped_history/audio/products/historical/events.json.gz",
     "metrics": [

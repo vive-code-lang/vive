@@ -10,26 +10,36 @@ from .catalog import MODULE, ROOT
 
 
 GROUPS = {
-    "stdlib": {"vectors", "ordered", "hash", "queues", "slices", "primitives", "read-span", "utf16-octets", "stdlib-*"},
-    "ffmpeg": {"formats", "video", "audio", "audio-dispatch", "swscale", "avutil", "webp-history", "ffmpeg-*"},
-    "core": {"optimizer", "runtime", "core-*"},
+    "stdlib": {
+        "stdlib-*", "vectors", "vector-*", "ordered", "btree-*", "hash", "hash-policy-*",
+        "queues", "slices", "primitives", "read-span", "utf16-octets", "shared-iteration",
+    },
+    "ffmpeg": {
+        "ffmpeg-*", "formats", "video", "audio", "audio-dispatch", "swscale", "avutil",
+        "webp-history", "core-scoped-audio",
+    },
+    "core": {"core-*", "optimizer", "runtime", "runtime-*"},
     "surface": {"surface", "surface-*"},
     "defradb": {"defradb", "defradb-*"},
 }
-GROUPS["compiler"] = GROUPS["core"] | GROUPS["surface"] | {"research"}
-GROUPS["ports"] = GROUPS["ffmpeg"] | GROUPS["defradb"]
+ALIASES = {"compiler": ("core", "surface", "research"), "ports": ("ffmpeg", "defradb")}
 
 
 def records(areas=()):
-    wanted = {family for area in areas for family in GROUPS.get(area, {area})}
+    selected = {name for area in areas for name in ALIASES.get(area, (area,))}
+    patterns = {pattern for name in selected for pattern in GROUPS.get(name, (name,))}
+    components = selected.intersection(GROUPS)
     result = []
     for file in sorted((MODULE / "coverage").glob("*.json")):
-        if wanted and not any(fnmatchcase(file.stem, family) for family in wanted):
+        whole_family = not areas or any(fnmatchcase(file.stem, pattern) for pattern in patterns)
+        if not whole_family and not components:
             continue
         for row in json.loads(file.read_text()):
+            if not whole_family and components.isdisjoint(row.get("components", ())):
+                continue
             slug = re.sub(r"[^a-z0-9]+", "-", row["title"].lower()).strip("-")
             result.append({**row, "area": file.stem, "id": row.get("id", f"{file.stem}-{slug}")})
-    if wanted and not result:
+    if areas and not result:
         raise ValueError("no historical studies in " + ", ".join(areas))
     return result
 

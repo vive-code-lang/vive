@@ -1,6 +1,7 @@
 [
   {
     "id": "ffmpeg-av1-value-return",
+    "components": ["core"],
     "title": "Registered FFmpeg AV1 OBU parsing through native result ABIs",
     "source": "benchmarks/studies/core/resources/native_value/av1_value.py",
     "metrics": [

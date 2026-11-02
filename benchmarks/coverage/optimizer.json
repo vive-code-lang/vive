@@ -759,6 +759,7 @@
   {
     "source": "783c0d500be2ef0e769f42051193913746fb0e98:core/bench/optimizer/literal-loop-calls/README.md",
     "title": "Inline private calls to small counted loops",
+    "components": ["defradb"],
     "metrics": [
       "instruction count",
       "compile-time",
@@ -2285,6 +2286,7 @@
   {
     "source": "benchmarks/studies/core/optimizer/history/byte-order/README.md",
     "title": "Unsigned lexicographic ordering of real DefraDB keys",
+    "components": ["defradb"],
     "metrics": [
       "runtime",
       "compile-time",
@@ -2327,6 +2329,7 @@
   {
     "source": "benchmarks/studies/core/optimizer/history/layout-maps/README.md",
     "title": "Equal-width byte permutations in WAVE PCM layout maps",
+    "components": ["ffmpeg"],
     "metrics": [
       "runtime",
       "compile-time",

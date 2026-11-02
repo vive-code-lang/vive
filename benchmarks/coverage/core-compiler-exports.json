@@ -235,6 +235,7 @@
   },
   {
     "id": "core-foreign-worker-products",
+    "components": ["ffmpeg", "defradb"],
     "source": "0e829a508:ports/ffmpeg/wavpack/format/build.py",
     "title": "Foreign worker prototypes in the actual WavPack, HTML, CID and owned caller products",
     "metrics": [

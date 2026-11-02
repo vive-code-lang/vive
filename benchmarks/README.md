@@ -42,6 +42,10 @@ With both Vive compilers ready, the full four-arm workflow for 2,098 inputs took
 
 ## Run a historical study
 
+Use `--area core`, `surface`, `stdlib`, `ffmpeg` or `defradb` to filter native cases and runnable studies by component. `ports` combines FFmpeg and DefraDB. `compiler` combines Core, Surface and the research registry. Repeat `--area` to combine selections. Family names and quoted patterns such as `--area runtime` and `--area 'hash-policy-*'` select the matching registry files.
+
+The registry family supplies the default component. A record can add a `components` array when it measures another component or belongs to a mixed family. The same selection feeds `list`, `check`, `run`, `coverage` and `study`, so a record's linked native controls and replay IDs stay discoverable together. For example, the registered N64 decoder can be found through both FFmpeg and Core.
+
 Use `coverage` to find the benchmark behind an earlier performance result. Its `cases` are native comparison IDs. Its `workloads` are names within a particular study, such as registered FFmpeg jobs and held instruction-count regions. Each record names its original source, what the observer measures, and its runnable cases or bounded study. This example measures owned-set allocations using the compiled Core checkout from the comparison above. [History inventory](HISTORY.md)
 
     ./benchmarks/bench coverage runtime-set-heap
