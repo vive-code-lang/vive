@@ -1,5 +1,22 @@
 # Warm standard-library benchmark command
 
+## Complete 2,113-input catalog
+
+The quick command selected the same 277 kernels from the expanded catalog. Both hosts ran the corrected area selector at `726c68a43` against products built from `79e571d68`. Each recorded 2,216 four-arm blocks with a common output witness for before-unification Vive, after-unification Vive, Clang C++ and Rust. The clock includes selection, driver startup, calibration, timing and report writing. It begins after the native products have been built. [Every input, interval and witness](stdlib-quick-2113.json.gz) · [Complete build and verification](../../workflow/README.md)
+
+```sh
+./benchmarks/bench run --area stdlib --representative --quick --built "$BUILD"
+```
+
+| Host | Wall seconds | Child user seconds | Child system seconds | Measured arm intervals |
+| --- | ---: | ---: | ---: | ---: |
+| Apple M5 Max | 46.802 | 20.561 | 3.468 | 8,864 |
+| Intel Xeon Platinum 8573C | 23.218 | 22.067 | 1.115 | 8,864 |
+
+The Xeon used CPU 92 and its sibling accumulated zero busy ticks. On the M5, the sum of per-case wall times rose from 30.025 to 46.317 seconds relative to the earlier run below. The largest increase was `std-slice-sort-words-mixed`, which took 5.180 seconds wall time. Its 32 timed intervals totaled 36.516 ms and its four final calibration probes totaled 5.454 ms. The cause of the remaining elapsed time is unresolved. These are single observations of the developer command. Use the two-seed comparisons to assess changes in generated code. [Paired comparison](../../native-catalog/README.md)
+
+## Earlier 2,098-input catalog
+
 The documented quick command took **30.582 seconds on Apple M5 Max** and **22.957 seconds on Intel Xeon Platinum 8573C**. Each invocation selected one input for each of 277 kernels from an existing 477-kernel, 2,098-input build. The clock includes catalog selection, native driver startup, per-case calibration, eight measurement blocks and writing the reports. Building and restoring the products happened before the clock started. [Benchmark commands](../../../../README.md)
 
 ```sh

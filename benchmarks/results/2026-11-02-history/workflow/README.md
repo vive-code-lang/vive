@@ -62,4 +62,4 @@ Use a case ID on `prepare` for a short edit-and-measure loop. Use the two-seed p
 
 The four replacement inputs subsequently matched across both hosts, including the two whose original one-call witnesses differed. [Deterministic corpus and paired reruns](../diagnostics/portable-corpus-order/README.md)
 
-With the compiled products cached, the documented representative stdlib command ran 277 kernels in 22.96 s on the Xeon and 30.58 s on the M5 Max. It used eight 1-ms paired blocks per kernel and the portable document-ID driver on both machines. [Command, complete block witnesses and timings](../evidence/workflow/stdlib-quick.md)
+With the 2,113-input products cached, the representative stdlib command ran 277 kernels in 23.22 s on the Xeon and 46.80 s on the M5 Max. The earlier 2,098-input run took 22.96 s and 30.58 s respectively. Both used eight 1-ms paired blocks per kernel. [Command, complete block witnesses and timings](../evidence/workflow/stdlib-quick.md)
