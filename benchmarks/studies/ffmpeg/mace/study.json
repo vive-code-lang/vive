@@ -1,0 +1,46 @@
+{
+  "provider": "72bdbabfcbe80dfa239905e5a0ba531c8eae0b88",
+  "historical": "b728584090b75bf14b57a75e95706a3f4c767c56",
+  "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "fixtures": [
+    {
+      "case": "mac3-mono",
+      "file": "surge-1-8-MAC3.mov",
+      "channels": 1,
+      "mode": 3,
+      "url": "https://fate-suite.ffmpeg.org/qt-surge-suite/surge-1-8-MAC3.mov",
+      "bytes": 194233,
+      "sha256": "08572e5c2ad094ee2c3fb0473c971617d5f61f78c75047e5e64ccd3b74e46eac"
+    },
+    {
+      "case": "mac3-stereo",
+      "file": "surge-2-8-MAC3.mov",
+      "channels": 2,
+      "mode": 3,
+      "url": "https://fate-suite.ffmpeg.org/qt-surge-suite/surge-2-8-MAC3.mov",
+      "bytes": 386999,
+      "sha256": "add63c0b102f9160734c5a0a46c5055a91fa662eec8946725ad7c87fa93dd13a"
+    },
+    {
+      "case": "mac6-mono",
+      "file": "surge-1-8-MAC6.mov",
+      "channels": 1,
+      "mode": 6,
+      "url": "https://fate-suite.ffmpeg.org/qt-surge-suite/surge-1-8-MAC6.mov",
+      "bytes": 97850,
+      "sha256": "c4c61708d6fb7c8b4812ed4499d48669dd2d6aafd0fcaab009e8badb48f24281"
+    },
+    {
+      "case": "mac6-stereo",
+      "file": "surge-2-8-MAC6.mov",
+      "channels": 2,
+      "mode": 6,
+      "url": "https://fate-suite.ffmpeg.org/qt-surge-suite/surge-2-8-MAC6.mov",
+      "bytes": 194233,
+      "sha256": "a66e4d3c772ce336f08ce542d52fe4c7664bcba0e0e2d0575d13278c536c56e2"
+    }
+  ]
+}

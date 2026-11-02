@@ -1,0 +1,833 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "provider": "72bdbabfcbe80dfa239905e5a0ba531c8eae0b88",
+  "issuers": {
+    "historical": "b728584090b75bf14b57a75e95706a3f4c767c56",
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "linkage": {
+    "official": "external archive",
+    "git": "embedded in libavcodec/mace.o",
+    "unification": "shared official FFmpeg objects, substituted checked archive"
+  },
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "wall_cpu": 79,
+  "instruction_cpus": [
+    72,
+    74,
+    76,
+    78
+  ],
+  "valgrind": "valgrind-3.22.0",
+  "clock": "Wall starts immediately before Popen and ends after receiving the complete stdout PCM and waiting for process exit. Each entire FFmpeg executable also runs under Callgrind with Ir only and its own single-CPU affinity. Complete PCM is verified outside each wall interval.",
+  "qualification": [
+    {
+      "case": "mac3-mono",
+      "movie_bytes": 194233,
+      "pcm_bytes": 1156596,
+      "fate_pcm_md5": "728d89210e1c90a9185db729b0b6e8c0",
+      "pcm_sha256": "f92527423afb6b95234ddc12d4a3141f394a7fff8a7c03aaa3e3e3869bcb8fa9"
+    },
+    {
+      "case": "mac3-stereo",
+      "movie_bytes": 386999,
+      "pcm_bytes": 2313192,
+      "fate_pcm_md5": "2eef3c68fce3d18ec757bcbc0d369698",
+      "pcm_sha256": "0a0861d89ea709c1b2bf809c3d3a7be09a8f51cc54cda0334f4bc4d49d536be3"
+    },
+    {
+      "case": "mac6-mono",
+      "movie_bytes": 97850,
+      "pcm_bytes": 1156596,
+      "fate_pcm_md5": "eec238d2737365fba15da813e5a7fbc9",
+      "pcm_sha256": "83b47a9223f25fc615c7e1615743a9e47ed79b5ed8b2e62d47a6ee9b9b827cfb"
+    },
+    {
+      "case": "mac6-stereo",
+      "movie_bytes": 194233,
+      "pcm_bytes": 2313192,
+      "fate_pcm_md5": "2716d66016d8230bcc0fe90586da97a9",
+      "pcm_sha256": "af7b5cb51aa09de00d3f0949de395a96cfab2996bcb17715220383fda5cfde5a"
+    }
+  ],
+  "public_qualification": {
+    "official": {
+      "stock": {
+        "products": 25,
+        "fate": {
+          "mac3-mono": "qt-mac3-mono:0::",
+          "mac3-stereo": "qt-mac3-stereo:0::",
+          "mac6-mono": "qt-mac6-mono:0::",
+          "mac6-stereo": "qt-mac6-stereo:0::"
+        },
+        "external_mace_imports": [],
+        "mace_object_bytes": 6824
+      },
+      "vive": {
+        "products": 25,
+        "fate": {
+          "mac3-mono": "qt-mac3-mono:0::",
+          "mac3-stereo": "qt-mac3-stereo:0::",
+          "mac6-mono": "qt-mac6-mono:0::",
+          "mac6-stereo": "qt-mac6-stereo:0::"
+        },
+        "external_mace_imports": [
+          "vive_mace_channels",
+          "vive_mace_packet",
+          "vive_mace_plane"
+        ],
+        "mace_object_bytes": 3128
+      }
+    },
+    "git": {
+      "stock": {
+        "products": 25,
+        "fate": {
+          "mac3-mono": "qt-mac3-mono:0::",
+          "mac3-stereo": "qt-mac3-stereo:0::",
+          "mac6-mono": "qt-mac6-mono:0::",
+          "mac6-stereo": "qt-mac6-stereo:0::"
+        },
+        "external_mace_imports": [],
+        "mace_object_bytes": 6824
+      },
+      "vive": {
+        "products": 25,
+        "fate": {
+          "mac3-mono": "qt-mac3-mono:0::",
+          "mac3-stereo": "qt-mac3-stereo:0::",
+          "mac6-mono": "qt-mac6-mono:0::",
+          "mac6-stereo": "qt-mac6-stereo:0::"
+        },
+        "external_mace_imports": [],
+        "mace_object_bytes": 8456
+      }
+    }
+  },
+  "scope": "Four original QuickTime movies, 4 historical SDKs and 2 matched Core issuers. All products returned complete FATE PCM. Each Callgrind process had one allowed CPU. Wall timings were interleaved on one CPU. Whole-process and per-function counts use separate executions.",
+  "clean_prepare": {
+    "wall_seconds": 28.943,
+    "sdk_builds": 4,
+    "matched_relinks": 2,
+    "configured_parallel": 4,
+    "make_jobs_per_sdk": 8,
+    "cached_inputs": "Two original FFmpeg source archives, four public FATE movies and three pinned Linux Core issuer executables",
+    "functional_replay_seconds": 0.423
+  },
+  "runs": {
+    "default": {
+      "seed": 20261027,
+      "blocks": 4,
+      "wall_seconds": 8.747,
+      "wall_processes": 192,
+      "instruction_processes": 24,
+      "whole_process_ir_repeats": 1
+    },
+    "full": {
+      "seed": 20261027,
+      "blocks": 12,
+      "wall_seconds": 23.102,
+      "wall_processes": 576,
+      "instruction_processes": 48,
+      "whole_process_ir_repeats": 2
+    },
+    "confirmation": {
+      "seed": 20261102,
+      "blocks": 12,
+      "wall_seconds": 9.083,
+      "wall_processes": 576,
+      "instruction_processes": 0,
+      "whole_process_ir_repeats": 0
+    }
+  },
+  "results": [
+    {
+      "study": "official",
+      "case": "mac3-mono",
+      "previous": "stock",
+      "candidate": "vive",
+      "guest_instructions": {
+        "stock": [
+          {
+            "summary_ir": 55151713,
+            "totals_ir": 55151713
+          },
+          {
+            "summary_ir": 55167131,
+            "totals_ir": 55167131
+          }
+        ],
+        "vive": [
+          {
+            "summary_ir": 56988266,
+            "totals_ir": 56988266
+          },
+          {
+            "summary_ir": 56990667,
+            "totals_ir": 56990667
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.0331773690449475,
+      "paired_wall_q25_median_q75": [
+        [
+          0.8822311106972055,
+          0.8858997231494161,
+          0.8897984336553922
+        ],
+        [
+          0.8801889597984583,
+          0.8850291195161762,
+          0.889539607129989
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "stock": 13.332583,
+          "vive": 11.823652
+        },
+        {
+          "stock": 13.2594195,
+          "vive": 11.7605765
+        }
+      ],
+      "archived": {
+        "median_paired_wall_ratio": 0.880983,
+        "stock_Ir": 54989788,
+        "vive_Ir": 56865483
+      }
+    },
+    {
+      "study": "official",
+      "case": "mac3-stereo",
+      "previous": "stock",
+      "candidate": "vive",
+      "guest_instructions": {
+        "stock": [
+          {
+            "summary_ir": 82946672,
+            "totals_ir": 82946672
+          },
+          {
+            "summary_ir": 82948986,
+            "totals_ir": 82948986
+          }
+        ],
+        "vive": [
+          {
+            "summary_ir": 86621716,
+            "totals_ir": 86621716
+          },
+          {
+            "summary_ir": 86648729,
+            "totals_ir": 86648729
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.0444543702283033,
+      "paired_wall_q25_median_q75": [
+        [
+          0.8145655516141431,
+          0.8162779402181228,
+          0.8199786061486545
+        ],
+        [
+          0.8123933975090131,
+          0.8169078184459642,
+          0.8186903398179762
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "stock": 17.5470965,
+          "vive": 14.334941
+        },
+        {
+          "stock": 17.52698,
+          "vive": 14.281682
+        }
+      ],
+      "archived": {
+        "median_paired_wall_ratio": 0.811708,
+        "stock_Ir": 83030005,
+        "vive_Ir": 86734859
+      }
+    },
+    {
+      "study": "official",
+      "case": "mac6-mono",
+      "previous": "stock",
+      "candidate": "vive",
+      "guest_instructions": {
+        "stock": [
+          {
+            "summary_ir": 51378718,
+            "totals_ir": 51378718
+          },
+          {
+            "summary_ir": 51369619,
+            "totals_ir": 51369619
+          }
+        ],
+        "vive": [
+          {
+            "summary_ir": 52876545,
+            "totals_ir": 52876545
+          },
+          {
+            "summary_ir": 52872558,
+            "totals_ir": 52872558
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.029205007960372,
+      "paired_wall_q25_median_q75": [
+        [
+          0.9713799315268482,
+          0.97474615346315,
+          0.98158569497408
+        ],
+        [
+          0.970083323686461,
+          0.9732576944545589,
+          0.9785952858879873
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "stock": 12.875604,
+          "vive": 12.572672
+        },
+        {
+          "stock": 12.9029385,
+          "vive": 12.51798
+        }
+      ],
+      "archived": {
+        "median_paired_wall_ratio": 0.965857,
+        "stock_Ir": 51196726,
+        "vive_Ir": 52712328
+      }
+    },
+    {
+      "study": "official",
+      "case": "mac6-stereo",
+      "previous": "stock",
+      "candidate": "vive",
+      "guest_instructions": {
+        "stock": [
+          {
+            "summary_ir": 75600246,
+            "totals_ir": 75600246
+          },
+          {
+            "summary_ir": 75599779,
+            "totals_ir": 75599779
+          }
+        ],
+        "vive": [
+          {
+            "summary_ir": 78576197,
+            "totals_ir": 78576197
+          },
+          {
+            "summary_ir": 78583850,
+            "totals_ir": 78583850
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.0394181284030872,
+      "paired_wall_q25_median_q75": [
+        [
+          0.9530845412219777,
+          0.9571110004958046,
+          0.9610030388887705
+        ],
+        [
+          0.9514825819432121,
+          0.9553873692683208,
+          0.9588923002811605
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "stock": 16.8406155,
+          "vive": 16.095903
+        },
+        {
+          "stock": 16.8442005,
+          "vive": 16.0682425
+        }
+      ],
+      "archived": {
+        "median_paired_wall_ratio": 0.951471,
+        "stock_Ir": 75664611,
+        "vive_Ir": 78657775
+      }
+    },
+    {
+      "study": "git",
+      "case": "mac3-mono",
+      "previous": "stock",
+      "candidate": "vive",
+      "guest_instructions": {
+        "stock": [
+          {
+            "summary_ir": 55147077,
+            "totals_ir": 55147077
+          },
+          {
+            "summary_ir": 55145069,
+            "totals_ir": 55145069
+          }
+        ],
+        "vive": [
+          {
+            "summary_ir": 57157175,
+            "totals_ir": 57157175
+          },
+          {
+            "summary_ir": 57158209,
+            "totals_ir": 57158209
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.0364780099573,
+      "paired_wall_q25_median_q75": [
+        [
+          0.8911969308994572,
+          0.8930242736294074,
+          0.8969302922649026
+        ],
+        [
+          0.8845224552882747,
+          0.8882084007897222,
+          0.8940928801035388
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "stock": 13.2859995,
+          "vive": 11.8676785
+        },
+        {
+          "stock": 13.2873195,
+          "vive": 11.809125
+        }
+      ],
+      "archived": {
+        "median_paired_wall_ratio": 0.876126,
+        "stock_Ir": 55015239,
+        "vive_Ir": 56427986
+      }
+    },
+    {
+      "study": "git",
+      "case": "mac3-stereo",
+      "previous": "stock",
+      "candidate": "vive",
+      "guest_instructions": {
+        "stock": [
+          {
+            "summary_ir": 82932948,
+            "totals_ir": 82932948
+          },
+          {
+            "summary_ir": 82933833,
+            "totals_ir": 82933833
+          }
+        ],
+        "vive": [
+          {
+            "summary_ir": 86946274,
+            "totals_ir": 86946274
+          },
+          {
+            "summary_ir": 86958346,
+            "totals_ir": 86958346
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.048459606869684,
+      "paired_wall_q25_median_q75": [
+        [
+          0.8148088678099891,
+          0.8190223041311991,
+          0.8204300908302599
+        ],
+        [
+          0.8181608788371835,
+          0.8230993602656478,
+          0.8258922777106759
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "stock": 17.5948365,
+          "vive": 14.3945165
+        },
+        {
+          "stock": 17.509052,
+          "vive": 14.388242
+        }
+      ],
+      "archived": {
+        "median_paired_wall_ratio": 0.813789,
+        "stock_Ir": 83034902,
+        "vive_Ir": 85828734
+      }
+    },
+    {
+      "study": "git",
+      "case": "mac6-mono",
+      "previous": "stock",
+      "candidate": "vive",
+      "guest_instructions": {
+        "stock": [
+          {
+            "summary_ir": 51384499,
+            "totals_ir": 51384499
+          },
+          {
+            "summary_ir": 51359323,
+            "totals_ir": 51359323
+          }
+        ],
+        "vive": [
+          {
+            "summary_ir": 52617802,
+            "totals_ir": 52617802
+          },
+          {
+            "summary_ir": 52631522,
+            "totals_ir": 52631522
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.0243859139287226,
+      "paired_wall_q25_median_q75": [
+        [
+          0.9702122852880186,
+          0.9720998773428,
+          0.9780690317903524
+        ],
+        [
+          0.9712261877420606,
+          0.9747433053656362,
+          0.9831870885987185
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "stock": 12.8678585,
+          "vive": 12.5655975
+        },
+        {
+          "stock": 12.8501695,
+          "vive": 12.5273235
+        }
+      ],
+      "archived": {
+        "median_paired_wall_ratio": 0.96249,
+        "stock_Ir": 51239649,
+        "vive_Ir": 50740835
+      }
+    },
+    {
+      "study": "git",
+      "case": "mac6-stereo",
+      "previous": "stock",
+      "candidate": "vive",
+      "guest_instructions": {
+        "stock": [
+          {
+            "summary_ir": 75599917,
+            "totals_ir": 75599917
+          },
+          {
+            "summary_ir": 75600343,
+            "totals_ir": 75600343
+          }
+        ],
+        "vive": [
+          {
+            "summary_ir": 78100712,
+            "totals_ir": 78100712
+          },
+          {
+            "summary_ir": 78100664,
+            "totals_ir": 78100664
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.0330761071442602,
+      "paired_wall_q25_median_q75": [
+        [
+          0.9520430870013128,
+          0.9564193718548856,
+          0.9619116879401708
+        ],
+        [
+          0.955220460549532,
+          0.9587860911530639,
+          0.9622688945804619
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "stock": 16.8582185,
+          "vive": 16.1524965
+        },
+        {
+          "stock": 16.8563225,
+          "vive": 16.1387225
+        }
+      ],
+      "archived": {
+        "median_paired_wall_ratio": 0.947302,
+        "stock_Ir": 75677850,
+        "vive_Ir": 74689835
+      }
+    },
+    {
+      "study": "unification",
+      "case": "mac3-mono",
+      "previous": "before",
+      "candidate": "after",
+      "guest_instructions": {
+        "before": [
+          {
+            "summary_ir": 56995649,
+            "totals_ir": 56995649
+          },
+          {
+            "summary_ir": 56998403,
+            "totals_ir": 56998403
+          }
+        ],
+        "after": [
+          {
+            "summary_ir": 56984829,
+            "totals_ir": 56984829
+          },
+          {
+            "summary_ir": 56979525,
+            "totals_ir": 56979525
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 0.9997394776352015,
+      "paired_wall_q25_median_q75": [
+        [
+          0.9905454362297178,
+          0.9987117553115699,
+          1.001176458868024
+        ],
+        [
+          0.9952177618662309,
+          0.9996265721631472,
+          1.0018939754576417
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "before": 11.8214165,
+          "after": 11.806597
+        },
+        {
+          "before": 11.7679,
+          "after": 11.7840575
+        }
+      ]
+    },
+    {
+      "study": "unification",
+      "case": "mac3-stereo",
+      "previous": "before",
+      "candidate": "after",
+      "guest_instructions": {
+        "before": [
+          {
+            "summary_ir": 86648186,
+            "totals_ir": 86648186
+          },
+          {
+            "summary_ir": 86619285,
+            "totals_ir": 86619285
+          }
+        ],
+        "after": [
+          {
+            "summary_ir": 86644498,
+            "totals_ir": 86644498
+          },
+          {
+            "summary_ir": 86633138,
+            "totals_ir": 86633138
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 1.0000586665225812,
+      "paired_wall_q25_median_q75": [
+        [
+          0.9914982486126429,
+          0.9972409290733837,
+          1.0077265453290336
+        ],
+        [
+          0.9953225540786059,
+          0.9982615263492952,
+          0.9996994392894203
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "before": 14.3318915,
+          "after": 14.3045375
+        },
+        {
+          "before": 14.2932185,
+          "after": 14.2874715
+        }
+      ]
+    },
+    {
+      "study": "unification",
+      "case": "mac6-mono",
+      "previous": "before",
+      "candidate": "after",
+      "guest_instructions": {
+        "before": [
+          {
+            "summary_ir": 52878733,
+            "totals_ir": 52878733
+          },
+          {
+            "summary_ir": 52877861,
+            "totals_ir": 52877861
+          }
+        ],
+        "after": [
+          {
+            "summary_ir": 52867747,
+            "totals_ir": 52867747
+          },
+          {
+            "summary_ir": 52865584,
+            "totals_ir": 52865584
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 0.9997800326285092,
+      "paired_wall_q25_median_q75": [
+        [
+          0.9995521438961874,
+          1.0031978363313416,
+          1.0071419470297476
+        ],
+        [
+          0.9949144733892554,
+          0.9997111423581497,
+          1.0067596901119444
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "before": 12.526246,
+          "after": 12.5489145
+        },
+        {
+          "before": 12.51718,
+          "after": 12.490434
+        }
+      ]
+    },
+    {
+      "study": "unification",
+      "case": "mac6-stereo",
+      "previous": "before",
+      "candidate": "after",
+      "guest_instructions": {
+        "before": [
+          {
+            "summary_ir": 78578444,
+            "totals_ir": 78578444
+          },
+          {
+            "summary_ir": 78576830,
+            "totals_ir": 78576830
+          }
+        ],
+        "after": [
+          {
+            "summary_ir": 78566873,
+            "totals_ir": 78566873
+          },
+          {
+            "summary_ir": 78564764,
+            "totals_ir": 78564764
+          }
+        ]
+      },
+      "candidate_over_previous_ir": 0.9998495946117596,
+      "paired_wall_q25_median_q75": [
+        [
+          0.9973510094220159,
+          1.0012785834857498,
+          1.0066217256262773
+        ],
+        [
+          0.9903814372892616,
+          0.9962533254736838,
+          1.0021347972345853
+        ]
+      ],
+      "median_wall_ms": [
+        {
+          "before": 16.1202485,
+          "after": 16.141493
+        },
+        {
+          "before": 16.117583,
+          "after": 16.1048155
+        }
+      ]
+    }
+  ],
+  "symbolized_stereo": {
+    "method": "Each ffmpeg_g executable had a byte-identical .text section to its stripped measured program and decoded all PCM bytes under the same single-CPU affinity. The values below are inclusive Callgrind Ir in that separately instrumented command.",
+    "inclusive_ir": {
+      "git-stock-mac3-stereo": {
+        "mace_decode_frame": 55509033
+      },
+      "git-stock-mac6-stereo": {
+        "mace_decode_frame": 48211841
+      },
+      "git-vive-mac3-stereo": {
+        "mace_decode_frame": 59516306
+      },
+      "git-vive-mac6-stereo": {
+        "mace_decode_frame": 50726357
+      },
+      "official-stock-mac3-stereo": {
+        "mace_decode_frame": 55509033
+      },
+      "official-stock-mac6-stereo": {
+        "mace_decode_frame": 48207612
+      },
+      "official-vive-mac3-stereo": {
+        "mace_decode_frame": 59185195,
+        "vive_mace_plane": 57431557
+      },
+      "official-vive-mac6-stereo": {
+        "mace_decode_frame": 51206132,
+        "vive_mace_plane": 49441367
+      }
+    }
+  },
+  "historical_difference": "The current reconstruction of the original embedded provider produced an 8,456-byte registered mace.o. The archived result recorded 8,320 bytes. The historical embedded MACE6 command had slightly fewer instructions than stock. The reconstructed embedded MACE6 command has more. The original signed binary was not present in the public source tree."
+}

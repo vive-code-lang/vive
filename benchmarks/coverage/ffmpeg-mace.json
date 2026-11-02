@@ -1,0 +1,34 @@
+[
+  {
+    "id": "ffmpeg-mace-command",
+    "source": "benchmarks/studies/ffmpeg/mace/replay.py",
+    "title": "Full registered QuickTime MACE3 and MACE6 movie decodes",
+    "metrics": [
+      "whole_command_wall_ns",
+      "whole_process_guest_instructions",
+      "paired_elapsed_ratio",
+      "complete_pcm_bytes",
+      "registered_mace_object_bytes"
+    ],
+    "evidence": [
+      "72bdbabfcbe80dfa239905e5a0ba531c8eae0b88:ports/ffmpeg/mace/qualification.json",
+      "72bdbabfcbe80dfa239905e5a0ba531c8eae0b88:ports/ffmpeg/mace/bench.py",
+      "benchmarks/studies/ffmpeg/mace/study.json",
+      "benchmarks/studies/ffmpeg/mace/results/xeon-8573c.json"
+    ],
+    "cases": [
+      "mace3-plane-1",
+      "mace3-plane-2",
+      "mace6-plane-1",
+      "mace6-plane-2"
+    ],
+    "scope": "Four complete upstream FATE movies cross the registered MACE3/MACE6 mono and stereo decoders in FFmpeg 8.1.1. Each run verifies all signed PCM output against the upstream FATE reference. The original release archive and Git translation-unit builds each compare upstream stock to the historical checked provider. A third pair links the same release objects to pre- and post-unification issuers of the frozen checked source. Wall time covers process startup, all decoder packets, resampling and delivery of complete stdout PCM. Whole-process Callgrind collects Ir. The full replay also checks upstream FATE, packet and retained-frame lifetimes on both original SDK origins. The four native packet cases independently compare Clang C++ and Rust on the final 97-byte packet.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/mace/replay.py"
+      ]
+    }
+  }
+]
