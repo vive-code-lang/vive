@@ -2528,15 +2528,18 @@
       "benchmarks/studies/ffmpeg/reservation_products/video/vp56-vector/study.json",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-original-instructions.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-public-instructions.json.gz",
-      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-native-capture.json"
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-native-capture.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp56-vector/instruction-windows.json.gz"
     ],
-    "scope": "Six original films contribute six packets each. The archival prior, caller-local and external programs run separately from stock, repaired C, previous and the two public Core issuers. Each program returns the same complete active pixels and retained ownership.",
+    "scope": "Six original films contribute six packets each. The archival prior, caller-local and external programs run separately from stock, repaired C, previous and the two public Core issuers. Each program returns the same complete active pixels and retained ownership. An explicit --frames 36 selects the separate generic decoder window. The 36-frame source recording covers prior, caller-local and external on all six films.",
     "replay": {
       "cwd": ".",
       "argv": [
         "python3",
         "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
-        "instructions"
+        "instructions",
+        "--frames",
+        "6"
       ]
     }
   },
