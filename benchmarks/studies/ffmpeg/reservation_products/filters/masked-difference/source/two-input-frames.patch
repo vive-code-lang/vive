@@ -1,0 +1,176 @@
+--- a/ports/ffmpeg/avfilter/flow/framesync.h
++++ b/ports/ffmpeg/avfilter/flow/framesync.h
+@@ -3,27 +3,33 @@
+ #define VIVE_FFMPEG_FRAMESYNC_H
+ #include <vive_link_frames.h>
+ 
+-static inline bool ff_vive_framesync_render(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++typedef struct ViveFrameSyncEvent {
++    FFFrameSync *sync;
++    AVFrame **inputs;
++} ViveFrameSyncEvent;
+ 
+-static inline bool ff_vive_framesync_stamp(uint64_t sync, uint64_t dst)
++static inline bool ff_vive_framesync_render(uint64_t, uint64_t, uint64_t *);
++
++static inline bool ff_vive_framesync_pts(uint64_t event, uint64_t *pts)
+ {
+-    FFFrameSync *fs = (FFFrameSync *)(uintptr_t)sync;
+-    ((AVFrame *)(uintptr_t)dst)->pts = av_rescale_q(fs->pts, fs->time_base, fs->parent->outputs[0]->time_base);
++    FFFrameSync *fs = ((ViveFrameSyncEvent *)(uintptr_t)event)->sync;
++    *pts = (uint64_t)av_rescale_q(fs->pts, fs->time_base, fs->parent->outputs[0]->time_base);
+     return true;
+ }
+ 
+-typedef bool (*ViveFrameSyncEvent)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++typedef bool (*ViveFrameSyncRun)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ 
+-static inline int ff_vive_framesync_event(FFFrameSync *fs, ViveFrameSyncEvent event)
++static inline int ff_vive_framesync_event(FFFrameSync *fs, AVFrame **inputs, unsigned count,
++                                          ViveFrameSyncRun run)
+ {
+-    AVFrame *input[3];
++    ViveFrameSyncEvent event = { fs, inputs };
+     uint64_t status;
+-    for (int i = 0; i < 3; i++) {
+-        int ret = ff_framesync_get_frame(fs, i, &input[i], 0);
++    for (unsigned i = 0; i < count; i++) {
++        int ret = ff_framesync_get_frame(fs, i, &inputs[i], 0);
+         if (ret < 0)
+             return ret;
+     }
+-    return event((uintptr_t)fs, (uintptr_t)fs->parent->outputs[0], (uintptr_t)input[0], (uintptr_t)input[1],
+-                 (uintptr_t)input[2], fs->parent->is_disabled, &status) ? (int)(int64_t)status : AVERROR_BUG;
++    return run((uintptr_t)&event, (uintptr_t)fs->parent->outputs[0], (uintptr_t)inputs[0],
++               fs->parent->is_disabled, &status) ? (int)(int64_t)status : AVERROR_BUG;
+ }
+ #endif
+--- a/ports/ffmpeg/avfilter/flow/framesync_frame.vive
++++ b/ports/ffmpeg/avfilter/flow/framesync_frame.vive
+@@ -1,26 +1,32 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import link_frames.vive
+ 
+-private foreign trusted nounwind proc render c ff_vive_framesync_render in sync:word center:word left:word right:word dst:word code?:word ok = err = code
+-private foreign trusted nounwind proc timestamp c ff_vive_framesync_stamp in sync:word dst:word ok = err =
++private foreign trusted nounwind proc render c ff_vive_framesync_render in event:word dst:word code?:word ok = err = code
++private foreign trusted nounwind proc event_time c ff_vive_framesync_pts in event:word pts?:word ok = pts err =
+ 
+-# FFFrameSync keeps the three source frames live through this callback. Only
+-# the freshly cloned or allocated destination can be sent or dropped here.
+-proc framesync_frame in sync:word outlink:word center:word left:word right:word disabled:word status?:word ok sync outlink center left right disabled status err sync outlink center left right disabled
+-  locals out:LinkFrame held:ref<LinkFrame> field:ref<word> dst:word
+-  eq disabled 0 -> allocate clone
+-clone: call link_clone_borrowed center out status -> ready failed
+-allocate: call link_video_buffer outlink out status -> allocated failed
+-allocated: call link_copy_borrowed_properties out center status -> ready drop_out
+-ready: ref.local held out
++# FFFrameSync borrows the inputs for the duration of the event. Rendering
++# borrows the destination too, so it remains ours on both returns.
++private proc render_frame in event:word out:LinkFrame status?:word ok event out err event out status
++  locals held:ref<LinkFrame> field:ref<word> dst:word
++  ref.local held out
+   ref.field field held address
+   ref.word dst field
+   drop field
+   drop held
+-  eq disabled 0 -> rows dated
+-rows: call render sync center left right dst status -> dated drop_out
+-dated: call timestamp sync dst -> send send
+-send: call link_send_frame outlink out status ?
++  call render event dst status else failed
++  return ok
++failed: return err
++end
++
++proc framesync_frame in event:word outlink:word first:word disabled:word status?:word ok event outlink first disabled status err event outlink first disabled
++  locals out:LinkFrame pts?:word
++  call event_time event pts ?
++  eq disabled 0 -> allocate clone
++clone: call link_clone_borrowed first out status -> send failed
++allocate: call link_video_buffer outlink out status -> props failed
++props: call link_copy_borrowed_properties out first status -> rows drop_out
++rows: call render_frame event out status -> send drop_out
++send: call link_send_frame_at outlink out pts status ?
+   return ok
+ drop_out: call link_drop_frame out -> failed failed
+ failed: return ok
+--- a/ports/ffmpeg/avfilter/flow/link_frames.h
++++ b/ports/ffmpeg/avfilter/flow/link_frames.h
+@@ -66,6 +66,12 @@
+     return true;
+ }
+ 
++static inline bool ff_vive_link_send_at(uint64_t output, uint64_t address, uint64_t pts, uint64_t *code)
++{
++    ((AVFrame *)(uintptr_t)address)->pts = (int64_t)pts;
++    return ff_vive_link_send(output, address, code);
++}
++
+ static inline bool ff_vive_link_release(uint64_t address)
+ {
+     AVFrame *frame = (AVFrame *)(uintptr_t)address;
+@@ -80,6 +86,7 @@
+ bool ff_vive_link_clone(uint64_t, uint64_t *, uint64_t *);
+ bool ff_vive_link_copy_properties(uint64_t, uint64_t, uint64_t *);
+ bool ff_vive_link_send(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_send_at(uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool ff_vive_link_release(uint64_t);
+ #endif
+ #endif
+--- a/ports/ffmpeg/avfilter/flow/link_frames.vive
++++ b/ports/ffmpeg/avfilter/flow/link_frames.vive
+@@ -12,6 +12,7 @@
+ private foreign trusted nounwind proc clone_frame c ff_vive_link_clone in source:word address?:word code?:word ok = address err = code
+ private foreign trusted nounwind proc copy_props c ff_vive_link_copy_properties in dst:word src:word code?:word ok = err = code
+ private foreign trusted nounwind proc send c ff_vive_link_send in output:word address:word code?:word ok = code err =
++private foreign trusted nounwind proc send_at c ff_vive_link_send_at in output:word address:word pts:word code?:word ok = code err =
+ private foreign trusted nounwind proc release c ff_vive_link_release in address:word ok = err =
+ 
+ # filter_frame receives ownership of an existing AVFrame from FFmpeg.
+@@ -93,6 +94,13 @@
+   return ok
+ end
+ 
++proc link_send_frame_at in output:word frame:LinkFrame pts:word code?:word ok output pts code err output pts
++  locals raw:word
++  unpack frame raw
++  call send_at output raw pts code ?
++  return ok
++end
++
+ proc link_drop_frame in frame:LinkFrame ok - err -
+   locals raw:word
+   unpack frame raw
+--- a/ports/ffmpeg/avfilter/flow/three_rows.h
++++ b/ports/ffmpeg/avfilter/flow/three_rows.h
+@@ -25,22 +25,22 @@
+                         ff_vive_row_address(&rows->third[p], y), dst, bytes);
+ }
+ 
+-static inline bool ff_vive_three_input_rows(FFFrameSync *fs, uint64_t base, uint64_t second,
+-                                            uint64_t third, uint64_t dst, const int *widths,
+-                                            const int *heights, int planes, int mask,
+-                                            ViveThreeRow render, uint64_t *code)
++static inline bool ff_vive_three_input_rows(ViveFrameSyncEvent *event, uint64_t dst,
++                                            const int *widths, const int *heights, int planes,
++                                            int mask, ViveThreeRow render, uint64_t *code)
+ {
++    FFFrameSync *fs = event->sync;
+     ViveThreeRows rows = { .state = fs->opaque, .mask = mask, .render = render };
+     for (int p = 0; p < planes; p++) {
+         if (!(mask & (1 << p)))
+             continue;
+-        if (!ff_vive_project_plane(&rows.second[p], (AVFrame *)(uintptr_t)second, p, widths[p], heights[p], false) ||
+-            !ff_vive_project_plane(&rows.third[p], (AVFrame *)(uintptr_t)third, p, widths[p], heights[p], false)) {
++        if (!ff_vive_project_plane(&rows.second[p], event->inputs[1], p, widths[p], heights[p], false) ||
++            !ff_vive_project_plane(&rows.third[p], event->inputs[2], p, widths[p], heights[p], false)) {
+             *code = (int64_t)AVERROR_INVALIDDATA;
+             return false;
+         }
+     }
+-    int ret = ff_vive_apply_video_rows(fs->parent, (AVFrame *)(uintptr_t)base, (AVFrame *)(uintptr_t)dst,
++    int ret = ff_vive_apply_video_rows(fs->parent, event->inputs[0], (AVFrame *)(uintptr_t)dst,
+                                        widths, heights, planes, &rows, ff_vive_three_row, vive_u32_work_partition);
+     if (ret < 0) {
+         *code = (int64_t)ret;

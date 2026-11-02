@@ -1,0 +1,221 @@
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedclamp/build.py
+@@ -0,0 +1,7 @@
++"""Build the checked three-input video clamp."""
++from pathlib import Path
++from avfilter.flow.video import framesync_rows_library
++
++def library(out, native, cc, runtime):
++    source = Path(__file__).with_name('pixels.vive')
++    return framesync_rows_library(out, native, cc, runtime, source, (), ('clamp_row',))
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedclamp/ffmpeg.patch
+@@ -0,0 +1,53 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-maskedclamp use checked three-input clamp rows [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_maskedclamp"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_maskedclamp && { require libvive_maskedclamp maskedclamp_vive.h vive_clamp_row -lvive_maskedclamp;
+++                                 avfilter_extralibs="$avfilter_extralibs libvive_maskedclamp_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/vf_maskedclamp.c
+++++ b/libavfilter/vf_maskedclamp.c
++@@ -82,6 +82,7 @@
++     AV_PIX_FMT_NONE
++ };
++ 
+++#if !CONFIG_LIBVIVE_MASKEDCLAMP
++ static void maskedclamp_row(const MaskedClampContext *s, const uint8_t *base, uint8_t *dst,
++                             const uint8_t *dark, const uint8_t *bright, int w, int under, int over);
++ 
++@@ -208,6 +209,10 @@
++     }
++ }
++ 
+++#else
+++#include <maskedclamp_adapter.h>
+++#endif
+++
++ static int config_input(AVFilterLink *inlink)
++ {
++     AVFilterContext *ctx = inlink->dst;
++@@ -231,6 +236,7 @@
++     s->undershoot = FFMIN(s->undershoot, (1 << s->depth) - 1);
++     s->overshoot = FFMIN(s->overshoot, (1 << s->depth) - 1);
++ 
+++#if !CONFIG_LIBVIVE_MASKEDCLAMP
++     if (s->depth <= 8)
++         s->dsp.maskedclamp = maskedclamp8;
++     else
++@@ -240,6 +246,7 @@
++     ff_maskedclamp_init_x86(&s->dsp, s->depth);
++ #endif
++ 
+++#endif
++     return 0;
++ }
++ 
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedclamp/maskedclamp_adapter.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MASKEDCLAMP_BODY
++#define VIVE_MASKEDCLAMP_BODY <maskedclamp_vive.h>
++#endif
++#include VIVE_MASKEDCLAMP_BODY
++#include <vive_three_rows.h>
++
++static bool clamp_row(const void *state, const uint8_t *base, const uint8_t *dark,
++                      const uint8_t *bright, uint8_t *dst, uint64_t bytes)
++{
++    const MaskedClampContext *s = state;
++    uint64_t limits = ((uint64_t)s->undershoot << 16) | s->overshoot;
++    return vive_clamp_row(base, bytes, dark, bytes, bright, bytes, dst, bytes,
++                          s->depth <= 8 ? 1 : 2, HAVE_BIGENDIAN, limits);
++}
++
++static inline bool ff_vive_framesync_render(uint64_t sync, uint64_t base, uint64_t dark,
++                                            uint64_t bright, uint64_t dst, uint64_t *code)
++{
++    FFFrameSync *fs = (FFFrameSync *)(uintptr_t)sync;
++    const MaskedClampContext *s = fs->opaque;
++    return ff_vive_three_input_rows(fs, base, dark, bright, dst, s->linesize, s->height,
++                                    s->nb_planes, s->planes, clamp_row, code);
++}
++
++static int process_frame(FFFrameSync *fs)
++{
++    return ff_vive_framesync_event(fs, vive_framesync_frame);
++}
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedclamp/maskedclamp_vive.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MASKEDCLAMP_H
++#define VIVE_MASKEDCLAMP_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_clamp_row(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                    uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_framesync.h>
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedclamp/native.patch
+@@ -0,0 +1,105 @@
++--- a/libavfilter/vf_maskedclamp.c
+++++ b/libavfilter/vf_maskedclamp.c
++@@ -19,6 +19,7 @@
++  */
++ 
++ #include "libavutil/imgutils.h"
+++#include "libavutil/intreadwrite.h"
++ #include "libavutil/pixdesc.h"
++ #include "libavutil/opt.h"
++ #include "avfilter.h"
++@@ -81,6 +82,9 @@
++     AV_PIX_FMT_NONE
++ };
++ 
+++static void maskedclamp_row(const MaskedClampContext *s, const uint8_t *base, uint8_t *dst,
+++                            const uint8_t *dark, const uint8_t *bright, int w, int under, int over);
+++
++ static int maskedclamp_slice(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     MaskedClampContext *s = ctx->priv;
++@@ -111,7 +115,7 @@
++         }
++ 
++         for (y = slice_start; y < slice_end; y++) {
++-            s->dsp.maskedclamp(bsrc, dst, darksrc, brightsrc, w, undershoot, overshoot);
+++            maskedclamp_row(s, bsrc, dst, darksrc, brightsrc, w, undershoot, overshoot);
++ 
++             dst  += dlinesize;
++             bsrc += blinesize;
++@@ -146,7 +150,11 @@
++         out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
++         if (!out)
++             return AVERROR(ENOMEM);
++-        av_frame_copy_props(out, base);
+++        ret = av_frame_copy_props(out, base);
+++        if (ret < 0) {
+++            av_frame_free(&out);
+++            return ret;
+++        }
++ 
++         td.b = base;
++         td.o = dark;
++@@ -161,24 +169,44 @@
++     return ff_filter_frame(outlink, out);
++ }
++ 
++-#define MASKEDCLAMP(type, name)                                                   \
++-static void maskedclamp##name(const uint8_t *bbsrc, uint8_t *ddst,                \
++-                              const uint8_t *ddarksrc, const uint8_t *bbrightsrc, \
++-                              int w, int undershoot, int overshoot)               \
++-{                                                                                 \
++-    const type *bsrc = (const type *)bbsrc;                                       \
++-    const type *darksrc = (const type *)ddarksrc;                                 \
++-    const type *brightsrc = (const type *)bbrightsrc;                             \
++-    type *dst = (type *)ddst;                                                     \
++-                                                                                  \
++-    for (int x = 0; x < w; x++) {                                                 \
++-        dst[x] = FFMAX(bsrc[x], darksrc[x] - undershoot);                         \
++-        dst[x] = FFMIN(dst[x], brightsrc[x] + overshoot);                         \
++-    }                                                                             \
++-}
++-
++-MASKEDCLAMP(uint8_t, 8)
++-MASKEDCLAMP(uint16_t, 16)
+++static inline uint8_t read8(const uint8_t *p) { return *p; }
+++static inline void write8(uint8_t *p, unsigned v) { *p = v; }
+++
+++#define MASKEDCLAMP(name, step, read, write)                            \
+++static void maskedclamp##name(const uint8_t *base, uint8_t *dst,         \
+++                              const uint8_t *dark, const uint8_t *bright,\
+++                              int w, int under, int over)               \
+++{                                                                      \
+++    for (int x = 0; x < w; x++) {                                       \
+++        size_t i = (size_t)x * (step);                                  \
+++        int v = FFMAX((int)read(base + i), (int)read(dark + i) - under); \
+++        write(dst + i, FFMIN(v, (int)read(bright + i) + over));         \
+++    }                                                                  \
+++}
+++
+++MASKEDCLAMP(8,  1, read8,   write8)
+++MASKEDCLAMP(16, 2, AV_RN16, AV_WN16)
+++
+++static void maskedclamp_row(const MaskedClampContext *s, const uint8_t *base, uint8_t *dst,
+++                            const uint8_t *dark, const uint8_t *bright, int w, int under, int over)
+++{
+++    int step = s->depth <= 8 ? 1 : 2;
+++    void (*scalar)(const uint8_t *, uint8_t *, const uint8_t *, const uint8_t *, int, int, int) =
+++        step == 1 ? maskedclamp8 : maskedclamp16;
+++    /* The x86 kernels load a complete 16-byte group and use aligned stores. */
+++    int full = 0;
+++    if (s->dsp.maskedclamp != scalar && !((uintptr_t)dst & 15)) {
+++        full = w & ~(16 / step - 1);
+++        if (full) {
+++            int limit = step == 1 ? UINT8_MAX : UINT16_MAX;
+++            s->dsp.maskedclamp(base, dst, dark, bright, full, FFMIN(under, limit), FFMIN(over, limit));
+++        }
+++    }
+++    if (full < w) {
+++        size_t off = (size_t)full * step;
+++        scalar(base + off, dst + off, dark + off, bright + off, w - full, under, over);
+++    }
+++}
++ 
++ static int config_input(AVFilterLink *inlink)
++ {

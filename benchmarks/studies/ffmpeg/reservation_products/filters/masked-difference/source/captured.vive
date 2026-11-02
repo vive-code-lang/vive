@@ -1,0 +1,82 @@
+import storage
+
+private proc transform in x:word y:word context:word ok = err =
+  eq y 13 else apply
+  return err
+apply: add x x y
+  add x x context
+  set context 0
+  return ok
+end
+
+map mixed zip u8 u16be to u16le transform with word
+
+private proc wrapped_less in x:word y:word ok = err =
+  locals delta:word
+  sub delta x y
+  select.lt x delta 300 7 11
+  return ok
+end
+
+map compare_wide zip u8 u8 to u8 wrapped_less
+
+private proc scale in x:word y:word ok = err =
+  mul x x y
+  shr x x 2
+  return ok
+end
+
+map scale_bytes zip u8 u8 to u8 scale
+map scale_mixed zip u8 u16be to u16le scale
+
+private proc observed in x:word y:word ok = err =
+  locals a:f32 b:f32 comparison:word
+  fp.from_bits a x ?
+  fp.from_bits b y ?
+  fp.lt comparison a b
+  set x 17
+  return ok
+end
+
+map ignored zip u32le u32le to u32le observed
+
+private proc fragile in x:word y:word ok = err =
+  locals held:owner
+  eq y 13 -> refuse check
+refuse: set x 88
+  return err
+check: eq y 17 -> die sum
+die: owner.new held 1 else refuse
+  fault
+sum: add x x y
+  return ok
+end
+
+private map fallible zip u8 u8 to u8 fragile
+
+proc report in left:bytes right:bytes dst:mutbytes out?:word ok = out err =
+  locals written?:word
+  call fallible left right dst written else refused
+  set out 1
+  return ok
+refused: set out 2
+  return ok
+end
+
+private proc select_capture in x:word y:word capture:word ok = err =
+  select.lt x x y capture x
+  return ok
+end
+
+map captured_value zip u8 u8 to u8 select_capture with word
+
+private proc compare_capture in x:word y:word capture:word ok = err =
+  locals input:f32 limit:f32 less:word
+  fp.from_bits input x ?
+  fp.from_bits limit capture ?
+  fp.lt less input limit
+  select.eq x less 1 x y
+  return ok
+end
+
+map captured_float zip u32le u32le to u32le compare_capture with word

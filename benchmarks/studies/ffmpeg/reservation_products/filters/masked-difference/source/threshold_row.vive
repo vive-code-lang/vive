@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private proc absolute_pixel in src:word ref:word cutoff:word ok = err =
+  locals up:word down:word distance:word
+  sub up src ref
+  sub down ref src
+  select.lt distance src ref down up
+  select.lt src cutoff distance ref src
+  return ok
+end
+
+private proc difference_pixel in src:word ref:word cutoff:word ok = err =
+  locals lower:word
+  sub lower ref cutoff
+  select.lt lower ref cutoff 0 lower
+  select.lt src src lower src lower
+  return ok
+end
+
+private map abs8 zip u8 u8 to u8 absolute_pixel with word
+private map abs16le zip u16le u16le to u16le absolute_pixel with word
+private map abs16be zip u16be u16be to u16be absolute_pixel with word
+private map diff8 zip u8 u8 to u8 difference_pixel with word
+private map diff16le zip u16le u16le to u16le difference_pixel with word
+private map diff16be zip u16be u16be to u16be difference_pixel with word
+
+proc threshold_row in src:bytes ref:bytes dst:mutbytes step:word big:word mode:word cutoff:word ok = err =
+  locals written?:word
+  eq step 1 -> byte wide
+byte: eq mode 0 -> byte_abs byte_diff
+byte_abs: call abs8 src ref dst cutoff written ?
+  return ok
+byte_diff: call diff8 src ref dst cutoff written ?
+  return ok
+wide: eq big 0 -> little network
+little: eq mode 0 -> little_abs little_diff
+little_abs: call abs16le src ref dst cutoff written ?
+  return ok
+little_diff: call diff16le src ref dst cutoff written ?
+  return ok
+network: eq mode 0 -> network_abs network_diff
+network_abs: call abs16be src ref dst cutoff written ?
+  return ok
+network_diff: call diff16be src ref dst cutoff written ?
+  return ok
+end

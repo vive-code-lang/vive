@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# First apply the dark lower bound, then the bright upper bound. The upper
+# bound wins if the input bounds cross, as in FFmpeg's two ordered clamps.
+private proc clamp_pixel in base:word dark:word bright:word limits:word ok = err =
+  locals under:word over:word low:word high:word
+  shr under limits 16
+  and over limits 65535
+  sub low dark under
+  select.lt low dark under 0 low
+  select.lt base base low low base
+  add high bright over
+  select.lt base high base high base
+  return ok
+end
+
+private map clamp8 zip u8 u8 u8 to u8 clamp_pixel with word
+private map clamp16le zip u16le u16le u16le to u16le clamp_pixel with word
+private map clamp16be zip u16be u16be u16be to u16be clamp_pixel with word
+
+proc clamp_row in base:bytes dark:bytes bright:bytes dst:mutbytes step:word big:word limits:word ok = err =
+  locals written?:word
+  eq step 1 -> byte wide
+byte: call clamp8 base dark bright dst limits written ?
+  return ok
+wide: eq big 0 -> little network
+little: call clamp16le base dark bright dst limits written ?
+  return ok
+network: call clamp16be base dark bright dst limits written ?
+  return ok
+end

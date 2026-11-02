@@ -1,0 +1,216 @@
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedthreshold/build.py
+@@ -0,0 +1,7 @@
++"""Build the two-input video threshold filter."""
++from pathlib import Path
++from avfilter.flow.video import framesync_rows_library
++
++def library(out, native, cc, runtime):
++    source = Path(__file__).with_name('pixels.vive')
++    return framesync_rows_library(out, native, cc, runtime, source, (), ('threshold_row',))
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedthreshold/ffmpeg.patch
+@@ -0,0 +1,64 @@
++--- a/configure
+++++ b/configure
++@@ -180,2 +180,3 @@
++   --disable-filter=NAME    disable filter NAME
+++  --enable-libvive-maskedthreshold use checked two-input video threshold [no]
++   --disable-filters        disable all filters
++@@ -2198,2 +2199,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_maskedthreshold"
++ 
++@@ -7022,2 +7025,4 @@
++ enabled appkit       && check_apple_framework AppKit
+++enabled libvive_maskedthreshold && { require libvive_maskedthreshold maskedthreshold_vive.h vive_threshold_row -lvive_maskedthreshold;
+++                                     avfilter_extralibs="$avfilter_extralibs libvive_maskedthreshold_extralibs"; }
++ enabled audiotoolbox && check_apple_framework AudioToolbox
++--- a/libavfilter/vf_maskedthreshold.c
+++++ b/libavfilter/vf_maskedthreshold.c
++@@ -82,6 +82,7 @@
++     AV_PIX_FMT_NONE
++ };
++ 
+++#if !CONFIG_LIBVIVE_MASKEDTHRESHOLD
++ static void threshold8_diff(const uint8_t *src, const uint8_t *ref, uint8_t *dst, int threshold, int w)
++ {
++     for (int x = 0; x < w; x++)
++@@ -111,6 +112,8 @@
++         AV_WN16(dst + (size_t)x * 2, FFABS(a - b) <= threshold ? a : b);
++     }
++ }
+++
+++#endif
++ 
++ static int config_input(AVFilterLink *inlink)
++ {
++@@ -133,14 +136,19 @@
++ 
++     s->depth = desc->comp[0].depth;
++ 
+++#if !CONFIG_LIBVIVE_MASKEDTHRESHOLD
++     if (desc->comp[0].depth == 8)
++         s->maskedthreshold = s->mode ? threshold8_diff : threshold8_abs;
++     else
++         s->maskedthreshold = s->mode ? threshold16_diff : threshold16_abs;
++ 
+++#endif
++     return 0;
++ }
++ 
+++#if CONFIG_LIBVIVE_MASKEDTHRESHOLD
+++#include <maskedthreshold_adapter.h>
+++#else
++ static int threshold_slice(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     MaskedThresholdContext *s = ctx->priv;
++@@ -216,6 +224,8 @@
++ 
++     return ff_filter_frame(outlink, out);
++ }
+++
+++#endif
++ 
++ static int config_output(AVFilterLink *outlink)
++ {
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedthreshold/maskedthreshold_adapter.h
+@@ -0,0 +1,54 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MASKEDTHRESHOLD_BODY
++#define VIVE_MASKEDTHRESHOLD_BODY <maskedthreshold_vive.h>
++#endif
++#include VIVE_MASKEDTHRESHOLD_BODY
++#define VIVE_PLANE_ROWS vive_byte_rows_within
++#define VIVE_PLANE_ROWS_LOCAL
++#include <vive_video_rows.h>
++
++typedef struct ThresholdRows {
++    const MaskedThresholdContext *filter;
++    VivePlaneView source[4];
++} ThresholdRows;
++
++static bool threshold_row(const void *state, int p, const VivePlaneView *reference,
++                          uint64_t y, uint8_t *dst, uint64_t bytes)
++{
++    const ThresholdRows *rows = state;
++    const MaskedThresholdContext *s = rows->filter;
++    const uint8_t *ref = ff_vive_row_address(reference, y);
++    if (!(s->planes & (1 << p)))
++        return vive_byte_copy_into(ref, bytes, dst, bytes);
++    const uint8_t *src = ff_vive_row_address(&rows->source[p], y);
++    return vive_threshold_row(src, bytes, ref, bytes, dst, bytes, (s->depth + 7) / 8,
++                              HAVE_BIGENDIAN, s->mode, s->threshold);
++}
++
++static inline bool ff_vive_framesync_render(uint64_t address, uint64_t out, uint64_t *code)
++{
++    ViveFrameSyncEvent *event = (ViveFrameSyncEvent *)(uintptr_t)address;
++    const MaskedThresholdContext *s = event->sync->opaque;
++    ThresholdRows rows = { .filter = s };
++    for (int p = 0; p < s->nb_planes; p++) {
++        if ((s->planes & (1 << p)) &&
++            !ff_vive_project_plane(&rows.source[p], event->inputs[0], p, s->linesize[p], s->planeheight[p], false)) {
++            *code = (int64_t)AVERROR_INVALIDDATA;
++            return false;
++        }
++    }
++    int ret = ff_vive_apply_video_rows(event->sync->parent, event->inputs[1], (AVFrame *)(uintptr_t)out,
++                                       s->linesize, s->planeheight, s->nb_planes, &rows, threshold_row,
++                                       vive_u32_work_partition);
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++static int process_frame(FFFrameSync *fs)
++{
++    AVFrame *inputs[2];
++    return ff_vive_framesync_event(fs, inputs, FF_ARRAY_ELEMS(inputs), vive_framesync_frame);
++}
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedthreshold/maskedthreshold_vive.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MASKEDTHRESHOLD_H
++#define VIVE_MASKEDTHRESHOLD_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_threshold_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                        uint64_t, uint64_t, uint64_t, uint64_t);
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include <vive_framesync.h>
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/maskedthreshold/native.patch
+@@ -0,0 +1,64 @@
++--- a/libavfilter/vf_maskedthreshold.c
+++++ b/libavfilter/vf_maskedthreshold.c
++@@ -19,6 +19,7 @@
++  */
++ 
++ #include "libavutil/imgutils.h"
+++#include "libavutil/intreadwrite.h"
++ #include "libavutil/pixdesc.h"
++ #include "libavutil/opt.h"
++ #include "avfilter.h"
++@@ -93,24 +94,22 @@
++         dst[x] = FFABS(src[x] - ref[x]) <= threshold ? src[x] : ref[x];
++ }
++ 
++-static void threshold16_diff(const uint8_t *ssrc, const uint8_t *rref, uint8_t *ddst, int threshold, int w)
++-{
++-    const uint16_t *src = (const uint16_t *)ssrc;
++-    const uint16_t *ref = (const uint16_t *)rref;
++-    uint16_t *dst = (uint16_t *)ddst;
++-
++-    for (int x = 0; x < w; x++)
++-        dst[x] = (ref[x] - src[x] <= threshold) ? FFMAX(ref[x] - threshold, 0): src[x];
++-}
++-
++-static void threshold16_abs(const uint8_t *ssrc, const uint8_t *rref, uint8_t *ddst, int threshold, int w)
++-{
++-    const uint16_t *src = (const uint16_t *)ssrc;
++-    const uint16_t *ref = (const uint16_t *)rref;
++-    uint16_t *dst = (uint16_t *)ddst;
++-
++-    for (int x = 0; x < w; x++)
++-        dst[x] = FFABS(src[x] - ref[x]) <= threshold ? src[x] : ref[x];
+++static void threshold16_diff(const uint8_t *src, const uint8_t *ref, uint8_t *dst, int threshold, int w)
+++{
+++    for (int x = 0; x < w; x++) {
+++        int a = AV_RN16(src + (size_t)x * 2);
+++        int b = AV_RN16(ref + (size_t)x * 2);
+++        AV_WN16(dst + (size_t)x * 2, b - a <= threshold ? FFMAX(b - threshold, 0) : a);
+++    }
+++}
+++
+++static void threshold16_abs(const uint8_t *src, const uint8_t *ref, uint8_t *dst, int threshold, int w)
+++{
+++    for (int x = 0; x < w; x++) {
+++        int a = AV_RN16(src + (size_t)x * 2);
+++        int b = AV_RN16(ref + (size_t)x * 2);
+++        AV_WN16(dst + (size_t)x * 2, FFABS(a - b) <= threshold ? a : b);
+++    }
++ }
++ 
++ static int config_input(AVFilterLink *inlink)
++@@ -200,7 +199,11 @@
++         out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
++         if (!out)
++             return AVERROR(ENOMEM);
++-        av_frame_copy_props(out, src);
+++        ret = av_frame_copy_props(out, src);
+++        if (ret < 0) {
+++            av_frame_free(&out);
+++            return ret;
+++        }
++ 
++         td.src = src;
++         td.ref = ref;

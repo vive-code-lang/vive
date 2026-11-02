@@ -1,0 +1,90 @@
+--- a/ports/ffmpeg/avfilter/flow/three_rows.h
++++ b/ports/ffmpeg/avfilter/flow/three_rows.h
+@@ -1,16 +1,16 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
+ #ifndef VIVE_FFMPEG_THREE_ROWS_H
+ #define VIVE_FFMPEG_THREE_ROWS_H
++#define VIVE_PLANE_ROWS vive_byte_rows_within
++#define VIVE_PLANE_ROWS_LOCAL
+ #include <vive_video_rows.h>
+ 
+ typedef bool (*ViveThreeRow)(const void *, const uint8_t *, const uint8_t *, const uint8_t *, uint8_t *, uint64_t);
+-typedef bool (*ViveCopyRow)(const uint8_t *, size_t, uint8_t *, size_t);
+ 
+ typedef struct ViveThreeRows {
+     const void *state;
+     VivePlaneView second[4], third[4];
+     ViveThreeRow render;
+-    ViveCopyRow copy;
+     int mask;
+ } ViveThreeRows;
+ 
+@@ -20,7 +20,7 @@
+     const ViveThreeRows *rows = state;
+     const uint8_t *base = ff_vive_row_address(in, y);
+     if (!(rows->mask & (1 << p)))
+-        return rows->copy(base, bytes, dst, bytes);
++        return vive_byte_copy_into(base, bytes, dst, bytes);
+     return rows->render(rows->state, base, ff_vive_row_address(&rows->second[p], y),
+                         ff_vive_row_address(&rows->third[p], y), dst, bytes);
+ }
+@@ -28,10 +28,9 @@
+ static inline bool ff_vive_three_input_rows(FFFrameSync *fs, uint64_t base, uint64_t second,
+                                             uint64_t third, uint64_t dst, const int *widths,
+                                             const int *heights, int planes, int mask,
+-                                            ViveThreeRow render, ViveCopyRow copy,
+-                                            VivePartition partition, uint64_t *code)
++                                            ViveThreeRow render, uint64_t *code)
+ {
+-    ViveThreeRows rows = { .state = fs->opaque, .mask = mask, .render = render, .copy = copy };
++    ViveThreeRows rows = { .state = fs->opaque, .mask = mask, .render = render };
+     for (int p = 0; p < planes; p++) {
+         if (!(mask & (1 << p)))
+             continue;
+@@ -42,7 +41,7 @@
+         }
+     }
+     int ret = ff_vive_apply_video_rows(fs->parent, (AVFrame *)(uintptr_t)base, (AVFrame *)(uintptr_t)dst,
+-                                       widths, heights, planes, &rows, ff_vive_three_row, partition);
++                                       widths, heights, planes, &rows, ff_vive_three_row, vive_u32_work_partition);
+     if (ret < 0) {
+         *code = (int64_t)ret;
+         return false;
+--- a/ports/ffmpeg/avfilter/flow/video.py
++++ b/ports/ffmpeg/avfilter/flow/video.py
+@@ -9,8 +9,24 @@
+ FRAMESYNC = HERE / 'framesync_frame.vive'
+ 
+ 
+-def video_rows_library(out, native, cc, runtime, source, geometry, operations, *,
+-                       frame=FRAME, entry='video_frame', external=()):
++STD = HERE.parents[3] / 'core/std'
++
++
++def video_rows_library(out, native, cc, runtime, source, geometry, operations):
++    local = [(source, (geometry, *operations), ())]
++    return _rows_library(out, native, cc, runtime, source, local, (geometry,), FRAME, 'video_frame')
++
++
++def framesync_rows_library(out, native, cc, runtime, source, local, external):
++    shared = [(STD / 'strided_range.vive', ('byte_rows_within',), ()),
++              (STD / 'work_partition.vive', ('u32_work_partition',), ()),
++              (STD / 'byte_copy.vive', ('byte_copy_into',), ())]
++    groups = [(source, local, ())] if local else []
++    return _rows_library(out, native, cc, runtime, source, groups + shared, external,
++                         FRAMESYNC, 'framesync_frame')
++
++
++def _rows_library(out, native, cc, runtime, source, groups, external, frame, entry):
+     name = source.parent.name
+     include = out / 'include'
+     include.mkdir(parents=True, exist_ok=True)
+@@ -26,6 +42,6 @@
+         copyfile(HERE / 'framesync.h', include / 'vive_framesync.h')
+         copyfile(HERE / 'three_rows.h', include / 'vive_three_rows.h')
+     embed_exports(include / adapter, native, runtime, 'VIVE_' + name.upper() + '_BODY', header,
+-                  [(source, (geometry, *operations), ()), (frame, (entry,), (frame, LINK))])
++                  groups + [(frame, (entry,), (frame, LINK))])
+     return archive_exports(out, native, runtime, cc, 'include/' + header, 'libvive_' + name + '.a',
+-                           [(source, external or (geometry,), ())])
++                           [(source, external, ())])

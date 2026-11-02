@@ -1,0 +1,11 @@
+--- a/ports/ffmpeg/avfilter/maskedthreshold/pixels.vive
++++ b/ports/ffmpeg/avfilter/maskedthreshold/pixels.vive
+@@ -14,7 +14,7 @@
+   locals lower:word
+   sub lower ref cutoff
+   select.lt lower ref cutoff 0 lower
+-  select.lt src src lower src lower
++  select.lt src src lower lower src
+   return ok
+ end
+ 

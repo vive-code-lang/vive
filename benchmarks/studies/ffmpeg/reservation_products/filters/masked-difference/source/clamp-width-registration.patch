@@ -1,0 +1,26 @@
+--- a/ports/ffmpeg/avfilter/maskedclamp/maskedclamp_adapter.h
++++ b/ports/ffmpeg/avfilter/maskedclamp/maskedclamp_adapter.h
+@@ -14,16 +14,16 @@
+                           s->depth <= 8 ? 1 : 2, HAVE_BIGENDIAN, limits);
+ }
+ 
+-static inline bool ff_vive_framesync_render(uint64_t sync, uint64_t base, uint64_t dark,
+-                                            uint64_t bright, uint64_t dst, uint64_t *code)
++static inline bool ff_vive_framesync_render(uint64_t address, uint64_t dst, uint64_t *code)
+ {
+-    FFFrameSync *fs = (FFFrameSync *)(uintptr_t)sync;
+-    const MaskedClampContext *s = fs->opaque;
+-    return ff_vive_three_input_rows(fs, base, dark, bright, dst, s->linesize, s->height,
+-                                    s->nb_planes, s->planes, clamp_row, code);
++    ViveFrameSyncEvent *event = (ViveFrameSyncEvent *)(uintptr_t)address;
++    const MaskedClampContext *s = event->sync->opaque;
++    return ff_vive_three_input_rows(event, dst, s->linesize, s->height, s->nb_planes,
++                                    s->planes, clamp_row, code);
+ }
+ 
+ static int process_frame(FFFrameSync *fs)
+ {
+-    return ff_vive_framesync_event(fs, vive_framesync_frame);
++    AVFrame *inputs[3];
++    return ff_vive_framesync_event(fs, inputs, FF_ARRAY_ELEMS(inputs), vive_framesync_frame);
+ }

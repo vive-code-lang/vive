@@ -1,0 +1,482 @@
+{
+  "clamp": {
+    "gray-maskedclamp-all": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41[out]",
+      "format": "gray",
+      "frames": 3,
+      "bytes": 231
+    },
+    "gray-maskedclamp-first": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=1:undershoot=0:overshoot=11[out]",
+      "format": "gray",
+      "frames": 3,
+      "bytes": 231
+    },
+    "gray-maskedclamp-rest": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=14:undershoot=65535:overshoot=16384[out]",
+      "format": "gray",
+      "frames": 3,
+      "bytes": 231
+    },
+    "gray-maskedclamp-clone": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41:enable=0[out]",
+      "format": "gray",
+      "frames": 3,
+      "bytes": 231
+    },
+    "gray16le-maskedclamp-all": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41[out]",
+      "format": "gray16le",
+      "frames": 3,
+      "bytes": 462
+    },
+    "gray16le-maskedclamp-first": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=1:undershoot=0:overshoot=11[out]",
+      "format": "gray16le",
+      "frames": 3,
+      "bytes": 462
+    },
+    "gray16le-maskedclamp-rest": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=14:undershoot=65535:overshoot=16384[out]",
+      "format": "gray16le",
+      "frames": 3,
+      "bytes": 462
+    },
+    "gray16le-maskedclamp-clone": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41:enable=0[out]",
+      "format": "gray16le",
+      "frames": 3,
+      "bytes": 462
+    },
+    "yuv420p-maskedclamp-all": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41[out]",
+      "format": "yuv420p",
+      "frames": 3,
+      "bytes": 375
+    },
+    "yuv420p-maskedclamp-first": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=1:undershoot=0:overshoot=11[out]",
+      "format": "yuv420p",
+      "frames": 3,
+      "bytes": 375
+    },
+    "yuv420p-maskedclamp-rest": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=14:undershoot=65535:overshoot=16384[out]",
+      "format": "yuv420p",
+      "frames": 3,
+      "bytes": 375
+    },
+    "yuv420p-maskedclamp-clone": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41:enable=0[out]",
+      "format": "yuv420p",
+      "frames": 3,
+      "bytes": 375
+    },
+    "yuva420p16le-maskedclamp-all": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41[out]",
+      "format": "yuva420p16le",
+      "frames": 3,
+      "bytes": 1212
+    },
+    "yuva420p16le-maskedclamp-first": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=1:undershoot=0:overshoot=11[out]",
+      "format": "yuva420p16le",
+      "frames": 3,
+      "bytes": 1212
+    },
+    "yuva420p16le-maskedclamp-rest": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=14:undershoot=65535:overshoot=16384[out]",
+      "format": "yuva420p16le",
+      "frames": 3,
+      "bytes": 1212
+    },
+    "yuva420p16le-maskedclamp-clone": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41:enable=0[out]",
+      "format": "yuva420p16le",
+      "frames": 3,
+      "bytes": 1212
+    },
+    "gbrp10le-maskedclamp-all": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41[out]",
+      "format": "gbrp10le",
+      "frames": 3,
+      "bytes": 1386
+    },
+    "gbrp10le-maskedclamp-first": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=1:undershoot=0:overshoot=11[out]",
+      "format": "gbrp10le",
+      "frames": 3,
+      "bytes": 1386
+    },
+    "gbrp10le-maskedclamp-rest": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=14:undershoot=65535:overshoot=16384[out]",
+      "format": "gbrp10le",
+      "frames": 3,
+      "bytes": 1386
+    },
+    "gbrp10le-maskedclamp-clone": {
+      "graph": "[0:v][1:v][2:v]maskedclamp=planes=15:undershoot=7:overshoot=41:enable=0[out]",
+      "format": "gbrp10le",
+      "frames": 3,
+      "bytes": 1386
+    },
+    "r210-maskedclamp-matched": {
+      "graph": "[0:v]format=gbrp10le[c];[c][1:v][2:v]maskedclamp=planes=5:undershoot=27:overshoot=113[out]",
+      "format": "gbrp10le",
+      "frames": 3,
+      "bytes": 5529600,
+      "events": [
+        "0",
+        "1001/30000",
+        "1001/15000"
+      ],
+      "source_frames": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ]
+      ]
+    },
+    "r210-maskedclamp-25fps": {
+      "graph": "[0:v]format=gbrp10le[c];[c][1:v][2:v]maskedclamp=planes=5:undershoot=27:overshoot=113[out]",
+      "format": "gbrp10le",
+      "frames": 3,
+      "bytes": 5529600,
+      "events": [
+        "0",
+        "1001/30000",
+        "1/25"
+      ],
+      "source_frames": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  },
+  "threshold": {
+    "gray-absolute": {
+      "codec": "gray",
+      "mode": 0,
+      "planes": 15,
+      "cutoff": 17,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=0:threshold=17[out]",
+      "bytes": 231
+    },
+    "gray-difference": {
+      "codec": "gray",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 31,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=31[out]",
+      "bytes": 231
+    },
+    "gray-ref-planes": {
+      "codec": "gray",
+      "mode": 1,
+      "planes": 1,
+      "cutoff": 7,
+      "graph": "[0:v][1:v]maskedthreshold=planes=1:mode=1:threshold=7[out]",
+      "bytes": 231
+    },
+    "gray-wide": {
+      "codec": "gray",
+      "mode": 0,
+      "planes": 14,
+      "cutoff": 65535,
+      "graph": "[0:v][1:v]maskedthreshold=planes=14:mode=0:threshold=65535[out]",
+      "bytes": 231
+    },
+    "gray-disabled": {
+      "codec": "gray",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 9,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=9:enable=0[out]",
+      "bytes": 231
+    },
+    "gray16le-absolute": {
+      "codec": "gray16le",
+      "mode": 0,
+      "planes": 15,
+      "cutoff": 17,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=0:threshold=17[out]",
+      "bytes": 462
+    },
+    "gray16le-difference": {
+      "codec": "gray16le",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 31,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=31[out]",
+      "bytes": 462
+    },
+    "gray16le-ref-planes": {
+      "codec": "gray16le",
+      "mode": 1,
+      "planes": 1,
+      "cutoff": 7,
+      "graph": "[0:v][1:v]maskedthreshold=planes=1:mode=1:threshold=7[out]",
+      "bytes": 462
+    },
+    "gray16le-wide": {
+      "codec": "gray16le",
+      "mode": 0,
+      "planes": 14,
+      "cutoff": 65535,
+      "graph": "[0:v][1:v]maskedthreshold=planes=14:mode=0:threshold=65535[out]",
+      "bytes": 462
+    },
+    "gray16le-disabled": {
+      "codec": "gray16le",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 9,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=9:enable=0[out]",
+      "bytes": 462
+    },
+    "yuv420p-absolute": {
+      "codec": "yuv420p",
+      "mode": 0,
+      "planes": 15,
+      "cutoff": 17,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=0:threshold=17[out]",
+      "bytes": 375
+    },
+    "yuv420p-difference": {
+      "codec": "yuv420p",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 31,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=31[out]",
+      "bytes": 375
+    },
+    "yuv420p-ref-planes": {
+      "codec": "yuv420p",
+      "mode": 1,
+      "planes": 1,
+      "cutoff": 7,
+      "graph": "[0:v][1:v]maskedthreshold=planes=1:mode=1:threshold=7[out]",
+      "bytes": 375
+    },
+    "yuv420p-wide": {
+      "codec": "yuv420p",
+      "mode": 0,
+      "planes": 14,
+      "cutoff": 65535,
+      "graph": "[0:v][1:v]maskedthreshold=planes=14:mode=0:threshold=65535[out]",
+      "bytes": 375
+    },
+    "yuv420p-disabled": {
+      "codec": "yuv420p",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 9,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=9:enable=0[out]",
+      "bytes": 375
+    },
+    "yuva420p16le-absolute": {
+      "codec": "yuva420p16le",
+      "mode": 0,
+      "planes": 15,
+      "cutoff": 17,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=0:threshold=17[out]",
+      "bytes": 1212
+    },
+    "yuva420p16le-difference": {
+      "codec": "yuva420p16le",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 31,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=31[out]",
+      "bytes": 1212
+    },
+    "yuva420p16le-ref-planes": {
+      "codec": "yuva420p16le",
+      "mode": 1,
+      "planes": 1,
+      "cutoff": 7,
+      "graph": "[0:v][1:v]maskedthreshold=planes=1:mode=1:threshold=7[out]",
+      "bytes": 1212
+    },
+    "yuva420p16le-wide": {
+      "codec": "yuva420p16le",
+      "mode": 0,
+      "planes": 14,
+      "cutoff": 65535,
+      "graph": "[0:v][1:v]maskedthreshold=planes=14:mode=0:threshold=65535[out]",
+      "bytes": 1212
+    },
+    "yuva420p16le-disabled": {
+      "codec": "yuva420p16le",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 9,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=9:enable=0[out]",
+      "bytes": 1212
+    },
+    "gbrp10le-absolute": {
+      "codec": "gbrp10le",
+      "mode": 0,
+      "planes": 15,
+      "cutoff": 17,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=0:threshold=17[out]",
+      "bytes": 1386
+    },
+    "gbrp10le-difference": {
+      "codec": "gbrp10le",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 31,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=31[out]",
+      "bytes": 1386
+    },
+    "gbrp10le-ref-planes": {
+      "codec": "gbrp10le",
+      "mode": 1,
+      "planes": 1,
+      "cutoff": 7,
+      "graph": "[0:v][1:v]maskedthreshold=planes=1:mode=1:threshold=7[out]",
+      "bytes": 1386
+    },
+    "gbrp10le-wide": {
+      "codec": "gbrp10le",
+      "mode": 0,
+      "planes": 14,
+      "cutoff": 65535,
+      "graph": "[0:v][1:v]maskedthreshold=planes=14:mode=0:threshold=65535[out]",
+      "bytes": 1386
+    },
+    "gbrp10le-disabled": {
+      "codec": "gbrp10le",
+      "mode": 1,
+      "planes": 15,
+      "cutoff": 9,
+      "graph": "[0:v][1:v]maskedthreshold=planes=15:mode=1:threshold=9:enable=0[out]",
+      "bytes": 1386
+    },
+    "r210-30000_1001-0": {
+      "codec": "gbrp10le",
+      "mode": 0,
+      "planes": 5,
+      "cutoff": 27,
+      "graph": "[0:v]format=gbrp10le[c];[c][1:v]maskedthreshold=planes=5:mode=0:threshold=27[out]",
+      "bytes": 5529600,
+      "events": [
+        "0",
+        "1001/30000",
+        "1001/15000"
+      ],
+      "source_frames": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ]
+      ]
+    },
+    "r210-30000_1001-1": {
+      "codec": "gbrp10le",
+      "mode": 1,
+      "planes": 5,
+      "cutoff": 27,
+      "graph": "[0:v]format=gbrp10le[c];[c][1:v]maskedthreshold=planes=5:mode=1:threshold=27[out]",
+      "bytes": 5529600,
+      "events": [
+        "0",
+        "1001/30000",
+        "1001/15000"
+      ],
+      "source_frames": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ]
+      ]
+    },
+    "r210-25-0": {
+      "codec": "gbrp10le",
+      "mode": 0,
+      "planes": 5,
+      "cutoff": 27,
+      "graph": "[0:v]format=gbrp10le[c];[c][1:v]maskedthreshold=planes=5:mode=0:threshold=27[out]",
+      "bytes": 5529600,
+      "events": [
+        "0",
+        "1001/30000",
+        "1/25"
+      ],
+      "source_frames": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    "r210-25-1": {
+      "codec": "gbrp10le",
+      "mode": 1,
+      "planes": 5,
+      "cutoff": 27,
+      "graph": "[0:v]format=gbrp10le[c];[c][1:v]maskedthreshold=planes=5:mode=1:threshold=27[out]",
+      "bytes": 5529600,
+      "events": [
+        "0",
+        "1001/30000",
+        "1/25"
+      ],
+      "source_frames": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  }
+}

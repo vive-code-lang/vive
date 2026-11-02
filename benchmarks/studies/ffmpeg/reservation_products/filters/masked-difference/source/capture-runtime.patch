@@ -1,0 +1,41 @@
+--- a/core/runtime/zip.h
++++ b/core/runtime/zip.h
+@@ -46,6 +46,38 @@
+ static inline void vv_zip_store32(uint8_t *p, vv_v32 v, int big) {
+     v=vv_zip_order32(v,big); memcpy(p,&v,sizeof v);
+ }
++
++/* The load and store touch exactly as many storage elements as there are
++   arithmetic lanes. A byte view may begin at any address. */
++typedef uint8_t vv_zip_u8x8 __attribute__((vector_size(8)));
++typedef uint8_t vv_zip_u8x4 __attribute__((vector_size(4)));
++typedef uint16_t vv_zip_u16x4 __attribute__((vector_size(8)));
++static inline vv_zip_u16x4 vv_zip_order16x4(vv_zip_u16x4 v, int big) {
++    return VV_ZIP_SWAP(big) ? (v << 8) | (v >> 8) : v;
++}
++#define VV_ZIP_WIDEN(storage, bits, narrow, order)                            \
++static inline vv_v##bits vv_zip_load##storage##as##bits(const uint8_t *p, int big) { \
++    narrow v; (void)big; memcpy(&v,p,sizeof v);                                \
++    return __builtin_convertvector(order,vv_v##bits);                         \
++}                                                                             \
++static inline void vv_zip_store##storage##as##bits(uint8_t *p, vv_v##bits x, int big) { \
++    narrow v=__builtin_convertvector(x,narrow); (void)big;                     \
++    narrow stored=order; memcpy(p,&stored,sizeof stored);                     \
++}
++VV_ZIP_WIDEN(8,16,vv_zip_u8x8,v)
++VV_ZIP_WIDEN(8,32,vv_zip_u8x4,v)
++VV_ZIP_WIDEN(16,32,vv_zip_u16x4,vv_zip_order16x4(v,big))
++#undef VV_ZIP_WIDEN
++
++#define VV_ZIP_FIT(bits)                                                       \
++static inline int vv_zip_fit##bits(vv_v##bits v, uint64_t mask) {             \
++    uint64_t halves[2]; v &= ~vv_zip_splat##bits(mask);                         \
++    memcpy(halves,&v,sizeof halves);                                           \
++    return (halves[0] | halves[1]) == 0;                                      \
++}
++VV_ZIP_FIT(16)
++VV_ZIP_FIT(32)
++#undef VV_ZIP_FIT
+ typedef float vv_f4 __attribute__((vector_size(16)));
+ static inline vv_f4 vv_zip_f32(vv_v32 bits) {
+     vv_f4 f; memcpy(&f,&bits,sizeof f); return f;
