@@ -273,6 +273,9 @@ def main():
     parser.add_argument("--cache", type=Path, default=ROOT / ".research-cache/microbench/avutil")
     parser.add_argument("--core", type=Path, default=ROOT / "core", help="built compiler and its runtime")
     parser.add_argument("--before-core", type=Path, help="also build the earlier compiler registration")
+    parser.add_argument("--revision", help="revision of a portable after-compiler bundle")
+    parser.add_argument("--before-revision", help="revision of a portable before-compiler bundle")
+    parser.add_argument("--before-tools", type=Path, help="earlier issuer’s local_exports.py and header for a portable compiler")
     parser.add_argument("--linkage", choices=("external", "local", "external-o3", "lto"), action="append")
     parser.add_argument("--count", type=int, help="operations per process (32 frames, 512 FIFO exchanges, 2,048 channel calls by default)")
     parser.add_argument("--blocks", type=int, help="balanced blocks (default: one complete arm rotation)")
@@ -291,13 +294,15 @@ def main():
     if args.package in ("pool", "combined") and args.count < 8:
         parser.error("the frame pool retains eight live frames, so --count must be at least 8")
     args.cache = args.cache.resolve()
+    cores = {"after": args.core.resolve()}
+    if args.before_core:
+        cores["before"] = args.before_core.resolve()
+    supplied = {"after": args.revision, "before": args.before_revision}
+    revisions = {arm: supplied[arm] or run(["git", "-C", core, "rev-parse", "HEAD"]).strip() for arm, core in cores.items()}
     upstream = source(args)
     build = stock(args, upstream)
     config = (build / "ffbuild/config.mak").read_text()
     libraries = shlex.split(re.search(r"^EXTRALIBS-avutil=(.*)$", config, re.M)[1])
-    cores = {"after": args.core.resolve()}
-    if args.before_core:
-        cores["before"] = args.before_core.resolve()
     for core in cores.values():
         if not (core / ".lake/build/bin/nativeC").is_file():
             sys.path.insert(0, str(ROOT))
@@ -315,13 +320,14 @@ def main():
                 label = arm + "-" + linkage
                 work = scratch / label
                 work.mkdir()
-                objects, flags, imports = registration(args, upstream, build, work, args.package, linkage, core)
+                objects, flags, imports = registration(args, upstream, build, work, args.package, linkage, core,
+                                                       issuer_tools=args.before_tools if arm == "before" else None)
                 products[label] = link_clients(args, upstream, build, work, objects, flags, libraries)
                 linkage_evidence[label] = imports
         machine = host(args.cpu)
         samples, summaries = measure(products, args.count, args.blocks)
     print(json.dumps({"ffmpeg_revision": PIN, "host": machine, "cc": run([args.cc,"--version"]).splitlines()[0],
-                      "core_revisions": {k: run(["git","-C",v,"rev-parse","HEAD"]).strip() for k,v in cores.items()},
+                      "core_revisions": revisions,
                       "count": args.count, "linkage": linkage_evidence, "summaries": summaries, "samples": samples}, indent=2))
 
 
