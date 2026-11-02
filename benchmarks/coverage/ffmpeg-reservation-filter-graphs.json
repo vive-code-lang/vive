@@ -158,5 +158,32 @@
         "port-software-overlay"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-audio-fades",
+    "source": "work/2026-10-30/audio-fades-f89-ffmpeg-audio-fades",
+    "title": "FFmpeg fade and crossfade whole commands",
+    "metrics": [
+      "process_wall_ns",
+      "child_cpu_ns",
+      "complete_S16_waveforms",
+      "block_size_controls"
+    ],
+    "evidence": [
+      "2b789a705:ports/ffmpeg/avfilter/afade/crossfade.vive",
+      "a697d4993:ports/ffmpeg/avfilter/afade/afade_adapter.h",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/audio-fades/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-graphs-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original paired process clocks consume 30 seconds of repeated FATE music per input. Full S16 outputs are compared for all four registered graphs. The official command also reproduces the original 32-, 64-, 128- and 256-sample shared curve blocks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-audio-fades"
+      ]
+    }
   }
 ]
