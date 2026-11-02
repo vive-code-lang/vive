@@ -1,0 +1,76 @@
+[
+  {
+    "id": "core-ieee-map-clock",
+    "source": "benchmarks/studies/core/checked_lanes/clock-history.json.gz",
+    "title": "Finite checked square-root elapsed clock",
+    "components": [
+      "core"
+    ],
+    "metrics": [
+      "complete checked native call wall_ns",
+      "thread CPU ns",
+      "paired elapsed ratio to Rust",
+      "checked destination bytes or written prefix",
+      "SMT sibling busy ticks and voluntary switches"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/clock-history.json.gz",
+      "benchmarks/studies/core/checked_lanes/fixtures/ieee/map_clock.c",
+      "benchmarks/studies/core/checked_lanes/CLOCKS.md",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-checked-lane-clocks.json.gz"
+    ],
+    "cases": [],
+    "scope": "Actual 8,192-element original client with selected Vive, C++, Rust and repeated Rust. 404 original children and 96 admitted groups. The frozen comparison keeps both independent controls and uses pre/post Vive in the two compiler roles. A full original extent and a bounded default are independently runnable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA and an SMT pair",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/clock.py",
+        "core-ieee-map-clock"
+      ]
+    }
+  },
+  {
+    "id": "core-checked-byte-clock",
+    "source": "benchmarks/studies/core/checked_lanes/clock-history.json.gz",
+    "title": "Guarded byte-sum success and refusal elapsed clocks",
+    "components": [
+      "core"
+    ],
+    "metrics": [
+      "complete checked native call wall_ns",
+      "thread CPU ns",
+      "paired elapsed ratio to Rust",
+      "checked destination bytes or written prefix",
+      "SMT sibling busy ticks and voluntary switches"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/clock-history.json.gz",
+      "benchmarks/studies/core/checked_lanes/fixtures/byte/byte_clock.c",
+      "benchmarks/studies/core/checked_lanes/CLOCKS.md",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-checked-lane-clocks.json.gz"
+    ],
+    "cases": [],
+    "scope": "Actual 8,192-element original client with selected Vive, C++, Rust and repeated Rust. 1,856 original children and 288 admitted groups plus a separate interrupted 1,008-child capture. The frozen comparison keeps both independent controls and uses pre/post Vive in the two compiler roles. A full original extent and a bounded default are independently runnable.",
+    "requires": [
+      "Linux x86-64 with AVX2/FMA and an SMT pair",
+      "Lean 4.19.0",
+      "Clang 18 and GCC 13",
+      "Rust 1.88"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/checked_lanes/clock.py",
+        "core-checked-byte-clock"
+      ]
+    }
+  }
+]
