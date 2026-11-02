@@ -1,0 +1,74 @@
+[
+  {
+    "id": "stdlib-child-reversal-source-marks",
+    "source": "benchmarks/studies/stdlib/ordered_interval_marks/operators/reverse.c",
+    "title": "Original child-reversal worker and descriptor controls",
+    "metrics": [
+      "guest instructions",
+      "complete returned digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_interval_marks/README.md",
+      "benchmarks/studies/stdlib/ordered_interval_marks/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_interval_marks/qualification-linux.json",
+      "benchmarks/studies/stdlib/ordered_interval_marks/measurements-linux.json.gz"
+    ],
+    "replay": {
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_interval_marks/run.py",
+        "child"
+      ],
+      "cwd": "."
+    }
+  },
+  {
+    "id": "stdlib-ordered-partition-source-marks",
+    "source": "benchmarks/studies/stdlib/ordered_interval_marks/operators/partition.c",
+    "title": "Original packed, rank and linear split worker counts",
+    "metrics": [
+      "guest instructions",
+      "complete returned digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_interval_marks/README.md",
+      "benchmarks/studies/stdlib/ordered_interval_marks/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_interval_marks/qualification-linux.json",
+      "benchmarks/studies/stdlib/ordered_interval_marks/measurements-linux.json.gz"
+    ],
+    "replay": {
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_interval_marks/run.py",
+        "partition"
+      ],
+      "cwd": "."
+    }
+  },
+  {
+    "id": "stdlib-reversal-width-control-marks",
+    "source": "benchmarks/studies/stdlib/ordered_interval_marks/operators/vector.py",
+    "title": "Original scalar, unrolled and vector swap-loop controls",
+    "metrics": [
+      "guest instructions",
+      "complete returned digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_interval_marks/README.md",
+      "benchmarks/studies/stdlib/ordered_interval_marks/original.json.gz",
+      "benchmarks/studies/stdlib/ordered_interval_marks/qualification-linux.json",
+      "benchmarks/studies/stdlib/ordered_interval_marks/measurements-linux.json.gz"
+    ],
+    "replay": {
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_interval_marks/run.py",
+        "width"
+      ],
+      "cwd": "."
+    }
+  }
+]
