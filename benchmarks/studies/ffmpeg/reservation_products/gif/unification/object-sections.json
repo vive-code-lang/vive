@@ -1,0 +1,362 @@
+[
+  {
+    "file": "providers/gif_demux/gif_demux_application_id.o",
+    "before_text_bytes": 131,
+    "after_text_bytes": 131,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_demux/gif_demux_block_window.o",
+    "before_text_bytes": 414,
+    "after_text_bytes": 414,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_demux/gif_demux_header.o",
+    "before_text_bytes": 1587,
+    "after_text_bytes": 1587,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_demux/gif_demux_packet.o",
+    "before_text_bytes": 153,
+    "after_text_bytes": 153,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_demux/gif_demux_probe.o",
+    "before_text_bytes": 96,
+    "after_text_bytes": 96,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_canvases_disjoint.o",
+    "before_text_bytes": 415,
+    "after_text_bytes": 415,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_codec_signature.o",
+    "before_text_bytes": 60,
+    "after_text_bytes": 60,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_compact_palette.o",
+    "before_text_bytes": 507,
+    "after_text_bytes": 507,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_copy_canvas.o",
+    "before_text_bytes": 1597,
+    "after_text_bytes": 1614,
+    "identical_text": false,
+    "identical_text_relocations": false,
+    "identical_file": false
+  },
+  {
+    "file": "providers/gif_images/gif_decoder_plane.o",
+    "before_text_bytes": 459,
+    "after_text_bytes": 459,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_encoder_plane.o",
+    "before_text_bytes": 610,
+    "after_text_bytes": 610,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_image_crop.o",
+    "before_text_bytes": 1950,
+    "after_text_bytes": 1950,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_image_descriptor.o",
+    "before_text_bytes": 741,
+    "after_text_bytes": 741,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_image_screen.o",
+    "before_text_bytes": 702,
+    "after_text_bytes": 702,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_image_write.o",
+    "before_text_bytes": 1088,
+    "after_text_bytes": 1088,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_next_image.o",
+    "before_text_bytes": 495,
+    "after_text_bytes": 495,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_paint_row.o",
+    "before_text_bytes": 1119,
+    "after_text_bytes": 973,
+    "identical_text": false,
+    "identical_text_relocations": true,
+    "identical_file": false
+  },
+  {
+    "file": "providers/gif_images/gif_palette_alpha.o",
+    "before_text_bytes": 170,
+    "after_text_bytes": 170,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_prepare_canvas.o",
+    "before_text_bytes": 4712,
+    "after_text_bytes": 5007,
+    "identical_text": false,
+    "identical_text_relocations": false,
+    "identical_file": false
+  },
+  {
+    "file": "providers/gif_images/gif_screen_write.o",
+    "before_text_bytes": 547,
+    "after_text_bytes": 547,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_spare_index.o",
+    "before_text_bytes": 553,
+    "after_text_bytes": 553,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_transform_row.o",
+    "before_text_bytes": 692,
+    "after_text_bytes": 692,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_images/gif_write_subblocks.o",
+    "before_text_bytes": 572,
+    "after_text_bytes": 773,
+    "identical_text": false,
+    "identical_text_relocations": false,
+    "identical_file": false
+  },
+  {
+    "file": "providers/gif_mux/gif_mux_duration.o",
+    "before_text_bytes": 114,
+    "after_text_bytes": 114,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_mux/gif_mux_layout.o",
+    "before_text_bytes": 694,
+    "after_text_bytes": 694,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/gif_mux/gif_mux_loop.o",
+    "before_text_bytes": 90,
+    "after_text_bytes": 90,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/lzw/lzw_decode.o",
+    "before_text_bytes": 2970,
+    "after_text_bytes": 2970,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/lzw/lzw_decode_init.o",
+    "before_text_bytes": 122,
+    "after_text_bytes": 122,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/lzw/lzw_decode_tail.o",
+    "before_text_bytes": 229,
+    "after_text_bytes": 229,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/lzw/lzw_encode.o",
+    "before_text_bytes": 1613,
+    "after_text_bytes": 1613,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/lzw/lzw_encode_flush.o",
+    "before_text_bytes": 1069,
+    "after_text_bytes": 1069,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "providers/lzw/lzw_encode_init.o",
+    "before_text_bytes": 140,
+    "after_text_bytes": 140,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "components/libavcodec/gif.o",
+    "before_text_bytes": 3159,
+    "after_text_bytes": 3159,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": false
+  },
+  {
+    "file": "components/libavcodec/gifdec.o",
+    "before_text_bytes": 2392,
+    "after_text_bytes": 2392,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "components/libavcodec/lzw.o",
+    "before_text_bytes": 183,
+    "after_text_bytes": 183,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "components/libavcodec/lzwenc.o",
+    "before_text_bytes": 231,
+    "after_text_bytes": 231,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": false
+  },
+  {
+    "file": "components/libavformat/gif.o",
+    "before_text_bytes": 572,
+    "after_text_bytes": 572,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "components/libavformat/gifdec.o",
+    "before_text_bytes": 1520,
+    "after_text_bytes": 1520,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "ffmpeg",
+    "before_text_bytes": 2433360,
+    "after_text_bytes": 2433728,
+    "identical_text": false,
+    "identical_text_relocations": true,
+    "identical_file": false
+  },
+  {
+    "file": "ffprobe",
+    "before_text_bytes": 2295440,
+    "after_text_bytes": 2295808,
+    "identical_text": false,
+    "identical_text_relocations": true,
+    "identical_file": false
+  },
+  {
+    "file": "lzw/codec.so",
+    "before_text_bytes": 18526,
+    "after_text_bytes": 18526,
+    "identical_text": false,
+    "identical_text_relocations": true,
+    "identical_file": false
+  },
+  {
+    "file": "lzw/bench",
+    "before_text_bytes": 2476,
+    "after_text_bytes": 2476,
+    "identical_text": true,
+    "identical_text_relocations": true,
+    "identical_file": true
+  },
+  {
+    "file": "images/bench",
+    "before_text_bytes": 661536,
+    "after_text_bytes": 661904,
+    "identical_text": false,
+    "identical_text_relocations": true,
+    "identical_file": false
+  },
+  {
+    "file": "demux/bench",
+    "before_text_bytes": 661200,
+    "after_text_bytes": 661568,
+    "identical_text": false,
+    "identical_text_relocations": true,
+    "identical_file": false
+  },
+  {
+    "file": "mux/bench",
+    "before_text_bytes": 660688,
+    "after_text_bytes": 661056,
+    "identical_text": false,
+    "identical_text_relocations": true,
+    "identical_file": false
+  }
+]

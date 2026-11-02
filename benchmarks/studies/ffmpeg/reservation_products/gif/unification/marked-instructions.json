@@ -1,0 +1,317 @@
+{
+  "study": "gif-unification",
+  "tool": "valgrind-3.22.0",
+  "cpu": 34,
+  "cases": [
+    {
+      "name": "tc217-parsed-process",
+      "region": "complete command",
+      "units": 1,
+      "unit": "complete packet history",
+      "arms": {
+        "stock": {
+          "guest_instructions": 5743655,
+          "guest_instructions_per_unit": 5743655.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "before": {
+          "guest_instructions": 5783156,
+          "guest_instructions_per_unit": 5783156.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "after": {
+          "guest_instructions": 5783170,
+          "guest_instructions_per_unit": 5783170.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "tc217-parsed-read",
+      "region": "av_read_frame",
+      "units": 1,
+      "unit": "complete packet history",
+      "arms": {
+        "stock": {
+          "guest_instructions": 4971294,
+          "guest_instructions_per_unit": 4971294.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "before": {
+          "guest_instructions": 4999357,
+          "guest_instructions_per_unit": 4999357.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "after": {
+          "guest_instructions": 4999357,
+          "guest_instructions_per_unit": 4999357.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "tc217-parsed-open",
+      "region": "avformat_open_input",
+      "units": 1,
+      "unit": "complete packet history",
+      "arms": {
+        "stock": {
+          "guest_instructions": 344069,
+          "guest_instructions_per_unit": 344069.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "before": {
+          "guest_instructions": 355521,
+          "guest_instructions_per_unit": 355521.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "after": {
+          "guest_instructions": 355521,
+          "guest_instructions_per_unit": 355521.0,
+          "output_bytes": 192901,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "tc217-held-send",
+      "region": "avcodec_send_packet",
+      "units": 1,
+      "unit": "complete image history",
+      "arms": {
+        "stock": {
+          "guest_instructions": 12408914,
+          "guest_instructions_per_unit": 12408914.0,
+          "output_bytes": 33152064,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "before": {
+          "guest_instructions": 16077036,
+          "guest_instructions_per_unit": 16077036.0,
+          "output_bytes": 33152064,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 172,
+            "vive_gif_paint_row": 2840,
+            "vive_gif_prepare_canvas": 173,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 5354876,
+            "vive_gif_paint_row": 649868,
+            "vive_gif_prepare_canvas": 70407,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "after": {
+          "guest_instructions": 20859507,
+          "guest_instructions_per_unit": 20859507.0,
+          "output_bytes": 33152064,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 172,
+            "vive_gif_paint_row": 2840,
+            "vive_gif_prepare_canvas": 173,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 9852246,
+            "vive_gif_paint_row": 909899,
+            "vive_gif_prepare_canvas": 95477,
+            "vive_gif_write_subblocks": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "tc217-held-receive",
+      "region": "avcodec_receive_frame",
+      "units": 1,
+      "unit": "complete image history",
+      "arms": {
+        "stock": {
+          "guest_instructions": 117640,
+          "guest_instructions_per_unit": 117640.0,
+          "output_bytes": 33152064,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "before": {
+          "guest_instructions": 117640,
+          "guest_instructions_per_unit": 117640.0,
+          "output_bytes": 33152064,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        },
+        "after": {
+          "guest_instructions": 117640,
+          "guest_instructions_per_unit": 117640.0,
+          "output_bytes": 33152064,
+          "comparable_cohort": "matched",
+          "service_calls": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          },
+          "service_guest_instructions": {
+            "vive_gif_copy_canvas": 0,
+            "vive_gif_paint_row": 0,
+            "vive_gif_prepare_canvas": 0,
+            "vive_gif_write_subblocks": 0
+          }
+        }
+      }
+    }
+  ]
+}

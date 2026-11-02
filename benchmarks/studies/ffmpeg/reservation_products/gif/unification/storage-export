@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+import os,sys,tempfile
+from pathlib import Path
+native=Path(os.environ['VIVE_BENCH_BEFORE_NATIVE'])
+args=sys.argv[1:]
+if args[0] in ('export','export-many'):
+ with tempfile.TemporaryDirectory() as folder:
+  entry=Path(folder)/'entry.vive';source=Path(args[1]).resolve();entry.write_text('import storage\nimport '+os.path.relpath(source,entry.parent)+'\n');args[1]=str(entry)
+  import subprocess
+  raise SystemExit(subprocess.run([native,*args]).returncode)
+os.execv(native,[str(native),*args])

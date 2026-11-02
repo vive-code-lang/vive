@@ -1,0 +1,79 @@
+{
+  "id": "gif-unification",
+  "title": "Registered public GIF ports across Core unification",
+  "scope": "Identical public Core and media on the pre- and post-unification compilers, with stock FFmpeg on equivalent outputs. Direct dictionary, resident image, AVFormat demux/mux and complete commands.",
+  "upstream": "FFmpeg n8.1.1",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "default_jobs": [
+    "gif-generated-decode",
+    "tc217-held0",
+    "resident-m4nb-seek-raw",
+    "resident-small"
+  ],
+  "sources": {
+    "public": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_difference.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/byte_search.vive",
+        "core/std/signed_arithmetic.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/encoder_planes.h",
+        "ports/ffmpeg/avutil/encoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_demux/build.py",
+        "ports/ffmpeg/gif_demux/ffmpeg.patch",
+        "ports/ffmpeg/gif_demux/gif_demux_avio.h",
+        "ports/ffmpeg/gif_demux/input.vive",
+        "ports/ffmpeg/gif_demux/packet.vive",
+        "ports/ffmpeg/gif_demux/probe.vive",
+        "ports/ffmpeg/gif_demux/vive_gif_demux.h",
+        "ports/ffmpeg/gif_images/build.py",
+        "ports/ffmpeg/gif_images/canvas.vive",
+        "ports/ffmpeg/gif_images/crop.vive",
+        "ports/ffmpeg/gif_images/decode.inc",
+        "ports/ffmpeg/gif_images/encode.inc",
+        "ports/ffmpeg/gif_images/ffmpeg.patch",
+        "ports/ffmpeg/gif_images/packet.vive",
+        "ports/ffmpeg/gif_images/palette.vive",
+        "ports/ffmpeg/gif_images/parse.vive",
+        "ports/ffmpeg/gif_images/vive_gif_images.h",
+        "ports/ffmpeg/gif_mux/build.py",
+        "ports/ffmpeg/gif_mux/ffmpeg.patch",
+        "ports/ffmpeg/gif_mux/output.h",
+        "ports/ffmpeg/gif_mux/packet.vive",
+        "ports/ffmpeg/gif_mux/vive_gif_mux.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/lzw/build.py",
+        "ports/ffmpeg/lzw/decode.vive",
+        "ports/ffmpeg/lzw/encode.vive",
+        "ports/ffmpeg/lzw/ffmpeg.patch",
+        "ports/ffmpeg/lzw/vive_lzw.h",
+        "ports/ffmpeg/native_exports.py"
+      ]
+    },
+    "before": {
+      "issuer": "b5df8260"
+    },
+    "after": {
+      "issuer": "c6014b6e"
+    }
+  },
+  "default_counters": [
+    "tc217-parsed-read",
+    "tc217-held-send",
+    "tc217-held-receive"
+  ]
+}

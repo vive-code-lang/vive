@@ -246,5 +246,36 @@
         "port-gif-mux"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-gif-unification",
+    "source": "ports/ffmpeg/gif_images/canvas.vive",
+    "title": "Public GIF, TIFF and FFmpeg registrations across Core unification",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "operation_ns",
+      "complete_output_bytes",
+      "emitted_object_text_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/comparison.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/unification/object-sections.json",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "32 exports from the same public source on both Core issuers. Native FFmpeg, before and after run 64 dictionary, held image, demux and mux cases. Two independent nine-round windows retain complete observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-gif-unification"
+      ]
+    }
   }
 ]
