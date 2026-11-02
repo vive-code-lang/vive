@@ -1,0 +1,70 @@
+[
+  {
+    "id": "ffmpeg-command-linear-pcm",
+    "source": "ca9e0f1fa:ports/ffmpeg/pcm/codec/bench.py",
+    "title": "Five registered packed and planar PCM codec generations",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "qualification_bytes",
+      "paired_wall_ratio"
+    ],
+    "evidence": [
+      "1a4e2cf28:ports/ffmpeg/pcm/codec/linux-ca9e0f1f.json",
+      "819cdd9ed:ports/ffmpeg/pcm/codec/linux-4b80a760.json",
+      "ca9e0f1fa:ports/ffmpeg/pcm/codec/bench.py",
+      "4b80a760:ports/ffmpeg/pcm/codec/codec.vive",
+      "benchmarks/studies/ffmpeg/pcm_codecs/history.json",
+      "benchmarks/studies/ffmpeg/pcm_roundtrip.py",
+      "benchmarks/studies/ffmpeg/pcm_codecs/results/linux.json"
+    ],
+    "cases": [],
+    "scope": "Five bitexact 64 KiB NUT round trips, plus the original 16 MiB U8 and big-endian planar S16 streams. Compare stock, original registered callbacks, compiler-only map lowering, and the later optimized codec module. Each encode and decode also runs through the real public AVCodec interface against its independent byte oracle.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "linear-pcm"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-pcm-xor",
+    "source": "2d42ca9da:ports/ffmpeg/pcm/codec/bench.py",
+    "title": "25 registered PCM codecs before and after signed/unsigned XOR lowering",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes",
+      "qualification_bytes",
+      "paired_wall_ratio"
+    ],
+    "evidence": [
+      "819cdd9ed:ports/ffmpeg/pcm/codec/linux-2d42ca9d.json",
+      "819cdd9ed:ports/ffmpeg/pcm/codec/linux-67502b05.json",
+      "2d42ca9da:ports/ffmpeg/pcm/codec/bench.py",
+      "2d42ca9da:ports/ffmpeg/pcm/codec/codec.vive",
+      "benchmarks/studies/ffmpeg/pcm_codecs/history.json",
+      "benchmarks/studies/ffmpeg/pcm_roundtrip.py",
+      "benchmarks/studies/ffmpeg/pcm_codecs/results/linux.json"
+    ],
+    "cases": [],
+    "scope": "25 original 64 KiB packed/planar, signed/unsigned integer and IEEE PCM codec round trips. Five original 16 MiB jobs cover 24-bit conversion, S32BE/F32BE and unsigned endian conversion. Stock and the d60d09cc5/67502b058 products use the same port source and upstream release. All other historical 16 MiB cells are individually selectable. The 21-export captured map study measures a separate boundary.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "pcm-xor"
+      ]
+    }
+  }
+]

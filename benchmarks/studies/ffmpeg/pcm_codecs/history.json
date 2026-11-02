@@ -1,0 +1,582 @@
+{
+  "linear": {
+    "source_stages": {
+      "before": {
+        "compiler": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+        "codec": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08"
+      },
+      "lower": {
+        "compiler": "91294e762537b23c9a7308f3ad3b02c3ef105f2d",
+        "codec": "ca9e0f1fa226faa8c88b4afcc02cd76ed57b6d08"
+      },
+      "final": {
+        "compiler": "d60d09cc5f594648dc12471b5d66fba8262e7265",
+        "codec": "4b80a760700dbdd52987203cb86cbf95fd961cba"
+      }
+    },
+    "pairs_per_comparison": 32,
+    "warmups": 4,
+    "cells": {
+      "pcm_u8-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 33076,
+        "output_bytes": 33053,
+        "original_paired_wall_ratios": {
+          "before": 1.0003521684167946,
+          "lower": 0.9986543229300395,
+          "final": 1.000049285524652
+        }
+      },
+      "pcm_s16le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "original_paired_wall_ratios": {
+          "before": 1.0003412690188185,
+          "lower": 0.9912713794987068,
+          "final": 1.0060075427900483
+        }
+      },
+      "pcm_s16be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "original_paired_wall_ratios": {
+          "before": 1.0311169579881156,
+          "lower": 1.0115213977710713,
+          "final": 0.996608182419523
+        }
+      },
+      "pcm_s16le_planar-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "original_paired_wall_ratios": {
+          "before": 1.0008986632976449,
+          "lower": 0.9945722404209247,
+          "final": 1.001873691594028
+        }
+      },
+      "pcm_s16be_planar-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "original_paired_wall_ratios": {
+          "before": 1.0280244388092865,
+          "lower": 1.0091749256421625,
+          "final": 1.0033092038679632
+        }
+      },
+      "pcm_u8-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 8401418,
+        "output_bytes": 8401395,
+        "original_paired_wall_ratios": {
+          "before": 1.0266500648264447,
+          "lower": 1.0447335006869642,
+          "final": 1.0193174828661773
+        }
+      },
+      "pcm_s16le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "original_paired_wall_ratios": {
+          "before": 1.0284536729670295,
+          "lower": 1.037021152619055,
+          "final": 1.0055775020623967
+        }
+      },
+      "pcm_s16be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "original_paired_wall_ratios": {
+          "before": 1.7616061033293497,
+          "lower": 1.4745234361495534,
+          "final": 1.0085675346179173
+        }
+      },
+      "pcm_s16le_planar-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "original_paired_wall_ratios": {
+          "before": 1.0203409807441215,
+          "lower": 1.009234699286414,
+          "final": 1.0132542550409755
+        }
+      },
+      "pcm_s16be_planar-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "original_paired_wall_ratios": {
+          "before": 1.7665774954726428,
+          "lower": 1.4587008617911783,
+          "final": 1.0234984536055975
+        }
+      }
+    }
+  },
+  "xor": {
+    "source_stages": {
+      "previous": "d60d09cc5f594648dc12471b5d66fba8262e7265",
+      "checked": "67502b0582e14c8f4125036549e55871c5a8fe30"
+    },
+    "pairs_per_comparison": 24,
+    "warmups": 4,
+    "cells": {
+      "pcm_s8-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 33076,
+        "output_bytes": 33053,
+        "original_paired_wall_ratios": {
+          "previous": 1.0238794394891966,
+          "checked": 1.0008672345871346
+        }
+      },
+      "pcm_u8-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 33076,
+        "output_bytes": 33053,
+        "original_paired_wall_ratios": {
+          "previous": 1.0059616280079302,
+          "checked": 1.005765547712751
+        }
+      },
+      "pcm_s16le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "original_paired_wall_ratios": {
+          "previous": 1.010849779499691,
+          "checked": 1.0020490768521522
+        }
+      },
+      "pcm_s16be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "original_paired_wall_ratios": {
+          "previous": 1.0047340324091012,
+          "checked": 1.0022878341244021
+        }
+      },
+      "pcm_u16le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "original_paired_wall_ratios": {
+          "previous": 1.0353012513530304,
+          "checked": 0.9918764317419047
+        }
+      },
+      "pcm_u16be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "original_paired_wall_ratios": {
+          "previous": 1.0391592659230549,
+          "checked": 1.0008638989253358
+        }
+      },
+      "pcm_s24le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "original_paired_wall_ratios": {
+          "previous": 1.0133710656924928,
+          "checked": 1.014719003950567
+        }
+      },
+      "pcm_s24be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "original_paired_wall_ratios": {
+          "previous": 1.0108802824451886,
+          "checked": 1.0148992707281739
+        }
+      },
+      "pcm_u24le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "original_paired_wall_ratios": {
+          "previous": 1.0080589464857255,
+          "checked": 1.0076243394175473
+        }
+      },
+      "pcm_u24be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "original_paired_wall_ratios": {
+          "previous": 1.0040619573499305,
+          "checked": 1.0086735683582715
+        }
+      },
+      "pcm_s32le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "original_paired_wall_ratios": {
+          "previous": 1.0018828218319435,
+          "checked": 0.9984645033955671
+        }
+      },
+      "pcm_s32be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "original_paired_wall_ratios": {
+          "previous": 0.9986213147192091,
+          "checked": 1.012623679620459
+        }
+      },
+      "pcm_u32le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "original_paired_wall_ratios": {
+          "previous": 1.0307702576991629,
+          "checked": 0.9949359604868268
+        }
+      },
+      "pcm_u32be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "original_paired_wall_ratios": {
+          "previous": 1.019460858860061,
+          "checked": 0.9956486245486066
+        }
+      },
+      "pcm_s64le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "original_paired_wall_ratios": {
+          "previous": 1.0030804076703468,
+          "checked": 1.0013541960357948
+        }
+      },
+      "pcm_s64be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "original_paired_wall_ratios": {
+          "previous": 1.0061820682620437,
+          "checked": 0.9995332915901712
+        }
+      },
+      "pcm_f32le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "original_paired_wall_ratios": {
+          "previous": 0.9944935995629477,
+          "checked": 1.001448595772427
+        }
+      },
+      "pcm_f32be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "original_paired_wall_ratios": {
+          "previous": 1.0041587401526546,
+          "checked": 1.0115677168886559
+        }
+      },
+      "pcm_f64le-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "original_paired_wall_ratios": {
+          "previous": 1.007540082038227,
+          "checked": 1.010495606558889
+        }
+      },
+      "pcm_f64be-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "original_paired_wall_ratios": {
+          "previous": 1.0155748354540113,
+          "checked": 1.0023982812594152
+        }
+      },
+      "pcm_s8_planar-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 33083,
+        "output_bytes": 33060,
+        "original_paired_wall_ratios": {
+          "previous": 1.021870315078391,
+          "checked": 0.9997207511257604
+        }
+      },
+      "pcm_s16le_planar-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "original_paired_wall_ratios": {
+          "previous": 1.0030736466529344,
+          "checked": 1.002229756257873
+        }
+      },
+      "pcm_s16be_planar-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "original_paired_wall_ratios": {
+          "previous": 0.9968902866946239,
+          "checked": 1.006153442510342
+        }
+      },
+      "pcm_s24le_planar-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 98669,
+        "output_bytes": 98646,
+        "original_paired_wall_ratios": {
+          "previous": 1.0017045546861088,
+          "checked": 1.0023213598554634
+        }
+      },
+      "pcm_s32le_planar-64k": {
+        "frames": 16384,
+        "encoded_input_bytes": 131437,
+        "output_bytes": 131414,
+        "original_paired_wall_ratios": {
+          "previous": 1.0028281525984801,
+          "checked": 1.0067793818338435
+        }
+      },
+      "pcm_s8-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 8401418,
+        "output_bytes": 8401395,
+        "original_paired_wall_ratios": {
+          "previous": 2.124469718271577,
+          "checked": 1.0279065468454929
+        }
+      },
+      "pcm_u8-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 8401418,
+        "output_bytes": 8401395,
+        "original_paired_wall_ratios": {
+          "previous": 1.04872907435931,
+          "checked": 1.0381647871908242
+        }
+      },
+      "pcm_s16le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "original_paired_wall_ratios": {
+          "previous": 1.0196875433979606,
+          "checked": 1.0286043060397425
+        }
+      },
+      "pcm_s16be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "original_paired_wall_ratios": {
+          "previous": 1.0968000202673447,
+          "checked": 1.0157949481170792
+        }
+      },
+      "pcm_u16le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "original_paired_wall_ratios": {
+          "previous": 1.764621687704605,
+          "checked": 0.9277037099322754
+        }
+      },
+      "pcm_u16be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "original_paired_wall_ratios": {
+          "previous": 1.8756762767184683,
+          "checked": 1.0347740516756376
+        }
+      },
+      "pcm_s24le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "original_paired_wall_ratios": {
+          "previous": 1.1326481006911573,
+          "checked": 1.127999295198277
+        }
+      },
+      "pcm_s24be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "original_paired_wall_ratios": {
+          "previous": 1.1267727202613917,
+          "checked": 1.1353485944527508
+        }
+      },
+      "pcm_u24le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "original_paired_wall_ratios": {
+          "previous": 1.1171716538192518,
+          "checked": 1.1143653520191834
+        }
+      },
+      "pcm_u24be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "original_paired_wall_ratios": {
+          "previous": 1.1110502646024667,
+          "checked": 1.1317105303621997
+        }
+      },
+      "pcm_s32le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "original_paired_wall_ratios": {
+          "previous": 1.0024943017253571,
+          "checked": 1.0047004521003946
+        }
+      },
+      "pcm_s32be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "original_paired_wall_ratios": {
+          "previous": 1.0068544643714,
+          "checked": 1.179981059597798
+        }
+      },
+      "pcm_u32le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "original_paired_wall_ratios": {
+          "previous": 1.4063289918125959,
+          "checked": 0.9916173369993204
+        }
+      },
+      "pcm_u32be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "original_paired_wall_ratios": {
+          "previous": 1.1767747535047324,
+          "checked": 0.8894872496071884
+        }
+      },
+      "pcm_s64le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "original_paired_wall_ratios": {
+          "previous": 1.002152898531247,
+          "checked": 0.9922139139030839
+        }
+      },
+      "pcm_s64be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "original_paired_wall_ratios": {
+          "previous": 1.1124145590464,
+          "checked": 1.005705534098559
+        }
+      },
+      "pcm_f32le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "original_paired_wall_ratios": {
+          "previous": 1.0061432273436859,
+          "checked": 1.0104714412098565
+        }
+      },
+      "pcm_f32be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "original_paired_wall_ratios": {
+          "previous": 0.9967834607412205,
+          "checked": 1.1724961624523242
+        }
+      },
+      "pcm_f64le-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "original_paired_wall_ratios": {
+          "previous": 0.997637893980141,
+          "checked": 1.00260680015516
+        }
+      },
+      "pcm_f64be-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "original_paired_wall_ratios": {
+          "previous": 1.108789207749741,
+          "checked": 1.0050844562926153
+        }
+      },
+      "pcm_s8_planar-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 8401425,
+        "output_bytes": 8401402,
+        "original_paired_wall_ratios": {
+          "previous": 1.9316014219213589,
+          "checked": 1.030279272336904
+        }
+      },
+      "pcm_s16le_planar-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "original_paired_wall_ratios": {
+          "previous": 1.006779053093518,
+          "checked": 1.0028439933256452
+        }
+      },
+      "pcm_s16be_planar-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "original_paired_wall_ratios": {
+          "previous": 1.0205765264874314,
+          "checked": 0.975610219703304
+        }
+      },
+      "pcm_s24le_planar-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 25195015,
+        "output_bytes": 25194992,
+        "original_paired_wall_ratios": {
+          "previous": 1.1325667532893502,
+          "checked": 1.1378047243658285
+        }
+      },
+      "pcm_s32le_planar-16m": {
+        "frames": 4194304,
+        "encoded_input_bytes": 33583623,
+        "output_bytes": 33583600,
+        "original_paired_wall_ratios": {
+          "previous": 1.0038098940064164,
+          "checked": 1.0012650534273568
+        }
+      }
+    }
+  }
+}

@@ -173,3 +173,6 @@ RECIPES['ffprobe-scalar']=probe_scalar
 
 from amr_decode import RECIPES as AMR_PRODUCTS
 RECIPES.update(AMR_PRODUCTS)
+
+from pcm_roundtrip import RECIPES as PCM_ROUNDTRIPS
+RECIPES.update(PCM_ROUNDTRIPS)
