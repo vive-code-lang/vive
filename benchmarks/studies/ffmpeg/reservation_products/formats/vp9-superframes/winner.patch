@@ -1,0 +1,93 @@
+--- a/core/std/byte_width_le.vive
++++ b/core/std/byte_width_le.vive
+@@ -23,7 +23,7 @@
+   return ok
+ end
+ 
+-# Write the low bytes in the specified little-endian field.
++# The value and byte span must both fit the requested field.
+ proc write_le_u32_width in dst:mutbytes at:word width:word value:word ok = err =
+   eq width 1 -> one wider
+ wider:
+--- a/ports/ffmpeg/bsf/vp9_superframe/build.py
++++ b/ports/ffmpeg/bsf/vp9_superframe/build.py
+@@ -7,7 +7,7 @@
+ sys.path.insert(0, str(HERE.parents[1]))
+ from avutil.local_exports import archive_exports
+ 
+-VALUES = ('vp9_sf_layout', 'vp9_sf_split', 'vp9_sf_invisible', 'vp9_sf_plan')
++VALUES = ('vp9_sf_classify', 'vp9_sf_split', 'vp9_sf_invisible', 'vp9_sf_plan')
+ ROOTS = (*VALUES, 'vp9_sf_write')
+ 
+ 
+--- a/ports/ffmpeg/bsf/vp9_superframe/ffmpeg.patch
++++ b/ports/ffmpeg/bsf/vp9_superframe/ffmpeg.patch
+@@ -72,7 +72,7 @@
+ +    VP9BSFContext *s = ctx->priv_data;
+ +    int res, invisible, uses_superframe_syntax = 0, n;
+ +#if CONFIG_LIBVIVE_VP9_SUPERFRAME
+-+    struct vive_vp9_sf_layout_result layout;
+++    struct vive_vp9_sf_classify_result frame;
+ +#else
+      GetBitContext gb;
+ -    VP9BSFContext *s = ctx->priv_data;
+@@ -81,23 +81,21 @@
+ +#endif
+  
+      res = ff_bsf_get_packet_ref(ctx, pkt);
+-@@ -118,4 +156,15 @@
++@@ -118,4 +156,13 @@
+      }
+  
+ +#if CONFIG_LIBVIVE_VP9_SUPERFRAME
+-+    layout = vive_vp9_sf_layout(pkt->data, pkt->size);
+-+    if (!layout.ok) {
+++    frame = vive_vp9_sf_classify(pkt->data, pkt->size);
+++    if (!frame.ok) {
+ +        res = AVERROR_INVALIDDATA;
+ +        goto done;
+ +    }
+-+    uses_superframe_syntax = layout.out_count != 0;
+-+    res = vp9_read_invisible(pkt, &invisible);
+-+    if (res < 0)
+-+        goto done;
+++    uses_superframe_syntax = frame.out_indexed;
+++    invisible = frame.out_hidden;
+ +#else
+      marker = pkt->data[pkt->size - 1];
+      if ((marker & 0xe0) == 0xc0) {
+-@@ -140,4 +189,6 @@
++@@ -140,4 +187,6 @@
+          invisible = !get_bits1(&gb);
+      }
+ +
+--- a/ports/ffmpeg/bsf/vp9_superframe/index.vive
++++ b/ports/ffmpeg/bsf/vp9_superframe/index.vive
+@@ -86,6 +86,16 @@
+   return ok
+ end
+ 
++# The merger needs both decisions on every packet, including ordinary frames.
++proc vp9_sf_classify in input:bytes hidden?:word indexed?:word ok = hidden indexed err =
++  locals visibility?:word frames?:word width?:word start?:word
++  call vp9_sf_invisible input visibility ?
++  call vp9_sf_layout input frames width start ?
++  set hidden visibility
++  select.eq indexed frames 0 0 1
++  return ok
++end
++
+ # Determine the complete output size before allocating a packet. The caller
+ # passes FFmpeg's largest representable padded AVPacket size.
+ proc vp9_sf_plan in sizes:bytes big:word limit:word total?:word width?:word marker?:word ok = total width marker err =
+--- a/ports/ffmpeg/bsf/vp9_superframe/vp9_superframe_adapter.h
++++ b/ports/ffmpeg/bsf/vp9_superframe/vp9_superframe_adapter.h
+@@ -4,7 +4,7 @@
+ 
+ #include "libavutil/avconfig.h"
+ #include "vp9_superframe_vive.h"
+-#include "value-results/vive_vp9_sf_layout.h"
++#include "value-results/vive_vp9_sf_classify.h"
+ #include "value-results/vive_vp9_sf_split.h"
+ #include "value-results/vive_vp9_sf_invisible.h"
+ #include "value-results/vive_vp9_sf_plan.h"

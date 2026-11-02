@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/vp9_parser.c: one byte determines both public fields.
+proc vp9_frame_class in packet:bytes profile?:word key?:word ok = profile key err =
+  locals n:word first:word p:word high:word mask:word
+  bytes.len n packet
+  le n 268435391 ?
+  bytes.load first packet 0 ?
+  shr p first 5
+  and p p 1
+  shr high first 3
+  and high high 2
+  or p p high
+  eq p 3 -> extended ordinary
+extended:
+  and high first 8
+  eq high 0 ?
+  set mask 6
+  jump classify
+ordinary:
+  set mask 12
+classify:
+  set profile p
+  # Either show_existing_frame or an inter frame makes a predicted picture.
+  and first first mask
+  eq first 0 -> intra predicted
+intra:
+  set key 1
+  return ok
+predicted:
+  set key 0
+  return ok
+end

@@ -84,5 +84,85 @@
         "0"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vp9-initial-superframes",
+    "source": "7cdedb274693155fae97d9ae0d3d909e37138f8a:ports/ffmpeg/bsf/vp9_superframe/index.vive",
+    "title": "R48 installed VP9 superframe splitter and merger",
+    "metrics": [
+      "registered AVBSF packet ns",
+      "output packets and bytes",
+      "complete remux process wall ns",
+      "child CPU ns",
+      "peak child RSS bytes"
+    ],
+    "evidence": [
+      "7cdedb274693155fae97d9ae0d3d909e37138f8a:ports/ffmpeg/bsf/vp9_superframe/index.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-superframes/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-superframes/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-superframes/original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-superframes/vp9-initial-superframes-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original AVBSF client submits 25 packed or 26 split source packets over 2,048 repetitions. Separate whole FFmpeg split, merge and split/merge remuxes produce full framecrc output. Two source SDKs compare original FFmpeg, repaired C and the first checked provider. Their original failed-allocation and retained-reference controls are conformance observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vp9-superframes",
+        "--job",
+        "official-initial-packet-split",
+        "--job",
+        "official-initial-packet-merge",
+        "--job",
+        "official-initial-command-roundtrip",
+        "--rounds",
+        "2",
+        "--warmups",
+        "0"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-vp9-selected-superframes",
+    "source": "9690e62a957281bad10784d3e28fb3f0f08194b6:ports/ffmpeg/bsf/vp9_superframe/index.vive",
+    "title": "R48 selected single-call VP9 superframe merger",
+    "metrics": [
+      "registered AVBSF packet ns",
+      "output packets and bytes",
+      "complete FFmpeg process wall ns",
+      "child CPU ns",
+      "peak child RSS bytes"
+    ],
+    "evidence": [
+      "9690e62a957281bad10784d3e28fb3f0f08194b6:ports/ffmpeg/bsf/vp9_superframe/index.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-superframes/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-superframes/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-superframes/original.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vp9-superframes/vp9-selected-superframes-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The repaired native, separate-call checked and combined-call checked merger process the original 26 packets over 8,192 repetitions in the AVBSF clock. A separate FFmpeg merge remux includes startup and produces the original framecrc. Both upstream SDKs retain full functional packet records and complete command output.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vp9-superframes",
+        "--job",
+        "official-selected-packet-merge",
+        "--job",
+        "official-selected-command-merge",
+        "--job",
+        "git-selected-packet-merge",
+        "--job",
+        "git-selected-command-merge",
+        "--rounds",
+        "2",
+        "--warmups",
+        "0"
+      ]
+    }
   }
 ]

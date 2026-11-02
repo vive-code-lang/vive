@@ -1,0 +1,20 @@
+source = "benchmarks/cases/ports/ffmpeg/formats/format_vp9_picture/kernel.vive"
+procedure = "vp9_frame_class"
+source_builder = "source.py"
+description = "Classify the complete original VP9 parser packet tape at the checked picture-header export."
+evidence = "f37113677257ce7e643f5546e00a1ea2474b9b14:ports/ffmpeg/vp9/parser/frame.vive"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp", "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs"]
+
+[[cases]]
+name = "vp9-picture-class-real"
+shape = "real"
+unit = "packet"
+units_per_call = 1
+probe_calls = 262144
+
+[[cases]]
+name = "vp9-picture-class-synthetic"
+shape = "classes"
+unit = "packet"
+units_per_call = 1
+probe_calls = 262144

@@ -1,0 +1,60 @@
+{
+  "id": "vp9-superframes",
+  "title": "Registered VP9 superframe splitter and merger",
+  "scope": "Original registered callbacks and complete programs, each timed at its original boundary.",
+  "sources": {
+    "initial": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "7cdedb274693155fae97d9ae0d3d909e37138f8a",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/byte_width_le.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/vp9_superframe/NOTICE",
+        "ports/ffmpeg/bsf/vp9_superframe/build.py",
+        "ports/ffmpeg/bsf/vp9_superframe/ffmpeg.patch",
+        "ports/ffmpeg/bsf/vp9_superframe/index.vive",
+        "ports/ffmpeg/bsf/vp9_superframe/native.patch",
+        "ports/ffmpeg/bsf/vp9_superframe/vp9_superframe_adapter.h",
+        "ports/ffmpeg/bsf/vp9_superframe/vp9_superframe_vive.h",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "initial.patch"
+      ]
+    },
+    "winner": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "9690e62a957281bad10784d3e28fb3f0f08194b6",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/byte_width_le.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/vp9_superframe/NOTICE",
+        "ports/ffmpeg/bsf/vp9_superframe/build.py",
+        "ports/ffmpeg/bsf/vp9_superframe/ffmpeg.patch",
+        "ports/ffmpeg/bsf/vp9_superframe/index.vive",
+        "ports/ffmpeg/bsf/vp9_superframe/native.patch",
+        "ports/ffmpeg/bsf/vp9_superframe/vp9_superframe_adapter.h",
+        "ports/ffmpeg/bsf/vp9_superframe/vp9_superframe_vive.h",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "initial.patch",
+        "winner.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "8ea18a74"
+    }
+  },
+  "compiler": "issuer",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "arms": {
+    "stock": "git/stock/ffmpeg",
+    "checked": "git/combined/ffmpeg"
+  },
+  "inputs": {}
+}
