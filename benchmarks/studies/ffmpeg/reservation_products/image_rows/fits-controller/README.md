@@ -14,6 +14,8 @@ python3 -I benchmarks/studies/ffmpeg/reservation_products/image_rows/fits-contro
 
 The source revisions are `14fd074027b4aa408127f3a89a60912f4a28b25f` and `6ea19c692a9309f72698a5e02bb043c5e6c4c1cd`. Preparation builds Core `29176212064cd86d664c2aeecfbbbe8a110623db` and runs the checked FITS package builder for each controller. The three-job default took 1.01 seconds. All eight jobs took 6.25 seconds across seven rounds. The 9-round confirmation put the final warmed codec at 1.100–1.103× stock, R57 at 1.063–1.065× and its C row substitution at 0.837–0.840×. See [the fresh measurements](results/xeon-8573c.json) and [the complete media acceptance](results/acceptance.json).
 
+The signed-row follow-up includes the R57 substitution that this controller study uses as a control. [FITS signed-16 row performance #194](https://github.com/vive-code-lang/vive/issues/194).
+
 With the R57 SDK and its historical compiler prepared, rebuilding the controller products took 3.42 seconds. A one-round run of all 8 jobs verified 28 complete arm outputs. See [the source-build receipt](results/source-replay.json).
 
 Original FATE media are fetched from the URLs in [the input list](acceptance-inputs.json). FFmpeg patch context retains upstream terms. See [the FFmpeg licenses](../../../../../../ports/ffmpeg/upstream/licenses) and [project licensing](../../../../../../docs/licensing.md).

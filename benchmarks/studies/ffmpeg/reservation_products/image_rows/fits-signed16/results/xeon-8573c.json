@@ -2929,5 +2929,17 @@
         }
       ]
     }
-  }
+  },
+  "followups": [
+    {
+      "issue": 194,
+      "scope": "Signed-16 Hubble row and registered substitution",
+      "url": "https://github.com/vive-code-lang/vive/issues/194"
+    },
+    {
+      "issue": 195,
+      "scope": "R56 four-plane floating-point registered decoder",
+      "url": "https://github.com/vive-code-lang/vive/issues/195"
+    }
+  ]
 }

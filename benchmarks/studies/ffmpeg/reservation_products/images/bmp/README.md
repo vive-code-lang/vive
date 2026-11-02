@@ -22,6 +22,10 @@ The 127×64 PAL8 encoder serializes all 256 native palette words, including unus
 ./benchmarks/bench study ffmpeg-bmp-encoder-helper-instructions
 ```
 
-The callback studies count guest instructions inside the selected registered callbacks and preserve callbacks that the original workload never entered. The clock reports expose elapsed time, child CPU, peak RSS, work units and complete qualification output bytes. Pass `--cpu N` for a pinned Linux replay or `--artifacts DIR` to keep inputs, per-round results and observable outputs. [Qualification](qualification.json) · [Registered clocks](measurements.tsv) · [Callback qualification](callback-qualification.json) · [Four-arm BMP diagnosis](../../../../../results/2026-11-02-history/diagnostics/bmp-kernels/README.md)
+The callback studies count guest instructions inside the selected registered callbacks and preserve callbacks that the original workload never entered. The clock reports expose elapsed time, child CPU, peak RSS, work units and complete qualification output bytes. Pass `--cpu N` for a pinned Linux replay or `--artifacts DIR` to keep inputs, per-round results and observable outputs. [Qualification](qualification.json) · [Clean public build](../../../../../results/2026-11-02-history/evidence/ffmpeg/bmp-aura2-public-build.json) · [Registered clocks](measurements.tsv) · [Callback qualification](callback-qualification.json) · [Four-arm BMP diagnosis](../../../../../results/2026-11-02-history/diagnostics/bmp-kernels/README.md)
+
+The current public encoder still has the R23 palette and row bodies. The encoder handoffs cover the measured R24 source and the two checked lowering paths. [Public encoder source](https://github.com/vive-code-lang/vive/issues/228) · [PAL8 word lowering](https://github.com/vive-code-lang/vive/issues/227) · [Disjoint row copying](https://github.com/vive-code-lang/vive/issues/87)
+
+The numbers parser and RLE8 decoder have separate resident clocks and original callback profiles. [Numbers parser](https://github.com/vive-code-lang/vive/issues/229) · [RLE8 decoder](https://github.com/vive-code-lang/vive/issues/230)
 
 The original resident client and upstream patch context retain their FFmpeg license. The staged source includes the project notices and applicable FFmpeg license files. FATE inputs are fetched separately.
