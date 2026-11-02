@@ -1,0 +1,719 @@
+{
+  "host": "Linux x86-64 INTEL(R) XEON(R) PLATINUM 8573C, pinned CPU 80 (physical siblings 80-81)",
+  "compiler": "Clang 18, source-qualified FFmpeg 8.1.1",
+  "scope": "Exclusive Callgrind instructions inside the original registered callback. The self totals equal each whole marked total. The glibc copy control uses the same two products and data. Resident process clocks come from the separate 11 by 64 graph cohort.",
+  "archive": {
+    "logical_path": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-filter-event-diagnostics-linux",
+    "compressed_bytes": 550797,
+    "members": 130,
+    "content_bytes": 3651777,
+    "build_receipts": 54,
+    "controlled_marked_files": 8
+  },
+  "profiles": {
+    "git-320x180-gray-default-held0": {
+      "native": {
+        "marked_Ir": 439564,
+        "self_total": 439564,
+        "top_exclusive": [
+          {
+            "symbol": "negate8",
+            "self_Ir": 438932,
+            "calls": 2
+          },
+          {
+            "symbol": "filter_slice",
+            "self_Ir": 150,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_filter_frame",
+            "self_Ir": 90,
+            "calls": 2
+          },
+          {
+            "symbol": "filter_frame",
+            "self_Ir": 88,
+            "calls": 2
+          },
+          {
+            "symbol": "av_frame_is_writable",
+            "self_Ir": 78,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_framequeue_add",
+            "self_Ir": 76,
+            "calls": 4
+          }
+        ]
+      },
+      "selected": {
+        "marked_Ir": 130018,
+        "self_total": 130018,
+        "top_exclusive": [
+          {
+            "symbol": "vive_negate_row",
+            "self_Ir": 122400,
+            "calls": 360
+          },
+          {
+            "symbol": "negate_slice",
+            "self_Ir": 6628,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_vive_project_plane",
+            "self_Ir": 222,
+            "calls": 2
+          },
+          {
+            "symbol": "vv_local_16_vive_video_frame_p_2",
+            "self_Ir": 182,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_filter_frame",
+            "self_Ir": 90,
+            "calls": 2
+          },
+          {
+            "symbol": "av_frame_is_writable",
+            "self_Ir": 78,
+            "calls": 2
+          }
+        ]
+      }
+    },
+    "git-320x180-gray-default-held1": {
+      "native": {
+        "marked_Ir": 110835,
+        "self_total": 110835,
+        "top_exclusive": [
+          {
+            "symbol": "__memset_avx2_unaligned_erms",
+            "self_Ir": 61752,
+            "calls": 54
+          },
+          {
+            "symbol": "negate8",
+            "self_Ir": 37892,
+            "calls": 2
+          },
+          {
+            "symbol": "_int_malloc",
+            "self_Ir": 2155,
+            "calls": 52
+          },
+          {
+            "symbol": "do_lookup_x",
+            "self_Ir": 1073,
+            "calls": 155
+          },
+          {
+            "symbol": "_int_memalign",
+            "self_Ir": 913,
+            "calls": 52
+          },
+          {
+            "symbol": "_mid_memalign.isra.0",
+            "self_Ir": 682,
+            "calls": 65
+          }
+        ]
+      },
+      "selected": {
+        "marked_Ir": 241505,
+        "self_total": 241505,
+        "top_exclusive": [
+          {
+            "symbol": "vive_negate_row",
+            "self_Ir": 159480,
+            "calls": 360
+          },
+          {
+            "symbol": "__memset_avx2_unaligned_erms",
+            "self_Ir": 61824,
+            "calls": 56
+          },
+          {
+            "symbol": "negate_slice",
+            "self_Ir": 8428,
+            "calls": 2
+          },
+          {
+            "symbol": "_int_malloc",
+            "self_Ir": 2155,
+            "calls": 52
+          },
+          {
+            "symbol": "do_lookup_x",
+            "self_Ir": 1073,
+            "calls": 155
+          },
+          {
+            "symbol": "_int_memalign",
+            "self_Ir": 913,
+            "calls": 52
+          }
+        ]
+      }
+    },
+    "git-320x180-yuv420p-default-held1": {
+      "native": {
+        "marked_Ir": 171482,
+        "self_total": 171482,
+        "top_exclusive": [
+          {
+            "symbol": "__memset_avx2_unaligned_erms",
+            "self_Ir": 92714,
+            "calls": 68
+          },
+          {
+            "symbol": "negate8",
+            "self_Ir": 59676,
+            "calls": 6
+          },
+          {
+            "symbol": "_int_malloc",
+            "self_Ir": 4422,
+            "calls": 65
+          },
+          {
+            "symbol": "_int_memalign",
+            "self_Ir": 2212,
+            "calls": 65
+          },
+          {
+            "symbol": "_mid_memalign.isra.0",
+            "self_Ir": 1678,
+            "calls": 79
+          },
+          {
+            "symbol": "_int_free_merge_chunk",
+            "self_Ir": 1139,
+            "calls": 55
+          }
+        ]
+      },
+      "selected": {
+        "marked_Ir": 384598,
+        "self_total": 384598,
+        "top_exclusive": [
+          {
+            "symbol": "vive_negate_row",
+            "self_Ir": 254160,
+            "calls": 720
+          },
+          {
+            "symbol": "__memset_avx2_unaligned_erms",
+            "self_Ir": 92786,
+            "calls": 70
+          },
+          {
+            "symbol": "negate_slice",
+            "self_Ir": 16876,
+            "calls": 2
+          },
+          {
+            "symbol": "_int_malloc",
+            "self_Ir": 4422,
+            "calls": 65
+          },
+          {
+            "symbol": "_int_memalign",
+            "self_Ir": 2212,
+            "calls": 65
+          },
+          {
+            "symbol": "_mid_memalign.isra.0",
+            "self_Ir": 1678,
+            "calls": 79
+          }
+        ]
+      }
+    },
+    "git-31x17-gbrp10le-g-held0": {
+      "native": {
+        "marked_Ir": 5848,
+        "self_total": 5848,
+        "top_exclusive": [
+          {
+            "symbol": "negate16",
+            "self_Ir": 5108,
+            "calls": 2
+          },
+          {
+            "symbol": "filter_slice",
+            "self_Ir": 258,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_filter_frame",
+            "self_Ir": 90,
+            "calls": 2
+          },
+          {
+            "symbol": "filter_frame",
+            "self_Ir": 88,
+            "calls": 2
+          },
+          {
+            "symbol": "av_frame_is_writable",
+            "self_Ir": 78,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_framequeue_add",
+            "self_Ir": 76,
+            "calls": 4
+          }
+        ]
+      },
+      "selected": {
+        "marked_Ir": 15040,
+        "self_total": 15040,
+        "top_exclusive": [
+          {
+            "symbol": "vive_negate_row",
+            "self_Ir": 11254,
+            "calls": 102
+          },
+          {
+            "symbol": "negate_slice",
+            "self_Ir": 2152,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_vive_project_plane",
+            "self_Ir": 666,
+            "calls": 6
+          },
+          {
+            "symbol": "vv_local_16_vive_video_frame_p_2",
+            "self_Ir": 258,
+            "calls": 2
+          },
+          {
+            "symbol": "av_frame_get_plane_buffer",
+            "self_Ir": 186,
+            "calls": 6
+          },
+          {
+            "symbol": "ff_filter_frame",
+            "self_Ir": 90,
+            "calls": 2
+          }
+        ]
+      }
+    },
+    "git-dblp-2048-4096-Ir": {
+      "native": {
+        "marked_Ir": 785856,
+        "self_total": 785856,
+        "top_exclusive": [
+          {
+            "symbol": "__memset_avx2_unaligned_erms",
+            "self_Ir": 362494,
+            "calls": 319
+          },
+          {
+            "symbol": "__memcpy_avx_unaligned_erms",
+            "self_Ir": 196848,
+            "calls": 74
+          },
+          {
+            "symbol": "delay_channel_dblp",
+            "self_Ir": 139684,
+            "calls": 10
+          },
+          {
+            "symbol": "_int_malloc",
+            "self_Ir": 17946,
+            "calls": 180
+          },
+          {
+            "symbol": "_int_free",
+            "self_Ir": 7648,
+            "calls": 442
+          },
+          {
+            "symbol": "_mid_memalign.isra.0",
+            "self_Ir": 7101,
+            "calls": 306
+          }
+        ]
+      },
+      "selected": {
+        "marked_Ir": 914936,
+        "self_total": 914936,
+        "top_exclusive": [
+          {
+            "symbol": "__memcpy_avx_unaligned_erms",
+            "self_Ir": 459504,
+            "calls": 90
+          },
+          {
+            "symbol": "__memset_avx2_unaligned_erms",
+            "self_Ir": 362494,
+            "calls": 319
+          },
+          {
+            "symbol": "_int_malloc",
+            "self_Ir": 17946,
+            "calls": 180
+          },
+          {
+            "symbol": "_int_free",
+            "self_Ir": 7648,
+            "calls": 442
+          },
+          {
+            "symbol": "_mid_memalign.isra.0",
+            "self_Ir": 7101,
+            "calls": 306
+          },
+          {
+            "symbol": "_int_memalign",
+            "self_Ir": 6537,
+            "calls": 180
+          }
+        ]
+      }
+    },
+    "git-yuva444p16le-soft-held0-Ir": {
+      "native": {
+        "marked_Ir": 502405,
+        "self_total": 502405,
+        "top_exclusive": [
+          {
+            "symbol": "do_lumakey_slice16",
+            "self_Ir": 501953,
+            "calls": 2
+          },
+          {
+            "symbol": "filter_frame",
+            "self_Ir": 154,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_filter_frame",
+            "self_Ir": 90,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_framequeue_add",
+            "self_Ir": 76,
+            "calls": 4
+          },
+          {
+            "symbol": "default_execute",
+            "self_Ir": 70,
+            "calls": 2
+          },
+          {
+            "symbol": "__strcmp_avx2",
+            "self_Ir": 40,
+            "calls": 4
+          }
+        ]
+      },
+      "selected": {
+        "marked_Ir": 566991,
+        "self_total": 566991,
+        "top_exclusive": [
+          {
+            "symbol": "checked_slice",
+            "self_Ir": 565933,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_vive_project_plane",
+            "self_Ir": 414,
+            "calls": 4
+          },
+          {
+            "symbol": "filter_frame",
+            "self_Ir": 222,
+            "calls": 2
+          },
+          {
+            "symbol": "av_frame_get_plane_buffer",
+            "self_Ir": 124,
+            "calls": 4
+          },
+          {
+            "symbol": "ff_filter_frame",
+            "self_Ir": 90,
+            "calls": 2
+          },
+          {
+            "symbol": "ff_framequeue_add",
+            "self_Ir": 76,
+            "calls": 4
+          }
+        ]
+      }
+    }
+  },
+  "negate": {
+    "equal_complete_shapes": 28,
+    "controlled": {
+      "git-320x180-gray-default-held0": 128942,
+      "git-320x180-gray-default-held1": 131349,
+      "git-320x180-yuv420p-default-held0": 207150,
+      "git-320x180-yuv420p-default-held1": 212878
+    },
+    "complete_outputs": [
+      {
+        "case": "git-31x17-gray-default-held0",
+        "output_bytes": 1054
+      },
+      {
+        "case": "git-31x17-gray-default-held1",
+        "output_bytes": 1054
+      },
+      {
+        "case": "git-31x17-gray16le-default-held0",
+        "output_bytes": 2108
+      },
+      {
+        "case": "git-31x17-gray16le-default-held1",
+        "output_bytes": 2108
+      },
+      {
+        "case": "git-31x17-rgb24-default-held0",
+        "output_bytes": 3162
+      },
+      {
+        "case": "git-31x17-rgb24-default-held1",
+        "output_bytes": 3162
+      },
+      {
+        "case": "git-31x17-rgb24-r-held0",
+        "output_bytes": 3162
+      },
+      {
+        "case": "git-31x17-rgb24-r-held1",
+        "output_bytes": 3162
+      },
+      {
+        "case": "git-31x17-rgba64le-a-held0",
+        "output_bytes": 8432
+      },
+      {
+        "case": "git-31x17-rgba64le-a-held1",
+        "output_bytes": 8432
+      },
+      {
+        "case": "git-31x17-gbrp10le-g-held0",
+        "output_bytes": 6324
+      },
+      {
+        "case": "git-31x17-gbrp10le-g-held1",
+        "output_bytes": 6324
+      },
+      {
+        "case": "git-31x17-yuv420p-default-held0",
+        "output_bytes": 1630
+      },
+      {
+        "case": "git-31x17-yuv420p-default-held1",
+        "output_bytes": 1630
+      },
+      {
+        "case": "git-320x180-gray-default-held0",
+        "output_bytes": 115200
+      },
+      {
+        "case": "git-320x180-gray-default-held1",
+        "output_bytes": 115200
+      },
+      {
+        "case": "git-320x180-gray16le-default-held0",
+        "output_bytes": 230400
+      },
+      {
+        "case": "git-320x180-gray16le-default-held1",
+        "output_bytes": 230400
+      },
+      {
+        "case": "git-320x180-rgb24-default-held0",
+        "output_bytes": 345600
+      },
+      {
+        "case": "git-320x180-rgb24-default-held1",
+        "output_bytes": 345600
+      },
+      {
+        "case": "git-320x180-rgb24-r-held0",
+        "output_bytes": 345600
+      },
+      {
+        "case": "git-320x180-rgb24-r-held1",
+        "output_bytes": 345600
+      },
+      {
+        "case": "git-320x180-rgba64le-a-held0",
+        "output_bytes": 921600
+      },
+      {
+        "case": "git-320x180-rgba64le-a-held1",
+        "output_bytes": 921600
+      },
+      {
+        "case": "git-320x180-gbrp10le-g-held0",
+        "output_bytes": 691200
+      },
+      {
+        "case": "git-320x180-gbrp10le-g-held1",
+        "output_bytes": 691200
+      },
+      {
+        "case": "git-320x180-yuv420p-default-held0",
+        "output_bytes": 172800
+      },
+      {
+        "case": "git-320x180-yuv420p-default-held1",
+        "output_bytes": 172800
+      }
+    ]
+  },
+  "adelay": {
+    "case": "git-dblp-2048-4096-Ir",
+    "tunable": "glibc.cpu.x86_rep_movsb_threshold=1048576",
+    "arms": {
+      "native": {
+        "ordinary_Ir": 785856,
+        "high_rep_threshold_Ir": 608154,
+        "output_bytes": 687
+      },
+      "selected": {
+        "ordinary_Ir": 914936,
+        "high_rep_threshold_Ir": 499618,
+        "output_bytes": 687
+      }
+    },
+    "resident_ns": {
+      "git-dblp-2048-4096-graph": {
+        "stock": 188558.25,
+        "native": 189275.0,
+        "selected": 113370.0
+      },
+      "official-dblp-2048-4096-graph": {
+        "stock": 189265.75,
+        "native": 192690.75,
+        "selected": 113670.0
+      }
+    }
+  },
+  "build_receipts": {
+    "supercut": {
+      "git": [
+        "denied",
+        "prior",
+        "selected",
+        "stock"
+      ],
+      "official": [
+        "denied",
+        "prior",
+        "selected",
+        "stock"
+      ]
+    },
+    "freezedetect": {
+      "git": [
+        "native",
+        "selected",
+        "stock"
+      ],
+      "official": [
+        "native",
+        "selected",
+        "stock"
+      ]
+    },
+    "scdet": {
+      "git": [
+        "corrected",
+        "frozen",
+        "native",
+        "stock"
+      ],
+      "official": [
+        "corrected",
+        "frozen",
+        "native",
+        "stock"
+      ]
+    },
+    "negate": {
+      "git": [
+        "native",
+        "ownership",
+        "selected",
+        "stock"
+      ],
+      "official": [
+        "native",
+        "ownership",
+        "selected",
+        "stock"
+      ]
+    },
+    "lumakey": {
+      "git": [
+        "native",
+        "selected",
+        "stock"
+      ],
+      "official": [
+        "native",
+        "selected",
+        "stock"
+      ]
+    },
+    "asetrate": {
+      "git": [
+        "native",
+        "selected",
+        "stock"
+      ],
+      "official": [
+        "native",
+        "selected",
+        "stock"
+      ]
+    },
+    "adelay": {
+      "git": [
+        "native",
+        "selected",
+        "stock"
+      ],
+      "official": [
+        "native",
+        "selected",
+        "stock"
+      ]
+    },
+    "channelsplit": {
+      "git": [
+        "native",
+        "selected",
+        "stock"
+      ],
+      "official": [
+        "native",
+        "selected",
+        "stock"
+      ]
+    }
+  },
+  "source_comparisons": {
+    "installed_byte_equal": 20,
+    "installed_members": 20,
+    "scope": "ADelay compiled the historically patched libavutil/frame.c. The original ChannelSplit recipe and this receiver replace only libavfilter/af_channelsplit.o in the stock SDK, so the frame.c substrate is absent from both member replacement recipes."
+  }
+}
