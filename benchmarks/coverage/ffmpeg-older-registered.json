@@ -117,5 +117,53 @@
         "port-alias-pix-byte-fill"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vcr1-byte-lowering",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-byte-lowering/study.json",
+    "title": "Registered ATI VCR1 eight-pixel source and one-member vector lowering",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "operation_ns",
+      "Ir",
+      "Bc",
+      "Bcm",
+      "Bi",
+      "Bim",
+      "source and vector marker Y, Cb and Cr changes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-byte-lowering/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/vcr1-byte-lowering.json.gz"
+    ],
+    "cases": [
+      "eight-pixel-resident",
+      "eight-pixel-file",
+      "eight-pixel-stdin",
+      "eight-pixel-guest-vcr1_decode_frame",
+      "eight-pixel-guest-vive_vcr1_row",
+      "vector-add-resident",
+      "vector-add-file",
+      "vector-add-stdin",
+      "vector-add-guest-vcr1_decode_frame",
+      "vector-add-guest-vive_vcr1_row"
+    ],
+    "scope": "Compare the phase scan, checked eight-pixel prefix and one-member Clang vector addition with the original registered guest markers. Whole and resident clocks are fresh bounded controls. Two deliberate luma markers qualify the resident, file and stdin routes.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build vcr1-byte-lowering --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vcr1-byte-lowering"
+      ]
+    }
   }
 ]

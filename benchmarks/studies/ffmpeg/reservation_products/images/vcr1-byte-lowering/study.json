@@ -1,0 +1,157 @@
+{
+  "id": "vcr1-byte-lowering",
+  "title": "Registered ATI VCR1 eight-pixel source and one-member vector lowering",
+  "scope": "Compare the phase scan, checked eight-pixel prefix and one-member Clang vector addition with the original registered guest markers. Whole and resident clocks are fresh bounded controls. Two deliberate luma markers qualify the resident, file and stdin routes.",
+  "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
+  "codec": "vcr1",
+  "compiler": "issuer",
+  "stock_link_source": "phase-split",
+  "sources": {
+    "issuer": {
+      "issuer": "ead150f4"
+    },
+    "phase-split": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "762669da19479e5cdc08f6d6d4af11553110cba3",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/vcr1/build.py",
+        "ports/ffmpeg/vcr1/ffmpeg.patch",
+        "ports/ffmpeg/vcr1/vcr1.vive",
+        "ports/ffmpeg/vcr1/vcr1_adapter.h",
+        "ports/ffmpeg/vcr1/vcr1_vive.h"
+      ],
+      "patch": "phase-split.patch"
+    },
+    "byte-prefix": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "1ad689739c92830989b45a1b4af2cc67079ebd0f",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/vcr1/build.py",
+        "ports/ffmpeg/vcr1/ffmpeg.patch",
+        "ports/ffmpeg/vcr1/vcr1.vive",
+        "ports/ffmpeg/vcr1/vcr1_adapter.h",
+        "ports/ffmpeg/vcr1/vcr1_vive.h"
+      ],
+      "patch": "byte-prefix.patch"
+    },
+    "byte-marker": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "1ad689739c92830989b45a1b4af2cc67079ebd0f",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/vcr1/build.py",
+        "ports/ffmpeg/vcr1/ffmpeg.patch",
+        "ports/ffmpeg/vcr1/vcr1.vive",
+        "ports/ffmpeg/vcr1/vcr1_adapter.h",
+        "ports/ffmpeg/vcr1/vcr1_vive.h"
+      ],
+      "patch": "byte-marker.patch",
+      "variant": "single checked luma-bit attribution marker"
+    }
+  },
+  "arms": {
+    "release-stock": "release-stock/ffmpeg",
+    "release-phase-split": "release-phase-split/ffmpeg",
+    "release-byte-prefix": "release-byte-prefix/ffmpeg",
+    "release-byte-marker": "release-byte-marker/ffmpeg",
+    "git-stock": "git-stock/ffmpeg",
+    "git-phase-split": "git-phase-split/ffmpeg",
+    "git-byte-prefix": "git-byte-prefix/ffmpeg",
+    "git-byte-marker": "git-byte-marker/ffmpeg",
+    "release-vector-bytes": "release-vector-bytes/ffmpeg",
+    "release-vector-marker": "release-vector-marker/ffmpeg",
+    "git-vector-bytes": "git-vector-bytes/ffmpeg",
+    "git-vector-marker": "git-vector-marker/ffmpeg"
+  },
+  "comparisons": {
+    "eight-pixel": [
+      "phase-split",
+      "byte-prefix"
+    ],
+    "vector-add": [
+      "byte-prefix",
+      "vector-bytes"
+    ]
+  },
+  "cases": {
+    "film": {
+      "sample": "vcr1/VCR1test.avi",
+      "width": 176,
+      "height": 144,
+      "format": "yuv410p",
+      "frames": 128,
+      "bytes": 3649536,
+      "passes": 12
+    }
+  },
+  "source_roles": {
+    "vector-bytes": "byte-prefix",
+    "vector-marker": "byte-prefix"
+  },
+  "vector_controls": [
+    "vector-bytes",
+    "vector-marker"
+  ],
+  "markers": {
+    "byte-marker": 304128,
+    "vector-marker": 811008
+  },
+  "guest_symbols": {
+    "eight-pixel": [
+      "vcr1_decode_frame",
+      "vive_vcr1_row"
+    ],
+    "vector-add": [
+      "vcr1_decode_frame",
+      "vive_vcr1_row"
+    ]
+  },
+  "receiver_source": "vcr1-decode"
+}
