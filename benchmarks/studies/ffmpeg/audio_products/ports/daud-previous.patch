@@ -1,0 +1,483 @@
+diff --git a/core/std/bit_reverse.vive b/core/std/bit_reverse.vive
+index 3cc76c781..ddb420a58 100644
+--- a/core/std/bit_reverse.vive
++++ b/core/std/bit_reverse.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Reverse the low 16 bits of a word.
+ proc bits_reverse16 in value:word ok = err =
+   locals reversed:word bit:word count:word
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+index c83510e8c..a61f67cad 100644
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -1,6 +1,6 @@
+ import byte_io.vive
+ 
+-map byte_copy_bulk u8 u8 word_identity
++private map byte_copy_bulk u8 u8 word_identity
+ 
+ # Copy into the destination prefix. A short destination keeps every byte.
+ proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
+@@ -23,10 +23,3 @@ bulk:
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..8b5f97e13 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -30,51 +32,3 @@ proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+ failed:
+   return err
+ end
+-
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+-# Read or write one 32-bit word at a byte offset. A zero order selects
+-# little endian and a nonzero order selects big endian.
+-proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u32le ?
+-  return ok
+-network: bytes.read value src offset u32be ?
+-  return ok
+-end
+-
+-proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
+-  eq big 0 -> little network
+-little: bytes.write dst offset u32le value ?
+-  return ok
+-network: bytes.write dst offset u32be value ?
+-  return ok
+-end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+diff --git a/core/std/byte_layouts.vive b/core/std/byte_layouts.vive
+index e9f3a0d1e..e4bfe4141 100644
+--- a/core/std/byte_layouts.vive
++++ b/core/std/byte_layouts.vive
+@@ -1,6 +1,7 @@
++import storage
++
+ # Tags used in public map names. Both directions bind to concrete byte layouts.
+ layouts U16Order l:u16le b:u16be
+ layouts U24Order l:u24le b:u24be
+ layouts U32Order l:u32le b:u32be
+-layouts U48Order l:u48le b:u48be
+ layouts U64Order l:u64le b:u64be
+diff --git a/ports/ffmpeg/g711.vive b/ports/ffmpeg/g711.vive
+index 01d1b7784..eab8f3acb 100644
+--- a/ports/ffmpeg/g711.vive
++++ b/ports/ffmpeg/g711.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # G.711 carries a sign, a three-bit segment and a four-bit position within it.
+ # The two laws differ in their bit masks, their bias and their first segment.
+ private proc g711_expand in sample:word alaw:word ok = err =
+@@ -169,3 +171,9 @@ map decode_mulaw u8 u16le expand_mulaw
+ map decode_alaw u8 u16le expand_alaw
+ map encode_mulaw u16le u8 encode_mulaw_sample
+ map encode_alaw u16le u8 encode_alaw_sample
++
++# Big-endian native frame adapters use the same scalar quantizers.
++map decode_mulaw_be u8 u16be expand_mulaw
++map decode_alaw_be u8 u16be expand_alaw
++map encode_mulaw_be u16be u8 encode_mulaw_sample
++map encode_alaw_be u16be u8 encode_alaw_sample
+diff --git a/ports/ffmpeg/pcm/codec/build.py b/ports/ffmpeg/pcm/codec/build.py
+index 1b4d9179e..ce6f8cb6d 100644
+--- a/ports/ffmpeg/pcm/codec/build.py
++++ b/ports/ffmpeg/pcm/codec/build.py
+@@ -13,7 +13,9 @@ from upstream.build import prepare
+ from pcm.build import PACKED, PLANAR
+ 
+ NAMES = ("pcm_codec_kind", "pcm_codec_init", "pcm_codec_bytes", "pcm_codec_frame")
+-CODECS = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++LINEAR = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++ENCODERS = (*LINEAR, "pcm_alaw", "pcm_mulaw", "pcm_vidc", "pcm_s24daud")
++DECODERS = (*ENCODERS, "pcm_sga", "pcm_lxf", "pcm_f16le", "pcm_f24le")
+ SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+ 
+ 
+@@ -45,12 +47,12 @@ def build(a):
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(root))
+     san = SAN if a.sanitize else []
+     cflags, ldflags = list(san), list(san)
+-    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8"
++    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8,pcm_s32le,pcm_f32le"
+     configure = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
+                  "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
+                  "--enable-protocol=file,pipe,md5", "--enable-filter=aresample,aformat,anull",
+-                 "--enable-muxer=" + formats + ",framecrc,crc,null", "--enable-demuxer=" + formats,
+-                 "--enable-encoder=" + ",".join((*CODECS, "rawvideo")), "--enable-decoder=" + ",".join(CODECS),
++                 "--enable-muxer=" + formats + ",framecrc,framemd5,crc,null,daud,data", "--enable-demuxer=" + formats + ",daud,sga,lxf,rpl",
++                 "--enable-encoder=" + ",".join(ENCODERS), "--enable-decoder=" + ",".join(DECODERS),
+                  "--cc=" + a.cc]
+     if a.mode == "vive":
+         patch = HERE / "ffmpeg.patch"
+diff --git a/ports/ffmpeg/pcm/codec/codec.vive b/ports/ffmpeg/pcm/codec/codec.vive
+index ce9cad6bc..9a446ecf3 100644
+--- a/ports/ffmpeg/pcm/codec/codec.vive
++++ b/ports/ffmpeg/pcm/codec/codec.vive
+@@ -1,19 +1,27 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 libavcodec/pcm.c. Copyright (c) 2001 Fabrice Bellard.
+ import ../linear.vive
++import ../../g711.vive
++import ../special/samples.vive
+ import ../../../../core/std/byte_swap.vive
+ import ../../../../core/std/byte_copy.vive
+ 
+ # Wire width is in bits 0..3; bit 4 selects big endian, bit 5 the sign
+-# bit bias, bit 6 planar storage. Bits 8..11 select an ABI sample format.
++# bit bias, bit 6 planar storage. Bits 8..11 select an ABI sample format;
++# bits 12..15 select the companded, grouped or scaled conversion.
+ # Indices follow AVCodecID starting at AV_CODEC_ID_PCM_S16LE. Zero leaves
+-# a non-linear or separately registered ID to its original callback.
++# a separately registered ID to its original callback.
+ # Sample format tags are U8/S16/S16P/S32/S32P/S64/FLT/DBL/U8P.
+ table pcm_layout u16
+-  0x102 0x112 0x122 0x132 0x021 0x001 0 0
++  0x102 0x112 0x122 0x132 0x021 0x001 0x1101 0x2101
+   0x304 0x314 0x324 0x334 0x303 0x313 0x323 0x333
+-  0 0 0x242 0 0x614 0x604 0x718 0x708
+-  0 0 0 0x861 0x443 0x444 0x252 0x508 0x518
++  0x4103 0 0x242 0 0x614 0x604 0x718 0x708
++  0 0x6445 0 0x861 0x443 0x444 0x252 0x508 0x518
++  0x7604 0x8604 0x3101 0x5001
++end
++
++table pcm_frame_width u8
++  1 2 2 4 4 8 4 8 1
+ end
+ 
+ proc pcm_codec_kind in id:word kind?:word ok = kind err =
+@@ -26,10 +34,16 @@ unknown: set kind 0
+   return ok
+ end
+ 
+-proc pcm_codec_init in kind:word channels:word rate:word format?:word width?:word bits?:word align?:word bitrate?:word frame_size?:word raw_bits?:word ok = format width bits align bitrate frame_size raw_bits err =
++proc pcm_codec_init in kind:word channels:word rate:word depth:word format?:word width?:word bits?:word align?:word bitrate?:word frame_size?:word raw_bits?:word ok = format width bits align bitrate frame_size raw_bits err =
+   locals unit:word sample:word block:word coded:word octets:word
+   and unit kind 15
+   shr sample kind 8
++  and sample sample 15
++  lt kind 0x7000 -> geometry scaled
++scaled:
++  le 1 depth ?
++  le depth 24 ?
++geometry:
+   mul block channels unit
+   mul coded unit 8
+   mul octets block rate
+@@ -46,11 +60,82 @@ unspecified: set raw_bits 0
+   return ok
+ end
+ 
++private proc nonlinear_bytes in src:bytes dst:mutbytes special:word encode:word host_big:word depth:word written?:word ok = written err =
++  locals scale_shift:word
++  eq special 1 -> mulaw choose_alaw
++choose_alaw: eq special 2 -> alaw choose_vidc
++choose_vidc: eq special 3 -> vidc choose_daud
++choose_daud: eq special 4 -> daud choose_sga
++choose_sga: eq special 5 -> sga choose_lxf
++choose_lxf: eq special 6 -> lxf scaled
++sga: call sga_decode_u8 src dst written ?
++  return ok
++lxf: eq host_big 0 -> lxfl lxfb
++lxfl: call lxf_decode_l src dst written ?
++  return ok
++lxfb: call lxf_decode_b src dst written ?
++  return ok
++scaled: sub scale_shift depth 1
++  eq host_big 0 -> scaledl scaledb
++scaledl: call scale_float_l src dst scale_shift written ?
++  return ok
++scaledb: call scale_float_b src dst scale_shift written ?
++  return ok
++mulaw: eq encode 0 -> mulaw_from mulaw_to
++mulaw_from: eq host_big 0 -> mulaw_from_le mulaw_from_be
++mulaw_from_le: call decode_mulaw src dst written ?
++  return ok
++mulaw_from_be: call decode_mulaw_be src dst written ?
++  return ok
++mulaw_to: eq host_big 0 -> mulaw_to_le mulaw_to_be
++mulaw_to_le: call encode_mulaw src dst written ?
++  return ok
++mulaw_to_be: call encode_mulaw_be src dst written ?
++  return ok
++alaw: eq encode 0 -> alaw_from alaw_to
++alaw_from: eq host_big 0 -> alaw_from_le alaw_from_be
++alaw_from_le: call decode_alaw src dst written ?
++  return ok
++alaw_from_be: call decode_alaw_be src dst written ?
++  return ok
++alaw_to: eq host_big 0 -> alaw_to_le alaw_to_be
++alaw_to_le: call encode_alaw src dst written ?
++  return ok
++alaw_to_be: call encode_alaw_be src dst written ?
++  return ok
++vidc: eq encode 0 -> vidc_from vidc_to
++vidc_from: eq host_big 0 -> vidc_from_le vidc_from_be
++vidc_from_le: call vidc_decode_l src dst written ?
++  return ok
++vidc_from_be: call vidc_decode_b src dst written ?
++  return ok
++vidc_to: eq host_big 0 -> vidc_to_le vidc_to_be
++vidc_to_le: call vidc_encode_l src dst written ?
++  return ok
++vidc_to_be: call vidc_encode_b src dst written ?
++  return ok
++daud: eq encode 0 -> daud_from daud_to
++daud_from: eq host_big 0 -> daud_from_le daud_from_be
++daud_from_le: call daud_decode_l src dst written ?
++  return ok
++daud_from_be: call daud_decode_b src dst written ?
++  return ok
++daud_to: eq host_big 0 -> daud_to_le daud_to_be
++daud_to_le: call daud_encode_l src dst written ?
++  return ok
++daud_to_be: call daud_encode_b src dst written ?
++  return ok
++
++end
++
+ # Equal-width integer maps may treat the input as little endian. When the
+ # real input is big endian its high sign bit is in byte zero. This leaves
+ # just two operations for each width: preserve or reverse the byte order.
+-proc pcm_codec_bytes in src:bytes dst:mutbytes kind:word encode:word host_big:word written?:word ok = written err =
+-  locals width:word wire_big:word input_big:word output_big:word swap:word biased:word mask:word shift:word
++proc pcm_codec_bytes in src:bytes dst:mutbytes kind:word encode:word host_big:word depth:word written?:word ok = written err =
++  locals width:word wire_big:word input_big:word output_big:word swap:word biased:word mask:word shift:word special:word
++  shr special kind 12
++  eq special 0 -> linear nonlinear
++linear:
+   and width kind 15
+   shr wire_big kind 4
+   and wire_big wire_big 1
+@@ -142,6 +227,9 @@ shrink24bl: call pcm_pack24_bl src dst mask written ?
+   return ok
+ shrink24bb: call pcm_pack24_bb src dst mask written ?
+   return ok
++nonlinear:
++  call nonlinear_bytes src dst special encode host_big depth written ?
++  return ok
+ end
+ 
+ # The native codec owns a reusable output shell. Once FFmpeg allocates its
+@@ -181,8 +269,13 @@ done: return ok
+ end
+ 
+ proc pcm_codec_frame in job:word kind:word requested:word channels:word count:word encode:word status?:word ok = status err =
+-  locals unit:word planar_store:word minimum:word frames:word bytes:word remainder:word span:word native_span:word lanes:word planes:word i:word offset:word handle:word reason:word code?:word item:BuiltPcm
++  locals unit:word planar_store:word minimum:word fmt:word group:word special:word frames:word bytes:word remainder:word span:word native_span:word lanes:word planes:word i:word offset:word handle:word reason:word code?:word item:BuiltPcm
+   and unit kind 15
++  shr fmt kind 8
++  and fmt fmt 15
++  call pcm_frame_width fmt ?
++  shr special kind 12
++  select.eq group special 6 2 1
+   mul minimum channels unit
+   eq channels 0 -> no_channels match
+ match:
+@@ -199,6 +292,7 @@ decode:
+ tiny:
+   eq count 0 -> decoded short_packet
+ decoded:
++  mul frames frames group
+   sub bytes count remainder
+ setup:
+   and planar_store kind 64
+@@ -211,13 +305,8 @@ packed:
+   set planes 1
+   mul lanes frames channels
+ spans:
+-  mul span lanes unit
+-  eq unit 3 -> wider equal
+-wider:
+-  mul native_span lanes 4
+-  jump reserve
+-equal:
+-  set native_span span
++  divmod span remainder bytes planes ?
++  mul native_span lanes fmt
+ reserve:
+   call allocate job frames bytes code ?
+   eq code 0 -> take failed
+diff --git a/ports/ffmpeg/pcm/codec/ffmpeg.patch b/ports/ffmpeg/pcm/codec/ffmpeg.patch
+index 7148862d1..ee0b1bd46 100644
+--- a/ports/ffmpeg/pcm/codec/ffmpeg.patch
++++ b/ports/ffmpeg/pcm/codec/ffmpeg.patch
+@@ -51,7 +51,21 @@
+ +    if (kind) return pcm_codec_open(avctx, kind, &s->sample_size);
+ +#endif
+      for (unsigned i = 0; i < FF_ARRAY_ELEMS(codec_id_to_samplefmt); ++i) {
+-@@ -415,2 +433,9 @@
++@@ -319,2 +337,6 @@
++     AVFloatDSPContext *fdsp;
+++#if CONFIG_LIBVIVE_PCM_CODEC
+++    unsigned kind = pcm_codec_kind(avctx->codec_id);
+++    if (kind) return pcm_codec_open(avctx, kind, &s->base.sample_size);
+++#endif
++ 
++@@ -344,2 +366,6 @@
++     PCMLUTDecode *s = avctx->priv_data;
+++#if CONFIG_LIBVIVE_PCM_CODEC
+++    unsigned kind = pcm_codec_kind(avctx->codec_id);
+++    if (kind) return pcm_codec_open(avctx, kind, &s->base.sample_size);
+++#endif
++ 
++@@ -415,2 +441,9 @@
+  
+ +#if CONFIG_LIBVIVE_PCM_CODEC
+ +    unsigned kind = pcm_codec_kind(avctx->codec->id);
+diff --git a/ports/ffmpeg/pcm/codec/fixture_width.h b/ports/ffmpeg/pcm/codec/fixture_width.h
+new file mode 100644
+index 000000000..353095298
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/fixture_width.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef PCM_TEST_WIDTH_H
++#define PCM_TEST_WIDTH_H
++static int pcm_test_wire_width(enum AVCodecID id)
++{
++    switch (id) {
++    case AV_CODEC_ID_PCM_LXF: return 5;
++    case AV_CODEC_ID_PCM_F16LE:
++    case AV_CODEC_ID_PCM_F24LE: return 4;
++    default: return av_get_bits_per_sample(id) / 8;
++    }
++}
++static int pcm_test_coded_depth(enum AVCodecID id)
++{
++    return id == AV_CODEC_ID_PCM_F16LE ? 16 : id == AV_CODEC_ID_PCM_F24LE ? 24 : 0;
++}
++#endif
+diff --git a/ports/ffmpeg/pcm/codec/pcm_codec_adapter.h b/ports/ffmpeg/pcm/codec/pcm_codec_adapter.h
+index a3e401585..a1b62a5fe 100644
+--- a/ports/ffmpeg/pcm/codec/pcm_codec_adapter.h
++++ b/ports/ffmpeg/pcm/codec/pcm_codec_adapter.h
+@@ -16,9 +16,9 @@ static int pcm_codec_open(AVCodecContext *ctx, unsigned kind, int *decode_width)
+         AV_SAMPLE_FMT_S32P, AV_SAMPLE_FMT_S64, AV_SAMPLE_FMT_FLT, AV_SAMPLE_FMT_DBL, AV_SAMPLE_FMT_U8P,
+     };
+     uint64_t format, width, bits, align, rate, frame_size, raw_bits;
+-    if (!vive_pcm_codec_init(kind, ctx->ch_layout.nb_channels, ctx->sample_rate,
++    if (!vive_pcm_codec_init(kind, ctx->ch_layout.nb_channels, ctx->sample_rate, ctx->bits_per_coded_sample,
+                              &format, &width, &bits, &align, &rate, &frame_size, &raw_bits))
+-        return AVERROR_EXTERNAL;
++        return AVERROR_INVALIDDATA;
+     if (decode_width) {
+         ctx->sample_fmt = formats[format];
+         *decode_width = width;
+@@ -82,7 +82,7 @@ bool ff_vive_codec_transfer(uint64_t h, uint64_t plane, uint64_t offset, uint64_
+     bool encode = !!job->src;
+     uint64_t src_size = encode ? native_len : wire_len, dst_size = encode ? wire_len : native_len;
+     *status = vive_pcm_codec_bytes(encode ? pcm : wire, src_size, encode ? wire : pcm,
+-                                   dst_size, kind, encode, HAVE_BIGENDIAN, &written)
++                                   dst_size, kind, encode, HAVE_BIGENDIAN, job->ctx->bits_per_coded_sample, &written)
+               && written == dst_size ? 0 : AVERROR_EXTERNAL;
+     return true;
+ }
+diff --git a/ports/ffmpeg/pcm/codec/pcm_codec_vive.h b/ports/ffmpeg/pcm/codec/pcm_codec_vive.h
+index 7ec463806..e89405f2b 100644
+--- a/ports/ffmpeg/pcm/codec/pcm_codec_vive.h
++++ b/ports/ffmpeg/pcm/codec/pcm_codec_vive.h
+@@ -6,9 +6,9 @@
+ #include <stdint.h>
+ 
+ bool vive_pcm_codec_kind(uint64_t, uint64_t *);
+-bool vive_pcm_codec_init(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *,
++bool vive_pcm_codec_init(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *,
+                          uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+-bool vive_pcm_codec_bytes(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_pcm_codec_bytes(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool vive_pcm_codec_frame(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                           uint64_t, uint64_t *);
+ 
+diff --git a/ports/ffmpeg/pcm/linear.vive b/ports/ffmpeg/pcm/linear.vive
+index 5aae6bef6..e5066b824 100644
+--- a/ports/ffmpeg/pcm/linear.vive
++++ b/ports/ffmpeg/pcm/linear.vive
+@@ -1,3 +1,4 @@
++import storage
+ import ../../../core/std/byte_layouts.vive
+ 
+ # FFmpeg uses native U8, S16, S32 and S64 frame lanes. The wire sign bit
+diff --git a/ports/ffmpeg/pcm/special/samples.vive b/ports/ffmpeg/pcm/special/samples.vive
+index 951128edb..286ef85ee 100644
+--- a/ports/ffmpeg/pcm/special/samples.vive
++++ b/ports/ffmpeg/pcm/special/samples.vive
+@@ -1,3 +1,4 @@
++import storage
+ import ../../../../core/std/bit_reverse.vive
+ import ../../../../core/std/byte_layouts.vive
+ 
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

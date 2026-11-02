@@ -1,0 +1,225 @@
+diff --git a/ports/ffmpeg/pcm/disc/disc.vive b/ports/ffmpeg/pcm/disc/disc.vive
+index 5844cd3af..38537da94 100644
+--- a/ports/ffmpeg/pcm/disc/disc.vive
++++ b/ports/ffmpeg/pcm/disc/disc.vive
+@@ -1,4 +1,5 @@
+ import storage
++import ../../../../core/std/byte_swap.vive
+ 
+ # Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
+ private proc frame_load in src:bytes at:word bits:word big:word x?:word ok = x err =
+@@ -41,32 +42,16 @@ large_be:
+   return ok
+ end
+ 
+-private proc dvd_s16 in src:bytes dst:mutbytes big:word encode:word size?:word ok = size err =
+-  locals room:word tail:word at:word sample:word bits:word n:word
+-  set bits 16
+-  bytes.len n src
+-  bytes.len room dst
+-  le n room ?
+-  and tail n 1
+-  eq tail 0 ?
+-  set at 0
+-next:
+-  eq at n -> done lane
+-lane:
+-  eq encode 1 -> write_packet read_packet
+-write_packet:
+-  call frame_load src at bits big sample ?
+-  bytes.write dst at u16be sample ?
+-  jump advance
+-read_packet:
+-  bytes.read sample src at u16be ?
+-  call frame_store dst at bits big sample ?
+-advance:
+-  drop sample
+-  add at at 2
+-  jump next
+-done:
+-  set size n
++# DVD 16-bit and unpadded Blu-ray 16-bit both store samples in big-endian order.
++private map disc_copy16 u16be u16be word_identity
++
++private proc disc_s16 in src:bytes dst:mutbytes big:word size?:word ok = size err =
++  eq big 0 -> little native
++little:
++  call byte_swap16 src dst size ?
++  return ok
++native:
++  call disc_copy16 src dst size ?
+   return ok
+ end
+ 
+@@ -92,8 +77,7 @@ proc dvd_decode in src:bytes dst:mutbytes bits:word channels:word big:word writt
+   locals n:word room:word lanes:word wire:word native:word groups:word slots:word tail:word from:word high:word low:word lane:word to:word sample:word extra:word
+   eq bits 16 -> small wide
+ small:
+-  set tail 0
+-  call dvd_s16 src dst big tail written ?
++  call disc_s16 src dst big written ?
+   return ok
+ wide:
+   eq bits 20 -> geometry full
+@@ -157,8 +141,7 @@ proc dvd_encode in src:bytes dst:mutbytes bits:word channels:word big:word writt
+   locals n:word room:word lanes:word wire:word native:word groups:word slots:word tail:word from:word pos:word high:word low:word lane:word sample:word x:word
+   eq bits 16 -> small wide
+ small:
+-  set tail 1
+-  call dvd_s16 src dst big tail written ?
++  call disc_s16 src dst big written ?
+   return ok
+ wide:
+   eq bits 24 ?
+@@ -203,36 +186,17 @@ end
+ 
+ # The Blu-ray header's channel assignment selects the frame lane for a
+ # physical wire channel. In all odd layouts the final wire channel is padding.
+-private proc bluray_lane in layout:word slot:word lane?:word ok = lane err =
+-  lt slot 3 -> same surround
+-surround:
+-  eq layout 9 -> five_one seven
+-five_one:
+-  select.eq lane slot 5 3 slot
+-  select.eq lane slot 3 4 lane
+-  select.eq lane slot 4 5 lane
+-  return ok
+-seven:
+-  eq layout 10 -> seven_zero check_eight
+-seven_zero:
+-  select.eq lane slot 3 5 slot
+-  select.eq lane slot 4 3 lane
+-  select.eq lane slot 5 4 lane
+-  return ok
+-check_eight:
+-  eq layout 11 -> seven_one same
+-seven_one:
+-  select.eq lane slot 3 6 slot
+-  select.eq lane slot 6 7 lane
+-  select.eq lane slot 7 3 lane
+-  return ok
+-same:
+-  set lane slot
++# Each nibble selects one native channel for the corresponding wire slot.
++# The low nibble is first. The other layouts keep their native channel order.
++private proc bluray_order in layout:word order?:word ok = order err =
++  select.eq order layout 9 0x76354210 0x76543210
++  select.eq order layout 10 0x76435210 order
++  select.eq order layout 11 0x37546210 order
+   return ok
+ end
+ 
+ private proc bluray_transfer in src:bytes dst:mutbytes bits:word channels:word layout:word big:word encode:word written?:word ok = written err =
+-  locals n:word room:word wireWidth:word frameWidth:word wireStride:word frameStride:word srcStride:word dstStride:word physical:word frames:word slots:word tail:word wire:word base:word slot:word lane:word at:word sample:word
++  locals n:word room:word wireWidth:word frameWidth:word wireStride:word frameStride:word srcStride:word dstStride:word physical:word frames:word slots:word tail:word wire:word base:word slot:word lane:word at:word sample:word order?:word shift:word
+   le 1 channels ?
+   le channels 8 ?
+   eq bits 16 -> s16 s24
+@@ -257,6 +221,16 @@ sizes:
+   eq tail 0 ?
+   divmod slots tail room dstStride ?
+   le frames slots ?
++  eq bits 16 -> straight16 other
++straight16:
++  eq physical channels -> channel_order other
++channel_order:
++  lt layout 9 -> straight other
++straight:
++  call disc_s16 src dst big written ?
++  return ok
++other:
++  call bluray_order layout order ?
+   set base 0
+   set wire 0
+ frame:
+@@ -273,7 +247,9 @@ zero:
+   set sample 0
+   jump put
+ map_lane:
+-  call bluray_lane layout slot lane ?
++  shl shift slot 2
++  shr lane order shift
++  and lane lane 15
+   mul at lane frameWidth
+   add at at base
+   drop lane
+diff --git a/ports/ffmpeg/pcm/disc/owned/owner.vive b/ports/ffmpeg/pcm/disc/owned/owner.vive
+index 917430992..5971d30f2 100644
+--- a/ports/ffmpeg/pcm/disc/owned/owner.vive
++++ b/ports/ffmpeg/pcm/disc/owned/owner.vive
+@@ -69,19 +69,17 @@ proc disc_bd_decode in job:word samples:word wire:word layout:word consumed:word
+ end
+ 
+ proc disc_bd_encode in job:word header:mutbytes tag:word samples:word status?:word ok = status err =
+-  locals size?:word layout?:word result:word
++  locals size?:word layout?:word
+   call bd_send header tag samples size layout ?
+-  set result 0
+-  call whole job size samples layout result status ?
++  call whole job size samples layout 0 status ?
+   return ok
+ end
+ 
+ proc disc_dvd_encode in job:word samples:word spb:word block:word status?:word ok = status err =
+-  locals count?:word size?:word tag:word result:word
++  locals count?:word size?:word tag:word
+   call dvd_send samples spb block count size ?
+   set tag 0
+-  set result 0
+-  call whole job size count tag result status ?
++  call whole job size count tag 0 status ?
+   return ok
+ end
+ 
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+new file mode 100644
+index 0000000..8b5f97e
+--- /dev/null
++++ b/core/std/byte_io.vive
+@@ -0,0 +1,34 @@
++import storage
++
++# Preserve an element when a byte map only rearranges or re-encodes it.
++proc word_identity in element:word ok = err =
++  return ok
++end
++
++proc read_le16 in src:bytes offset:word value?:word ok = value err =
++  bytes.read value src offset u16le else failed
++  return ok
++failed:
++  return err
++end
++
++proc read_le32 in src:bytes offset:word value?:word ok = value err =
++  bytes.read value src offset u32le else failed
++  return ok
++failed:
++  return err
++end
++
++proc write_le16 in dst:mutbytes offset:word value:word ok = err =
++  bytes.write dst offset u16le value else failed
++  return ok
++failed:
++  return err
++end
++
++proc write_le32 in dst:mutbytes offset:word value:word ok = err =
++  bytes.write dst offset u32le value else failed
++  return ok
++failed:
++  return err
++end
+diff --git a/core/std/byte_swap.vive b/core/std/byte_swap.vive
+new file mode 100644
+index 0000000..95d5148
+--- /dev/null
++++ b/core/std/byte_swap.vive
+@@ -0,0 +1,6 @@
++import byte_io.vive
++
++# Reverse the bytes within each element.
++map byte_swap16 u16le u16be word_identity
++map byte_swap32 u32le u32be word_identity
++map byte_swap64 u64le u64be word_identity

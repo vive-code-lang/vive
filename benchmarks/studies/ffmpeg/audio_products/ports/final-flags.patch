@@ -1,0 +1,56 @@
+diff --git a/core/std/bit_reader_le.vive b/core/std/bit_reader_le.vive
+index f6d87f39a..bbf64c747 100644
+--- a/core/std/bit_reader_le.vive
++++ b/core/std/bit_reader_le.vive
+@@ -1,6 +1,20 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import storage
+ 
++# Read one flag and advance only after a successful byte load.
++proc bits_read_one_le in src:bytes pos:word value?:word ok = value err =
++  locals size:word index:word within:word byte:word
++  bytes.len size src
++  le size 0x1fffffffffffffff ?
++  shr index pos 3
++  bytes.load byte src index ?
++  and within pos 7
++  shr byte byte within
++  and value byte 1
++  add pos pos 1
++  return ok
++end
++
+ # Read the least significant bit of each octet first. Refusals preserve pos.
+ proc bits_read_le in src:bytes pos:word width:word value?:word ok = value err =
+   locals n:word limit:word end:word at:word skip:word room:word window:word mask:word take:word acc:word used:word left:word byte:word
+diff --git a/ports/ffmpeg/wavpack/decoder/residual.vive b/ports/ffmpeg/wavpack/decoder/residual.vive
+index e4eedde14..96e5db475 100644
+--- a/ports/ffmpeg/wavpack/decoder/residual.vive
++++ b/ports/ffmpeg/wavpack/decoder/residual.vive
+@@ -51,7 +51,7 @@ number: clz width maximum
+   call bits_read_le data pos width v ?
+   and cut cut 0xffffffff
+   lt v cut -> done append
+-append: call bits_read_le data pos 1 bit ?
++append: call bits_read_one_le data pos bit ?
+   shl n v 1
+   sub n n cut
+   add n n bit
+@@ -217,7 +217,7 @@ loop: call midpoint base addend mid ?
+   xor a addend 0x80000000
+   lt b a -> narrow done
+ narrow: lt pos limit ?
+-  call bits_read_le data pos 1 bit ?
++  call bits_read_one_le data pos bit ?
+   sub room mid base
+   eq bit 0 -> lower upper
+ upper: sub addend addend room
+@@ -246,7 +246,7 @@ tail: call wv_tail data pos span value ?
+   jump sign
+ midpoint: call wv_midpoint data pos limit base span allowed value ?
+   set ret value
+-sign: call bits_read_le data pos 1 sign ?
++sign: call bits_read_one_le data pos sign ?
+   eq hybrid_rate 0 -> sign_value slow
+ slow: bytes.read level channel 12 u32le ?
+   call wv_log2 ret logarithm ?

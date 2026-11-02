@@ -1,0 +1,697 @@
+diff --git a/core/NativeMain.lean b/core/NativeMain.lean
+index 9a6f7d2ec..960d397ef 100644
+--- a/core/NativeMain.lean
++++ b/core/NativeMain.lean
+@@ -1,7 +1,7 @@
+ import Vive.SourceFiles
+ import Vive.Native
+ import Vive.LowLevelRun
+-import Vive.Values.CLI
++import Vive.Values.CLI.LocalExports
+ 
+ open Vive
+ 
+@@ -28,14 +28,9 @@ private def withExports (path : String) (flags : List String)
+     return 0
+   catch e => IO.eprintln (toString e); return 1
+ 
+-private def exportPairs : List String → Frontend.Result (List (String × String))
+-  | [] => pure []
+-  | proc :: symbol :: rest => return (proc, symbol) :: (← exportPairs rest)
+-  | _ => throw "expected a procedure and a C symbol for each export"
+-
+ private def exportMany (path : String) (out : System.FilePath) (args : List String) : IO UInt32 := do
+   let (entries, flags) := args.span (!·.startsWith "--")
+-  let .ok pairs := exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
++  let .ok pairs := Values.CLI.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
+   if pairs.isEmpty then IO.eprintln "expected at least one export"; return 2
+   let filenames := pairs.map fun (_, symbol) => symbol.toLower
+   unless filenames.eraseDups.length == filenames.length do
+@@ -49,6 +44,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
+     for (file, code) in units do IO.FS.writeFile file (code ++ "\n")
+ 
+ def main : List String → IO UInt32
++  | "export-local" :: args => Values.CLI.exportLocal args
+   | [path] => do
+     if ← Values.CLI.usesFile path then return ← Values.CLI.native path
+     process path fun p => do Native.emit p (← LowLevel.checkExecutable p)
+@@ -58,4 +54,4 @@ def main : List String → IO UInt32
+   | "export" :: path :: proc :: symbol :: flags => do
+     withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
+   | "export-many" :: path :: out :: args => exportMany path out args
+-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]"; return 2
++  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
+diff --git a/core/Vive/Values/CLI.lean b/core/Vive/Values/CLI.lean
+index 9054df089..43391376a 100644
+--- a/core/Vive/Values/CLI.lean
++++ b/core/Vive/Values/CLI.lean
+@@ -70,7 +70,7 @@ def front (cmd path : String) (flags : List String) : IO UInt32 :=
+ 
+ def native (path : String) : IO UInt32 := process path standalone
+ 
+-private def trustedModulePaths : List String → IO (List String)
++def trustedModulePaths : List String → IO (List String)
+   | [] => pure []
+   | "--trust-foreign-module" :: path :: rest => do
+     let canonical ← IO.FS.realPath path
+diff --git a/core/Vive/Values/CLI/LocalExports.lean b/core/Vive/Values/CLI/LocalExports.lean
+new file mode 100644
+index 000000000..020346cb7
+--- /dev/null
++++ b/core/Vive/Values/CLI/LocalExports.lean
+@@ -0,0 +1,63 @@
++import Vive.Values.CLI
++
++namespace Vive.Values.CLI
++
++def exportPairs : List String → Result (List (String × String))
++  | [] => pure []
++  | proc :: symbol :: rest => return (proc, symbol) :: (← exportPairs rest)
++  | _ => throw "expected a procedure and a C symbol for each export"
++
++private def sourceGroups : List String → List (List String)
++  | [] => [[]]
++  | "--from" :: rest => [] :: sourceGroups rest
++  | arg :: rest => (sourceGroups rest).modify 0 (arg :: ·)
++
++/-- Check a source group once. Each root is specialized with only the
++    grants on its own file group, then rendered in its own C namespace. -/
++private def localGroup : List String → IO (List (Task (Result RenderedExport)))
++  | [] => throw <| IO.userError "expected an input file after export-local or --from"
++  | path :: args => do
++    let (entries, flags) := args.span (!·.startsWith "--")
++    let pairs ← IO.ofExcept <| exportPairs entries
++    if pairs.isEmpty then throw <| IO.userError s!"{path}: expected at least one export"
++    let trusted ← trustedModulePaths flags
++    unless ← usesFile path do throw <| IO.userError s!"{path}: export-local requires a typed-storage module"
++    let p ← IO.ofExcept <| (check (← readProgram path)).mapError (fun msg => s!"{path}: {msg}")
++    return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
++      (renderExport p proc symbol trusted true).mapError fun msg => s!"{path}: {msg}"
++
++/-- Several individually admitted roots must also agree on the names and
++    provider declarations that share file scope in the host translation unit. -/
++private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Result String := do
++  let symbols := units.map (·.symbol)
++  unless symbols.eraseDups.length == symbols.length do throw "local export symbols must be distinct"
++  let stems := symbols.map embeddedPrefix
++  let ieee := units.any (·.fpEnvironment)
++  let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
++  let mut providers : Std.HashMap String (List Bool) := {}
++  let mut declarations := #[]
++  for unit in units do
++    for (name, byValue) in unit.providers do
++      if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
++        throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
++      if ieee && (name.startsWith "vv_ieee_" || ["fma","fmaf"].contains name) then
++        throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
++      if let some prior := providers[name]? then
++        unless prior == byValue do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
++      else
++        providers := providers.insert name byValue
++        declarations := declarations.push (declaration name byValue)
++  return String.intercalate "\n" ([Native.exportHeader ieee] ++ declarations.toList ++ units.map (·.code))
++
++def exportLocal (args : List String) : IO UInt32 := do
++  try
++    let (hostPrototypes, args) := match args with
++      | "--host-prototypes" :: rest => (true, rest)
++      | _ => (false, args)
++    let jobs := (← (sourceGroups args).mapM localGroup).flatten
++    let units ← jobs.mapM fun job => IO.ofExcept job.get
++    IO.print (← IO.ofExcept (joinLocal units hostPrototypes))
++    return 0
++  catch e => IO.eprintln (toString e); return 1
++
++end Vive.Values.CLI
+diff --git a/core/Vive/Values/CLayout.lean b/core/Vive/Values/CLayout.lean
+index cc1e9017f..00c9b073e 100644
+--- a/core/Vive/Values/CLayout.lean
++++ b/core/Vive/Values/CLayout.lean
+@@ -20,9 +20,10 @@ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (
+ 
+ structure Layout where
+   types : List Ty
++  namePrefix : String := "vv_"
+ 
+ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
+-  return ⟨← roots.foldlM (visitType p) []⟩
++  return { types := ← roots.foldlM (visitType p) [] }
+ 
+ def Layout.ctype (l : Layout) : Ty → String
+   | .fp .binary32 => "uint32_t"
+@@ -35,8 +36,8 @@ def Layout.ctype (l : Layout) : Ty → String
+   | .buf _ => "vv_buffer"
+   | .compact _ => "vv_compact"
+   | .slots _ => "vv_slots"
+-  | t@(.ref _) => "vv_ref_" ++ toString (l.types.idxOf t)
+-  | t => "vv_type_" ++ toString (l.types.idxOf t)
++  | t@(.ref _) => l.namePrefix ++ "ref_" ++ toString (l.types.idxOf t)
++  | t => l.namePrefix ++ "type_" ++ toString (l.types.idxOf t)
+ 
+ def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
+   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
+@@ -67,7 +68,7 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
+   | _ =>
+     return scalar (l.ctype t) left right
+ 
+-private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.idxOf t)
++private def dropName (l : Layout) (t : Ty) := l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
+ 
+ /-- A vacant source is never subsequently read, so moving only transfers the
+     descriptor. Only a checked explicit drop calls one of these functions. -/
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index 97ad2f377..c4178bea1 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -1,9 +1,7 @@
+ import Vive.Values.CLayout
+ import Vive.Values.Foreign
+-import Vive.Values.CopyRuns
+ import Vive.Values.ByteMoveRuns
+-import Vive.Values.XorMap
+-import Vive.Values.ByteOrder
++import Vive.Values.IdentityMap
+ import Vive.Values.CByteIO
+ import Vive.Values.BytePrefix
+ import Vive.Values.ByteRanges
+@@ -38,15 +36,13 @@ private structure Emitter where
+   valueWords : List Nat := []
+   narrowWords : List Nat := []
+   remaining : Remaining.Plan proc := []
+-  byteCopy : Option CopyRuns.Copy := none
+-  copyInline : Bool := false
+   direct : List Nat := []
+   ranges : Range.Plan proc
+   stores : Option (Conserved.Plan proc) := none
+   cursors : CursorBounds.Plan proc := []
+   vacancies : CursorVacancy.Plan proc := []
+ 
+-private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
++private def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
+ 
+ private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
+   let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
+@@ -75,21 +71,21 @@ private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Optio
+     let width := toString layout.bytes
+     some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
+ 
+-private def signedName (width : WordWidth) := "vv_ashr" ++ toString width.bits
++private def signedName (namePrefix : String) (width : WordWidth) := namePrefix ++ "ashr" ++ toString width.bits
+ 
+-private def binExpr (op : Bin) (x y : String) := match op with
++private def binExpr (namePrefix : String) (op : Bin) (x y : String) := match op with
+   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
+   | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y | .bor => x ++ " | " ++ y
+   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
+   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
+-  | .ashr width => s!"{signedName width}({x}, {y})"
++  | .ashr width => s!"{signedName namePrefix width}({x}, {y})"
+ 
+ /-- GCC and Clang implement arithmetic right shift for negative signed integers.
+     Other targets use the unsigned identity (bits xor sign) / 2^k - sign / 2^k. -/
+-private def signedHelper (width : WordWidth) : String :=
++private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
+   let bits := width.bits
+   String.intercalate "\n" [
+-    "static inline uint64_t " ++ signedName width ++ "(uint64_t raw, uint64_t amount) {",
++    "static inline uint64_t " ++ signedName namePrefix width ++ "(uint64_t raw, uint64_t amount) {",
+     s!"  const unsigned k = (unsigned)(amount & {bits - 1});",
+     s!"  const uint{bits}_t bits = (uint{bits}_t)raw;",
+     "#if !defined(VV_SIGNED_PORTABLE) && (defined(__clang__) || defined(__GNUC__)) && ((-2 >> 1) == -1)",
+@@ -185,7 +181,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
+           | .zero => "UINT64_C(0)"
+         return success (r i ++ " = " ++ expr ++ ";")
+-    return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
++    return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+   | .divmod q rem x y =>
+     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+       guarded "d != 0" (r q ++ " = n / d; " ++ r rem ++ " = n % d;") ++ " }"
+@@ -361,7 +357,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
+       else actuals := actuals.push ("&" ++ parent)
+     let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+-    let target := procName e.names name ++ (if e.direct.contains pc then "_full" else "")
++    let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
+     let invocation := target ++ "(" ++ String.intercalate ", " actuals.toList ++ ")"
+     unless e.faulty.contains name do return check ++ cond invocation yes no
+     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
+@@ -372,9 +368,8 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined :
+     if e.valueWords.contains i then "uint64_t a" ++ toString i else
+     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
+       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
+-  let qualifier := if outlined then "static __attribute__((noinline)) "
+-    else if e.copyInline && suffix.isEmpty then "VV_COPY_INLINE " else "static inline "
+-  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ suffix ++ "(" ++
++  let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
++  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
+     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+ 
+ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
+@@ -383,10 +378,18 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
+   return ["  " ++ tableDeclaration words spec.width,
+     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
+ 
+-private def foreignPrototype (d : Proc) (symbol : String) : String :=
+-  let args := d.args.map fun s => if s.live then "uint64_t" else "uint64_t *"
+-  "extern bool " ++ symbol ++ "(" ++
+-    (if args.isEmpty then "void" else String.intercalate ", " args) ++ ");"
++def exportHeader (ieee : Bool) : String :=
++  "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
++
++private def foreignParams (byValue : List Bool) : String :=
++  let args := byValue.map fun input => if input then "uint64_t" else "uint64_t *"
++  if args.isEmpty then "void" else String.intercalate ", " args
++
++def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
++  s!"extern bool {symbol}({foreignParams byValue});"
++
++def foreignTypeCheck (symbol : String) (byValue : List Bool) : String :=
++  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams byValue}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
+ 
+ /-- Definition locals cannot capture the external function being called. -/
+ private def foreignLocalPrefix (symbol : String) : String := Id.run do
+@@ -402,7 +405,7 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
+   let out := fun (i : Nat) => stem ++ "out" ++ toString i
+   let status := stem ++ "status"
+   let params := args.map fun (_, i) => "uint64_t *restrict " ++ arg i
+-  let signature := "static inline bool " ++ procName e.names e.proc.decl.name ++ "(" ++
++  let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
+     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+   let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
+   let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
+@@ -426,9 +429,9 @@ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) :
+ /-- Check names after reachable specialization has fixed the generated symbols.
+     Reused foreign symbols may vary their ordinary occupancy summary, but their
+     C argument shapes must agree. -/
+-private def checkForeignSymbols (p : Checked) (names : List String) (widths : List WordWidth)
+-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result Unit := do
+-  let generated := workers.zip (names.map (procName names))
++private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
++    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Bool)) := do
++  let generated := workers.zip (names.map (procName namePrefix names))
+   let mut shapes : List (String × List Bool) := []
+   for proc in p.procs do
+     if let some symbol := proc.decl.foreignSymbol then
+@@ -437,7 +440,7 @@ private def checkForeignSymbols (p : Checked) (names : List String) (widths : Li
+       if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
+       if ["vv_clz64","vv_ctz64"].contains symbol ||
+-          widths.any (fun width => signedName width == symbol) ||
++          widths.any (fun width => signedName namePrefix width == symbol) ||
+           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
+         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+       let shape := proc.decl.args.map (·.live)
+@@ -446,6 +449,7 @@ private def checkForeignSymbols (p : Checked) (names : List String) (widths : Li
+           throw s!"foreign C symbol '{symbol}' has incompatible word/pointer ABI declarations"
+       else
+         shapes := (symbol, shape) :: shapes
++  return shapes.reverse
+ 
+ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
+     (fallback : String) : Result String := do
+@@ -465,85 +469,6 @@ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Gr
+   let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
+   return "if (" ++ test ++ ") { " ++ String.intercalate " " (assignments ++ [go group.finish]) ++ " } " ++ fallback
+ 
+-/-- Emit full-vector blocks and a scalar tail from the checked field permutation.
+-    Both vectors for an output reside in the same complete input block. -/
+-private def reverseFields (width : Nat) (src dst length : String) : List String := Id.run do
+-  let bytes := (List.range width).map fun lane => s!"d[j+{lane}] = s[j+{width-1-lane}];"
+-  let scalar := "for (; j<" ++ length ++ s!"; j+={width}) " ++ "{ " ++ String.intercalate " " bytes ++ " }"
+-  let pointers := s!"const uint8_t *restrict s = {src}.data; uint8_t *restrict d = {dst}.data; size_t j = 0;"
+-  if width != 3 then
+-    let bits := width*8
+-    let words := s!"\n#ifdef VV_SWAP_WORD\nfor (; j<{length}; j+={width}) " ++ "{ " ++
+-      s!"uint{bits}_t v; memcpy(&v, s+j, {width}); v = VV_SWAP_WORD({bits}, v); memcpy(d+j, &v, {width});" ++
+-      " }\n#else\n" ++ scalar ++ "\n#endif\n"
+-    return [pointers,words]
+-  let block := IdentityMap.blockSize width
+-  let mut chunks := []
+-  for b in [:block/16] do
+-    let offset := b*16
+-    let left := IdentityMap.firstLoad width offset
+-    let right := IdentityMap.secondLoad width offset
+-    let mask := (List.range 16).map fun lane => toString (IdentityMap.shuffleIndex width offset lane)
+-    chunks := chunks ++ ["{ " ++ s!"vv_vec16 x, y; memcpy(&x, s+j+{left}, 16); memcpy(&y, s+j+{right}, 16); " ++
+-      s!"x = VV_SHUFFLE16(x, y, {String.intercalate ", " mask}); memcpy(d+j+{offset}, &x, 16);" ++ " }"]
+-  return [pointers, s!"\n#ifdef VV_SHUFFLE16\nfor (; {length}-j>={block}; j+={block}) " ++
+-    "{ " ++ String.intercalate " " chunks ++ " }\n#endif\n",scalar]
+-
+-/-- Compile the proven sample/mask byte correspondence, with a captured
+-    sample on the overlapping path to preserve forward aliasing semantics. -/
+-private def Emitter.xorBody (e : Emitter) (q : XorMap.Plan p e.proc) : String := Id.run do
+-  let width := q.spec.input.bytes
+-  let src := e.place q.body.source
+-  let dst := e.place q.body.dest
+-  let out := e.place (e.proc.decl.args.length-1)
+-  let captured := e.place (q.body.dest+1)
+-  let mut body := [s!"const size_t n = {src}.len;", s!"const uint64_t mask = {captured};"]
+-  let mut bounds := if width == 1 then [] else [s!"n % {width} != 0"]
+-  if !q.spec.inPlace then bounds := bounds ++ [s!"n > {dst}.len"]
+-  if width != 8 then bounds := bounds ++ [s!"(n && mask > UINT64_C({q.spec.input.maxValue}))"]
+-  if !bounds.isEmpty then body := body ++ ["if (" ++ String.intercalate " || " bounds ++ ") return false;"]
+-  let lanes := List.range width
+-  let masks := lanes.map fun i => s!"const uint8_t m{i} = (uint8_t)(mask >> {q.spec.input.shiftAt i});"
+-  let reversed := q.spec.input.bigEndian != q.spec.output.bigEndian
+-  let writes := fun (snapshot : Bool) => lanes.map fun i =>
+-    let j := if reversed then width-1-i else i
+-    let value := if snapshot then s!"sample[{i}]" else s!"s[j+{i}]"
+-    s!"d[j+{j}] = {value} ^ m{i};"
+-  let loop := fun (ops : List String) => s!"for (size_t j = 0; j < n; j += {width}) " ++
+-    "{ " ++ String.intercalate " " ops ++ " }"
+-  body := body ++ masks
+-  if !q.spec.inPlace then
+-    body := body ++ [s!"if (!vv_byte_ranges_overlap({src}.data, n, {dst}.data, {dst}.len)) " ++ "{",
+-      s!"const uint8_t *restrict s = {src}.data; uint8_t *restrict d = {dst}.data;",
+-      loop (writes false), "} else {"]
+-  body := body ++ [s!"const uint8_t *s = {src}.data; uint8_t *d = {dst}.data;",
+-    loop ([s!"uint8_t sample[{width}]; memcpy(sample, s+j, {width});"] ++ writes true)]
+-  if !q.spec.inPlace then body := body ++ ["}"]
+-  body := body ++ [s!"{out} = n;", "return true;"]
+-  return e.prototype ++ " {\n  " ++ String.intercalate "\n  " body ++ "\n}"
+-
+-/-- The checked prefix precedes all writes. When two live views overlap, each
+-    field is captured before its stores, and the next field reads that new memory. -/
+-private def Emitter.identityBody (e : Emitter) (q : IdentityMap.Plan p e.proc) : String := Id.run do
+-  let width := q.spec.input.bytes
+-  let src := e.place q.body.source
+-  let dst := e.place q.body.dest
+-  let mut body := [s!"const size_t n = {src}.len;"]
+-  let mut bounds := if width == 1 then [] else [s!"n % {width} != 0"]
+-  if !q.spec.inPlace then bounds := bounds ++ [s!"n > {dst}.len"]
+-  if !bounds.isEmpty then body := body ++ ["if (" ++ String.intercalate " || " bounds ++ ") return false;"]
+-  if !q.spec.inPlace then
+-    let swab := q.spec.input.bigEndian != q.spec.output.bigEndian
+-    let direct := if swab then reverseFields width src dst "n" else [s!"vv_copy_disjoint({dst}.data, {src}.data, n);"]
+-    let lanes := (List.range width).map fun lane =>
+-      s!"{dst}.data[j+{lane}] = sample[{if swab then width-1-lane else lane}];"
+-    let ordered := s!"for (size_t j=0; j<n; j+={width}) " ++ "{ " ++
+-      s!"uint8_t sample[{width}]; memcpy(sample, {src}.data+j, {width}); " ++ String.intercalate " " lanes ++ " }"
+-    body := body ++ [s!"if (!vv_byte_ranges_overlap({src}.data, n, {dst}.data, {dst}.len)) " ++ "{"] ++
+-      direct ++ ["} else {",ordered,"}"]
+-  let result := e.place (e.proc.decl.args.length-1)
+-  return e.prototype ++ " {\n  " ++ String.intercalate "\n  " (body ++ [result ++ " = n;", "return true;"]) ++ "\n}"
+-
+ /-- A certified sequential scan can use a snapshot move only in the matching
+     direction and only when every source and destination access will succeed.
+     Other cases execute the original CFG, including its partial refusal state. -/
+@@ -572,18 +497,6 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
+   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
+     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
+-  let entry := match e.byteCopy with
+-    | none => entry
+-    | some copy =>
+-      let src := e.place copy.source
+-      let dst := e.place copy.dest
+-      let width := toString copy.width
+-      entry ++ [
+-        s!"  if (!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)) " ++ "{",
+-        s!"    const size_t n = {src}.len, m = {dst}.len;",
+-        s!"    const size_t copied = m < n / {width} * {width} ? m / {width} * {width} : (m < n ? m : n);",
+-        s!"    vv_copy_disjoint({dst}.data, {src}.data, copied);",
+-        "    return n <= m;", "  }"]
+   let entry := match BytePrefix.entry? e.proc with
+     | none => entry
+     | some fields =>
+@@ -648,27 +561,13 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+   return declaration ++ " {\n" ++ String.intercalate "\n"
+     ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body.toList ++ exits) ++ "\n}"
+ 
+-private def Emitter.byteOrderBody (e : Emitter) (order : ByteOrder.Order) : String := Id.run do
+-  let left := e.place order.left
+-  let right := e.place order.right
+-  let code := fun (v : UInt64) => e.arg (.lit v)
+-  return e.prototype ++ " {\n  " ++ String.intercalate "\n  " [
+-    s!"const size_t a = {left}.len, b = {right}.len;",
+-    "const size_t n = a < b ? a : b;",
+-    s!"int sign = vv_compare_bytes({left}.data, {right}.data, n);",
+-    "if (sign == 0) sign = (a > b) - (a < b);",
+-    s!"{e.place order.out} = sign < 0 ? {code order.less} : sign > 0 ? {code order.greater} : {code order.equal};",
+-    "return true;"] ++ "\n}"
+-
+ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
+-  if let some plan := ByteOrder.analyze e.proc then return e.byteOrderBody plan.order
+-  let shape := IdentityMap.shapeOf p e.proc
+-  let identity := shape.bind IdentityMap.Plan.ofShape
+-  if let some map := shape.bind XorMap.Plan.ofShape then return e.xorBody map
+-  if let some map := identity then
+-    if map.spec.input.bytes > 1 then return e.identityBody map
+-  let byteLoop := identity.map fun map => (map.head,map.body)
++  let byteLoop := do
++    let shape ← IdentityMap.shapeOf p e.proc
++    guard (shape.spec.input == .u8 && shape.spec.output == .u8)
++    let map ← IdentityMap.Plan.ofShape shape
++    return (map.head,map.body)
+   let code ← e.proc.reachable
+   let plans ← e.cleanups code
+   let window := Window.select e.proc
+@@ -682,7 +581,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+   let call := fun (suffix : String) (values : List Nat) =>
+     let args := (List.range e.proc.decl.args.length).map fun i =>
+       (if values.contains i then "*a" else "a") ++ toString i
+-    procName e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
++    procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
+   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
+   if !Range.outlinesFallback guards then
+     let body ← ordinary.emitBody p code byteLoop plans window plan false e.prototype [dispatch]
+@@ -784,29 +683,38 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
+ 
+ end Native
+ 
+-/-- Emit a checked FFI entry. All scalar results are written only on success;
+-    stores to borrowed buffers take effect as the source executes them. -/
+-def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
++/-- C definition and reachable provider declarations from a single checked entry. -/
++structure RenderedExport where
++  symbol : String
++  code : String
++  providers : List (String × List Bool)
++  fpEnvironment : Bool
++
++/-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
++def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
++
++/-- Render one checked root with its own foreign grants. Embedded roots give their
++    wrapper internal linkage and qualify all file-scope private identifiers. -/
++def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
++    (embedded : Bool) : Result RenderedExport := do
+   let p ← lowerKeys p proc
+   checkForeignOrigins p trustedModules
+   let decl ← Native.lookupProc p proc
+   let names := p.procs.map (·.decl.name)
+   let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
+   let workers := CallBounds.plan p
+-  Native.checkForeignSymbols p names widths symbol workers fpEnvironment
++  let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
++  let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment
+   let faulty ← p.faultingProcs
+   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+-  let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads fpEnvironment
++  let layout := { layout with namePrefix }
++  let wrapper ← Native.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
++    (faulty.contains proc) fixedReads fpEnvironment
+   let direct := CallBounds.directCalls workers
+-  let copies := workers.foldl (init := ({} : Std.HashMap String CopyRuns.Copy)) fun known w =>
+-    match CopyRuns.analyze w.proc with
+-    | some plan => known.insert w.proc.decl.name plan.copy
+-    | none => known
+   let emitters := workers.map fun w =>
+     let arity := Reference.incomingArity p w.proc
+-    let copy := copies[w.proc.decl.name]?
+-    ({ layout, names, faulty, fpEnvironment, proc := w.proc, byteCopy := copy,
+-       copyInline := copy.isSome || CopyRuns.forwards w.proc copies.contains, remaining := Remaining.analyze w.proc, ranges := w.ranges, stores := w.stores,
++    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
++       ranges := w.ranges, stores := w.stores,
+        direct := direct.getD w.proc.decl.name [],
+        narrowWords := if arity then WordNarrow.select p w.proc else [],
+        cursors := if arity then CursorBounds.select w.proc else [],
+@@ -815,30 +723,48 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
+   let declarations := emitters.flatMap fun e =>
+     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+   let definitions ← emitters.mapM (·.emit p)
+-  let foreigns := (p.procs.filterMap fun f =>
+-    f.decl.foreignSymbol.map (Native.foreignPrototype f.decl)).eraseDups
+-  return String.intercalate "\n\n"
+-    (["#include \"values.h\"\n#include <string.h>" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else ""), types] ++ widths.map Native.signedHelper ++
++  let header := if embedded then [] else [Native.exportHeader fpEnvironment]
++  let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
++  let wrapper := (if embedded then "static inline " else "") ++ wrapper
++  let code := String.intercalate "\n\n"
++    (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
+      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
+      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
++  return { symbol, code, providers, fpEnvironment }
++
++def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
++  return (← renderExport p proc symbol trustedModules false).code
+ 
+ /-- Successful native export authorizes every foreign leaf in the reachable
+     specialization by the leaf's own module identity. The host supplies the
+     module identities for programmatic inputs and the foreign ABI itself. -/
+-theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
++theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {embedded : Bool} {unit : RenderedExport}
+     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+-    (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
++    (emitted : renderExport p proc symbol trusted embedded = .ok unit) {leaf : CheckedProc}
+     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+     leaf.decl.origin ∈ trusted := by
+   cases grant : checkForeignOrigins specialized trusted with
+   | error message =>
+-    unfold emitExport at emitted
++    unfold renderExport at emitted
+     rw [lowered] at emitted
+-    change (checkForeignOrigins specialized trusted >>= _) = .ok code at emitted
++    change (checkForeignOrigins specialized trusted >>= _) = .ok unit at emitted
+     rw [grant] at emitted
+     cases emitted
+   | ok value =>
+     cases value
+     exact (checkForeignOrigins_iff specialized trusted).mp grant leaf reachable name binding
+ 
++theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
++    {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
++    (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
++    (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
++    leaf.decl.origin ∈ trusted := by
++  cases h : renderExport p proc symbol trusted false with
++  | error message =>
++    unfold emitExport at emitted
++    rw [h] at emitted
++    change (Except.error message : Result String) = .ok code at emitted
++    cases emitted
++  | ok unit => exact renderExport_foreign_origin lowered h reachable binding
++
+ end Vive.Values
+diff --git a/core/Vive/Values/RangeFacts.lean b/core/Vive/Values/RangeFacts.lean
+index f5cf70117..c0c6d308a 100644
+--- a/core/Vive/Values/RangeFacts.lean
++++ b/core/Vive/Values/RangeFacts.lean
+@@ -82,6 +82,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
+   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
+   | .scalar d _ | .load d .. | .store d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
+   | .byteStore .. => some []
++  | .pack dst fields | .unpack dst fields => some (dst :: fields)
+   | .move src dst => some [src,dst]
+   | .divmod q r .. => some (if ok then [q,r] else [])
+   | .cmp .. => some []
+diff --git a/core/Vive/Values/RangeReference.lean b/core/Vive/Values/RangeReference.lean
+index f85129141..ee9fa5c2f 100644
+--- a/core/Vive/Values/RangeReference.lean
++++ b/core/Vive/Values/RangeReference.lean
+@@ -39,9 +39,9 @@ private theorem moved_other (slots : Slots) (args : List Nat) (j : Nat) (outside
+     rw [ih _ outside.2]
+     simp [Array.set!_eq_setIfInBounds, Ne.symm outside.1]
+ 
+-private theorem restored_other (slots returned : Slots) (pairs : List (Nat × Nat))
++private theorem assigned_other (slots : Slots) (pairs : List (Nat × α)) (value : α → Option Value)
+     (outside : ∀ p ∈ pairs, p.1 ≠ j) :
+-    (pairs.foldl (fun (s : Slots) (i,k) => s.set! i returned[k]!) slots)[j]? = slots[j]? := by
++    (pairs.foldl (fun (s : Slots) (i,k) => s.set! i (value k)) slots)[j]? = slots[j]? := by
+   induction pairs generalizing slots with
+   | nil => rfl
+   | cons p rest ih =>
+@@ -50,13 +50,13 @@ private theorem restored_other (slots returned : Slots) (pairs : List (Nat × Na
+     obtain ⟨i,k⟩ := p
+     have ne := outside (i,k) (by simp)
+     simpa [Array.set!_eq_setIfInBounds] using
+-      (Array.getElem?_setIfInBounds_ne (xs := slots) (a := returned[k]!) ne)
++      (Array.getElem?_setIfInBounds_ne (xs := slots) (a := value k) ne)
+ 
+ /-- Actual values returned by a callee are arbitrary. Only its passed slots can
+     change caller observations after a successful or a refused call. -/
+ theorem call_other (slots returned : Slots) (args : List Nat) (j : Nat) (outside : j ∉ args) :
+     (restoreArgs (moveArgs slots args) args returned)[j]? = slots[j]? := by
+-  rw [restoreArgs, restored_other, moved_other _ _ _ outside]
++  rw [restoreArgs, assigned_other, moved_other _ _ _ outside]
+   intro p h eq
+   apply outside
+   rw [← eq]
+@@ -192,6 +192,24 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
+   case move src dst =>
+     obtain ⟨v,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_pair_other src dst _ _
++  case pack dst fields =>
++    obtain ⟨values,_,done⟩ := bind_ok raw
++    cases done; cases known
++    intro i outside
++    simp only [List.mem_cons,not_or] at outside
++    rw [set_other dst _ i (by simpa using outside.1)]
++    exact moved_other s fields i outside.2
++  case unpack src fields =>
++    obtain ⟨value,_,done⟩ := bind_ok raw
++    cases value <;> try contradiction
++    case record vs =>
++      cases done; cases known
++      intro i outside
++      simp only [List.mem_cons,not_or] at outside
++      rw [assigned_other, set_other src none i (by simpa using outside.1)]
++      intro pair member equal
++      obtain ⟨field,v⟩ := pair
++      exact outside.2 (equal ▸ (List.of_mem_zip member).1)
+   case drop d =>
+     obtain ⟨v,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index 1e655e383..887d684a3 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,14 +9,6 @@
+ #include <string.h>
+ #include "allocation.h"
+ 
+-/* Enable fixed byte permutations only when the target has a native shuffle. */
+-#if defined(__has_builtin) && (defined(__SSSE3__) || defined(__ARM_NEON))
+-#if __has_builtin(__builtin_shufflevector)
+-typedef uint8_t vv_vec16 __attribute__((vector_size(16)));
+-#define VV_SHUFFLE16(x, y, ...) __builtin_shufflevector(x, y, __VA_ARGS__)
+-#endif
+-#endif
+-
+ /* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+ #if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+@@ -35,26 +27,6 @@ typedef uint8_t vv_vec16 __attribute__((vector_size(16)));
+ #endif
+ #endif
+ 
+-/* Compare the first word without a library call when it decides the order. */
+-static inline int vv_compare_bytes(const uint8_t *left, const uint8_t *right, size_t n) {
+-#ifdef VV_BIG_WORD
+-    if (n >= 8) {
+-        uint64_t a, b;
+-        (memcpy)(&a, left, sizeof a);
+-        (memcpy)(&b, right, sizeof b);
+-        if (a != b) {
+-            a = VV_BIG_WORD(64, a);
+-            b = VV_BIG_WORD(64, b);
+-            return (a > b) - (a < b);
+-        }
+-        return n == 8 ? 0 : memcmp(left + 8, right + 8, n - 8);
+-    }
+-#endif
+-    if (!n) return 0;
+-    int first = (int)left[0] - (int)right[0];
+-    return first || n == 1 ? first : memcmp(left + 1, right + 1, n - 1);
+-}
+-
+ static inline uint64_t vv_clz64(uint64_t word) {
+     if (!word) return 64;
+ #if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
+@@ -167,14 +139,6 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+     return width < n || y + tail - x < width;
+ }
+ 
+-/* Clang can leave thin copy wrappers out of line even when their checked
+-   lengths and disjoint ranges are already known in the caller. */
+-#if defined(__clang__) && defined(__x86_64__)
+-#define VV_COPY_INLINE static inline __attribute__((always_inline))
+-#else
+-#define VV_COPY_INLINE static inline
+-#endif
+-
+ /* The source and destination have disjoint live ranges. Two end copies cover
+    small lengths without reading or writing beyond either view. */
+ static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {

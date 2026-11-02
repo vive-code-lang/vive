@@ -1,0 +1,60 @@
+{
+  "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "profiles": {
+    "dsd-envelope": {
+      "revision": "dbbf0f9cbfec604477ab90db0efaaa585ff691de",
+      "files": [
+        "ports/ffmpeg/pcm/build.py",
+        "ports/ffmpeg/pcm/codec/build.py",
+        "ports/ffmpeg/reference.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/wavpack/decoder/build.py",
+        "ports/ffmpeg/wavpack/decoder/frames.vive",
+        "ports/ffmpeg/wavpack/decoder/registered.patch",
+        "ports/ffmpeg/wavpack/decoder/wv_decode_exports.h",
+        "ports/ffmpeg/wavpack/decoder/wv_frame_registered.h",
+        "ports/ffmpeg/wavpack/decoder/wv_output_registered.h"
+      ]
+    },
+    "dsd-selected": {
+      "revision": "4ff316193e8a03c7edd69dd2d75bff71ff489f1a",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/pcm/build.py",
+        "ports/ffmpeg/pcm/codec/build.py",
+        "ports/ffmpeg/reference.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/wavpack/decoder/build.py",
+        "ports/ffmpeg/wavpack/decoder/dsd.vive",
+        "ports/ffmpeg/wavpack/decoder/frames.vive",
+        "ports/ffmpeg/wavpack/decoder/registered.patch",
+        "ports/ffmpeg/wavpack/decoder/wv_decode_exports.h",
+        "ports/ffmpeg/wavpack/decoder/wv_dsd_registered.h",
+        "ports/ffmpeg/wavpack/decoder/wv_frame_registered.h",
+        "ports/ffmpeg/wavpack/decoder/wv_output_registered.h"
+      ]
+    },
+    "dsd-receiver": {
+      "revision": "d5eea498412d75a104eca432ca7232c6eedd78e4",
+      "files": [
+        "ports/ffmpeg/check.py",
+        "ports/ffmpeg/fixtures.py",
+        "ports/ffmpeg/pcm/build.py",
+        "ports/ffmpeg/pcm/codec/bench.py",
+        "ports/ffmpeg/pcm/codec/build.py",
+        "ports/ffmpeg/reference.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/upstream/check.py",
+        "ports/ffmpeg/wav_checks.py",
+        "ports/ffmpeg/wavpack/decoder/bench.py",
+        "ports/ffmpeg/wavpack/decoder/bench_inputs.py",
+        "ports/ffmpeg/wavpack/decoder/check.py",
+        "ports/ffmpeg/wavpack/decoder/dsd_reference.py",
+        "ports/ffmpeg/wavpack/decoder/resident.c"
+      ]
+    }
+  }
+}

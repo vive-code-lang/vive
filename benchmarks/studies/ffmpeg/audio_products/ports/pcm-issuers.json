@@ -1,0 +1,10 @@
+{
+  "issuer-disc-reorder": {
+    "revision": "4b93b7f536a16396243dd18c6e22e56a8309a9c6",
+    "base_profile": "issuer-f88"
+  },
+  "issuer-s302m": {
+    "revision": "5bf37c13462763f6e47645be5f3c8f6888e1cbee",
+    "base_profile": "issuer-f88"
+  }
+}

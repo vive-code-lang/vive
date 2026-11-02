@@ -1,0 +1,1318 @@
+diff --git a/core/std/bit_reverse.vive b/core/std/bit_reverse.vive
+index 3cc76c781..6ecba70eb 100644
+--- a/core/std/bit_reverse.vive
++++ b/core/std/bit_reverse.vive
+@@ -1,8 +1,11 @@
+-# Reverse the low 16 bits of a word.
+-proc bits_reverse16 in value:word ok = err =
++import storage
++
++# Reverse the low octet of a word.
++proc bits_reverse8 in value:word ok = err =
+   locals reversed:word bit:word count:word
++  tabulate u8 256
+   set reversed 0
+-  set count 16
++  set count 8
+ loop:
+   and bit value 1
+   shl reversed reversed 1
+@@ -15,12 +18,15 @@ done:
+   return ok
+ end
+ 
+-# The high octet of the reversed halfword is the reversed low octet.
+-proc bits_reverse8 in value:word ok = err =
+-  tabulate u8 256
+-  call bits_reverse16 value else refused
+-  shr value value 8
++# The reversed low octet becomes the high octet of the result.
++proc bits_reverse16 in value:word ok = err =
++  locals low:word high:word
++  and low value 255
++  shr high value 8
++  and high high 255
++  call bits_reverse8 low ?
++  call bits_reverse8 high ?
++  shl low low 8
++  xor value low high
+   return ok
+-refused:
+-  return err
+ end
+diff --git a/ports/ffmpeg/pcm/codec/bench.py b/ports/ffmpeg/pcm/codec/bench.py
+new file mode 100644
+index 000000000..92d50e715
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/bench.py
+@@ -0,0 +1,97 @@
++"""Time real PCM decode/encode jobs in paired, alternating stock/Vive processes."""
++import argparse
++import json
++import os
++from pathlib import Path
++import statistics
++import subprocess
++import sys
++import time
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from pcm.codec.build import LINEAR
++
++SIZES = (64 * 1024, 16 * 1024 * 1024)
++COMMON = ["-v", "error", "-nostdin", "-y", "-threads", "1", "-fflags", "+bitexact"]
++
++
++def run(exe, *opts, capture=False):
++    return subprocess.run([exe, *opts], stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
++                          stderr=subprocess.PIPE, check=True).stdout
++
++
++def cpu_ticks(cpus):
++    wanted = {"cpu" + str(cpu) for cpu in cpus}
++    return {fields[0]: list(map(int, fields[1:9])) for line in Path("/proc/stat").read_text().splitlines()
++            if (fields := line.split()) and fields[0] in wanted}
++
++
++def timed(exe, opts):
++    start = time.perf_counter_ns()
++    proc = subprocess.Popen([exe, *opts, "/dev/null"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
++    affinity = sorted(os.sched_getaffinity(proc.pid))
++    _, stderr = proc.communicate()
++    end = time.perf_counter_ns()
++    if proc.returncode or stderr:
++        raise RuntimeError((proc.args, proc.returncode, stderr))
++    return dict(pid=proc.pid, affinity=affinity, start_ns=start, wall_ns=end - start)
++
++
++def source(work, size):
++    path = work / f"stereo-{size}.s16le"
++    # Different per channel and across blocks, with all possible low bytes.
++    block = b"".join(((i * 40503 + 19) & 65535).to_bytes(2, "little") for i in range(32768))
++    path.write_bytes(block * (size // len(block)))
++    return path
++
++
++def compare(a):
++    os.sched_setaffinity(0, {a.cpu})
++    mask = int(Path(f"/sys/devices/system/cpu/cpu{a.cpu}/topology/thread_siblings").read_text().strip().replace(",", ""), 16)
++    siblings = [i for i in range(mask.bit_length()) if mask & (1 << i)]
++    root, work = a.build.resolve(), a.work.resolve()
++    work.mkdir(parents=True, exist_ok=True)
++    exes = {arm: root / arm / "ffmpeg" for arm in ("stock", "vive")}
++    cells = []
++    for size in SIZES:
++        raw = source(work, size)
++        for codec in LINEAR:
++            coded = work / f"{codec}-{size}.nut"
++            # NUT preserves packed and planar codec IDs and packet boundaries.
++            run(exes["stock"], *COMMON, "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", raw,
++                "-c:a", codec, "-flags:a", "+bitexact", "-f", "nut", coded)
++            opts = [*COMMON, "-i", str(coded), "-map", "0:a", "-c:a", codec, "-threads:a", "1",
++                    "-flags:a", "+bitexact", "-fflags", "+bitexact", "-f", "nut"]
++            outputs = [run(exe, *opts, "pipe:1", capture=True) for exe in exes.values()]
++            assert outputs[0] == outputs[1] and outputs[0], (size, codec)
++            for _ in range(a.warmup):
++                for exe in exes.values():
++                    timed(exe, opts)
++            before = cpu_ticks(siblings)
++            pairs = []
++            for rep in range(a.pairs):
++                order = ("stock", "vive") if rep % 2 == 0 else ("vive", "stock")
++                pair = {arm: timed(exes[arm], opts) for arm in order}
++                assert all(sample["affinity"] == [a.cpu] for sample in pair.values())
++                pairs.append(pair)
++            after = cpu_ticks(siblings)
++            ratios = [p["vive"]["wall_ns"] / p["stock"]["wall_ns"] for p in pairs]
++            cells.append(dict(codec=codec, source_s16le_bytes=size, encoded_input_bytes=coded.stat().st_size,
++                              output_bytes=len(outputs[0]), frames=size // 4, args=opts, pairs=pairs,
++                              median_paired_ratio=statistics.median(ratios),
++                              median_ms={arm: statistics.median(p[arm]["wall_ns"] for p in pairs) / 1e6 for arm in exes},
++                              cpu_ticks={cpu:[y-x for x,y in zip(before[cpu], after[cpu])] for cpu in before}))
++            print(codec, size, cells[-1]["median_ms"], round(cells[-1]["median_paired_ratio"], 4), flush=True)
++    return dict(cpu=a.cpu, siblings=siblings, pairs=a.pairs, warmups=a.warmup, cells=cells)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for name in ("build", "work", "report"):
++        p.add_argument("--" + name, type=Path, required=True)
++    p.add_argument("--cpu", type=int, required=True)
++    p.add_argument("--pairs", type=int, default=16)
++    p.add_argument("--warmup", type=int, default=3)
++    args = p.parse_args()
++    args.report.write_text(json.dumps(compare(args), indent=2) + "\n")
+diff --git a/ports/ffmpeg/pcm/codec/build.py b/ports/ffmpeg/pcm/codec/build.py
+index 1b4d9179e..a5fa2ca40 100644
+--- a/ports/ffmpeg/pcm/codec/build.py
++++ b/ports/ffmpeg/pcm/codec/build.py
+@@ -13,7 +13,9 @@ from upstream.build import prepare
+ from pcm.build import PACKED, PLANAR
+ 
+ NAMES = ("pcm_codec_kind", "pcm_codec_init", "pcm_codec_bytes", "pcm_codec_frame")
+-CODECS = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++LINEAR = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++ENCODERS = (*LINEAR, "pcm_alaw", "pcm_mulaw", "pcm_vidc", "pcm_s24daud")
++DECODERS = (*ENCODERS, "pcm_sga", "pcm_lxf", "pcm_f16le", "pcm_f24le")
+ SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+ 
+ 
+@@ -45,12 +47,12 @@ def build(a):
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(root))
+     san = SAN if a.sanitize else []
+     cflags, ldflags = list(san), list(san)
+-    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8"
++    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8,pcm_s32le,pcm_f32le"
+     configure = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
+                  "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
+                  "--enable-protocol=file,pipe,md5", "--enable-filter=aresample,aformat,anull",
+-                 "--enable-muxer=" + formats + ",framecrc,crc,null", "--enable-demuxer=" + formats,
+-                 "--enable-encoder=" + ",".join((*CODECS, "rawvideo")), "--enable-decoder=" + ",".join(CODECS),
++                 "--enable-muxer=" + formats + ",framecrc,framemd5,crc,null,daud,data", "--enable-demuxer=" + formats + ",daud,sga,lxf,rpl",
++                 "--enable-encoder=" + ",".join((*ENCODERS, "rawvideo")), "--enable-decoder=" + ",".join(DECODERS),
+                  "--cc=" + a.cc]
+     if a.mode == "vive":
+         patch = HERE / "ffmpeg.patch"
+diff --git a/ports/ffmpeg/pcm/codec/check.py b/ports/ffmpeg/pcm/codec/check.py
+index b43c54d40..f84a22990 100644
+--- a/ports/ffmpeg/pcm/codec/check.py
++++ b/ports/ffmpeg/pcm/codec/check.py
+@@ -8,7 +8,7 @@ import sys
+ 
+ HERE = Path(__file__).resolve().parent
+ sys.path.insert(0, str(HERE.parents[1]))
+-from pcm.codec.build import CODECS
++from pcm.codec.build import LINEAR
+ from upstream.avclient import client_link
+ from pcm.check import samples, convert
+ 
+@@ -34,7 +34,7 @@ def suite(root, work):
+     api={name:client(build,work/("bytes-"+name),HERE.parent/"api.c") for name,build in binary.items()}
+     framing={name:client(build,work/("framing-"+name),HERE/"framing.c") for name,build in binary.items()}
+     lifetimes, widths, media, consumed = [], [], [], []
+-    for codec in CODECS:
++    for codec in LINEAR:
+         bits=int(re.search(r"\d+",codec)[0]); width=bits//8; native_width=4 if width==3 else width
+         kind=codec[4]
+         endian="big" if "be" in codec else "little"
+diff --git a/ports/ffmpeg/pcm/disc/owned/bench.py b/ports/ffmpeg/pcm/disc/owned/bench.py
+new file mode 100644
+index 000000000..31c0b93a0
+--- /dev/null
++++ b/ports/ffmpeg/pcm/disc/owned/bench.py
+@@ -0,0 +1,96 @@
++"""Time complete registered DVD and Blu-ray PCM jobs against pristine FFmpeg."""
++import argparse
++import json
++import os
++from pathlib import Path
++import re
++import statistics
++import subprocess
++import sys
++import time
++
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[2]))
++from pcm.codec.bench import cpu_ticks
++from pcm.disc import check as wire
++from pcm.disc.framing.check import LAYOUTS
++from pcm.disc.owned.media import decode_options,encode_options,execute
++SIZES=(65536,16777216)
++
++def diagnostics(stderr):
++    lines=re.sub(rb" @ 0x[0-9a-fA-F]+\]",b"]",stderr).decode().splitlines()
++    for line in lines:
++        if not re.fullmatch(r"\[s(?:16|32)le\] Application provided invalid, non monotonically increasing "
++                            r"dts to muxer in stream 0: (\d+) >= \1",line):
++            raise RuntimeError(line)
++    return lines
++
++def product(exe,opts):
++    p=subprocess.run([exe,*opts,"pipe:1"],capture_output=True,check=True)
++    return p.stdout,diagnostics(p.stderr)
++
++def timed(exe,opts,expected):
++    start=time.perf_counter_ns()
++    p=subprocess.Popen([exe,*opts,"/dev/null"],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
++    affinity=sorted(os.sched_getaffinity(p.pid))
++    _,stderr=p.communicate()
++    end=time.perf_counter_ns()
++    if p.returncode or diagnostics(stderr)!=expected:
++        raise RuntimeError((p.args,p.returncode,stderr))
++    return dict(pid=p.pid,affinity=affinity,start_ns=start,wall_ns=end-start)
++
++def bench(a):
++    os.sched_setaffinity(0,{a.cpu})
++    mask=int(Path(f"/sys/devices/system/cpu/cpu{a.cpu}/topology/thread_siblings").read_text().strip().replace(",",""),16)
++    siblings=[i for i in range(mask.bit_length()) if mask&(1<<i)]
++    build,work=a.build.resolve(),a.work.resolve()
++    work.mkdir(parents=True,exist_ok=True)
++    apps={arm:build/arm/"ffmpeg" for arm in ("stock","vive")}
++    cells=[]
++    for size in SIZES:
++        frames=size//4
++        for layout in (3,9):
++            channels,_=LAYOUTS[layout]
++            for bits in (16,24):
++                width=2 if bits==16 else 4
++                block=wire.native(wire.values(16384,bits,layout+bits),bits)
++                length=frames*channels*width
++                src=work/f"source-{size}-{layout}-{bits}.pcm"
++                src.write_bytes((block*(1+length//len(block)))[:length])
++                for name in ("dvd","bluray"):
++                    ext="vob" if name=="dvd" else "m2ts"
++                    coded=work/f"{name}-{size}-{layout}-{bits}.{ext}"
++                    enc=encode_options(name,layout,bits,src)
++                    execute(apps["stock"],[*enc,coded])
++                    dec=decode_options(name,bits,coded)
++                    for direction,opts,input_size in (("encode",enc,length),("decode",dec,coded.stat().st_size)):
++                        outputs=[product(app,opts) for app in apps.values()]
++                        assert outputs[0][0] and outputs[0]==outputs[1],(name,layout,bits,direction)
++                        n=len(outputs[0][0]);expected=outputs[0][1];del outputs
++                        for _ in range(a.warmups):
++                            for app in apps.values():timed(app,opts,expected)
++                        before=cpu_ticks(siblings)
++                        pairs=[]
++                        for trial in range(a.pairs):
++                            order=("stock","vive") if trial%2==0 else ("vive","stock")
++                            pair={k:timed(apps[k],opts,expected) for k in order}
++                            assert all(x["affinity"]==[a.cpu] for x in pair.values())
++                            pairs.append(pair)
++                        after=cpu_ticks(siblings)
++                        ratios=[pair["vive"]["wall_ns"]/pair["stock"]["wall_ns"] for pair in pairs]
++                        row=dict(codec="pcm_"+name,direction=direction,size_s16le_stereo=size,frames=frames,channels=channels,
++                                 bits=bits,input_bytes=input_size,output_bytes=n,args=opts,pairs=pairs,diagnostics=expected,
++                                 median_ratio=statistics.median(ratios),
++                                 median_ms={k:statistics.median(v[k]["wall_ns"] for v in pairs)/1e6 for k in apps},
++                                 cpu_ticks={k:[y-x for x,y in zip(before[k],after[k])] for k in before})
++                        cells.append(row)
++                        print(name,direction,size,channels,bits,round(row["median_ratio"],4),flush=True)
++    return dict(cpu=a.cpu,siblings=siblings,pairs=a.pairs,warmups=a.warmups,cells=cells)
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    for k in ["build","work","report"]:p.add_argument("--"+k,type=Path,required=True)
++    p.add_argument("--cpu",type=int,required=True)
++    p.add_argument("--pairs",type=int,default=24)
++    p.add_argument("--warmups",type=int,default=4)
++    a=p.parse_args();a.report.write_text(json.dumps(bench(a),indent=2)+"\n")
+diff --git a/ports/ffmpeg/pcm/disc/owned/custody.py b/ports/ffmpeg/pcm/disc/owned/custody.py
+new file mode 100644
+index 000000000..7a8bf0251
+--- /dev/null
++++ b/ports/ffmpeg/pcm/disc/owned/custody.py
+@@ -0,0 +1,73 @@
++"""Observe actual libavcodec buffer references across publication, failure and context close."""
++import argparse
++import json
++from pathlib import Path
++import subprocess
++import sys
++
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[2]))
++from pcm.codec.check import client
++from pcm.disc import check as wire
++from pcm.disc.framing.check import LAYOUTS
++
++def run_case(exe, codec, direction, mask, bits, mode, data, n, env=None):
++    p=subprocess.run([exe,codec,direction,str(mask),str(bits),str(mode),str(n)],
++                     input=data,capture_output=True,check=True,env=env)
++    out=p.stderr.decode().splitlines()
++    values=[list(map(int,row.split()[1:])) for row in out if row.startswith("result ")]
++    closed=next(list(map(int,x.split()[1:])) for x in out if x.startswith("closed "))
++    released=next(list(map(int,x.split()[1:])) for x in out if x.startswith("released "))
++    assert released[0]==released[1]
++    return p.stdout,{"calls":values,"at_close":closed,"at_release":released}
++
++def run(exe, name, direction, mask, bits, mode, data):
++    return run_case(exe,"pcm_"+name,direction,mask,bits,mode,data,len(data))
++
++def media(name,layout,bits):
++    channels,mask=LAYOUTS[layout]
++    samples=wire.values(12*channels,bits,47*layout+bits)
++    packet=(wire.dvd_packet(samples,bits,channels,48000) if name=="dvd"
++            else wire.bd_packet(samples,bits,layout,48000))
++    return mask,packet
++
++def compare(build):
++    programs=[client(build/arm,build/arm/"disc-custody",HERE/"custody.c") for arm in ("stock","vive")]
++    rows=[]
++    for name in ("dvd","bluray"):
++        for layout in (1,3,9,11):
++            for bits in ((16,20,24) if name=="dvd" else (16,24)):
++                mask,packet=media(name,layout,bits)
++                for direction in ("encode","decode","direct"):
++                    if bits==20 and direction=="encode": continue
++                    data=b"" if direction=="encode" else packet
++                    for mode in (0,1,2):
++                        checked=run(programs[1],name,direction,mask,bits,mode,data)
++                        if mode!=2:
++                            assert checked==run(programs[0],name,direction,mask,bits,mode,data),(name,direction,layout,bits,mode)
++                        output,event=checked
++                        acquired,released=event["at_close"]
++                        if mode==0:
++                            assert acquired>=2 and released<acquired and output and all(x[2]==0 for x in event["calls"])
++                            assert len(output)%3==0 and output[:len(output)//3]==output[2*len(output)//3:]
++                        else:
++                            assert not output and acquired==released
++                            assert (acquired==0 if mode==1 else acquired>0), (name,direction,layout,bits,mode,event)
++                            assert event["calls"][0][1]<0
++                        rows.append(dict(codec=name,direction=direction,layout=layout,bits=bits,mode=mode,
++                                         data_bytes=len(output),**event))
++                for trim in (1,2,3):
++                    cut=packet[:-trim]
++                    checked=run(programs[1],name,"direct",mask,bits,0,cut)
++                    assert checked==run(programs[0],name,"direct",mask,bits,0,cut),(name,layout,bits,trim)
++                    assert all(x[1]>0 for x in checked[1]["calls"])
++                    rows.append(dict(codec=name,direction="direct_partial",layout=layout,bits=bits,trim=trim,
++                                     bytes=len(cut),data_bytes=len(checked[0]),**checked[1]))
++    return rows
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--build",type=Path,required=True)
++    p.add_argument("--report",type=Path,required=True)
++    a=p.parse_args()
++    a.report.write_text(json.dumps(compare(a.build.resolve()),indent=2)+"\n")
+diff --git a/ports/ffmpeg/pcm/disc/owned/media.py b/ports/ffmpeg/pcm/disc/owned/media.py
+new file mode 100644
+index 000000000..670d1a040
+--- /dev/null
++++ b/ports/ffmpeg/pcm/disc/owned/media.py
+@@ -0,0 +1,96 @@
++"""Exercise registered disc PCM through VOB and Blu-ray M2TS files and pipes."""
++import argparse
++import json
++from pathlib import Path
++import subprocess
++import sys
++
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[2]))
++from pcm.disc import check as wire
++from pcm.disc.framing.check import LAYOUTS
++
++COMMON=["-v","error","-nostdin","-y","-threads","1","-fflags","+bitexact"]
++
++def execute(exe,args,data=None):
++    p=subprocess.run([exe,*args],input=data,capture_output=True)
++    if p.returncode:
++        raise RuntimeError((str(exe),[str(a) for a in args],p.returncode,p.stderr.decode(errors="replace")))
++    return p.stdout
++
++def carrier(name):
++    if name=="dvd": return "vob","mpeg",[]
++    return "mpegts","mpegts",["-mpegts_m2ts_mode","1"]
++
++def input_options(bits,layout,rate=48000):
++    _,mask=LAYOUTS[layout]
++    raw="s16le" if bits==16 else "s32le"
++    return ["-f",raw,"-ar",str(rate),"-ch_layout",f"0x{mask:x}"]
++
++def encode_options(name,layout,bits,source,rate=48000):
++    mux,_,opts=carrier(name)
++    return [*COMMON,*input_options(bits,layout,rate),"-i",str(source),"-map","0:a:0",
++            "-c:a","pcm_"+name,"-sample_fmt","s16" if bits==16 else "s32","-threads:a","1",
++            "-flags:a","+bitexact",*opts,"-fflags","+bitexact","-f",mux]
++
++def decode_options(name,bits,source):
++    _,demux,_=carrier(name)
++    out="s16le" if bits==16 else "s32le"
++    return [*COMMON,"-f",demux,"-i",str(source),"-map","0:a:0","-c:a","pcm_"+out,
++            "-threads:a","1","-flags:a","+bitexact","-f",out]
++
++def inspect(app,name,src,data):
++    _,demux,_=carrier(name)
++    opts=["-v","error","-f",demux,"-i",str(src),"-select_streams","a:0","-show_packets","-show_entries",
++          "stream=codec_name,sample_fmt,sample_rate,channels,bits_per_raw_sample:packet=pts,dts,duration,size","-of","json"]
++    return json.loads(execute(app,opts,data))
++
++def suite(build,work):
++    work.mkdir(parents=True,exist_ok=True)
++    programs={arm:build/arm/"ffmpeg" for arm in ("stock","vive")}
++    rows=[]
++    for name in ("dvd","bluray"):
++        for layout in (1,3,9,11):
++            channels,_=LAYOUTS[layout]
++            for bits in (16,24):
++                case=work/f"{name}-{layout}-{bits}"
++                case.mkdir(exist_ok=True)
++                seq=wire.values(5760*channels,bits,123+layout+bits)
++                raw=wire.native(seq,bits)
++                src=case/"source.pcm";src.write_bytes(raw)
++                expected=(wire.native(((x<<8)&0xffffffff for x in seq),32)
++                          if name=="bluray" and bits==24 and layout==11 else wire.quantized(seq,bits))
++                regular=case/("source.vob" if name=="dvd" else "source.m2ts")
++                encoded=[]
++                for inp in (False,True):
++                    for output_pipe in (False,True):
++                        values=[]
++                        for arm,program in programs.items():
++                            path=case/(arm+"-out")
++                            out=execute(program,[*encode_options(name,layout,bits,"pipe:0" if inp else src),
++                                                "pipe:1" if output_pipe else path],raw if inp else None)
++                            values.append(out if output_pipe else path.read_bytes())
++                        assert values[0] and values[0]==values[1],(name,layout,bits,inp,output_pipe)
++                        encoded.append(values[0])
++                assert all(x==encoded[0] for x in encoded)
++                regular.write_bytes(encoded[0])
++                for input_pipe in (False,True):
++                    src="pipe:0" if input_pipe else regular
++                    data=encoded[0] if input_pipe else None
++                    decoded=[execute(program,[*decode_options(name,bits,src),"pipe:1"],data) for program in programs.values()]
++                    assert decoded[0]==decoded[1]==expected,(name,layout,bits,input_pipe,len(expected),len(decoded[0]),
++                        next((i for i,(a,b) in enumerate(zip(expected,decoded[0])) if a!=b),None))
++                    probes=[inspect(build/arm/"ffprobe",name,src,data) for arm in programs]
++                    assert probes[0]==probes[1] and probes[0]["packets"]
++                    stream,=probes[0]["streams"]
++                    assert (stream["codec_name"],stream["channels"],stream["sample_rate"])==("pcm_"+name,channels,"48000")
++                    rows.append(dict(name=name,layout=layout,bits=bits,input_pipe=input_pipe,
++                                     encode_transports=4 if not input_pipe else 0,packets=len(probes[0]["packets"]),
++                                     input_bytes=len(raw),container_bytes=len(encoded[0]),pcm_bytes=len(expected)))
++    return rows
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    for arg in ("build","work","report"):p.add_argument("--"+arg,type=Path,required=True)
++    a=p.parse_args()
++    a.report.write_text(json.dumps(suite(a.build.resolve(),a.work.resolve()),indent=2)+"\n")
+diff --git a/ports/ffmpeg/pcm/s302m/aes3.vive b/ports/ffmpeg/pcm/s302m/aes3.vive
+index 2ef9b70c7..2fc21e71d 100644
+--- a/ports/ffmpeg/pcm/s302m/aes3.vive
++++ b/ports/ffmpeg/pcm/s302m/aes3.vive
+@@ -1,3 +1,4 @@
++import storage
+ import ../../../../core/std/bit_reverse.vive
+ 
+ # A pair consists of two samples, each followed by four V/U/C/framing bits.
+diff --git a/ports/ffmpeg/pcm/s302m/aes3_decode.h b/ports/ffmpeg/pcm/s302m/aes3_decode.h
+index b903d10a8..be14b86c2 100644
+--- a/ports/ffmpeg/pcm/s302m/aes3_decode.h
++++ b/ports/ffmpeg/pcm/s302m/aes3_decode.h
+@@ -1,6 +1,9 @@
+ /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+ #include "aes3_span.h"
+ 
++#if CONFIG_LIBVIVE_S302M_OWNER
++#include "owned/s302_owner_decode.h"
++#else
+ static int s302m_decode_frame(AVCodecContext *avctx, AVFrame *frame, int *got, AVPacket *pkt)
+ {
+     S302Context *s = avctx->priv_data;
+@@ -51,3 +54,4 @@ static int s302m_decode_frame(AVCodecContext *avctx, AVFrame *frame, int *got, A
+     *got = 1;
+     return pkt->size;
+ }
++#endif
+diff --git a/ports/ffmpeg/pcm/s302m/aes3_encode.h b/ports/ffmpeg/pcm/s302m/aes3_encode.h
+index 07afe4bb3..bf53affb5 100644
+--- a/ports/ffmpeg/pcm/s302m/aes3_encode.h
++++ b/ports/ffmpeg/pcm/s302m/aes3_encode.h
+@@ -20,6 +20,9 @@ static int s302m_encode_init(AVCodecContext *avctx)
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_S302M_OWNER
++#include "owned/s302_owner_encode.h"
++#else
+ static int s302m_encode2_frame(AVCodecContext *avctx, AVPacket *pkt, const AVFrame *frame, int *got)
+ {
+     S302MEncContext *s = avctx->priv_data;
+@@ -49,3 +52,4 @@ static int s302m_encode2_frame(AVCodecContext *avctx, AVPacket *pkt, const AVFra
+     *got = 1;
+     return 0;
+ }
++#endif
+diff --git a/ports/ffmpeg/pcm/s302m/check.py b/ports/ffmpeg/pcm/s302m/check.py
+index 87e048f92..acd1c624f 100644
+--- a/ports/ffmpeg/pcm/s302m/check.py
++++ b/ports/ffmpeg/pcm/s302m/check.py
+@@ -221,7 +221,7 @@ def spans(base, tmp):
+     return flags
+ 
+ 
+-def changed(base, core, tmp, stock):
++def changed(base, core, tmp, stock, compile_library=build.library):
+     source = tmp / "ports/ffmpeg/pcm/s302m/aes3.vive"
+     source.parent.mkdir(parents=True)
+     source.write_bytes((HERE / "aes3.vive").read_bytes())
+@@ -229,9 +229,9 @@ def changed(base, core, tmp, stock):
+     module = Path("core/std/bit_reverse.vive")
+     (tmp / module).parent.mkdir(parents=True)
+     original = (build.CORE.parent / module).read_text()
+-    (tmp / module).write_text(original.replace("  shr value value 8", "  shr value value 8\n  xor value value 1"))
++    (tmp / module).write_text(original.replace("  set value reversed", "  set value reversed\n  xor value value 1"))
+     link = tmp / "changed-link"
+-    build.library(link, core / ".lake/build/bin/nativeC", os.environ.get("CC", "cc"), core / "runtime", source)
++    compile_library(link, core / ".lake/build/bin/nativeC", os.environ.get("CC", "cc"), core / "runtime", source)
+     mark = client(base / "vive", tmp / "changed-api", link / "libvive_s302m.a")
+     observations = {"encoded_payload_bytes": 0, "decoded_sample_lanes": 0}
+     for ch, layout in LAYOUTS.items():
+diff --git a/ports/ffmpeg/pcm/s302m/owned/bench.py b/ports/ffmpeg/pcm/s302m/owned/bench.py
+new file mode 100644
+index 000000000..e8abf647c
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/bench.py
+@@ -0,0 +1,74 @@
++"""Time end-to-end S302M MPEG-TS coding at two sizes against stock FFmpeg."""
++import argparse
++import json
++import os
++from pathlib import Path
++import statistics
++import sys
++
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[2]))
++from pcm.codec.bench import cpu_ticks
++from pcm.disc.owned.bench import SIZES,product,timed
++from pcm.disc.owned.media import execute
++from pcm.s302m.check import raw
++from pcm.s302m.owned.custody import MASK
++from pcm.s302m.owned.media import encode,decode
++
++def bench(a):
++    os.sched_setaffinity(0,{a.cpu})
++    mask=int(Path(f"/sys/devices/system/cpu/cpu{a.cpu}/topology/thread_siblings").read_text().strip().replace(",",""),16)
++    siblings=[i for i in range(mask.bit_length()) if mask&(1<<i)]
++    root,work=a.build.resolve(),a.work.resolve()
++    work.mkdir(parents=True,exist_ok=True)
++    apps={arm:root/arm/"ffmpeg" for arm in ("stock","vive")}
++    report=dict(cpu=a.cpu,siblings=siblings,pairs=a.pairs,warmups=a.warmups,cells=[])
++    for size in SIZES:
++        frames=size//4
++        for ch in MASK:
++            for bits in (16,20,24):
++                width=2 if bits==16 else 4
++                length=frames*ch*width
++                vals=[(797+j*29719)%(1<<bits) for j in range(16384)]
++                block=raw(vals,bits,order="little")
++                src=work/f"source-{size}-{ch}-{bits}.pcm"
++                src.write_bytes((block*(1+length//len(block)))[:length])
++                ts=work/f"s302m-{size}-{ch}-{bits}.ts"
++                enc=encode(ch,bits,src)
++                execute(apps["stock"],[*enc,ts])
++                dec=decode(bits,ts)
++                for direction,opts,nin in (("encode",enc,length),("decode",dec,ts.stat().st_size)):
++                    outputs=[product(app,opts) for app in apps.values()]
++                    assert outputs[0][0] and outputs[0]==outputs[1],(ch,bits,size,direction)
++                    data,diagnostics=outputs[0]
++                    assert data==(ts if direction=="encode" else src).read_bytes()
++                    n=len(data);del outputs,data
++                    for _ in range(a.warmups):
++                        for app in apps.values():timed(app,opts,diagnostics)
++                    before=cpu_ticks(siblings)
++                    pairs=[]
++                    for trial in range(a.pairs):
++                        order=("stock","vive") if trial%2==0 else ("vive","stock")
++                        p={arm:timed(apps[arm],opts,diagnostics) for arm in order}
++                        assert all(x["affinity"]==[a.cpu] for x in p.values())
++                        pairs.append(p)
++                    after=cpu_ticks(siblings)
++                    ratios=[x["vive"]["wall_ns"]/x["stock"]["wall_ns"] for x in pairs]
++                    row=dict(channels=ch,bits=bits,direction=direction,size_s16le_stereo=size,frames=frames,
++                             input_bytes=nin,output_bytes=n,args=opts,pairs=pairs,diagnostics=diagnostics,
++                             median_ratio=statistics.median(ratios),
++                             median_ms={arm:statistics.median(v[arm]["wall_ns"] for v in pairs)/1e6 for arm in apps},
++                             cpu_ticks={k:[y-x for x,y in zip(before[k],after[k])] for k in before})
++                    report["cells"].append(row)
++                    a.report.write_text(json.dumps(report)+"\n")
++                    print(ch,bits,direction,size,round(row["median_ratio"],4),flush=True)
++    return report
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    for k in ("build","work","report"):p.add_argument("--"+k,type=Path,required=True)
++    p.add_argument("--cpu",type=int,required=True)
++    p.add_argument("--pairs",type=int,default=24)
++    p.add_argument("--warmups",type=int,default=4)
++    a=p.parse_args()
++    bench(a)
+diff --git a/ports/ffmpeg/pcm/s302m/owned/build.py b/ports/ffmpeg/pcm/s302m/owned/build.py
+new file mode 100644
+index 000000000..433a6df5a
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/build.py
+@@ -0,0 +1,83 @@
++"""Build the registered SMPTE 302M output callbacks against FFmpeg 8.1.1."""
++import argparse
++import os
++from pathlib import Path
++import shlex
++import subprocess
++import sys
++
++HERE=Path(__file__).resolve().parent
++PORT=HERE.parents[2]
++CORE=PORT.parents[1]/"core"
++sys.path.insert(0,str(PORT))
++from pcm.s302m import build as payload
++from pcm.codec.build import SAN
++
++ENTRIES=("aes3_receive_frame","aes3_send_frame")
++
++def library(link,compiler,cc,runtime,owner=HERE/"frames.vive",samples=HERE.parent/"aes3.vive"):
++    payload.library(link,compiler,cc,runtime,samples)
++    objs=[]
++    for name in ENTRIES:
++        generated=link/("owner_"+name+".c")
++        with generated.open("w") as f:
++            subprocess.run([compiler,"export",owner,name,"vive_"+name,"--trust-foreign-module",owner],
++                           stdout=f,check=True,cwd=runtime.parent)
++        obj=generated.with_suffix(".o")
++        subprocess.run([cc,"-std=c11","-O3","-fPIC","-I",runtime,"-c",generated,"-o",obj],check=True)
++        objs.append(obj)
++    archive=link/"libvive_s302m.a"
++    subprocess.run(["ar","rcs",archive,*objs],check=True)
++    return archive
++
++def build(a):
++    out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
++    src,ff=out/("src-"+a.mode),out/a.mode
++    payload.prepare(src,a.archive.resolve())
++    ff.mkdir(exist_ok=True)
++    env=dict(os.environ,GIT_CEILING_DIRECTORIES=str(out))
++    flags=["--disable-everything","--disable-autodetect","--disable-debug","--disable-doc","--disable-ffplay",
++           "--disable-network","--enable-ffmpeg","--enable-ffprobe","--enable-protocol=file,pipe,md5",
++           "--enable-decoder=s302m,pcm_s16le,pcm_s32le","--enable-encoder=s302m,pcm_s16le,pcm_s32le,rawvideo",
++           "--enable-demuxer=mpegts,wav,pcm_s16le,pcm_s32le","--enable-muxer=mpegts,wav,pcm_s16le,pcm_s32le,framecrc,framemd5,crc,null",
++           "--enable-filter=aresample,aformat,anull,asetnsamples","--enable-version3","--cc="+a.cc]
++    cflags=list(SAN) if a.sanitize else []
++    ldflags=cflags.copy()
++    if a.mode=="vive":
++        old,new=HERE.parent/"s302m.patch",HERE/"s302-owner.patch"
++        def applied(p):
++            return subprocess.run(["git","apply","--reverse","--check",p],cwd=src,env=env,capture_output=True).returncode==0
++        if not applied(new):
++            if not applied(old):
++                subprocess.run(["git","apply",old],cwd=src,env=env,check=True)
++            subprocess.run(["git","apply",new],cwd=src,env=env,check=True)
++        link=out/"link";link.mkdir(exist_ok=True)
++        cc=a.cc
++        if a.sanitize:
++            wrapper=link/"cc-instrumented"
++            wrapper.write_text("#!/bin/sh\nexec "+shlex.join([cc,*SAN])+' "$@"\n')
++            wrapper.chmod(0o755);cc=str(wrapper)
++        core=a.core.resolve()
++        library(link,core/".lake/build/bin/nativeC",cc,core/"runtime")
++        cflags.append("-I"+str(HERE.parent))
++        if a.hooks:cflags.append("-DVIVE_S302M_TESTS")
++        ldflags.append("-L"+str(link))
++        flags+=["--enable-libvive-s302m","--enable-libvive-s302m-owner"]
++    if cflags:
++        flags+=["--extra-cflags="+" ".join(cflags),"--extra-ldflags="+" ".join(ldflags)]
++    if not (ff/"config.h").exists():
++        subprocess.run([src/"configure",*flags],cwd=ff,env=env,check=True)
++    subprocess.run(["make",f"-j{a.jobs}","ffmpeg","ffprobe"],cwd=ff,env=env,check=True)
++    return ff
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("mode",choices=("stock","vive"))
++    p.add_argument("--out",type=Path,required=True)
++    p.add_argument("--archive",type=Path,required=True)
++    p.add_argument("--core",type=Path,default=CORE)
++    p.add_argument("--cc",default=os.environ.get("CC","cc"))
++    p.add_argument("--sanitize",action="store_true")
++    p.add_argument("--hooks",action="store_true")
++    p.add_argument("-j","--jobs",type=int,default=6)
++    print(build(p.parse_args()))
+diff --git a/ports/ffmpeg/pcm/s302m/owned/custody.py b/ports/ffmpeg/pcm/s302m/owned/custody.py
+new file mode 100644
+index 000000000..a0a3e84e7
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/custody.py
+@@ -0,0 +1,93 @@
++"""Inspect actual FFmpeg buffer references in both registered S302M directions."""
++import argparse
++import json
++import os
++from pathlib import Path
++import sys
++
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[2]))
++from pcm.codec.check import client
++from pcm.disc.owned.custody import run_case
++from pcm.s302m.check import packet
++
++# The decoder declares the SMPTE channel order in each published AVFrame.
++MASK={2:0x3,4:0x33,6:0x3f,8:0x6000003f}
++MAGIC={16:(0xf872,0x4e1f),20:(0x6f872,0x54e1f),24:(0x96f872,0xa54e1f)}
++
++def run(app,direction,ch,bits,mode,data,policy=0,samples=257,**extra):
++    return run_case(app,"s302m",direction,MASK[ch],bits,mode,data,samples if direction=="encode" else len(data),
++                    dict(os.environ,AES3_BITS=str(bits),AES3_NON_PCM=str(policy),**extra))
++
++def compare(base):
++    roots={arm:base/folder for arm,folder in (("stock","stock"),("vive","vive"),("hooks","hooks/vive"))}
++    apps={arm:client(ff,ff/"aes3-custody",HERE/"custody.c") for arm,ff in roots.items()}
++    rows=[]
++    for ch in MASK:
++        for bits in MAGIC:
++            vals=[(19+j*3989)%(1<<bits) for j in range(ch*37)]
++            packed=packet(vals,ch,bits)
++            for direction in ("encode","decode","direct"):
++                data=b"" if direction=="encode" else packed
++                for mode in (0,1,2,3):
++                    checked=run(apps["vive"],direction,ch,bits,mode,data)
++                    if mode!=2:
++                        assert checked==run(apps["stock"],direction,ch,bits,mode,data),(ch,bits,direction,mode)
++                    assert checked==run(apps["hooks"],direction,ch,bits,mode,data)
++                    out,events=checked
++                    acquired,released=events["at_close"]
++                    if mode==0:
++                        assert acquired>=2 and released<acquired and out and all(x[2]==0 for x in events["calls"])
++                        assert len(out)%3==0 and out[:len(out)//3]==out[2*len(out)//3:]
++                    else:
++                        assert not out and acquired==released
++                        assert acquired==(0 if mode==1 or (mode==2 and direction=="encode") else 1),(direction,mode,events)
++                        assert events["calls"][0][1]<0,(direction,events)
++                    rows.append(dict(kind="physical",channels=ch,bits=bits,direction=direction,mode=mode,
++                                     bytes=len(out),**events))
++                truncated=run(apps["hooks"],direction,ch,bits,0,data,
++                              VIVE_AES3_NARROW="encode" if direction=="encode" else "decode")
++                out,events=truncated
++                assert not out and events["at_close"]==events["at_release"]==[2,2],(direction,events)
++                assert all(row[1]<0 and row[-1]==row[-2] for row in events["calls"]),events
++                rows.append(dict(kind="write_refusal",channels=ch,bits=bits,direction=direction,**events))
++            extra=packed[4:]+b"\x53"
++            header=(int.from_bytes(packed[:4],"big")&0xffff) | (len(extra)<<16)
++            for label,case in (("short_header",packed[:3]),("wrong_size",packed[:-1]),
++                               ("incomplete_group",header.to_bytes(4,"big")+extra)):
++                ordinary=run(apps["stock"],"direct",ch,bits,0,case)
++                checked=run(apps["vive"],"direct",ch,bits,0,case)
++                assert checked==ordinary
++                out,events=checked
++                if label=="incomplete_group":
++                    assert out and all(x[1]==len(case) and x[3]==37 for x in events["calls"])
++                else:
++                    assert not out and events["at_release"]==[0,0] and all(x[1]<0 for x in events["calls"])
++                rows.append(dict(kind=label,channels=ch,bits=bits,bytes=len(out),**events))
++    for bits,(a,b) in MAGIC.items():
++        data=packet([0,0,0,0,a,b,17<<(bits-16),0],2,bits)
++        for direction in ("decode","direct"):
++            for policy in range(4):
++                stock=run(apps["stock"],direction,2,bits,0,data,policy)
++                checked=run(apps["vive"],direction,2,bits,0,data,policy)
++                assert stock[0]==checked[0] and stock[1]["at_release"]==checked[1]["at_release"],(direction,policy)
++                out,ev=checked
++                if policy in (1,3):
++                    assert not out and ev["at_close"]==ev["at_release"]==[2,2]
++                    assert all(x[-1]==x[-2] for x in ev["calls"])
++                    if policy==1:
++                        assert all(x[1]==(len(data) if direction=="direct" else 0) for x in ev["calls"])
++                    else:
++                        assert all(x[1]<0 for x in ev["calls"])
++                else:
++                    assert out and ev["at_close"][0]>ev["at_close"][1]
++                rows.append(dict(kind="burst",bits=bits,direction=direction,mode=policy,data_bytes=len(out),
++                                 stock_calls=stock[1]["calls"],**ev))
++    return rows
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--build",required=True,type=Path)
++    p.add_argument("--report",required=True,type=Path)
++    a=p.parse_args()
++    a.report.write_text(json.dumps(compare(a.build.resolve()),indent=2)+"\n")
+diff --git a/ports/ffmpeg/pcm/s302m/owned/frames.vive b/ports/ffmpeg/pcm/s302m/owned/frames.vive
+new file mode 100644
+index 000000000..bbd948e3b
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/frames.vive
+@@ -0,0 +1,150 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../aes3.vive
++
++# A frame and an encoded packet have distinct linear publication obligations.
++resource AES3Frame handle:word
++resource AES3Packet handle:word
++private foreign trusted nounwind proc frame_acquire c ff_vive_aes3_frame_acquire in job:word channels:word bits:word samples:word status?:word ok = status err =
++private foreign trusted nounwind proc frame_fill c ff_vive_aes3_frame_fill in job:word wire:word native:word channels:word bits:word rate:word mode:word action?:word kind?:word status?:word ok = action kind status err =
++private foreign trusted nounwind proc frame_publish c ff_vive_aes3_frame_publish in job:word ok = err =
++private foreign trusted nounwind proc frame_discard c ff_vive_aes3_frame_discard in job:word ok = err =
++private foreign trusted nounwind proc invalid_header c ff_vive_aes3_invalid_header in job:word status?:word ok = status err =
++private foreign trusted nounwind proc unsupported c ff_vive_aes3_unsupported in job:word kind:word status?:word ok = status err =
++private foreign trusted nounwind proc packet_acquire c ff_vive_aes3_packet_acquire in job:word native:word size:word status?:word ok = status err =
++private foreign trusted nounwind proc packet_fill c ff_vive_aes3_packet_fill in job:word native:word channels:word bits:word phase:word next?:word status?:word ok = next status err =
++private foreign trusted nounwind proc packet_publish c ff_vive_aes3_packet_publish in job:word phase:word ok = err =
++private foreign trusted nounwind proc packet_discard c ff_vive_aes3_packet_discard in job:word ok = err =
++private foreign trusted nounwind proc invalid_size c ff_vive_aes3_invalid_size in job:word status?:word ok = status err =
++
++private proc write_frame in item:AES3Frame wire:word native:word channels:word bits:word rate:word mode:word action?:word kind?:word status?:word ok item wire native channels bits rate mode action kind status err item wire native channels bits rate mode
++  locals handle:word what?:word type?:word code?:word
++  unpack item handle
++  call frame_fill handle wire native channels bits rate mode what type code -> filled failed
++filled:
++  pack item handle
++  set action what
++  set kind type
++  set status code
++  return ok
++failed:
++  pack item handle
++  return err
++end
++
++private proc publish_frame in item:AES3Frame ok - err -
++  locals handle:word
++  unpack item handle
++  call frame_publish handle -> done done
++done: return ok
++end
++
++private proc discard_frame in item:AES3Frame ok - err -
++  locals handle:word
++  unpack item handle
++  call frame_discard handle -> done done
++done: return ok
++end
++
++proc aes3_receive_frame in job:word packet:bytes mode:word status?:word ok = status err =
++  locals channels?:word bits?:word samples?:word used?:word rate?:word native:word width:word handle:word item:AES3Frame action?:word kind?:word code?:word size:word
++  call aes3_header packet channels bits samples used rate else bad_header
++  bytes.len size packet
++  select.eq width bits 16 2 4
++  mul native samples channels
++  mul native native width
++  call frame_acquire job channels bits samples code ?
++  eq code 0 -> take failed
++take:
++  set handle job
++  pack item handle
++  drop code
++  call write_frame item used native channels bits rate mode action kind code else discard
++  eq code 0 -> policy refuse
++policy:
++  eq action 0 -> published skip
++published:
++  call publish_frame item -> consumed consumed
++skip:
++  call discard_frame item -> skipped skipped
++skipped:
++  eq action 2 -> unhandled consumed
++unhandled:
++  call unsupported job kind status ?
++  return ok
++consumed:
++  set status size
++  return ok
++refuse:
++  call discard_frame item -> failed failed
++failed:
++  set status code
++  return ok
++discard:
++  call discard_frame item -> error error
++error:
++  return err
++bad_header:
++  call invalid_header job status ?
++  return ok
++end
++
++private proc write_packet in item:AES3Packet native:word channels:word bits:word phase:word next?:word status?:word ok item native channels bits phase next status err item native channels bits phase
++  locals handle:word after?:word code?:word
++  unpack item handle
++  call packet_fill handle native channels bits phase after code -> filled failed
++filled:
++  pack item handle
++  set next after
++  set status code
++  return ok
++failed:
++  pack item handle
++  return err
++end
++
++private proc publish_packet in item:AES3Packet next:word ok next err next
++  locals handle:word
++  unpack item handle
++  call packet_publish handle next -> done done
++done: return ok
++end
++
++private proc discard_packet in item:AES3Packet ok - err -
++  locals handle:word
++  unpack item handle
++  call packet_discard handle -> done done
++done: return ok
++end
++
++proc aes3_send_frame in job:word samples:word channels:word bits:word phase:word status?:word ok = status err =
++  locals item:AES3Packet handle:word size?:word native:word width:word code?:word next?:word
++  call aes3_packet_size samples channels bits size else oversized
++  select.eq width bits 16 2 4
++  mul native samples channels
++  mul native native width
++  call packet_acquire job native size code ?
++  eq code 0 -> take failed
++take:
++  set handle job
++  pack item handle
++  drop code
++  call write_packet item native channels bits phase next code else discard
++  eq code 0 -> publish refuse
++publish:
++  call publish_packet item next -> done done
++done:
++  set status 0
++  return ok
++refuse:
++  call discard_packet item -> failed failed
++failed:
++  set status code
++  return ok
++discard:
++  call discard_packet item -> error error
++error:
++  return err
++oversized:
++  call invalid_size job status ?
++  return ok
++end
+diff --git a/ports/ffmpeg/pcm/s302m/owned/media.py b/ports/ffmpeg/pcm/s302m/owned/media.py
+new file mode 100644
+index 000000000..d8e038214
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/media.py
+@@ -0,0 +1,74 @@
++"""Exercise the registered SMPTE 302M codecs on MPEG-TS files and pipes."""
++import argparse
++import json
++from pathlib import Path
++import sys
++
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[2]))
++from pcm.disc.owned.media import COMMON, execute
++from pcm.s302m.check import raw
++from pcm.s302m.owned.custody import MASK
++
++def pcm_format(bits):
++    return "s16le" if bits==16 else "s32le"
++
++def encode(ch,bits,src):
++    fmt=pcm_format(bits)
++    return [*COMMON,"-f",fmt,"-ar","48000","-ch_layout",hex(MASK[ch]),"-i",str(src),"-map","0:a:0",
++            "-af","asetnsamples=n=1024:p=0","-c:a","s302m","-sample_fmt","s16" if bits==16 else "s32","-bits_per_raw_sample",str(bits),
++            "-strict","-2","-threads:a","1","-flags:a","+bitexact","-fflags","+bitexact","-f","mpegts"]
++
++def decode(bits,src):
++    fmt=pcm_format(bits)
++    return [*COMMON,"-f","mpegts","-non_pcm_mode","copy","-i",str(src),"-map","0:a:0",
++            "-c:a","pcm_"+fmt,"-threads:a","1","-flags:a","+bitexact","-f",fmt]
++
++def probe(exe,src,data):
++    options=["-v","error","-f","mpegts","-i",str(src),"-select_streams","a:0","-show_packets","-show_entries",
++             "stream=codec_name,sample_fmt,sample_rate,channels,bits_per_raw_sample:packet=pts,dts,duration,size","-of","json"]
++    return json.loads(execute(exe,options,data))
++
++def suite(build,work):
++    work.mkdir(parents=True,exist_ok=True)
++    apps={arm:build/arm/"ffmpeg" for arm in ("stock","vive")}
++    rows=[]
++    for ch in MASK:
++        for bits in (16,20,24):
++            case=work/f"{ch}-{bits}";case.mkdir(exist_ok=True)
++            values=[(j*22747+90117)%(1<<bits) for j in range(ch*8192)]
++            source=raw(values,bits,order="little",low=True)
++            expected=raw(values,bits,order="little")
++            src=case/"source.pcm";src.write_bytes(source)
++            transports=[]
++            for ipipe in (False,True):
++                for opipe in (False,True):
++                    results=[]
++                    for arm,app in apps.items():
++                        dst=case/(arm+".ts")
++                        output=execute(app,[*encode(ch,bits,"pipe:0" if ipipe else src),"pipe:1" if opipe else dst],
++                                       source if ipipe else None)
++                        results.append(output if opipe else dst.read_bytes())
++                    assert results[0] and results[0]==results[1],(ch,bits,ipipe,opipe)
++                    transports.append(results[0])
++            assert all(x==transports[0] for x in transports)
++            encoded=transports[0]
++            ts=case/"input.ts";ts.write_bytes(encoded)
++            for ipipe in (False,True):
++                path="pipe:0" if ipipe else ts
++                data=encoded if ipipe else None
++                out=[execute(app,[*decode(bits,path),"pipe:1"],data) for app in apps.values()]
++                assert out[0]==out[1]==expected,(ch,bits,ipipe,len(out[0]),len(expected))
++                meta=[probe(build/arm/"ffprobe",path,data) for arm in apps]
++                assert meta[0]==meta[1] and meta[0]["packets"]
++                stream,=meta[0]["streams"]
++                assert (stream["codec_name"],int(stream["sample_rate"]),stream["channels"],int(stream["bits_per_raw_sample"]))==("s302m",48000,ch,bits),stream
++                rows.append(dict(channels=ch,bits=bits,input_pipe=ipipe,encoded_transports=4 if not ipipe else 0,
++                                 packets=len(meta[0]["packets"]),container_bytes=len(encoded),raw_bytes=len(expected)))
++    return rows
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    for arg in ("build","work","report"):p.add_argument("--"+arg,type=Path,required=True)
++    a=p.parse_args()
++    a.report.write_text(json.dumps(suite(a.build.resolve(),a.work.resolve()),indent=2)+"\n")
+diff --git a/ports/ffmpeg/pcm/s302m/owned/s302-owner.patch b/ports/ffmpeg/pcm/s302m/owned/s302-owner.patch
+new file mode 100644
+index 000000000..ca195f101
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/s302-owner.patch
+@@ -0,0 +1,26 @@
++--- a/configure
+++++ b/configure
++@@ -250,6 +250,7 @@
++   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
++   --enable-liblensfun      enable lensfun lens correction [no]
++   --enable-libmodplug      enable ModPlug via libmodplug [no]
+++  --enable-libvive-s302m-owner use checked SMPTE 302M output custody [no]
++   --enable-libvive-s302m     use checked Vive for SMPTE 302M encoders and decoders [no]
++   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
++   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
++@@ -2012,6 +2013,7 @@
++     gmp
++     libaribb24
++     libvive_s302m
+++    libvive_s302m_owner
++     liblensfun
++     libopencore_amrnb
++     libopencore_amrwb
++@@ -7278,6 +7280,7 @@
++ fi
++ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
++                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+++enabled libvive_s302m_owner && { enabled libvive_s302m || die "S302M output custody requires --enable-libvive-s302m"; }
++ enabled libvive_s302m && { require libvive_s302m aes3_exports.h vive_aes3_pack -lvive_s302m;
++                            avcodec_extralibs="$avcodec_extralibs libvive_s302m_extralibs"; }
++ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+diff --git a/ports/ffmpeg/pcm/s302m/owned/s302_owner.h b/ports/ffmpeg/pcm/s302m/owned/s302_owner.h
+new file mode 100644
+index 000000000..72698e5c2
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/s302_owner.h
+@@ -0,0 +1,23 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_S302_OWNER_H
++#define VIVE_S302_OWNER_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_aes3_receive_frame(uint64_t job, const uint8_t *packet, size_t bytes, uint64_t mode, uint64_t *status);
++bool vive_aes3_send_frame(uint64_t job, uint64_t samples, uint64_t channels, uint64_t bits, uint64_t phase, uint64_t *status);
++bool ff_vive_aes3_frame_acquire(uint64_t job, uint64_t channels, uint64_t bits, uint64_t samples, uint64_t *status);
++bool ff_vive_aes3_frame_fill(uint64_t job, uint64_t wire, uint64_t native, uint64_t channels, uint64_t bits,
++                             uint64_t rate, uint64_t mode, uint64_t *action, uint64_t *kind, uint64_t *status);
++bool ff_vive_aes3_frame_publish(uint64_t job);
++bool ff_vive_aes3_frame_discard(uint64_t job);
++bool ff_vive_aes3_invalid_header(uint64_t job, uint64_t *status);
++bool ff_vive_aes3_unsupported(uint64_t job, uint64_t kind, uint64_t *status);
++bool ff_vive_aes3_packet_acquire(uint64_t job, uint64_t native, uint64_t size, uint64_t *status);
++bool ff_vive_aes3_packet_fill(uint64_t job, uint64_t native, uint64_t channels, uint64_t bits, uint64_t phase,
++                              uint64_t *next, uint64_t *status);
++bool ff_vive_aes3_packet_publish(uint64_t job, uint64_t phase);
++bool ff_vive_aes3_packet_discard(uint64_t job);
++bool ff_vive_aes3_invalid_size(uint64_t job, uint64_t *status);
++#endif
+diff --git a/ports/ffmpeg/pcm/s302m/owned/s302_owner_decode.h b/ports/ffmpeg/pcm/s302m/owned/s302_owner_decode.h
+new file mode 100644
+index 000000000..64cd1e075
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/s302_owner_decode.h
+@@ -0,0 +1,92 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "s302_owner.h"
++
++typedef struct {
++    AVCodecContext *ctx;
++    AVFrame *frame;
++    const AVPacket *pkt;
++    int *got;
++} AES3FrameJob;
++
++bool ff_vive_aes3_frame_acquire(uint64_t handle, uint64_t channels, uint64_t bits, uint64_t samples, uint64_t *status)
++{
++    AES3FrameJob *job = (void *)(uintptr_t)handle;
++    AVCodecContext *ctx = job->ctx;
++    ctx->bits_per_raw_sample = bits;
++    ctx->sample_fmt = bits == 16 ? AV_SAMPLE_FMT_S16 : AV_SAMPLE_FMT_S32;
++    av_channel_layout_uninit(&ctx->ch_layout);
++    switch (channels) {
++    case 2: ctx->ch_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO; break;
++    case 4: ctx->ch_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_QUAD; break;
++    case 6: ctx->ch_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_5POINT1_BACK; break;
++    case 8: av_channel_layout_from_mask(&ctx->ch_layout, AV_CH_LAYOUT_5POINT1_BACK | AV_CH_LAYOUT_STEREO_DOWNMIX); break;
++    }
++    job->frame->nb_samples = samples;
++    *status = ff_get_buffer(ctx, job->frame, 0);
++    return true;
++}
++
++bool ff_vive_aes3_frame_fill(uint64_t handle, uint64_t wire, uint64_t native, uint64_t channels, uint64_t bits,
++                             uint64_t rate, uint64_t mode, uint64_t *action, uint64_t *kind, uint64_t *status)
++{
++    AES3FrameJob *job = (void *)(uintptr_t)handle;
++    uint64_t written;
++    job->ctx->bit_rate = rate;
++    *action = *kind = 0;
++    if (job->pkt->size < AES3_HEADER_LEN || wire > job->pkt->size - AES3_HEADER_LEN || !aes3_frame_span(job->frame, native)) {
++        *status = AVERROR_INVALIDDATA;
++        return true;
++    }
++    if (!vive_aes3_unpack(job->pkt->data + AES3_HEADER_LEN, wire, job->frame->data[0], aes3_capacity(native, "decode"),
++                          channels, bits, HAVE_BIGENDIAN, mode, &written, action, kind) || written != native) {
++        *status = AVERROR_EXTERNAL;
++        return true;
++    }
++#ifdef VIVE_S302M_TESTS
++    if (getenv("VIVE_AES3_TRACE"))
++        fprintf(stderr, "VIVE_AES3 decode %" PRIu64 " %" PRIu64 " %" PRIu64 "\n", *action, *kind, written);
++#endif
++    *status = 0;
++    return true;
++}
++
++bool ff_vive_aes3_frame_publish(uint64_t handle)
++{
++    AES3FrameJob *job = (void *)(uintptr_t)handle;
++    job->ctx->sample_rate = 48000;
++    *job->got = 1;
++    return true;
++}
++
++bool ff_vive_aes3_frame_discard(uint64_t handle)
++{
++    AES3FrameJob *job = (void *)(uintptr_t)handle;
++    av_frame_unref(job->frame);
++    return true;
++}
++
++bool ff_vive_aes3_invalid_header(uint64_t handle, uint64_t *status)
++{
++    AES3FrameJob *job = (void *)(uintptr_t)handle;
++    av_log(job->ctx, AV_LOG_ERROR, job->pkt->size <= AES3_HEADER_LEN ? "frame is too short\n" : "frame has invalid header\n");
++    *status = AVERROR_INVALIDDATA;
++    return true;
++}
++
++bool ff_vive_aes3_unsupported(uint64_t handle, uint64_t kind, uint64_t *status)
++{
++    AES3FrameJob *job = (void *)(uintptr_t)handle;
++    av_log(job->ctx, AV_LOG_ERROR, "S302 non PCM mode with data type %" PRIu64 " not supported\n", kind);
++    *status = AVERROR_PATCHWELCOME;
++    return true;
++}
++
++static int s302m_decode_frame(AVCodecContext *ctx, AVFrame *frame, int *got, AVPacket *pkt)
++{
++    S302Context *s = ctx->priv_data;
++    AES3FrameJob job = { ctx, frame, pkt, got };
++    uint64_t status;
++    *got = 0;
++    return vive_aes3_receive_frame((uintptr_t)&job, pkt->data, pkt->size, s->non_pcm_mode, &status)
++           ? (int)(int64_t)status : AVERROR_EXTERNAL;
++}
+diff --git a/ports/ffmpeg/pcm/s302m/owned/s302_owner_encode.h b/ports/ffmpeg/pcm/s302m/owned/s302_owner_encode.h
+new file mode 100644
+index 000000000..23c85f43a
+--- /dev/null
++++ b/ports/ffmpeg/pcm/s302m/owned/s302_owner_encode.h
+@@ -0,0 +1,70 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "s302_owner.h"
++
++typedef struct {
++    AVCodecContext *ctx;
++    const AVFrame *frame;
++    AVPacket *pkt;
++    int *got;
++} AES3PacketJob;
++
++bool ff_vive_aes3_packet_acquire(uint64_t handle, uint64_t native, uint64_t size, uint64_t *status)
++{
++    AES3PacketJob *job = (void *)(uintptr_t)handle;
++    *status = aes3_frame_span(job->frame, native) ? ff_get_encode_buffer(job->ctx, job->pkt, size,0) : AVERROR_INVALIDDATA;
++    return true;
++}
++
++bool ff_vive_aes3_packet_fill(uint64_t handle, uint64_t native, uint64_t channels, uint64_t bits,
++                              uint64_t phase, uint64_t *next, uint64_t *status)
++{
++    AES3PacketJob *job = (void *)(uintptr_t)handle;
++    uint64_t written;
++    *next = phase;
++    if (!vive_aes3_pack(job->frame->data[0], native, job->pkt->data, aes3_capacity(job->pkt->size, "encode"),
++                        channels, bits, HAVE_BIGENDIAN, phase, &written, next) || written != job->pkt->size) {
++        *status = AVERROR_EXTERNAL;
++        return true;
++    }
++#ifdef VIVE_S302M_TESTS
++    if (getenv("VIVE_AES3_TRACE"))
++        fprintf(stderr, "VIVE_AES3 encode %" PRIu64 " %" PRIu64 " %" PRIu64 "\n", phase, *next, written);
++#endif
++    *status = 0;
++    return true;
++}
++
++bool ff_vive_aes3_packet_publish(uint64_t handle, uint64_t phase)
++{
++    AES3PacketJob *job = (void *)(uintptr_t)handle;
++    S302MEncContext *s = job->ctx->priv_data;
++    s->framing_index = phase;
++    *job->got = 1;
++    return true;
++}
++
++bool ff_vive_aes3_packet_discard(uint64_t handle)
++{
++    AES3PacketJob *job = (void *)(uintptr_t)handle;
++    av_packet_unref(job->pkt);
++    return true;
++}
++
++bool ff_vive_aes3_invalid_size(uint64_t handle, uint64_t *status)
++{
++    AES3PacketJob *job = (void *)(uintptr_t)handle;
++    av_log(job->ctx, AV_LOG_ERROR, "number of samples in frame too big\n");
++    *status = AVERROR(EINVAL);
++    return true;
++}
++
++static int s302m_encode2_frame(AVCodecContext *ctx, AVPacket *pkt, const AVFrame *frame, int *got)
++{
++    S302MEncContext *s = ctx->priv_data;
++    AES3PacketJob job = { ctx, frame, pkt, got };
++    uint64_t status;
++    *got = 0;
++    return vive_aes3_send_frame((uintptr_t)&job, frame->nb_samples, ctx->ch_layout.nb_channels,
++                                ctx->bits_per_raw_sample, s->framing_index, &status)
++           ? (int)(int64_t)status : AVERROR_EXTERNAL;
++}
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

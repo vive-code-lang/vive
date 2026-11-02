@@ -1,0 +1,596 @@
+diff --git a/ports/ffmpeg/pcm/codec/bench.py b/ports/ffmpeg/pcm/codec/bench.py
+new file mode 100644
+index 000000000..92d50e715
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/bench.py
+@@ -0,0 +1,97 @@
++"""Time real PCM decode/encode jobs in paired, alternating stock/Vive processes."""
++import argparse
++import json
++import os
++from pathlib import Path
++import statistics
++import subprocess
++import sys
++import time
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from pcm.codec.build import LINEAR
++
++SIZES = (64 * 1024, 16 * 1024 * 1024)
++COMMON = ["-v", "error", "-nostdin", "-y", "-threads", "1", "-fflags", "+bitexact"]
++
++
++def run(exe, *opts, capture=False):
++    return subprocess.run([exe, *opts], stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
++                          stderr=subprocess.PIPE, check=True).stdout
++
++
++def cpu_ticks(cpus):
++    wanted = {"cpu" + str(cpu) for cpu in cpus}
++    return {fields[0]: list(map(int, fields[1:9])) for line in Path("/proc/stat").read_text().splitlines()
++            if (fields := line.split()) and fields[0] in wanted}
++
++
++def timed(exe, opts):
++    start = time.perf_counter_ns()
++    proc = subprocess.Popen([exe, *opts, "/dev/null"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
++    affinity = sorted(os.sched_getaffinity(proc.pid))
++    _, stderr = proc.communicate()
++    end = time.perf_counter_ns()
++    if proc.returncode or stderr:
++        raise RuntimeError((proc.args, proc.returncode, stderr))
++    return dict(pid=proc.pid, affinity=affinity, start_ns=start, wall_ns=end - start)
++
++
++def source(work, size):
++    path = work / f"stereo-{size}.s16le"
++    # Different per channel and across blocks, with all possible low bytes.
++    block = b"".join(((i * 40503 + 19) & 65535).to_bytes(2, "little") for i in range(32768))
++    path.write_bytes(block * (size // len(block)))
++    return path
++
++
++def compare(a):
++    os.sched_setaffinity(0, {a.cpu})
++    mask = int(Path(f"/sys/devices/system/cpu/cpu{a.cpu}/topology/thread_siblings").read_text().strip().replace(",", ""), 16)
++    siblings = [i for i in range(mask.bit_length()) if mask & (1 << i)]
++    root, work = a.build.resolve(), a.work.resolve()
++    work.mkdir(parents=True, exist_ok=True)
++    exes = {arm: root / arm / "ffmpeg" for arm in ("stock", "vive")}
++    cells = []
++    for size in SIZES:
++        raw = source(work, size)
++        for codec in LINEAR:
++            coded = work / f"{codec}-{size}.nut"
++            # NUT preserves packed and planar codec IDs and packet boundaries.
++            run(exes["stock"], *COMMON, "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", raw,
++                "-c:a", codec, "-flags:a", "+bitexact", "-f", "nut", coded)
++            opts = [*COMMON, "-i", str(coded), "-map", "0:a", "-c:a", codec, "-threads:a", "1",
++                    "-flags:a", "+bitexact", "-fflags", "+bitexact", "-f", "nut"]
++            outputs = [run(exe, *opts, "pipe:1", capture=True) for exe in exes.values()]
++            assert outputs[0] == outputs[1] and outputs[0], (size, codec)
++            for _ in range(a.warmup):
++                for exe in exes.values():
++                    timed(exe, opts)
++            before = cpu_ticks(siblings)
++            pairs = []
++            for rep in range(a.pairs):
++                order = ("stock", "vive") if rep % 2 == 0 else ("vive", "stock")
++                pair = {arm: timed(exes[arm], opts) for arm in order}
++                assert all(sample["affinity"] == [a.cpu] for sample in pair.values())
++                pairs.append(pair)
++            after = cpu_ticks(siblings)
++            ratios = [p["vive"]["wall_ns"] / p["stock"]["wall_ns"] for p in pairs]
++            cells.append(dict(codec=codec, source_s16le_bytes=size, encoded_input_bytes=coded.stat().st_size,
++                              output_bytes=len(outputs[0]), frames=size // 4, args=opts, pairs=pairs,
++                              median_paired_ratio=statistics.median(ratios),
++                              median_ms={arm: statistics.median(p[arm]["wall_ns"] for p in pairs) / 1e6 for arm in exes},
++                              cpu_ticks={cpu:[y-x for x,y in zip(before[cpu], after[cpu])] for cpu in before}))
++            print(codec, size, cells[-1]["median_ms"], round(cells[-1]["median_paired_ratio"], 4), flush=True)
++    return dict(cpu=a.cpu, siblings=siblings, pairs=a.pairs, warmups=a.warmup, cells=cells)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for name in ("build", "work", "report"):
++        p.add_argument("--" + name, type=Path, required=True)
++    p.add_argument("--cpu", type=int, required=True)
++    p.add_argument("--pairs", type=int, default=16)
++    p.add_argument("--warmup", type=int, default=3)
++    args = p.parse_args()
++    args.report.write_text(json.dumps(compare(args), indent=2) + "\n")
+diff --git a/ports/ffmpeg/pcm/codec/build.py b/ports/ffmpeg/pcm/codec/build.py
+index 1b4d9179e..a5fa2ca40 100644
+--- a/ports/ffmpeg/pcm/codec/build.py
++++ b/ports/ffmpeg/pcm/codec/build.py
+@@ -13,7 +13,9 @@ from upstream.build import prepare
+ from pcm.build import PACKED, PLANAR
+ 
+ NAMES = ("pcm_codec_kind", "pcm_codec_init", "pcm_codec_bytes", "pcm_codec_frame")
+-CODECS = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++LINEAR = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++ENCODERS = (*LINEAR, "pcm_alaw", "pcm_mulaw", "pcm_vidc", "pcm_s24daud")
++DECODERS = (*ENCODERS, "pcm_sga", "pcm_lxf", "pcm_f16le", "pcm_f24le")
+ SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+ 
+ 
+@@ -45,12 +47,12 @@ def build(a):
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(root))
+     san = SAN if a.sanitize else []
+     cflags, ldflags = list(san), list(san)
+-    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8"
++    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8,pcm_s32le,pcm_f32le"
+     configure = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
+                  "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
+                  "--enable-protocol=file,pipe,md5", "--enable-filter=aresample,aformat,anull",
+-                 "--enable-muxer=" + formats + ",framecrc,crc,null", "--enable-demuxer=" + formats,
+-                 "--enable-encoder=" + ",".join((*CODECS, "rawvideo")), "--enable-decoder=" + ",".join(CODECS),
++                 "--enable-muxer=" + formats + ",framecrc,framemd5,crc,null,daud,data", "--enable-demuxer=" + formats + ",daud,sga,lxf,rpl",
++                 "--enable-encoder=" + ",".join((*ENCODERS, "rawvideo")), "--enable-decoder=" + ",".join(DECODERS),
+                  "--cc=" + a.cc]
+     if a.mode == "vive":
+         patch = HERE / "ffmpeg.patch"
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/upstream/avclient.py b/ports/ffmpeg/upstream/avclient.py
+index cb28280cd..9bd12a024 100644
+--- a/ports/ffmpeg/upstream/avclient.py
++++ b/ports/ffmpeg/upstream/avclient.py
+@@ -3,8 +3,8 @@ import shlex
+ import subprocess
+ 
+ 
+-def client_link(build):
+-    version = subprocess.check_output([build / "ffprobe", "-version"], text=True).splitlines()[0]
++def client_link(build, runner=()):
++    version = subprocess.check_output([*runner, build / "ffprobe", "-version"], text=True).splitlines()[0]
+     if not version.startswith("ffprobe version 8.1.1 "):
+         raise ValueError(f"expected the pinned FFmpeg 8.1.1 build, found {version}")
+     lines = subprocess.check_output(["make", "-snW", "libavformat/libavformat.a", "V=1", "ffprobe_g"],
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
+diff --git a/ports/ffmpeg/wavpack/decoder/bench.py b/ports/ffmpeg/wavpack/decoder/bench.py
+new file mode 100644
+index 000000000..694dc38b0
+--- /dev/null
++++ b/ports/ffmpeg/wavpack/decoder/bench.py
+@@ -0,0 +1,73 @@
++"""Measure the original WavPack decoder before and after checked DSD arithmetic."""
++import argparse
++import gzip
++import itertools
++import json
++import os
++from pathlib import Path
++import resource
++import statistics
++import subprocess
++import sys
++import tempfile
++import time
++
++HERE=Path(__file__).resolve().parent
++PORT=Path(os.getenv('VIVE_FFMPEG_PORT',str(HERE.parents[1])))
++sys.path.insert(0,str(PORT))
++from pcm.codec.bench import cpu_ticks
++from upstream.avclient import client_link
++
++
++def resident(ff,out):
++    cmd=client_link(ff);i=cmd.index('ffprobe_g');cmd[i:i+1]=[out,'-std=c11','-I',ff,'-I',(ff/'src').resolve(),HERE/'resident.c'];subprocess.run(cmd,cwd=ff,check=True);return out
++
++
++def verify(inputs,arms):
++    first=None;proof={}
++    with tempfile.TemporaryDirectory() as tmp:
++        for name,arm in arms.items():
++            dest=Path(tmp)/name
++            with dest.open('wb') as f:
++                subprocess.run([arm/'ffmpeg','-v','error','-nostdin','-threads','1','-i',inputs['file'],'-map','0:a:0','-c:a','pcm_f32le','-f','f32le','pipe:1'],stdout=f,check=True)
++            size=dest.stat().st_size;assert size==inputs['dsd_bytes']*4,(inputs,name,size)
++            if first:subprocess.run(['cmp','-s',first,dest],check=True)
++            else:first=dest
++            proof[name]=size
++    return proof
++
++
++def measured(cmd):
++    before=resource.getrusage(resource.RUSAGE_CHILDREN);start=time.monotonic_ns();r=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True);end=time.monotonic_ns();after=resource.getrusage(resource.RUSAGE_CHILDREN)
++    cpu=int(((after.ru_utime-before.ru_utime)+(after.ru_stime-before.ru_stime))*1e9)
++    return {'cpu_ns':cpu,'wall_ns':end-start,'output':r.stdout.decode().strip(),'affinity':sorted(os.sched_getaffinity(0))}
++
++
++def timing(a):
++    os.sched_setaffinity(0,{a.cpu});siblings=list(map(int,Path(f'/sys/devices/system/cpu/cpu{a.cpu}/topology/thread_siblings_list').read_text().strip().replace('-',',').split(',')));assert len(siblings)==2 and a.cpu in siblings;peer=next(x for x in siblings if x!=a.cpu)
++    arms={'stock':a.stock,'envelope':a.envelope,'dsd':a.dsd};a.work.mkdir(parents=True,exist_ok=True)
++    clients={name:resident(ff,a.work/name) for name,ff in arms.items()};orders=list(itertools.permutations(arms));results={'cpu':a.cpu,'parked_sibling':peer,'rounds':a.groups,'inputs':str(a.inputs),'programs':{name:str(f) for name,f in arms.items()},'cells':[]}
++    for case in json.loads(a.inputs.read_text()):
++        proof=verify(case,arms)
++        for method in ('resident','cli'):
++            repeats=(32 if case['dsd_bytes']==65536 else 1) if method=='resident' else 1
++            argv={name:([clients[name],case['file'],str(repeats)] if method=='resident' else [ff/'ffmpeg','-v','error','-nostdin','-threads','1','-i',case['file'],'-map','0:a:0','-c:a','pcm_f32le','-f','null','-']) for name,ff in arms.items()}
++            warm={k:measured(v) for k,v in argv.items()};assert len({x['output'] for x in warm.values()})==1
++            if method=='resident':assert int(warm['stock']['output'].split()[1])*2==case['dsd_bytes']
++            accepted=[];rejected=[];peer_name='cpu'+str(peer)
++            while len(accepted)<a.groups:
++                order=orders[len(accepted)%len(orders)];before=cpu_ticks([peer])[peer_name];start=time.monotonic();group={n:measured(argv[n]) for n in order};time.sleep(max(0,.025-(time.monotonic()-start)));delta=[y-x for x,y in zip(before,cpu_ticks([peer])[peer_name])]
++                assert all(x['affinity']==[a.cpu] for x in group.values())
++                trial={'order':order,'peer_ticks':delta,'measure':group};(accepted if sum(delta) and delta[3]/sum(delta)>=.95 else rejected).append(trial)
++                if len(rejected)>30*a.groups:raise RuntimeError('SMT peer stayed active')
++            medians={n:{k:statistics.median(trial['measure'][n][k]/trial['measure']['stock'][k] for trial in accepted) for k in ('cpu_ns','wall_ns')} for n in arms}
++            item=dict(case=case,method=method,repeats=repeats,full_float_bytes=proof,warm=warm,trials=accepted,rejected=rejected,medians=medians);results['cells'].append(item)
++            with gzip.open(a.raw,'wt') as f:json.dump(results,f,separators=(',',':'))
++            print(Path(case['file']).name,method,{k:round(v['cpu_ns'],3) for k,v in medians.items()},flush=True)
++    return results
++
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    for key in ('stock','envelope','dsd','work','inputs','raw'):p.add_argument('--'+key,type=Path,required=True)
++    p.add_argument('--cpu',type=int,required=True);p.add_argument('--groups',type=int,default=12);timing(p.parse_args())
+diff --git a/ports/ffmpeg/wavpack/decoder/bench_inputs.py b/ports/ffmpeg/wavpack/decoder/bench_inputs.py
+new file mode 100644
+index 000000000..ca623a44d
+--- /dev/null
++++ b/ports/ffmpeg/wavpack/decoder/bench_inputs.py
+@@ -0,0 +1,34 @@
++"""Generate two-size DSD recordings with the independent publisher encoder."""
++import argparse
++import json
++from pathlib import Path
++import random
++import struct
++from dsd_reference import command, dsd_chunk, modes
++
++
++def blocks(data):
++    pos=0;packets=[]
++    while pos+32<=len(data) and data[pos:pos+4]==b'wvpk':
++        end=pos+8+struct.unpack_from('<I',data,pos+4)[0];packets.append(data[pos:end]);pos=end
++    return packets
++
++
++def build(a):
++    a.work.mkdir(parents=True,exist_ok=True)
++    original=command([a.wvunpack,'-q','--dff',a.original,'-o','-']);at,n=dsd_chunk(original);music=original[at:at+n];tail=original[at+n:];rows=[]
++    for size in (65536,16777216):
++        for name,flag,mode in (('copy','-f',0),('fast','-f',1),('high','-h',3)):
++            audio=random.Random(245).randbytes(size) if mode==0 else (music*((size+n-1)//n))[:size]
++            header=bytearray(original[:at]);struct.pack_into('>Q',header,at-8,size);struct.pack_into('>Q',header,4,len(header)+size+len(tail)-12)
++            source=a.work/f'{name}-{size}.dff';source.write_bytes(header+audio+tail);wv=source.with_suffix('.wv');command([a.wavpack,'-q','-y',flag,source,'-o',wv])
++            restored=command([a.wvunpack,'-q','--dff',wv,'-o','-']);pos,length=dsd_chunk(restored);assert restored[pos:pos+length]==audio
++            data=wv.read_bytes();packets=blocks(data);got=modes(packets);assert mode in got
++            rows.append(dict(file=str(wv),publisher_input=str(source),dsd_bytes=size,encoded_bytes=len(data),blocks=len(packets),modes=got,independent=True,original=False))
++    data=a.original.read_bytes();packets=blocks(data);rows.append(dict(file=str(a.original),dsd_bytes=n,encoded_bytes=len(data),blocks=len(packets),modes=modes(packets),independent=True,original=True));return rows
++
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    for k in ('work','original','wavpack','wvunpack','report'):p.add_argument('--'+k,type=Path,required=True)
++    a=p.parse_args();a.report.write_text(json.dumps(build(a),indent=1)+'\n')
+diff --git a/ports/ffmpeg/wavpack/decoder/check.py b/ports/ffmpeg/wavpack/decoder/check.py
+new file mode 100644
+index 000000000..e9a255c65
+--- /dev/null
++++ b/ports/ffmpeg/wavpack/decoder/check.py
+@@ -0,0 +1,137 @@
++"""Run real WavPack AVCodec packets, output ownership and physical failures."""
++import argparse
++import json
++import os
++from pathlib import Path
++import struct
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from upstream.avclient import client_link
++
++
++def client(build, output, archive=None):
++    cmd = client_link(build)
++    i = cmd.index('ffprobe_g')
++    cmd[i:i+1] = [output, '-std=c11', '-I', build, '-I', (build/'src').resolve(), HERE/'api.c']
++    cmd += ['-Wl,--wrap=ff_dsd2pcm_translate']
++    if archive:
++        cmd[cmd.index('-lvive_wavpack_decode')] = str(archive)
++    subprocess.run(cmd, cwd=build, check=True)
++    return output
++
++
++def packets(probe, path, count=3):
++    interval = ['-read_intervals', f'%+#{count}'] if count else []
++    run = subprocess.run([probe, '-v', 'error', *interval, '-select_streams', 'a:0',
++                          '-show_entries', 'packet=data', '-show_data', '-of', 'json', path],
++                         capture_output=True, check=True)
++    items = json.loads(run.stdout)['packets']
++    return [bytes.fromhex(''.join(line.split(':', 1)[1].strip().split('  ', 1)[0]
++                                  for line in item['data'].splitlines() if ':' in line)) for item in items]
++
++
++def run(program, inputs, access='direct', fault='normal', threads=1, policy=0, channels=0, unsafe=False):
++    run = subprocess.run([program, access, fault, str(threads), str(policy), str(channels)],
++                         input=b''.join(struct.pack('>I', len(p)) + p for p in inputs), capture_output=True,
++                         timeout=60, env=dict(os.environ, ASAN_OPTIONS='detect_leaks=0:halt_on_error=1',
++                         UBSAN_OPTIONS='print_stacktrace=1:halt_on_error=1'))
++    if run.returncode:
++        if unsafe:
++            return dict(rc=run.returncode, guard_fault=run.returncode < 0 or b'AddressSanitizer' in run.stderr,
++                        last_message=run.stderr.decode(errors='replace')[-1400:])
++        raise ValueError((program, access, fault, run.returncode, run.stderr[-1600:]))
++    records = []
++    i = 0
++    while i < len(run.stdout):
++        kind = chr(run.stdout[i]); n = struct.unpack_from('>I', run.stdout, i+1)[0]; i += 5
++        records.append((kind, run.stdout[i:i+n])); i += n
++    assert i == len(run.stdout)
++    events = {}
++    for line in run.stderr.decode().splitlines():
++        name, *fields = line.split()
++        events.setdefault(name, []).append(tuple(map(int, fields)))
++    pa, pf, fa, ff = events['DROP'][0]
++    assert pa == pf and fa == ff
++    if records:
++        rendered = [data for kind, data in records if kind == 'F']
++        held = [data for kind, data in records if kind == 'H']
++        saved = [data for kind, data in records if kind == 'P']
++        if rendered: assert held == [rendered[0]]
++        if inputs and fault != 'packet-short': assert saved == [inputs[0]]
++    return records, events
++
++
++def brief(z):
++    records, events = z
++    return {'records': [(kind, len(data)) for kind, data in records], 'events': events}
++
++
++def errors(z):
++    ev = z[1]
++    return [row[1] for row in ev['RX'] if row[1] not in (0, -11, -541478725) and row[1] < 0] + [row[1] for row in ev.get('SEND', []) if row[1] < 0]
++
++
++def grade(a):
++    a.work.mkdir(parents=True, exist_ok=True)
++    apps = [client(a.build/arm, a.work/(arm+'-api')) for arm in ('stock','vive')]
++    probe = a.build/'stock/ffprobe'
++    corpus = sorted(p for p in (a.samples/'wavpack').rglob('*') if p.suffix in ('.wv', '.mka'))
++    corpus += [a.samples/'cover_art/luckynight_cover.wv', a.samples/'mkv/wavpack_missing_codecprivate.mka']
++    cases = {'originals': [], 'threaded': [], 'flush': [], 'allocation': [], 'malformed': [], 'physical': []}
++    for path in corpus:
++        pp = packets(probe, path)
++        if not pp and 'cover_art' in path.parts: pp = packets(probe, path, 8)
++        assert pp, path
++        for access in ('direct','public'):
++            for policy in (0, 9):
++                z = [run(p, pp, access, policy=policy) for p in apps]
++                assert z[0][0] == z[1][0] and errors(z[0]) == errors(z[1]), (path, access, policy, list(map(brief, z)))
++                cases['originals'].append(dict(path=str(path.relative_to(a.samples)), access=access, policy=policy, **brief(z[1])))
++        if path.name in ('dsd.wv', 'matroska_mode.mka', 'false_stereo.wv', '4.0_32-bit_int.wv'):
++            for t in (2, 4):
++                z = [run(p, pp, 'public', threads=t) for p in apps]
++                assert z[0] == z[1], (path, t, list(map(brief, z)))
++                cases['threaded'].append(dict(path=path.name, threads=t, **brief(z[1])))
++            for access in ('direct', 'public'):
++                z = [run(p, [pp[0], pp[0]], access, fault='flush') for p in apps]
++                assert z[0] == z[1], (path, access, list(map(brief, z)))
++                cases['flush'].append(dict(path=path.name, access=access, **brief(z[1])))
++    one, = packets(probe, a.samples/'wavpack/special/false_stereo.wv', 1)
++    for access in ('direct', 'public'):
++        for fault in ('frame-deny', 'frame-partial'):
++            z = [run(p, [one, one], access, fault=fault) for p in apps]
++            assert z[0][0] == z[1][0] and errors(z[0]) == errors(z[1]) and -12 in errors(z[1]), (access, fault, list(map(brief, z)))
++            cases['allocation'].append(dict(access=access, fault=fault, stock=brief(z[0]), vive=brief(z[1])))
++        for fault in ('frame-short','packet-short'):
++            stock = run(apps[0], [one], access, fault=fault, unsafe=True)
++            assert isinstance(stock, dict) and stock['guard_fault'], (access, fault, stock if isinstance(stock, dict) else brief(stock))
++            vive = run(apps[1], [one], access, fault=fault)
++            assert -1094995529 in errors(vive) and not any(k == 'F' for k, data in vive[0]), (access, fault, brief(vive))
++            cases['physical'].append(dict(access=access, fault=fault, stock=stock, vive=brief(vive)))
++        for name, data in mutations(one):
++            z = [run(p, [data, one], access) for p in apps]
++            assert z[0][0] == z[1][0] and errors(z[0]) == errors(z[1]), (access, name, list(map(brief,z)))
++            cases['malformed'].append(dict(access=access, case=name, stock=brief(z[0]), vive=brief(z[1])))
++    return cases
++
++
++def mutations(packet):
++    for n in (0,1,20,23,31,32,33,len(packet)-1):
++        if n: yield f'cut-{n}', packet[:n]
++    for field, val in ((4,0),(4,12),(4,13),(4,0x80000000),(4,0xffffffff),(20,0),(20,150001),(20,0x80000000)):
++        p = bytearray(packet); struct.pack_into('<I',p,field,val); yield f'field-{field}-{val}', bytes(p)
++    for n in (1,31,32,33): yield f'trailing-{n}', packet+bytes(n)
++    yield 'second-invalid-block', packet+bytes(40)
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser(description=__doc__)
++    for key in ('build','work','samples','report'):
++        parser.add_argument('--'+key, type=Path, required=True)
++    args = parser.parse_args()
++    result = grade(args)
++    args.report.write_text(json.dumps(result, separators=(',',':'))+'\n')
++    print({key: len(rows) for key, rows in result.items()})
+diff --git a/ports/ffmpeg/wavpack/decoder/dsd_reference.py b/ports/ffmpeg/wavpack/decoder/dsd_reference.py
+new file mode 100644
+index 000000000..6b1ea40c4
+--- /dev/null
++++ b/ports/ffmpeg/wavpack/decoder/dsd_reference.py
+@@ -0,0 +1,81 @@
++"""Compare the original decoder's DSD handoff with WavPack's independent DSDIFF output."""
++import argparse
++import json
++from pathlib import Path
++import random
++import struct
++import subprocess
++
++from check import client, packets, run
++
++
++def command(argv):
++    return subprocess.run(argv, capture_output=True, check=True, timeout=90).stdout
++
++
++def dsd_chunk(data):
++    assert data[:4] == b'FRM8' and data[12:16] == b'DSD '
++    p = 16
++    while p+12 <= len(data):
++        kind = data[p:p+4]; size = struct.unpack_from('>Q', data, p+4)[0]; p += 12
++        if kind == b'DSD ': return p, size
++        p += size + (size & 1)
++    raise ValueError('No DSDIFF audio chunk')
++
++
++def modes(blocks):
++    result = set()
++    for packet in blocks:
++        at = 0
++        while at+32 <= len(packet):
++            end = at + struct.unpack_from('<I', packet, at+4)[0]+8
++            p = at+32
++            while p+2 <= end:
++                tag, length = packet[p:p+2]; p += 2
++                if tag & 0x80:
++                    length |= int.from_bytes(packet[p:p+2], 'little') << 8; p += 2
++                if (tag & 0x3f) == 14: result.add(packet[p+1])
++                p += 2*length
++            at = end
++    return sorted(result)
++
++
++def check(a):
++    a.work.mkdir(parents=True, exist_ok=True)
++    original = a.samples/'wavpack/lossless/dsd.wv'
++    dff = command([a.wvunpack, '-q', '--dff', original, '-o', '-'])
++    at, size = dsd_chunk(dff)
++    source = a.work/'original.dff'; source.write_bytes(dff)
++    noise = a.work/'noise.dff'
++    noise.write_bytes(dff[:at] + random.Random(245).randbytes(size) + dff[at+size:])
++    inputs = [original]
++    for name, opt, path in [('fast', '-f', source), ('high', '-h', source), ('noise', '-f', noise)]:
++        dest = a.work/(name+'.wv')
++        command([a.wavpack, '-q', '-y', opt, path, '-o', dest])
++        inputs.append(dest)
++    arms = {key: client(a.build/key, a.work/(key+'-dsd-api')) for key in ('stock','vive')}
++    rows = []
++    for file in inputs:
++        dff = command([a.wvunpack, '-q', '--dff', file, '-o', '-']); at, size = dsd_chunk(dff)
++        expected = dff[at:at+size]
++        pp = packets(a.build/'stock/ffprobe', file, 0)
++        obs = {}
++        for key, exe in arms.items():
++            wire, events = run(exe, pp, fault='one-bit')
++            planes = [data for kind, data in wire if kind == 'D']
++            assert len(planes) == 2*len(pp) and all(len(l)==len(r) for l,r in zip(planes[::2],planes[1::2]))
++            received = bytearray()
++            for l, r in zip(planes[::2], planes[1::2]):
++                both = bytearray(2*len(l)); both[::2], both[1::2] = l, r; received.extend(both)
++            assert received == expected, (file, key, len(received), len(expected), received[:10], expected[:10])
++            obs[key] = {'decoder_dsd_bytes':len(received), 'calls':len(planes), 'pcm_bytes':sum(len(d) for k,d in wire if k=='F'), 'release':events['DROP'][0]}
++        rows.append({'file':file.name, 'source':str(file), 'original':file==original, 'encoded_bytes':file.stat().st_size, 'modes':modes(pp), 'publisher_dsd_bytes':len(expected), 'arms':obs})
++        print(file.name, rows[-1]['modes'], len(expected), flush=True)
++    return rows
++
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    for key in ('build','work','samples','wavpack','wvunpack','report'):
++        p.add_argument('--'+key,type=Path,required=True)
++    a=p.parse_args();rows=check(a);a.report.write_text(json.dumps(rows,indent=2)+'\n')
+diff --git a/ports/ffmpeg/wavpack/decoder/resident.c b/ports/ffmpeg/wavpack/decoder/resident.c
+new file mode 100644
+index 000000000..e35539119
+--- /dev/null
++++ b/ports/ffmpeg/wavpack/decoder/resident.c
+@@ -0,0 +1,66 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "libavcodec/avcodec.h"
++#include "libavformat/avformat.h"
++#include "libavutil/mem.h"
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++static int receive(AVCodecContext *av, AVFrame *f, int64_t *samples)
++{
++    int rc;
++    while ((rc = avcodec_receive_frame(av, f)) == 0) {
++        *samples += f->nb_samples;
++        av_frame_unref(f);
++    }
++    return rc == AVERROR(EAGAIN) || rc == AVERROR_EOF ? 0 : rc;
++}
++
++int main(int argc, char **argv)
++{
++    if (argc != 3) return 2;
++    unsigned rounds = strtoul(argv[2], NULL, 10);
++    AVFormatContext *fmt = NULL;
++    if (avformat_open_input(&fmt, argv[1], NULL, NULL) < 0 || avformat_find_stream_info(fmt, NULL) < 0) return 3;
++    int stream = av_find_best_stream(fmt, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
++    if (stream < 0 || fmt->streams[stream]->codecpar->codec_id != AV_CODEC_ID_WAVPACK) return 4;
++    const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_WAVPACK);
++    AVCodecContext *av = avcodec_alloc_context3(codec);
++    AVFrame *f = av_frame_alloc();
++    AVPacket *pkt = av_packet_alloc();
++    if (!av || !f || !pkt || avcodec_parameters_to_context(av, fmt->streams[stream]->codecpar) < 0) return 5;
++    av->thread_count=1;
++    if (avcodec_open2(av, codec, NULL) < 0) return 6;
++    AVPacket **packets = NULL;
++    unsigned count=0, capacity=0;
++    while (av_read_frame(fmt,pkt)>=0) {
++        if (pkt->stream_index==stream) {
++            if (count==capacity) {
++                capacity=capacity ? capacity*2 : 32;
++                AVPacket **next=av_realloc_array(packets, capacity,sizeof(*packets));
++                if (!next) return 7;
++                packets=next;
++            }
++            packets[count]=av_packet_clone(pkt);
++            if (!packets[count++]) return 7;
++        }
++        av_packet_unref(pkt);
++    }
++    avformat_close_input(&fmt);
++    int64_t expected=0;
++    for (unsigned r=0; r<rounds; r++) {
++        int64_t current=0;
++        for (unsigned i=0; i<count; i++)
++            if (avcodec_send_packet(av,packets[i])<0 || receive(av,f,&current)<0) return 8;
++        if (avcodec_send_packet(av,NULL)<0 || receive(av,f,&current)<0 || !current || (r && current!=expected)) return 9;
++        expected=current;
++        avcodec_flush_buffers(av);
++    }
++    printf("%u %" PRId64 "\n",count,expected);
++    for (unsigned i=0; i<count; i++) av_packet_free(&packets[i]);
++    av_free(packets);
++    av_packet_free(&pkt);
++    av_frame_free(&f);
++    avcodec_free_context(&av);
++    return 0;
++}

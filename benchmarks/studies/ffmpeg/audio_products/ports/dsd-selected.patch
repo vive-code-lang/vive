@@ -1,0 +1,843 @@
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+index c83510e8c..58cfa8bb6 100644
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@ bulk:
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc..cceabdc64 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -31,15 +33,6 @@ failed:
+   return err
+ end
+ 
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -57,24 +50,3 @@ little: bytes.write dst offset u32le value ?
+ network: bytes.write dst offset u32be value ?
+   return ok
+ end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+index 6664cc56e..eb2a1d80d 100644
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,15 +1,5 @@
+ import byte_copy.vive
+ 
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+-
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+ private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
+@@ -118,21 +108,3 @@ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+diff --git a/ports/ffmpeg/pcm/codec/build.py b/ports/ffmpeg/pcm/codec/build.py
+index 1b4d9179e..a5fa2ca40 100644
+--- a/ports/ffmpeg/pcm/codec/build.py
++++ b/ports/ffmpeg/pcm/codec/build.py
+@@ -13,7 +13,9 @@ from upstream.build import prepare
+ from pcm.build import PACKED, PLANAR
+ 
+ NAMES = ("pcm_codec_kind", "pcm_codec_init", "pcm_codec_bytes", "pcm_codec_frame")
+-CODECS = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++LINEAR = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++ENCODERS = (*LINEAR, "pcm_alaw", "pcm_mulaw", "pcm_vidc", "pcm_s24daud")
++DECODERS = (*ENCODERS, "pcm_sga", "pcm_lxf", "pcm_f16le", "pcm_f24le")
+ SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+ 
+ 
+@@ -45,12 +47,12 @@ def build(a):
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(root))
+     san = SAN if a.sanitize else []
+     cflags, ldflags = list(san), list(san)
+-    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8"
++    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8,pcm_s32le,pcm_f32le"
+     configure = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
+                  "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
+                  "--enable-protocol=file,pipe,md5", "--enable-filter=aresample,aformat,anull",
+-                 "--enable-muxer=" + formats + ",framecrc,crc,null", "--enable-demuxer=" + formats,
+-                 "--enable-encoder=" + ",".join((*CODECS, "rawvideo")), "--enable-decoder=" + ",".join(CODECS),
++                 "--enable-muxer=" + formats + ",framecrc,framemd5,crc,null,daud,data", "--enable-demuxer=" + formats + ",daud,sga,lxf,rpl",
++                 "--enable-encoder=" + ",".join((*ENCODERS, "rawvideo")), "--enable-decoder=" + ",".join(DECODERS),
+                  "--cc=" + a.cc]
+     if a.mode == "vive":
+         patch = HERE / "ffmpeg.patch"
+diff --git a/ports/ffmpeg/reference.py b/ports/ffmpeg/reference.py
+index f34eb7418..f992ce90d 100644
+--- a/ports/ffmpeg/reference.py
++++ b/ports/ffmpeg/reference.py
+@@ -46,7 +46,7 @@ def main():
+     build.mkdir(parents=True, exist_ok=True)
+     # FFmpeg's version.sh consults the nearest Git checkout when VERSION is absent.
+     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
+-    subprocess.run([source / "configure", *configure_args(), "--cc=" + os.environ.get("CC", "clang")], cwd=build, env=env, check=True)
++    subprocess.run([source / "configure", *configure_args()], cwd=build, env=env, check=True)
+     subprocess.run(["make", f"-j{args.j}", "ffmpeg", "ffprobe"], cwd=build, env=env, check=True)
+     version = subprocess.check_output([build / "ffmpeg", "-version"], text=True).splitlines()[0]
+     if not version.startswith(f"ffmpeg version {RELEASE} "):
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad22233..0b43efdf1 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
+diff --git a/ports/ffmpeg/wavpack/decoder/build.py b/ports/ffmpeg/wavpack/decoder/build.py
+index 3453ee62f..9dd25fb7f 100644
+--- a/ports/ffmpeg/wavpack/decoder/build.py
++++ b/ports/ffmpeg/wavpack/decoder/build.py
+@@ -3,65 +3,39 @@ import argparse
+ import os
+ from pathlib import Path
+ import shlex
+-import shutil
+ import subprocess
+ import sys
+ 
+ HERE = Path(__file__).resolve().parent
+ PORT = HERE.parents[1]
+ sys.path.insert(0, str(PORT))
+-from avutil.local_exports import embed_exports
+ from pcm.codec.build import SAN
+ from upstream.build import prepare
+ 
+-ROOTS = {'../channels': ('wv_channel_info',), '../records': ('wv_record',), 'frames': ('wv_block_extent', 'wv_plane_extent', 'wv_receive', 'wv_packet_view'),
+-         'dsd': ('wv_dsd_copy', 'wv_dsd_fast', 'wv_dsd_high'),
+-         'pcm_output': ('wv_extra_checksum', 'wv_integer_sample', 'wv_float_sample'),
+-         'residual': ('wv_residual',), 'predictor': ('wv_predict',), 'fields': ('wv_term_fields', 'wv_weight_fields', 'wv_history_fields', 'wv_median_fields', 'wv_hybrid_fields'), 'metadata': ('wv_integer_fields', 'wv_float_fields', 'wv_dsd_fields', 'wv_metadata_finish'), 'unpack': ('wv_pcm_unpack',), 'block': ('wv_block_header', 'wv_block_mode', 'wv_block_rate', 'wv_block_channel'), '../rates': ('wv_custom_rate',), 'planes': ('wv_render_planes',), 'lifetime': ('wv_flush_state','wv_reset_refs', 'wv_copy_thread', 'wv_finish_thread', 'wv_open_pool', 'wv_add_block', 'wv_close_state'), 'layout': ('wv_setup_frame',), 'scan': ('wv_scan_fields',), 'decode': ('wv_require_block','wv_reset_buffers','wv_decode_status')}
++ROOTS = {'frames': ('wv_block_extent', 'wv_plane_extent', 'wv_receive'),
++         'dsd': ('wv_dsd_copy', 'wv_dsd_fast', 'wv_dsd_high')}
+ 
+ 
+-def decoder_archive(out, native, cc, runtime, sources=HERE, outline=False):
++def library(out, core, cc, sources=HERE):
+     out.mkdir(parents=True, exist_ok=True)
+     objects = []
+     for module, roots in ROOTS.items():
+         src = sources / (module + '.vive')
+         for root in roots:
+             c = out / (root + '.c')
+-            args = [native, 'export', src, root, 'vive_' + root]
+-            if module in ('layout','lifetime','scan','decode') or root in ('wv_receive','wv_render_planes'):
++            args = [core / '.lake/build/bin/nativeC', 'export', src, root, 'vive_' + root]
++            if root == 'wv_receive':
+                 args += ['--trust-foreign-module', src]
+-            if module in ('layout','decode'):
+-                args += ['--trust-foreign-module', sources/'lifetime.vive']
+             with c.open('wb') as f:
+-                subprocess.run(args, cwd=runtime.parent, stdout=f, check=True)
++                subprocess.run(args, cwd=core, stdout=f, check=True)
+             obj = c.with_suffix('.o')
+-            subprocess.run([cc, '-O3', '-std=c11', '-fPIC', '-I', runtime, '-c', c, '-o', obj], check=True)
++            subprocess.run([cc, '-O3', '-std=c11', '-fPIC', '-I', core / 'runtime', '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = out / 'libvive_wavpack_decode.a'
+     subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+-    sample_headers(out, native, runtime, sources, outline)
+     return archive
+ 
+ 
+-def pcm_headers(link, native, runtime, sources, outline=False):
+-    """Embed the checked numerical loop in the original FFmpeg caller."""
+-    for name in ('wv_unpack_exports.h','wv_unpack_registered.h'):
+-        shutil.copyfile(HERE/name,link/name)
+-    if not outline:
+-        embed_exports(link/'wv_unpack_registered.h',native,runtime,
+-                      'VIVE_WV_UNPACK_ROOTS','wv_unpack_exports.h',[(sources/'unpack.vive',ROOTS['unpack'],())])
+-
+-
+-def sample_headers(link, native, runtime, sources, outline=False):
+-    pcm_headers(link,native,runtime,sources,outline)
+-    for name in ('wv_block_exports.h','wv_block_registered.h'):
+-        shutil.copyfile(HERE/name,link/name)
+-    if not outline:
+-        embed_exports(link/'wv_block_registered.h',native,runtime,
+-                      'VIVE_WV_BLOCK_ROOTS','wv_block_exports.h',[(sources/'block.vive',ROOTS['block'],()),
+-                      (sources.parent/'rates.vive',ROOTS['../rates'],())])
+-
+-
+ def build(a):
+     out = a.out.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+@@ -93,11 +67,10 @@ def build(a):
+             wrapper.write_text('#!/bin/sh\nexec ' + shlex.join([cc, *SAN]) + ' "$@"\n')
+             wrapper.chmod(0o755)
+             cc = str(wrapper)
+-        core = a.core.resolve()
+-        lib = decoder_archive(link, core/'.lake/build/bin/nativeC', cc, core/'runtime', outline=a.outline_samples)
++        lib = library(link, a.core.resolve(), cc)
+         make += ['--eval', f'ffmpeg_g ffprobe_g: .EXTRA_PREREQS += {lib}']
+         flags += ['--enable-libvive-wavpack-decode']
+-        cflags += ['-I' + str(link), '-I' + str(HERE)]
++        cflags += ['-I' + str(HERE)]
+         ldflags += ['-L' + str(link)]
+     if cflags:
+         flags += ['--extra-cflags=' + ' '.join(cflags), '--extra-ldflags=' + ' '.join(ldflags)]
+@@ -114,6 +87,5 @@ if __name__ == '__main__':
+     parser.add_argument('--cc', default=os.getenv('CC', 'gcc'))
+     parser.add_argument('--sanitize', action='store_true')
+     parser.add_argument('--decoder-only', action='store_true')
+-    parser.add_argument('--outline-samples', action='store_true')
+     parser.add_argument('-j', '--jobs', type=int, default=2)
+     build(parser.parse_args())
+diff --git a/ports/ffmpeg/wavpack/decoder/frames.vive b/ports/ffmpeg/wavpack/decoder/frames.vive
+index d0a1ee201..afc4a1523 100644
+--- a/ports/ffmpeg/wavpack/decoder/frames.vive
++++ b/ports/ffmpeg/wavpack/decoder/frames.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ resource WavPackFrame native:word
+ 
+@@ -7,7 +8,7 @@ private foreign trusted nounwind proc modulation c ff_vive_wv_modulation in h:wo
+ private foreign trusted nounwind proc decode_block c ff_vive_wv_block in h:word block:word offset:word extent:word status?:word ok = status err =
+ private foreign trusted nounwind proc state c ff_vive_wv_state in h:word coded?:word channels?:word pending?:word ok = coded channels pending err =
+ private foreign trusted nounwind proc wait_previous c ff_vive_wv_await in h:word ok = err =
+-private foreign trusted nounwind proc translate c ff_vive_wv_translate in h:word channels:word lsb:word input_stride:word output_stride:word ok = err =
++private foreign trusted nounwind proc translate c ff_vive_wv_translate in h:word channels:word ok = err =
+ private foreign trusted nounwind proc signal_current c ff_vive_wv_signal in h:word ok = err =
+ private foreign trusted nounwind proc diagnostic c ff_vive_wv_diagnostic in h:word event:word index:word value:word left:word ok = err =
+ private foreign trusted nounwind proc unref c ff_vive_wv_unref in h:word ok = err =
+@@ -103,7 +104,7 @@ finish: call state job coded channels pending else aborted
+ previous: and bit pending 1
+   eq bit 0 -> convert wait
+ wait: call wait_previous job else aborted
+-convert: call translate job channels 0 4 1 else aborted
++convert: call translate job channels else aborted
+   and bit pending 2
+   eq bit 0 -> publish signal
+ signal: call signal_current job else aborted
+@@ -139,25 +140,3 @@ size: mul extent samples width
+ second: le extent right ?
+ done: return ok
+ end
+-
+-# Preserve the logical packet length separately from FFmpeg's physical
+-# lookahead. A raw packet without an AVBufferRef has no promised padding.
+-proc wv_packet_view in declared:word data:word buffered:word offset:word capacity:word padding:word logical?:word physical?:word ok = logical physical err =
+-  locals size:word extent:word room:word padded:word
+-  le declared 0x7fffffff else empty
+-  eq data 0 -> empty backing
+-backing: set size declared
+-  set extent size
+-  eq buffered 0 -> done bounded
+-bounded: le offset capacity else empty
+-  sub room capacity offset
+-  add padded size padding
+-  select.lt extent room padded room padded
+-  select.lt size size extent size extent
+-  jump done
+-empty: set size 0
+-  set extent 0
+-done: set logical size
+-  set physical extent
+-  return ok
+-end
+diff --git a/ports/ffmpeg/wavpack/decoder/registered.patch b/ports/ffmpeg/wavpack/decoder/registered.patch
+index 42b74f925..1badd70f7 100644
+--- a/ports/ffmpeg/wavpack/decoder/registered.patch
++++ b/ports/ffmpeg/wavpack/decoder/registered.patch
+@@ -37,38 +37,7 @@
+  
+  /**
+   * @file
+-@@ -73,12 +76,21 @@
+-     uint32_t CRC;
+-     GetBitContext gb;
+-     int got_extra_bits;
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    size_t extra_extent;
+-+    size_t residual_extent;
+-+    unsigned pcm_mode;
+-+    uint8_t residual_state[68];
+-+    uint8_t predictor[MAX_TERMS * 80];
+-+#endif
+-     uint32_t crc_extra_bits;
+-     GetBitContext gb_extra_bits;
+-     int samples;
+-     int terms;
+-+#if !CONFIG_LIBVIVE_WAVPACK_DECODE
+-     Decorr decorr[MAX_TERMS];
+-     int zero, one, zeroes;
+-+#endif
+-     int extra_bits;
+-     int and, or, shift;
+-     int post_shift;
+-@@ -87,14 +99,20 @@
+-     int float_flag;
+-     int float_shift;
+-     int float_max_exp;
+-+#if !CONFIG_LIBVIVE_WAVPACK_DECODE
+-     WvChannel ch[2];
+-+#endif
+- 
+-     GetByteContext gbyte;
+-     int ptable [PTABLE_BINS];
++@@ -94,7 +97,11 @@
+      uint8_t value_lookup_buffer[MAX_HISTORY_BINS*MAX_BIN_BYTES];
+      uint16_t summed_probabilities[MAX_HISTORY_BINS][256];
+      uint8_t probabilities[MAX_HISTORY_BINS][256];
+@@ -80,315 +49,29 @@
+  } WavpackFrameContext;
+  
+  typedef struct WavpackContext {
+-@@ -107,6 +125,9 @@
+-     int ch_offset;
+- 
+-     Modulation modulation;
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    const uint8_t *packet_end;
+-+#endif
+- 
+-     DSDContext *dsdctx; ///< RefStruct reference
+-     ThreadProgress *curr_progress, *prev_progress; ///< RefStruct references
+-@@ -114,6 +135,11 @@
+-     int dsd_channels;
+- } WavpackContext;
+- 
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+#include <wv_scan_registered.h>
+-+#include <wv_status_registered.h>
+-+#include <wv_block_registered.h>
+-+#else
+- #define LEVEL_DECAY(a)  (((a) + 0x80) >> 8)
+- 
+- static av_always_inline unsigned get_tail(GetBitContext *gb, unsigned k)
+-@@ -294,6 +320,9 @@
++@@ -407,6 +414,9 @@
+      return 0;
+  }
+  
+-+#endif
+-+
+-+#if !CONFIG_LIBVIVE_WAVPACK_DECODE
+- static inline int wv_get_value_integer(WavpackFrameContext *s, uint32_t *crc,
+-                                        unsigned S)
+- {
+-@@ -407,6 +436,11 @@
+-     return 0;
+- }
+- 
+-+#endif
+-+
+ +#if CONFIG_LIBVIVE_WAVPACK_DECODE
+ +#include "wv_dsd_registered.h"
+ +#else
+  static void init_ptable(int *table, int rate_i, int rate_s)
+  {
+      int value = 0x808000, rate = rate_i << 8;
+-@@ -768,6 +802,11 @@
+-     return 0;
+- }
++@@ -767,6 +777,8 @@
+  
+-+#endif
+-+
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+#include <wv_unpack_registered.h>
+-+#else
+- static inline int wv_unpack_stereo(WavpackFrameContext *s, GetBitContext *gb,
+-                                    void *dst_l, void *dst_r, const int type)
+- {
+-@@ -970,6 +1009,18 @@
+      return 0;
+  }
+- 
+-+#endif
+-+
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+#include <wv_planes_registered.h>
+-+#endif
+ +
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+#include <wv_lifetime_registered.h>
+-+#include <wv_layout_registered.h>
+-+#endif
+-+
+-+#if !CONFIG_LIBVIVE_WAVPACK_DECODE
+- static av_cold int wv_alloc_frame_context(WavpackContext *c)
+- {
+-     WavpackFrameContext **fdec = av_realloc_array(c->fdec, c->fdec_num + 1, sizeof(*c->fdec));
+-@@ -986,7 +1037,9 @@
+- 
+-     return 0;
+- }
+--
+-+#endif
+-+
+-+#if !CONFIG_LIBVIVE_WAVPACK_DECODE
+- static int wv_dsd_reset(WavpackContext *s, int channels)
+- {
+-     int i;
+-@@ -1015,10 +1068,15 @@
+- 
+-     return 0;
+- }
+-+#endif
+- 
+- #if HAVE_THREADS
+- static int update_thread_context(AVCodecContext *dst, const AVCodecContext *src)
+- {
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    WavpackContext *fsrc = src->priv_data;
+-+    return vive_wv_copy_thread((uintptr_t)dst->priv_data, (uintptr_t)fsrc, fsrc->dsd_channels) ? 0 : AVERROR_EXTERNAL;
+-+#else
+-     WavpackContext *fsrc = src->priv_data;
+-     WavpackContext *fdst = dst->priv_data;
+- 
+-@@ -1027,6 +1085,7 @@
+-     fdst->dsd_channels = fsrc->dsd_channels;
+- 
+-     return 0;
+-+#endif
+- }
+- 
+- static av_cold int progress_pool_init_cb(AVRefStructOpaque opaque, void *obj)
+-@@ -1050,6 +1109,11 @@
+- 
+- static av_cold int wavpack_decode_init(AVCodecContext *avctx)
+- {
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    WavpackContext *s = avctx->priv_data;
+-+    uint64_t result;
+-+    return vive_wv_open_pool((uintptr_t)s, (uintptr_t)avctx, AVERROR(ENOMEM), &result) ? (int)result : AVERROR_EXTERNAL;
+-+#else
+-     WavpackContext *s = avctx->priv_data;
+- 
+-     s->avctx = avctx;
+-@@ -1069,10 +1133,15 @@
+- #endif
+- 
+-     return 0;
+-+#endif
+- }
+- 
+- static av_cold int wavpack_decode_end(AVCodecContext *avctx)
+- {
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    WavpackContext *s = avctx->priv_data;
+-+    return vive_wv_close_state((uintptr_t)s, s->fdec_num) ? 0 : AVERROR_EXTERNAL;
+-+#else
+-     WavpackContext *s = avctx->priv_data;
+- 
+-     for (int i = 0; i < s->fdec_num; i++)
+-@@ -1084,6 +1153,7 @@
+-     wv_dsd_reset(s, 0);
+- 
+-     return 0;
+-+#endif
+- }
+- 
+- static int wavpack_decode_block(AVCodecContext *avctx, AVFrame *frame, int block_no,
+-@@ -1091,33 +1161,79 @@
+- {
+-     WavpackContext *wc = avctx->priv_data;
+-     WavpackFrameContext *s;
+-+#if !CONFIG_LIBVIVE_WAVPACK_DECODE
+-     GetByteContext gb;
+-+    int ret;
+-+#endif
+-     enum AVSampleFormat sample_fmt;
+-     void *samples_l = NULL, *samples_r = NULL;
+--    int ret;
+--    int got_terms   = 0, got_weights = 0, got_samples = 0,
+--        got_entropy = 0, got_pcm     = 0, got_float   = 0, got_hybrid = 0;
+-     int got_dsd = 0;
+-+#if !CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    int got_terms = 0, got_weights = 0, got_samples = 0, got_entropy = 0;
+-+    int got_pcm = 0, got_float = 0, got_hybrid = 0;
+-     int i, j, id, size, ssize, weights, t;
+ +#endif
+-     int bpp, chan = 0, orig_bpp, sample_rate = 0, rate_x = 1, dsd_mode = 0;
+-     int multiblock;
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    uint64_t next_channel;
+-+#endif
+-     uint64_t chmask = 0;
+  
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    {
+-+        uint64_t status;
+-+        if (!vive_wv_require_block((uintptr_t)wc, block_no, wc->fdec_num, AVERROR_INVALIDDATA, &status) || status) {
+-+            av_log(avctx, AV_LOG_ERROR, "Error creating frame decode context\n");
+-+            return AVERROR_INVALIDDATA;
+-+        }
+-+    }
+-+    s = wc->fdec[block_no];
+-+    if (!vive_wv_reset_buffers((uintptr_t)s, s->predictor, sizeof(s->predictor),
+-+                               s->residual_state, sizeof(s->residual_state)))
+-+        return AVERROR_INVALIDDATA;
+-+#else
+-     if (block_no >= wc->fdec_num && wv_alloc_frame_context(wc) < 0) {
+-         av_log(avctx, AV_LOG_ERROR, "Error creating frame decode context\n");
+-         return AVERROR_INVALIDDATA;
+-     }
+--
+-     s = wc->fdec[block_no];
+--
+-     memset(s->decorr, 0, MAX_TERMS * sizeof(Decorr));
+-     memset(s->ch, 0, sizeof(s->ch));
+--    s->extra_bits     = 0;
+--    s->and            = s->or = s->shift = 0;
+--    s->got_extra_bits = 0;
+--
+-+    s->extra_bits = s->and = s->or = s->shift = s->got_extra_bits = 0;
+-     bytestream2_init(&gb, buf, buf_size);
+--
+-+#endif
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    {
+-+        uint64_t samples, flags, crc, code, fmt, width, depth, multi, stereo, coded;
+-+        uint64_t joint, hybrid, bitrate, shift, minimum, maximum, mode;
+-+        if (!vive_wv_block_header(buf, buf_size, wc->samples, &samples, &flags, &crc, &code))
+-+            return AVERROR_INVALIDDATA;
+-+        if (code) {
+-+            if (code == 2) av_log(avctx, AV_LOG_ERROR, "Mismatching number of samples in a sequence: %d and %d\n", wc->samples, (int)samples);
+-+            return AVERROR_INVALIDDATA;
+-+        }
+-+        if (!vive_wv_block_mode(flags, wc->ch_offset, avctx->sample_fmt, AV_SAMPLE_FMT_S16P, AV_SAMPLE_FMT_S32P, AV_SAMPLE_FMT_FLTP,
+-+                                &fmt, &width, &depth, &multi, &stereo, &coded, &joint, &hybrid, &bitrate, &shift, &minimum, &maximum, &mode))
+-+            return AVERROR_INVALIDDATA;
+-+        s->samples = samples;
+-+        s->frame_flags = flags;
+-+        s->CRC = crc;
+-+        sample_fmt = fmt;
+-+        bpp = width;
+-+        orig_bpp = depth;
+-+        multiblock = multi;
+-+        s->stereo = stereo;
+-+        s->stereo_in = coded;
+-+        s->joint = joint;
+-+        s->hybrid = hybrid;
+-+        s->hybrid_bitrate = bitrate;
+-+        s->post_shift = shift;
+-+        s->hybrid_minclip = (int32_t)minimum;
+-+        s->hybrid_maxclip = (int32_t)maximum;
+-+        s->pcm_mode = mode;
+-+    }
+-+#else
+-     s->samples = bytestream2_get_le32(&gb);
+-     if (s->samples != wc->samples) {
+-         av_log(avctx, AV_LOG_ERROR, "Mismatching number of samples in "
+-@@ -1153,6 +1269,23 @@
+-     s->hybrid_minclip = ((-1UL << (orig_bpp - 1)));
+-     s->CRC            = bytestream2_get_le32(&gb);
+- 
+-+#endif
+-+
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    {
+-+        WvFieldJob fields = { avctx, s, buf };
+-+        uint64_t count, mask, rate, factor, mode, is_dsd, status;
+-+        if (!vive_wv_scan_fields((uintptr_t)&fields, buf, wc->packet_end - buf,
+-+                                 s->predictor, sizeof(s->predictor), s->residual_state, sizeof(s->residual_state),
+-+                                 buf_size, s->stereo_in, s->hybrid, s->hybrid_bitrate, s->pcm_mode,
+-+                                 wc->modulation, s->samples, s->float_flag, s->float_shift, s->float_max_exp,
+-+                                 AV_INPUT_BUFFER_PADDING_SIZE, AVERROR_INVALIDDATA, &count, &mask, &rate, &factor,
+-+                                 &mode, &is_dsd, &status))
+-+            return AVERROR_INVALIDDATA;
+-+        if (status) return (int)status;
+-+        chan = count; chmask = mask; sample_rate = rate; rate_x = factor; dsd_mode = mode; got_dsd = is_dsd;
+-+    }
+-+#else
+-     // parse metadata blocks
+-     while (bytestream2_get_bytes_left(&gb)) {
+-         id   = bytestream2_get_byte(&gb);
+-@@ -1495,6 +1628,21 @@
+-             return AVERROR_INVALIDDATA;
+-     }
+- 
+-+#endif
+-+
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    {
+-+        WvLayoutJob job = { .av = avctx, .frame = frame };
+-+        uint64_t made, status;
+-+        if (!vive_wv_setup_frame((uintptr_t)&job, (uintptr_t)wc, wc->ch_offset, (uint32_t)s->frame_flags, sample_rate, rate_x,
+-+                                 multiblock, s->stereo, chan, chmask, got_dsd, sample_fmt, orig_bpp, s->samples,
+-+                                 SIZE_MAX / sizeof(*wc->dsdctx), sizeof(*wc->dsdctx), AVERROR_INVALIDDATA,
+-+                                 AVERROR(ENOMEM), *new_progress, &made, &status))
+-+            return AVERROR_EXTERNAL;
+-+        if (status) return (int)status;
+-+        *new_progress = made;
+-+    }
+-+#else
+-     if (!wc->ch_offset) {
+-         AVChannelLayout new_ch_layout = { 0 };
+-         int new_samplerate;
+-@@ -1563,18 +1711,53 @@
+-             ff_thread_finish_setup(avctx);
+-         }
+-     }
+--
+-+#endif
+-+
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    {
+-+        uint64_t action, status;
+-+        if (!vive_wv_block_channel(wc->ch_offset, s->stereo, avctx->ch_layout.nb_channels,
+-+                                   avctx->err_recognition & AV_EF_EXPLODE, AVERROR_INVALIDDATA,
+-+                                   &next_channel, &action, &status))
+-+            return AVERROR_INVALIDDATA;
+-+        if (action) {
+-+            av_log(avctx, AV_LOG_WARNING, "Too many channels coded in a packet.\n");
+-+            return (int)status;
+-+        }
+-+    }
+-+#else
+-     if (wc->ch_offset + s->stereo >= avctx->ch_layout.nb_channels) {
+-         av_log(avctx, AV_LOG_WARNING, "Too many channels coded in a packet.\n");
++ static inline int wv_unpack_stereo(WavpackFrameContext *s, GetBitContext *gb,
++                                    void *dst_l, void *dst_r, const int type)
++@@ -1569,6 +1581,12 @@
+          return ((avctx->err_recognition & AV_EF_EXPLODE) || !wc->ch_offset) ? AVERROR_INVALIDDATA : 0;
+      }
+  
+-+#endif
+-+
+ +#if CONFIG_LIBVIVE_WAVPACK_DECODE
+ +    if (!vive_wv_plane_extent(s->samples, bpp, s->stereo,
+ +                              wv_plane_capacity(frame, wc->ch_offset),
+@@ -398,69 +81,7 @@
+      samples_l = frame->extended_data[wc->ch_offset];
+      if (s->stereo)
+          samples_r = frame->extended_data[wc->ch_offset + 1];
+- 
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    wc->ch_offset = next_channel;
+-+#else
+-     wc->ch_offset += 1 + s->stereo;
+--
+-+#endif
+-+
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    WvPlaneJob plane_job = { s, samples_l, samples_r, avctx->sample_fmt };
+-+    size_t plane = (size_t)bpp * s->samples;
+-+    uint64_t code;
+-+    if (!vive_wv_render_planes((uintptr_t)&plane_job, samples_l, plane, samples_r, samples_r ? plane : 0,
+-+                               got_dsd, dsd_mode, s->stereo_in, s->stereo, &code))
+-+        return AVERROR_INVALIDDATA;
+-+    return (int)code;
+-+#else
+-     if (s->stereo_in) {
+-         if (got_dsd) {
+-             if (dsd_mode == 3) {
+-@@ -1608,6 +1791,7 @@
+-             memcpy(samples_r, samples_l, bpp * s->samples);
+-     }
+- 
+-+#endif
+-     return 0;
+- }
+- 
+-@@ -1615,21 +1799,42 @@
+- {
+-     WavpackContext *s = avctx->priv_data;
+- 
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    vive_wv_flush_state((uintptr_t)s);
+-+#else
+-     wv_dsd_reset(s, 0);
+--}
+-+#endif
+-+}
+-+
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+typedef struct WvDsdChannels {
+-+    AVFrame *frame;
+-+    int lsb, input_stride, output_stride;
+-+} WvDsdChannels;
+-+#endif
+- 
+- static int dsd_channel(AVCodecContext *avctx, void *frmptr, int jobnr, int threadnr)
+- {
+-     const WavpackContext *s  = avctx->priv_data;
+-+#if CONFIG_LIBVIVE_WAVPACK_DECODE
+-+    WvDsdChannels *job = frmptr;
+-+    ff_dsd2pcm_translate(&s->dsdctx[jobnr], s->samples, job->lsb,
+-+        (uint8_t *)job->frame->extended_data[jobnr], job->input_stride,
+-+        (float *)job->frame->extended_data[jobnr], job->output_stride);
+-+#else
+-     AVFrame *frame = frmptr;
+- 
+-     ff_dsd2pcm_translate(&s->dsdctx[jobnr], s->samples, 0,
+-         (uint8_t *)frame->extended_data[jobnr], 4,
+-         (float *)frame->extended_data[jobnr], 1);
+-+#endif
+- 
++@@ -1630,6 +1648,9 @@
+      return 0;
+  }
+  
+@@ -470,7 +91,7 @@
+  static int wavpack_decode_frame(AVCodecContext *avctx, AVFrame *frame,
+                                  int *got_frame_ptr, AVPacket *avpkt)
+  {
+-@@ -1704,6 +1909,8 @@
++@@ -1704,6 +1725,8 @@
+  
+      return ret;
+  }
+diff --git a/ports/ffmpeg/wavpack/decoder/wv_decode_exports.h b/ports/ffmpeg/wavpack/decoder/wv_decode_exports.h
+index 725624ec9..9d32e2c41 100644
+--- a/ports/ffmpeg/wavpack/decoder/wv_decode_exports.h
++++ b/ports/ffmpeg/wavpack/decoder/wv_decode_exports.h
+@@ -5,8 +5,6 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+-bool vive_wv_channel_info(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+-bool vive_wv_packet_view(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+ bool vive_wv_block_extent(uint64_t, uint64_t, uint64_t *, uint64_t *);
+ bool vive_wv_plane_extent(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ bool vive_wv_dsd_copy(const uint8_t *p0, size_t n0, uint8_t *p1, size_t n1, uint8_t *p2, size_t n2, uint64_t x3, uint64_t x4, uint64_t x5, uint64_t x6, uint64_t x7, uint64_t x8, uint64_t *result);
+@@ -19,7 +17,7 @@ bool ff_vive_wv_modulation(uint64_t, uint64_t);
+ bool ff_vive_wv_block(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool ff_vive_wv_state(uint64_t, uint64_t *, uint64_t *, uint64_t *);
+ bool ff_vive_wv_await(uint64_t);
+-bool ff_vive_wv_translate(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_wv_translate(uint64_t, uint64_t);
+ bool ff_vive_wv_signal(uint64_t);
+ bool ff_vive_wv_diagnostic(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+ bool ff_vive_wv_unref(uint64_t);
+diff --git a/ports/ffmpeg/wavpack/decoder/wv_dsd_registered.h b/ports/ffmpeg/wavpack/decoder/wv_dsd_registered.h
+index cb34087f8..7170c96c9 100644
+--- a/ports/ffmpeg/wavpack/decoder/wv_dsd_registered.h
++++ b/ports/ffmpeg/wavpack/decoder/wv_dsd_registered.h
+@@ -3,7 +3,12 @@
+ 
+ static int wv_dsd_status(WavpackFrameContext *s, bool call, uint64_t status)
+ {
+-    return call ? wv_decode_status(s, 1, status, 0, 0, 0) : AVERROR_INVALIDDATA;
++    if (!call) return AVERROR_INVALIDDATA;
++    switch (status >> 1) {
++    case 1: av_log(s->avctx, AV_LOG_ERROR, "CRC error\n"); break;
++    case 2: av_log(s->avctx, AV_LOG_ERROR, "Extra bits CRC error\n"); break;
++    }
++    return status & 1 ? AVERROR_INVALIDDATA : 0;
+ }
+ 
+ /* Frame planes were checked against their AVBufferRefs in wavpack_decode_block. */
+diff --git a/ports/ffmpeg/wavpack/decoder/wv_frame_registered.h b/ports/ffmpeg/wavpack/decoder/wv_frame_registered.h
+index 99243c1a0..af2503b45 100644
+--- a/ports/ffmpeg/wavpack/decoder/wv_frame_registered.h
++++ b/ports/ffmpeg/wavpack/decoder/wv_frame_registered.h
+@@ -52,11 +52,10 @@ bool ff_vive_wv_await(uint64_t h)
+     return true;
+ }
+ 
+-bool ff_vive_wv_translate(uint64_t h, uint64_t channels, uint64_t lsb, uint64_t input_stride, uint64_t output_stride)
++bool ff_vive_wv_translate(uint64_t h, uint64_t channels)
+ {
+     WvFrameJob *j = wv_frame_job(h);
+-    WvDsdChannels job = { j->frame, lsb, input_stride, output_stride };
+-    j->av->execute2(j->av, dsd_channel, &job, NULL, channels);
++    j->av->execute2(j->av, dsd_channel, j->frame, NULL, channels);
+     return true;
+ }
+ 
+@@ -93,15 +92,12 @@ bool ff_vive_wv_got(uint64_t h)
+ static int wavpack_decode_frame(AVCodecContext *av, AVFrame *frame, int *got, AVPacket *packet)
+ {
+     WvFrameJob job = { av, av->priv_data, frame, packet, got };
+-    uint64_t size, extent;
+-    uintptr_t offset = packet->buf ? (uintptr_t)packet->data - (uintptr_t)packet->buf->data : 0;
+-    if (!vive_wv_packet_view((uint64_t)packet->size, !!packet->data, !!packet->buf, offset,
+-                             packet->buf ? packet->buf->size : 0, AV_INPUT_BUFFER_PADDING_SIZE, &size, &extent))
+-        return AVERROR_EXTERNAL;
+-    job.wc->packet_end = extent ? packet->data + extent : packet->data;
++    size_t size = packet->data && packet->size > 0 ? packet->size : 0;
++    if (packet->buf) {
++        uintptr_t offset = (uintptr_t)packet->data - (uintptr_t)packet->buf->data;
++        size = offset <= packet->buf->size ? FFMIN(size, packet->buf->size - offset) : 0;
++    }
+     uint64_t result;
+-    bool ok = vive_wv_receive((uintptr_t)&job, packet->data, size, packet->size,
+-                              AVERROR_INVALIDDATA, AVERROR_EXTERNAL, &result);
+-    job.wc->packet_end = NULL;
+-    return ok ? (int)result : AVERROR_EXTERNAL;
++    return vive_wv_receive((uintptr_t)&job, packet->data, size, packet->size,
++                           AVERROR_INVALIDDATA, AVERROR_EXTERNAL, &result) ? (int)result : AVERROR_EXTERNAL;
+ }
