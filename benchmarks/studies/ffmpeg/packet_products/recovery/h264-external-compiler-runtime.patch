@@ -1,0 +1,71 @@
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index 4f6354eb2..1e655e383 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,6 +9,14 @@
+ #include <string.h>
+ #include "allocation.h"
+ 
++/* Enable fixed byte permutations only when the target has a native shuffle. */
++#if defined(__has_builtin) && (defined(__SSSE3__) || defined(__ARM_NEON))
++#if __has_builtin(__builtin_shufflevector)
++typedef uint8_t vv_vec16 __attribute__((vector_size(16)));
++#define VV_SHUFFLE16(x, y, ...) __builtin_shufflevector(x, y, __VA_ARGS__)
++#endif
++#endif
++
+ /* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+ #if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+@@ -27,6 +35,26 @@
+ #endif
+ #endif
+ 
++/* Compare the first word without a library call when it decides the order. */
++static inline int vv_compare_bytes(const uint8_t *left, const uint8_t *right, size_t n) {
++#ifdef VV_BIG_WORD
++    if (n >= 8) {
++        uint64_t a, b;
++        (memcpy)(&a, left, sizeof a);
++        (memcpy)(&b, right, sizeof b);
++        if (a != b) {
++            a = VV_BIG_WORD(64, a);
++            b = VV_BIG_WORD(64, b);
++            return (a > b) - (a < b);
++        }
++        return n == 8 ? 0 : memcmp(left + 8, right + 8, n - 8);
++    }
++#endif
++    if (!n) return 0;
++    int first = (int)left[0] - (int)right[0];
++    return first || n == 1 ? first : memcmp(left + 1, right + 1, n - 1);
++}
++
+ static inline uint64_t vv_clz64(uint64_t word) {
+     if (!word) return 64;
+ #if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
+@@ -139,6 +167,24 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+     return width < n || y + tail - x < width;
+ }
+ 
++/* Clang can leave thin copy wrappers out of line even when their checked
++   lengths and disjoint ranges are already known in the caller. */
++#if defined(__clang__) && defined(__x86_64__)
++#define VV_COPY_INLINE static inline __attribute__((always_inline))
++#else
++#define VV_COPY_INLINE static inline
++#endif
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;

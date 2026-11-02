@@ -32,6 +32,19 @@ def unpack(repo, target, revision, paths):
             subprocess.run(['tar', '-xf', '-', '-C', target], stdin=archive, check=True)
 
 
+def stage_runtime(repo, target, recovery, name, snapshot):
+    receipt = target / 'runtime-revision'
+    if receipt.is_file() and receipt.read_text().strip() == snapshot['revision']:
+        return
+    with tempfile.TemporaryDirectory(dir=target) as temporary:
+        tree = Path(temporary)
+        unpack(repo, tree, snapshot['runtime_base'], ['core/runtime'])
+        subprocess.run(['git', 'apply', '--whitespace=nowarn', recovery / (name + '-runtime.patch')],
+                       cwd=tree, env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(tree.parent)), check=True)
+        shutil.copytree(tree / 'core/runtime', target / 'core/runtime', dirs_exist_ok=True)
+    receipt.write_text(snapshot['revision'] + '\n')
+
+
 def stage(repo, sources, name):
     recovery = Path(__file__).resolve().parent / 'recovery'
     restored = name in ('h264-annexb', 'h264-compiler', 'h264-baseline', 'h264-external-compiler')
@@ -41,10 +54,12 @@ def stage(repo, sources, name):
     else:
         revision = subprocess.check_output(['git', '-C', repo, 'rev-parse', PROFILES[name][0]], text=True).strip()
     target = sources / name
+    target.mkdir(parents=True, exist_ok=True)
+    if restored and 'runtime_base' in snapshot:
+        stage_runtime(repo, target, recovery, name, snapshot)
     receipt = target / 'revision'
     if receipt.is_file() and receipt.read_text().strip() == revision:
         return
-    target.mkdir(parents=True, exist_ok=True)
     if restored:
         if 'based_on' in snapshot:
             parent = snapshot['based_on']
