@@ -32,10 +32,14 @@ def balanced_orders(arms):
         return [arms]
     if width == 3:
         return list(permutations(arms))
-    if width == 5:
-        rotation = (0, 1, 4, 2, 3)
+    if width >= 5:
+        rotation = [0]
+        for low in range(1, (width + 1) // 2):
+            rotation.extend((low, width - low))
+        if width % 2 == 0:
+            rotation.append(width // 2)
         forward = [tuple(arms[(i + shift) % width] for i in rotation) for shift in range(width)]
-        return forward + [tuple(reversed(order)) for order in forward]
+        return forward + [tuple(reversed(order)) for order in forward] if width % 2 else forward
     sequence = (0, 1) if width == 2 else (0, 1, 3, 2)
     return [tuple(arms[(i + shift) % width] for i in sequence)
             for _ in range(8 // width) for shift in range(width)]
