@@ -1,0 +1,51 @@
+[
+  {
+    "id": "ffmpeg-port-cljr-codec",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/cljr-codec/study.json",
+    "title": "Registered Cirrus Logic AccuPak decoder and three encoder dither modes on the original film",
+    "metrics": [
+      "registered operation_ns",
+      "complete child wall_ns",
+      "user_ns",
+      "system_ns",
+      "minor_faults",
+      "major_faults",
+      "voluntary_switches",
+      "involuntary_switches",
+      "complete packet/pixel bytes",
+      "balanced ordered group ratios",
+      "sibling busy/idle jiffies"
+    ],
+    "evidence": [
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/cljr-codec.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/qualification-cljr-wnv1.json"
+    ],
+    "cases": [
+      "decode-resident",
+      "decode-file",
+      "decode-pipe",
+      "encode0-resident",
+      "encode0-file",
+      "encode0-pipe",
+      "encode1-resident",
+      "encode1-file",
+      "encode1-pipe",
+      "encode2-resident",
+      "encode2-file",
+      "encode2-pipe"
+    ],
+    "scope": "36 real CLJR frames and the short final packet. Compare the real AVCodec send/receive decode and three dither modes, then the complete FFTools file/pipe decode and encoded packets. Preserve the independently decoded YUV411P and each encoded wire.",
+    "requires": [
+      "FFmpeg release and Git 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build cljr-codec --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-cljr-codec"
+      ]
+    }
+  }
+]

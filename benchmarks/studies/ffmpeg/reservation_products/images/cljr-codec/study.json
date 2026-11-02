@@ -1,0 +1,94 @@
+{
+  "id": "cljr-codec",
+  "title": "Registered Cirrus Logic AccuPak decoder and three encoder dither modes on the original film",
+  "scope": "36 real CLJR frames and the short final packet. Compare the real AVCodec send/receive decode and three dither modes, then the complete FFTools file/pipe decode and encoded packets. Preserve the independently decoded YUV411P and each encoded wire.",
+  "upstream": "FFmpeg n8.1.1 official release tar and Git tag",
+  "codec": "cljr",
+  "compiler": "issuer",
+  "sources": {
+    "checked": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "202b6375822a7ef2e8887a0c96f32628f5097e3b",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_io.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/cljr/build.py",
+        "ports/ffmpeg/cljr/cljr.vive",
+        "ports/ffmpeg/cljr/cljr_adapter.h",
+        "ports/ffmpeg/cljr/cljr_decode_adapter.h",
+        "ports/ffmpeg/cljr/cljr_encode_adapter.h",
+        "ports/ffmpeg/cljr/cljr_vive.h",
+        "ports/ffmpeg/cljr/ffmpeg.patch",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patch": "checked.patch"
+    },
+    "issuer": {
+      "issuer": "ead150f4"
+    }
+  },
+  "components": [
+    "libavcodec/cljrdec",
+    "libavcodec/cljrenc"
+  ],
+  "ffmpeg_flags": [
+    "--enable-demuxer=avi,rawvideo",
+    "--enable-decoder=cljr,rawvideo",
+    "--enable-encoder=cljr,rawvideo",
+    "--enable-muxer=avi,rawvideo,data,framecrc"
+  ],
+  "reference_source": "checked",
+  "operations": [
+    "decode",
+    "encode0",
+    "encode1",
+    "encode2"
+  ],
+  "arms": {
+    "release-stock": "release-stock/ffmpeg",
+    "release-checked": "release-checked/ffmpeg",
+    "git-stock": "git-stock/ffmpeg",
+    "git-checked": "git-checked/ffmpeg"
+  },
+  "sample": "cljr/testcljr-partial.avi",
+  "movie_loops": 3,
+  "children_per_arm": {
+    "resident": 1,
+    "file": 2,
+    "pipe": 2
+  },
+  "unstripped_roles": [],
+  "schedule": {
+    "operations": [
+      "decode",
+      "encode0",
+      "encode1",
+      "encode2"
+    ],
+    "modes": [
+      "file",
+      "pipe",
+      "resident"
+    ],
+    "roles": [
+      "stock",
+      "checked"
+    ],
+    "seed": 202610291135,
+    "replicates": 3
+  }
+}

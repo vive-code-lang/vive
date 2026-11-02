@@ -1,0 +1,8 @@
+{
+  "movie_loops": 12,
+  "children_per_arm": {
+    "resident": 1,
+    "file": 2,
+    "pipe": 2
+  }
+}
