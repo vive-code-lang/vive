@@ -1,0 +1,26 @@
+source = "core/bench/read-span/host/entries.vive"
+procedure = "mixed"
+description = "Admit and execute four live views and two independent result words."
+evidence = "core/bench/read-span/RANGES.md"
+support = ["benchmarks/cases/std_primitive_span_lower/span_admission.hpp", "benchmarks/cases/std_primitive_span_lower/span_admission.rs", "benchmarks/cases/db_cbor_head/byte_abi.hpp", "benchmarks/cases/db_cbor_head/byte_abi.rs"]
+
+[[cases]]
+name = "core-span-mixed-success"
+shape = "success"
+unit = "checked host call"
+units_per_call = 1
+probe_calls = 65536
+
+[[cases]]
+name = "core-span-mixed-overlap"
+shape = "overlap"
+unit = "checked host call"
+units_per_call = 1
+probe_calls = 65536
+
+[[cases]]
+name = "core-span-mixed-overflow"
+shape = "overflow"
+unit = "checked host call"
+units_per_call = 1
+probe_calls = 65536

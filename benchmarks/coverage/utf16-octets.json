@@ -1,0 +1,57 @@
+[
+  {
+    "id": "utf16-conversion",
+    "title": "Checked UTF-16 decoding and borrowed encoding",
+    "source": "30b3e9a40072df57d001713bc3ac4dbc9742a114:core/bench/utf16/cost.vive",
+    "metrics": [
+      "whole native call ns per input code unit",
+      "historical buyer for marked Callgrind guest instructions"
+    ],
+    "evidence": [
+      "30b3e9a40072df57d001713bc3ac4dbc9742a114:core/bench/utf16/README.md",
+      "30b3e9a40072df57d001713bc3ac4dbc9742a114:core/bench/utf16/cost.py",
+      "30b3e9a40072df57d001713bc3ac4dbc9742a114:core/bench/utf16/cost.rs",
+      "benchmarks/cases/std_primitive_utf16/oracle.tsv"
+    ],
+    "cases": [
+      "stdlib-utf16-strict-ascii",
+      "stdlib-utf16-strict-bmp",
+      "stdlib-utf16-strict-surrogates",
+      "stdlib-utf16-strict-unpaired-tail",
+      "stdlib-utf16-lossy-ascii",
+      "stdlib-utf16-lossy-bmp",
+      "stdlib-utf16-lossy-surrogates",
+      "stdlib-utf16-lossy-unpaired-tail",
+      "stdlib-utf16-encode-ascii",
+      "stdlib-utf16-encode-bmp",
+      "stdlib-utf16-encode-surrogates",
+      "stdlib-utf16-encode-unpaired-tail"
+    ],
+    "scope": "The archived cost buyer separately marks strict decoding, lossy decoding and folding a borrowed UTF-16 encoder. It defines 4,096- and 65,536-unit profiles without a checked-in numeric instruction table. The native cases call the original complete root on 4,096 units, including pattern construction, decoding and the digest. The retained UTF-16 methods use the suite’s shared UTF-8 owner and character cursor. Preflight compares strict, lossy and encode digests from the archived Python codec oracle at six lengths, including an odd surrogate run and a late unpaired surrogate. Rust uses the archived control; C++ uses ICU UTF-16 and UTF-8 operations."
+  },
+  {
+    "id": "owned-octets-append",
+    "title": "Append a typed slice into an owning octet string",
+    "source": "core/bench/owned-octets/measure.vive",
+    "metrics": [
+      "marked guest instructions",
+      "median nanoseconds per 64 KiB append in two link layouts",
+      "whole native call ns per append"
+    ],
+    "evidence": [
+      "core/bench/owned-octets/README.md",
+      "core/bench/owned-octets/profile_append.py",
+      "core/bench/owned-octets/measure.vive",
+      "core/bench/utf8-mutate/profile.py",
+      "core/bench/utf8-mutate/measure.rs"
+    ],
+    "cases": [
+      "stdlib-octets-append-aligned-reserved",
+      "stdlib-octets-append-aligned-grow",
+      "stdlib-octets-append-shifted-reserved",
+      "stdlib-octets-append-shifted-grow",
+      "stdlib-octets-append-all-offsets"
+    ],
+    "scope": "The owning-octet study reports measured Xeon timings and instruction counts for a contiguous typed-slice append. Its marker encloses the append and the public length/capacity reads. The native timer encloses the original OctetText export, including input validation, owner construction, result copying and destruction. Aligned and shifted 64 KiB inputs use reserved and growing destinations. The alignment sweep cycles through all 64 pairs of source start and destination prefix modulo eight, and checks every resulting byte, the exact capacity and the poison suffix. The native C++ control uses a byte vector to expose the same capacity on both standard libraries. The historical elapsed-time C++ control used std::string. The separately reported OctetText map and byte-search measurements exercise other procedures."
+  }
+]

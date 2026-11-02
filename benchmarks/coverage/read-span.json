@@ -1,0 +1,176 @@
+[
+  {
+    "id": "span-search-host",
+    "source": "core/std/search.vive",
+    "title": "Borrowed lower bound, upper bound and first equal search",
+    "metrics": [
+      "ns per checked external search",
+      "per-call allocation and free counts",
+      "within-block median ratios and quartiles"
+    ],
+    "evidence": [
+      "core/bench/read-span/HOST.md",
+      "core/bench/read-span/timing/clock.c",
+      "core/bench/read-span/results/host-timings.tsv",
+      "core/bench/read-span/results/host-allocations.tsv",
+      "core/bench/read-span/results/host-environment.json"
+    ],
+    "cases": [
+      "core-span-lower-64",
+      "core-span-lower-4096",
+      "core-span-upper-64",
+      "core-span-upper-4096",
+      "core-span-binary-64",
+      "core-span-binary-4096"
+    ],
+    "scope": "The native suite reproduces the original offset, three copies per even key and 1,024-key sequence at 64 and 4,096 words. The older study also timed 65,536 words and distinguished checked from direct C++ and Rust. The copied/scalar/borrowed DefraDB policies in that experiment are registered separately. Allocation audits and elapsed calls are separate observations.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/read-span/timing/measure.py",
+        "--parent",
+        "/tmp/defra-host-ab8aad873/core/.lake/build/bin/nativeC",
+        "--candidate",
+        "/tmp/defra-host-400976bea/core/.lake/build/bin/nativeC",
+        "--ports",
+        "/tmp/defra-host-2c77020fb/ports/defradb",
+        "--parent-revision",
+        "ab8aad873d50495024a1ebcbd86ddff42337a23d",
+        "--candidate-revision",
+        "400976bea5bd0b35a9ce53f661dd409472e7f077",
+        "--port-revision",
+        "2c77020fb8d22f93370182dec1376c52d8c56313",
+        "--cpu",
+        "68",
+        "--out",
+        "/tmp/defra-host-measure"
+      ]
+    }
+  },
+  {
+    "id": "span-host-ranges",
+    "source": "core/bench/read-span/timing/range_clock.c",
+    "title": "Mixed views, writable overlaps and atomic host results",
+    "metrics": [
+      "ns per whole external call",
+      "candidate/parent ratio by entry placement",
+      "actual linked entry address and size",
+      "refusal writes and result publication"
+    ],
+    "evidence": [
+      "core/bench/read-span/RANGES.md",
+      "core/bench/read-span/host/check.c",
+      "core/bench/read-span/results/range-offset.tsv",
+      "core/bench/read-span/results/range-offset-layout.tsv",
+      "core/bench/read-span/results/range-offset-environment.json",
+      "core/bench/host-results/results.vive"
+    ],
+    "cases": [
+      "core-span-mixed-success",
+      "core-span-mixed-overlap",
+      "core-span-mixed-overflow",
+      "core-span-results-success",
+      "core-span-results-alias",
+      "core-span-results-refused",
+      "core-span-lower-64",
+      "core-span-lower-4096",
+      "core-span-upper-64",
+      "core-span-upper-4096",
+      "core-span-binary-64",
+      "core-span-binary-4096",
+      "defradb-limit-single",
+      "defradb-limit-offset",
+      "defradb-cursor-single",
+      "defradb-cursor-page"
+    ],
+    "scope": "The range study measured three matched address residues across 54 cells. Native cases replay the exact three mixed and three result-frame input distributions, plus the two warm search sizes and the separately registered DefraDB decision histories. The suite does not set code placement. Read-only views can alias; a nonempty writable range may not overlap another live range. Failure inside the body can leave a byte write while both result words remain untouched.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/read-span/timing/measure_ranges.py",
+        "--parent",
+        "/tmp/defra-host-dacf037b3/core",
+        "--candidate",
+        "/tmp/defra-host-004fb2ba4/core",
+        "--ports",
+        "/tmp/defra-host-2c77020fb/ports/defradb",
+        "--parent-revision",
+        "dacf037b36e7b2606337b9513889e13c026836a2",
+        "--candidate-revision",
+        "004fb2ba403b27049f1163bc4f517b778ac8408a",
+        "--port-revision",
+        "2c77020fb8d22f93370182dec1376c52d8c56313",
+        "--cpu",
+        "68",
+        "--out",
+        "/tmp/defra-host-measure_ranges"
+      ]
+    }
+  },
+  {
+    "id": "span-reference-owner",
+    "source": "core/bench/read-span/README.md",
+    "title": "Nested read-only spans, allocation refusal and isolated worker code generation",
+    "metrics": [
+      "allocation attempts and original owner releases per call",
+      "reference and native outcomes",
+      "isolated lookup worker instruction and code bytes"
+    ],
+    "evidence": [
+      "core/bench/read-span/check.py",
+      "core/bench/read-span/host.c",
+      "core/examples/read-span.vive",
+      "core/bench/read-span/codegen/lookup.c",
+      "core/bench/read-span/codegen/lookup.cpp",
+      "core/bench/read-span/codegen/lookup.rs"
+    ],
+    "cases": [],
+    "scope": "The historical reference/native driver checks nested calls, bounds and owner release. The three code-generation controls compare only the inner lookup worker. The fast public word-span cases exercise a borrowed ABI with no owner allocation.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/read-span/check.py"
+      ]
+    }
+  },
+  {
+    "id": "span-host-oracles",
+    "source": "core/bench/read-span/host/entries.vive",
+    "title": "Protected boundary reads, retry schedule and scalar result refusal",
+    "metrics": [
+      "admitted and refused host calls",
+      "protected-page reads",
+      "allocation and release counts",
+      "recovered or unchanged scalar outputs"
+    ],
+    "evidence": [
+      "core/bench/read-span/host/check.py",
+      "core/bench/read-span/host/check.c",
+      "core/bench/read-span/host/Reference.lean",
+      "core/bench/read-span/host/rust.py",
+      "core/bench/read-span/HOST.md"
+    ],
+    "cases": [
+      "core-span-mixed-success",
+      "core-span-mixed-overlap",
+      "core-span-mixed-overflow",
+      "core-span-lower-64",
+      "core-span-lower-4096",
+      "core-span-upper-64",
+      "core-span-upper-4096",
+      "core-span-binary-64",
+      "core-span-binary-4096"
+    ],
+    "scope": "The original Linux protected-page and allocator fixture tests read_at, count_words, retry_cap and aliased reader views. Fast cases compare mixed and search outcomes at the same checked boundary; no per-call latency is attributed to the historical retry oracle.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/read-span/host/check.py"
+      ]
+    }
+  }
+]

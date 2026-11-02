@@ -1,0 +1,46 @@
+source = "core/bench/owned-octets/measure.vive"
+procedure = "measure_mutation"
+description = "Build an owning octet string, append its checked typed slice into a second owner and copy the resulting bytes."
+evidence = "core/bench/owned-octets/README.md"
+cpp = "benchmarks/cases/std_primitive_utf8_mutation/baseline.cpp"
+rust = "benchmarks/cases/std_primitive_utf8_mutation/baseline.rs"
+cpp_symbol = "cpp_mutation"
+rust_symbol = "rust_mutation"
+trusted_modules = ["core/bench/owned-octets/measure.vive"]
+providers = ["benchmarks/cases/std_primitive_common/text_meter.c"]
+support = ["benchmarks/cases/std_primitive_common/text_meter.c", "benchmarks/cases/std_primitive_common/valid_utf8.hpp"]
+
+[[cases]]
+name = "stdlib-octets-append-aligned-reserved"
+shape = "aligned-reserved"
+unit = "owned append"
+units_per_call = 1
+probe_calls = 4
+
+[[cases]]
+name = "stdlib-octets-append-aligned-grow"
+shape = "aligned-grow"
+unit = "owned append"
+units_per_call = 1
+probe_calls = 4
+
+[[cases]]
+name = "stdlib-octets-append-shifted-reserved"
+shape = "shifted-reserved"
+unit = "owned append"
+units_per_call = 1
+probe_calls = 4
+
+[[cases]]
+name = "stdlib-octets-append-shifted-grow"
+shape = "shifted-grow"
+unit = "owned append"
+units_per_call = 1
+probe_calls = 4
+
+[[cases]]
+name = "stdlib-octets-append-all-offsets"
+shape = "all-offsets"
+unit = "owned append"
+units_per_call = 1
+probe_calls = 4

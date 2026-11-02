@@ -1,0 +1,47 @@
+# The byte interval remains tied to this exact string. Zero denotes no pending
+# low surrogate. The UTF-8 character cursor supplies checked scalar decoding.
+private record Utf16Encoding anchored Utf8String front:word back:word pending:word
+
+proc utf8_str_encode_utf16 in text:ref<Utf8String> view:Utf8Str@text iter?:Utf16Encoding@text ok = iter err =
+  locals first:word stop:word front:word back:word pending:word
+  unpack view first stop
+  set front first
+  set back stop
+  set pending 0
+  pack iter front back pending
+  pack view first stop
+  return ok
+end
+
+proc utf16_encode_next in text:ref<Utf8String> iter:Utf16Encoding@text unit?:Utf16Unit ok = unit err =
+  locals front:word back:word pending:word base:word chars:Utf8Chars@text scalar:Utf8Scalar value:word part:word
+  unpack iter front back pending
+  eq pending 0 -> read pending_low
+pending_low:
+  set value pending
+  set pending 0
+  jump emit
+read:
+  set base front
+  pack chars base front back
+  call utf8_chars_next text chars scalar else empty
+  unpack chars base front back
+  call utf8_scalar_value scalar value else exhausted
+  drop scalar
+  lt value 65536 -> emit pair
+pair:
+  sub value value 65536
+  and part value 1023
+  add pending part 56320
+  shr value value 10
+  add value value 55296
+emit:
+  pack iter front back pending
+  call utf16_unit_from_word value unit ?
+  return ok
+empty:
+  unpack chars base front back
+exhausted:
+  pack iter front back pending
+  return err
+end
