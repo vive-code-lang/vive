@@ -1,0 +1,1821 @@
+{
+  "platform": "INTEL(R) XEON(R) PLATINUM 8573C, Linux x86-64",
+  "original_study": {
+    "stock": "FFmpeg 8.1.1, 239f2c733",
+    "compiler": "75e05043a",
+    "samplefmt": "234ffe797",
+    "prior_fill": "c1c02db19",
+    "selected_fill": "67cd1a625",
+    "children": 288,
+    "source_host": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-swr-same-image-original-f89",
+    "cells": [
+      {
+        "frames": 4099,
+        "case": "packed_pad",
+        "median_ms": {
+          "native": 3.6917445,
+          "prior": 3.682601,
+          "simple": 3.758648
+        },
+        "paired_ratio": {
+          "prior/native": {
+            "median": 1.002033033148142,
+            "iqr": [
+              0.9859804294124233,
+              1.0143678389020696
+            ]
+          },
+          "simple/native": {
+            "median": 1.003316028201413,
+            "iqr": [
+              0.9776521913219128,
+              1.031254796264752
+            ]
+          },
+          "simple/prior": {
+            "median": 1.0083764527824914,
+            "iqr": [
+              0.9899038522763501,
+              1.0262657306651453
+            ]
+          }
+        },
+        "median_child_cpu_ms": {
+          "native": 2.405,
+          "prior": 2.4035,
+          "simple": 2.47
+        },
+        "output_bytes": 16396,
+        "media_time_us": 170792
+      },
+      {
+        "frames": 4099,
+        "case": "planar_pad",
+        "median_ms": {
+          "native": 3.7906675,
+          "prior": 3.7549165,
+          "simple": 3.797625
+        },
+        "paired_ratio": {
+          "prior/native": {
+            "median": 0.998333467826334,
+            "iqr": [
+              0.9628349809080137,
+              1.0053366152521443
+            ]
+          },
+          "simple/native": {
+            "median": 1.005294703757019,
+            "iqr": [
+              0.9943250012493845,
+              1.0265428489040112
+            ]
+          },
+          "simple/prior": {
+            "median": 1.0070601763595128,
+            "iqr": [
+              0.9993540363001586,
+              1.0339401008074258
+            ]
+          }
+        },
+        "median_child_cpu_ms": {
+          "native": 2.465,
+          "prior": 2.4805,
+          "simple": 2.4975
+        },
+        "output_bytes": 16396,
+        "media_time_us": 170792
+      },
+      {
+        "frames": 4099,
+        "case": "rate_convert",
+        "median_ms": {
+          "native": 4.04105,
+          "prior": 4.113066,
+          "simple": 4.0632435
+        },
+        "paired_ratio": {
+          "prior/native": {
+            "median": 1.019814377480838,
+            "iqr": [
+              0.9964956737366883,
+              1.040534868270279
+            ]
+          },
+          "simple/native": {
+            "median": 1.0066322665120326,
+            "iqr": [
+              0.9891814563306742,
+              1.018218014371996
+            ]
+          },
+          "simple/prior": {
+            "median": 0.9922608227455131,
+            "iqr": [
+              0.9664712327514463,
+              1.0134380977567106
+            ]
+          }
+        },
+        "median_child_cpu_ms": {
+          "native": 2.7585,
+          "prior": 2.76,
+          "simple": 2.767
+        },
+        "output_bytes": 16400,
+        "media_time_us": 85417
+      },
+      {
+        "frames": 4099,
+        "case": "extended_convert",
+        "median_ms": {
+          "native": 4.195709,
+          "prior": 4.163637,
+          "simple": 4.1532005
+        },
+        "paired_ratio": {
+          "prior/native": {
+            "median": 0.988909757560173,
+            "iqr": [
+              0.9713327530214448,
+              1.007229058060834
+            ]
+          },
+          "simple/native": {
+            "median": 0.9895538889283801,
+            "iqr": [
+              0.9725720980804714,
+              1.0045201444217327
+            ]
+          },
+          "simple/prior": {
+            "median": 1.0035833451518812,
+            "iqr": [
+              0.9887322152083053,
+              1.0133900737868584
+            ]
+          }
+        },
+        "median_child_cpu_ms": {
+          "native": 2.8705,
+          "prior": 2.856,
+          "simple": 2.8535
+        },
+        "output_bytes": 163960,
+        "media_time_us": 85396
+      },
+      {
+        "frames": 262147,
+        "case": "packed_pad",
+        "median_ms": {
+          "native": 4.975242,
+          "prior": 4.9859975,
+          "simple": 5.053693
+        },
+        "paired_ratio": {
+          "prior/native": {
+            "median": 1.0009061402264297,
+            "iqr": [
+              0.9963329997106486,
+              1.0248031552081236
+            ]
+          },
+          "simple/native": {
+            "median": 1.006334627831313,
+            "iqr": [
+              0.9908251054485068,
+              1.0344876775154752
+            ]
+          },
+          "simple/prior": {
+            "median": 1.015739645989925,
+            "iqr": [
+              0.9734215793587606,
+              1.0252579318427868
+            ]
+          }
+        },
+        "median_child_cpu_ms": {
+          "native": 3.691,
+          "prior": 3.706,
+          "simple": 3.7185
+        },
+        "output_bytes": 1048588,
+        "media_time_us": 10922792
+      },
+      {
+        "frames": 262147,
+        "case": "planar_pad",
+        "median_ms": {
+          "native": 5.6596905,
+          "prior": 5.724863,
+          "simple": 5.664663
+        },
+        "paired_ratio": {
+          "prior/native": {
+            "median": 1.0157429598984928,
+            "iqr": [
+              1.0050662120634697,
+              1.0302374583394798
+            ]
+          },
+          "simple/native": {
+            "median": 0.9992866625053668,
+            "iqr": [
+              0.9902849814215138,
+              1.0172996845737505
+            ]
+          },
+          "simple/prior": {
+            "median": 0.9809395635110812,
+            "iqr": [
+              0.9778786994260144,
+              1.0072318144483106
+            ]
+          }
+        },
+        "median_child_cpu_ms": {
+          "native": 4.366,
+          "prior": 4.4355,
+          "simple": 4.3715
+        },
+        "output_bytes": 1048588,
+        "media_time_us": 10922792
+      },
+      {
+        "frames": 262147,
+        "case": "rate_convert",
+        "median_ms": {
+          "native": 9.3951055,
+          "prior": 9.522203,
+          "simple": 9.3473785
+        },
+        "paired_ratio": {
+          "prior/native": {
+            "median": 1.009774043267446,
+            "iqr": [
+              0.9943449871538113,
+              1.0157202656163125
+            ]
+          },
+          "simple/native": {
+            "median": 0.9925045176530265,
+            "iqr": [
+              0.9740033138895876,
+              1.0128208353749741
+            ]
+          },
+          "simple/prior": {
+            "median": 0.9781713041206113,
+            "iqr": [
+              0.9623313549974298,
+              1.0024610542828787
+            ]
+          }
+        },
+        "median_child_cpu_ms": {
+          "native": 8.058,
+          "prior": 8.1735,
+          "simple": 8.037
+        },
+        "output_bytes": 1048592,
+        "media_time_us": 5461417
+      },
+      {
+        "frames": 262147,
+        "case": "extended_convert",
+        "median_ms": {
+          "native": 13.9451465,
+          "prior": 14.3920455,
+          "simple": 14.1477345
+        },
+        "paired_ratio": {
+          "prior/native": {
+            "median": 1.04551943675895,
+            "iqr": [
+              1.0213823453935345,
+              1.0544501808567956
+            ]
+          },
+          "simple/native": {
+            "median": 1.0063314483828485,
+            "iqr": [
+              0.9838268748365615,
+              1.0233058911122999
+            ]
+          },
+          "simple/prior": {
+            "median": 0.9631730648306421,
+            "iqr": [
+              0.9565329011225265,
+              0.987370718058162
+            ]
+          }
+        },
+        "median_child_cpu_ms": {
+          "native": 12.552,
+          "prior": 12.9365,
+          "simple": 12.474
+        },
+        "output_bytes": 10485880,
+        "media_time_us": 5461396
+      }
+    ]
+  },
+  "source_reconstruction": {
+    "actual_port_and_stdlib_file_comparisons": 18,
+    "matching_original_C_units": 17,
+    "matching_original_objects": 17,
+    "matching_checked_FFmpeg_adapter": true,
+    "matching_checked_archive": true,
+    "original_full_ELF_comparison": "The original managed-member index survives. The complete diagnostic ELF has not been recovered.",
+    "registered_products": {
+      "historical": {
+        "stock_bytes": 28210920,
+        "image_bytes": 28226968,
+        "linked_symbols": {
+          "__wrap_vive_sample_paint": {
+            "address": 1802720,
+            "text_bytes": 29
+          },
+          "__wrap_vive_sample_initialize": {
+            "address": 1802752,
+            "text_bytes": 37
+          },
+          "simple_vive_sample_paint": {
+            "address": 1802800,
+            "text_bytes": 172
+          },
+          "simple_vive_sample_initialize": {
+            "address": 1802976,
+            "text_bytes": 380
+          },
+          "__wrap_av_samples_set_silence": {
+            "address": 1804016,
+            "text_bytes": 45
+          },
+          "diag_stock_av_samples_set_silence": {
+            "address": 1806512,
+            "text_bytes": 394
+          },
+          "av_samples_set_silence": {
+            "address": 20501104,
+            "text_bytes": 35
+          },
+          "vive_sample_paint": {
+            "address": 20822480,
+            "text_bytes": 259
+          },
+          "vive_sample_initialize": {
+            "address": 20822752,
+            "text_bytes": 485
+          }
+        },
+        "issuer": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+        "provider_and_link_seconds": 1.603680689
+      },
+      "before": {
+        "stock_bytes": 28210920,
+        "image_bytes": 28226976,
+        "linked_symbols": {
+          "__wrap_vive_sample_paint": {
+            "address": 1802720,
+            "text_bytes": 29
+          },
+          "__wrap_vive_sample_initialize": {
+            "address": 1802752,
+            "text_bytes": 37
+          },
+          "simple_vive_sample_paint": {
+            "address": 1802800,
+            "text_bytes": 172
+          },
+          "simple_vive_sample_initialize": {
+            "address": 1802976,
+            "text_bytes": 380
+          },
+          "__wrap_av_samples_set_silence": {
+            "address": 1804016,
+            "text_bytes": 45
+          },
+          "diag_stock_av_samples_set_silence": {
+            "address": 1806512,
+            "text_bytes": 394
+          },
+          "av_samples_set_silence": {
+            "address": 20501104,
+            "text_bytes": 35
+          },
+          "vive_sample_paint": {
+            "address": 20822240,
+            "text_bytes": 243
+          },
+          "vive_sample_initialize": {
+            "address": 20822496,
+            "text_bytes": 461
+          }
+        },
+        "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "provider_and_link_seconds": 1.595295556
+      },
+      "after": {
+        "stock_bytes": 28210920,
+        "image_bytes": 28226936,
+        "linked_symbols": {
+          "__wrap_vive_sample_paint": {
+            "address": 1802720,
+            "text_bytes": 29
+          },
+          "__wrap_vive_sample_initialize": {
+            "address": 1802752,
+            "text_bytes": 37
+          },
+          "simple_vive_sample_paint": {
+            "address": 1802800,
+            "text_bytes": 172
+          },
+          "simple_vive_sample_initialize": {
+            "address": 1802976,
+            "text_bytes": 380
+          },
+          "__wrap_av_samples_set_silence": {
+            "address": 1804016,
+            "text_bytes": 45
+          },
+          "diag_stock_av_samples_set_silence": {
+            "address": 1806512,
+            "text_bytes": 394
+          },
+          "av_samples_set_silence": {
+            "address": 20501104,
+            "text_bytes": 35
+          },
+          "vive_sample_paint": {
+            "address": 20821952,
+            "text_bytes": 243
+          },
+          "vive_sample_initialize": {
+            "address": 20822208,
+            "text_bytes": 461
+          }
+        },
+        "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+        "provider_and_link_seconds": 1.610865061
+      }
+    }
+  },
+  "fresh_source_host": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-swr-same-image-linux",
+  "fresh": {
+    "full-a": {
+      "children": 288,
+      "cpu": 8,
+      "sibling": 9,
+      "children_with_busy_sibling": 0,
+      "checked_complete_pcm_per_arm": 8,
+      "registered_call_comparisons": [
+        {
+          "case": "rate_convert",
+          "compared_original_fields": 42,
+          "native_set_silence_calls": 135
+        },
+        {
+          "case": "extended_convert",
+          "compared_original_fields": 42,
+          "native_set_silence_calls": 132
+        }
+      ],
+      "cells": [
+        {
+          "frames": 4099,
+          "case": "packed_pad",
+          "median_ms": {
+            "native": 3.144944,
+            "prior": 3.163461,
+            "simple": 3.174271
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0040925759430253,
+              "iqr": [
+                1.0005493557639848,
+                1.01445333821602
+              ]
+            },
+            "simple/native": {
+              "median": 1.005750946482022,
+              "iqr": [
+                0.9994626373779032,
+                1.012002856620724
+              ]
+            },
+            "simple/prior": {
+              "median": 1.0016417385887935,
+              "iqr": [
+                0.9914761237917721,
+                1.0178386738184595
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 1.913,
+            "prior": 1.9195,
+            "simple": 1.9305
+          },
+          "output_bytes": 16396,
+          "media_time_us": 170792
+        },
+        {
+          "frames": 4099,
+          "case": "planar_pad",
+          "median_ms": {
+            "native": 3.2457525,
+            "prior": 3.2561785,
+            "simple": 3.255834
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 0.9996010244437605,
+              "iqr": [
+                0.9968796987981949,
+                1.0050386879708317
+              ]
+            },
+            "simple/native": {
+              "median": 1.002269999232324,
+              "iqr": [
+                0.9942787268636353,
+                1.0064817903158465
+              ]
+            },
+            "simple/prior": {
+              "median": 1.000583980093217,
+              "iqr": [
+                0.9977395403520419,
+                1.0054718403235112
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.0135,
+            "prior": 2.0225,
+            "simple": 2.0245
+          },
+          "output_bytes": 16396,
+          "media_time_us": 170792
+        },
+        {
+          "frames": 4099,
+          "case": "rate_convert",
+          "median_ms": {
+            "native": 3.4925435,
+            "prior": 3.4952365,
+            "simple": 3.498333
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 0.9970233905272623,
+              "iqr": [
+                0.9945043897101924,
+                1.0029787960758725
+              ]
+            },
+            "simple/native": {
+              "median": 1.0014753446648044,
+              "iqr": [
+                0.9964267432282466,
+                1.0084304904005794
+              ]
+            },
+            "simple/prior": {
+              "median": 1.003317188041617,
+              "iqr": [
+                0.9936319557292832,
+                1.0078569919403328
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.254,
+            "prior": 2.2505,
+            "simple": 2.252
+          },
+          "output_bytes": 16400,
+          "media_time_us": 85417
+        },
+        {
+          "frames": 4099,
+          "case": "extended_convert",
+          "median_ms": {
+            "native": 3.530509,
+            "prior": 3.5306635,
+            "simple": 3.5346345
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 0.99757934998833,
+              "iqr": [
+                0.993927411451854,
+                1.0030842126087105
+              ]
+            },
+            "simple/native": {
+              "median": 0.9961962063521479,
+              "iqr": [
+                0.9943624876508883,
+                1.0036551799228612
+              ]
+            },
+            "simple/prior": {
+              "median": 1.002247088066686,
+              "iqr": [
+                0.9917534802531593,
+                1.0038679736438243
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.2915,
+            "prior": 2.2905,
+            "simple": 2.2905
+          },
+          "output_bytes": 163960,
+          "media_time_us": 85396
+        },
+        {
+          "frames": 262147,
+          "case": "packed_pad",
+          "median_ms": {
+            "native": 4.194874,
+            "prior": 4.2534385,
+            "simple": 4.203078
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0136463269676446,
+              "iqr": [
+                1.0083943322152458,
+                1.0198549931195657
+              ]
+            },
+            "simple/native": {
+              "median": 0.9980785501338159,
+              "iqr": [
+                0.9945576660877344,
+                1.0177327051182048
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9892826006289965,
+              "iqr": [
+                0.9793182044447335,
+                1.0026938545205617
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.9565,
+            "prior": 2.9995,
+            "simple": 2.9675
+          },
+          "output_bytes": 1048588,
+          "media_time_us": 10922792
+        },
+        {
+          "frames": 262147,
+          "case": "planar_pad",
+          "median_ms": {
+            "native": 4.808192,
+            "prior": 4.8765805,
+            "simple": 4.8169105
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0165070300589354,
+              "iqr": [
+                0.9871401460643964,
+                1.0218543427533482
+              ]
+            },
+            "simple/native": {
+              "median": 1.0001101814417828,
+              "iqr": [
+                0.9814353014135143,
+                1.0337796651632702
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9890429009693098,
+              "iqr": [
+                0.9810839914094123,
+                1.0159678213349874
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 3.543,
+            "prior": 3.639,
+            "simple": 3.564
+          },
+          "output_bytes": 1048588,
+          "media_time_us": 10922792
+        },
+        {
+          "frames": 262147,
+          "case": "rate_convert",
+          "median_ms": {
+            "native": 7.6665345,
+            "prior": 7.824495,
+            "simple": 7.6524
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0074344733014895,
+              "iqr": [
+                1.0037261125361956,
+                1.018776405337832
+              ]
+            },
+            "simple/native": {
+              "median": 1.001187065783116,
+              "iqr": [
+                0.9912934835062974,
+                1.0101675145186284
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9846194953649452,
+              "iqr": [
+                0.9634564603157187,
+                0.9972040235812485
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 6.4195,
+            "prior": 6.4985,
+            "simple": 6.405
+          },
+          "output_bytes": 1048592,
+          "media_time_us": 5461417
+        },
+        {
+          "frames": 262147,
+          "case": "extended_convert",
+          "median_ms": {
+            "native": 10.872817,
+            "prior": 11.244565,
+            "simple": 10.8243305
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0326685695177296,
+              "iqr": [
+                1.028971667697959,
+                1.0428886111929812
+              ]
+            },
+            "simple/native": {
+              "median": 1.0001760187673927,
+              "iqr": [
+                0.9903866343703831,
+                1.0044499431798188
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9663783312002505,
+              "iqr": [
+                0.9595703185999668,
+                0.9710670250885127
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 9.5265,
+            "prior": 9.9065,
+            "simple": 9.504
+          },
+          "output_bytes": 10485880,
+          "media_time_us": 5461396
+        }
+      ]
+    },
+    "full-b": {
+      "children": 288,
+      "cpu": 8,
+      "sibling": 9,
+      "children_with_busy_sibling": 0,
+      "checked_complete_pcm_per_arm": 8,
+      "registered_call_comparisons": [
+        {
+          "case": "rate_convert",
+          "compared_original_fields": 42,
+          "native_set_silence_calls": 135
+        },
+        {
+          "case": "extended_convert",
+          "compared_original_fields": 42,
+          "native_set_silence_calls": 132
+        }
+      ],
+      "cells": [
+        {
+          "frames": 4099,
+          "case": "packed_pad",
+          "median_ms": {
+            "native": 3.2111855,
+            "prior": 3.224681,
+            "simple": 3.216671
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 0.9974766555473029,
+              "iqr": [
+                0.9784439546008129,
+                1.020051471913343
+              ]
+            },
+            "simple/native": {
+              "median": 1.0015189710596162,
+              "iqr": [
+                0.9832371108921697,
+                1.0130653032576586
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9931947130916982,
+              "iqr": [
+                0.9777626586886057,
+                1.0239122892305867
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 1.9535,
+            "prior": 1.954,
+            "simple": 1.9535
+          },
+          "output_bytes": 16396,
+          "media_time_us": 170792
+        },
+        {
+          "frames": 4099,
+          "case": "planar_pad",
+          "median_ms": {
+            "native": 3.2758945,
+            "prior": 3.279157,
+            "simple": 3.2867425
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 0.9951674576579421,
+              "iqr": [
+                0.9807788597444532,
+                1.008101357565395
+              ]
+            },
+            "simple/native": {
+              "median": 0.9974696443767124,
+              "iqr": [
+                0.989407413301605,
+                1.0129713629988324
+              ]
+            },
+            "simple/prior": {
+              "median": 1.0052607723321447,
+              "iqr": [
+                0.990064709476053,
+                1.0173688456196124
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.0385,
+            "prior": 2.0425,
+            "simple": 2.0345
+          },
+          "output_bytes": 16396,
+          "media_time_us": 170792
+        },
+        {
+          "frames": 4099,
+          "case": "rate_convert",
+          "median_ms": {
+            "native": 3.544084,
+            "prior": 3.5145375,
+            "simple": 3.522237
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0042339126611117,
+              "iqr": [
+                0.9891837848761638,
+                1.0115338408883745
+              ]
+            },
+            "simple/native": {
+              "median": 1.011505565869887,
+              "iqr": [
+                0.9950893375527801,
+                1.0220494612223225
+              ]
+            },
+            "simple/prior": {
+              "median": 1.0056056711969994,
+              "iqr": [
+                0.9897473576787617,
+                1.021938568226699
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.298,
+            "prior": 2.2685,
+            "simple": 2.2765
+          },
+          "output_bytes": 16400,
+          "media_time_us": 85417
+        },
+        {
+          "frames": 4099,
+          "case": "extended_convert",
+          "median_ms": {
+            "native": 3.5530045,
+            "prior": 3.580797,
+            "simple": 3.529449
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0088086946258934,
+              "iqr": [
+                0.9905411131532038,
+                1.016951780648
+              ]
+            },
+            "simple/native": {
+              "median": 1.0022727251192745,
+              "iqr": [
+                0.9936240243604857,
+                1.0097386621932984
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9955237935198634,
+              "iqr": [
+                0.9808449956527737,
+                1.0020069829223903
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.3025,
+            "prior": 2.3035,
+            "simple": 2.2915
+          },
+          "output_bytes": 163960,
+          "media_time_us": 85396
+        },
+        {
+          "frames": 262147,
+          "case": "packed_pad",
+          "median_ms": {
+            "native": 4.1964905,
+            "prior": 4.227403,
+            "simple": 4.209605
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0103626199368494,
+              "iqr": [
+                1.001590818610082,
+                1.0201411187438318
+              ]
+            },
+            "simple/native": {
+              "median": 1.004330498021796,
+              "iqr": [
+                0.9983271625301382,
+                1.0175906539627178
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9933680340872413,
+              "iqr": [
+                0.9832690467383938,
+                1.0104384506869362
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.958,
+            "prior": 2.995,
+            "simple": 2.9615
+          },
+          "output_bytes": 1048588,
+          "media_time_us": 10922792
+        },
+        {
+          "frames": 262147,
+          "case": "planar_pad",
+          "median_ms": {
+            "native": 4.8453875,
+            "prior": 4.8496915,
+            "simple": 4.776376
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0119826759364416,
+              "iqr": [
+                0.995652434203135,
+                1.0220633302960844
+              ]
+            },
+            "simple/native": {
+              "median": 0.9921447546043356,
+              "iqr": [
+                0.9774454947488239,
+                1.004093123867192
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9810736737724142,
+              "iqr": [
+                0.977223605386259,
+                0.9883597862781015
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 3.5405,
+            "prior": 3.61,
+            "simple": 3.538
+          },
+          "output_bytes": 1048588,
+          "media_time_us": 10922792
+        },
+        {
+          "frames": 262147,
+          "case": "rate_convert",
+          "median_ms": {
+            "native": 7.672676,
+            "prior": 7.9092425,
+            "simple": 7.7195215
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0287946266581933,
+              "iqr": [
+                1.0102307185596255,
+                1.0440030285673463
+              ]
+            },
+            "simple/native": {
+              "median": 1.0070276670016192,
+              "iqr": [
+                0.9943542288166953,
+                1.0145234845621607
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9798642099983126,
+              "iqr": [
+                0.9698484320010802,
+                0.9994910857508233
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 6.394,
+            "prior": 6.5665,
+            "simple": 6.4435
+          },
+          "output_bytes": 1048592,
+          "media_time_us": 5461417
+        },
+        {
+          "frames": 262147,
+          "case": "extended_convert",
+          "median_ms": {
+            "native": 11.2559915,
+            "prior": 11.7027605,
+            "simple": 11.2727105
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0374569018797435,
+              "iqr": [
+                1.028033173191536,
+                1.0574177101525195
+              ]
+            },
+            "simple/native": {
+              "median": 1.0044256526691655,
+              "iqr": [
+                0.9952819001563187,
+                1.0171655518471485
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9697822237741447,
+              "iqr": [
+                0.9564416253834813,
+                0.973225299467552
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 9.957,
+            "prior": 10.3765,
+            "simple": 9.9645
+          },
+          "output_bytes": 10485880,
+          "media_time_us": 5461396
+        }
+      ]
+    },
+    "before": {
+      "children": 288,
+      "cpu": 8,
+      "sibling": 9,
+      "children_with_busy_sibling": 0,
+      "checked_complete_pcm_per_arm": 8,
+      "registered_call_comparisons": [
+        {
+          "case": "rate_convert",
+          "compared_original_fields": 42,
+          "native_set_silence_calls": 135
+        },
+        {
+          "case": "extended_convert",
+          "compared_original_fields": 42,
+          "native_set_silence_calls": 132
+        }
+      ],
+      "cells": [
+        {
+          "frames": 4099,
+          "case": "packed_pad",
+          "median_ms": {
+            "native": 3.151945,
+            "prior": 3.135588,
+            "simple": 3.151153
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.000741310988243,
+              "iqr": [
+                0.9951279882884441,
+                1.001638654563438
+              ]
+            },
+            "simple/native": {
+              "median": 1.0055098458958764,
+              "iqr": [
+                0.9960054941591931,
+                1.010345192293443
+              ]
+            },
+            "simple/prior": {
+              "median": 1.004972262299564,
+              "iqr": [
+                0.9996228219136671,
+                1.0085645660596905
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 1.9085,
+            "prior": 1.902,
+            "simple": 1.914
+          },
+          "output_bytes": 16396,
+          "media_time_us": 170792
+        },
+        {
+          "frames": 4099,
+          "case": "planar_pad",
+          "median_ms": {
+            "native": 3.2496865,
+            "prior": 3.261175,
+            "simple": 3.2578295
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.001327050709639,
+              "iqr": [
+                0.9986442330424007,
+                1.0093913729566373
+              ]
+            },
+            "simple/native": {
+              "median": 1.0043127997767358,
+              "iqr": [
+                0.9932871867155959,
+                1.0074095297019752
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9980733774011639,
+              "iqr": [
+                0.9929542849140717,
+                1.0042359328901596
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.0115,
+            "prior": 2.0245,
+            "simple": 2.016
+          },
+          "output_bytes": 16396,
+          "media_time_us": 170792
+        },
+        {
+          "frames": 4099,
+          "case": "rate_convert",
+          "median_ms": {
+            "native": 3.497867,
+            "prior": 3.494584,
+            "simple": 3.496759
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 0.9966743385947404,
+              "iqr": [
+                0.9907373574426005,
+                1.0091256792573642
+              ]
+            },
+            "simple/native": {
+              "median": 0.9988749189207791,
+              "iqr": [
+                0.9916525145268056,
+                1.0034629876467176
+              ]
+            },
+            "simple/prior": {
+              "median": 1.000500628678191,
+              "iqr": [
+                0.9943900693408771,
+                1.0079213986977529
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.2595,
+            "prior": 2.245,
+            "simple": 2.254
+          },
+          "output_bytes": 16400,
+          "media_time_us": 85417
+        },
+        {
+          "frames": 4099,
+          "case": "extended_convert",
+          "median_ms": {
+            "native": 3.525697,
+            "prior": 3.5496475,
+            "simple": 3.5458145
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0034634884702187,
+              "iqr": [
+                0.9983870396421122,
+                1.0129605115820386
+              ]
+            },
+            "simple/native": {
+              "median": 1.0041326330452784,
+              "iqr": [
+                1.0014392932101337,
+                1.0071094839086234
+              ]
+            },
+            "simple/prior": {
+              "median": 1.000131353729183,
+              "iqr": [
+                0.9944744824645764,
+                1.004524584366384
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.2875,
+            "prior": 2.297,
+            "simple": 2.29
+          },
+          "output_bytes": 163960,
+          "media_time_us": 85396
+        },
+        {
+          "frames": 262147,
+          "case": "packed_pad",
+          "median_ms": {
+            "native": 4.2151465,
+            "prior": 4.337696,
+            "simple": 4.216045
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0311358944415958,
+              "iqr": [
+                1.00803423914535,
+                1.0515426288323544
+              ]
+            },
+            "simple/native": {
+              "median": 1.0066398071677871,
+              "iqr": [
+                0.9939400413195691,
+                1.0114161549237548
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9730777385942633,
+              "iqr": [
+                0.9591967469591713,
+                1.001488040458768
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.9825,
+            "prior": 3.0415,
+            "simple": 2.97
+          },
+          "output_bytes": 1048588,
+          "media_time_us": 10922792
+        },
+        {
+          "frames": 262147,
+          "case": "planar_pad",
+          "median_ms": {
+            "native": 4.78731,
+            "prior": 4.9605245,
+            "simple": 4.791611
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0402196355701052,
+              "iqr": [
+                1.0107650358710543,
+                1.0593339238940995
+              ]
+            },
+            "simple/native": {
+              "median": 0.9970666369186635,
+              "iqr": [
+                0.9762554349800218,
+                1.0037670949807853
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9566443166802997,
+              "iqr": [
+                0.9482548953845011,
+                0.964814164019469
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 3.544,
+            "prior": 3.711,
+            "simple": 3.5505
+          },
+          "output_bytes": 1048588,
+          "media_time_us": 10922792
+        },
+        {
+          "frames": 262147,
+          "case": "rate_convert",
+          "median_ms": {
+            "native": 7.801512,
+            "prior": 7.8401225,
+            "simple": 7.674136
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0055373178372822,
+              "iqr": [
+                0.9977374382456887,
+                1.0219529560503813
+              ]
+            },
+            "simple/native": {
+              "median": 0.9828861195749343,
+              "iqr": [
+                0.9766169202356432,
+                0.9940993569836297
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9755766931262649,
+              "iqr": [
+                0.970549324796034,
+                0.9866163359075218
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 6.4425,
+            "prior": 6.575,
+            "simple": 6.425
+          },
+          "output_bytes": 1048592,
+          "media_time_us": 5461417
+        },
+        {
+          "frames": 262147,
+          "case": "extended_convert",
+          "median_ms": {
+            "native": 10.8705385,
+            "prior": 11.9432095,
+            "simple": 10.798497
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0991432105176857,
+              "iqr": [
+                1.0899623747227254,
+                1.1112106174860026
+              ]
+            },
+            "simple/native": {
+              "median": 0.9975617199932718,
+              "iqr": [
+                0.991035126195898,
+                1.00661195371717
+              ]
+            },
+            "simple/prior": {
+              "median": 0.906129362254213,
+              "iqr": [
+                0.9026855234001565,
+                0.9106558980523843
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 9.5245,
+            "prior": 10.575,
+            "simple": 9.494
+          },
+          "output_bytes": 10485880,
+          "media_time_us": 5461396
+        }
+      ]
+    },
+    "after": {
+      "children": 288,
+      "cpu": 8,
+      "sibling": 9,
+      "children_with_busy_sibling": 0,
+      "checked_complete_pcm_per_arm": 8,
+      "registered_call_comparisons": [
+        {
+          "case": "rate_convert",
+          "compared_original_fields": 42,
+          "native_set_silence_calls": 135
+        },
+        {
+          "case": "extended_convert",
+          "compared_original_fields": 42,
+          "native_set_silence_calls": 132
+        }
+      ],
+      "cells": [
+        {
+          "frames": 4099,
+          "case": "packed_pad",
+          "median_ms": {
+            "native": 3.1262525,
+            "prior": 3.1381235,
+            "simple": 3.125038
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0009875589134365,
+              "iqr": [
+                0.9939603062442577,
+                1.011068186805085
+              ]
+            },
+            "simple/native": {
+              "median": 0.9975714890462173,
+              "iqr": [
+                0.9899326984818078,
+                1.0022504045376452
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9984682390893979,
+              "iqr": [
+                0.9888648472942737,
+                1.0087272907560758
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 1.882,
+            "prior": 1.8995,
+            "simple": 1.884
+          },
+          "output_bytes": 16396,
+          "media_time_us": 170792
+        },
+        {
+          "frames": 4099,
+          "case": "planar_pad",
+          "median_ms": {
+            "native": 3.2402165,
+            "prior": 3.249471,
+            "simple": 3.242833
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0036908760529437,
+              "iqr": [
+                0.9973995029718346,
+                1.0110143305419048
+              ]
+            },
+            "simple/native": {
+              "median": 0.9987972174498683,
+              "iqr": [
+                0.9955574428063941,
+                1.0030295712047046
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9963359044818576,
+              "iqr": [
+                0.9888652179048799,
+                1.0063578077845512
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.0015,
+            "prior": 2.0105,
+            "simple": 2.004
+          },
+          "output_bytes": 16396,
+          "media_time_us": 170792
+        },
+        {
+          "frames": 4099,
+          "case": "rate_convert",
+          "median_ms": {
+            "native": 3.4665375,
+            "prior": 3.4718035,
+            "simple": 3.47323
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0019724643151222,
+              "iqr": [
+                0.9924170307128218,
+                1.0053564122274818
+              ]
+            },
+            "simple/native": {
+              "median": 1.0019793143001086,
+              "iqr": [
+                0.9945682539966525,
+                1.0067211736578103
+              ]
+            },
+            "simple/prior": {
+              "median": 1.0000674600871593,
+              "iqr": [
+                0.998849098716891,
+                1.0081467527775523
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.232,
+            "prior": 2.234,
+            "simple": 2.235
+          },
+          "output_bytes": 16400,
+          "media_time_us": 85417
+        },
+        {
+          "frames": 4099,
+          "case": "extended_convert",
+          "median_ms": {
+            "native": 3.5160795,
+            "prior": 3.498628,
+            "simple": 3.4998055
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 0.9959512286505545,
+              "iqr": [
+                0.9903500295987813,
+                1.0007525066245995
+              ]
+            },
+            "simple/native": {
+              "median": 0.9954300187951133,
+              "iqr": [
+                0.9940188034725337,
+                1.0021446063942974
+              ]
+            },
+            "simple/prior": {
+              "median": 1.001249532560172,
+              "iqr": [
+                0.9961301732195154,
+                1.0046203445803887
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.268,
+            "prior": 2.2615,
+            "simple": 2.257
+          },
+          "output_bytes": 163960,
+          "media_time_us": 85396
+        },
+        {
+          "frames": 262147,
+          "case": "packed_pad",
+          "median_ms": {
+            "native": 4.19097,
+            "prior": 4.222153,
+            "simple": 4.213908
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0055136266238816,
+              "iqr": [
+                0.9931604326907715,
+                1.0138785299336277
+              ]
+            },
+            "simple/native": {
+              "median": 1.0037318135516167,
+              "iqr": [
+                0.9926876456228082,
+                1.0216115746234347
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9965807126541546,
+              "iqr": [
+                0.988534978471629,
+                1.0087441632374643
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 2.939,
+            "prior": 2.985,
+            "simple": 2.952
+          },
+          "output_bytes": 1048588,
+          "media_time_us": 10922792
+        },
+        {
+          "frames": 262147,
+          "case": "planar_pad",
+          "median_ms": {
+            "native": 4.7741055,
+            "prior": 4.8983835,
+            "simple": 4.768512
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0238489111802611,
+              "iqr": [
+                1.01521963141999,
+                1.0452869280875583
+              ]
+            },
+            "simple/native": {
+              "median": 1.0009404355553908,
+              "iqr": [
+                0.9926479058563952,
+                1.0068557059707648
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9764196762292945,
+              "iqr": [
+                0.9626925422770459,
+                0.9819499351168521
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 3.5295,
+            "prior": 3.618,
+            "simple": 3.526
+          },
+          "output_bytes": 1048588,
+          "media_time_us": 10922792
+        },
+        {
+          "frames": 262147,
+          "case": "rate_convert",
+          "median_ms": {
+            "native": 7.651193,
+            "prior": 7.779732,
+            "simple": 7.6190055
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.017792258823639,
+              "iqr": [
+                1.010483783369418,
+                1.0319959139340609
+              ]
+            },
+            "simple/native": {
+              "median": 0.9967049332093056,
+              "iqr": [
+                0.988957879861819,
+                1.0061149968110303
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9832340513036713,
+              "iqr": [
+                0.9645584605206172,
+                0.9885455565366983
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 6.3775,
+            "prior": 6.468,
+            "simple": 6.373
+          },
+          "output_bytes": 1048592,
+          "media_time_us": 5461417
+        },
+        {
+          "frames": 262147,
+          "case": "extended_convert",
+          "median_ms": {
+            "native": 10.829779,
+            "prior": 11.181072,
+            "simple": 10.7783775
+          },
+          "paired_ratio": {
+            "prior/native": {
+              "median": 1.0323587066286786,
+              "iqr": [
+                1.0248276057074892,
+                1.037760226270814
+              ]
+            },
+            "simple/native": {
+              "median": 0.9939902013453532,
+              "iqr": [
+                0.9857136028088622,
+                0.9996438239253451
+              ]
+            },
+            "simple/prior": {
+              "median": 0.9608743932032021,
+              "iqr": [
+                0.957108695904918,
+                0.9710960972582378
+              ]
+            }
+          },
+          "median_child_cpu_ms": {
+            "native": 9.442,
+            "prior": 9.808,
+            "simple": 9.4285
+          },
+          "output_bytes": 10485880,
+          "media_time_us": 5461396
+        }
+      ]
+    }
+  },
+  "normal_cli": {
+    "cold": {
+      "wall_seconds": 2.121177986,
+      "stdout": "4 complete output checks per arm, 72 timed children"
+    },
+    "quick": {
+      "wall_seconds": 0.485366999,
+      "stdout": "4 complete output checks per arm, 72 timed children"
+    },
+    "check": {
+      "wall_seconds": 0.21508512,
+      "stdout": "4 complete output checks per arm, 0 timed children"
+    },
+    "archive": {
+      "wall_seconds": 0.174005826,
+      "stdout": "288 original children, 8 three-arm cells"
+    }
+  }
+}

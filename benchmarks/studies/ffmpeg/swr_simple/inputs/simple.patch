@@ -1,0 +1,32 @@
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -85,21 +85,20 @@
+ end
+ 
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+-  locals n:word i:word full:word tile:word
++  locals n:word i:word tile:word
+   bytes.len n data
+-  and full n 0xfffffffffffffff8
++  eq n 8 -> word scalar
++word:
+   mul tile value 0x0101010101010101
++  bytes.write data 0 u64le tile ?
++  return ok
++scalar:
+   set i 0
+-words:
+-  lt i full else tail
+-  bytes.write data i u64le tile ?
+-  add i i 8
+-  jump words
+-tail:
++loop:
+   lt i n else done
+   bytes.store data i value ?
+   add i i 1
+-  jump tail
++  jump loop
+ done:
+   return ok
+ end

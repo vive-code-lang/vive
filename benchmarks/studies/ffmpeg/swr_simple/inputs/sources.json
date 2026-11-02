@@ -1,0 +1,55 @@
+{
+  "stock": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "samplefmt": "234ffe79711f84e073243d57914beb7700b23a1b",
+  "prior_byte_ranges": "c1c02db192f5f86b4f5d975d79ca96e013d05e66",
+  "simple_byte_ranges": "67cd1a6259bad5a37b8f666f9ccede780ea9f4cf",
+  "issuer": "75e05043ae1f6fa651d66ffb7004554f4bd90529",
+  "files": {
+    "ports/ffmpeg/avutil/samplefmt/bytes.vive": {
+      "public_revision": "be81536f1355d2bda6d317f6639acfd85b4df4be",
+      "public_path": "benchmarks/studies/avutil/subjects/samplefmt/bytes.vive",
+      "original_revision": "234ffe79711f84e073243d57914beb7700b23a1b"
+    },
+    "ports/ffmpeg/avutil/samplefmt/format.vive": {
+      "public_revision": "be81536f1355d2bda6d317f6639acfd85b4df4be",
+      "public_path": "benchmarks/studies/avutil/subjects/samplefmt/format.vive",
+      "original_revision": "234ffe79711f84e073243d57914beb7700b23a1b"
+    },
+    "ports/ffmpeg/avutil/samplefmt/samples.vive": {
+      "public_revision": "be81536f1355d2bda6d317f6639acfd85b4df4be",
+      "public_path": "benchmarks/studies/avutil/subjects/samplefmt/samples.vive",
+      "original_revision": "234ffe79711f84e073243d57914beb7700b23a1b"
+    },
+    "ports/ffmpeg/avutil/samplefmt/ffmpeg.patch": {
+      "public_revision": "be81536f1355d2bda6d317f6639acfd85b4df4be",
+      "public_path": "benchmarks/studies/avutil/subjects/samplefmt/ffmpeg.patch",
+      "original_revision": "234ffe79711f84e073243d57914beb7700b23a1b"
+    },
+    "ports/ffmpeg/avutil/samplefmt/samplefmt_vive.h": {
+      "public_revision": "be81536f1355d2bda6d317f6639acfd85b4df4be",
+      "public_path": "benchmarks/studies/avutil/subjects/samplefmt/samplefmt_vive.h",
+      "original_revision": "234ffe79711f84e073243d57914beb7700b23a1b"
+    },
+    "ports/ffmpeg/avutil/samplefmt/vive_samplefmt.h": {
+      "public_revision": "be81536f1355d2bda6d317f6639acfd85b4df4be",
+      "public_path": "benchmarks/studies/avutil/subjects/samplefmt/vive_samplefmt.h",
+      "original_revision": "234ffe79711f84e073243d57914beb7700b23a1b"
+    },
+    "core/std/byte_io.vive": {
+      "public_revision": "c56d857e867ddf70d6eb23678b0544372bf99bb4",
+      "public_path": "core/std/byte_io.vive",
+      "original_revision": "c1c02db192f5f86b4f5d975d79ca96e013d05e66"
+    },
+    "core/std/byte_copy.vive": {
+      "public_revision": "a4459ee75889dbacecefd36166a80bcee96b8e62",
+      "public_path": "core/std/byte_copy.vive",
+      "original_revision": "c1c02db192f5f86b4f5d975d79ca96e013d05e66"
+    },
+    "core/std/byte_ranges.vive": {
+      "public_revision": "3ec18d8b5a7c645c48427f08a423ad16f8a4b918",
+      "public_path": "core/std/byte_ranges.vive",
+      "original_revision": "c1c02db192f5f86b4f5d975d79ca96e013d05e66"
+    }
+  },
+  "original_clock": "0cd9cc70f:ports/ffmpeg/avutil/samplefmt/measure.py"
+}

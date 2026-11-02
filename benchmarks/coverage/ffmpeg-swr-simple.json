@@ -1,0 +1,31 @@
+[
+  {
+    "id": "ffmpeg-swr-simple-fill-clock",
+    "source": "67cd1a625:core/std/byte_ranges.vive",
+    "title": "Three registered sample-format paths in the same FFmpeg audio command",
+    "components": [
+      "ffmpeg",
+      "stdlib"
+    ],
+    "metrics": [
+      "whole-process wall time and child user/system CPU",
+      "paired native, prior and selected silence-fill ratios at fixed executable layout",
+      "complete PCM bytes, final output length and media time, and 14 registered API call counts"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/swr_simple/inputs/sources.json",
+      "benchmarks/studies/ffmpeg/swr_simple/inputs/original-samples.tsv.gz",
+      "benchmarks/studies/ffmpeg/swr_simple/inputs/original-time.json.gz",
+      "benchmarks/studies/ffmpeg/swr_simple/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Packed and planar U8 padding, stereo two-stage resampling and ten-channel S16/F32 conversion at 4,099 and 262,147 input frames. The original 288 whole-command observations use 12 paired rotations of three process-level choices in one FFmpeg image. The same original registered adapter and 75e05043a issuer are used throughout.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/swr_simple/run.py"
+      ]
+    }
+  }
+]
