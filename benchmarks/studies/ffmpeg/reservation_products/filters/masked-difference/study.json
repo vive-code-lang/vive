@@ -1,0 +1,433 @@
+{
+  "id": "masked-difference",
+  "title": "Two-input masked difference and three-input clamp callbacks",
+  "scope": "The complete registered AVFilter calls, returned ownership, file and stdin films, and marked two-input callback instructions use the original frame programs. The two filters have independent sources and observations.",
+  "default_jobs": [
+    "git-gray-31x17-mode1-held0"
+  ],
+  "arms": {
+    "git-stock": "git/stock/cost",
+    "git-native": "git/native/cost",
+    "git-checked": "git/checked/cost",
+    "git-counted": "git/counted/cost",
+    "git-guarded": "git/guarded/cost",
+    "git-saturated": "git/saturated/cost",
+    "official-stock": "official/stock/cost",
+    "official-native": "official/native/cost",
+    "official-checked": "official/checked/cost",
+    "official-counted": "official/counted/cost",
+    "official-guarded": "official/guarded/cost",
+    "official-saturated": "official/saturated/cost"
+  },
+  "sources": {
+    "clamp": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "6de45ba8afdf4469a766d8bae553386e6af482de",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/three_rows.h",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/maskedclamp/build.py",
+        "ports/ffmpeg/avfilter/maskedclamp/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/maskedclamp/maskedclamp_adapter.h",
+        "ports/ffmpeg/avfilter/maskedclamp/maskedclamp_vive.h",
+        "ports/ffmpeg/avfilter/maskedclamp/native.patch",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/blackframe-final-shared-02.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/masked-shared-12.patch",
+        "source/synchronized-rows.patch",
+        "source/clamp-registration.patch"
+      ],
+      "source_files": {
+        "ports/ffmpeg/avfilter/maskedclamp/pixels.vive": "source/clamp_row.vive"
+      }
+    },
+    "clamp-width": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "d171b9245fd80939f29d17519daa0e225db8c268",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/three_rows.h",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/maskedclamp/build.py",
+        "ports/ffmpeg/avfilter/maskedclamp/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/maskedclamp/maskedclamp_adapter.h",
+        "ports/ffmpeg/avfilter/maskedclamp/maskedclamp_vive.h",
+        "ports/ffmpeg/avfilter/maskedclamp/native.patch",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/blackframe-final-shared-02.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/masked-shared-12.patch",
+        "source/synchronized-rows.patch",
+        "source/two-input-frames.patch",
+        "source/capture-runtime.patch",
+        "source/clamp-registration.patch",
+        "source/clamp-width-registration.patch"
+      ],
+      "source_files": {
+        "ports/ffmpeg/avfilter/maskedclamp/pixels.vive": "source/clamp_row.vive"
+      }
+    },
+    "threshold": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "86560a2a7d81408235a28bb87bef96ce5aba0819",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/three_rows.h",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/maskedthreshold/build.py",
+        "ports/ffmpeg/avfilter/maskedthreshold/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/maskedthreshold/maskedthreshold_adapter.h",
+        "ports/ffmpeg/avfilter/maskedthreshold/maskedthreshold_vive.h",
+        "ports/ffmpeg/avfilter/maskedthreshold/native.patch",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/blackframe-final-shared-02.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/masked-shared-12.patch",
+        "source/synchronized-rows.patch",
+        "source/two-input-frames.patch",
+        "source/threshold-registration.patch"
+      ],
+      "source_files": {
+        "ports/ffmpeg/avfilter/maskedthreshold/pixels.vive": "source/threshold_row_prior.vive"
+      }
+    },
+    "saturated": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "51ae90c9302239aaa49f844250d84a90897e74e1",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/three_rows.h",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/maskedthreshold/build.py",
+        "ports/ffmpeg/avfilter/maskedthreshold/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/maskedthreshold/maskedthreshold_adapter.h",
+        "ports/ffmpeg/avfilter/maskedthreshold/maskedthreshold_vive.h",
+        "ports/ffmpeg/avfilter/maskedthreshold/native.patch",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/blackframe-final-shared-02.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/masked-shared-12.patch",
+        "source/synchronized-rows.patch",
+        "source/two-input-frames.patch",
+        "source/capture-runtime.patch",
+        "source/threshold-registration.patch"
+      ],
+      "source_files": {
+        "ports/ffmpeg/avfilter/maskedthreshold/pixels.vive": "source/threshold_row.vive"
+      }
+    },
+    "r44-issuer": {
+      "issuer": "d171b924"
+    },
+    "counted-issuer": {
+      "issuer": "da760129"
+    },
+    "capture-issuer": {
+      "issuer": "5e8a1ae9"
+    },
+    "initial-issuer": {
+      "issuer": "6de45ba8"
+    }
+  },
+  "compiler": "capture-issuer",
+  "registered": {
+    "package": "avfilter/maskedthreshold",
+    "module": "avfilter.maskedthreshold.build",
+    "members": [
+      "libavfilter/vf_maskedthreshold"
+    ],
+    "actors": {
+      "stock": {
+        "source": "threshold",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDTHRESHOLD": 0
+        }
+      },
+      "native": {
+        "source": "threshold",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDTHRESHOLD": 0
+        }
+      },
+      "checked": {
+        "source": "threshold",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDTHRESHOLD": 1
+        },
+        "compiler": "initial-issuer",
+        "compiler_runtime": true
+      },
+      "counted": {
+        "source": "threshold",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDTHRESHOLD": 1
+        },
+        "compiler": "counted-issuer",
+        "compiler_runtime": true
+      },
+      "guarded": {
+        "source": "threshold",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDTHRESHOLD": 1
+        },
+        "compiler": "capture-issuer",
+        "compiler_runtime": true
+      },
+      "saturated": {
+        "source": "saturated",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDTHRESHOLD": 1
+        },
+        "compiler": "capture-issuer",
+        "compiler_runtime": true
+      },
+      "inverse": {
+        "source": "saturated",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDTHRESHOLD": 1
+        },
+        "compiler": "capture-issuer",
+        "project_patches": [
+          "source/threshold-inverse.patch"
+        ],
+        "compiler_runtime": true
+      }
+    },
+    "clients": {
+      "ffmpeg": {},
+      "held": {
+        "file": "source/threshold_frames.c",
+        "link_flags": [
+          "-Wl,--wrap=av_frame_copy_props",
+          "-Wl,--wrap=av_buffer_alloc"
+        ]
+      },
+      "cost": {
+        "file": "source/threshold_cost.c",
+        "link_flags": [
+          "-Wl,--wrap=av_frame_copy_props",
+          "-Wl,--wrap=av_buffer_alloc"
+        ]
+      }
+    }
+  },
+  "clamp_registration": {
+    "package": "avfilter/maskedclamp",
+    "module": "avfilter.maskedclamp.build",
+    "members": [
+      "libavfilter/vf_maskedclamp",
+      "libavfilter/x86/vf_maskedclamp_init"
+    ],
+    "actors": {
+      "clamp-stock": {
+        "source": "clamp",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDCLAMP": 0
+        }
+      },
+      "clamp-native": {
+        "source": "clamp",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDCLAMP": 0
+        }
+      },
+      "clamp-checked": {
+        "source": "clamp",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDCLAMP": 1
+        },
+        "compiler": "initial-issuer",
+        "compiler_runtime": true
+      },
+      "clamp-positive": {
+        "source": "clamp-width",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDCLAMP": 1
+        },
+        "compiler": "r44-issuer"
+      },
+      "clamp-inverse": {
+        "source": "clamp-width",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDCLAMP": 1
+        },
+        "compiler": "r44-issuer",
+        "project_patches": [
+          "source/clamp-inverse.patch"
+        ]
+      }
+    },
+    "clients": {
+      "ffmpeg": {},
+      "held": {
+        "file": "source/clamp_frames.c",
+        "link_flags": [
+          "-Wl,--wrap=av_frame_copy_props",
+          "-Wl,--wrap=av_buffer_alloc"
+        ]
+      }
+    }
+  }
+}

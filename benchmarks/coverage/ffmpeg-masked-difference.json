@@ -1,0 +1,288 @@
+[
+  {
+    "id": "ffmpeg-masked-difference-frames",
+    "source": "FFmpeg R44 synchronized filter programs and bounded zip captures",
+    "title": "Registered two-input threshold, repair and one-operation inverse",
+    "metrics": [
+      "complete callback status",
+      "published pixels",
+      "input buffer lifetime",
+      "changed inverse cases"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/history.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/threshold_frames.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/frame-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/threshold_row.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-maskedthreshold-u8-31",
+      "ffmpeg-maskedthreshold-u8-320",
+      "ffmpeg-maskedthreshold-u16le-320",
+      "ffmpeg-maskedthreshold-u16be-31",
+      "ffmpeg-maskedthreshold-u8-difference-320",
+      "ffmpeg-maskedthreshold-u16le-difference-320",
+      "ffmpeg-maskedthreshold-u16be-difference-31",
+      "ffmpeg-maskedthreshold-short-reference",
+      "ffmpeg-maskedthreshold-odd-output"
+    ],
+    "scope": "The eight original origin/target/form combinations each contain 198 callback inputs. The fast receiver checks an admitted input, a checked short-view refusal, allocation failure, and enabled inverse against the original complete wires.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/frames.py",
+        "threshold"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-masked-difference-films",
+    "source": "FFmpeg R44 synchronized filter programs and bounded zip captures",
+    "title": "Two-input threshold over complete file and stdin films",
+    "metrics": [
+      "film processes",
+      "complete compared output bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/history.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/films.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/film-fixtures.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-maskedthreshold-u8-31",
+      "ffmpeg-maskedthreshold-u8-320",
+      "ffmpeg-maskedthreshold-u16le-320",
+      "ffmpeg-maskedthreshold-u16be-31",
+      "ffmpeg-maskedthreshold-u8-difference-320",
+      "ffmpeg-maskedthreshold-u16le-difference-320",
+      "ffmpeg-maskedthreshold-u16be-difference-31",
+      "ffmpeg-maskedthreshold-short-reference",
+      "ffmpeg-maskedthreshold-odd-output"
+    ],
+    "scope": "Two small formats form the fast default. The original 29 films include the real R210 source with mismatched reference rates. Each full origin returns 44,273,460 checked bytes across file and stdin.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/films.py",
+        "threshold"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-masked-difference-instructions",
+    "source": "FFmpeg R44 synchronized filter programs and bounded zip captures",
+    "title": "Marked instructions inside the two-input FFmpeg filter callback",
+    "metrics": [
+      "guest instructions in process_frame",
+      "complete pixel bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/history.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/threshold_cost.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-maskedthreshold-u8-31",
+      "ffmpeg-maskedthreshold-u8-320",
+      "ffmpeg-maskedthreshold-u16le-320",
+      "ffmpeg-maskedthreshold-u16be-31",
+      "ffmpeg-maskedthreshold-u8-difference-320",
+      "ffmpeg-maskedthreshold-u16le-difference-320",
+      "ffmpeg-maskedthreshold-u16be-difference-31",
+      "ffmpeg-maskedthreshold-short-reference",
+      "ffmpeg-maskedthreshold-odd-output"
+    ],
+    "scope": "The original Clang-built clients isolate process_frame, then compare every output byte. The control arms distinguish stock and repaired native, the first checked and counted compilers, guarded captured lanes, and the saturating difference expression. The 31\u00d717 difference is the default.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-masked-difference",
+        "--rounds",
+        "1"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-masked-difference-prefix",
+    "source": "FFmpeg R44 synchronized filter programs and bounded zip captures",
+    "title": "Integer and fallible floating captures at a protected page",
+    "metrics": [
+      "guarded input calls",
+      "correct refused output prefixes",
+      "compiled C exports"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/history.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/captured.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/guarded.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/RESULTS.md"
+    ],
+    "cases": [],
+    "scope": "The two historical issuers export the actual captured integer and floating procedures. Each native C control runs 1,248 page-end inputs and returns 897 refusals. AArch64 cross and guest controls are selectable.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/pages.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-masked-clamp-frames",
+    "source": "FFmpeg R44 synchronized filter programs and bounded zip captures",
+    "title": "Three-input registered clamp, native repair and checked extents",
+    "metrics": [
+      "complete callback status",
+      "published pixels",
+      "input buffer lifetime"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/history.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/clamp_frames.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/frame-results.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/clamp_row.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-maskedclamp-u8-31",
+      "ffmpeg-maskedclamp-u8-320",
+      "ffmpeg-maskedclamp-u16le-320",
+      "ffmpeg-maskedclamp-u16be-31",
+      "ffmpeg-maskedclamp-u8-wide-capture",
+      "ffmpeg-maskedclamp-short-reference",
+      "ffmpeg-maskedclamp-odd-output"
+    ],
+    "scope": "The original 3,240 calls span the official and Git distributions, ordinary x86, fatal Clang and G4. The fast x86 selection includes an ordinary clamp, dynamic undershoot/overshoot and a short active source.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/frames.py",
+        "clamp"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-masked-clamp-films",
+    "source": "FFmpeg R44 synchronized filter programs and bounded zip captures",
+    "title": "Three-input clamp over complete raw and R210 films",
+    "metrics": [
+      "film processes",
+      "complete compared output bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/history.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/films.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/film-fixtures.tar.xz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-maskedclamp-u8-31",
+      "ffmpeg-maskedclamp-u8-320",
+      "ffmpeg-maskedclamp-u16le-320",
+      "ffmpeg-maskedclamp-u16be-31",
+      "ffmpeg-maskedclamp-u8-wide-capture",
+      "ffmpeg-maskedclamp-short-reference",
+      "ffmpeg-maskedclamp-odd-output"
+    ],
+    "scope": "The 22 original film shapes exercise planes, bypass, sample widths and three clocks. The bounded default verifies two complete three-frame films over both routes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/films.py",
+        "clamp"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-masked-clamp-width",
+    "source": "FFmpeg R44 synchronized filter programs and bounded zip captures",
+    "title": "Clamp parameter width through registered configuration and commands",
+    "metrics": [
+      "changed registered callbacks",
+      "complete compared output bytes",
+      "differing pixel bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/history.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/clamp-inverse.patch",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/source/clamp_row.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-maskedclamp-u8-31",
+      "ffmpeg-maskedclamp-u8-320",
+      "ffmpeg-maskedclamp-u16le-320",
+      "ffmpeg-maskedclamp-u16be-31",
+      "ffmpeg-maskedclamp-u8-wide-capture",
+      "ffmpeg-maskedclamp-short-reference",
+      "ffmpeg-maskedclamp-odd-output"
+    ],
+    "scope": "The positive and inverse source differ in when the runtime option is narrowed. Six of 180 callbacks changed per original distribution and configuration. The fast receiver exercises the ordinary and runtime option calls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/frames.py",
+        "clamp-width"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-masked-difference-frozen",
+    "source": "Two-input masked threshold at the frozen Core compiler boundary",
+    "title": "Frozen compiler rows inside the same registered FFmpeg callback",
+    "metrics": [
+      "guest instructions in process_frame",
+      "complete output plane bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/checked_rows.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/frozen.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/counts.py",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/qualification.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/RESULTS.md"
+    ],
+    "cases": [
+      "ffmpeg-maskedthreshold-u8-31",
+      "ffmpeg-maskedthreshold-u8-320",
+      "ffmpeg-maskedthreshold-u16le-320",
+      "ffmpeg-maskedthreshold-u16be-31",
+      "ffmpeg-maskedthreshold-u8-difference-320",
+      "ffmpeg-maskedthreshold-u16le-difference-320",
+      "ffmpeg-maskedthreshold-u16be-difference-31",
+      "ffmpeg-maskedthreshold-short-reference",
+      "ffmpeg-maskedthreshold-odd-output"
+    ],
+    "scope": "The repaired C, original guarded specialization and the two public compilers run the same complete FFmpeg callback. Only the exported checked pixel row changes between the frozen products. Each frame is independently compared in full with the repaired native control.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/masked-difference/counts.py"
+      ]
+    }
+  }
+]
